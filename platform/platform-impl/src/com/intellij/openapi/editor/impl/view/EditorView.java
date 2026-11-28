@@ -374,11 +374,11 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     int maxColumn = 0;
     int logicalColumn = DocumentInternalUtil.calcLogicalColumn(text, 0, 0, offset, getTabSize());
     for (PositionedLineFragment fragment : getFoldRegionLayout(region).getFragmentsInVisualOrder(0)) {
-      int startLC = fragment.getStartLogicalColumn();
-      int endLC = fragment.getEndLogicalColumn();
-      if (logicalColumn > startLC && logicalColumn < endLC ||
-          logicalColumn == startLC && leanTowardsLargerOffsets ||
-          logicalColumn == endLC && !leanTowardsLargerOffsets) {
+      int minLogicalColumn = fragment.getMinLogicalColumn();
+      int maxLogicalColumn = fragment.getMaxLogicalColumn();
+      if (logicalColumn > minLogicalColumn && logicalColumn < maxLogicalColumn ||
+          logicalColumn == minLogicalColumn && leanTowardsLargerOffsets ||
+          logicalColumn == maxLogicalColumn && !leanTowardsLargerOffsets) {
         return fragment.logicalToVisualColumn(logicalColumn);
       }
       maxColumn = fragment.getEndVisualColumn();

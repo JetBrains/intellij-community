@@ -140,6 +140,25 @@ internal class FoldRegionTextLayoutTest {
     }
   }
 
+  @Test
+  fun `a placeholder with right-to-left text maps its offsets to visual columns`(): Unit = timeoutRunBlocking {
+    withEditor { editor ->
+      val region = addFoldRegion(editor, 0, 5, "ab $HEBREW_LETTERS")
+      editor.foldingModel.runBatchFoldingOperation { region.isExpanded = false }
+      val view = editor.view
+      assertEquals(
+        listOf(0, 1, 2, 3, 5, 4, 3),
+        (0..6).map { view.offsetToVisualColumnInFoldRegion(region, it, false) },
+        "An offset inside the right-to-left run maps to its visual column, and the end of the run maps to its left edge",
+      )
+      assertEquals(
+        listOf(0, 1, 2, 6, 5, 4, 6),
+        (0..6).map { view.offsetToVisualColumnInFoldRegion(region, it, true) },
+        "The start of the right-to-left run maps to its right edge, and the end of the text leaning forward maps to the end",
+      )
+    }
+  }
+
   private fun addFoldRegion(editor: EditorImpl, start: Int, end: Int, placeholder: String): FoldRegion {
     lateinit var region: FoldRegion
     editor.foldingModel.runBatchFoldingOperation {
