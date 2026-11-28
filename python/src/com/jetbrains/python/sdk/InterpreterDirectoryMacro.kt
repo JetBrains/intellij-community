@@ -5,12 +5,12 @@ import com.intellij.ide.macro.Macro
 import com.intellij.ide.macro.PathMacro
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys
+import com.intellij.python.pyproject.model.evolution.getInterpreterIfReady
 import com.intellij.python.sdk.backend.NativePythonInterpreter
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.jetbrains.python.PyBundle
-import com.jetbrains.python.configuration.findModuleInterpreterIfReady
 
 internal class InterpreterDirectoryMacro : Macro(), PathMacro {
   override fun getName(): String = "PyInterpreterDirectory"
@@ -19,9 +19,9 @@ internal class InterpreterDirectoryMacro : Macro(), PathMacro {
 
   override fun expand(dataContext: DataContext): String? {
     val project = CommonDataKeys.PROJECT.getData(dataContext) ?: return null
-    val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
-    // Without a module, the interpreter of the main Python project.
-    val interpreter = (if (module != null) findModuleInterpreterIfReady(module) else project.mainPythonInterpreterIfReady())
+    val pyProject = PyProjectDataKeys.PY_PROJECT.getData(dataContext)
+    // Without a Python project, the interpreter of the main Python project.
+    val interpreter = (if (pyProject != null) pyProject.getInterpreterIfReady() else project.mainPythonInterpreterIfReady())
                       ?: return null
     return when (interpreter) {
       is NativePythonInterpreter -> interpreter.pythonBinary.parent?.let { FileUtil.toSystemDependentName(it.toString()) }

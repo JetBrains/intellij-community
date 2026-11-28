@@ -4,14 +4,18 @@ package com.jetbrains.python.packaging
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys
 import kotlinx.coroutines.launch
 
 
 internal class PySyncPythonRequirementsAction : AnAction() {
+  override fun update(e: AnActionEvent) {
+    e.presentation.isEnabled = e.getData(PyProjectDataKeys.PY_PROJECT) != null
+  }
+
   override fun actionPerformed(e: AnActionEvent) {
-    val module = e.getData(PlatformCoreDataKeys.MODULE) ?: return
-    e.coroutineScope.launch { syncWithImports(module) }
+    val pyProject = e.getData(PyProjectDataKeys.PY_PROJECT) ?: return
+    e.coroutineScope.launch { syncWithImports(pyProject) }
   }
 
   override fun getActionUpdateThread(): ActionUpdateThread {

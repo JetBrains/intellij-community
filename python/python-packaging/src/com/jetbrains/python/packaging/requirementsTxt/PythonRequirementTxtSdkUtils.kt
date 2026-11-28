@@ -9,7 +9,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.vfs.VirtualFile
@@ -22,10 +21,10 @@ import com.jetbrains.python.packaging.PyPackageRequirementsSettings
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.associatedModuleNioPath
-import com.jetbrains.python.sdk.baseDir
 import com.jetbrains.python.sdk.pySdkAdditionalData
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.InvalidPathException
@@ -85,14 +84,15 @@ object PythonRequirementTxtSdkUtils {
   }
 
   @RequiresWriteLock
-  fun createRequirementsTxtPath(module: Module, interpreter: PythonInterpreter): VirtualFile? {
-    val basePath = VirtualFileManager.getInstance().findFileByNioPath(interpreter.ownerDir) ?: module.baseDir ?: return null
+  fun createRequirementsTxtPath(pyProject: PyProject, interpreter: PythonInterpreter): VirtualFile? {
+    val fileManager = VirtualFileManager.getInstance()
+    val basePath = fileManager.findFileByNioPath(interpreter.ownerDir) ?: fileManager.findFileByNioPath(pyProject.baseDir) ?: return null
     val requirementsFile = basePath.findOrCreateFile(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.toString())
 
     //Need to pass test, because TempFS doesn't support getNioPath()
     val requirementFilePath = requirementsFile.toNioPathOrNull() ?: Path.of(requirementsFile.path)
     // A write action cannot suspend, so the store writes asynchronously.
-    PyPackageCoroutine.launch(module.project) { interpreter.writeRequirementsPath(requirementFilePath) }
+    PyPackageCoroutine.launch(pyProject.project) { interpreter.writeRequirementsPath(requirementFilePath) }
 
     return requirementsFile
   }

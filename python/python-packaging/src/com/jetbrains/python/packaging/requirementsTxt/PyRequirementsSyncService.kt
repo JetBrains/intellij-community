@@ -2,14 +2,14 @@
 package com.jetbrains.python.packaging.requirementsTxt
 
 import com.intellij.openapi.components.service
-import com.intellij.openapi.module.Module
+import com.jetbrains.python.project.PyProject
 import org.jetbrains.annotations.ApiStatus
 
-/** Writes the packages that the code of a module imports into its requirements file. */
+/** Writes the packages that the code of a [PyProject] imports into its requirements file. */
 @ApiStatus.Internal
 interface PyRequirementsSyncService {
-  /** Adds the imported packages of [module] to its requirements file, and notifies the user of the result. */
-  suspend fun syncWithImports(module: Module)
+  /** Adds the imported packages of [pyProject] to its requirements file, and notifies the user of the result. */
+  suspend fun syncWithImports(pyProject: PyProject)
 
   companion object {
     fun getInstance(): PyRequirementsSyncService = service()

@@ -46,7 +46,6 @@ import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.project
 import com.jetbrains.python.project.contentRoots
@@ -118,15 +117,17 @@ private suspend fun collectImports(module: Module, psiManager: PsiManager): Set<
 }
 
 internal class PyRequirementsSyncServiceImpl : PyRequirementsSyncService {
-  override suspend fun syncWithImports(module: Module): Unit = com.jetbrains.python.packaging.syncWithImports(module)
+  override suspend fun syncWithImports(pyProject: PyProject): Unit = com.jetbrains.python.packaging.syncWithImports(pyProject)
 }
 
-internal suspend fun syncWithImports(module: Module) {
-  val project = module.project
+internal suspend fun syncWithImports(pyProject: PyProject) {
+  val project = pyProject.project
   val notificationGroup = NotificationGroupManager.getInstance().getNotificationGroup("Sync Python requirements")
-  val pyProject = module.asPyProject()
-  val interpreter = pyProject?.getInterpreter()
-  if (pyProject == null || interpreter == null) {
+  // The settings, the interpreter popup and the content scope belong to the module.
+  @Suppress("DEPRECATION")
+  val module = pyProject.residesOnModule
+  val interpreter = pyProject.getInterpreter()
+  if (interpreter == null) {
     val configureSdkAction = NotificationAction.createSimpleExpiring(PySdkBundle.message("python.configure.interpreter.action")) {
       PySdkPopupFactory.createAndShow(module)
     }
@@ -149,7 +150,7 @@ internal suspend fun syncWithImports(module: Module) {
   }
 
   val requirementsFile = PyPackageUtil.findRequirementsTxt(pyProject) ?: edtWriteAction {
-    PythonRequirementTxtSdkUtils.createRequirementsTxtPath(module, interpreter)
+    PythonRequirementTxtSdkUtils.createRequirementsTxtPath(pyProject, interpreter)
   }
 
   if (requirementsFile == null) {

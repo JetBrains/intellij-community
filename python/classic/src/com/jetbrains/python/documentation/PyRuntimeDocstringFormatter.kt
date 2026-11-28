@@ -21,6 +21,7 @@ import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.documentation.docstrings.DocStringFormat
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.pyRetryCommand
 import com.jetbrains.python.sdk.executeHelper
@@ -66,7 +67,7 @@ object PyRuntimeDocstringFormatter {
       }
       is ModuleOrInterpreter.TheModule -> {
         val module = target.module
-        val local = runBlockingMaybeCancellable { findLocalHelperPython(module.project, module) } ?: return logSdkNotFound(format)
+        val local = runBlockingMaybeCancellable { findLocalHelperPython(module.project, module.pyProject) } ?: return logSdkNotFound(format)
         FormatterPython(local.binary.toString(), local.languageLevel) { args, stdIn ->
           ExecService().executeHelper(python = local.binary.asBinToExec(), helper = helper, helperArgs = args, dataForStdIn = stdIn)
         }
