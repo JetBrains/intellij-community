@@ -75,22 +75,14 @@
     <orderEntry type="module" module-name="intellij.python.community.services.systemPython" />
     <orderEntry type="module" module-name="intellij.platform.eel" />
     <orderEntry type="module" module-name="intellij.platform.eel.provider" />
-    <orderEntry type="module" module-name="intellij.python.community.services.shared" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.python.community.impl.pipenv" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.python.venv" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.jetbrains.annotations" />
     <orderEntry type="module" module-name="intellij.python.pyproject" />
-    <orderEntry type="module" module-name="intellij.python.hatch" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.semver" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.ide.nonModalWelcomeScreen" />
     <orderEntry type="module" module-name="intellij.python.community.common" />
     <orderEntry type="module" module-name="intellij.platform.ide.nonModalWelcomeScreen.backend" />
     <orderEntry type="module" module-name="intellij.platform.ide.core" />
     <orderEntry type="module" module-name="intellij.platform.ide.progress" />
-    <orderEntry type="module" module-name="intellij.python.community.execService" />
-    <orderEntry type="module" module-name="intellij.python.community.impl.poetry.common" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.python.uv.common" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.python.community.execService.python" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.execution" />
     <orderEntry type="module" module-name="intellij.java.guiForms.rt" />
     <orderEntry type="module" module-name="intellij.python.externalIndex" scope="RUNTIME" />
