@@ -2,12 +2,14 @@
 package com.intellij.util.ui.accessibility;
 
 import com.intellij.openapi.util.registry.Registry;
+import com.intellij.util.ui.EdtInvocationManager;
 import com.jetbrains.AccessibleAnnouncer;
 import com.jetbrains.JBR;
 import org.jetbrains.annotations.Nullable;
 
 import javax.accessibility.Accessible;
 import java.awt.KeyboardFocusManager;
+import java.awt.Window;
 
 public final class AccessibleAnnouncerUtil {
   private static final AccessibleAnnouncer announcer = JBR.getAccessibleAnnouncer();
@@ -22,18 +24,32 @@ public final class AccessibleAnnouncerUtil {
    * @param interruptCurrentOutput  output interruption
    */
   public static void announce(final @Nullable Accessible a, final String str, final boolean interruptCurrentOutput) {
-    if (announcer == null) return;
-
     KeyboardFocusManager focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
-    if ((focusManager == null) ||
-        (focusManager.getActiveWindow() == null)) return;
+    if (focusManager == null) return;
 
-    if (interruptCurrentOutput) {
-      announcer.announce(a, str, AccessibleAnnouncer.ANNOUNCE_WITH_INTERRUPTING_CURRENT_OUTPUT);
+    Window activeWindow = focusManager.getActiveWindow();
+    if (activeWindow == null) return;
+
+    if (AtkWrapperAnnouncer.isAvailable()) {
+      Accessible source = a != null ? a : activeWindow;
+      // The wrapper reads the accessible context of the source, so the call runs on the EDT.
+      EdtInvocationManager.invokeLaterIfNeeded(() -> {
+        if (!AtkWrapperAnnouncer.announce(source, str, interruptCurrentOutput)) {
+          announceWithJbr(a, str, interruptCurrentOutput);
+        }
+      });
       return;
     }
 
-    announcer.announce(a, str, AccessibleAnnouncer.ANNOUNCE_WITHOUT_INTERRUPTING_CURRENT_OUTPUT);
+    announceWithJbr(a, str, interruptCurrentOutput);
+  }
+
+  private static void announceWithJbr(@Nullable Accessible a, String str, boolean interruptCurrentOutput) {
+    if (announcer == null) return;
+
+    announcer.announce(a, str, interruptCurrentOutput
+                               ? AccessibleAnnouncer.ANNOUNCE_WITH_INTERRUPTING_CURRENT_OUTPUT
+                               : AccessibleAnnouncer.ANNOUNCE_WITHOUT_INTERRUPTING_CURRENT_OUTPUT);
   }
 
   public static boolean isAnnouncingAvailable() {
