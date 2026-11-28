@@ -1086,6 +1086,13 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   }
 
   /**
+   * Returns the current snapshot as it is. It computes none of the lazy values: the metrics, the font resolver and the prefix layout.
+   */
+  @NotNull EditorViewSnapshot getPublishedSnapshot() {
+    return mySnapshot;
+  }
+
+  /**
    * Measures the font-derived metrics of the editor.
    * <p>
    * Runs on whatever thread first finds the metrics uninitialized, and a background reader can be that thread.

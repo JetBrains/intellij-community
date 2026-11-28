@@ -153,7 +153,8 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout, Li
       return Collections.singletonList(new LineBidiRun(lineEndOffset - lineStartOffset));
     }
     char[] chars = CharArrayUtil.fromSequence(document.chars(), lineStartOffset, lineEndOffset);
-    return BidiRunUtil.createRuns(view, view.isRtlEnabled(), view.getBidiFlags(), chars, lineStartOffset);
+    EditorViewSnapshot viewSnapshot = view.getPublishedSnapshot();
+    return BidiRunUtil.createRuns(view, viewSnapshot.rtlEnabled(), viewSnapshot.bidiFlags(), chars, lineStartOffset);
   }
 
   private static List<LineBidiRun> createRunsForStandaloneText(
