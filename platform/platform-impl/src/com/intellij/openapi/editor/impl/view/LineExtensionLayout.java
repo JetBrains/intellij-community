@@ -3,5 +3,5 @@ package com.intellij.openapi.editor.impl.view;
 
 import com.intellij.openapi.editor.LineExtensionInfo;
 
-record LineExtensionLayout(LineExtensionInfo info, LineLayout layout) {
+record LineExtensionLayout(LineExtensionInfo info, StandaloneTextLayout layout) {
 }

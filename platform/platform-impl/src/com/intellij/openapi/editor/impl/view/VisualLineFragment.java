@@ -504,7 +504,7 @@ abstract sealed class VisualLineFragment {
     @Override
     @NotNull
     Consumer<Graphics2D> draw(float x, float y, int startRelativeOffset, int endRelativeOffset) {
-      LineLayout foldRegionLayout = getFoldRegionLayout();
+      StandaloneTextLayout foldRegionLayout = getFoldRegionLayout();
       return g -> {
         int relativeOffset = 0;
         for (var fragment : foldRegionLayout.getFragmentsInVisualOrder(x)) {
@@ -521,12 +521,12 @@ abstract sealed class VisualLineFragment {
       };
     }
 
-    private @NotNull LineLayout getFoldRegionLayout() {
+    private @NotNull StandaloneTextLayout getFoldRegionLayout() {
       return getView().getFoldRegionLayout(region);
     }
 
     private @NotNull VisualColumn getVisualColumnForXInsideFoldRegion(float x) {
-      LineLayout layout = getFoldRegionLayout();
+      StandaloneTextLayout layout = getFoldRegionLayout();
       for (var fragment : layout.getFragmentsInVisualOrder(0)) {
         if (x <= fragment.getEndX()) {
           return fragment.xToVisualColumn(x);
@@ -536,7 +536,7 @@ abstract sealed class VisualLineFragment {
     }
 
     private float getXForVisualColumnInsideFoldRegion(int column) {
-      LineLayout layout = getFoldRegionLayout();
+      StandaloneTextLayout layout = getFoldRegionLayout();
       for (PositionedLineFragment fragment : layout.getFragmentsInVisualOrder(0)) {
         if (column <= fragment.getEndVisualColumn()) {
           return fragment.visualColumnToX(column);

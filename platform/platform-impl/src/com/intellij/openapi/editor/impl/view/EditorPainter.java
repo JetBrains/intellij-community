@@ -600,7 +600,7 @@ public final class EditorPainter implements TextDrawingCallback {
       float whiteSpaceScale = getWhiteSpaceScale(myEditor);
       final BasicStroke whiteSpaceStroke = new BasicStroke(calcFeatureSize(1, whiteSpaceScale));
 
-      LineLayout prefixLayout = myView.getPrefixLayout();
+      StandaloneTextLayout prefixLayout = myView.getPrefixLayout();
       if (myStartVisualLine == 0 && prefixLayout != null) {
         float width = prefixLayout.getWidth();
         TextAttributes attributes = Objects.requireNonNull(myViewSnapshot.prefixAttributes());
@@ -608,7 +608,7 @@ public final class EditorPainter implements TextDrawingCallback {
         int y = myYShift + myView.visualLineToY(0);
         paintPrefixBackground(attributes.getBackgroundColor(), x, y, width);
         textTasks.add(_ -> {
-          paintLineLayoutWithEffect(
+          paintStandaloneTextWithEffect(
             prefixLayout,
             myCorrector.startX(myStartVisualLine),
             myAscent + myYShift + myView.visualLineToY(0),
@@ -1286,7 +1286,7 @@ public final class EditorPainter implements TextDrawingCallback {
       });
     }
 
-    private float paintLineLayoutWithEffect(LineLayout layout, float x, float y, @Nullable Color color,
+    private float paintStandaloneTextWithEffect(StandaloneTextLayout layout, float x, float y, @Nullable Color color,
                                             @Nullable Color effectColor, @Nullable EffectType effectType) {
       paintTextEffect(x, x + layout.getWidth(), (int)y, effectColor, effectType, false);
       myGraphics.setColor(color);
@@ -1481,7 +1481,7 @@ public final class EditorPainter implements TextDrawingCallback {
         return;
       }
       for (LineExtensionLayout datum : lineExtensions) {
-        x = paintLineLayoutWithEffect(datum.layout(), x, y, datum.info().getColor(), datum.info().getEffectColor(), datum.info().getEffectType());
+        x = paintStandaloneTextWithEffect(datum.layout(), x, y, datum.info().getColor(), datum.info().getEffectColor(), datum.info().getEffectType());
       }
       int currentLineWidth = myCorrector.lineWidth(visualLine, x);
       EditorSizeManager sizeManager = myView.getSizeManager();

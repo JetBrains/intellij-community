@@ -66,7 +66,7 @@ internal data class EditorViewSnapshot private constructor(
   fun caretTopOverhang(): Int = requireMetrics().caretTopOverhang
   fun ascent(): Int = requireMetrics().ascent
   fun prefixText(): String? = prefix?.prefixText
-  fun prefixLayout(): LineLayout? = prefix?.prefixLayout
+  fun prefixLayout(): StandaloneTextLayout? = prefix?.prefixLayout
   fun prefixAttributes(): TextAttributes? = prefix?.prefixAttributes
   fun tabSize(): Int = tabSize
   fun bidiFlags(): Int = bidiFlags
@@ -211,7 +211,7 @@ internal data class EditorViewSnapshot private constructor(
     }
   }
 
-  fun withPrefixLayout(prefixLayout: LineLayout?): EditorViewSnapshot {
+  fun withPrefixLayout(prefixLayout: StandaloneTextLayout?): EditorViewSnapshot {
     return withPrefix(prefix?.withPrefixLayout(prefixLayout))
   }
 

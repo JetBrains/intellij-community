@@ -678,7 +678,9 @@ com.intellij.ide.RemoteDesktopService
 com.intellij.ide.RemoteDesktopService$Listener
 com.intellij.openapi.editor.impl.view.LineLayout
 com.intellij.openapi.editor.impl.view.SingleChunkLayout
-com.intellij.openapi.editor.impl.view.LineLayoutWithSize
+com.intellij.openapi.editor.impl.view.StandaloneTextLayout
+com.intellij.openapi.editor.impl.view.StandaloneTextLayout$Run
+com.intellij.openapi.editor.impl.view.StandaloneTextLayout$FragmentIterator
 com.intellij.openapi.editor.impl.view.MultiChunkLayout
 com.intellij.openapi.editor.impl.view.EditorViewSnapshot
 com.intellij.openapi.editor.impl.view.EditorPainter

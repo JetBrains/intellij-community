@@ -10,13 +10,10 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
-  // optional params
-  private final @Nullable EditorView view;
-  private final @Nullable DocumentText document;
+  private final EditorView view;
+  private final DocumentText document;
   private final int line;
   private final int lineStartOffset;
-
-  // mandatory param
   private final LineBidiRun[] runs;
 
   private final PositionedLineFragment current;
@@ -28,8 +25,8 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
   private @Nullable LineChunk chunk;
 
   VisualOrderIterator(
-    @Nullable EditorView view,
-    @Nullable DocumentText document,
+    @NotNull EditorView view,
+    @NotNull DocumentText document,
     int line,
     int startOffset,
     int startVisualColumn,
@@ -39,7 +36,7 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
     this.view = view;
     this.document = document;
     this.line = line;
-    this.lineStartOffset = document == null ? 0 : document.lineStartOffset(line);
+    this.lineStartOffset = document.lineStartOffset(line);
     this.runs = runsInVisualOrder;
     this.current = new PositionedLineFragment(startOffset, startVisualColumn, startX);
   }
@@ -89,16 +86,13 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
     }
     // run -> chunk -> fragment
     LineBidiRun run = runs[runIndex];
-    var chars = document == null ? null : document.luckyChars();
-    List<LineChunk> chunks = run.getChunks(chars, lineStartOffset);
+    List<LineChunk> chunks = run.getChunks(document.luckyChars(), lineStartOffset);
     if (chunkIndex >= chunks.size()) {
       return null;
     }
     int chunkIndexRtl = run.isRtl() ? (chunks.size() - chunkIndex - 1) : chunkIndex;
     LineChunk found = chunks.get(chunkIndexRtl);
-    if (view != null && document != null) {
-      found.ensureLayout(view, document, line, run.getLevel());
-    }
+    found.ensureLayout(view, document, line, run.getLevel());
     runChunkCount = chunks.size();
     chunk = found;
     return found;

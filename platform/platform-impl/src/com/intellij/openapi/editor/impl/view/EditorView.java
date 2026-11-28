@@ -90,7 +90,6 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 public final class EditorView implements TextDrawingCallback, Disposable, Dumpable, HierarchyListener, VisibleAreaListener {
   private static final Logger LOG = Logger.getInstance(EditorView.class);
   private static final Key<FoldRegionTextLayout> FOLD_REGION_TEXT_LAYOUT = Key.create("text.layout");
-  private static final LineLayout NOT_INITIALIZED_PREFIX = new SingleChunkLayout(null);
   private static final AtomicReferenceFieldUpdater<EditorView, EditorViewSnapshot> SNAPSHOT_UPDATER
     = AtomicReferenceFieldUpdater.newUpdater(EditorView.class, EditorViewSnapshot.class, "mySnapshot");
   private static final String BORDER_PROPERTY = "border";
@@ -244,7 +243,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   }
 
   public float getPrefixTextWidthInPixels() {
-    LineLayout layout = getPrefixLayout();
+    StandaloneTextLayout layout = getPrefixLayout();
     return layout == null ? 0 : layout.getWidth();
   }
 
@@ -427,7 +426,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     checkPrefixAttributes(prefixText, attributes);
     var prefix = (prefixText == null || prefixText.isEmpty()) && attributes == null
                  ? null
-                 : new EditorPrefix(prefixText, attributes, NOT_INITIALIZED_PREFIX);
+                 : new EditorPrefix(prefixText, attributes, StandaloneTextLayout.UNINITIALIZED);
     SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withPrefix(prefix));
     mySizeManager.invalidateRange(0, 0);
   }
@@ -464,7 +463,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withBidiFlags(newBidiFlags)
         .withRtlEnabled(settings.isRtlEnabled())
         .withCaretInsideTabs(settings.isCaretInsideTabs())
-        .withPrefixLayout(NOT_INITIALIZED_PREFIX)
+        .withPrefixLayout(StandaloneTextLayout.UNINITIALIZED)
         .withGridSpec(newGridSpec);
     });
     myLogicalPositionCache.reset(false, getTabSize());
@@ -576,7 +575,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return maxWidth;
   }
 
-  @Nullable LineLayout getPrefixLayout() {
+  @Nullable StandaloneTextLayout getPrefixLayout() {
     FoldRegion[] topLevelRegions = getFoldingModel().fetchTopLevel();
     if (topLevelRegions != null && topLevelRegions.length > 0) {
       FoldRegion firstRegion = topLevelRegions[0];
@@ -656,14 +655,14 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    * A cached layout is valid while the text layout inputs and the font style of the placeholder stay the same.
    * A change of the placeholder text drops it, see {@link #invalidateFoldRegionLayout}.
    */
-  @NotNull LineLayout getFoldRegionLayout(@NotNull FoldRegion foldRegion) {
+  @NotNull StandaloneTextLayout getFoldRegionLayout(@NotNull FoldRegion foldRegion) {
     EditorViewSnapshot viewSnapshot = getSnapshotForTextLayout();
     TextLayoutInputs inputs = viewSnapshot.textLayoutInputs();
     TextAttributes placeholderAttributes = getFoldingModel().getPlaceholderAttributes();
     @FontStyle int fontStyle = placeholderAttributes == null ? Font.PLAIN : placeholderAttributes.getFontType();
     FoldRegionTextLayout cached = foldRegion.getUserData(FOLD_REGION_TEXT_LAYOUT);
     if (cached == null || cached.inputs() != inputs || cached.fontStyle() != fontStyle) {
-      LineLayout layout = LineLayout.createForStandaloneText(
+      StandaloneTextLayout layout = StandaloneTextLayout.create(
         this,
         viewSnapshot,
         StringUtil.replace(foldRegion.getPlaceholderText(), "\n", " "),
@@ -681,7 +680,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   private record FoldRegionTextLayout(
     @NotNull TextLayoutInputs inputs,
     @FontStyle int fontStyle,
-    @NotNull LineLayout layout
+    @NotNull StandaloneTextLayout layout
   ) {}
 
   /**
@@ -986,7 +985,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       EditorViewSnapshot snapshot = mySnapshot;
       if (snapshot.metrics() != EditorViewMetrics.UNINITIALIZED &&
           snapshot.fontResolver() != EditorFontResolver.UNINITIALIZED &&
-          snapshot.prefixLayout() != NOT_INITIALIZED_PREFIX) {
+          snapshot.prefixLayout() != StandaloneTextLayout.UNINITIALIZED) {
         return snapshot;
       }
       initAllLazyFields();
@@ -1020,21 +1019,21 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   }
 
   /**
-   * Returns the prefix layout, and computes it when the snapshot holds {@link #NOT_INITIALIZED_PREFIX}.
+   * Returns the prefix layout, and computes it when the snapshot holds {@link StandaloneTextLayout#UNINITIALIZED}.
    */
-  private @Nullable LineLayout getOrComputePrefixLayout() {
+  private @Nullable StandaloneTextLayout getOrComputePrefixLayout() {
     while (true) {
       EditorViewSnapshot snapshot = getSnapshotForTextLayout();
-      LineLayout layout = snapshot.prefixLayout();
-      if (layout != NOT_INITIALIZED_PREFIX) {
+      StandaloneTextLayout layout = snapshot.prefixLayout();
+      if (layout != StandaloneTextLayout.UNINITIALIZED) {
         return layout;
       }
       String prefixText = snapshot.prefixText();
       TextAttributes attributes = snapshot.prefixAttributes();
       // setPrefix rejects a text without attributes, so the last test only makes the null safety local.
-      LineLayout newPrefixLayout = prefixText == null || prefixText.isEmpty() || attributes == null
-                                   ? null
-                                   : LineLayout.createForStandaloneText(this, snapshot, prefixText, attributes.getFontType());
+      StandaloneTextLayout newPrefixLayout = prefixText == null || prefixText.isEmpty() || attributes == null
+                                             ? null
+                                             : StandaloneTextLayout.create(this, snapshot, prefixText, attributes.getFontType());
       EditorViewSnapshot newSnapshot = snapshot.withPrefixLayout(newPrefixLayout);
       if (SNAPSHOT_UPDATER.compareAndSet(this, snapshot, newSnapshot)) {
         return newPrefixLayout;
@@ -1264,7 +1263,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withFontRenderContext(newContext)
         .withMetrics(EditorViewMetrics.UNINITIALIZED)
         .withFontResolver(createFontResolver(newContext, snapshot.fontResolver().resolvedFontFamilies(), snapshot.gridSpec()))
-        .withPrefixLayout(NOT_INITIALIZED_PREFIX);
+        .withPrefixLayout(StandaloneTextLayout.UNINITIALIZED);
       if (SNAPSHOT_UPDATER.compareAndSet(this, snapshot, newSnapshot)) {
         return true;
       }

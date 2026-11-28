@@ -92,26 +92,6 @@ class LineChunk {
     return true;
   }
 
-  void addFragments(
-    char[] chars,
-    byte level,
-    @NotNull FontFallbackIterator ffi,
-    @NotNull EditorViewSnapshot viewSnapshot
-  ) {
-    fragments = new ArrayList<>();
-    LineFragmentBuilder.addFragments(
-      fragments,
-      chars,
-      getStartOffset(),
-      getEndOffset(),
-      level,
-      null,
-      null,
-      ffi,
-      viewSnapshot
-    );
-  }
-
   void ensureLayout(@NotNull EditorView view, @NotNull DocumentText document, int line, byte level) {
     if (isReal()) {
       view.getTextLayoutCache().onChunkAccess(this);

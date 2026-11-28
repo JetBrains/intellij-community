@@ -6,9 +6,9 @@ import com.intellij.openapi.editor.markup.TextAttributes
 internal class EditorPrefix(
   @JvmField val prefixText: String?,
   @JvmField val prefixAttributes: TextAttributes?,
-  @JvmField val prefixLayout: LineLayout?,
+  @JvmField val prefixLayout: StandaloneTextLayout?,
 ) {
-  fun withPrefixLayout(prefixLayout: LineLayout?): EditorPrefix {
+  fun withPrefixLayout(prefixLayout: StandaloneTextLayout?): EditorPrefix {
     return if (prefixLayout === this.prefixLayout) {
       this
     } else {
