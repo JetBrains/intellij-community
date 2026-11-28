@@ -9,6 +9,7 @@ import com.intellij.ide.actions.OpenInRightSplitAction
 import com.intellij.ide.actions.Switcher
 import com.intellij.ide.dnd.LinuxDragAndDropSupport.uriListFlavor
 import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.ide.projectView.impl.nodes.PsiFileNode
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.ui.UISettingsState
 import com.intellij.injected.editor.DocumentWindow
@@ -929,20 +930,7 @@ class FileEditorManagerTest {
     val file = getSourceFile("1.txt")
     val started = CompletableDeferred<Unit>()
     val proceed = CompletableDeferred<Unit>()
-    registerProvider(object : MockFileEditorProvider(policy = FileEditorPolicy.HIDE_DEFAULT_EDITOR), AsyncFileEditorProvider {
-      override fun accept(project: Project, candidate: VirtualFile): Boolean = candidate == file
-
-      override suspend fun createFileEditor(
-        project: Project,
-        file: VirtualFile,
-        document: Document?,
-        editorCoroutineScope: CoroutineScope,
-      ): FileEditor {
-        started.complete(Unit)
-        proceed.await()
-        return createEditor(project, file)
-      }
-    })
+    registerGatedProvider(file, started, proceed)
     // a subclass that keeps `navigate` navigates the same way as the base class
     val descriptor = if (subclass) object : OpenFileDescriptor(project, file) {} else OpenFileDescriptor(project, file)
     val request = readAction {
@@ -966,6 +954,59 @@ class FileEditorManagerTest {
     finally {
       proceed.complete(Unit)
       navigation.cancelAndJoin()
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource("false,false", "false,true", "true,false", "true,true")
+  fun testProjectViewFileNodeNavigationDoesNotBlockEdt(subclass: Boolean, requestFocus: Boolean): Unit = timeoutRunBlocking {
+    val file = getSourceFile("1.txt")
+    val started = CompletableDeferred<Unit>()
+    val proceed = CompletableDeferred<Unit>()
+    registerGatedProvider(file, started, proceed)
+    val node = readAction {
+      val psiFile = assertThatNotNull(PsiManager.getInstance(project).findFile(file))
+      // a subclass that keeps `navigate` navigates the same way as the base class
+      if (subclass) object : PsiFileNode(project, psiFile, null) {} else PsiFileNode(project, psiFile, null)
+    }
+    val navigation = launch {
+      node.navigateAsync(requestFocus)
+    }
+    try {
+      started.await()
+      withContext(Dispatchers.EDT) {
+        assertThat(navigation.isCompleted).isFalse()
+        assertThat(Thread.currentThread().stackTrace.map { it.methodName }).doesNotContain(::blockingWaitForCompositeFileOpen.name)
+      }
+      proceed.complete(Unit)
+      navigation.join()
+      withContext(Dispatchers.EDT) {
+        assertThat(manager.isFileOpen(file)).isTrue()
+      }
+    }
+    finally {
+      proceed.complete(Unit)
+      navigation.cancelAndJoin()
+    }
+  }
+
+  @Test
+  fun testProjectViewFileNodeKeepsNavigationOfSubclass(): Unit = timeoutRunBlocking {
+    val file = getSourceFile("1.txt")
+    val navigatedOnEdt = CompletableDeferred<Boolean>()
+    val node = readAction {
+      val psiFile = assertThatNotNull(PsiManager.getInstance(project).findFile(file))
+      object : PsiFileNode(project, psiFile, null) {
+        override fun navigate(requestFocus: Boolean, preserveState: Boolean) {
+          navigatedOnEdt.complete(ApplicationManager.getApplication().isDispatchThread)
+        }
+      }
+    }
+
+    node.navigateAsync(true)
+    assertThat(navigatedOnEdt.await()).isTrue()
+    withContext(Dispatchers.EDT) {
+      assertThat(manager.isFileOpen(file)).isFalse()
     }
   }
 
@@ -3122,6 +3163,24 @@ class FileEditorManagerTest {
       bean.pluginDescriptor = module
     }
     FileEditorProviderBean.EP_NAME.point.registerExtension(bean, providerDisposable)
+  }
+
+  /** Registers the only editor provider of [file]. It completes [started], then waits for [proceed] before it creates the editor. */
+  private fun registerGatedProvider(file: VirtualFile, started: CompletableDeferred<Unit>, proceed: CompletableDeferred<Unit>) {
+    registerProvider(object : MockFileEditorProvider(policy = FileEditorPolicy.HIDE_DEFAULT_EDITOR), AsyncFileEditorProvider {
+      override fun accept(project: Project, candidate: VirtualFile): Boolean = candidate == file
+
+      override suspend fun createFileEditor(
+        project: Project,
+        file: VirtualFile,
+        document: Document?,
+        editorCoroutineScope: CoroutineScope,
+      ): FileEditor {
+        started.complete(Unit)
+        proceed.await()
+        return createEditor(project, file)
+      }
+    })
   }
 
   /** Replaces the technology filter until the end of the test, see [TechnologyFilterForTest]. */
