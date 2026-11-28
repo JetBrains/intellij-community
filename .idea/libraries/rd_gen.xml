@@ -1,20 +1,20 @@
 <component name="libraryTable">
   <library name="rd-gen" type="repository">
-    <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-gen:2026.3.2">
+    <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-gen:2027.1.0">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2026.3.2/rd-gen-2026.3.2.jar">
-          <sha256sum>6b60b283229f5c0232c9fb1a3726129ab9b51b63f5e11128e839f1aef5ee3976</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2027.1.0/rd-gen-2027.1.0.jar">
+          <sha256sum>7157273428fcc8fd2af77ee54acb5439108682f14e8dd1f1dd6815af9ea88955</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2026.3.2/rd-gen-2026.3.2.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2027.1.0/rd-gen-2027.1.0.jar!/" />
     </CLASSES>
     <JAVADOC>
-      <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2026.3.2/rd-gen-2026.3.2-javadoc.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2027.1.0/rd-gen-2027.1.0-javadoc.jar!/" />
     </JAVADOC>
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2026.3.2/rd-gen-2026.3.2-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-gen/2027.1.0/rd-gen-2027.1.0-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

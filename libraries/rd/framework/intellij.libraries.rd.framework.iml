@@ -9,21 +9,21 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="rd-framework" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-framework:2026.3.2">
+        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-framework:2027.1.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2026.3.2/rd-framework-2026.3.2.jar">
-              <sha256sum>68f92602bb8d5b884a32d672e4f0648f4d13bc20a946bf727cdba3561059f438</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2027.1.0/rd-framework-2027.1.0.jar">
+              <sha256sum>63e2225bec7b25636dd2cedae7a5e63c37a0d2d367c955c823c62f178f01f6e0</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2026.3.2/rd-framework-2026.3.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2027.1.0/rd-framework-2027.1.0.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2026.3.2/rd-framework-2026.3.2-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2027.1.0/rd-framework-2027.1.0-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2026.3.2/rd-framework-2026.3.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-framework/2027.1.0/rd-framework-2027.1.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

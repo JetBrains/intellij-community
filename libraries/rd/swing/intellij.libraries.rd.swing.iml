@@ -9,21 +9,21 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="rd-swing" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-swing:2026.3.2">
+        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-swing:2027.1.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2026.3.2/rd-swing-2026.3.2.jar">
-              <sha256sum>b96f06b2f5414b444fe804643e0d44819eaaa0ad9fcebd1d7d22cec59e97c591</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2027.1.0/rd-swing-2027.1.0.jar">
+              <sha256sum>3b93f9ce1b0eb7bb288207110126c17f612b4c5a911f8be3d6ca5da8cb648762</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2026.3.2/rd-swing-2026.3.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2027.1.0/rd-swing-2027.1.0.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2026.3.2/rd-swing-2026.3.2-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2027.1.0/rd-swing-2027.1.0-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2026.3.2/rd-swing-2026.3.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-swing/2027.1.0/rd-swing-2027.1.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

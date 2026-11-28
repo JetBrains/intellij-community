@@ -9,21 +9,21 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="rd-core" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-core:2026.3.2">
+        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-core:2027.1.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2026.3.2/rd-core-2026.3.2.jar">
-              <sha256sum>6008a5a146b03c2a11965c69a32d8703d7f0ec9fb1f8c4f5403a6852f1372a56</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2027.1.0/rd-core-2027.1.0.jar">
+              <sha256sum>274b67b5ab0871536c0b3120ffef9cc38a21928c65b545f5bcfb9eaec0b45855</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2026.3.2/rd-core-2026.3.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2027.1.0/rd-core-2027.1.0.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2026.3.2/rd-core-2026.3.2-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2027.1.0/rd-core-2027.1.0-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2026.3.2/rd-core-2026.3.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-core/2027.1.0/rd-core-2027.1.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

@@ -11313,59 +11313,59 @@ http_file(
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-core-2026_3_2_http",
-    downloaded_file_path = "rd-core-2026.3.2.jar",
-    sha256 = "6008a5a146b03c2a11965c69a32d8703d7f0ec9fb1f8c4f5403a6852f1372a56",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-core/2026.3.2/rd-core-2026.3.2.jar",
+    name = "com_jetbrains_rd-rd-core-2027_1_0_http",
+    downloaded_file_path = "rd-core-2027.1.0.jar",
+    sha256 = "274b67b5ab0871536c0b3120ffef9cc38a21928c65b545f5bcfb9eaec0b45855",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-core/2027.1.0/rd-core-2027.1.0.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-core-2026_3_2-sources_http",
-    downloaded_file_path = "rd-core-2026.3.2-sources.jar",
-    sha256 = "8851bb88256940f685e2e651cc21c2d9e2e13c6c7b69fd866c7b35bd1f02efb9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-core/2026.3.2/rd-core-2026.3.2-sources.jar",
+    name = "com_jetbrains_rd-rd-core-2027_1_0-sources_http",
+    downloaded_file_path = "rd-core-2027.1.0-sources.jar",
+    sha256 = "9f8b1dcefada87b3ff0d27d788acfcb0863feac835c047c3dd802057b94a3ac4",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-core/2027.1.0/rd-core-2027.1.0-sources.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-framework-2026_3_2_http",
-    downloaded_file_path = "rd-framework-2026.3.2.jar",
-    sha256 = "68f92602bb8d5b884a32d672e4f0648f4d13bc20a946bf727cdba3561059f438",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-framework/2026.3.2/rd-framework-2026.3.2.jar",
+    name = "com_jetbrains_rd-rd-framework-2027_1_0_http",
+    downloaded_file_path = "rd-framework-2027.1.0.jar",
+    sha256 = "63e2225bec7b25636dd2cedae7a5e63c37a0d2d367c955c823c62f178f01f6e0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-framework/2027.1.0/rd-framework-2027.1.0.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-framework-2026_3_2-sources_http",
-    downloaded_file_path = "rd-framework-2026.3.2-sources.jar",
-    sha256 = "ca3c106177cfc61bd46a1af742533ee056ad4100324f5b89153653d2eee897f3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-framework/2026.3.2/rd-framework-2026.3.2-sources.jar",
+    name = "com_jetbrains_rd-rd-framework-2027_1_0-sources_http",
+    downloaded_file_path = "rd-framework-2027.1.0-sources.jar",
+    sha256 = "acbf2460caba0cb3eb07554497857f3daec7209a76e4fcae07f65ab311954270",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-framework/2027.1.0/rd-framework-2027.1.0-sources.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-swing-2026_3_2_http",
-    downloaded_file_path = "rd-swing-2026.3.2.jar",
-    sha256 = "b96f06b2f5414b444fe804643e0d44819eaaa0ad9fcebd1d7d22cec59e97c591",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-swing/2026.3.2/rd-swing-2026.3.2.jar",
+    name = "com_jetbrains_rd-rd-swing-2027_1_0_http",
+    downloaded_file_path = "rd-swing-2027.1.0.jar",
+    sha256 = "3b93f9ce1b0eb7bb288207110126c17f612b4c5a911f8be3d6ca5da8cb648762",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-swing/2027.1.0/rd-swing-2027.1.0.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-swing-2026_3_2-sources_http",
-    downloaded_file_path = "rd-swing-2026.3.2-sources.jar",
-    sha256 = "e33c3448d75e9ea7bbc6aee1505f41abb211ad530c2b5bd739ca87d009ddc478",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-swing/2026.3.2/rd-swing-2026.3.2-sources.jar",
+    name = "com_jetbrains_rd-rd-swing-2027_1_0-sources_http",
+    downloaded_file_path = "rd-swing-2027.1.0-sources.jar",
+    sha256 = "8acef9bfe9a2560502e656a69bc1ded29a4bbd42f6e92166585f7590549343f8",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-swing/2027.1.0/rd-swing-2027.1.0-sources.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-text-2026_3_2_http",
-    downloaded_file_path = "rd-text-2026.3.2.jar",
-    sha256 = "1c73331a2e83e3027d8d330964195f7e24a406d48924d378d5b7bf2d949493e9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-text/2026.3.2/rd-text-2026.3.2.jar",
+    name = "com_jetbrains_rd-rd-text-2027_1_0_http",
+    downloaded_file_path = "rd-text-2027.1.0.jar",
+    sha256 = "6721d9f197179489d0c2d437d8c9da76baeff229ab69b7d4093cb716c7b49638",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-text/2027.1.0/rd-text-2027.1.0.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-text-2026_3_2-sources_http",
-    downloaded_file_path = "rd-text-2026.3.2-sources.jar",
-    sha256 = "6ee36a126eb0f1b2bd5e9bd41a3ae96339de315f6b8bd5e8bf78da8a2bad27ab",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-text/2026.3.2/rd-text-2026.3.2-sources.jar",
+    name = "com_jetbrains_rd-rd-text-2027_1_0-sources_http",
+    downloaded_file_path = "rd-text-2027.1.0-sources.jar",
+    sha256 = "4212b358aad914e1f4d38bafc6ffcb946c7d614e692d07e955a8e8579c03d2a0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-text/2027.1.0/rd-text-2027.1.0-sources.jar",
 )
 
 http_file(
@@ -15387,17 +15387,17 @@ http_file(
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-gen-2026_3_2_http",
-    downloaded_file_path = "rd-gen-2026.3.2.jar",
-    sha256 = "6b60b283229f5c0232c9fb1a3726129ab9b51b63f5e11128e839f1aef5ee3976",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-gen/2026.3.2/rd-gen-2026.3.2.jar",
+    name = "com_jetbrains_rd-rd-gen-2027_1_0_http",
+    downloaded_file_path = "rd-gen-2027.1.0.jar",
+    sha256 = "7157273428fcc8fd2af77ee54acb5439108682f14e8dd1f1dd6815af9ea88955",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-gen/2027.1.0/rd-gen-2027.1.0.jar",
 )
 
 http_file(
-    name = "com_jetbrains_rd-rd-gen-2026_3_2-sources_http",
-    downloaded_file_path = "rd-gen-2026.3.2-sources.jar",
-    sha256 = "209d93db1bd213bd9c6c1e78d19a41f54f7ff7dfa4c30573216f839a10b41b91",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/rd/rd-gen/2026.3.2/rd-gen-2026.3.2-sources.jar",
+    name = "com_jetbrains_rd-rd-gen-2027_1_0-sources_http",
+    downloaded_file_path = "rd-gen-2027.1.0-sources.jar",
+    sha256 = "62215963c386e319d9b3fc094c895aa2c692cfa7370a15306382c3ce9f481a18",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/rd/rd-gen/2027.1.0/rd-gen-2027.1.0-sources.jar",
 )
 
 http_file(
