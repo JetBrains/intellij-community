@@ -82,4 +82,9 @@ object JavaKeywords {
   const val WHEN: @NlsSafe String = "when"
   const val WITH: @NlsSafe String = "with"
   const val YIELD: @NlsSafe String = "yield"
+
+  /** The soft keywords. The lexer reads each of them as an identifier, and the parser reads it as a keyword in some places. */
+  val SOFT_KEYWORDS: Set<String> = setOf(
+    EXPORTS, MODULE, OPEN, OPENS, PERMITS, PROVIDES, RECORD, REQUIRES, SEALED, TO, TRANSITIVE, USES, VALUE, VAR, WHEN, WITH, YIELD,
+  )
 }
