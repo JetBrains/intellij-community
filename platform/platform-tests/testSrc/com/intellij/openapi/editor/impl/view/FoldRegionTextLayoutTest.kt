@@ -11,12 +11,15 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.UsePMarkerImplementation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+
+private const val HEBREW_LETTERS = "\u05d0\u05d1\u05d2"
 
 @TestApplication
 @UsePMarkerImplementation
@@ -62,6 +65,25 @@ internal class FoldRegionTextLayoutTest {
       assertNotSame(firstLayout, updated)
       assertTrue(updated.width > firstLayout.width)
       assertSame(secondLayout, editor.view.getFoldRegionLayout(second))
+    }
+  }
+
+  @Test
+  fun `a placeholder with right-to-left text maps its visual columns to offsets`(): Unit = timeoutRunBlocking {
+    withEditor { editor ->
+      val region = addFoldRegion(editor, 0, 5, "ab $HEBREW_LETTERS")
+      editor.foldingModel.runBatchFoldingOperation { region.isExpanded = false }
+      val view = editor.view
+      assertEquals(
+        listOf(0, 1, 2, 3, 5, 4, 3),
+        (0..6).map { view.visualColumnToOffsetInFoldRegion(region, it, false) },
+        "The left-to-right run takes the visual columns 0 to 3, and the right-to-left run takes 3 to 6 in the reverse order",
+      )
+      assertEquals(
+        6,
+        view.visualColumnToOffsetInFoldRegion(region, 3, true),
+        "The visual start of the right-to-left run is the end of its text",
+      )
     }
   }
 
