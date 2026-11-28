@@ -2,39 +2,46 @@
 package com.jetbrains.python.spellchecker;
 
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
-import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
-import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
-import com.intellij.python.sdk.backend.evolution.EvoPyProject;
+import com.intellij.python.sdk.backend.PythonInterpreter;
+import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.jetbrains.python.PyNames;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectKt;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 
 public class PythonSpellcheckerGenerateDictionariesAction extends AnAction {
   @Override
+  public void update(@NotNull AnActionEvent e) {
+    PyProject pyProject = e.getData(PyProjectDataKeys.PY_PROJECT);
+    e.getPresentation().setEnabled(pyProject != null && EvoPyProjectModelKt.getInterpreterIfReady(pyProject) != null);
+  }
+
+  @Override
   public void actionPerformed(@NotNull AnActionEvent e) {
-    Module module = e.getData(PlatformCoreDataKeys.MODULE);
-    if (module == null) {
+    PyProject pyProject = e.getData(PyProjectDataKeys.PY_PROJECT);
+    if (pyProject == null) {
       return;
     }
-    VirtualFile[] contentRoots = ModuleRootManager.getInstance(module).getContentRoots();
-    if (contentRoots.length == 0) {
+    List<VirtualFile> contentRoots = PyProjectRootsKt.getContentRoots(pyProject);
+    if (contentRoots.isEmpty()) {
       return;
     }
-    EvoPyProject pyProject = EvoPyProjectModelKt.findEvoPyProjectIfReady(module);
-    PythonInterpreter interpreter = pyProject == null ? null : pyProject.getInterpreter();
+    PythonInterpreter interpreter = EvoPyProjectModelKt.getInterpreterIfReady(pyProject);
     if (interpreter == null) {
       return;
     }
 
-    final PythonSpellcheckerDictionaryGenerator generator = new PythonSpellcheckerDictionaryGenerator(module.getProject(),
-                                                                                                      contentRoots[0].getPath() + "/dicts");
+    final PythonSpellcheckerDictionaryGenerator generator = new PythonSpellcheckerDictionaryGenerator(PyProjectKt.getProject(pyProject),
+                                                                                                      contentRoots.get(0).getPath() + "/dicts");
 
     VirtualFile[] roots = PythonInterpreterExtKt.getClassRoots(interpreter);
     for (VirtualFile root : roots) {

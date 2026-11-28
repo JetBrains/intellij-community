@@ -7,12 +7,11 @@ import com.intellij.ide.fileTemplates.actions.AttributesDefaults
 import com.intellij.ide.fileTemplates.actions.CreateFromTemplateAction
 import com.intellij.ide.fileTemplates.ui.CreateFromTemplateDialog
 import com.intellij.python.pyproject.model.api.PyProjectDataKeys
+import com.intellij.python.pyproject.model.evolution.getInterpreterIfReady
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Comparing
 import com.intellij.openapi.util.text.StringUtil
@@ -25,9 +24,10 @@ import com.intellij.util.SystemProperties
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.packaging.PyPackageUtil
-import com.jetbrains.python.project.pyProject
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.project
+import com.jetbrains.python.project.sourceAndContentRoots
 import com.jetbrains.python.project.sourceRoots
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
 import com.jetbrains.python.psi.resolve.isPackageAvailable
 import java.util.function.Supplier
@@ -63,12 +63,10 @@ class CreateSetupPyAction : CreateFromTemplateAction(
   }
 
   override fun getTargetDirectory(dataContext: DataContext, view: IdeView?): PsiDirectory? {
-    val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
-    if (module != null) {
-      val sourceRoots = PyUtil.getSourceRoots(module)
-      if (!sourceRoots.isEmpty()) {
-        return PsiManager.getInstance(module.getProject()).findDirectory(sourceRoots.iterator().next()!!)
-      }
+    val pyProject = dataContext.pyProject()
+    val sourceRoot = pyProject?.sourceAndContentRoots?.firstOrNull()
+    if (sourceRoot != null) {
+      return PsiManager.getInstance(pyProject.project).findDirectory(sourceRoot)
     }
     return super.getTargetDirectory(dataContext, view)
   }
@@ -107,38 +105,34 @@ private val visibleNames: MutableMap<String?, String?>
     return attributeToName
   }
 
+/** The [PyProject] that the `update` read in the background. */
+private fun DataContext.pyProject(): PyProject? = PyProjectDataKeys.PY_PROJECT.getData(this)
+
 private fun getSetupImport(dataContext: DataContext): String {
-  val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
-  return if (hasSetuptoolsPackage(module)) "from setuptools import setup" else "from distutils.core import setup"
+  val pyProject = dataContext.pyProject()
+  return if (pyProject != null && hasSetuptoolsPackage(pyProject)) "from setuptools import setup" else "from distutils.core import setup"
 }
 
 private val SETUPTOOLS_MARKER = PackageAvailabilitySpec("setuptools", "setuptools.setup")
 
-private fun hasSetuptoolsPackage(module: Module?): Boolean {
-  if (module == null) return false
-  return isPackageAvailable(module, SETUPTOOLS_MARKER)
+private fun hasSetuptoolsPackage(pyProject: PyProject): Boolean {
+  val interpreter = pyProject.getInterpreterIfReady() ?: return false
+  return isPackageAvailable(pyProject.project, interpreter, SETUPTOOLS_MARKER)
 }
 
 private fun getPackageList(dataContext: DataContext): String {
-  val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
-  if (module != null) {
-    val packageNames = module.pyProject?.let(PyPackageUtil::getPackageNames).orEmpty()
-    return "['" + StringUtil.join(packageNames, "', '") + "']"
-  }
-  return "[]"
+  val pyProject = dataContext.pyProject() ?: return "[]"
+  return "['" + StringUtil.join(PyPackageUtil.getPackageNames(pyProject), "', '") + "']"
 }
 
 private fun getPackageDirs(dataContext: DataContext): String {
-  val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
-  if (module != null) {
-    val sourceRoots = module.pyProject?.sourceRoots().orEmpty()
-    for (sourceRoot in sourceRoots) {
-      // TODO notify if we have multiple source roots and can't build mapping automatically
-      val contentRoot = ProjectFileIndex.getInstance(module.getProject()).getContentRootForFile(sourceRoot)
-      if (contentRoot != null && !Comparing.equal<VirtualFile?>(contentRoot, sourceRoot)) {
-        val relativePath: String = VfsUtilCore.getRelativePath(sourceRoot, contentRoot, '/')!!
-        return "\n    package_dir={'': '" + relativePath + "'},"
-      }
+  val pyProject = dataContext.pyProject() ?: return ""
+  for (sourceRoot in pyProject.sourceRoots()) {
+    // TODO notify if we have multiple source roots and can't build mapping automatically
+    val contentRoot = ProjectFileIndex.getInstance(pyProject.project).getContentRootForFile(sourceRoot)
+    if (contentRoot != null && !Comparing.equal<VirtualFile?>(contentRoot, sourceRoot)) {
+      val relativePath: String = VfsUtilCore.getRelativePath(sourceRoot, contentRoot, '/')!!
+      return "\n    package_dir={'': '" + relativePath + "'},"
     }
   }
   return ""

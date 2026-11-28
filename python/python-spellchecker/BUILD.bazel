@@ -49,6 +49,7 @@ jvm_library(
         "//python/python-ast:ast",
         "//python/python-psi-api:psi",
         "//python/python-psi-impl:psi-impl",
+        "//python/openapi:community",
         "//python/python-pyproject:pyproject",
         "//python/python-sdk/backend",
     ],
