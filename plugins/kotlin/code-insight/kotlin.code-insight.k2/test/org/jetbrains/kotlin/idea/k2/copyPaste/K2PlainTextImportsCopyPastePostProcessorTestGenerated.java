@@ -72,4 +72,24 @@ public class K2PlainTextImportsCopyPastePostProcessorTestGenerated extends Abstr
     public void testNonLeadingImport() throws Exception {
         runTest("testData/copyPaste/plainTextImports/NonLeadingImport.test");
     }
+
+    @TestMetadata("PasteAfterLineComment.test")
+    public void testPasteAfterLineComment() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/PasteAfterLineComment.test");
+    }
+
+    @TestMetadata("PasteIntoBlockComment.test")
+    public void testPasteIntoBlockComment() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/PasteIntoBlockComment.test");
+    }
+
+    @TestMetadata("PasteIntoKDoc.test")
+    public void testPasteIntoKDoc() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/PasteIntoKDoc.test");
+    }
+
+    @TestMetadata("PasteIntoString.test")
+    public void testPasteIntoString() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/PasteIntoString.test");
+    }
 }

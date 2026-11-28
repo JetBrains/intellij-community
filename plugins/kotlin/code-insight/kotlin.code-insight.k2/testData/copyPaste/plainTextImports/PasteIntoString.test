@@ -1,0 +1,17 @@
+// TARGET_FILE_NAME: Target.kt
+// COPIED_TEXT
+// comment
+import java.util.Properties
+// TARGET_TEXT
+package pack
+
+val v1 = """
+<caret>
+"""
+// EXPECTED_TEXT
+package pack
+
+val v1 = """
+// comment
+import java.util.Properties
+"""

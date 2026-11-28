@@ -9,13 +9,16 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Ref
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
+import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.idea.base.codeInsight.copyPaste.ReviewAddedImports.reviewAddedImports
 import org.jetbrains.kotlin.idea.base.psi.imports.addImport
 import org.jetbrains.kotlin.psi.KtCodeFragment
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.resolve.ImportPath
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
@@ -81,6 +84,9 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         val targetFile = PsiDocumentManager.getInstance(project).getPsiFile(document) as? KtFile ?: return
         if (targetFile is KtCodeFragment) return
 
+        PsiDocumentManager.getInstance(project).commitDocument(document)
+        if (targetFile.isInsideCommentOrString(bounds.startOffset)) return
+
         val pastedText = document.getText(bounds.textRange)
         val importBlock = parseLeadingImportBlock(project, pastedText) ?: return
 
@@ -100,6 +106,19 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
 
             reviewAddedImports(project, editor, targetFile, addedImports)
         }
+    }
+
+    /**
+     * Whether the text at [offset] continues a comment or a string that starts before [offset].
+     */
+    private fun KtFile.isInsideCommentOrString(offset: Int): Boolean {
+        val leaf = findElementAt(offset) ?: return false
+        val container = PsiTreeUtil.getNonStrictParentOfType(
+            leaf,
+            PsiComment::class.java,
+            KtStringTemplateExpression::class.java,
+        ) ?: return false
+        return container.textRange.startOffset < offset
     }
 
     private fun String.mayStartWithImportBlock(): Boolean = scanLeadingImportBlock(this) != null
