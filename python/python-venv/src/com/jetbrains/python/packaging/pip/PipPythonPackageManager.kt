@@ -3,7 +3,6 @@ package com.jetbrains.python.packaging.pip
 
 import com.intellij.python.sdk.backend.languageLevel
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.eel.EelApi
 import com.intellij.psi.PsiFile
@@ -63,7 +62,7 @@ open class PipPythonPackageManager(interpreter: PythonInterpreter) : PythonPacka
   override val dependenciesExporter: DependenciesExporter?
     get() = object : DependenciesExporter {
       override fun export(file: PsiFile) {
-        val pyProject = ModuleUtilCore.findModuleForPsiElement(file)?.pyProject ?: return
+        val pyProject = file.pyProject ?: return
         PyPackageCoroutine.launch(pyProject.project) { PyRequirementsSyncService.getInstance().syncWithImports(pyProject) }
       }
     }

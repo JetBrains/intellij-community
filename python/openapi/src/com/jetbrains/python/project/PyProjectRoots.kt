@@ -6,9 +6,11 @@ package com.jetbrains.python.project
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiElement
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.project.impl.PyProjectService
 import org.jetbrains.annotations.ApiStatus
@@ -65,6 +67,14 @@ private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUn
  */
 @get:ApiStatus.Internal
 val Module.pyProject: PyProject? get() = service.getPyProjectWithoutJpsSync(this)
+
+/**
+ * The [PyProject] of the module of this element, as it is now, see [Module.pyProject]. `null` for an element outside a
+ * module, such as a library file, and for a module that is no Python project.
+ */
+@get:ApiStatus.Internal
+@get:RequiresReadLock(generateAssertion = false)
+val PsiElement.pyProject: PyProject? get() = ModuleUtilCore.findModuleForPsiElement(this)?.pyProject
 
 /** The [PyProject] whose [PyProject.name] is [name], as it is now, or `null`. See [pyProjects]. */
 @ApiStatus.Internal

@@ -10,7 +10,6 @@ import com.intellij.lang.ASTFactory;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Comparing;
@@ -1073,11 +1072,8 @@ public final class PyUtil {
    * @return Source roots <strong>and</strong> content roots for element's project
    */
   public static @NotNull Collection<VirtualFile> getSourceRoots(@NotNull PsiElement foothold) {
-    final Module module = ModuleUtilCore.findModuleForPsiElement(foothold);
-    if (module != null) {
-      return getSourceRoots(module);
-    }
-    return Collections.emptyList();
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(foothold);
+    return pyProject != null ? PyProjectRootsKt.getSourceAndContentRoots(pyProject) : Collections.emptyList();
   }
 
   /**

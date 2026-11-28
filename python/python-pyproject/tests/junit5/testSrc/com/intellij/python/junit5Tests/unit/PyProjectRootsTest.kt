@@ -16,6 +16,7 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiManager
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.api.PyProjectDataKeys
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
@@ -27,6 +28,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
@@ -141,6 +143,18 @@ internal class PyProjectRootsTest {
       assertThat(pyProject.containsFile(roots.build)).isFalse()
       assertThat(pyProject.containsFile(inBuild)).isFalse()
       assertThat(pyProject.containsFile(outside)).isFalse()
+    }
+  }
+
+  @Test
+  fun `a PSI element gives the Python project of its module`(): Unit = timeoutRunBlocking {
+    val inBase = newFile(rootFixture.get().resolve("main.py"))
+    val inOtherModule = newFile(otherRootFixture.get().resolve("other.py"))
+
+    readAction {
+      val psiManager = PsiManager.getInstance(pyProject.project)
+      assertThat(psiManager.findFile(inBase)!!.pyProject).isEqualTo(pyProject)
+      assertThat(psiManager.findFile(inOtherModule)!!.pyProject).isEqualTo(otherModuleFixture.get().pyProject)
     }
   }
 

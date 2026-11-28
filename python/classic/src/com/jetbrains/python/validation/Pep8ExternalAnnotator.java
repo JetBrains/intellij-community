@@ -20,7 +20,6 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
-import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
@@ -44,7 +43,6 @@ import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.PythonLanguage;
 import com.jetbrains.python.codeInsight.imports.OptimizeImportsQuickFix;
-import com.jetbrains.python.documentation.docstrings.DocStringParser;
 import com.jetbrains.python.formatter.PyCodeStyleSettings;
 import com.jetbrains.python.inspections.PyPep8Inspection;
 import com.jetbrains.python.inspections.flake8.Flake8InspectionSuppressor;
@@ -150,9 +148,8 @@ public final class Pep8ExternalAnnotator extends ExternalAnnotator<Pep8ExternalA
       ignoredErrors.add("E261"); // At least two spaces before inline comment
     }
 
-    final Module module = DocStringParser.getModuleForElement(psiFile);
     return new State(psiFile.getProject(),
-                     module == null ? null : PyProjectRootsKt.getPyProject(module),
+                     PyProjectRootsKt.getPyProject(psiFile),
                      psiFile.getText(),
                      profile.getErrorLevel(key, psiFile),
                      ignoredErrors,
