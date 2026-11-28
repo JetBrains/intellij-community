@@ -45,12 +45,6 @@ class MergeConflictIterativeDataHolder(
   fun getMergeConflictModel(file: VirtualFile): MergeConflictModel? = mergeConflictModels[file]
 
   @RequiresEdt
-  fun isFileResolved(file: VirtualFile): Boolean {
-    val mergeConflictModel = mergeConflictModels[file] ?: return false
-    return mergeConflictModel.getAllChanges().all { change -> change.isResolved }
-  }
-
-  @RequiresEdt
   fun getResolvedFilesAndModels(): Map<VirtualFile, MergeConflictModel> {
     return mergeConflictModels.filter { it.value.getUnresolvedChanges().isEmpty() }
   }
@@ -100,28 +94,6 @@ class MergeConflictIterativeDataHolder(
       MergeModelPreparation.Prepared(model)
     }
 
-  @RequiresEdt
-  fun getAiFileSnapshot(file: VirtualFile): MergeConflictAiFileSnapshot? {
-    val model = mergeConflictModels[file] ?: return null
-    val changes = model.getAllChanges()
-    return MergeConflictAiFileSnapshot(
-      totalConflicts = changes.size,
-      resolvedConflicts = changes.count { it.isResolved },
-      unresolvedConflicts = changes.count { !it.isResolved },
-    )
-  }
-
-  @RequiresEdt
-  fun resolveAutoResolvableConflicts(file: VirtualFile): Boolean {
-    val model = mergeConflictModels[file] ?: return false
-    if (model.getAutoResolvableChanges().isEmpty()) return false
-
-    runWriteAction {
-      model.resolveAllChangesAutomatically()
-    }
-    return true
-  }
-
   private fun isMergeRequestSupported(mergeRequest: TextMergeRequest): Boolean {
     return when (DiffManagerEx.getInstance().getHandler(project, mergeRequest)) {
       is MergeRequestHandler.BuiltInHandler -> true
@@ -144,10 +116,3 @@ sealed interface MergeModelPreparation {
   /** The rediff of the merge model stopped with the [failure], so the file has no merge model. */
   data class Failed(val failure: MergeRediffResult.Failure) : MergeModelPreparation
 }
-
-@ApiStatus.Internal
-data class MergeConflictAiFileSnapshot(
-  @JvmField val totalConflicts: Int,
-  @JvmField val resolvedConflicts: Int,
-  @JvmField val unresolvedConflicts: Int,
-)
