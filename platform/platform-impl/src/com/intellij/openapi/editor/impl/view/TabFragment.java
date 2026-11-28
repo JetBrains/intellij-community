@@ -9,7 +9,8 @@ import java.awt.Graphics2D;
 import java.util.function.Consumer;
 
 /**
- * A single Tab character
+ * A single tab character.
+ * Its x coordinates are relative to the text origin of the line, so its tab stops are multiples of the tab width.
  */
 final class TabFragment implements LineFragment {
   private final EditorView myView;
@@ -107,8 +108,7 @@ final class TabFragment implements LineFragment {
 
   private float getNextTabStop(float x) {
     EditorViewSnapshot view = view();
-    int leftInset = myView.getInsets().left;
-    return EditorUtil.nextTabStop(x - leftInset, view.plainSpaceWidth(), view.tabSize()) + leftInset;
+    return EditorUtil.nextTabStop(x, view.plainSpaceWidth(), view.tabSize());
   }
 
   private @NotNull EditorViewSnapshot view() {

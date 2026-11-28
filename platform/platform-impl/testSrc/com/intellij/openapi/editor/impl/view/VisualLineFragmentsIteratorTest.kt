@@ -7,6 +7,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.VisualPosition
 import com.intellij.openapi.editor.impl.EditorImpl
+import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.MockFontLayoutService
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -20,10 +21,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.awt.geom.Point2D
+import javax.swing.BorderFactory
 
 private const val CHAR_WIDTH = 10
 private const val LINE_HEIGHT = 10
 private const val DESCENT = 2
+private const val TAB_SIZE = 4
 private const val THREE_LINES = "abcdefghij\nklmn\nopqrstuvwx"
 private val LINE_WITH_INLAY_AND_FOLD_REGION = listOf(Kind.TEXT, Kind.INLAY, Kind.TEXT, Kind.FOLD_REGION, Kind.TEXT)
 
@@ -245,6 +248,48 @@ internal class VisualLineFragmentsIteratorTest {
   }
 
   @Test
+  fun `a tab stop is relative to the text origin in an editor with a left inset`(): Unit = withEditor("a\tb") { editor ->
+    editor.settings.setTabSize(TAB_SIZE)
+    editor.setLeftInset(7)
+    assertEquals(
+      listOf(
+        FragmentState(Kind.TEXT, offsets = 0..1, columns = 0..1, x = 0f..10f),
+        FragmentState(Kind.TEXT, offsets = 1..2, columns = 1..4, x = 10f..40f),
+        FragmentState(Kind.TEXT, offsets = 2..3, columns = 4..5, x = 40f..50f),
+      ),
+      editor.fragmentsAt(0),
+    )
+    assertEquals(47.0, editor.offsetToPoint2D(2, false, false).x)
+    assertEquals(listOf(Kind.TEXT, Kind.TEXT, Kind.TEXT), editor.checkFragmentCoordinates(false))
+  }
+
+  @Test
+  fun `a tab stop after the prefix is relative to the text origin`(): Unit = withEditor("\tb") { editor ->
+    editor.settings.setTabSize(TAB_SIZE)
+    editor.setLeftInset(7)
+    editor.setPrefixTextAndAttributes("pp", TextAttributes())
+    assertEquals(
+      listOf(
+        FragmentState(Kind.TEXT, offsets = 0..1, columns = 0..2, x = 20f..40f),
+        FragmentState(Kind.TEXT, offsets = 1..2, columns = 2..3, x = 40f..50f),
+      ),
+      editor.fragmentsAt(0),
+    )
+    assertEquals(listOf(Kind.TEXT, Kind.TEXT), editor.checkFragmentCoordinates(false))
+  }
+
+  @Test
+  fun `a tab stop is relative to the text origin in a right-aligned editor`(): Unit = withEditor("a\tb") { editor ->
+    editor.settings.setTabSize(TAB_SIZE)
+    editor.setLeftInset(7)
+    editor.alignRight()
+    val lineStartX = editor.offsetToPoint2D(0, false, false).x
+    assertTrue(lineStartX > 500, "the line must be shifted to the right: $lineStartX")
+    assertEquals(lineStartX + 40, editor.offsetToPoint2D(2, false, false).x)
+    assertEquals(listOf(Kind.TEXT, Kind.TEXT, Kind.TEXT), editor.checkFragmentCoordinates(true))
+  }
+
+  @Test
   fun `an empty line uses the shift of its visual line`(): Unit = withEditor("ab\ncd\n\nlonger line") { editor ->
     editor.addCollapsedFoldRegion(1, 4, ".")
     editor.alignRight()
@@ -286,7 +331,7 @@ private enum class Kind {
 /**
  * A copy of the values of one fragment.
  * The iterator returns one [VisualLineFragment] object for all fragments of a kind, so a test keeps copies.
- * The x range is relative to the line start x of a left-aligned editor.
+ * The x range is relative to the text origin of a left-aligned editor, which is its left inset.
  */
 private data class FragmentState(
   val kind: Kind,
@@ -336,6 +381,10 @@ private fun EditorImpl.originX(): Float {
 private fun EditorImpl.alignRight() {
   setHorizontalTextAlignment(EditorImpl.TEXT_ALIGNMENT_RIGHT)
   contentComponent.setSize(1000, 100)
+}
+
+private fun EditorImpl.setLeftInset(left: Int) {
+  contentComponent.border = BorderFactory.createEmptyBorder(0, left, 0, 0)
 }
 
 private fun EditorImpl.addInlay(offset: Int, widthInPixels: Int) {

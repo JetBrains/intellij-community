@@ -18,8 +18,8 @@ abstract sealed class VisualLineFragment {
   private final EditorView view;
   private final int visualLineStartOffset;
   /**
-   * The x shift of a right-aligned visual line, or 0.
-   * The x coordinates of a fragment include it. The x coordinates of a {@link PositionedLineFragment} do not.
+   * The x of the text origin of the visual line: the left inset, or the start of a right-aligned line.
+   * The x coordinates of a fragment include it. The x coordinates of a {@link PositionedLineFragment} are relative to it.
    */
   private final float xOffset;
   private float startX;
@@ -35,7 +35,7 @@ abstract sealed class VisualLineFragment {
   }
 
   /**
-   * Sets the bounds of this fragment. The x coordinates do not include the x shift of a right-aligned line.
+   * Sets the bounds of this fragment. The x coordinates are relative to the text origin.
    */
   final void setBounds(
     float startX,

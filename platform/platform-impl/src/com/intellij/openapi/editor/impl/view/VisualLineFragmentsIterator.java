@@ -95,10 +95,12 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       startOrPrevWrapIndex
     );
     int startFoldingIndex = foldingModel.getLastCollapsedRegionBefore(visualLineStartOffset) + 1;
-    float xOffset = 0;
+    float xOffset;
     if (align && view.getEditor().isRightAligned()) {
       int visualLine = view.offsetToVisualLine(offset, beforeSoftWrap);
-      xOffset = calculateXOffset(view, visualLine);
+      xOffset = view.getRightAlignmentLineStartX(visualLine);
+    } else {
+      xOffset = view.getInsets().left;
     }
     int startLogicalLine = document.lineNumber(visualLineStartOffset);
     this(
@@ -121,9 +123,11 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     boolean align
   ) {
     assert !visualLinesIterator.atEnd();
-    float xOffset = 0;
+    float xOffset;
     if (align && view.getEditor().isRightAligned()) {
-      xOffset = calculateXOffset(view, visualLinesIterator.getVisualLine());
+      xOffset = view.getRightAlignmentLineStartX(visualLinesIterator.getVisualLine());
+    } else {
+      xOffset = view.getInsets().left;
     }
     this(
       view,
@@ -294,15 +298,17 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     );
   }
 
+  /**
+   * Returns the x of the start of the visual line, relative to the text origin.
+   */
   private float calculateStartX(int visualLineStartOffset, @Nullable SoftWrapEx startOrPrevWrap) {
-    int leftInset = myView.getInsets().left;
     if (visualLineStartOffset == 0) {
-      return leftInset + myView.getPrefixTextWidthInPixels();
+      return myView.getPrefixTextWidthInPixels();
     }
     if (startOrPrevWrap != null && visualLineStartOffset == startOrPrevWrap.getStart()) {
-      return (float)(leftInset + alignToInt(startOrPrevWrap.getIndentInPixels()));
+      return (float)alignToInt(startOrPrevWrap.getIndentInPixels());
     }
-    return leftInset;
+    return 0;
   }
 
   private void enterSegment(
@@ -486,10 +492,6 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       return startOrPrevWrap.getIndentInColumns();
     }
     return 0;
-  }
-
-  private static float calculateXOffset(@NotNull EditorView view, int visualLine) {
-    return view.getRightAlignmentLineStartX(visualLine) - view.getInsets().left;
   }
 
   private static @Nullable SoftWrapEx getSoftWrap(@NotNull List<? extends SoftWrapEx> softWraps, int index) {
