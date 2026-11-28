@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.merge
 
+import com.intellij.diff.merge.IterativeResolveSupport
 import com.intellij.diff.merge.MergeRequest
 import com.intellij.diff.merge.MergeResult
 import com.intellij.diff.statistics.FileOpenedFrom
@@ -29,7 +30,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -79,18 +79,25 @@ internal class MultipleFileMergeModelTest {
       val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable)
       assertNull(model.state.value[file]!!.changes)
 
-      val mergeModel = assertInstanceOf(MergeModelResult.Prepared::class.java, model.prepareMergeModel(file)).model
+      assertEquals(MergeModelResult.Prepared, model.prepareMergeModel(file))
       assertEquals(MergeChangesState(all = 1, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = false, isReviewed = false),
                    model.state.value[file]!!.changes)
 
-      // A change of the merge model reaches the state through its listener
-      withContext(Dispatchers.EDT) { mergeModel.acceptRevisionForSide(Side.RIGHT) }
+      // A change in the merge viewer reaches the state when the viewer closes
+      withContext(Dispatchers.EDT) { model.showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
+      val mergeRequest = model.awaitMergeRequestToShow()
+      withContext(Dispatchers.EDT) {
+        IterativeResolveSupport.getData(mergeRequest)!!.acceptRevisionForSide(Side.RIGHT)
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
       assertEquals(1, model.state.value[file]!!.changes!!.resolved)
 
       withContext(Dispatchers.EDT) { model.revertResolution(listOf(file)) }
       assertNull(model.state.value[file]!!.changes)
 
-      assertInstanceOf(MergeModelResult.Prepared::class.java, model.prepareMergeModel(file))
+      assertEquals(MergeModelResult.Prepared, model.prepareMergeModel(file))
       model.runOperation { acceptSide(listOf(file), Side.LEFT, SideAppliedFrom.BUTTON) }
       assertEquals(MergeChangesState(all = 1, resolved = 1, resolvedConflicts = 1, hasAutoResolvableChanges = false, isReviewed = true),
                    model.state.value[file]!!.changes)
@@ -168,7 +175,7 @@ internal class MultipleFileMergeModelTest {
       val provider =
         TestMergeProvider(mergeable = setOf(file), base = "alpha\n=\nbeta\n", yours = "ALPHA\n=\nbeta\n", theirs = "alpha\n=\nBETA\n")
       val model = createModel(listOf(file), provider, disposable)
-      assertInstanceOf(MergeModelResult.Prepared::class.java, model.prepareMergeModel(file))
+      assertEquals(MergeModelResult.Prepared, model.prepareMergeModel(file))
       // The user sees the file in the merge viewer, and closes the viewer
       withContext(Dispatchers.EDT) { model.applyViewerResult(file, MergeResult.CANCEL) }
       assertEquals(MergeChangesState(all = 2, resolved = 0, resolvedConflicts = 0, hasAutoResolvableChanges = true, isReviewed = true),

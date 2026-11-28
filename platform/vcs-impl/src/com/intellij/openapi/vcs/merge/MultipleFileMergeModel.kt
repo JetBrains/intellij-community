@@ -91,17 +91,10 @@ internal class MultipleFileMergeModel(
 ) {
   private val coroutineScope = VcsDisposable.getInstance(project).childScope("MultipleFileMergeModel", parentDisposable)
   val mergeSession: MergeSession = mergeProvider.createMergeSession(files)
-  private val dataHolder = MergeConflictIterativeDataHolder(
-    project = project,
-    parentDisposable = parentDisposable,
-    onModelCreated = { file, mergeModel ->
-      // An operation of this model publishes its changes at its end. The listener publishes the changes from the merge viewer.
-      mergeModel.addListener({ if (!isChangingModels) publishChanges(listOf(file)) }, mergeModel)
-    },
-  )
+  private val dataHolder = MergeConflictIterativeDataHolder(project, parentDisposable)
 
   /**
-   * The snapshot of the conflicts. The model publishes a new one after each operation and each change of a merge model.
+   * The snapshot of the conflicts. The model publishes a new one after each of its changes, and after each result of the merge viewer.
    */
   val state: StateFlow<MergeConflictsState>
     field = MutableStateFlow(MergeConflictsState(
@@ -122,9 +115,6 @@ internal class MultipleFileMergeModel(
   /** How many times each file has been opened in the merge viewer (1 on the first open). */
   private val fileOpenCounts = mutableMapOf<VirtualFile, Int>()
 
-  /** True while an operation of this model changes the merge models. The operation publishes their changes once at its end. */
-  private var isChangingModels = false
-
   /** Returns the files that wait for a resolution and have unresolved changes or no merge model. */
   private fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
 
@@ -135,9 +125,8 @@ internal class MultipleFileMergeModel(
   fun revertResolution(files: List<VirtualFile>) {
     if (state.value.isOperationRunning) return
     logRevert(files)
-    changeModels(files) {
-      dataHolder.removeFiles(files)
-    }
+    dataHolder.removeFiles(files)
+    publishChanges(files)
     // Resolve All Simple Conflicts can resolve the reverted changes again
     state.update { it.copy(autoResolve = it.autoResolve.allowingRunAgain()) }
   }
@@ -174,8 +163,8 @@ internal class MultipleFileMergeModel(
               for ([index, file] in files.withIndex()) {
                 reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
                   when (val modelResult = prepareMergeModel(file)) {
-                    is MergeModelResult.Prepared -> edtWriteAction {
-                      changeModels(listOf(file)) { modelResult.model.resolveAllChangesAutomatically() }
+                    MergeModelResult.Prepared -> edtWriteAction {
+                      changeModels(listOf(file)) { it.resolveAllChangesAutomatically() }
                     }
                     // Such a file has no simple resolution
                     MergeModelResult.Skipped -> Unit
@@ -262,9 +251,7 @@ internal class MultipleFileMergeModel(
    */
   @RequiresEdt
   private fun acceptSideForModels(side: Side, files: List<VirtualFile>) {
-    changeModels(files) {
-      files.forEach { dataHolder.getMergeConflictModel(it)?.acceptRevisionForSide(side) }
-    }
+    changeModels(files) { it.acceptRevisionForSide(side) }
   }
 
   /**
@@ -310,7 +297,7 @@ internal class MultipleFileMergeModel(
       when (requestResult) {
         is MergeRequestResult.Loaded -> when (val modelResult = prepareMergeModel(file, requestResult.request)) {
           // The merge viewer shows the file also without a merge model
-          is MergeModelResult.Prepared, MergeModelResult.Skipped -> requestResult
+          MergeModelResult.Prepared, MergeModelResult.Skipped -> requestResult
           is MergeModelResult.Failed -> MergeRequestResult.Failed(modelResult.message)
         }
         is MergeRequestResult.Failed -> requestResult
@@ -446,7 +433,7 @@ internal class MultipleFileMergeModel(
     when (val preparation = dataHolder.prepareModelIfSupported(file, request)) {
       is MergeModelPreparation.Prepared -> {
         withContext(Dispatchers.EDT) { publishChanges(listOf(file)) }
-        MergeModelResult.Prepared(preparation.model)
+        MergeModelResult.Prepared
       }
       MergeModelPreparation.Unsupported -> MergeModelResult.Skipped
       is MergeModelPreparation.Failed -> when (preparation.failure) {
@@ -467,7 +454,7 @@ internal class MultipleFileMergeModel(
     for (file in files) {
       val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
       when (modelResult) {
-        is MergeModelResult.Prepared -> filesWithModel.add(file)
+        MergeModelResult.Prepared -> filesWithModel.add(file)
         MergeModelResult.Skipped, is MergeModelResult.Failed -> filesWithoutModel.add(file)
       }
     }
@@ -585,16 +572,15 @@ internal class MultipleFileMergeModel(
   @VisibleForTesting
   @RequiresEdt
   fun applyViewerResult(file: VirtualFile, result: MergeResult): MergeSession.Resolution? {
-    dataHolder.getMergeConflictModel(file)?.apply {
-      markReviewed()
-      chosenSide = when (result) {
+    changeModels(listOf(file)) { mergeModel ->
+      mergeModel.markReviewed()
+      mergeModel.chosenSide = when (result) {
         MergeResult.LEFT -> Side.LEFT
         MergeResult.RIGHT -> Side.RIGHT
-        MergeResult.CANCEL -> chosenSide // no-op, keep the last chosen
+        MergeResult.CANCEL -> mergeModel.chosenSide // no-op, keep the last chosen
         MergeResult.RESOLVED -> null
       }
     }
-    publishChanges(listOf(file))
     if (result == MergeResult.CANCEL) return null
 
     // applyResolvedFiles saves and marks an iteratively resolved file
@@ -604,19 +590,13 @@ internal class MultipleFileMergeModel(
   }
 
   /**
-   * Runs [change] on the merge models of the [files], and publishes their changes once at its end.
-   * A bulk change of a merge model sends an event for each change, so the listeners skip the events of [change].
+   * Runs [change] on the merge model of each of the [files] that has one, and publishes their changes at its end.
+   * The state copies the changes of the merge models, so each change of a merge model in this class goes through this function.
    */
   @RequiresEdt
-  private fun <T> changeModels(files: Collection<VirtualFile>, change: () -> T): T {
-    isChangingModels = true
-    try {
-      return change()
-    }
-    finally {
-      isChangingModels = false
-      publishChanges(files)
-    }
+  private fun changeModels(files: Collection<VirtualFile>, change: (MergeConflictModel) -> Unit) {
+    files.forEach { file -> dataHolder.getMergeConflictModel(file)?.let(change) }
+    publishChanges(files)
   }
 
   /**
@@ -726,10 +706,11 @@ internal sealed interface MergeRequestResult {
 }
 
 /**
- * The merge model of a file, or why the file has none.
+ * Tells if a file has a merge model, or why the file has none.
  */
 internal sealed interface MergeModelResult {
-  data class Prepared(val model: MergeConflictModel) : MergeModelResult
+  /** The file has a merge model. */
+  data object Prepared : MergeModelResult
 
   /**
    * The file has no merge model, and the user needs no message. The merge session cannot merge the file by its content, the iterative

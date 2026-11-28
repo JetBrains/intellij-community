@@ -30,14 +30,11 @@ import org.jetbrains.annotations.ApiStatus
  * The merge models of the iterative resolution, by their files. It creates the merge model of a file on the first request, keeps it,
  * and disposes it with the parent disposable. [MultipleFileMergeModel] keeps one for the Conflicts dialog, and another merge session
  * can keep its own.
- *
- * @param onModelCreated gets each new merge model and its file, for example to listen to the changes of the model.
  */
 @ApiStatus.Internal
 class MergeConflictIterativeDataHolder(
   private val project: Project,
   private val parentDisposable: Disposable,
-  private val onModelCreated: (VirtualFile, MergeConflictModel) -> Unit = { _, _ -> },
 ) {
   private val mergeConflictModels = mutableMapOf<VirtualFile, MergeConflictModel>()
 
@@ -81,14 +78,12 @@ class MergeConflictIterativeDataHolder(
         Disposer.register(parentDisposable, created)
         val settings = service<TextDiffSettingsHolder>().getSettings(DiffPlaces.MERGE)
         when (val result = created.rediff(settings.ignorePolicy, settings.isAutoResolveImportConflicts)) {
-          is MergeRediffResult.Success -> Unit
+          is MergeRediffResult.Success -> created
           is MergeRediffResult.Failure -> {
             Disposer.dispose(created)
             return@withContext MergeModelPreparation.Failed(result)
           }
         }
-        onModelCreated(file, created)
-        created
       }
       IterativeResolveSupport.setData(request, model)
       MergeModelPreparation.Prepared(model)
