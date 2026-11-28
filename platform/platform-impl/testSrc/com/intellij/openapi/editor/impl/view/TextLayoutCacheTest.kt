@@ -67,6 +67,7 @@ internal class TextLayoutCacheTest {
       fragments.forEachRemaining { actual.add(it.describe()) }
 
       assertEquals(expected, actual)
+      assertFalse(isLaidOut(editor, 0), "The iteration keeps the fragments that it read, so it does not lay out the dropped chunk again")
     }
 
   /**

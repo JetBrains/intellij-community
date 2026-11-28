@@ -129,8 +129,7 @@ internal class EditorFontFamiliesLayoutTest {
     val text = editor.document.documentText
     var count = 0
     view.textLayoutCache.getLineLayout(text, 0).forEachChunk { chunk ->
-      chunk.ensureLayout(view, text, 0, 0)
-      count += chunk.fragmentCount()
+      count += chunk.ensureLayout(view, text, 0, 0).size
     }
     return count
   }

@@ -15,13 +15,15 @@ import org.jetbrains.annotations.Nullable;
 import java.awt.Color;
 import java.awt.Font;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 class LineChunk {
   private static final Logger LOG = Logger.getInstance(LineChunk.class);
 
-  private List<LineFragment> fragments; // in logical order
+  /**
+   * The fragments in logical order, or null when the chunk is not laid out. The array never changes.
+   */
+  private LineFragment @Nullable [] fragments;
   private final int startOffset;
   private final int endOffset;
 
@@ -39,7 +41,7 @@ class LineChunk {
     this(startOffset, endOffset, null);
   }
 
-  LineChunk(int startOffset, int endOffset, @Nullable List<LineFragment> fragments) {
+  LineChunk(int startOffset, int endOffset, LineFragment @Nullable [] fragments) {
     this.startOffset = startOffset;
     this.endOffset = endOffset;
     this.fragments = fragments;
@@ -53,20 +55,12 @@ class LineChunk {
     return endOffset;
   }
 
-  int fragmentCount() {
-    return fragments.size();
-  }
-
-  LineFragment getFragment(int index) {
-    return fragments.get(index);
-  }
-
   void clearFragments() {
     fragments = null;
   }
 
   /**
-   * Says that the chunk holds its fragments, so {@link #fragmentCount()} and {@link #getFragment(int)} can read them.
+   * Says that the chunk holds its fragments, so {@link #ensureLayout} returns them without a new layout.
    */
   boolean isLaidOut() {
     return fragments != null;
@@ -86,17 +80,23 @@ class LineChunk {
     return true;
   }
 
-  void ensureLayout(@NotNull EditorView view, @NotNull DocumentText document, int line, byte level) {
+  /**
+   * Lays the chunk out when it has no fragments, and returns its fragments in logical order.
+   * The array never changes, so the caller can keep reading it after the cache drops the layout of the chunk.
+   * The caller must not write to it.
+   */
+  LineFragment @NotNull [] ensureLayout(@NotNull EditorView view, @NotNull DocumentText document, int line, byte level) {
     if (isReal()) {
       view.getTextLayoutCache().onChunkAccess(this);
     }
-    if (fragments != null) {
-      return;
+    LineFragment[] known = fragments;
+    if (known != null) {
+      return known;
     }
     assert isReal();
     EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
     view.getTextLayoutCache().checkLayoutInputs(viewSnapshot.textLayoutInputs());
-    fragments = new ArrayList<>();
+    List<LineFragment> newFragments = new ArrayList<>();
     EditorImpl editor = view.getEditor();
     int lineStartOffset = document.lineStartOffset(line);
     int start = lineStartOffset + getStartOffset();
@@ -146,7 +146,7 @@ class LineChunk {
         int tokenStart = it.getStartOffset();
         if (tokenStart > currentStart) {
           LineFragmentBuilder.addFragments(
-            fragments,
+            newFragments,
             chars,
             currentStart - start,
             tokenStart - start,
@@ -168,7 +168,7 @@ class LineChunk {
     }
     if (end > currentStart) {
       LineFragmentBuilder.addFragments(
-        fragments,
+        newFragments,
         chars,
         currentStart - start,
         end - start,
@@ -179,10 +179,13 @@ class LineChunk {
         viewSnapshot
       );
     }
+    LineFragment[] laidOut = newFragments.toArray(new LineFragment[0]);
+    assert laidOut.length > 0;
+    fragments = laidOut;
     fontFamiliesAscent = maxAscent;
     fontFamiliesDescent = maxDescent;
     view.getSizeManager().textLayoutPerformed(start, end);
-    assert !fragments.isEmpty();
+    return laidOut;
   }
 
   @NotNull LineChunk subChunk(
@@ -204,29 +207,35 @@ class LineChunk {
       int startColumn = view.offsetToLogicalColumn(line, start);
       int endColumn = view.offsetToLogicalColumn(line, end);
       var approximationFragment = new ApproximationFragment(end - start, endColumn - startColumn, view.getMaxCharWidth());
-      return new SyntheticLineChunk(start, end, Collections.singletonList(approximationFragment));
+      return new SyntheticLineChunk(start, end, new LineFragment[]{approximationFragment});
     }
     if (start == getStartOffset() && end == getEndOffset()) {
       return this;
     }
-    ensureLayout(view, document, line, level);
-    LineChunk chunk0 = new SyntheticLineChunk(start, end, new ArrayList<>());
-    int offset = getStartOffset();
-    for (int i = 0, size = fragments.size(); i < size; i++) {
-      LineFragment fragment = fragments.get(i);
-      if (end <= offset) {
-        break;
-      }
-      int endOffset = offset + fragment.getLength();
-      if (start < endOffset) {
-        int subStart = Math.max(start, offset) - offset;
-        int subEnd = Math.min(end, endOffset) - offset;
-        LineFragment subFragment = fragment.subFragment(subStart, subEnd);
-        chunk0.fragments.add(subFragment);
-      }
-      offset = endOffset;
+    LineFragment[] laidOut = ensureLayout(view, document, line, level);
+    int firstIndex = 0;
+    int firstOffset = getStartOffset();
+    while (firstOffset + laidOut[firstIndex].getLength() <= start) {
+      firstOffset += laidOut[firstIndex].getLength();
+      firstIndex++;
     }
-    return chunk0;
+    int endIndex = firstIndex;
+    int endIndexOffset = firstOffset;
+    while (endIndex < laidOut.length && endIndexOffset < end) {
+      endIndexOffset += laidOut[endIndex].getLength();
+      endIndex++;
+    }
+    LineFragment[] subFragments = new LineFragment[endIndex - firstIndex];
+    int offset = firstOffset;
+    for (int i = firstIndex; i < endIndex; i++) {
+      LineFragment fragment = laidOut[i];
+      int fragmentEnd = offset + fragment.getLength();
+      int subStart = Math.max(start, offset) - offset;
+      int subEnd = Math.min(end, fragmentEnd) - offset;
+      subFragments[i - firstIndex] = fragment.subFragment(subStart, subEnd);
+      offset = fragmentEnd;
+    }
+    return new SyntheticLineChunk(start, end, subFragments);
   }
 
   /**
