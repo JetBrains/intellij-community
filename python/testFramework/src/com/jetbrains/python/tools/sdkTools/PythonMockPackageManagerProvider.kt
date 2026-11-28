@@ -5,7 +5,6 @@ import com.intellij.python.sdk.backend.isMockForTests
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.extensions.LoadingOrder
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.python.pyproject.PyDependencyGroup
@@ -23,6 +22,7 @@ import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.PythonPackageManagerProvider
 import com.jetbrains.python.packaging.management.PythonRepositoryManager
 import com.jetbrains.python.packaging.repository.PyPackageRepository
+import com.jetbrains.python.project.PyProject
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
@@ -72,7 +72,7 @@ private class PythonMockPackageManager(interpreter: PythonInterpreter) : PythonP
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module?,
+    pyProject: PyProject?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> = PyResult.success(Unit)
 

@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.packaging.management.ui
 
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.ui.popup.Balloon
 import com.intellij.ui.awt.RelativePoint
 import com.jetbrains.python.PyBundle
@@ -15,6 +14,7 @@ import com.intellij.python.requirements.pyRequirementVersionSpec
 import com.jetbrains.python.packaging.requirement.PyRequirementRelation
 import com.jetbrains.python.packaging.requirement.PyRequirementVersionSpec
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.statistics.PyPackagesUsageCollector
 import org.jetbrains.annotations.ApiStatus
 
@@ -78,7 +78,7 @@ fun PythonPackageManagerUI.launchInstallPackageWithBalloonBackground(packageName
 suspend fun PythonPackageManagerUI.installPyRequirementsBackground(
   packages: List<PyRequirement>,
   options: List<String> = emptyList(),
-  module: Module? = null,
+  pyProject: PyProject? = null,
 ): List<PythonPackage>? {
   //Wait here to load spec
   manager.waitForInit()
@@ -87,7 +87,7 @@ suspend fun PythonPackageManagerUI.installPyRequirementsBackground(
   }
   return installPackagesRequestBackground(PythonPackageInstallRequest.ByRepositoryPythonPackageSpecifications(specifications),
                                           options = options,
-                                          module)
+                                          pyProject)
 }
 
 

@@ -19,6 +19,7 @@ import com.jetbrains.python.packaging.management.PythonPackageInstallRequest
 import com.jetbrains.python.packaging.management.ui.PythonPackageManagerUI
 import com.jetbrains.python.packaging.repository.PyPackageRepository
 import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowService
+import com.jetbrains.python.project.asPyProjectCandidate
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.moduleIfExists
 import kotlinx.io.IOException
@@ -84,10 +85,13 @@ private suspend fun runInstall(
   )
   val managerUI = PythonPackageManagerUI.forPythonInterpreter(interpreter)
   val cliArgs = options.toCliArgs(interpreter, moduleOrProject)
-  val module = (moduleOrProject as? ModuleOrProject.ModuleAndProject)?.module
+  val pyProject = when (moduleOrProject) {
+    is ModuleOrProject.ModuleAndProject -> moduleOrProject.pyProject ?: moduleOrProject.module.asPyProjectCandidate()
+    is ModuleOrProject.ProjectOnly -> null
+  }
   // Group flag already baked into cliArgs via toCliArgs; skip the separate [dependencyGroup] hook
   // so the SDK low-level layer doesn't re-emit the flag.
-  managerUI.installPackagesRequestBackground(request, cliArgs, module)
+  managerUI.installPackagesRequestBackground(request, cliArgs, pyProject)
     ?: return false
   service.reloadPackages()
   refreshModulePyprojectToml(moduleOrProject)

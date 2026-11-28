@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.packaging.pip
 
-import com.intellij.openapi.module.Module
 import com.intellij.python.sdk.backend.languageLevel
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.vfs.VirtualFile
@@ -33,6 +32,7 @@ import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.addRequirement
 import com.jetbrains.python.packaging.requirementsTxt.readDeclaredPackages
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.psi.LanguageLevel
@@ -72,7 +72,7 @@ open class PipPythonPackageManager(interpreter: PythonInterpreter) : PythonPacka
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    module: Module?,
+    pyProject: PyProject?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> = engine.installPackageCommand(installRequest, options)
 

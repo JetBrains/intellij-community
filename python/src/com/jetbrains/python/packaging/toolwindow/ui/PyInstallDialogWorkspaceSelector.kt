@@ -5,7 +5,6 @@ import com.intellij.icons.AllIcons
 import com.jetbrains.python.icons.PythonIcons
 import com.intellij.openapi.application.EDT
 import com.intellij.util.text.trimMiddle
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.NlsContexts
@@ -16,6 +15,8 @@ import com.intellij.util.ui.UIUtil
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowService
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.name
 import com.intellij.ide.ui.icons.icon
 import com.intellij.python.sdk.backend.asItem
 import kotlinx.coroutines.Dispatchers
@@ -39,14 +40,14 @@ internal class PyInstallDialogWorkspaceSelector(
 ) {
   var selectedModule: PyWorkspaceMember? = null
     private set
-  val selectedIJModule: Module? get() = selectedModule?.let { memberToModuleMap[it] }
+  val selectedPyProject: PyProject? get() = selectedModule?.let { memberToPyProjectMap[it] }
   var selectedDependencyGroup: PyDependencyGroup = PyDependencyGroup("main")
     private set
 
   private var availableModules: List<PyWorkspaceMember> = emptyList()
   private var availableDependencyGroups: List<PyDependencyGroup> = emptyList()
   private var moduleGroups: Map<PyWorkspaceMember, List<PyDependencyGroup>> = emptyMap()
-  private var memberToModuleMap: Map<PyWorkspaceMember, Module> = emptyMap()
+  private var memberToPyProjectMap: Map<PyWorkspaceMember, PyProject> = emptyMap()
   private var displayModuleName: String? = null
   private var pendingPreselectModule: String? = null
   private var pendingPreselectGroup: String? = null
@@ -335,18 +336,18 @@ internal class PyInstallDialogWorkspaceSelector(
   private fun loadWorkspaceMembers() {
     val workspace = (packagingService.currentPackageManager ?: return).workspaceSupport
     packagingService.serviceScope.launch {
-      val sdkModule = packagingService.findCurrentInterpreterModule()
+      val sdkPyProject = packagingService.findCurrentInterpreterPyProject()
       val state = PyInstallWorkspaceState.load(
         workspace = workspace,
         projectFallbackName = project.name,
-        sdkModuleName = sdkModule?.name,
-        sdkModule = sdkModule,
+        sdkModuleName = sdkPyProject?.name,
+        sdkPyProject = sdkPyProject,
         preselectModuleName = pendingPreselectModule,
       )
       withContext(Dispatchers.EDT) {
         availableModules = state.availableModules
         moduleGroups = state.moduleGroups
-        memberToModuleMap = state.memberToModuleMap
+        memberToPyProjectMap = state.memberToPyProjectMap
         displayModuleName = state.displayModuleName
         selectedModule = state.selectedModule
         updateGroupsForSelectedModule()
