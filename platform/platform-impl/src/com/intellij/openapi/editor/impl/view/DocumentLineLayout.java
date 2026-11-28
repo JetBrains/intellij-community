@@ -20,14 +20,14 @@ import java.util.function.Consumer;
  * LineFragments within BidiRun are grouped into Chunks for performance reasons, glyph layout is performed per-Chunk, and only
  * for required Chunks.
  */
-sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout {
+sealed abstract class DocumentLineLayout permits SingleChunkLayout, MultiChunkLayout {
 
   /**
-   * Creates a layout for a fragment of text from editor.
-   * <p>
-   * Reads a logical line from {@code document}, uses editor highlighting/attributes lazily, and can skip bidi analysis
+   * Creates the layout of a logical line of {@code document}.
+   * It reads the highlighting lazily, when a chunk is laid out.
+   * With {@code skipBidiLayout}, the line is one left-to-right run.
    */
-  static @NotNull LineLayout createForDocumentLine(
+  static @NotNull DocumentLineLayout create(
     @NotNull EditorView view,
     @NotNull DocumentText document,
     int line,
@@ -126,7 +126,7 @@ sealed abstract class LineLayout permits SingleChunkLayout, MultiChunkLayout {
    * Creates the layout of the runs of a document line.
    * {@code logicalPositionCache} gives the logical column at the end of a run.
    */
-  private static @NotNull LineLayout createLayout(
+  private static @NotNull DocumentLineLayout createLayout(
     @NotNull List<LineBidiRun> runs,
     @NotNull LogicalPositionCache logicalPositionCache,
     int line

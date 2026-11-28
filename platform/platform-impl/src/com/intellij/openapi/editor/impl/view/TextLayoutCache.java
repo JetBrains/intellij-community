@@ -24,19 +24,19 @@ import java.util.function.Consumer;
  * Editor text layout storage. Layout is stored on a per-logical-line basis,
  * it's created lazily (when requested) and invalidated on document changes or when explicitly requested.
  *
- * @see LineLayout
+ * @see DocumentLineLayout
  */
 final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   private static final Logger LOG = Logger.getInstance(TextLayoutCache.class);
 
   private static final int MAX_CHUNKS_IN_ACTIVE_EDITOR = 1000;
   private static final int MAX_CHUNKS_IN_INACTIVE_EDITOR = 10;
-  private static final LineLayout BIDI_NOT_REQUIRED_MARKER = new SingleChunkLayout(null);
+  private static final DocumentLineLayout BIDI_NOT_REQUIRED_MARKER = new SingleChunkLayout(null);
 
   private final EditorView myView;
   private final DocumentEx myDocument;
   private final ComponentVisibilityTracker myVisibilityTracker;
-  private ArrayList<LineLayout> myLines;
+  private ArrayList<DocumentLineLayout> myLines;
 
   /**
    * The text that {@link #myLines} describes. The list has one element for each line of this text.
@@ -61,7 +61,7 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     myVisibilityTracker.runWhenHidden(this, this::trimChunkCache);
   }
 
-  @NotNull LineLayout getLineLayout(@NotNull DocumentText document, int line) {
+  @NotNull DocumentLineLayout getLineLayout(@NotNull DocumentText document, int line) {
     checkDisposed();
     if (line >= myLines.size()) {
       LOG.error(
@@ -69,9 +69,9 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
         new Attachment("editorState.txt", myView.getEditor().dumpState())
       );
     }
-    LineLayout result = myLines.get(line);
+    DocumentLineLayout result = myLines.get(line);
     if (result == null || result == BIDI_NOT_REQUIRED_MARKER) {
-      result = LineLayout.createForDocumentLine(myView, document, line, result == BIDI_NOT_REQUIRED_MARKER);
+      result = DocumentLineLayout.create(myView, document, line, result == BIDI_NOT_REQUIRED_MARKER);
       myLines.set(line, result);
     }
     return result;
@@ -85,11 +85,11 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
    * Returns the layout of the line when the cache has one, and creates no layout.
    * Returns null for a line outside the cache, and after the disposal.
    */
-  @Nullable LineLayout getCachedLineLayout(int line) {
+  @Nullable DocumentLineLayout getCachedLineLayout(int line) {
     if (myLines == null || line < 0 || line >= myLines.size()) {
       return null;
     }
-    LineLayout layout = myLines.get(line);
+    DocumentLineLayout layout = myLines.get(line);
     return layout == BIDI_NOT_REQUIRED_MARKER ? null : layout;
   }
 
@@ -205,15 +205,15 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   ) {
     checkDisposed();
     if (textChanged) {
-      LineLayout firstOldLine = startLine >= 0 && startLine < myLines.size() ? myLines.get(startLine) : null;
-      LineLayout lastOldLine = oldEndLine >= 0 && oldEndLine < myLines.size() ? myLines.get(oldEndLine) : null;
+      DocumentLineLayout firstOldLine = startLine >= 0 && startLine < myLines.size() ? myLines.get(startLine) : null;
+      DocumentLineLayout lastOldLine = oldEndLine >= 0 && oldEndLine < myLines.size() ? myLines.get(oldEndLine) : null;
       if (firstOldLine == null || lastOldLine == null || !firstOldLine.isLtr() || !lastOldLine.isLtr()) {
         bidiRequiredForNewText = true;
       }
     }
     int endLine = Math.min(oldEndLine, newEndLine);
     for (int line = startLine; line <= endLine; line++) {
-      LineLayout lineLayout = myLines.get(line);
+      DocumentLineLayout lineLayout = myLines.get(line);
       if (lineLayout != null) {
         removeChunksFromCache(lineLayout);
         myLines.set(line, (textChanged && bidiRequiredForNewText) || !lineLayout.isLtr() ? null : BIDI_NOT_REQUIRED_MARKER);
@@ -222,8 +222,8 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     if (oldEndLine < newEndLine) {
       myLines.addAll(oldEndLine + 1, Collections.nCopies(newEndLine - oldEndLine, null));
     } else if (oldEndLine > newEndLine) {
-      List<LineLayout> layouts = myLines.subList(newEndLine + 1, oldEndLine + 1);
-      for (LineLayout layout : layouts) {
+      List<DocumentLineLayout> layouts = myLines.subList(newEndLine + 1, oldEndLine + 1);
+      for (DocumentLineLayout layout : layouts) {
         if (layout != null) {
           removeChunksFromCache(layout);
         }
@@ -232,7 +232,7 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     }
   }
 
-  private void removeChunksFromCache(LineLayout layout) {
+  private void removeChunksFromCache(DocumentLineLayout layout) {
     layout.forEachChunk(removeLaidOutChunk);
   }
 

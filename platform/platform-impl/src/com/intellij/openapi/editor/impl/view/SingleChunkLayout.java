@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.function.Consumer;
 
-final class SingleChunkLayout extends LineLayout {
+final class SingleChunkLayout extends DocumentLineLayout {
   private final @Nullable LineChunk chunk;
 
   SingleChunkLayout(@Nullable LineChunk chunk) {

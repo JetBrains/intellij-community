@@ -335,7 +335,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       }
     } 
     int line = document.lineNumber(offset);
-    LineLayout layout = myTextLayoutCache.getLineLayout(document, line);
+    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(document, line);
     return layout.isRtlLocation(offset - document.lineStartOffset(line), logicalPosition.leansForward);
   }
 
@@ -358,7 +358,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       return -1;
     }
     int line = document.lineNumber(offset);
-    LineLayout layout = myTextLayoutCache.getLineLayout(document, line);
+    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(document, line);
     int lineStartOffset = document.lineStartOffset(line);
     int relativeOffset = layout.findNearestDirectionBoundary(offset - lineStartOffset, lookForward);
     return relativeOffset < 0 ? -1 : lineStartOffset + relativeOffset;
@@ -1059,7 +1059,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    * of the logical line, or -1 when it is unknown.
    */
   private int getFontFamiliesMetric(int logicalLine, boolean descent) {
-    LineLayout layout = myTextLayoutCache.getCachedLineLayout(logicalLine);
+    DocumentLineLayout layout = myTextLayoutCache.getCachedLineLayout(logicalLine);
     return layout == null ? -1 : layout.getFontFamiliesMetric(descent);
   }
 

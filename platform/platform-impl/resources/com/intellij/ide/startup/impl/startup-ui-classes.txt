@@ -676,7 +676,7 @@ com.intellij.openapi.editor.impl.stickyLines.StickyLine
 com.intellij.openapi.editor.impl.view.animation.EditorPainterCache
 com.intellij.ide.RemoteDesktopService
 com.intellij.ide.RemoteDesktopService$Listener
-com.intellij.openapi.editor.impl.view.LineLayout
+com.intellij.openapi.editor.impl.view.DocumentLineLayout
 com.intellij.openapi.editor.impl.view.SingleChunkLayout
 com.intellij.openapi.editor.impl.view.StandaloneTextLayout
 com.intellij.openapi.editor.impl.view.StandaloneTextLayout$Run

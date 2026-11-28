@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Consumer;
 
-final class MultiChunkLayout extends LineLayout {
+final class MultiChunkLayout extends DocumentLineLayout {
   private final LineBidiRun[] runsInLogicalOrder;
   private final LineBidiRun[] runsInVisualOrder;
 
