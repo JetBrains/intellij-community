@@ -15,9 +15,9 @@ import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsFor
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
-import com.intellij.refactoring.util.MoveRenameUsageInfo
 import com.intellij.refactoring.rename.naming.AutomaticRenamer
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
+import com.intellij.refactoring.util.MoveRenameUsageInfo
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.idea.refactoring.rename.KotlinAwareJavaGetterRenameProcessor
 
@@ -43,12 +43,12 @@ class ModPlanKotlinAwareJavaGetterRenameProvider : ModPlanRenameProvider {
 
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
-        return processor.canProcessElement(element) && delegateOf(subject) != null
+        return processor.canProcessElement(element) && findDelegate(subject) != null
     }
 
     /** As the legacy processor, which extends the one of the Java methods. */
     override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
-        val delegate = delegateOf(subject) ?: return chainBuilder.passValue(null)
+        val delegate = findDelegate(subject) ?: return chainBuilder.passValue(null)
         return delegate.substituteRequest(chainBuilder, subject, newName)
     }
 
@@ -58,7 +58,7 @@ class ModPlanKotlinAwareJavaGetterRenameProvider : ModPlanRenameProvider {
         factories: List<AutomaticRenamerFactory>,
         usages: List<SubjectUsage>,
     ): List<AutomaticRenamer> =
-        delegateOf(subject)?.renamers(subject, elementsForRename, factories, usages.filter { it !is SetterUsage }).orEmpty()
+        findDelegate(subject)?.renamers(subject, elementsForRename, factories, usages.filter { it !is SetterUsage }).orEmpty()
 
     /**
      * The usages of the delegate, then the Kotlin writes of the property, which refer to the setter, as `findSetterReferences` of the
@@ -66,14 +66,14 @@ class ModPlanKotlinAwareJavaGetterRenameProvider : ModPlanRenameProvider {
      * the delegate: the getter reference.
      */
     override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<SubjectUsage> {
-        val delegate = delegateOf(subject) ?: return emptyList()
+        val delegate = findDelegate(subject) ?: return emptyList()
         val setterUsages = subject.element()
             ?.let { getter -> processor.findSetterReferences(getter, request.searchScope().get(), false) }.orEmpty()
             .map { reference -> SetterUsage(reference, reference.element.createSmartFileRange(reference.rangeInElement)) }
-        val setterPlaces = setterUsages.mapNotNullTo(HashSet()) { it.place()?.let(::keyOf) }
+        val setterPlaces = setterUsages.mapNotNullTo(HashSet()) { it.place()?.let(::createPlaceKey) }
         val seenSetterPlaces = HashSet<Triple<VirtualFile?, Int, Int>?>()
         val delegateUsages = delegate.findUsages(subject, elementsForRename, request).filter { usage ->
-            val key = usage.place()?.let(::keyOf)
+            val key = usage.place()?.let(::createPlaceKey)
             key !in setterPlaces || seenSetterPlaces.add(key)
         }
         return delegateUsages + setterUsages
@@ -89,7 +89,7 @@ class ModPlanKotlinAwareJavaGetterRenameProvider : ModPlanRenameProvider {
         elementsForRename: ElementsForRename,
         keptUsages: List<SubjectUsage>,
     ): ModPlanAnalysisResult {
-        val delegate = delegateOf(subject) ?: return ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE)
+        val delegate = findDelegate(subject) ?: return ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE)
         val delegateUsages = keptUsages.filter { it !is SetterUsage }
         val result = delegate.analyze(subject, elementsForRename, delegateUsages)
         val newName = elementsForRename.newNameOf(subject)
@@ -107,10 +107,10 @@ class ModPlanKotlinAwareJavaGetterRenameProvider : ModPlanRenameProvider {
         override fun place(): SmartPsiFileRange? = place
     }
 
-    private fun keyOf(place: SmartPsiFileRange): Triple<VirtualFile?, Int, Int>? =
+    private fun createPlaceKey(place: SmartPsiFileRange): Triple<VirtualFile?, Int, Int>? =
         place.range?.let { range -> Triple(place.virtualFile, range.startOffset, range.endOffset) }
 
     /** @return the provider that renames [subject] if this one did not exist: the next one in the extension order that owns it */
-    private fun delegateOf(subject: SymbolPointer): ModPlanRenameProvider? =
+    private fun findDelegate(subject: SymbolPointer): ModPlanRenameProvider? =
         ModPlanRenameProvider.EP_NAME.findFirstSafe { it !is ModPlanKotlinAwareJavaGetterRenameProvider && it.isOwner(subject) }
 }

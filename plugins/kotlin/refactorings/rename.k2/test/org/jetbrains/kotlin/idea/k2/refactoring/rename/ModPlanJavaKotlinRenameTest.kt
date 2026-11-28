@@ -46,9 +46,9 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testExcludedKotlinUsageOfAJavaClassKeepsItsName() {
         val tool = myFixture.addFileToProject("Tool.java", "public class Tool {}")
         val user = myFixture.addFileToProject("User.kt", "fun f(first: Tool, second: Tool) {}")
-        val plan = plan(declaration<PsiClass>(tool, "Tool"), "Work")
+        val plan = plan(findDeclaration<PsiClass>(tool, "Tool"), "Work")
 
-        execute { planWithout(placesAt(plan, user, user.text.lastIndexOf("Tool"))) }
+        execute { planWithout(findPlacesAt(plan, user, user.text.lastIndexOf("Tool"))) }
 
         assertEquals("public class Work {}", tool.text)
         assertEquals("fun f(first: Work, second: Tool) {}", user.text)
@@ -57,9 +57,9 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testExcludedJavaUsageOfAKotlinClassKeepsItsName() {
         val tool = myFixture.addFileToProject("Tool.kt", "class Tool")
         val user = myFixture.addFileToProject("User.java", "class User {\n  Tool first;\n  Tool second;\n}")
-        val plan = plan(declaration<KtClass>(tool, "Tool"), "Work")
+        val plan = plan(findDeclaration<KtClass>(tool, "Tool"), "Work")
 
-        execute { planWithout(placesAt(plan, user, user.text.lastIndexOf("Tool"))) }
+        execute { planWithout(findPlacesAt(plan, user, user.text.lastIndexOf("Tool"))) }
 
         assertEquals("class Work", tool.text)
         assertEquals("class User {\n  Work first;\n  Tool second;\n}", user.text)
@@ -75,10 +75,10 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
             }
             """.trimIndent())
         val user = myFixture.addFileToProject("User.kt", "fun f(bean: Bean) {\n    bean.count++\n}")
-        val options = renamersOn(AutomaticGetterSetterRenamerFactory::class.java)
-        val plan = plan(declaration<PsiField>(bean, "count"), "hits", options)
+        val options = enableRenamers(AutomaticGetterSetterRenamerFactory::class.java)
+        val plan = plan(findDeclaration<PsiField>(bean, "count"), "hits", options)
 
-        assertSize(1, placesAt(plan, user, user.text.indexOf("count")))
+        assertSize(1, findPlacesAt(plan, user, user.text.indexOf("count")))
         execute { plan }
 
         assertEquals("""
@@ -95,10 +95,10 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testCommentThatNamesAJavaClassAndItsKotlinInheritorGetsBothNewNames() {
         val shape = myFixture.addFileToProject("Shape.java", "public class Shape {}")
         val shapes = myFixture.addFileToProject("Shapes.kt", "// Shape and RoundShape\nclass RoundShape : Shape()")
-        val options = renamersOn(AutomaticInheritorRenamerFactory::class.java)
+        val options = enableRenamers(AutomaticInheritorRenamerFactory::class.java)
             .with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, true)
 
-        execute { plan(declaration<PsiClass>(shape, "Shape"), "Figure", options) }
+        execute { plan(findDeclaration<PsiClass>(shape, "Shape"), "Figure", options) }
 
         assertEquals("public class Figure {}", shape.text)
         assertEquals("// Figure and RoundFigure\nclass RoundFigure : Figure()", shapes.text)
@@ -110,7 +110,7 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         val worker = myFixture.addFileToProject("Worker.kt", "class Worker : Runner() {\n    override fun run() {}\n}\nfun f(worker: Worker) { worker.run() }")
         val options = ModPlanOptionValues.EMPTY.with(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION, false)
 
-        execute { plan(declaration<KtNamedFunction>(worker, "run"), "execute", options) }
+        execute { plan(findDeclaration<KtNamedFunction>(worker, "run"), "execute", options) }
 
         assertEquals("public class Runner {\n  public void run() {}\n}", runner.text)
         assertEquals("class Worker : Runner() {\n    fun execute() {}\n}\nfun f(worker: Worker) { worker.execute() }", worker.text)
@@ -120,7 +120,7 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         val base = myFixture.addFileToProject("Base.java", "public class Base {\n  public void run() {}\n  public void execute() {}\n}")
         val worker = myFixture.addFileToProject("Worker.kt", "class Worker : Base() {\n    override fun run() {}\n    override fun execute() {}\n}")
 
-        val plan = plan(declaration<PsiMethod>(base, "run"), "execute")
+        val plan = plan(findDeclaration<PsiMethod>(base, "run"), "execute")
 
         val conflictFiles = plan.conflicts.conflicts.mapNotNull { it.location?.virtualFile }
         assertTrue("conflicts: ${plan.conflicts.conflicts.map { it.messages }}", plan.conflicts.needsConfirmation())
@@ -137,7 +137,7 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         val runner = myFixture.addFileToProject("Runner.java", "public class Runner {\n  public void run() {}\n}")
         val worker = myFixture.addFileToProject("Worker.kt", "class Worker : Runner() {\n    override fun run() {}\n}")
 
-        val plan = ModPlanRenameTestSupport.planOnModPlan(project, declaration<PsiMethod>(runner, "run"), "execute", ModPlanOptionValues.EMPTY)
+        val plan = ModPlanRenameTestSupport.planOnModPlan(project, findDeclaration<PsiMethod>(runner, "run"), "execute", ModPlanOptionValues.EMPTY)
 
         val refused = assertInstanceOf(plan, ModPlan.RefusedPlan::class.java)
         assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refused.reason)
@@ -151,7 +151,7 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testJavaMethodProviderPreparesAKotlinAwareGetterOnce() {
         val bean = myFixture.addFileToProject("Bean.java", "public class Bean {\n  public int getCount() { return 0; }\n}")
         myFixture.addFileToProject("User.kt", "fun f(bean: Bean) = bean.count")
-        val getter = declaration<PsiMethod>(bean, "getCount")
+        val getter = findDeclaration<PsiMethod>(bean, "getCount")
         val prepares = countPreparesOfJavaMethodProvider(getter)
 
         plan(getter, "getHits")
@@ -164,7 +164,7 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         val bean = myFixture.addFileToProject("Bean.java", "public class Bean {\n  public int getCount() { return 0; }\n}")
         val child = myFixture.addFileToProject("Child.java", "public class Child extends Bean {\n  @Override public int getCount() { return 1; }\n}")
         val user = myFixture.addFileToProject("User.kt", "fun f(bean: Bean) = bean.count")
-        val getter = declaration<PsiMethod>(bean, "getCount")
+        val getter = findDeclaration<PsiMethod>(bean, "getCount")
         val prepares = countPreparesOfJavaMethodProvider(getter)
 
         execute { plan(getter, "getHits") }
@@ -237,7 +237,7 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         val tool = myFixture.addFileToProject("Tool.java", "public class Tool {\n  public static void run() {}\n  void again() { run(); }\n}")
         val user = myFixture.addFileToProject("User.kt", "fun f() { Tool.run() }")
         val other = myFixture.addFileToProject("Other.kt", "fun g() { Tool.run() }")
-        val method = declaration<PsiMethod>(tool, "run")
+        val method = findDeclaration<PsiMethod>(tool, "run")
         val request = runReadActionBlocking {
             val values = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.NEW_NAME, "execute").with(ModPlanRenameOptions.SUBSTITUTE_TARGET, true)
             ModPlanRequest(project, listOf(SymbolPointer.of(method)), values, ModPlanRequest.searchScopeSupplier(LocalSearchScope(arrayOf(tool, user))))

@@ -13,7 +13,7 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.k2.refactoring.checkSuperMethods
-import org.jetbrains.kotlin.idea.refactoring.rename.containingClassNameOf
+import org.jetbrains.kotlin.idea.refactoring.rename.getContainingClassName
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
@@ -35,8 +35,8 @@ internal class KotlinSafeDeleteSuperDeclarationsQuestion(
     private val key = declarationKey(declaration)
     private val fallback = ModPlanQuestion.Form.yesNo(
         ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS,
-        KotlinBundle.message("delete.the.base.declarations.in.0", overridden.joinToString { containingClassNameOf(it) }),
-        KotlinBundle.message("delete.only.the.declaration.in.0", containingClassNameOf(declaration)),
+        KotlinBundle.message("delete.the.base.declarations.in.0", overridden.joinToString { getContainingClassName(it) }),
+        KotlinBundle.message("delete.only.the.declaration.in.0", getContainingClassName(declaration)),
     )
 
     override fun options(): List<ModPlanOption<*>> = listOf(

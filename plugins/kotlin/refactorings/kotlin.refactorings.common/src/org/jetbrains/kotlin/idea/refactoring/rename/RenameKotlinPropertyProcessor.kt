@@ -335,7 +335,7 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
   }
 
   /** @return whether [usage] refers to the getter named [oldGetterName], to the setter named [oldSetterName], or to the property */
-  internal fun usageKindOf(usage: UsageInfo, oldGetterName: String, oldSetterName: String): UsageKind {
+  internal fun getUsageKind(usage: UsageInfo, oldGetterName: String, oldSetterName: String): UsageKind {
       val refElement = usage.reference?.resolve()
       return if (refElement is PsiMethod) {
           val refElementName = refElement.name
@@ -488,7 +488,7 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
               usages.toList()
           }
 
-          val refKindUsages = adjustedUsages.groupBy { usage: UsageInfo -> usageKindOf(usage, oldGetterName, oldSetterName) }
+          val refKindUsages = adjustedUsages.groupBy { usage: UsageInfo -> getUsageKind(usage, oldGetterName, oldSetterName) }
 
           adjustedUsages to refKindUsages
       }
@@ -547,7 +547,7 @@ class ModPlanKotlinPropertyRenameProvider :
     if (callableDeclaration is KtProperty && callableDeclaration.isLocal) return emptyList()
     val deepestSuperDeclaration = processor.findDeepestOverriddenDeclaration(callableDeclaration)
     if (deepestSuperDeclaration == null || deepestSuperDeclaration == callableDeclaration) return emptyList()
-    return listOf(BasePropertyQuestion(subject, renameBaseDeclarationQuestion(callableDeclaration, listOf(deepestSuperDeclaration))))
+    return listOf(BasePropertyQuestion(subject, createRenameBaseDeclarationQuestion(callableDeclaration, listOf(deepestSuperDeclaration))))
   }
 
   /**

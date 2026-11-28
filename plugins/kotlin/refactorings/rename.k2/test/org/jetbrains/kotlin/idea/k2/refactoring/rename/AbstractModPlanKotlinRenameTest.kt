@@ -58,7 +58,7 @@ abstract class AbstractModPlanKotlinRenameTest : KotlinLightCodeInsightFixtureTe
 
     /**
      * @return the plan of the request of the last [plan] without [excludedUsages], as the flow plans after a preview; call it in
-     * [execute] or [inBackground]
+     * [execute] or [runInBackground]
      */
     protected fun planWithout(excludedUsages: List<SmartPsiFileRange>): ModPlan {
         val request = lastRequest!!
@@ -69,13 +69,13 @@ abstract class AbstractModPlanKotlinRenameTest : KotlinLightCodeInsightFixtureTe
 
     /** Writes the plan that [plan] makes on a background thread. */
     protected fun execute(plan: () -> ModPlan) {
-        val accepted = assertInstanceOf(inBackground(plan), ModPlan.AcceptedPlan::class.java)
+        val accepted = assertInstanceOf(runInBackground(plan), ModPlan.AcceptedPlan::class.java)
         assertFalse("unexpected conflicts: ${accepted.conflicts.conflicts.map { it.messages }}", accepted.conflicts.needsConfirmation())
         assertInstanceOf(ModPlanExecutor.execute(accepted.execution, true), ModPlanExecutionResult.Applied::class.java)
     }
 
     /** @return the places of [plan] in [file] that hold [offset] */
-    protected fun placesAt(plan: ModPlan.AcceptedPlan, file: PsiFile, offset: Int): List<SmartPsiFileRange> {
+    protected fun findPlacesAt(plan: ModPlan.AcceptedPlan, file: PsiFile, offset: Int): List<SmartPsiFileRange> {
         val places = plan.usages.filter { place ->
             val range = place.range
             place.virtualFile == file.virtualFile && range != null && range.startOffset <= offset && offset < range.endOffset
@@ -84,12 +84,12 @@ abstract class AbstractModPlanKotlinRenameTest : KotlinLightCodeInsightFixtureTe
         return places
     }
 
-    protected fun <T> inBackground(action: () -> T): T =
+    protected fun <T> runInBackground(action: () -> T): T =
         PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread(Callable { runReadActionBlocking(action) }))
 
-    protected fun renamersOn(factoryClass: Class<out AutomaticRenamerFactory>): ModPlanOptionValues =
+    protected fun enableRenamers(factoryClass: Class<out AutomaticRenamerFactory>): ModPlanOptionValues =
         ModPlanRenameTestSupport.withRenamersOf(factoryClass)
 
-    protected inline fun <reified T : PsiNamedElement> declaration(file: PsiFile, name: String): T =
+    protected inline fun <reified T : PsiNamedElement> findDeclaration(file: PsiFile, name: String): T =
         PsiTreeUtil.findChildrenOfType(file, T::class.java).single { it.name == name }
 }

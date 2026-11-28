@@ -41,11 +41,11 @@ class K2BundleNameInCopyTest : KotlinLightCodeInsightFixtureTestCase() {
             """.trimIndent()
         )
 
-        assertEquals(listOf("FooBundle.properties"), bundlesOfBundleName(file))
-        assertEquals(listOf("FooBundle.properties"), bundlesOfBundleName(file.copy() as PsiFile))
+        assertEquals(listOf("FooBundle.properties"), findBundlesOfBundleName(file))
+        assertEquals(listOf("FooBundle.properties"), findBundlesOfBundleName(file.copy() as PsiFile))
     }
 
-    private fun bundlesOfBundleName(file: PsiFile): List<String> {
+    private fun findBundlesOfBundleName(file: PsiFile): List<String> {
         val bundleName = PsiTreeUtil.findChildrenOfType(file, KtStringTemplateExpression::class.java).single { it.text == "\"FooBundle\"" }
         return bundleName.references.mapNotNull { (it.resolve() as? PsiFile)?.name }
     }

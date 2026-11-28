@@ -33,9 +33,9 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testExcludedUsageKeepsItsName() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}")
         val user = myFixture.addFileToProject("User.kt", "fun f() {\n    tool()\n    tool()\n}")
-        val plan = plan(declaration<KtNamedFunction>(tool, "tool"), "work")
+        val plan = plan(findDeclaration<KtNamedFunction>(tool, "tool"), "work")
 
-        execute { planWithout(placesAt(plan, user, user.text.lastIndexOf("tool"))) }
+        execute { planWithout(findPlacesAt(plan, user, user.text.lastIndexOf("tool"))) }
 
         assertEquals("fun work() {}", tool.text)
         assertEquals("fun f() {\n    work()\n    tool()\n}", user.text)
@@ -44,9 +44,9 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testTwoExcludedUsagesKeepBothNames() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}")
         val user = myFixture.addFileToProject("User.kt", "fun f() {\n    tool()\n    tool()\n    tool()\n}")
-        val plan = plan(declaration<KtNamedFunction>(tool, "tool"), "work")
+        val plan = plan(findDeclaration<KtNamedFunction>(tool, "tool"), "work")
 
-        execute { planWithout(placesAt(plan, user, user.text.indexOf("tool")) + placesAt(plan, user, user.text.lastIndexOf("tool"))) }
+        execute { planWithout(findPlacesAt(plan, user, user.text.indexOf("tool")) + findPlacesAt(plan, user, user.text.lastIndexOf("tool"))) }
 
         assertEquals("fun work() {}", tool.text)
         assertEquals("fun f() {\n    tool()\n    work()\n    tool()\n}", user.text)
@@ -55,7 +55,7 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testLocalScopeKeepsTheUsagesOutOfIt() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}\nfun inner() { tool() }")
         val user = myFixture.addFileToProject("User.kt", "fun f() { tool() }")
-        val function = declaration<KtNamedFunction>(tool, "tool")
+        val function = findDeclaration<KtNamedFunction>(tool, "tool")
         val request = runReadActionBlocking {
             val values = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.NEW_NAME, "work").with(ModPlanRenameOptions.SUBSTITUTE_TARGET, true)
             ModPlanRequest(project, listOf(SymbolPointer.of(function)), values, ModPlanRequest.searchScopeSupplier(LocalSearchScope(tool)))
@@ -70,7 +70,7 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testCommentIsKeptByDefault() {
         val tool = myFixture.addFileToProject("Tool.kt", "// tool does it\nfun tool() {}")
 
-        ModPlanRenameTestSupport.renameOnModPlan(project, declaration<KtNamedFunction>(tool, "tool"), "work", ModPlanOptionValues.EMPTY)
+        ModPlanRenameTestSupport.renameOnModPlan(project, findDeclaration<KtNamedFunction>(tool, "tool"), "work", ModPlanOptionValues.EMPTY)
 
         assertEquals("// tool does it\nfun work() {}", tool.text)
     }
@@ -78,9 +78,9 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testCommentIsRenamedWithTheOptionAndKeptWhenExcluded() {
         val tool = myFixture.addFileToProject("Tool.kt", "// tool does it\n// tool again\nfun tool() {}")
         val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, true)
-        val plan = plan(declaration<KtNamedFunction>(tool, "tool"), "work", options)
+        val plan = plan(findDeclaration<KtNamedFunction>(tool, "tool"), "work", options)
 
-        execute { planWithout(placesAt(plan, tool, tool.text.indexOf("tool again"))) }
+        execute { planWithout(findPlacesAt(plan, tool, tool.text.indexOf("tool again"))) }
 
         assertEquals("// work does it\n// tool again\nfun work() {}", tool.text)
     }
@@ -88,16 +88,16 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testOverloadKeepsItsNameByDefault() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}\nfun tool(count: Int) {}")
 
-        ModPlanRenameTestSupport.renameOnModPlan(project, overloads(tool).first(), "work", ModPlanOptionValues.EMPTY)
+        ModPlanRenameTestSupport.renameOnModPlan(project, findOverloads(tool).first(), "work", ModPlanOptionValues.EMPTY)
 
         assertEquals("fun work() {}\nfun tool(count: Int) {}", tool.text)
     }
 
     fun testOverloadIsRenamedByItsOption() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}\nfun tool(count: Int) {}")
-        val options = renamersOn(AutomaticOverloadsRenamerFactory::class.java)
+        val options = enableRenamers(AutomaticOverloadsRenamerFactory::class.java)
 
-        ModPlanRenameTestSupport.renameOnModPlan(project, overloads(tool).first(), "work", options)
+        ModPlanRenameTestSupport.renameOnModPlan(project, findOverloads(tool).first(), "work", options)
 
         assertEquals("fun work() {}\nfun work(count: Int) {}", tool.text)
     }
@@ -108,12 +108,12 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
             class Circle : Base() { override fun draw(size: Int) {} }
             class Square : Base() { override fun draw(size: Int) {} }
             """.trimIndent())
-        val circleParameter = parameterOf(shapes, "Circle")
+        val circleParameter = findParameter(shapes, "Circle")
         val renamerId = ModPlanRenameTestSupport.renamerIdOf(AutomaticParameterRenamerFactory::class.java)
         val chosen = runReadActionBlocking { ModPlanRenameOptions.relatedRename(renamerId, circleParameter, "width") }!!
-        val options = renamersOn(AutomaticParameterRenamerFactory::class.java).with(ModPlanRenameOptions.RELATED_RENAMES, chosen)
+        val options = enableRenamers(AutomaticParameterRenamerFactory::class.java).with(ModPlanRenameOptions.RELATED_RENAMES, chosen)
 
-        ModPlanRenameTestSupport.renameOnModPlan(project, parameterOf(shapes, "Base"), "width", options)
+        ModPlanRenameTestSupport.renameOnModPlan(project, findParameter(shapes, "Base"), "width", options)
 
         assertEquals("""
             open class Base { open fun draw(width: Int) {} }
@@ -142,7 +142,7 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testRedeclarationOfTheNewNameIsABrokenConflict() {
         val worker = myFixture.addFileToProject("Worker.kt", "class Worker {\n    fun run() {}\n    fun execute() {}\n}")
 
-        val plan = plan(declaration<KtNamedFunction>(worker, "run"), "execute")
+        val plan = plan(findDeclaration<KtNamedFunction>(worker, "run"), "execute")
 
         assertTrue(plan.conflicts.conflicts.any { it.kind == ModPlanConflictKind.BROKEN })
     }
@@ -158,9 +158,9 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
               }
             }
             """.trimIndent())
-        val plan = plan(declaration<KtProperty>(counter, "hits"), "count")
+        val plan = plan(findDeclaration<KtProperty>(counter, "hits"), "count")
 
-        execute { planWithout(placesAt(plan, caller, caller.text.lastIndexOf("setHits"))) }
+        execute { planWithout(findPlacesAt(plan, caller, caller.text.lastIndexOf("setHits"))) }
 
         assertEquals("class Counter {\n    var count: Int = 0\n}", counter.text)
         assertEquals("""
@@ -177,7 +177,7 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
     fun testInvalidNameIsRefused() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}")
 
-        val plan = ModPlanRenameTestSupport.planOnModPlan(project, declaration<KtNamedFunction>(tool, "tool"), "to`ol", ModPlanOptionValues.EMPTY)
+        val plan = ModPlanRenameTestSupport.planOnModPlan(project, findDeclaration<KtNamedFunction>(tool, "tool"), "to`ol", ModPlanOptionValues.EMPTY)
 
         val refused = assertInstanceOf(plan, ModPlan.RefusedPlan::class.java)
         assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
@@ -188,15 +188,15 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         val tool = myFixture.addFileToProject("Tool.kt", "fun tool() {}")
         val user = myFixture.addFileToProject("User.kt", "fun f() { tool() }")
 
-        val result = RenameProcessor(project, declaration<KtNamedFunction>(tool, "tool"), "work", false, false).runOnModPlan(false)
+        val result = RenameProcessor(project, findDeclaration<KtNamedFunction>(tool, "tool"), "work", false, false).runOnModPlan(false)
 
         assertEquals(ModPlanFlow.Result.DONE, result)
         assertEquals("fun work() {}", tool.text)
         assertEquals("fun f() { work() }", user.text)
     }
 
-    private fun overloads(file: PsiFile): List<KtNamedFunction> = PsiTreeUtil.findChildrenOfType(file, KtNamedFunction::class.java).toList()
+    private fun findOverloads(file: PsiFile): List<KtNamedFunction> = PsiTreeUtil.findChildrenOfType(file, KtNamedFunction::class.java).toList()
 
-    private fun parameterOf(file: PsiFile, className: String): KtParameter =
-        declaration<KtClass>(file, className).declarations.filterIsInstance<KtNamedFunction>().single().valueParameters.single()
+    private fun findParameter(file: PsiFile, className: String): KtParameter =
+        findDeclaration<KtClass>(file, className).declarations.filterIsInstance<KtNamedFunction>().single().valueParameters.single()
 }

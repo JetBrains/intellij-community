@@ -22,7 +22,7 @@ import org.jetbrains.kotlin.psi.psiUtil.siblings
 
 internal object RenameLightElementsHelper {
     /**
-     * What [renameLightMethod] and [lightMethodEdit] write, decided on the code before the write. The ModPlan engine writes on copies,
+     * What [renameLightMethod] and [createLightMethodEdit] write, decided on the code before the write. The ModPlan engine writes on copies,
      * and a light method has no copy.
      * ```
      * @JvmName("getFoo") fun foo() = 1   // rename the light method getFoo to getBar from Java
@@ -42,7 +42,7 @@ internal object RenameLightElementsHelper {
     }
 
     /** @return what the rename of [lightMethod] to [name] writes; null if nothing. See [LightMethodRename]. */
-    private fun lightMethodRename(lightMethod: KtLightMethod, name: String): LightMethodRename? {
+    private fun findLightMethodRename(lightMethod: KtLightMethod, name: String): LightMethodRename? {
         val jvmNameAnnotation = lightMethod.modifierList.findAnnotation(JvmStandardClassIds.JVM_NAME.asString())
         val demangledName =
             (if (lightMethod.isMangled) KotlinRenameRefactoringSupport.getInstance().demangleInternalName(name) else null) ?: name
@@ -74,7 +74,7 @@ internal object RenameLightElementsHelper {
      * @param name A new JVM name for that declaration.
      */
     fun renameLightMethod(lightMethod: KtLightMethod, name: String) {
-        when (val rename = lightMethodRename(lightMethod, name)) {
+        when (val rename = findLightMethodRename(lightMethod, name)) {
             is LightMethodRename.DeleteJvmName -> rename.annotation.delete()
             is LightMethodRename.ReplaceJvmName ->
                 rename.nameExpression.replace(KtPsiFactory(lightMethod.project).createStringTemplate(rename.name))
@@ -84,8 +84,8 @@ internal object RenameLightElementsHelper {
     }
 
     /** @return the edit of the ModPlan rename of [lightMethod] to [name], as [renameLightMethod] writes it; null if nothing */
-    fun lightMethodEdit(lightMethod: KtLightMethod, name: String): ModPlanEdit? {
-        return when (val rename = lightMethodRename(lightMethod, name)) {
+    fun createLightMethodEdit(lightMethod: KtLightMethod, name: String): ModPlanEdit? {
+        return when (val rename = findLightMethodRename(lightMethod, name)) {
             is LightMethodRename.DeleteJvmName -> ModPlanEdit.delete(rename.annotation.unwrapped ?: rename.annotation)
             is LightMethodRename.ReplaceJvmName -> ModPlanEdit.update(rename.nameExpression) { copy ->
                 copy.replace(KtPsiFactory(copy.project).createStringTemplate(rename.name))
@@ -96,7 +96,7 @@ internal object RenameLightElementsHelper {
     }
 
     /**
-     * What [renameFacadeLightClass] and [facadeEdits] write in one file of the facade class, decided on the code before the write.
+     * What [renameFacadeLightClass] and [createFacadeEdits] write in one file of the facade class, decided on the code before the write.
      * [RenameFile] is a rename of the file, not an update of its copy.
      * ```
      * // utils.kt, no @file:JvmName
@@ -119,7 +119,7 @@ internal object RenameLightElementsHelper {
     }
 
     /** @return what the rename of a facade class to [name] writes in [file], one of its files; null if nothing. See [FacadeFileRename]. */
-    private fun facadeFileRename(file: KtFile, name: String): FacadeFileRename? {
+    private fun findFacadeFileRename(file: KtFile, name: String): FacadeFileRename? {
         val jvmNameEntry = JvmFileClassUtil.findAnnotationEntryOnFileNoResolve(file, JvmStandardClassIds.JVM_NAME_SHORT)
         return when {
             PackagePartClassUtils.getFilePartShortName(file.name) == name -> jvmNameEntry?.let { FacadeFileRename.DeleteJvmName(it) }
@@ -159,7 +159,7 @@ internal object RenameLightElementsHelper {
      */
     fun renameFacadeLightClass(classForFacade: KtLightClassForFacade, name: String): PsiElement {
         for (file in classForFacade.files) {
-            when (val rename = facadeFileRename(file, name)) {
+            when (val rename = findFacadeFileRename(file, name)) {
                 is FacadeFileRename.DeleteJvmName -> rename.annotation.delete()
                 is FacadeFileRename.RenameFile -> rename.file.name = rename.newFileName
                 is FacadeFileRename.AddJvmName -> addJvmName(rename.file, rename.name)
@@ -171,8 +171,8 @@ internal object RenameLightElementsHelper {
     }
 
     /** @return the edits of the ModPlan rename of [classForFacade] to [name], as [renameFacadeLightClass] writes them */
-    fun facadeEdits(classForFacade: KtLightClassForFacade, name: String): List<ModPlanEdit> {
-        return classForFacade.files.mapNotNull { file -> facadeFileRename(file, name) }.map { rename ->
+    fun createFacadeEdits(classForFacade: KtLightClassForFacade, name: String): List<ModPlanEdit> {
+        return classForFacade.files.mapNotNull { file -> findFacadeFileRename(file, name) }.map { rename ->
             when (rename) {
                 is FacadeFileRename.DeleteJvmName -> ModPlanEdit.delete(rename.annotation)
                 is FacadeFileRename.RenameFile -> ModPlanRenameUtil.declarationEdit(rename.file, rename.newFileName)
