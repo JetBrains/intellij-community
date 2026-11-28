@@ -9,8 +9,8 @@ import org.jetbrains.annotations.ApiStatus
 object PyProjectDataKeys {
   /**
    * The [PyProject] of the context, as it is now. A data rule gives it from the module of the context. The value is
-   * lazy, so read it in a background `update`, see [com.intellij.openapi.actionSystem.ActionUpdateThread.BGT]. The EDT
-   * gets no value.
+   * lazy, because the module of the context is often lazy too. `actionPerformed` can read it on the EDT. An `update` on
+   * the EDT gets no value, so use [com.intellij.openapi.actionSystem.ActionUpdateThread.BGT].
    */
   @JvmField
   val PY_PROJECT: DataKey<PyProject> = DataKey.create("python.pyProject")

@@ -5,7 +5,11 @@ package com.intellij.python.junit5Tests.unit
 
 import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.UiDataProvider
+import com.intellij.openapi.actionSystem.impl.Utils
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.ModuleManager
@@ -42,6 +46,7 @@ import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import javax.swing.JPanel
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.time.Duration.Companion.seconds
@@ -184,6 +189,20 @@ internal class PyProjectRootsTest {
     val context = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink -> sink[PlatformCoreDataKeys.MODULE] = module }
 
     val fromContext = withContext(Dispatchers.Default) { readAction { context.getData(PyProjectDataKeys.PY_PROJECT) } }
+
+    assertThat(fromContext).isEqualTo(pyProject)
+  }
+
+  @Test
+  fun `the data context gives the Python project of its module on the EDT`(): Unit = timeoutRunBlocking {
+    val module = pyProject.residesOnModule
+    val component = object : JPanel(), UiDataProvider {
+      override fun uiDataSnapshot(sink: DataSink) {
+        sink[PlatformCoreDataKeys.MODULE] = module
+      }
+    }
+
+    val fromContext = withContext(Dispatchers.EDT) { Utils.createAsyncDataContext(component).getData(PyProjectDataKeys.PY_PROJECT) }
 
     assertThat(fromContext).isEqualTo(pyProject)
   }
