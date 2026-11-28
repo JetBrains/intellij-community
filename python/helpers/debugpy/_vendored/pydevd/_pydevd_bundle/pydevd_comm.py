@@ -901,7 +901,7 @@ class InternalGetArray(InternalThreadCommand):
             cmd = dbg.cmd_factory.make_get_array_message(self.sequence, xml)
             dbg.writer.add_command(cmd)
         except:
-            cmd = dbg.cmd_factory.make_error_message(self.sequence, "Error resolving array: " + get_exception_traceback_str())
+            cmd = dbg.cmd_factory.make_request_error_message(self.sequence, "getArray", "Error resolving array: " + get_exception_traceback_str())
             dbg.writer.add_command(cmd)
 
 
@@ -2118,10 +2118,10 @@ class InternalTableCommand(InternalThreadCommand):
                 cmd = dbg.cmd_factory.make_get_table_message(self.sequence, res)
                 dbg.writer.add_command(cmd)
             else:
-                cmd = dbg.cmd_factory.make_error_message(self.sequence, str(res))
+                cmd = dbg.cmd_factory.make_request_error_message(self.sequence, "getTable", str(res))
                 dbg.writer.add_command(cmd)
         except Exception as e:
-            cmd = dbg.cmd_factory.make_error_message(self.sequence, get_exception_traceback_str())
+            cmd = dbg.cmd_factory.make_request_error_message(self.sequence, "getTable", get_exception_traceback_str())
             dbg.writer.add_command(cmd)
 
     def exec_command(self, frame):
@@ -2150,10 +2150,10 @@ class InternalTableImageCommandBase(InternalThreadCommand):
                 cmd = dbg.cmd_factory.make_get_table_image_message(self.sequence, res, self.get_command_id())
                 dbg.writer.add_command(cmd)
             else:
-                cmd = dbg.cmd_factory.make_error_message(self.sequence, str(res))
+                cmd = dbg.cmd_factory.make_request_error_message(self.sequence, "getTableImage", str(res))
                 dbg.writer.add_command(cmd)
         except Exception as e:
-            cmd = dbg.cmd_factory.make_error_message(self.sequence, get_exception_traceback_str())
+            cmd = dbg.cmd_factory.make_request_error_message(self.sequence, "getTableImage", get_exception_traceback_str())
             dbg.writer.add_command(cmd)
 
     def get_command_id(self):

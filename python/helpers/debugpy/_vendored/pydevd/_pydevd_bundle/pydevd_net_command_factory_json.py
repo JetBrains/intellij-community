@@ -617,6 +617,11 @@ This may mean a number of things:
             err_response = pydevd_schema.GetTableResponse(request_seq=seq, success=False, body={})
             return NetCommand(CMD_RETURN, 0, err_response, is_json=True)
 
+    @overrides(NetCommandFactory.make_request_error_message)
+    def make_request_error_message(self, seq, command, text):
+        response = pydevd_schema.Response(request_seq=seq, success=False, command=command, body={}, message=text)
+        return NetCommand(CMD_RETURN, 0, response, is_json=True)
+
     def make_get_table_image_message(self, seq, res, int_cmd):
         try:
             body = GetTableImageResponseBody(result=res)

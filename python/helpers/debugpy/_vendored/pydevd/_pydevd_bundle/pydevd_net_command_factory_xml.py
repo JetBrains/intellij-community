@@ -561,3 +561,6 @@ This may mean a number of things:
     def make_get_table_message(self, seq, res):
         res_xml = "<xml>" + res + "</xml>"
         return NetCommand(CMD_TABLE_EXEC, seq, res_xml)
+
+    def make_request_error_message(self, seq, command, text):
+        return self.make_error_message(seq, text)
