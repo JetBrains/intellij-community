@@ -76,6 +76,11 @@ val Module.pyProject: PyProject? get() = service.getPyProjectWithoutJpsSync(this
 @get:RequiresReadLock(generateAssertion = false)
 val PsiElement.pyProject: PyProject? get() = ModuleUtilCore.findModuleForPsiElement(this)?.pyProject
 
+/** The [PyProject] of the module of [file] in this project, as it is now. See [PsiElement.pyProject]. */
+@ApiStatus.Internal
+@RequiresReadLock(generateAssertion = false)
+fun Project.findPyProjectForFile(file: VirtualFile): PyProject? = ModuleUtilCore.findModuleForFile(file, this)?.pyProject
+
 /** The [PyProject] whose [PyProject.name] is [name], as it is now, or `null`. See [pyProjects]. */
 @ApiStatus.Internal
 fun Project.findPyProjectByName(name: String): PyProject? = pyProjects.firstOrNull { it.name == name }

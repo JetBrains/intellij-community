@@ -81,6 +81,7 @@ import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.excludeRoots
+import com.jetbrains.python.project.findPyProjectForFile
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.project
 import com.jetbrains.python.project.sourceRoots
@@ -600,8 +601,8 @@ abstract class PyLspToolDescriptor(
 
   /** The served Python project that holds [file], or `null` when no served Python project does. */
   fun servedProjectOf(file: VirtualFile): PyProject? {
-    val module = ModuleUtilCore.findModuleForFile(file, project) ?: return null
-    return liveServedProjects.firstOrNull { it.residesOnModule == module }
+    val pyProject = project.findPyProjectForFile(file) ?: return null
+    return liveServedProjects.firstOrNull { it.isSamePyProject(pyProject) }
   }
 
   /**

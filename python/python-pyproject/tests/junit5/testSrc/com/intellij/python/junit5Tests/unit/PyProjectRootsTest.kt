@@ -34,6 +34,7 @@ import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectByName
+import com.jetbrains.python.project.findPyProjectForFile
 import com.jetbrains.python.project.isMain
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.sourceAndContentRoots
@@ -155,6 +156,17 @@ internal class PyProjectRootsTest {
       val psiManager = PsiManager.getInstance(pyProject.project)
       assertThat(psiManager.findFile(inBase)!!.pyProject).isEqualTo(pyProject)
       assertThat(psiManager.findFile(inOtherModule)!!.pyProject).isEqualTo(otherModuleFixture.get().pyProject)
+    }
+  }
+
+  @Test
+  fun `a file of a project gives the Python project of its module`(): Unit = timeoutRunBlocking {
+    val inBase = newFile(rootFixture.get().resolve("main.py"))
+    val inOtherModule = newFile(otherRootFixture.get().resolve("other.py"))
+
+    readAction {
+      assertThat(pyProject.project.findPyProjectForFile(inBase)).isEqualTo(pyProject)
+      assertThat(pyProject.project.findPyProjectForFile(inOtherModule)).isEqualTo(otherModuleFixture.get().pyProject)
     }
   }
 
