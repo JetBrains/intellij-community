@@ -1,0 +1,15 @@
+adler2
+anyhow
+cfg_if
+cli
+crc32fast
+equivalent
+flate2
+hashbrown
+indexmap
+memchr
+miniz_oxide
+simd_adler32
+test_plan
+typed_path
+zip

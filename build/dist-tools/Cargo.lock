@@ -1072,6 +1072,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-plan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+]
+
+[[package]]
+name = "test-plan-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "flate2",
+ "tempfile",
+ "test-plan",
+ "testkit",
+ "zip",
+]
+
+[[package]]
 name = "testkit"
 version = "0.1.0"
 dependencies = [

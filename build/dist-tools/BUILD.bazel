@@ -26,6 +26,7 @@ windows_clippy_tests(
         "//build/dist-tools/bins/product-files",
         "//build/dist-tools/bins/project-model-tree",
         "//build/dist-tools/bins/runtime-layout",
+        "//build/dist-tools/bins/test-plan",
         "//build/dist-tools/bins/tool-identity",
         "//build/dist-tools/crates/docs-gate",
         "//build/dist-tools/crates/testkit",

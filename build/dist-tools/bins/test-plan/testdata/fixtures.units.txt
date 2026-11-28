@@ -1,0 +1,14 @@
+# The units of fixtures.jar, sorted. Written before the jar was built.
+# fixtures.PrivateHolder$Hidden is a unit: the plan keeps a private class with a test. Jupiter reports a private class
+# as a discovery issue and runs none of its tests, also on JUnit5BazelRunner, so the unit costs one class load only.
+fixtures.1$1
+fixtures.AbstractHolder$NestedTest
+fixtures.AllTests
+fixtures.ImplementsTests
+fixtures.InheritsTest
+fixtures.InterfaceHolder$NestedTest
+fixtures.JUnit3Test
+fixtures.JavaNestedOuter
+fixtures.KotlinTest
+fixtures.OutsideBaseTest
+fixtures.PrivateHolder$Hidden

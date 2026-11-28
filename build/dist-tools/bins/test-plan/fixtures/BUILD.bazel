@@ -1,0 +1,23 @@
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+# Real compiler output for the tests of the plan tool. `testdata/fixtures.jar` is a copy of the jar of `:fixtures`. After a
+# change of `src/`, rebuild it in `community/` with `./bazel.cmd build //build/dist-tools/bins/test-plan/fixtures` and copy
+# `out/bazel-bin/build/dist-tools/bins/test-plan/fixtures/fixtures.jar` to `build/dist-tools/bins/test-plan/testdata/`.
+
+# The classes of another module: the fixture jar has none of them.
+jvm_library(
+    name = "outside",
+    srcs = glob(["outside/**/*.java"]),
+)
+
+jvm_library(
+    name = "fixtures",
+    srcs = glob([
+        "src/**/*.kt",
+        "src/**/*.java",
+    ]),
+    deps = [
+        ":outside",
+        "@lib//:kotlin-stdlib",
+    ],
+)

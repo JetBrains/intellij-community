@@ -161,6 +161,7 @@ javaglob = { path = "crates/javaglob" }
 planfile = { path = "crates/planfile" }
 pluginpack = { path = "crates/pluginpack" }
 prompt = { path = "crates/prompt" }
+test-plan = { path = "crates/test-plan" }
 # Dev-only: only `[dev-dependencies]` name it.
 testkit = { path = "crates/testkit" }
 trace = { path = "crates/trace" }

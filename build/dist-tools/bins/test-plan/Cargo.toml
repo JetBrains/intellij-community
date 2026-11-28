@@ -1,0 +1,28 @@
+# The package name differs from the library `test-plan`, because Cargo needs one name per package. The binary keeps the
+# name of its Bazel target.
+[package]
+name = "test-plan-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "test-plan"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+cli.workspace = true
+# `zip` reads a deflated entry through `flate2` with no default features. This dependency selects the default backend.
+flate2.workspace = true
+test-plan.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+testkit.workspace = true
