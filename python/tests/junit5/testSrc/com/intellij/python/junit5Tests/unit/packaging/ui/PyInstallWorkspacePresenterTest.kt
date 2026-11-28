@@ -1,12 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.packaging.ui
 
+import com.intellij.openapi.module.Module
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.management.PythonWorkspaceSupport
 import com.jetbrains.python.packaging.toolwindow.ui.PyInstallWorkspaceState
-import com.jetbrains.python.project.PyProject
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -23,9 +23,9 @@ internal class PyInstallWorkspacePresenterTest {
     val state = PyInstallWorkspaceState.compute(
       members = emptyList(),
       groupsByMember = mapOf(member("ignored") to listOf(group("dev"))),
-      pyProjectMap = emptyMap(),
+      moduleMap = emptyMap(),
       sdkModuleName = "my-project",
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
@@ -34,7 +34,7 @@ internal class PyInstallWorkspacePresenterTest {
     assertEquals(fallback, state.selectedModule)
     assertNull(state.displayModuleName)
     assertEquals(listOf(group("dev")), state.moduleGroups[fallback])
-    assertTrue(state.memberToPyProjectMap.isEmpty(), "no sdkPyProject means no member→Python project mapping")
+    assertTrue(state.memberToModuleMap.isEmpty(), "no sdkModule means no member→module mapping")
   }
 
   @Test
@@ -42,9 +42,9 @@ internal class PyInstallWorkspacePresenterTest {
     val state = PyInstallWorkspaceState.compute(
       members = emptyList(),
       groupsByMember = emptyMap(),
-      pyProjectMap = emptyMap(),
+      moduleMap = emptyMap(),
       sdkModuleName = null,
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
@@ -62,9 +62,9 @@ internal class PyInstallWorkspacePresenterTest {
     val state = PyInstallWorkspaceState.compute(
       members = listOf(main, tests),
       groupsByMember = emptyMap(),
-      pyProjectMap = emptyMap(),
+      moduleMap = emptyMap(),
       sdkModuleName = "main",
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = "tests",
     )
 
@@ -80,9 +80,9 @@ internal class PyInstallWorkspacePresenterTest {
     val state = PyInstallWorkspaceState.compute(
       members = listOf(main, tests),
       groupsByMember = emptyMap(),
-      pyProjectMap = emptyMap(),
+      moduleMap = emptyMap(),
       sdkModuleName = null,
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = "missing",
     )
 
@@ -92,7 +92,7 @@ internal class PyInstallWorkspacePresenterTest {
   private class FakeWorkspace(
     private val membersByQuery: Map<String, List<PyWorkspaceMember>> = emptyMap(),
     private val groupsByQuery: Map<String, Map<PyWorkspaceMember, List<PyDependencyGroup>>> = emptyMap(),
-    private val pyProjectByMember: Map<PyWorkspaceMember, PyProject> = emptyMap(),
+    private val moduleByMember: Map<PyWorkspaceMember, Module> = emptyMap(),
     var lastQueryName: String? = null,
   ) : PythonWorkspaceSupport {
     override suspend fun getWorkspaceMembers(projectName: ProjectName): List<PyWorkspaceMember> {
@@ -101,7 +101,7 @@ internal class PyInstallWorkspacePresenterTest {
     }
     override suspend fun getDependencyGroups(projectName: ProjectName): Map<PyWorkspaceMember, List<PyDependencyGroup>> =
       groupsByQuery[projectName.name] ?: emptyMap()
-    override suspend fun resolvePyProject(member: PyWorkspaceMember): PyProject? = pyProjectByMember[member]
+    override suspend fun resolveModule(member: PyWorkspaceMember): Module? = moduleByMember[member]
   }
 
   @Test
@@ -113,7 +113,7 @@ internal class PyInstallWorkspacePresenterTest {
       workspace = workspace,
       projectFallbackName = "fallback-project",
       sdkModuleName = "main",
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
@@ -130,7 +130,7 @@ internal class PyInstallWorkspacePresenterTest {
       workspace = workspace,
       projectFallbackName = "project-X",
       sdkModuleName = null,
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
@@ -143,13 +143,13 @@ internal class PyInstallWorkspacePresenterTest {
       workspace = null,
       projectFallbackName = "anything",
       sdkModuleName = null,
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
     assertTrue(state.availableModules.isEmpty())
     assertNull(state.selectedModule)
-    assertTrue(state.memberToPyProjectMap.isEmpty())
+    assertTrue(state.memberToModuleMap.isEmpty())
   }
 
   @Test
@@ -165,7 +165,7 @@ internal class PyInstallWorkspacePresenterTest {
       workspace = workspace,
       projectFallbackName = "ignored",
       sdkModuleName = "main",
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
@@ -179,13 +179,13 @@ internal class PyInstallWorkspacePresenterTest {
     val state = PyInstallWorkspaceState.compute(
       members = listOf(main),
       groupsByMember = groups,
-      pyProjectMap = emptyMap(),
+      moduleMap = emptyMap(),
       sdkModuleName = null,
-      sdkPyProject = null,
+      sdkModule = null,
       preselectModuleName = null,
     )
 
     assertEquals(groups, state.moduleGroups)
-    assertTrue(state.memberToPyProjectMap.isEmpty())
+    assertTrue(state.memberToModuleMap.isEmpty())
   }
 }
