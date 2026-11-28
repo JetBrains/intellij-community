@@ -17,6 +17,8 @@ import com.intellij.psi.scope.PsiScopeProcessor;
 import com.intellij.psi.search.LocalSearchScope;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.stubs.IStubElementType;
+import com.intellij.psi.stubs.StubBuildCachedValuesManager;
+import com.intellij.psi.stubs.StubBuildCachedValuesManager.StubBuildCachedValueProvider;
 import com.intellij.psi.stubs.StubElement;
 import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.CachedValueProvider.Result;
@@ -1932,13 +1934,15 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
     return null;
   }
 
+  // The stub keeps the metaclass name, so the stub builder asks for it too
+  private static final StubBuildCachedValueProvider<Boolean, PyDecorator> IS_SIX_ADD_METACLASS_PROVIDER =
+    new StubBuildCachedValueProvider<>("python.isSixAddMetaclass", decorator -> Result.create(
+      resolvesToSixAddMetaclass(decorator),
+      PsiModificationTracker.MODIFICATION_COUNT,
+      PythonLanguageLevelPusher.getLevelModificationTracker()));
+
   private static boolean isSixAddMetaclass(@NotNull PyDecorator decorator) {
-    // The provider reads the callee from the decorator each time, because the decorator outlives its tree
-    return CachedValuesManager.getCachedValue(decorator, () -> {
-      return Result.create(resolvesToSixAddMetaclass(decorator),
-                           PsiModificationTracker.MODIFICATION_COUNT,
-                           PythonLanguageLevelPusher.getLevelModificationTracker());
-    });
+    return StubBuildCachedValuesManager.getCachedValueStubBuildOptimized(decorator, IS_SIX_ADD_METACLASS_PROVIDER);
   }
 
   private static boolean resolvesToSixAddMetaclass(@NotNull PyDecorator decorator) {
