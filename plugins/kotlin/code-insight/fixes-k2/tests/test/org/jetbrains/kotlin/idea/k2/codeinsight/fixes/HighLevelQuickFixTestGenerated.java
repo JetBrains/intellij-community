@@ -13141,6 +13141,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfGenericTypeArgumentsDiffer.kt");
         }
 
+        @TestMetadata("contextOfOtherTypeArgument.kt")
+        public void testContextOfOtherTypeArgument() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfOtherTypeArgument.kt");
+        }
+
         @TestMetadata("contextOfOverDispatchReceiver.kt")
         public void testContextOfOverDispatchReceiver() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/contextOfOverDispatchReceiver.kt");
@@ -13219,6 +13224,21 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
         @TestMetadata("memberExtensionQuotedContextParameterName.kt")
         public void testMemberExtensionQuotedContextParameterName() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/memberExtensionQuotedContextParameterName.kt");
+        }
+
+        @TestMetadata("namedContextParameterOtherTypeArgument.kt")
+        public void testNamedContextParameterOtherTypeArgument() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/namedContextParameterOtherTypeArgument.kt");
+        }
+
+        @TestMetadata("namedContextParameterOtherTypeArgumentGenericExtension.kt")
+        public void testNamedContextParameterOtherTypeArgumentGenericExtension() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/namedContextParameterOtherTypeArgumentGenericExtension.kt");
+        }
+
+        @TestMetadata("namedContextParameterSubtypeWithTypeArgument.kt")
+        public void testNamedContextParameterSubtypeWithTypeArgument() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/receiverShadowedByContextParameter/namedContextParameterSubtypeWithTypeArgument.kt");
         }
 
         @TestMetadata("operatorAugmentedAssignmentAddThis.kt")

@@ -70,16 +70,23 @@ internal object ReceiverShadowedByContextParameterFactory {
 
         buildList {
             val calleeSymbol = diagnostic.calleeSymbol as? KaCallableSymbol
-            if (calleeSymbol != null) {
-                // Offer the `this` fix only when the shadowed receiver can unambiguous textual form of the shadowed receiver (this or this@label);
+            val implicitReceivers = expression.containingKtFile.scopeContext(expression).implicitReceivers
+            val shadowedReceiver = calleeSymbol?.let {
+                shadowedReceiver(implicitReceivers, it, diagnostic.isDispatchOfMemberExtension)
+            }
+            if (shadowedReceiver != null) {
+                // Offer the `this` fix only when the shadowed receiver has an unambiguous textual form (this or this@label);
                 // otherwise fall back to the context-parameter fixes below.
-                thisTextForShadowedReceiver(expression, calleeSymbol, diagnostic.isDispatchOfMemberExtension)
+                thisTextForShadowedReceiver(expression, implicitReceivers, shadowedReceiver)
                     ?.let { thisText ->
                         add(AddExplicitReceiverFix(expression, surroundWithWith, thisText))
                     }
             }
             for (symbol in diagnostic.contextParameterSymbols) {
                 if (symbol is KaContextParameterSymbol) {
+                    // The compiler matches the context parameters with the star-projected receiver type.
+                    // A context parameter that is not a subtype of the shadowed receiver type can change the type of the call.
+                    if (shadowedReceiver != null && !symbol.returnType.isSubtypeOf(shadowedReceiver.type)) continue
                     val nameOrContextOfCall = if (symbol.name.isSpecial) {
                         val approximatedType = symbol.returnType.approximateToDenotableSupertypeOrSelf(allowLocalDenotableTypes = true)
                         if (!hasSingleContextArgument(expression, approximatedType)) continue
@@ -139,16 +146,16 @@ private fun PsiElement.operatorCall(): KtExpression? {
 }
 
 /**
- * Renders the shadowed receiver as a `this` expression: plain `this` when the shadowed receiver
- * is the innermost implicit receiver, `this@label` otherwise, or null when the receiver cannot
- * be named — in which case the `this` fix must not be offered.
+ * Returns the implicit receiver that the call to [callee] would use without the context parameters,
+ * or null when no implicit receiver of the required class is in scope.
+ * [implicitReceivers] go from the innermost to the outermost.
  */
 context(_: KaSession)
-private fun thisTextForShadowedReceiver(
-    position: KtExpression,
+private fun shadowedReceiver(
+    implicitReceivers: List<KaImplicitReceiver>,
     callee: KaCallableSymbol,
     isDispatchOfMemberExtension: Boolean,
-): String? {
+): KaImplicitReceiver? {
     val requiredClass = if (isDispatchOfMemberExtension) {
         callee.containingDeclaration as? KaClassSymbol                       // dispatch slot of a member extension
     } else {
@@ -156,13 +163,22 @@ private fun thisTextForShadowedReceiver(
             ?: callee.containingDeclaration as? KaClassSymbol                // plain member
     } ?: return null
 
-    val implicitReceivers = position.containingKtFile.scopeContext(position).implicitReceivers
-    // innermost first; the shadowed receiver is the closest one the call would have used
-    val shadowed = implicitReceivers.firstOrNull { receiver ->
+    return implicitReceivers.firstOrNull { receiver ->
         val receiverClass = (receiver.type as? KaClassType)?.symbol as? KaClassSymbol
         receiverClass != null && (receiverClass == requiredClass || receiverClass.isSubClassOf(requiredClass))
-    } ?: return null
+    }
+}
 
+/**
+ * Renders the [shadowed] receiver as a `this` expression: plain `this` when the shadowed receiver
+ * is the innermost implicit receiver, `this@label` otherwise, or null when the receiver cannot
+ * be named — in which case the `this` fix must not be offered.
+ */
+private fun thisTextForShadowedReceiver(
+    position: KtExpression,
+    implicitReceivers: List<KaImplicitReceiver>,
+    shadowed: KaImplicitReceiver,
+): String? {
     if (shadowed == implicitReceivers.first()) return "this"
     val label = shadowed.thisLabelName(position) ?: return null   // can't name it -> don't offer a broken fix
     return "this@${Name.identifier(label).render()}"
