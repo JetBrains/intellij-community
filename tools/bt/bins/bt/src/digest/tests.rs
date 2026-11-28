@@ -9,6 +9,7 @@ use bt_core::exit;
 use bt_core::fake::{AttemptSpec, FakeRuntime, attempt, bep_lines, case, suite, suite_xml, test_result_event, wrapper_xml};
 use bt_core::result::{Failure, FlakyRun, ShardTimeout, collect_results};
 use bt_core::runtime::Runtime;
+use bt_core::shard_advice::UnevenShards;
 
 #[test]
 fn clamp_lines_preserves_clipping_and_omitted_counts() {
@@ -202,6 +203,7 @@ fn digest_result(apply: impl FnOnce(&mut RunResult)) -> RunResult {
         timings: Vec::new(),
         lower_bounds: Vec::new(),
         timeouts: Vec::new(),
+        class_reports: Vec::new(),
     };
     apply(&mut result);
     result
@@ -848,6 +850,7 @@ fn the_shard_advice_names_the_count_to_set_in_the_build_file() {
         seconds: 226,
         shard_count,
         timed_out,
+        uneven: None,
     };
     assert_eq!(
         render_shard_advice(&advice(1, Some(3), false)),
@@ -860,6 +863,18 @@ fn the_shard_advice_names_the_count_to_set_in_the_build_file() {
     assert_eq!(
         render_shard_advice(&advice(8, None, true)),
         "shards //p:t ran 226 s of test classes in 8 shards, and a shard timed out: more shards cannot help, so raise its timeout or split the class"
+    );
+    let uneven = ShardAdvice {
+        label: "@@community+//p:t".to_owned(),
+        uneven: Some(UnevenShards {
+            slowest_seconds: 200,
+            even_seconds: 90,
+        }),
+        ..advice(4, None, false)
+    };
+    assert_eq!(
+        render_shard_advice(&uneven),
+        "shards @@community+//p:t are uneven (slowest 200 s, even 90 s): run bt shards --write @community//p:t"
     );
     let options = RenderOptions {
         shard_advice: vec![advice(1, Some(3), false)],

@@ -4,7 +4,7 @@
 use bt_junit::TestCase;
 
 use bt_core::result::{RunResult, RunStatus, ShardTimeout, TargetResult, filter_matched_no_class, totals_of};
-use bt_core::selector::{is_method_name, is_target_pattern};
+use bt_core::selector::{apparent_label, is_method_name, is_target_pattern};
 use bt_core::shard_advice::ShardAdvice;
 
 /// Everything a stack trace carries that is not the test.
@@ -259,7 +259,8 @@ pub(crate) fn render_timeout(timeout: &ShardTimeout) -> String {
 }
 
 /// The line of one target that wants more shards: the label, the shards and the seconds of the run, and the
-/// `shard_count` to set. A target with a shard timeout that more shards cannot help gets another fix.
+/// `shard_count` to set. A target with a shard timeout that more shards cannot help gets another fix. A target with
+/// uneven shards gets the command that records the shares of its heavy classes.
 pub(crate) fn render_shard_advice(advice: &ShardAdvice) -> String {
     let timed_out = if advice.timed_out { ", and a shard timed out" } else { "" };
     let ran = format!(
@@ -268,6 +269,15 @@ pub(crate) fn render_shard_advice(advice: &ShardAdvice) -> String {
         advice.seconds,
         plural(advice.shards, "shard")
     );
+    if let Some(uneven) = &advice.uneven {
+        return format!(
+            "shards {} are uneven (slowest {} s, even {} s): run bt shards --write {}",
+            advice.label,
+            uneven.slowest_seconds,
+            uneven.even_seconds,
+            apparent_label(&advice.label)
+        );
+    }
     match advice.shard_count {
         Some(count) => format!("{ran}: set shard_count = {count} in its BUILD.bazel"),
         None => format!("{ran}: more shards cannot help, so raise its timeout or split the class"),

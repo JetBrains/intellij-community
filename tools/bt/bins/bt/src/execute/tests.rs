@@ -365,6 +365,7 @@ fn a_run_names_the_shard_count_that_the_class_times_want() {
             seconds: 300,
             shard_count: Some(3),
             timed_out: false,
+            uneven: None,
         }]
     );
     let written: Vec<String> = fake

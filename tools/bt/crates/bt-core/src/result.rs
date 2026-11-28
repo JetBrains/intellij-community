@@ -1,7 +1,7 @@
 //! Result collection: the BEP says which test.xml files to open, the files say what actually ran, and one decision
 //! table turns the whole into a status and an exit code.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use bt_junit::{self as junit, TestCase};
@@ -114,6 +114,34 @@ pub struct RunResult {
     pub lower_bounds: Vec<TargetTiming>,
     /// The shards that Bazel stopped at their timeout. Bazel exits 3 for them, so the run is FAIL.
     pub timeouts: Vec<ShardTimeout>,
+    /// The class seconds of each target that reported a test result, cached and failed shards included, with what
+    /// makes them incomplete. `bt shards --write` reads them.
+    pub class_reports: Vec<ClassReport>,
+}
+
+/// The class seconds of one target over the reports of all its shards, and what makes them incomplete.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClassReport {
+    pub label: String,
+    /// The shard count of the target: the `<n>` of `shard_<k>_of_<n>` in the paths of its reports, or the shards that
+    /// reported when no path names a count.
+    pub shards: u32,
+    /// The shards that reported a test result in this run. An interrupted run reports fewer than [`Self::shards`].
+    pub reported_shards: u32,
+    /// The shards whose result came from the cache.
+    pub cached_shards: u32,
+    /// The test seconds of each class, by the suite name of test.xml, over all shards.
+    pub class_seconds: BTreeMap<String, f64>,
+    /// The shards without a report of the runner: no test.xml, a test.xml that cannot be read, or a report that Bazel
+    /// wrote in place of the runner.
+    pub missing_reports: u32,
+    /// The shards that Bazel stopped at their timeout. Their reports miss the classes after the timeout.
+    pub timed_out_shards: u32,
+    /// The tests that failed in the reports.
+    pub failed_tests: u32,
+    /// The classes that the reports of two shards, or of two runs of one shard, name. A correct split runs a class
+    /// once.
+    pub repeated_classes: Vec<String>,
 }
 
 /// The test seconds of each class of one target, by the suite name of test.xml, over all its shards.
@@ -121,6 +149,9 @@ pub struct RunResult {
 pub struct TargetTiming {
     pub label: String,
     pub class_seconds: BTreeMap<String, f64>,
+    /// The seconds of the test classes of each shard that ran and passed, in the order of the BEP. A nested class
+    /// counts once, inside its outer class.
+    pub shard_seconds: Vec<f64>,
 }
 
 /// The seconds of the classes, less each nested class whose outer class has a record. The suite of a class lasts until
@@ -139,6 +170,13 @@ pub fn outer_classes(class_seconds: &BTreeMap<String, f64>) -> impl Iterator<Ite
                 .any(|(position, _)| class_seconds.contains_key(&class[..position]))
         })
         .map(|(class, seconds)| (class.as_str(), *seconds))
+}
+
+/// The `<n>` of a directory `shard_<k>_of_<n>` in the path of a report, as Bazel names the logs of a sharded test.
+fn shard_count_of_path(path: &str) -> Option<u32> {
+    path.replace('\\', "/")
+        .split('/')
+        .find_map(|part| part.strip_prefix("shard_")?.split_once("_of_")?.1.parse().ok())
 }
 
 /// The median of the values, the mean of the two middle values for an even count. `None` for no value.
@@ -274,6 +312,18 @@ struct Aggregate {
     class_seconds: BTreeMap<String, f64>,
     /// The wall seconds and the outer class seconds of each shard that ran, passed and ran a test class.
     shard_costs: Vec<(f64, f64)>,
+    /// The outer class seconds of each shard that ran and passed, also of a shard without a test class.
+    shard_seconds: Vec<f64>,
+    /// The shard of the first report of each class, as its run and its shard.
+    class_shards: HashMap<String, (i64, i64)>,
+    /// See [`ClassReport::missing_reports`].
+    missing_reports: u32,
+    /// See [`ClassReport::repeated_classes`].
+    repeated_classes: BTreeSet<String>,
+    /// The largest `<n>` of `shard_<k>_of_<n>` in the paths of the reports, see [`ClassReport::shards`].
+    declared_shards: Option<u32>,
+    /// See [`ClassReport::cached_shards`].
+    cached_shards: u32,
     /// The shards that timed out, as [`ShardTimeout`] without the shard count, which is known only at the end.
     timeouts: Vec<ShardTimeout>,
 }
@@ -321,6 +371,12 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
                 timed: true,
                 class_seconds: BTreeMap::new(),
                 shard_costs: Vec::new(),
+                shard_seconds: Vec::new(),
+                class_shards: HashMap::new(),
+                missing_reports: 0,
+                repeated_classes: BTreeSet::new(),
+                declared_shards: None,
+                cached_shards: 0,
                 timeouts: Vec::new(),
             });
             targets.len() - 1
@@ -330,6 +386,10 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         // One shard that really ran makes the whole target not a cache hit: the cost line must not claim a target
         // was free when part of it was paid for.
         target.cached &= last.cached;
+        target.cached_shards += u32::from(last.cached);
+        if let Some(count) = last.xml_path.as_deref().and_then(shard_count_of_path) {
+            target.declared_shards = Some(target.declared_shards.map_or(count, |declared| declared.max(count)));
+        }
         target.duration_ms = target.duration_ms.max(last.duration_ms);
         let passed = last.status == "PASSED";
         let timed_out = last.status == "TIMEOUT";
@@ -351,10 +411,17 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
                 } else {
                     degraded = true;
                     target.timed = false;
+                    target.missing_reports += 1;
                 }
             }
-            _ if !passed => degraded = true,
-            _ => target.timed = false,
+            _ if !passed => {
+                degraded = true;
+                target.missing_reports += 1;
+            }
+            _ => {
+                target.timed = false;
+                target.missing_reports += 1;
+            }
         }
 
         let mut interrupted = Vec::new();
@@ -366,7 +433,12 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
             if suite.wrapper_exit_code.is_some() {
                 target.wrapper_exit_code = suite.wrapper_exit_code;
                 target.timed = false;
+                target.missing_reports += 1;
                 continue;
+            }
+            let shard = (last.run, last.shard);
+            if *target.class_shards.entry(suite.name.clone()).or_insert(shard) != shard {
+                target.repeated_classes.insert(suite.name.clone());
             }
             *target.class_seconds.entry(suite.name.clone()).or_default() += suite.time_seconds;
             *shard_seconds.entry(suite.name.clone()).or_default() += suite.time_seconds;
@@ -411,6 +483,9 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
             flaky.extend(retried);
         }
 
+        if passed && !last.cached {
+            target.shard_seconds.push(outer_class_seconds(&shard_seconds));
+        }
         if passed && !last.cached && !shard_seconds.is_empty() {
             #[expect(clippy::cast_precision_loss, reason = "a shard lasts far less than 2^52 ms")]
             let wall = last.duration_ms as f64 / 1000.0;
@@ -468,6 +543,22 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         }
     }
 
+    let class_reports: Vec<ClassReport> = targets
+        .iter()
+        .map(|target| ClassReport {
+            label: target.label.clone(),
+            shards: target
+                .declared_shards
+                .unwrap_or_else(|| u32::try_from(target.shards.len()).unwrap_or(u32::MAX)),
+            reported_shards: u32::try_from(target.shards.len()).unwrap_or(u32::MAX),
+            cached_shards: target.cached_shards,
+            class_seconds: target.class_seconds.clone(),
+            missing_reports: target.missing_reports,
+            timed_out_shards: u32::try_from(target.timeouts.len()).unwrap_or(u32::MAX),
+            failed_tests: target.failed,
+            repeated_classes: target.repeated_classes.iter().cloned().collect(),
+        })
+        .collect();
     let timings = take_class_timings(&mut targets, |target| target.timed);
     let lower_bounds = take_class_timings(&mut targets, |target| !target.timeouts.is_empty());
     let mut timeouts = Vec::new();
@@ -526,6 +617,7 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         timings,
         lower_bounds,
         timeouts,
+        class_reports,
     }
 }
 
@@ -538,6 +630,7 @@ fn take_class_timings(targets: &mut [Aggregate], selects: impl Fn(&Aggregate) ->
         .map(|target| TargetTiming {
             label: target.label.clone(),
             class_seconds: std::mem::take(&mut target.class_seconds),
+            shard_seconds: std::mem::take(&mut target.shard_seconds),
         })
         .collect()
 }

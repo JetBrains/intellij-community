@@ -121,6 +121,17 @@ impl Layout {
     }
 }
 
+/// The repo-relative directory of a package. The repository is `""` for the root repository, or `community`, which is
+/// `community/` of an ultimate root. `None` for another repository, or for `community` in a community checkout.
+pub fn package_dir(runtime: &dyn Runtime, repository: &str, package: &str) -> Option<String> {
+    match (repository, Layout::detect(runtime)) {
+        ("", _) => Some(package.to_owned()),
+        ("community", Layout::Ultimate) if package.is_empty() => Some("community".to_owned()),
+        ("community", Layout::Ultimate) => Some(format!("community/{package}")),
+        _ => None,
+    }
+}
+
 /// The path of `bt.cmd` from the checkout root, as a caller types it in a command.
 pub fn bt_wrapper(runtime: &dyn Runtime) -> &'static str {
     Layout::detect(runtime).wrapper()

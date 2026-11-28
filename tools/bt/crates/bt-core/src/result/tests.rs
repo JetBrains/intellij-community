@@ -779,6 +779,8 @@ fn a_shard_that_timed_out_is_a_shard_timeout_and_not_a_failure_of_its_last_test(
         [TargetTiming {
             label: "//p:t".to_owned(),
             class_seconds: [("com.a.BarTest".to_owned(), 250.0), ("com.a.FooTest".to_owned(), 0.5)].into(),
+            // the shard that passed gives its seconds, and the shard that timed out gives none
+            shard_seconds: vec![0.5],
         }]
     );
 }
@@ -845,6 +847,7 @@ fn the_fixed_seconds_of_a_target_are_the_median_of_its_shards() {
         (result.targets[0].fixed_ms, result.targets[0].test_ms),
         (Some(10_000), Some(80_000))
     );
+    assert_eq!(result.timings[0].shard_seconds, [30.0, 50.0]);
 }
 
 /// A cached shard ran in another run, and a failed shard can have stopped early: neither gives a fixed cost.

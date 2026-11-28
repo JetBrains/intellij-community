@@ -16,6 +16,7 @@ use crate::digest::{
 use crate::options::{Args, Invocation, parse_args};
 use crate::remote::brd_host::BrdHost;
 use crate::remote::{Host, HostLink, run_on_host};
+use crate::shards::execute_shards;
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
 use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, wildcard_guards};
@@ -195,6 +196,7 @@ where
             }
             None => execute_build(&args, runtime),
         },
+        Invocation::Shards(args) => execute_shards(&args, runtime, &areas),
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
                 let host = Host {

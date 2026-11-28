@@ -13,6 +13,7 @@ fn classes(label: &str, seconds: &[f64]) -> TargetTiming {
             .enumerate()
             .map(|(index, seconds)| (format!("com.C{index}"), *seconds))
             .collect(),
+        shard_seconds: Vec::new(),
     }
 }
 
@@ -37,6 +38,7 @@ fn run(shards: &[(&str, u32)], timings: Vec<TargetTiming>, lower_bounds: Vec<Tar
         timings,
         lower_bounds,
         timeouts: Vec::new(),
+        class_reports: Vec::new(),
     }
 }
 
@@ -139,6 +141,7 @@ fn a_target_that_passed_gets_advice_only_above_the_margin() {
             seconds: 136,
             shard_count: Some(2),
             timed_out: false,
+            uneven: None,
         }
     );
 }
@@ -178,4 +181,57 @@ fn a_target_with_a_shard_timeout_wants_one_shard_more_while_a_shard_can_help() {
             ("//a:two_classes".to_owned(), 1, Some(2), true),
         ]
     );
+}
+
+/// A timing whose classes take these seconds and whose shards took these seconds of test classes.
+fn sharded(label: &str, seconds: &[f64], shard_seconds: &[f64]) -> TargetTiming {
+    TargetTiming {
+        shard_seconds: shard_seconds.to_vec(),
+        ..classes(label, seconds)
+    }
+}
+
+/// The slowest shard of an uneven target takes more than 1.5 times an even shard: its seconds over its shards, or its
+/// heaviest class when that class takes more. A target of one shard, a target that wants more shards, and a target
+/// with a shard timeout get no such line.
+#[test]
+fn a_target_whose_slowest_shard_takes_more_than_one_and_a_half_even_shards_is_uneven() {
+    let result = run(
+        &[
+            ("//a:uneven", 4),
+            ("//a:even_enough", 4),
+            ("//a:heavy_class", 2),
+            ("//a:one_shard", 1),
+            ("//a:wants_more", 2),
+            ("//a:timed_out", 4),
+        ],
+        vec![
+            sharded("//a:uneven", &[60.0; 6], &[200.0, 60.0, 60.0, 40.0]),
+            sharded("//a:even_enough", &[60.0; 6], &[135.0, 90.0, 75.0, 60.0]),
+            sharded("//a:heavy_class", &[100.0, 10.0, 10.0], &[110.0, 10.0]),
+            sharded("//a:one_shard", &[60.0, 60.0], &[120.0]),
+            sharded("//a:wants_more", &[90.0, 90.0, 90.0, 90.0], &[270.0, 90.0]),
+        ],
+        vec![sharded("//a:timed_out", &[60.0; 6], &[200.0])],
+    );
+    let advice = shard_advice(&result);
+    let uneven: Vec<(&str, Option<&UnevenShards>)> = advice
+        .iter()
+        .map(|advice| (advice.label.as_str(), advice.uneven.as_ref()))
+        .collect();
+    assert_eq!(
+        uneven,
+        [
+            ("//a:timed_out", None),
+            (
+                "//a:uneven",
+                Some(&UnevenShards {
+                    slowest_seconds: 200,
+                    even_seconds: 90,
+                })
+            ),
+            ("//a:wants_more", None),
+        ]
+    );
+    assert_eq!(advice[1].shard_count, None);
 }
