@@ -4,6 +4,11 @@ package com.intellij.openapi.editor.impl.view
 import com.intellij.openapi.editor.markup.TextAttributes
 import java.awt.font.FontRenderContext
 
+/**
+ * A getter of a metric, or of a value that the metrics give, fails when the snapshot has no metrics yet.
+ * [EditorView.getSnapshotWithMetrics] and [EditorView.getSnapshot] return a snapshot with metrics.
+ * Without metrics, [metrics] returns [EditorViewMetrics.UNINITIALIZED] and does not fail.
+ */
 internal data class EditorViewSnapshot(
   private val fontRenderContext: FontRenderContext,
   private val metrics: EditorViewMetrics,
@@ -40,14 +45,14 @@ internal data class EditorViewSnapshot(
   private val tabFragment = TabFragment(tabSize, metrics.plainSpaceWidth, caretInsideTabs)
 
   fun fontRenderContext(): FontRenderContext = fontRenderContext
-  fun plainSpaceWidth(): Float = metrics.plainSpaceWidth
-  fun lineHeight(): Int = metrics.lineHeight
-  fun descent(): Int = metrics.descent
-  fun charHeight(): Int = metrics.charHeight
-  fun capHeight(): Int = metrics.capHeight
-  fun caretHeight(): Int = metrics.caretHeight
-  fun caretTopOverhang(): Int = metrics.caretTopOverhang
-  fun ascent(): Int = metrics.ascent
+  fun plainSpaceWidth(): Float = requireMetrics().plainSpaceWidth
+  fun lineHeight(): Int = requireMetrics().lineHeight
+  fun descent(): Int = requireMetrics().descent
+  fun charHeight(): Int = requireMetrics().charHeight
+  fun capHeight(): Int = requireMetrics().capHeight
+  fun caretHeight(): Int = requireMetrics().caretHeight
+  fun caretTopOverhang(): Int = requireMetrics().caretTopOverhang
+  fun ascent(): Int = requireMetrics().ascent
   fun prefixText(): String? = prefix?.prefixText
   fun prefixLayout(): LineLayout? = prefix?.prefixLayout
   fun prefixAttributes(): TextAttributes? = prefix?.prefixAttributes
@@ -70,7 +75,7 @@ internal data class EditorViewSnapshot(
    * The width comes from the editor fonts alone, so the font families of the text do not change the grid.
    */
   fun gridCellWidth(): Float {
-    return metrics.maxCharWidth * requireGridSpec().columnSpacing
+    return requireMetrics().maxCharWidth * requireGridSpec().columnSpacing
   }
 
   private fun requireGridSpec(): CharacterGridSpec {
@@ -80,21 +85,17 @@ internal data class EditorViewSnapshot(
   /**
    * Returns the fragment of a tab character.
    * Its values come from this snapshot: the tab size, the plain space width and the caret-inside-tabs setting.
-   * The snapshot must have metrics, see [EditorView.getSnapshotWithMetrics].
    */
   fun tabFragment(): TabFragment {
     requireMetrics()
     return tabFragment
   }
 
-  private fun requireMetrics() {
-    check(metrics !== EditorViewMetrics.UNINITIALIZED) { "The snapshot must have metrics to give the fragment of a tab character" }
-  }
-
   /**
    * Returns how far text can reach above its line, in the editor fonts and in the resolved font families.
    */
   fun topOverhang(): Int {
+    val metrics = requireMetrics()
     return maxOf(metrics.topOverhang, fontResolver.fontFamiliesAscent() - metrics.ascent)
   }
 
@@ -102,6 +103,7 @@ internal data class EditorViewSnapshot(
    * Returns how far text can reach below its line, in the editor fonts and in the resolved font families.
    */
   fun bottomOverhang(): Int {
+    val metrics = requireMetrics()
     return maxOf(metrics.bottomOverhang, fontResolver.fontFamiliesDescent() - metrics.descent)
   }
 
@@ -110,7 +112,12 @@ internal data class EditorViewSnapshot(
    * The value of the editor fonts alone is in [metrics].
    */
   fun maxCharWidth(): Float {
-    return maxOf(metrics.maxCharWidth, fontResolver.fontFamiliesMaxCharWidth())
+    return maxOf(requireMetrics().maxCharWidth, fontResolver.fontFamiliesMaxCharWidth())
+  }
+
+  private fun requireMetrics(): EditorViewMetrics {
+    check(metrics !== EditorViewMetrics.UNINITIALIZED) { "The snapshot must have metrics, see EditorView.getSnapshotWithMetrics" }
+    return metrics
   }
 
   fun withFontRenderContext(fontRenderContext: FontRenderContext): EditorViewSnapshot {
