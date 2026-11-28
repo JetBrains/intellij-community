@@ -258,7 +258,25 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
         return result
     }
 
-    /** @return the import state of [usage], as `renameElement` of a Kotlin processor sorts the usages; a usage of another processor is no import */
+    /**
+     * @return how [usage] refers to the renamed declaration: from an import, from an import that also names another declaration, or not
+     * from an import. [referenceEdits] writes each kind in a different way:
+     * ```
+     * // lib/lib.kt
+     * package lib
+     * fun foo(n: Int) {}    // rename foo to bar
+     *
+     * // usage/usage.kt
+     * package usage
+     * import lib.foo        // SIMPLE: becomes `import lib.bar`
+     * fun test() = foo(1)   // NOT_IMPORT: becomes `bar(1)`
+     * ```
+     * If `lib` also has the overload `fun foo(n: Int, s: String)`, and the rename does not change it, `import lib.foo` is AMBIGUOUS. It
+     * stays for the overload, and `import lib.bar` is added after it, see [addAmbiguousImportEdits].
+     *
+     * The state comes from `importState` of [RenameKotlinPsiProcessor]. It is an extension inside the processor, so the call needs the
+     * processor. A processor of another type does not sort the imports, so all its usages are NOT_IMPORT.
+     */
     private fun getImportState(usage: UsageInfo): RenameKotlinPsiProcessor.ImportState {
         val kotlinProcessor = processor as? RenameKotlinPsiProcessor ?: return RenameKotlinPsiProcessor.ImportState.NOT_IMPORT
         return with(kotlinProcessor) { usage.importState() }
