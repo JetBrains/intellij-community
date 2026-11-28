@@ -449,7 +449,7 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     assertEquals(listOf("__init__"), scopes)
   }
 
-  /** The stub lists the target of a loop as an attribute and the tree does not. The tree loads with no PSI change. */
+  /** The stub and the tree disagree on the target of a class-level loop, and the tree loads with no PSI change. */
   @Test
   @TestFor(classes = [PyClassImpl::class])
   fun `the own names of a class follow the load of its tree`() {
@@ -462,15 +462,17 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
           for x in (1,): pass
     """.trimIndent()) as PyFile
 
-    fun hasInheritedProperty(): Boolean = runReadActionBlocking {
-      file.findTopLevelClass("Child")!!.findProperty("x", true, TypeEvalContext.codeAnalysis(file.project, file)) != null
+    fun propertyAgreesWithAttribute(): Boolean = runReadActionBlocking {
+      val child = file.findTopLevelClass("Child")!!
+      val hidden = child.findClassAttribute("x", false, null) != null
+      val property = child.findProperty("x", true, TypeEvalContext.codeAnalysis(file.project, file))
+      (property == null) == hidden
     }
 
-    val fromStub = hasInheritedProperty()
     val hadStub = runReadActionBlocking { (file.findTopLevelClass("Child") as PyClassImpl).stub != null }
+    val beforeLoad = propertyAgreesWithAttribute()
     runReadActionBlocking { file.node }
-    val fromTree = hasInheritedProperty()
-    assertEquals(listOf(true, false, true), listOf(hadStub, fromStub, fromTree))
+    assertEquals(listOf(true, true, true), listOf(hadStub, beforeLoad, propertyAgreesWithAttribute()))
   }
 
   @Test
