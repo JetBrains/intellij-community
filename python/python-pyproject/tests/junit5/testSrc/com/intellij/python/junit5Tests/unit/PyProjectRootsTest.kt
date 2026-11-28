@@ -19,7 +19,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.excludeRoots
@@ -154,7 +154,7 @@ internal class PyProjectRootsTest {
 
   @Test
   fun `a Python module is a Python project at its content root`() {
-    val pyProjectOfModule = pyProject.residesOnModule.asPyProjectWithoutJpsSync()
+    val pyProjectOfModule = pyProject.residesOnModule.pyProject
 
     assertThat(pyProjectOfModule).isEqualTo(pyProject)
     assertThat(pyProjectOfModule?.baseDir).isEqualTo(rootFixture.get())
@@ -163,7 +163,7 @@ internal class PyProjectRootsTest {
   @Test
   fun `a module of another type without an interpreter is a Python project only in PyCharm`() {
     // In PyCharm every module with a content root is a Python project.
-    assertThat(otherModuleFixture.get().asPyProjectWithoutJpsSync() != null).isEqualTo(PlatformUtils.isPyCharm())
+    assertThat(otherModuleFixture.get().pyProject != null).isEqualTo(PlatformUtils.isPyCharm())
   }
 
   @Test

@@ -3,7 +3,7 @@ package com.jetbrains.python.packaging.utils
 
 import com.intellij.openapi.module.Module
 import com.intellij.psi.PsiDirectory
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.psi.PyExpression
 
@@ -13,11 +13,11 @@ object PyPackageManagerModuleHelpers {
     val element = reference.resolve() ?: return false
 
     if (element is PsiDirectory) {
-      return module.asPyProjectWithoutJpsSync()?.containsFile(element.virtualFile) == true
+      return module.pyProject?.containsFile(element.virtualFile) == true
     }
 
     val file = element.containingFile ?: return false
     val virtualFile = file.virtualFile ?: return false
-    return module.asPyProjectWithoutJpsSync()?.containsFile(virtualFile) == true
+    return module.pyProject?.containsFile(virtualFile) == true
   }
 }

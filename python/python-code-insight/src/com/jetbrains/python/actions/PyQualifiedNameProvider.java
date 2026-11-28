@@ -93,7 +93,7 @@ public final class PyQualifiedNameProvider implements QualifiedNameProvider {
   @SuppressWarnings("deprecation") // The resolve context needs a module.
   private static @Nullable PyFile qualifiedNameToModule(@NotNull String fqn, @NotNull Project project) {
     QualifiedName qualifiedName = QualifiedName.fromDottedString(fqn);
-    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+    for (PyProject pyProject : PyProjectKt.getPyProjects(project)) {
       PyQualifiedNameResolveContext context = PyResolveImportUtil.fromModule(pyProject.getResidesOnModule());
       for (PsiElement resolved : PyResolveImportUtil.resolveQualifiedName(qualifiedName, context)) {
         if (PyUtil.turnDirIntoInit(resolved) instanceof PyFile file) {

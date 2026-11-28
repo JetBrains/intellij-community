@@ -20,9 +20,9 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.jetbrains.python.packaging.PyPackageRequirementsSettings
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.associatedModuleNioPath
 import com.jetbrains.python.sdk.baseDir
@@ -109,7 +109,7 @@ object PythonRequirementTxtSdkUtils {
 
     val snapshot = EvoPyProjectModel.getInstance(project).snapshotOrNull() ?: return
     // In the module order, as the first custom path wins.
-    val originalPath = project.getPyProjectsWithoutJpsSync().firstNotNullOfOrNull { pyProject ->
+    val originalPath = project.pyProjects.firstNotNullOfOrNull { pyProject ->
       snapshot.forPyProject(pyProject)?.let(::getRequirementsTxtFromModule)
     } ?: return
 
@@ -129,7 +129,7 @@ object PythonRequirementTxtSdkUtils {
    */
   @JvmStatic
   fun detectRequirementsTxtInModule(module: Module): VirtualFile? {
-    val requirementsPath = module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty().firstNotNullOfOrNull {
+    val requirementsPath = module.pyProject?.contentRoots.orEmpty().firstNotNullOfOrNull {
       it.findChild(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.name)
     }
 

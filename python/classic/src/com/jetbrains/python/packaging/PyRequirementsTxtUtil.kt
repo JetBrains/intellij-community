@@ -47,7 +47,7 @@ import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.sdk.PySdkPopupFactory
@@ -266,7 +266,7 @@ private fun showSyncSettingsDialog(
   // Scope the browse dialog to the module's content roots so the default directory is the project root,
   // not the IDE-wide last-chosen directory (PY-84976).
   val descriptor = FileChooserDescriptor(true, false, false, false, false, false)
-    .withRoots(module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty())
+    .withRoots(module.pyProject?.contentRoots.orEmpty())
   val panel = panel {
     row(PyBundle.message("form.integrated.tools.package.requirements.file")) {
       textFieldWithBrowseButton(project = project, fileChooserDescriptor = descriptor)

@@ -30,7 +30,7 @@ import com.intellij.util.io.ZipUtil
 import com.intellij.util.io.deleteWithParentsIfEmpty
 import com.jetbrains.python.PythonHelper
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.run.PythonInterpreterTargetEnvironmentFactory
 import com.jetbrains.python.run.buildTargetedCommandLine
 import com.jetbrains.python.run.ensureProjectSdkAndModuleDirsAreOnTarget
@@ -125,7 +125,7 @@ internal class PyTargetsIntrospectionFacadeRemote private constructor(
       // If the target supports local VFS, there is no reason to copy editable packages to remote_sources
       // since their paths should be available locally (to be edited)
       // Such packages are in user content roots, so we report them to remote_sync script
-      val moduleRoots = project.getPyProjectsWithoutJpsSync().flatMap { it.contentRoots }.mapNotNull {
+      val moduleRoots = project.pyProjects.flatMap { it.contentRoots }.mapNotNull {
         targetWithVfs.getTargetPathFromVfs(it)
       }
       if (moduleRoots.isNotEmpty()) {
@@ -222,7 +222,7 @@ internal class PyTargetsIntrospectionFacadeRemote private constructor(
   private fun projectUploadRoots(): List<TargetEnvironment.UploadRoot> {
     val projectPaths = buildList {
       project.basePath?.let { add(Path.of(it)) }
-      for (pyProject in project.getPyProjectsWithoutJpsSync()) {
+      for (pyProject in project.pyProjects) {
         for (contentRoot in pyProject.contentRoots) {
           contentRoot.fileSystem.getNioPath(contentRoot)?.let { add(it) }
         }

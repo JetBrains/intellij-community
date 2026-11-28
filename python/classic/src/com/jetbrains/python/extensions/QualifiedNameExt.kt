@@ -15,7 +15,7 @@ import com.intellij.psi.util.QualifiedName
 import com.intellij.python.pyproject.model.evolution.findEvoPyProjectIfReady
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.jetbrains.python.PyNames
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.PyClass
@@ -53,7 +53,7 @@ class ModuleBasedContextAnchor(val module: Module) : ContextAnchor {
   override val qualifiedNameResolveContext: PyQualifiedNameResolveContext = fromModule(module)
   override val scope: GlobalSearchScope = module.moduleContentScope
   override fun getRoots(): Array<VirtualFile> {
-    val pyProject = module.asPyProjectWithoutJpsSync()
+    val pyProject = module.pyProject
     return super.getRoots() + pyProject?.contentRoots.orEmpty() + pyProject?.sourceRoots().orEmpty()
   }
 }

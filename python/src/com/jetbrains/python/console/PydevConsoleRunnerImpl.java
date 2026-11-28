@@ -599,12 +599,12 @@ public class PydevConsoleRunnerImpl implements PydevConsoleRunner {
     List<PyProject> pyProjects;
     if (module != null) {
       // Use module if provided
-      PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+      PyProject pyProject = PyProjectRootsKt.getPyProject(module);
       pyProjects = pyProject != null ? List.of(pyProject) : List.of();
     }
     else {
       // Use all modules otherwise
-      pyProjects = PyProjectKt.getPyProjectsWithoutJpsSync(myProject);
+      pyProjects = PyProjectKt.getPyProjects(myProject);
     }
     PythonScripts.ensureProjectSdkAndModuleDirsAreOnTarget(targetEnvironmentRequest, myProject, pyProjects.toArray(new PyProject[0]));
   }

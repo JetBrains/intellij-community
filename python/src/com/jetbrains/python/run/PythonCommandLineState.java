@@ -455,7 +455,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
                     shouldAddPyCharmHosted(interpreter));
     customizePythonExecutionEnvironmentVars(helpersAwareTargetRequest, pythonExecution.getEnvs(), myConfig.isPassParentEnvs());
     Module module = myConfig.getModule();
-    PyProject pyProject = module != null ? PyProjectRootsKt.asPyProjectWithoutJpsSync(module) : null;
+    PyProject pyProject = module != null ? PyProjectRootsKt.getPyProject(module) : null;
     PythonScripts.ensureProjectSdkAndModuleDirsAreOnTarget(targetEnvironmentRequest,
                                                            myConfig.getProject(),
                                                            pyProject != null
@@ -1045,7 +1045,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
     if (module != null) {
       Set<Module> dependencies = new HashSet<>();
       ModuleUtilCore.getDependencies(module, dependencies);
-      PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+      PyProject pyProject = PyProjectRootsKt.getPyProject(module);
 
       if (addContentRoots) {
         if (pyProject != null) {

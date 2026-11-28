@@ -34,7 +34,7 @@ import com.intellij.util.ProcessingContext
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.project.name
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.packaging.common.preferredProjectUrl
@@ -99,7 +99,7 @@ class RequirementsReferenceContributor : PsiReferenceContributor() {
             return arrayOf(LocalRequirementReference(element, range, localFile))
           }
 
-          val moduleDir = element.project.getPyProjectsWithoutJpsSync()
+          val moduleDir = element.project.pyProjects
             .firstOrNull { PyPackageName.from(it.name).name == normalized }
             ?.contentRoots?.firstOrNull()
 

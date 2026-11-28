@@ -233,7 +233,7 @@ public class PyCommonOptionsForm implements AbstractPyCommonOptionsForm {
    */
   private @NotNull List<PythonInterpreter> snapshotInterpreters(@Nullable Module module) {
     if (module == null) return PySdkRenderingKt.pyProjectInterpretersIfReady(myProject, null);
-    PyProject pyProject = ContainerUtil.find(PyProjectKt.getPyProjectsWithoutJpsSync(myProject),
+    PyProject pyProject = ContainerUtil.find(PyProjectKt.getPyProjects(myProject),
                                              candidate -> module.equals(candidate.getResidesOnModule()));
     return pyProject != null ? PySdkRenderingKt.pyProjectInterpretersIfReady(myProject, pyProject) : List.of();
   }

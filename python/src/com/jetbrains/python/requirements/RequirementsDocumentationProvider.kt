@@ -32,7 +32,7 @@ import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.PyRequirement
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.project.name
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.packaging.common.ProjectUrl
@@ -109,7 +109,7 @@ internal class RequirementDocumentationTarget(
                            ?.let { PythonPackageManager.forPythonInterpreter(it) }
     val packageName = pyRequirement.name
 
-    val isLocal = project.getPyProjectsWithoutJpsSync().any { PyPackageName.from(it.name).name == packageName }
+    val isLocal = project.pyProjects.any { PyPackageName.from(it.name).name == packageName }
     val installed = packageManager?.listInstalledPackagesSnapshot()?.firstOrNull { it.name == packageName }
     val metadata = installed?.let { packageManager.listInstalledPackagesMetadataSnapshot()[PyPackageName.from(it.name)] }
 

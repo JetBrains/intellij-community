@@ -47,7 +47,7 @@ roots and their changes only through the facade, so that only the facade changes
 
 | Do not use | Use |
 | --- | --- |
-| `ModuleManager.getInstance(project).modules`, `project.modules` | `project.evoPyProjects()` or `EvoPyProjectModel.getInstance(project).snapshot()`. Without suspension: `snapshotOrNull()`, or `project.getPyProjectsWithoutJpsSync()` |
+| `ModuleManager.getInstance(project).modules`, `project.modules` | `project.evoPyProjects()` or `EvoPyProjectModel.getInstance(project).snapshot()`. Without suspension: `snapshotOrNull()`, or `project.pyProjects` |
 | `ModuleManager.findModuleByName` | `project.findPyProjectByName(name)` |
 | `ModuleRootManager` content, source, test and excluded roots | `PyProject.contentRoots`, `sourceRoots()`, `testSourceRoots`, `excludeRoots`, `sourceAndContentRoots`, `containsFile()`, in a read action |
 | `ModuleListener`, `ModuleRootListener` | `EvoPyProjectModel.snapshotFlow()` |

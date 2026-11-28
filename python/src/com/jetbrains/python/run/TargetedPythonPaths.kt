@@ -26,7 +26,7 @@ import com.intellij.util.PlatformUtils
 import com.jetbrains.python.PYTHONPATH
 import com.jetbrains.python.facet.LibraryContributingFacet
 import com.jetbrains.python.library.PythonLibraryType
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.remote.PyRemotePathMapper
@@ -78,7 +78,7 @@ private fun collectPythonPath(context: Context,
   if (module != null) {
     val dependencies: MutableSet<Module> = HashSet()
     ModuleUtilCore.getDependencies(module, dependencies)
-    val pyProject = module.asPyProjectWithoutJpsSync()
+    val pyProject = module.pyProject
     if (addContentRoots) {
       addRoots(context, pythonPathList, pyProject?.contentRoots.orEmpty().toTypedArray())
       for (dependency in dependencies) {

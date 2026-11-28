@@ -7,7 +7,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.util.QualifiedName
 import com.intellij.util.containers.init
 import com.jetbrains.python.PyNames
-import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
@@ -72,7 +72,7 @@ fun getElementsFromModule(moduleComponents: List<String>, project: Project): Lis
   val qualifiedName = QualifiedName.fromComponents(moduleComponents)
   val elements = mutableListOf<PsiElement>()
 
-  for (pyProject in project.getPyProjectsWithoutJpsSync()) {
+  for (pyProject in project.pyProjects) {
     @Suppress("DEPRECATION") // The resolve context needs a module.
     val context = fromModule(pyProject.residesOnModule)
     val psiElements = resolveQualifiedName(qualifiedName, context)

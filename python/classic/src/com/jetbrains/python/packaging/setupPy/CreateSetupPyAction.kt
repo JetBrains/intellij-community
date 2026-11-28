@@ -24,7 +24,7 @@ import com.intellij.util.SystemProperties
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.packaging.PyPackageUtil
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
@@ -129,7 +129,7 @@ private fun getPackageList(dataContext: DataContext): String {
 private fun getPackageDirs(dataContext: DataContext): String {
   val module = PlatformCoreDataKeys.MODULE.getData(dataContext)
   if (module != null) {
-    val sourceRoots = module.asPyProjectWithoutJpsSync()?.sourceRoots().orEmpty()
+    val sourceRoots = module.pyProject?.sourceRoots().orEmpty()
     for (sourceRoot in sourceRoots) {
       // TODO notify if we have multiple source roots and can't build mapping automatically
       val contentRoot = ProjectFileIndex.getInstance(module.getProject()).getContentRootForFile(sourceRoot)

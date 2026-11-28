@@ -1084,7 +1084,7 @@ public final class PyUtil {
    * @return Source roots <strong>and</strong> content roots for module
    */
   public static @NotNull Collection<VirtualFile> getSourceRoots(@NotNull Module module) {
-    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
     return pyProject != null ? PyProjectRootsKt.getSourceAndContentRoots(pyProject) : Collections.emptySet();
   }
 

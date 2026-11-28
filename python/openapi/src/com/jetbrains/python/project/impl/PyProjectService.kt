@@ -13,10 +13,10 @@ interface PyProjectService {
   suspend fun getPyProject(module: Module): PyProject?
   suspend fun getPyProjects(project: Project): List<PyProject>
 
-  /** [getPyProjects] without the wait for the JPS model, see [getPyProjectsWithoutJpsSync]. */
+  /** [getPyProjects] without the wait for the JPS model, see [com.jetbrains.python.project.pyProjects]. */
   fun getPyProjectsWithoutJpsSync(project: Project): List<PyProject>
 
-  /** [getPyProject] without the wait for the JPS model, see [com.jetbrains.python.project.asPyProjectWithoutJpsSync]. */
+  /** [getPyProject] without the wait for the JPS model, see [com.jetbrains.python.project.pyProject]. */
   fun getPyProjectWithoutJpsSync(module: Module): PyProject?
 
   /** See [com.jetbrains.python.project.asPyProjectCandidate]. */

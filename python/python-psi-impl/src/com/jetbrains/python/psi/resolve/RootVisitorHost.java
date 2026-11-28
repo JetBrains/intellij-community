@@ -52,7 +52,7 @@ public final class RootVisitorHost {
 
   @SuppressWarnings("deprecation") // The order entries need the module.
   public static void visitRootsInAllModules(@NotNull Project project, @NotNull RootVisitor visitor) {
-    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+    for (PyProject pyProject : PyProjectKt.getPyProjects(project)) {
       visitRoots(pyProject.getResidesOnModule(), true, false, visitor);
     }
   }

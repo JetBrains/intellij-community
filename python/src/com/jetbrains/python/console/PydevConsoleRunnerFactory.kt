@@ -21,7 +21,7 @@ import com.intellij.python.sdk.backend.targetEnvironmentRequest
 import com.intellij.python.sdk.backend.createMapper
 import com.jetbrains.python.console.PyConsoleOptions.PyConsoleSettings
 import com.jetbrains.python.debugger.PyDebuggerOptionsProvider
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.remote.PyRemotePathMapper
 import com.jetbrains.python.run.EnvironmentController
@@ -190,7 +190,7 @@ open class PydevConsoleRunnerFactory : PyConsoleRunnerFactoryAsync() {
       if (workingDirectoryInSettings.isNotEmpty()) {
         return workingDirectoryInSettings
       }
-      val moduleContentRoot = moduleOrProject.moduleIfExists?.asPyProjectWithoutJpsSync()?.contentRoots?.firstOrNull()
+      val moduleContentRoot = moduleOrProject.moduleIfExists?.pyProject?.contentRoots?.firstOrNull()
       if (moduleContentRoot != null) {
         return moduleContentRoot.path
       }

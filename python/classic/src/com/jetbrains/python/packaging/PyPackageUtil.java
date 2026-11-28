@@ -58,7 +58,7 @@ public final class PyPackageUtil {
 
   @ApiStatus.Internal
   public static @Nullable VirtualFile findSetupPyFile(@NotNull Module module) {
-    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
     if (pyProject == null) return null;
     for (VirtualFile root : PyProjectRootsKt.getContentRoots(pyProject)) {
       VirtualFile setupPy = VfsUtil.findRelativeFile(root, SETUP_PY);
@@ -138,7 +138,7 @@ public final class PyPackageUtil {
     // TODO: Cache found module packages, clear cache on module updates
     final List<String> packageNames = new ArrayList<>();
     final Project project = module.getProject();
-    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
     if (pyProject == null) return packageNames;
     List<VirtualFile> roots = PyProjectRootsKt.sourceRoots(pyProject, true);
     if (roots.isEmpty()) {

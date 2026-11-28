@@ -55,19 +55,19 @@ fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileInde
 private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUnless { it.isDisposed }?.let(ModuleRootManager::getInstance)
 
 /**
- * This module as a [PyProject] in the current workspace model, without the wait for the synchronization with the JPS
- * model that [PyProject.Companion.asPyProject] makes. `null` for a module that is no Python project. For a caller that
- * cannot suspend and gets a module from the platform, such as a run configuration or a PSI element.
+ * This module as a [PyProject] as it is now. [PyProject.Companion.asPyProject] waits for the synchronization with the
+ * JPS model, and this property does not wait. `null` for a module that is no Python project. For a caller that cannot
+ * suspend and gets a module from the platform, such as a run configuration or a PSI element.
  *
- * While the project opens, the workspace model can be the cache of the last session. Use this function where a stale
- * answer is corrected by the next call, such as resolve, an inspection or the start of a run configuration. One-time work
- * that keeps its result, such as a facet setup, uses [PyProject.Companion.asPyProject].
+ * While the project opens, the answer can come from the cache of the last session. Use this property where the next
+ * call corrects a stale answer, such as resolve, an inspection or the start of a run configuration. One-time work that
+ * keeps its result, such as a facet setup, uses [PyProject.Companion.asPyProject].
  */
-@ApiStatus.Internal
-fun Module.asPyProjectWithoutJpsSync(): PyProject? = service.getPyProjectWithoutJpsSync(this)
+@get:ApiStatus.Internal
+val Module.pyProject: PyProject? get() = service.getPyProjectWithoutJpsSync(this)
 
-/** The [PyProject] whose [PyProject.name] is [name], in the current workspace model, or `null`. */
+/** The [PyProject] whose [PyProject.name] is [name], as it is now, or `null`. See [pyProjects]. */
 @ApiStatus.Internal
-fun Project.findPyProjectByName(name: String): PyProject? = getPyProjectsWithoutJpsSync().firstOrNull { it.name == name }
+fun Project.findPyProjectByName(name: String): PyProject? = pyProjects.firstOrNull { it.name == name }
 
 private val service get() = ApplicationManager.getApplication().service<PyProjectService>()

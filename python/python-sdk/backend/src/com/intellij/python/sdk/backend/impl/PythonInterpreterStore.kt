@@ -47,7 +47,7 @@ import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.getPyProjectsWithoutJpsSync
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.project.project
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.sdk.ModuleOrProject
@@ -446,7 +446,7 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   private suspend fun buildSdk(key: PythonInterpreterKey, record: PythonInterpreterRecords.StoredInterpreter): Sdk? {
     // Not `getPyProjects`: the model waits for the first computation, and a modal dialog holds the JPS model back. A
     // module change recomputes, so the synchronization with the JPS model corrects this read.
-    val pyProject = project.getPyProjectsWithoutJpsSync().firstOrNull { it.baseDir == key.ownerDir } ?: return null
+    val pyProject = project.pyProjects.firstOrNull { it.baseDir == key.ownerDir } ?: return null
     val fileSystem = key.ref.fileSystem(project) ?: return null
     val (homePath, data) = fileSystem.sdkHomeAndData(pyProject, key.ref).successOrNull ?: return null
     data.associatedModulePath = key.ownerDir.toString()

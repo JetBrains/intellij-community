@@ -42,7 +42,7 @@ import com.jetbrains.python.module.PySourceRootDetectionService
 import com.jetbrains.python.packaging.isPackageManagementEnabled
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.isNotInstalledAndCanBeInstalled
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.PyCallExpression
@@ -183,7 +183,7 @@ open class PyUnresolvedReferenceQuickFixesImpl(private val suggestInstallingPack
   }
 
   private fun getSourceRootStatus(virtualFile: VirtualFile, module: Module): SourceRootStatus {
-    val pyProject = module.asPyProjectWithoutJpsSync()
+    val pyProject = module.pyProject
     if (pyProject == null || pyProject.contentRoots.none { VfsUtilCore.isAncestor(it, virtualFile, false) }) {
       return SourceRootStatus.DOES_NOT_BELONG_TO_CONTENT_OF_PROVIDED_MODULE
     }

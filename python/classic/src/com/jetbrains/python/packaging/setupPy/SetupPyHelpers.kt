@@ -10,7 +10,7 @@ import com.intellij.psi.PsiManager
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner
 import com.jetbrains.python.packaging.PyRequirement
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.psi.LanguageLevel
@@ -44,7 +44,7 @@ object SetupPyHelpers {
 
   @JvmStatic
   fun detectSetupPyInModule(module: Module): PyFile? {
-    val file = module.asPyProjectWithoutJpsSync()?.contentRoots.orEmpty().firstNotNullOfOrNull {
+    val file = module.pyProject?.contentRoots.orEmpty().firstNotNullOfOrNull {
       it.findChild(SETUP_PY)
     } ?: return null
 

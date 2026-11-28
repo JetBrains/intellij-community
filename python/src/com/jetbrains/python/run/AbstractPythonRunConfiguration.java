@@ -124,7 +124,7 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
 
   public static List<Module> getValidModules(Project project) {
     List<Module> result = new ArrayList<>();
-    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+    for (PyProject pyProject : PyProjectKt.getPyProjects(project)) {
       @SuppressWarnings("deprecation") Module module = pyProject.getResidesOnModule();
       if (PyModuleInterpreterReader.findModuleInterpreterIfReady(module) != null) {
         result.add(module);
@@ -554,7 +554,7 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
     if (module == null) {
       return null;
     }
-    final PyProject pyProject = PyProjectRootsKt.asPyProjectWithoutJpsSync(module);
+    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
     if (pyProject == null) {
       return null;
     }

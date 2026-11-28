@@ -223,7 +223,7 @@ public abstract class PythonTestLegacyConfigurationProducer<T extends AbstractPy
   protected boolean isTestFolder(final @NotNull VirtualFile virtualFile, final @NotNull Project project) {
     final @NonNls String name = virtualFile.getName();
     final HashSet<VirtualFile> roots = new HashSet<>();
-    for (PyProject pyProject : PyProjectKt.getPyProjectsWithoutJpsSync(project)) {
+    for (PyProject pyProject : PyProjectKt.getPyProjects(project)) {
       roots.addAll(PyProjectRootsKt.getSourceAndContentRoots(pyProject));
     }
     Collections.addAll(roots, ProjectRootManager.getInstance(project).getContentRoots());

@@ -30,7 +30,7 @@ import com.jetbrains.python.codeInsight.typing.isInPartialStubPackage
 import com.jetbrains.python.codeInsight.typing.isInStubPackage
 import com.jetbrains.python.facet.PythonPathContributingFacet
 import com.jetbrains.python.module.PyModuleService
-import com.jetbrains.python.project.asPyProjectWithoutJpsSync
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyFile
@@ -494,7 +494,7 @@ private fun isInProvidedSdk(element: PsiElement): Boolean =
 private fun isUserFile(element: PsiElement, module: Module?): Boolean {
   if (module == null || element !is PsiFileSystemItem) return false
   val virtualFile = element.virtualFile ?: return false
-  return module.asPyProjectWithoutJpsSync()?.containsFile(virtualFile) == true
+  return module.pyProject?.containsFile(virtualFile) == true
 }
 
 private fun isInTypeShed(element: PsiElement): Boolean {
