@@ -466,7 +466,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withPrefixLayout(StandaloneTextLayout.UNINITIALIZED)
         .withGridSpec(newGridSpec);
     });
-    myLogicalPositionCache.reset(false, getTabSize());
+    myLogicalPositionCache.reset(getTabSize());
     myTextLayoutCache.resetToDocumentSize(false);
     mySizeManager.reset();
   }
@@ -492,7 +492,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   @RequiresEdt
   public void reset() {
     invalidateAnimationCaches(null);
-    myLogicalPositionCache.reset(true, getTabSize());
+    myLogicalPositionCache.reset(getTabSize());
     myTextLayoutCache.resetToDocumentSize(true);
     mySizeManager.reset();
   }

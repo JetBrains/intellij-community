@@ -356,7 +356,10 @@ com.intellij.openapi.editor.impl.view.LineBidiRun
 com.intellij.openapi.editor.impl.view.LineChunk
 com.intellij.openapi.editor.impl.view.LineFragmentBuilder
 com.intellij.openapi.editor.impl.view.LogicalColumns
-com.intellij.openapi.editor.impl.view.LogicalLines
+com.intellij.openapi.editor.impl.view.LogicalLinesBatch
+com.intellij.openapi.editor.impl.view.LogicalLinesPage
+com.intellij.openapi.editor.impl.view.LogicalLinesTree
+com.intellij.openapi.editor.impl.view.LogicalPositionCacheNew
 com.intellij.openapi.editor.impl.view.PositionedLineFragment
 com.intellij.openapi.editor.impl.view.SimpleGlyphFragment
 com.intellij.openapi.editor.impl.view.SpecialCharacterFragment

@@ -8,10 +8,13 @@ import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.SURROGATE_P
 import com.intellij.openapi.editor.impl.EditorTextFieldRendererDocument
 import com.intellij.openapi.editor.impl.EditorViewAccessor
 import com.intellij.openapi.editor.impl.editorModelFixture
+import com.intellij.openapi.editor.impl.event.DocumentEventImpl
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 
 @TestApplication
@@ -348,6 +351,32 @@ class LogicalPositionCacheTest {
     finally {
       editorFactory.releaseEditor(rendererEditor)
     }
+  }
+
+  @Test
+  fun `a change that does not match the cache rebuilds the cache`(): Unit = fixture.runTest {
+    initText("a\tb\nplain")
+    editor.settings.setTabSize(4)
+    assertLogicalPosition(offset=2, expectedLine=0, expectedColumn=4)
+    val document = editor.document
+    val unappliedInsert = DocumentEventImpl(
+      document,
+      0,
+      "",
+      "xyz",
+      document.modificationStamp,
+      false,
+      0,
+      0,
+      0,
+      document.textLength,
+    )
+    val error = LoggedErrorProcessor.executeAndReturnLoggedError {
+      EditorViewAccessor.getView(editor).logicalPositionCache.documentChanged(unappliedInsert)
+    }
+    assertInstanceOf(IllegalArgumentException::class.java, error)
+    assertLogicalPosition(offset=2, expectedLine=0, expectedColumn=4)
+    checkConsistency()
   }
 
   private fun assertOffset(line: Int, column: Int, expectedOffset: Int) {
