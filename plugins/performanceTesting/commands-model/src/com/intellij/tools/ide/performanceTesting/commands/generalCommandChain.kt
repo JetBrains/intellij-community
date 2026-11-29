@@ -1038,6 +1038,14 @@ fun <T : CommandChain> T.collectAllFiles(extension: String, fromSources: Boolean
   addCommand("${CMD_PREFIX}collectAllFiles $extension $fromSources")
 }
 
+/**
+ * Parses each project content file that has a parser, without an index. The first of the [iterations] is a warm-up.
+ * The metrics collector adds up the other iterations, so the total metric depends on [iterations].
+ */
+fun <T : CommandChain> T.parseProjectFiles(iterations: Int = 3): T = apply {
+  addCommand("${CMD_PREFIX}parseProjectFiles $iterations")
+}
+
 fun <T : CommandChain> T.storeHighlightingResults(fileName: String): T = apply {
   addCommand("${CMD_PREFIX}storeHighlightingResults $fileName")
 }

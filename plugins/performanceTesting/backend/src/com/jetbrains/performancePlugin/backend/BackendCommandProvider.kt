@@ -14,6 +14,7 @@ import com.jetbrains.performancePlugin.commands.FindUsagesCommand
 import com.jetbrains.performancePlugin.commands.FindUsagesInBackgroundCommand
 import com.jetbrains.performancePlugin.commands.FindUsagesInToolWindowWaitCommand
 import com.jetbrains.performancePlugin.commands.FlushIndexesCommand
+import com.jetbrains.performancePlugin.commands.ParseProjectFilesCommand
 import com.jetbrains.performancePlugin.commands.RecoveryActionCommand
 import com.jetbrains.performancePlugin.commands.RequestHeavyScanningOnNextStartCommand
 import com.jetbrains.performancePlugin.commands.StoreIndices
@@ -35,6 +36,7 @@ internal class BackendCommandProvider : CommandProvider {
       RequestHeavyScanningOnNextStartCommand.PREFIX to CreateCommand { text, line -> RequestHeavyScanningOnNextStartCommand(text, line) },
       CollectFilesNotMarkedAsIndex.PREFIX to CreateCommand { text, line -> CollectFilesNotMarkedAsIndex(text, line) },
       CorruptIndexesCommand.PREFIX to CreateCommand { text, line -> CorruptIndexesCommand(text, line) },
+      ParseProjectFilesCommand.PREFIX to CreateCommand { text, line -> ParseProjectFilesCommand(text, line) },
     )
   }
 }
