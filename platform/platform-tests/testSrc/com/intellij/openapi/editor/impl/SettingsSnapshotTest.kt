@@ -382,6 +382,21 @@ class SettingsSnapshotTest {
   }
 
   /**
+   * A caller can change its list and set it again, and the new margins must reach the getter.
+   */
+  @Test
+  fun testAChangedListThatIsSetAgainReachesTheGetter(): Unit = fixture.runTest {
+    initText("abc")
+    val settings = editor.settings as SettingsImpl
+    val margins = mutableListOf(17, 42)
+
+    settings.setSoftMargins(margins)
+    margins.add(80)
+    settings.setSoftMargins(margins)
+    assertEquals(listOf(17, 42, 80), settings.softMargins)
+  }
+
+  /**
    * The Remote Development frontend decodes the soft margins into a mutable list. A later change of that list must not
    * reach a snapshot.
    */

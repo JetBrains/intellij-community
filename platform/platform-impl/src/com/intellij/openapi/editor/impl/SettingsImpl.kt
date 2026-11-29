@@ -610,7 +610,7 @@ class SettingsImpl internal constructor(
     if (softMargins == null) {
       state.clearOverriding(state::softMargins)
     } else {
-      state.softMargins = softMargins
+      state.softMargins = java.util.List.copyOf(softMargins)
     }
   }
 

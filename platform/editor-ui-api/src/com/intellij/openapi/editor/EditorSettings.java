@@ -296,6 +296,7 @@ public interface EditorSettings {
    * Explicitly sets soft margins (visual indent guides) to be used in the editor instead of obtaining them from code style settings via
    * {@code CodeStyleSettings.getSoftMargins()} method. It is important to distinguish and empty list from {@code null} value: the first
    * will define no soft margins for the editor while the latter will restore the default behavior of using them from code style settings.
+   * The settings keep a copy of the list, so a later change of the list does not reach the editor.
    * @param softMargins A list of soft margins or {@code null} to use margins from code style settings.
    */
   void setSoftMargins(@Nullable List<Integer> softMargins);
