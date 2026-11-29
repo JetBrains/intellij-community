@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -158,6 +159,23 @@ public final class ModPlanRenameUtil {
           reference.handleElementRename(newName);
         }
       });
+  }
+
+  /**
+   * @return the edits that write {@code references} with {@code write}, placed as {@link #referenceEdits(List, String)} places them: one
+   * {@link ModPlanEdit.UpdateRange} for each range. The caller writes the whole reference, so it is not bound, and only the copy must
+   * find it again, see {@link #indexAt}. Null if the copy cannot find a reference.
+   * <pre>{@code
+   * // Kotlin: bean.count = bean.count + 1; getCount is renamed to getHit, setCount keeps its name
+   * referenceEdits(accesses, reference -> renameJavaPropertyAccess(reference, "getHit", null))
+   * // after: bean.setCount(bean.hit + 1)
+   * }</pre>
+   */
+  @ApiStatus.Internal
+  @RequiresReadLock
+  public static @Nullable List<ModPlanEdit> referenceEdits(@NotNull List<UsageInfo> references,
+                                                           @NotNull Consumer<? super PsiReference> write) {
+    return editsAtPlaces(references, reference -> indexAt(reference) >= 0, usage -> null, (reference, ignored) -> write.accept(reference));
   }
 
   private static <T> @Nullable List<ModPlanEdit> editsAtPlaces(@NotNull List<UsageInfo> references,

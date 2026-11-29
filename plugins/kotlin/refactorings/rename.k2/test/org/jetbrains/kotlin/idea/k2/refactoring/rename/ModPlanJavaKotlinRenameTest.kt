@@ -13,21 +13,12 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.refactoring.modplan.ModPlan
 import com.intellij.refactoring.modplan.ModPlanAnalysisResult
-import com.intellij.refactoring.modplan.ModPlanChain
-import com.intellij.refactoring.modplan.ModPlanChainBuilder
 import com.intellij.refactoring.modplan.ModPlanOptionValues
-import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.rename.naming.AutomaticGetterSetterRenamerFactory
 import com.intellij.refactoring.rename.naming.AutomaticInheritorRenamerFactory
-import com.intellij.refactoring.rename.naming.AutomaticRenamer
-import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.usageView.UsageInfo
@@ -35,7 +26,6 @@ import org.jetbrains.kotlin.idea.refactoring.rename.ForeignUsagesRenameProcessor
 import org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinRenameOptions
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtNamedFunction
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The rename on the ModPlan engine of a Java declaration with Kotlin usages and of a Kotlin declaration with Java usages, where a plan has
@@ -144,93 +134,18 @@ class ModPlanJavaKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
         assertEquals(worker.virtualFile, refused.location?.virtualFile)
     }
 
-    /**
-     * The engine prepares a subject with every provider, and the provider of a Kotlin-aware getter prepares it with the Java method provider.
-     * The Java method provider must prepare the getter once.
-     */
-    fun testJavaMethodProviderPreparesAKotlinAwareGetterOnce() {
-        val bean = myFixture.addFileToProject("Bean.java", "public class Bean {\n  public int getCount() { return 0; }\n}")
-        myFixture.addFileToProject("User.kt", "fun f(bean: Bean) = bean.count")
-        val getter = findDeclaration<PsiMethod>(bean, "getCount")
-        val prepares = countPreparesOfJavaMethodProvider(getter)
-
-        plan(getter, "getHits")
-
-        assertEquals(1, prepares.get())
-    }
-
-    /** The overrider of a Kotlin-aware getter is renamed with it, and a second preparation of the getter adds nothing. */
-    fun testOverriderOfAKotlinAwareGetterIsRenamedOnceWithTheGetter() {
+    /** The overrider of a Kotlin-aware getter is renamed with it. */
+    fun testOverriderOfAKotlinAwareGetterIsRenamedWithTheGetter() {
         val bean = myFixture.addFileToProject("Bean.java", "public class Bean {\n  public int getCount() { return 0; }\n}")
         val child = myFixture.addFileToProject("Child.java", "public class Child extends Bean {\n  @Override public int getCount() { return 1; }\n}")
         val user = myFixture.addFileToProject("User.kt", "fun f(bean: Bean) = bean.count")
         val getter = findDeclaration<PsiMethod>(bean, "getCount")
-        val prepares = countPreparesOfJavaMethodProvider(getter)
 
         execute { plan(getter, "getHits") }
 
-        assertEquals(1, prepares.get())
         assertEquals("public class Bean {\n  public int getHits() { return 0; }\n}", bean.text)
         assertEquals("public class Child extends Bean {\n  @Override public int getHits() { return 1; }\n}", child.text)
         assertEquals("fun f(bean: Bean) = bean.hits", user.text)
-    }
-
-    /**
-     * Masks the providers so that the one that `ModPlanKotlinAwareJavaGetterRenameProvider` delegates the [getter] to counts its `prepare`
-     * calls for the [getter]. The test module does not compile against that provider, so the test finds it by its class name.
-     */
-    private fun countPreparesOfJavaMethodProvider(getter: PsiMethod): AtomicInteger {
-        val subject = runReadActionBlocking { SymbolPointer.of(getter) }
-        val providers = ModPlanRenameProvider.EP_NAME.extensionList
-        val javaMethodProvider = runReadActionBlocking {
-            providers.first { it.javaClass.simpleName != "ModPlanKotlinAwareJavaGetterRenameProvider" && it.isOwner(subject) }
-        }
-        val prepares = AtomicInteger()
-        val countingProviders = providers.map { provider ->
-            if (provider === javaMethodProvider) CountingRenameProvider(provider, subject, prepares) else provider
-        }
-        ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, countingProviders, testRootDisposable)
-        return prepares
-    }
-
-    /** Counts the `prepare` calls of [delegate] for [counted], and passes every call to it. */
-    private class CountingRenameProvider(
-        private val delegate: ModPlanRenameProvider,
-        private val counted: SymbolPointer,
-        private val prepares: AtomicInteger,
-    ) : ModPlanRenameProvider {
-        override fun isOwner(subject: SymbolPointer): Boolean = delegate.isOwner(subject)
-
-        override fun isLegacyOnly(subject: SymbolPointer): Boolean = delegate.isLegacyOnly(subject)
-
-        override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> =
-            delegate.substituteRequest(chainBuilder, subject, newName)
-
-        override fun searchStorage(target: SymbolPointer): ModPlanQuestion.Storage? = delegate.searchStorage(target)
-
-        override fun prepare(
-            chainBuilder: ModPlanChainBuilder,
-            subject: SymbolPointer,
-            elementsForRename: ElementsForRename,
-        ): ModPlanChain<ElementsForRename> {
-            if (subject.isSameSymbol(counted)) {
-                prepares.incrementAndGet()
-            }
-            return delegate.prepare(chainBuilder, subject, elementsForRename)
-        }
-
-        override fun renamers(
-            subject: SymbolPointer,
-            elementsForRename: ElementsForRename,
-            factories: List<AutomaticRenamerFactory>,
-            usages: List<SubjectUsage>,
-        ): List<AutomaticRenamer> = delegate.renamers(subject, elementsForRename, factories, usages)
-
-        override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<SubjectUsage> =
-            delegate.findUsages(subject, elementsForRename, request)
-
-        override fun analyze(subject: SymbolPointer, elementsForRename: ElementsForRename, keptUsages: List<SubjectUsage>): ModPlanAnalysisResult =
-            delegate.analyze(subject, elementsForRename, keptUsages)
     }
 
     fun testLocalScopeOfAJavaAndAKotlinFileKeepsTheUsagesOutOfIt() {

@@ -10,13 +10,18 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
+import com.intellij.psi.search.searches.OverridingMethodsSearch
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.listeners.RefactoringElementListener
+import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.ModPlanUiInterpreter
+import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
+import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor.ModPlanJavaMethodRenameProvider
+import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.refactoring.util.MoveRenameUsageInfo
 import com.intellij.usageView.UsageInfo
 import org.jetbrains.annotations.ApiStatus
@@ -266,8 +271,7 @@ class KotlinAwareJavaGetterRenameProcessor : RenameJavaMethodProcessor() {
      * The Kotlin writes of the property, which refer to the setter. A call of the setter by its own name, such as `bean.setCount(5)`,
      * is not one: the rename of the setter writes it, if the setter is renamed.
      */
-    @ApiStatus.Internal
-    fun findSetterReferences(
+    private fun findSetterReferences(
         element: PsiElement,
         searchScope: SearchScope,
         searchInCommentsAndStrings: Boolean
@@ -320,8 +324,78 @@ class KotlinAwareJavaSetterRenameProcessor : RenameJavaMethodProcessor() {
 }
 
 /**
- * The rename on the ModPlan engine of the elements that [KotlinAwareJavaGetterRenameProcessor] renames, as the provider of the Java
- * methods does it. `ModPlanKotlinAwareJavaGetterRenameProvider` delegates to it and adds the Kotlin writes of the property.
+ * The rename on the ModPlan engine of the Java accessors that [KotlinAwareJavaGetterRenameProcessor] and
+ * [KotlinAwareJavaSetterRenameProcessor] rename, and of the Java property that [RenameJavaSyntheticPropertyHandler] gives to the rename
+ * dialog. It renames the accessors as the provider of the Java methods does, and writes the Kotlin accesses of the property:
+ * - A rename that starts at a Kotlin access of the property renames the getter to the getter name of the new name, as
+ *   [RenameJavaSyntheticPropertyHandler.Processor.prepareRenaming] does it. The rename dialog gives the property as a wrapper. An LSP or
+ *   an MCP rename gives an accessor and the place of the access, see [ModPlanRenameOptions.START_PLACE].
+ * - If the class has the other accessor of the property, the rename asks whether it is renamed too.
+ * - A Kotlin access gets the new names of both accessors, so it stays valid with both answers:
+ * ```
+ * // Java: class Bean { int getCount() {...} void setCount(int c) {...} }
+ * bean.count = bean.count + 1     // Kotlin, rename getCount to getHit
+ * bean.hit = bean.hit + 1         // after, with the setter renamed to setHit
+ * bean.setCount(bean.hit + 1)     // after, with setCount kept
+ * ```
  */
 @ApiStatus.Internal
-class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvider(KotlinAwareJavaGetterRenameProcessor())
+class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvider(KotlinAwareJavaGetterRenameProcessor()) {
+    override fun isOwner(subject: SymbolPointer): Boolean {
+        val element = subject.element() ?: return false
+        val processor = RenamePsiElementProcessor.forElement(element)
+        return element.language.`is`(JavaLanguage.INSTANCE) &&
+               (processor is KotlinAwareJavaGetterRenameProcessor || processor is KotlinAwareJavaSetterRenameProcessor)
+    }
+
+    /** The processor that the legacy rename gives [element] to: the getter processor or the setter processor. */
+    override fun processorOf(element: PsiElement): RenamePsiElementProcessor = RenamePsiElementProcessor.forElement(element)
+
+    /**
+     * The usages of the provider of the Java methods. A Kotlin write such as `bean.count++` refers to the getter and to the setter, so the
+     * search finds it twice, and only the first usage stays.
+     */
+    override fun usagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: MutableMap<PsiElement, String>): List<UsageInfo> {
+        val usages = super.usagesOf(element, newName, request, renamed)
+        val accessor = element as? PsiMethod ?: return usages
+        val accesses = HashSet<PsiElement>()
+        return usages.filter { usage ->
+            val reference = usage.reference
+            reference == null || !isJavaPropertyAccess(reference, accessor) || accesses.add(reference.element)
+        }
+    }
+
+    /**
+     * The edits of the provider of the Java methods for every reference but the Kotlin accesses of the property. This provider writes these
+     * accesses with the new names of both accessors, see [KtReferenceMutateServiceBase.renameJavaPropertyAccess].
+     */
+    override fun referenceEdits(
+        element: PsiElement,
+        newName: String,
+        references: List<UsageInfo>,
+        renamed: MutableMap<PsiElement, String>,
+    ): List<ModPlanEdit>? {
+        val accessor = element as? PsiMethod ?: return super.referenceEdits(element, newName, references, renamed)
+        val (accesses, otherReferences) = references.partition { usage -> usage.reference?.let { isJavaPropertyAccess(it, accessor) } == true }
+        val otherEdits = super.referenceEdits(element, newName, otherReferences, renamed) ?: return null
+        if (accesses.isEmpty()) return otherEdits
+        val (newGetterName, newSetterName) = findAccessorNames(accessor, newName, renamed)
+        val mutateService = ApplicationManager.getApplication().getService(KtReferenceMutateService::class.java) as KtReferenceMutateServiceBase
+        val accessEdits = ModPlanRenameUtil.referenceEdits(accesses) { reference ->
+            with(mutateService) { (reference as KtReference).renameJavaPropertyAccess(newGetterName, newSetterName) }
+        } ?: return null
+        return otherEdits + accessEdits
+    }
+
+    /**
+     * @return the names of both accessors of the property of [accessor] after the rename. A base getter, such as `HasCount.getCount`, has no
+     * setter: the other accessor is in the class of an overrider.
+     */
+    private fun findAccessorNames(accessor: PsiMethod, newName: String, renamed: Map<PsiElement, String>): JavaPropertyAccessorNames {
+        val isGetter = accessor.syntheticGetter != null
+        val otherNewName = (listOf(accessor) + OverridingMethodsSearch.search(accessor).findAll())
+            .flatMap { findOtherAccessorsInClass(it, isGetter) }
+            .firstNotNullOfOrNull { renamed[it] }
+        return if (isGetter) JavaPropertyAccessorNames(newName, otherNewName) else JavaPropertyAccessorNames(otherNewName, newName)
+    }
+}
