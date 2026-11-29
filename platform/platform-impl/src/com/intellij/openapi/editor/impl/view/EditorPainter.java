@@ -32,6 +32,7 @@ import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.ClipDetector;
 import com.intellij.openapi.editor.impl.EditorComponentImpl;
 import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.FocusModeModel;
 import com.intellij.openapi.editor.impl.FoldingKeys;
 import com.intellij.openapi.editor.impl.FontInfo;
@@ -240,6 +241,7 @@ public final class EditorPainter implements TextDrawingCallback {
     private final EditorImpl myEditor;
     private final EditorRegistry myRegistry;
     private final SettingsSnapshot mySettings;
+    private final EditorStateSnapshot myState;
     private final DocumentText myDocument;
     private final MarkupModelEx myDocMarkup;
     private final MarkupModelEx myEditorMarkup;
@@ -337,6 +339,7 @@ public final class EditorPainter implements TextDrawingCallback {
       myViewSnapshot = myView.getSnapshot();
       myRegistry = EditorRegistry.current();
       mySettings = myEditor.getSettingsSnapshot();
+      myState = myEditor.getStateSnapshot();
       myDocument = myView.getDocument().getDocumentText();
       myDocMarkup = myView.getFilteredDocumentMarkupModel();
       myEditorMarkup = myView.getMarkupModel();
@@ -347,7 +350,7 @@ public final class EditorPainter implements TextDrawingCallback {
       mySoftWrapModel = view.getSoftWrapModel();
       myFocusModeModel = view.getFocusModel();
       myInsets = myViewSnapshot.insets().toInsets();
-      myCorrector = XCorrector.create(myView, myViewSnapshot, myInsets, mySettings, myRegistry);
+      myCorrector = XCorrector.create(myView, myViewSnapshot, myState, myInsets, mySettings, myRegistry);
       myGraphics = g;
       myClip = myGraphics.getClipBounds();
       myYShift = -myClip.y;
@@ -358,16 +361,17 @@ public final class EditorPainter implements TextDrawingCallback {
       mySeparatorHighlightersStartOffset = DocumentTextUtil.getLineStartOffsetAt(myDocument, myView.visualLineToOffset(myStartVisualLine - 1));
       mySeparatorHighlightersEndOffset = DocumentTextUtil.getLineEndOffsetAt(myDocument, myView.visualLineToOffset(myEndVisualLine + 2));
       myClipDetector = new ClipDetector(myView, myDocument, myFoldingModel, myClip, ClipDetector.isDisabled(myEditor));
-      myCaretData = myEditor.isPaintSelection() ? CaretData.createCaretData(myDocument, myCaretModel) : null;
+      boolean selectionPainted = myEditor.isPaintSelection(myState);
+      myCaretData = selectionPainted ? CaretData.createCaretData(myDocument, myCaretModel) : null;
       myLineHeight = myViewSnapshot.lineHeight();
       myAscent = myViewSnapshot.ascent();
       myDescent = myViewSnapshot.descent();
       myColorsScheme = myEditor.getColorsScheme();
-      myDefaultBackgrounds = DefaultBackgrounds.of(myEditor);
-      myBackgroundColor = myEditor.getBackgroundColor();
+      myBackgroundColor = myEditor.getBackgroundColor(myState);
+      myDefaultBackgrounds = DefaultBackgrounds.of(myEditor, myBackgroundColor);
       myMarginColumns = mySettings.getRightMargin();
       myScaleContext = ScaleContext.create(myGraphics);
-      myCaretDataInView = myEditor.isPaintSelection()? new CaretDataInView(myCaretModel, myStartOffset, myEndOffset) : null;
+      myCaretDataInView = selectionPainted ? new CaretDataInView(myCaretModel, myStartOffset, myEndOffset) : null;
       myRoundedHighlighting = myEditor.isRoundedHighlighting();
       myDryRunRows = myRoundedHighlighting && !myEditor.isStickyLinePainting();
       myVisitMargin = myRoundedHighlighting ? (int)Math.ceil(2 * HighlighterVisualModel.cornerRadius(myLineHeight)) : 0;
@@ -458,20 +462,20 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     private boolean paintPlaceholderText() {
-      CharSequence hintText = myEditor.getPlaceholder();
+      CharSequence hintText = myState.getPlaceholder();
       EditorComponentImpl editorComponent = myEditor.getContentComponent();
       // An empty document puts every inline and after-line-end inlay on its single line, which is where the hint reads too.
       // What the line already carries says more than a hint asking for content does, so the line goes to the inlay.
       if (myDocument.length() > 0 || myInlayModel.hasInlineElements() || myInlayModel.hasAfterLineEndElements() ||
           hintText == null || hintText.isEmpty() ||
           KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() == editorComponent &&
-          !myEditor.getShowPlaceholderWhenFocused()) {
+          !myState.getShowPlaceholderWhenFocused()) {
         return false;
       }
 
       EditorFontType fontType = EditorFontType.PLAIN;
       Color color = JBColor.namedColor("Component.infoForeground", myColorsScheme.getDefaultForeground());
-      TextAttributes attributes = myEditor.getPlaceholderAttributes();
+      TextAttributes attributes = myState.getPlaceholderAttributes();
       if (attributes != null) {
         fontType = EditorFontType.forJavaStyle(attributes.getFontType());
         Color attColor = attributes.getForegroundColor();
@@ -646,7 +650,7 @@ public final class EditorPainter implements TextDrawingCallback {
               return;
             }
             if (visualLine == 0) xEnd -= myView.getPrefixTextWidthInPixels();
-            if (myEditor.isRightAligned()) {
+            if (myState.isRightAligned()) {
               paintLayeredBackground(IterationState.getFillingLayers(backgroundLayers), myFillStartX, y, xEnd - myFillStartX);
               if (myHuggingHighlighting) {
                 paintStub(backgroundLayers, xEnd, xEnd, y, myLineHeight);
@@ -840,7 +844,7 @@ public final class EditorPainter implements TextDrawingCallback {
       paintLayeredBackground(layers, myFillStartX, y, myFillEndX - myFillStartX, height);
       if (myHuggingHighlighting) {
         paintHuggingRegion(cfr, layers, backgroundAttributes, new Rectangle2D.Double(x, y, width, height));
-        if (!myEditor.isRightAligned()) {
+        if (!myState.isRightAligned()) {
           paintStub(breakLayers, x + width, x + width, y, height);
         }
       }
@@ -961,7 +965,7 @@ public final class EditorPainter implements TextDrawingCallback {
      * In every other case, and without a visible area, it is the left inset.
      */
     private int fillStartX() {
-      if (!myRoundedHighlighting || !myEditor.isRightAligned()) {
+      if (!myRoundedHighlighting || !myState.isRightAligned()) {
         return myInsets.left;
       }
       Rectangle visibleArea = myEditor.getScrollingModel().getVisibleArea();
@@ -1016,7 +1020,7 @@ public final class EditorPainter implements TextDrawingCallback {
      * The caller paints it after the backgrounds of the line extensions, so the stub covers them.
      */
     private void paintStubPastLineEnd(IterationState it, float x, int y) {
-      if (myHuggingHighlighting && !myEditor.isRightAligned()) {
+      if (myHuggingHighlighting && !myState.isRightAligned()) {
         paintStub(it.getLineBreakLayers(), x, x, y, myLineHeight);
       }
     }
@@ -1049,7 +1053,7 @@ public final class EditorPainter implements TextDrawingCallback {
      * In a right-aligned editor, that side is the left one.
      */
     private @NotNull Rectangle2D withStub(float start, float end, int y, int height) {
-      float left = myEditor.isRightAligned() ? start - myStubWidth : start;
+      float left = myState.isRightAligned() ? start - myStubWidth : start;
       return new Rectangle2D.Double(left, y, end - start + myStubWidth, height);
     }
 
@@ -1974,7 +1978,7 @@ public final class EditorPainter implements TextDrawingCallback {
         if (firstFragment) {
           firstFragment = false;
           SoftWrapEx softWrap = visLineIterator.getStartSoftWrap();
-          if (softWrap != null || myEditor.isRightAligned()) {
+          if (softWrap != null || myState.isRightAligned()) {
             prevEndOffset = offset;
             int previousOffset = offset == 0 ? 0 : DocumentTextUtil.getPreviousCodePointOffset(myDocument, offset);
             it = iterationState(previousOffset, visualLineEndOffset, myCaretData, false);
@@ -2063,7 +2067,7 @@ public final class EditorPainter implements TextDrawingCallback {
         if (x > visitEndX) return;
         maxColumn = fragment.getEndVisualColumn();
       }
-      if (firstFragment && myEditor.isRightAligned()) {
+      if (firstFragment && myState.isRightAligned()) {
         it = iterationState(offset, visualLineEndOffset, myCaretData, false);
         if (it.getEndOffset() <= offset) {
           it.advance();

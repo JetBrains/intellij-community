@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl.view;
 
+import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.SettingsSnapshot;
 import com.intellij.openapi.editor.registry.EditorRegistry;
 import org.jetbrains.annotations.NotNull;
@@ -28,10 +29,11 @@ interface XCorrector {
 
   static @NotNull XCorrector create(@NotNull EditorView view,
                                     @NotNull EditorViewSnapshot viewSnapshot,
+                                    @NotNull EditorStateSnapshot state,
                                     @NotNull Insets insets,
                                     @NotNull SettingsSnapshot settings,
                                     @NotNull EditorRegistry registry) {
-    return view.getEditor().isRightAligned()
+    return state.isRightAligned()
            ? new RightAligned(view, viewSnapshot, settings, registry)
            : new LeftAligned(view, viewSnapshot, insets, settings, registry);
   }

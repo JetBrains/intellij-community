@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.colors.EditorColors;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.SettingsSnapshot;
 import com.intellij.openapi.editor.impl.caret.model.CaretCursor;
 import com.intellij.openapi.editor.impl.caret.model.CaretRectangle;
@@ -88,6 +89,7 @@ public final class EditorCaretPainter {
   private final class Session {
     private final DocumentText myDocument;
     private final SettingsSnapshot mySettings;
+    private final EditorStateSnapshot myState;
     private final EditorColorsScheme myColorsScheme;
     private final Graphics2D myGraphics;
     private final Insets myInsets;
@@ -97,6 +99,7 @@ public final class EditorCaretPainter {
     Session(Graphics2D graphics, int yShift) {
       myDocument = myView.getDocument().getDocumentText();
       mySettings = myEditor.getSettingsSnapshot();
+      myState = myEditor.getStateSnapshot();
       myColorsScheme = myEditor.getColorsScheme();
       myInsets = myView.getInsets();
       myGraphics = graphics;
@@ -127,7 +130,7 @@ public final class EditorCaretPainter {
         CaretVisualAttributes.Shape shape = attr.getShape();
         switch (shape) {
           case DEFAULT -> {
-            if (myEditor.isInsertMode() != mySettings.isBlockCursor()) {
+            if (myState.isInsertMode() != mySettings.isBlockCursor()) {
               float lineWidth = JBUIScale.scale(attr.getWidth(mySettings.getLineCursorWidth())) * myEditor.getScale();
               // fully cover extra character's pixel which can appear due to antialiasing
               // see IDEA-148843 for more details

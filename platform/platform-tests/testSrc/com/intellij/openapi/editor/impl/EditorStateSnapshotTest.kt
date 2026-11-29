@@ -117,6 +117,35 @@ class EditorStateSnapshotTest {
   }
 
   /**
+   * A paint gives its own snapshot, so a later forced background must not reach the background of that snapshot.
+   */
+  @Test
+  fun testTheBackgroundOfASnapshotIgnoresALaterForcedBackground(): Unit = fixture.runTest {
+    initText("abc")
+    val editorImpl = editor as EditorImpl
+    val schemeBackground = editorImpl.backgroundColor
+    val before = editorImpl.stateSnapshot
+
+    editorImpl.backgroundColor = Color(1, 2, 3)
+    assertEquals(schemeBackground, editorImpl.getBackgroundColor(before))
+  }
+
+  /**
+   * A paint gives its own snapshot, so a later one-line mode must not reach the selection rule of that snapshot. The
+   * test editor has no focus.
+   */
+  @Test
+  fun testThePaintSelectionOfASnapshotIgnoresALaterOneLineMode(): Unit = fixture.runTest {
+    initText("abc")
+    val editorImpl = editor as EditorImpl
+    val before = editorImpl.stateSnapshot
+
+    editorImpl.isOneLineMode = true
+    assertFalse(editorImpl.isPaintSelection)
+    assertTrue(editorImpl.isPaintSelection(before))
+  }
+
+  /**
    * The text alignment and the scroll bar side give a derived value each.
    */
   @Test

@@ -152,7 +152,9 @@ public final class ImmediatePainter {
     Document document = editor.getElfDocument();
     LexerEditorHighlighter highlighter = (LexerEditorHighlighter)myEditor.getHighlighter();
     SettingsSnapshot settings = editor.getSettingsSnapshot();
-    boolean isBlockCursor = editor.isInsertMode() == settings.isBlockCursor();
+    EditorStateSnapshot state = editor.getStateSnapshot();
+    Color defaultBackground = editor.getBackgroundColor(state);
+    boolean isBlockCursor = state.isInsertMode() == settings.isBlockCursor();
     boolean isSmoothCaretMovement = settings.isSmoothCaretMovement();
     int lineHeight = editor.getLineHeight();
     int ascent = editor.getAscent();
@@ -172,7 +174,7 @@ public final class ImmediatePainter {
                                  e);
     }
     final Color typedSyntaxBackground = attributes.get(1).getBackgroundColor();
-    final AfterLineEnd afterLineEnd = updateAttributes(editor, offset, attributes);
+    final AfterLineEnd afterLineEnd = updateAttributes(editor, offset, attributes, defaultBackground);
     final Color backgroundAfterLineEnd = afterLineEnd.background();
 
     final TextAttributes attributes1 = attributes.get(0);
@@ -181,7 +183,15 @@ public final class ImmediatePainter {
     if (!(canRender(attributes1) && canRender(attributes2))) {
       return false;
     }
-    if (!canRenderBackgrounds(editor, attributes1, attributes2, afterLineEnd, typedSyntaxBackground)) {
+    boolean backgroundsRenderable = canRenderBackgrounds(
+      editor,
+      attributes1,
+      attributes2,
+      afterLineEnd,
+      typedSyntaxBackground,
+      defaultBackground
+    );
+    if (!backgroundsRenderable) {
       return false;
     }
 
@@ -209,7 +219,6 @@ public final class ImmediatePainter {
     final Rectangle2D rectangle2 = new Rectangle2D.Float(p2x, p2y, width2, lineHeight);
     final Rectangle2D afterLineEndRectangle = new Rectangle2D.Float(p2x + width2, p2y, rectangle2End - p2x - width2, lineHeight);
     final Rectangle2D backgroundRectangle = new Rectangle2D.Float(p2x - width1, p2y, rectangle2End - p2x + width1, lineHeight);
-    final Color defaultBackground = editor.getBackgroundColor();
 
     final Consumer<Graphics2D> paintCaret = graphics -> {
       if (isBlockCursor) {
@@ -292,10 +301,12 @@ public final class ImmediatePainter {
     TextAttributes previous,
     TextAttributes typed,
     AfterLineEnd afterLineEnd,
-    @Nullable Color typedSyntaxBackground
+    @Nullable Color typedSyntaxBackground,
+    Color defaultBackground
   ) {
     if (editor.isHuggingHighlighting()
-        && (afterLineEnd.exactRangeBackground() || isSyntaxBackground(editor, typedSyntaxBackground))) {
+        && (afterLineEnd.exactRangeBackground()
+            || isSyntaxBackground(editor, typedSyntaxBackground, defaultBackground))) {
       return false;
     }
     if (!editor.isRoundedHighlighting()) {
@@ -306,10 +317,11 @@ public final class ImmediatePainter {
   }
 
   /**
-   * Says that the lexer gives this color as a background that differs from the background of the editor.
+   * Says that the lexer gives this color as a background that differs from the scheme background and from
+   * {@code defaultBackground}, the background of the editor.
    */
-  private static boolean isSyntaxBackground(EditorImpl editor, @Nullable Color color) {
-    return color != null && !DefaultBackgrounds.of(editor).isDefault(color);
+  private static boolean isSyntaxBackground(EditorImpl editor, @Nullable Color color, Color defaultBackground) {
+    return color != null && !DefaultBackgrounds.of(editor, defaultBackground).isDefault(color);
   }
 
   /**
@@ -409,7 +421,12 @@ public final class ImmediatePainter {
     return caretColor == null ? new JBColor(Gray._0, Gray._255) : caretColor;
   }
 
-  private static AfterLineEnd updateAttributes(final EditorImpl editor, final int offset, final List<? extends TextAttributes> attributes) {
+  private static AfterLineEnd updateAttributes(
+    final EditorImpl editor,
+    final int offset,
+    final List<? extends TextAttributes> attributes,
+    final Color defaultBackground
+  ) {
     final List<RangeHighlighterEx> list1 = new ArrayList<>();
     final List<RangeHighlighterEx> list2 = new ArrayList<>();
     final List<RangeHighlighterEx> afterLineEndHighlighters = new ArrayList<>();
@@ -438,10 +455,10 @@ public final class ImmediatePainter {
     editor.getFilteredDocumentMarkupModel().processRangeHighlightersOverlappingWith(Math.max(0, offset - 1), offset, processor);
     editor.getMarkupModel().processRangeHighlightersOverlappingWith(Math.max(0, offset - 1), offset, processor);
 
-    updateAttributes(editor, attributes.get(0), list1);
-    updateAttributes(editor, attributes.get(1), list2);
+    updateAttributes(editor, attributes.get(0), list1, defaultBackground);
+    updateAttributes(editor, attributes.get(1), list2, defaultBackground);
     var afterLineEndAttributes = new TextAttributes();
-    updateAttributes(editor, afterLineEndAttributes, afterLineEndHighlighters);
+    updateAttributes(editor, afterLineEndAttributes, afterLineEndHighlighters, defaultBackground);
     boolean exactRangeBackground = false;
     for (RangeHighlighterEx highlighter : afterLineEndHighlighters) {
       if (highlighter.getTargetArea() == HighlighterTargetArea.EXACT_RANGE) {
@@ -457,7 +474,8 @@ public final class ImmediatePainter {
   // TODO Unify with com.intellij.openapi.editor.impl.view.IterationState.setAttributes
   private static void updateAttributes(final EditorImpl editor,
                                        final TextAttributes attributes,
-                                       final List<? extends RangeHighlighterEx> highlighters) {
+                                       final List<? extends RangeHighlighterEx> highlighters,
+                                       final Color defaultBackground) {
     if (highlighters.size() > 1) {
       ContainerUtil.quickSort(highlighters, IterationState.createByLayerThenByAttributesComparator(editor.getColorsScheme()));
     }
@@ -531,7 +549,7 @@ public final class ImmediatePainter {
     }
 
     if (foreground == null) foreground = editor.getForegroundColor();
-    if (background == null) background = editor.getBackgroundColor();
+    if (background == null) background = defaultBackground;
     if (effectType == null) effectType = EffectType.BOXED;
     TextAttributes defaultAttributes = editor.getColorsScheme().getAttributes(HighlighterColors.TEXT);
     if (fontType == Font.PLAIN) fontType = defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType();

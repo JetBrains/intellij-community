@@ -34,11 +34,11 @@ internal class DefaultBackgrounds(
 
   companion object {
     /**
-     * Gives the default backgrounds of this editor.
+     * Gives the default backgrounds of this editor, with [editorBackground] as its own background.
      */
     @JvmStatic
-    fun of(editor: EditorImpl): DefaultBackgrounds {
-      return DefaultBackgrounds(editor.colorsScheme.defaultBackground, editor.backgroundColor)
+    fun of(editor: EditorImpl, editorBackground: Color): DefaultBackgrounds {
+      return DefaultBackgrounds(editor.colorsScheme.defaultBackground, editorBackground)
     }
   }
 }

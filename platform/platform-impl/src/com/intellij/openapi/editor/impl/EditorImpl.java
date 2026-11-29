@@ -2718,8 +2718,16 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public @NotNull Color getBackgroundColor() {
+    return getBackgroundColor(getStateSnapshot());
+  }
+
+  /**
+   * Returns the background of the editor for the values of {@code state}.
+   */
+  @ApiStatus.Internal
+  public @NotNull Color getBackgroundColor(@NotNull EditorStateSnapshot state) {
     return EditorThreading.compute(() -> {
-      Color forcedBackground = getStateSnapshot().getForcedBackground();
+      Color forcedBackground = state.getForcedBackground();
       return forcedBackground == null ? getBackgroundIgnoreForced() : forcedBackground;
     });
   }
@@ -2798,7 +2806,15 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   public boolean isPaintSelection() {
-    return !getStateSnapshot().isSelectionPaintedOnlyWithFocus() || IJSwingUtilities.hasFocus(getContentComponent());
+    return isPaintSelection(getStateSnapshot());
+  }
+
+  /**
+   * Returns whether the editor paints its selection for the values of {@code state} and the current input focus.
+   */
+  @ApiStatus.Internal
+  public boolean isPaintSelection(@NotNull EditorStateSnapshot state) {
+    return !state.isSelectionPaintedOnlyWithFocus() || IJSwingUtilities.hasFocus(getContentComponent());
   }
 
   public void setPaintSelection(boolean paintSelection) {
