@@ -13,22 +13,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.authentication.GitLabCredentials
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.createSingleProjectAndAccountState
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 @ApiStatus.Internal
 class GitLabRepositoryAndAccountSelectorViewModel(
   internal val project: Project,
   private val scope: CoroutineScope,
-  projectsManager: GitLabProjectsManager,
+  projectsManager: GitLabRepositoriesManager,
   val accountManager: GitLabAccountManager,
   defaultAccountHolder: DefaultAccountHolder<GitLabAccount>?,
-  onSelected: suspend (GitLabProjectMapping, GitLabAccount) -> Unit,
-) : RepositoryAndAccountSelectorViewModelBase<GitLabProjectMapping, GitLabAccount>(
+  onSelected: suspend (GitLabRemoteMapping, GitLabAccount) -> Unit,
+) : RepositoryAndAccountSelectorViewModelBase<GitLabRemoteMapping, GitLabAccount>(
   scope,
   projectsManager,
   accountManager,
@@ -40,7 +40,7 @@ class GitLabRepositoryAndAccountSelectorViewModel(
   val isLoginAvailable: StateFlow<Boolean> =
     combineState(scope, repoSelectionState, accountSelectionState, missingCredentialsState, ::isLoginAvailable)
 
-  private fun isLoginAvailable(repo: GitLabProjectMapping?, account: GitLabAccount?, tokenMissing: Boolean?): Boolean =
+  private fun isLoginAvailable(repo: GitLabRemoteMapping?, account: GitLabAccount?, tokenMissing: Boolean?): Boolean =
     repo != null && (account == null || tokenMissing == true)
 
   private val _loginRequestsFlow = MutableSharedFlow<LoginRequest>()
@@ -77,7 +77,7 @@ class GitLabRepositoryAndAccountSelectorViewModel(
 
 @ApiStatus.Internal
 data class LoginRequest(
-  val repo: GitLabProjectMapping,
+  val repo: GitLabRemoteMapping,
   val account: GitLabAccount? = null,
   val type: Type,
   val submit: Boolean,

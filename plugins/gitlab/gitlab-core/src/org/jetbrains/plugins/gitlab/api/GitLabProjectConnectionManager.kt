@@ -10,23 +10,23 @@ import git4idea.remote.hosting.ValidatingHostedGitRepositoryConnectionFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.request.getCurrentUser
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 @Service(Service.Level.PROJECT)
 internal class GitLabProjectConnectionManager(private val project: Project, cs: CoroutineScope) :
-  SingleHostedGitRepositoryConnectionManager<GitLabProjectMapping, GitLabAccount, GitLabProjectConnection> {
+  SingleHostedGitRepositoryConnectionManager<GitLabRemoteMapping, GitLabAccount, GitLabProjectConnection> {
 
   private val accountManager = service<GitLabAccountManager>()
-  private val projectsManager = project.service<GitLabProjectsManager>()
+  private val repositoriesManager = project.service<GitLabRepositoriesManager>()
   private val localRepositoryProvider = project.service<GitLabLocalRepositoryProvider>()
 
   private val connectionFactory = ValidatingHostedGitRepositoryConnectionFactory(
-    { projectsManager },
+    { repositoriesManager },
     { accountManager }
   ) { glProjectMapping, account, _ ->
     doOpenConnectionIn(this, glProjectMapping, account)
@@ -50,7 +50,7 @@ internal class GitLabProjectConnectionManager(private val project: Project, cs: 
 
   private suspend fun doOpenConnectionIn(
     scope: CoroutineScope,
-    glProjectMapping: GitLabProjectMapping,
+    glProjectMapping: GitLabRemoteMapping,
     account: GitLabAccount,
   ): GitLabProjectConnection {
     val localRepository = localRepositoryProvider.getLocalRepository(glProjectMapping)
@@ -73,7 +73,7 @@ internal class GitLabProjectConnectionManager(private val project: Project, cs: 
                                    glMetadata)
   }
 
-  override suspend fun openConnection(repo: GitLabProjectMapping, account: GitLabAccount): GitLabProjectConnection? =
+  override suspend fun openConnection(repo: GitLabRemoteMapping, account: GitLabAccount): GitLabProjectConnection? =
     delegate.openConnection(repo, account)
 
   override suspend fun closeConnection() = delegate.closeConnection()

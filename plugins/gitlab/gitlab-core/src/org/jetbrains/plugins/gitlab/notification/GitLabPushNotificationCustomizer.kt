@@ -3,6 +3,7 @@ package org.jetbrains.plugins.gitlab.notification
 
 import com.intellij.collaboration.auth.findAccountOrNull
 import com.intellij.dvcs.push.VcsPushOptionValue
+import com.intellij.dvcs.repo.repositoryId
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
@@ -33,8 +34,8 @@ import org.jetbrains.plugins.gitlab.mergerequest.api.request.findMergeRequestsBy
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.action.GitLabMergeRequestOpenCreateTabNotificationAction
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.action.GitLabOpenMergeRequestExistingTabNotificationAction
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 private val LOG = logger<GitLabPushNotificationCustomizer>()
 
@@ -51,7 +52,7 @@ internal class GitLabPushNotificationCustomizer(private val project: Project) : 
     val connection = project.serviceAsync<GitLabProjectConnectionManager>().connectionState.value
 
     if (connection != null) {
-      if (connection.repo.gitRepository != repository || connection.repo.gitRemote != remoteBranch.remote) {
+      if (connection.repo.repositoryId != repository.repositoryId() || connection.repo.remoteUrl.remote != remoteBranch.remote) {
         return emptyList()
       }
       return createActionList(connection.account, connection.projectData.projectCoordinates.projectPath, remoteBranch, connection.repo)
@@ -77,7 +78,7 @@ internal class GitLabPushNotificationCustomizer(private val project: Project) : 
     account: GitLabAccount,
     projectFullPath: GitLabProjectPath,
     remoteBranch: GitRemoteBranch,
-    projectMapping: GitLabProjectMapping,
+    projectMapping: GitLabRemoteMapping,
   ): List<AnAction> {
     val api = serviceAsync<GitLabApiManager>().getClient(account)
 
@@ -91,7 +92,7 @@ internal class GitLabPushNotificationCustomizer(private val project: Project) : 
 
   private fun actions(
     existingMRs: List<GitLabMergeRequestByBranchDTO>,
-    projectMapping: GitLabProjectMapping,
+    projectMapping: GitLabRemoteMapping,
     account: GitLabAccount,
   ): List<AnAction> {
     return when (existingMRs.size) {

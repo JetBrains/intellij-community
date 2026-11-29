@@ -12,26 +12,26 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.GitLabCredentials
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model.GitLabRepositoryAndAccountSelectorViewModel
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 @TestApplication
 internal class GitLabRepositoryAndAccountSelectorViewModelTest {
 
-  private val projectManager = mockk<GitLabProjectsManager>()
+  private val projectManager = mockk<GitLabRepositoriesManager>()
   private val accountManager = mockk<GitLabAccountManager>()
   private val project = mockk<Project>()
 
   @Test
   fun `single mapping and account initial selection`() = timeoutRunBlocking {
-    val projectMapping = mockk<GitLabProjectMapping> {
+    val projectMapping = mockk<GitLabRemoteMapping> {
       every { repository } answers {
         mockk {
           every { serverPath } returns GitLabServerPath.DEFAULT_SERVER
@@ -108,7 +108,7 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
     scope.cancel()
   }
 
-  private fun mockProjectMapping(): GitLabProjectMapping = mockk {
+  private fun mockProjectMapping(): GitLabRemoteMapping = mockk {
     every { repository } answers {
       mockk {
         every { serverPath } returns GitLabServerPath.DEFAULT_SERVER

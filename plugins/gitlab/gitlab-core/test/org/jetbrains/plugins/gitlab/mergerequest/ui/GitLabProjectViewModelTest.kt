@@ -16,7 +16,7 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnection
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnectionManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
@@ -25,6 +25,7 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -57,14 +58,14 @@ class GitLabProjectViewModelTest {
     account = GitLabAccount(name = "user", server = server)
     knownRepositoriesState = MutableStateFlow(setOf(originMapping, forkMapping))
 
-    val projectsManager = mockk<GitLabProjectsManager> {
+    val projectsManager = mockk<GitLabRepositoriesManager> {
       every { knownRepositoriesState } returns this@GitLabProjectViewModelTest.knownRepositoriesState
     }
     connectionStateFlow = MutableStateFlow(null)
     connectionManager = mockk<GitLabProjectConnectionManager> {
       every { connectionState } returns connectionStateFlow
       coEvery { openConnection(any(), any()) } answers {
-        val repo = firstArg<GitLabProjectMapping>()
+        val repo = firstArg<GitLabRemoteMapping>()
         val acc = secondArg<GitLabAccount>()
         val connection = mockk<GitLabProjectConnection>(relaxed = true)
         every { connection.id } returns UUID.randomUUID().toString()
@@ -86,7 +87,7 @@ class GitLabProjectViewModelTest {
       }
     }
 
-    project.replaceService(GitLabProjectsManager::class.java, projectsManager, disposable)
+    project.replaceService(GitLabRepositoriesManager::class.java, projectsManager, disposable)
     project.replaceService(GitLabProjectConnectionManager::class.java, connectionManager, disposable)
     project.replaceService(GitLabConnectedProjectViewModelFactory::class.java, connectedProjectVmFactory, disposable)
     ApplicationManager.getApplication().replaceService(GitLabAccountManager::class.java, accountManager, disposable)

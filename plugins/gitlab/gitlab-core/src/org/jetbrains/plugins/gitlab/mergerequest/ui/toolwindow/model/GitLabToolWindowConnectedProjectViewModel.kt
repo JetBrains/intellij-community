@@ -7,6 +7,8 @@ import com.intellij.collaboration.ui.toolwindow.ReviewToolwindowTabs
 import com.intellij.collaboration.ui.toolwindow.ReviewToolwindowTabsStateHolder
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
@@ -18,17 +20,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnection
+import org.jetbrains.plugins.gitlab.api.GitLabProjectConnectionManager
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabConnectedProjectViewModelBase
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.GitLabReviewTab
+import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 internal class GitLabToolWindowConnectedProjectViewModel(
   parentCs: CoroutineScope,
   private val project: Project,
   accountManager: GitLabAccountManager,
-  private val projectsManager: GitLabProjectsManager,
+  projectsManager: GitLabRepositoriesManager,
   private val connection: GitLabProjectConnection,
   private val activate: () -> Unit,
 ) : ReviewToolwindowProjectViewModel<GitLabReviewTab, GitLabReviewTabViewModel>,
@@ -40,21 +45,36 @@ internal class GitLabToolWindowConnectedProjectViewModel(
   override val tabs: StateFlow<ReviewToolwindowTabs<GitLabReviewTab, GitLabReviewTabViewModel>> = tabsHelper.tabs.asStateFlow()
 
   private fun showTab(tab: GitLabReviewTab, place: GitLabStatistics.ToolWindowOpenTabActionPlace) {
-    tabsHelper.showTab(tab, {
-      GitLabStatistics.logTwTabOpened(project, tab.toStatistics(), place)
-      createVm(it)
-    })
+    when (tab) {
+      is GitLabReviewTab.ReviewSelected -> tabsHelper.showTab(tab, {
+        GitLabStatistics.logTwTabOpened(project, tab.toStatistics(), place)
+        createDetailsVm(it)
+      })
+      GitLabReviewTab.NewMergeRequest -> {
+        val projectMapping = findProjectMapping()
+        if (projectMapping == null) {
+          closeConnection()
+          return
+        }
+        tabsHelper.showTab(tab, {
+          GitLabStatistics.logTwTabOpened(project, tab.toStatistics(), place)
+          createCreationVm(projectMapping)
+        })
+      }
+    }
   }
 
-  private fun createVm(tab: GitLabReviewTab): GitLabReviewTabViewModel = when (tab) {
-    is GitLabReviewTab.ReviewSelected ->
-      GitLabReviewTabViewModel.Details(cs, tab.mrIid, getDetailsViewModel(tab.mrIid))
-    GitLabReviewTab.NewMergeRequest -> GitLabReviewTabViewModel.CreateMergeRequest(
-      project, cs, projectsManager, connection.projectData, connection.repo.remote, avatarIconProvider,
+  private fun createDetailsVm(tab: GitLabReviewTab.ReviewSelected): GitLabReviewTabViewModel =
+    GitLabReviewTabViewModel.Details(cs, tab.mrIid, getDetailsViewModel(tab.mrIid))
+
+  private fun createCreationVm(projectMapping: GitLabProjectMapping): GitLabReviewTabViewModel =
+    GitLabReviewTabViewModel.CreateMergeRequest(
+      project, cs, connection.projectData, projectMapping, avatarIconProvider,
       openReviewTabAction = { mrIid ->
         tabsHelper.showTabInstead(GitLabReviewTab.NewMergeRequest, GitLabReviewTab.ReviewSelected(mrIid), {
-          GitLabStatistics.logTwTabOpened(project, tab.toStatistics(), GitLabStatistics.ToolWindowOpenTabActionPlace.CREATION)
-          createVm(it)
+          GitLabStatistics.logTwTabOpened(project, GitLabReviewTab.NewMergeRequest.toStatistics(),
+                                          GitLabStatistics.ToolWindowOpenTabActionPlace.CREATION)
+          createDetailsVm(it)
         })
       },
       onReviewCreated = {
@@ -63,6 +83,22 @@ internal class GitLabToolWindowConnectedProjectViewModel(
         }
       }
     )
+
+  private fun findProjectMapping(): GitLabProjectMapping? {
+    val connectionMapping = connection.repo
+    return project.service<GitLabProjectsManager>().knownRepositoriesState.value
+      .find {
+        it.remoteUrl.url == connectionMapping.remoteUrl.url &&
+        it.remoteUrl.remote == connectionMapping.remoteUrl.remote &&
+        it.repositoryId == connectionMapping.repositoryId
+      }
+      ?.copy(repository = connection.projectData.projectCoordinates)
+  }
+
+  private fun closeConnection() {
+    cs.launch {
+      project.serviceAsync<GitLabProjectConnectionManager>().closeConnection()
+    }
   }
 
   override fun selectTab(tab: GitLabReviewTab?) = tabsHelper.select(tab)

@@ -73,6 +73,8 @@
 
     <projectService serviceInterface="org.jetbrains.plugins.gitlab.GitLabProjectsManager"
                     serviceImplementation="org.jetbrains.plugins.gitlab.GitLabProjectsManagerImpl"/>
+    <projectService serviceInterface="org.jetbrains.plugins.gitlab.GitLabRepositoriesManager"
+                    serviceImplementation="org.jetbrains.plugins.gitlab.BackendGitLabRepositoriesManager"/>
     <projectService serviceInterface="org.jetbrains.plugins.gitlab.mergerequest.GitLabReviewSettings"
                     serviceImplementation="org.jetbrains.plugins.gitlab.mergerequest.BackendGitLabReviewSettings"/>
     <projectService serviceInterface="org.jetbrains.plugins.gitlab.mergerequest.util.GitLabNoteLinkHandler"

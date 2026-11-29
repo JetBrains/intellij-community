@@ -12,7 +12,7 @@ import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.data.GitLabProjectDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import java.util.UUID
 
 /**
@@ -21,14 +21,14 @@ import java.util.UUID
 class GitLabProjectConnection(
   project: Project,
   private val scope: CoroutineScope,
-  override val repo: GitLabProjectMapping,
+  override val repo: GitLabRemoteMapping,
   localRepository: GitLabLocalRepository,
   projectDetails: GitLabProjectDetails,
   override val account: GitLabAccount,
   val currentUser: GitLabUserDTO,
   apiClient: GitLabApi,
   glMetadata: GitLabServerMetadata?,
-) : HostedGitRepositoryConnection<GitLabProjectMapping, GitLabAccount> {
+) : HostedGitRepositoryConnection<GitLabRemoteMapping, GitLabAccount> {
   val id: String = UUID.randomUUID().toString()
 
   val imageLoader: GitLabImageLoader = GitLabImageLoader(apiClient)

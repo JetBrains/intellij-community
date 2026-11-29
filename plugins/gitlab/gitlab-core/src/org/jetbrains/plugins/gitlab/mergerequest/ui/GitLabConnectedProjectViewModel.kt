@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnection
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
@@ -114,7 +114,7 @@ abstract class GitLabConnectedProjectViewModelBase(
   private val project: Project,
   private val connection: GitLabProjectConnection,
   accountManager: GitLabAccountManager,
-  projectsManager: GitLabProjectsManager,
+  projectsManager: GitLabRepositoriesManager,
 ) : GitLabConnectedProjectViewModel {
   protected val cs: CoroutineScope = parentCs.childScope(javaClass.name)
 
@@ -156,7 +156,7 @@ abstract class GitLabConnectedProjectViewModelBase(
     connection.projectData.mergeRequests.getShared(iid)
       .transformConsecutiveSuccesses {
         mapScoped {
-          GitLabMergeRequestViewModels(project, this, connection.projectData, connection.repo.remote, avatarIconProvider,
+          GitLabMergeRequestViewModels(project, this, connection.projectData, connection.repo.remoteUrl, avatarIconProvider,
                                        connection.imageLoader, it, connection.currentUser, preferredProjectAndAccount,
                                        ::openMergeRequestDetails, filesController::openTimeline, filesController::openDiff)
         }

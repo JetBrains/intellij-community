@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabApiManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.api.getClient
@@ -70,7 +70,7 @@ internal class GitLabCreateSnippetViewModel(
    * At first, it is the default account, or an account of the server of the project, or the first account.
    */
   private val wantedAccount: MutableStateFlow<GitLabAccount?> = run {
-    val server = project.service<GitLabProjectsManager>().knownRepositoriesState.value.firstOrNull()?.repository?.serverPath
+    val server = project.service<GitLabRepositoriesManager>().knownRepositoriesState.value.firstOrNull()?.repository?.serverPath
     val account = project.service<GitLabProjectDefaultAccountHolder>().account
                   ?: glAccounts.value.find { it.server == server }
                   ?: glAccounts.value.firstOrNull()
@@ -132,7 +132,7 @@ internal class GitLabCreateSnippetViewModel(
 
   init {
     cs.launch {
-      val projectsManager = project.serviceAsync<GitLabProjectsManager>()
+      val projectsManager = project.serviceAsync<GitLabRepositoriesManager>()
       glRepositories.collectLatest { glProjects ->
         wantedProject.update {
           if (it.isPresent) {

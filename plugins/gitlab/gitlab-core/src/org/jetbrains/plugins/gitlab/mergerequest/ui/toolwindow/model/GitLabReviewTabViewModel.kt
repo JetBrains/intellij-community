@@ -9,7 +9,6 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
-import git4idea.remote.GitRemoteUrlCoordinates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
@@ -21,6 +20,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeReq
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestDetailsLoadingViewModelImpl
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestDetailsViewModel
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
+import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 
 internal sealed interface GitLabReviewTabViewModel : ReviewTabViewModel {
   class Details(
@@ -40,9 +40,8 @@ internal sealed interface GitLabReviewTabViewModel : ReviewTabViewModel {
   class CreateMergeRequest(
     project: Project,
     parentCs: CoroutineScope,
-    projectsManager: GitLabProjectsManager,
     projectData: GitLabProject,
-    gitRemote: GitRemoteUrlCoordinates,
+    projectMapping: GitLabProjectMapping,
     avatarIconProvider: IconsProvider<GitLabUserDTO>,
     openReviewTabAction: suspend (mrIid: String) -> Unit,
     onReviewCreated: () -> Unit
@@ -54,7 +53,8 @@ internal sealed interface GitLabReviewTabViewModel : ReviewTabViewModel {
 
     val createVm = GitLabMergeRequestCreateViewModelImpl(
       project, cs,
-      projectsManager, projectData, gitRemote, project.service<GitLabLocalRepositoryProvider>(), avatarIconProvider,
+      project.service<GitLabProjectsManager>(), projectData, projectMapping,
+      project.service<GitLabLocalRepositoryProvider>(), avatarIconProvider,
       openReviewTabAction, onReviewCreated
     )
 

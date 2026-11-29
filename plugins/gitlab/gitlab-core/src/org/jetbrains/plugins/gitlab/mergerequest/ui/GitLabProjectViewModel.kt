@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnection
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnectionManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
@@ -38,7 +38,7 @@ import org.jetbrains.plugins.gitlab.createSingleProjectAndAccountState
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabMergeRequestsPreferences
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model.GitLabRepositoryAndAccountSelectorViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestsUtil
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -51,7 +51,7 @@ class GitLabProjectViewModel(
   private val cs = parentCs.childScope(javaClass.name, Dispatchers.Default)
 
   private val connectionManager: GitLabProjectConnectionManager = project.service<GitLabProjectConnectionManager>()
-  private val projectsManager: GitLabProjectsManager = project.service<GitLabProjectsManager>()
+  private val projectsManager: GitLabRepositoriesManager = project.service<GitLabRepositoriesManager>()
   private val accountManager: GitLabAccountManager = service<GitLabAccountManager>()
   private val vmFactory = project.service<GitLabConnectedProjectViewModelFactory>()
 
@@ -90,7 +90,7 @@ class GitLabProjectViewModel(
   private val _activationRequests = MutableSharedFlow<Unit>(1)
   val activationRequests: Flow<Unit> = _activationRequests.asSharedFlow()
 
-  private val singleProjectAndAccountState: StateFlow<Pair<GitLabProjectMapping, GitLabAccount>?> =
+  private val singleProjectAndAccountState: StateFlow<Pair<GitLabRemoteMapping, GitLabAccount>?> =
     createSingleProjectAndAccountState(cs, projectsManager, accountManager)
 
   val canSwitchProject: StateFlow<Boolean> =
@@ -117,11 +117,11 @@ class GitLabProjectViewModel(
     selectorVm.first()?.submitSelection()
   }
 
-  private suspend fun connect(mapping: GitLabProjectMapping, account: GitLabAccount): GitLabProjectConnection? {
+  private suspend fun connect(mapping: GitLabRemoteMapping, account: GitLabAccount): GitLabProjectConnection? {
     val current = connectionManager.connectionState.value
     if (current != null && current.repo.repository == mapping.repository && current.account == account) return current
     val connection = connectionManager.openConnection(mapping, account)
-    project.service<GitLabMergeRequestsPreferences>().selectedUrlAndAccountId = mapping.remote.url to account.id
+    project.service<GitLabMergeRequestsPreferences>().selectedUrlAndAccountId = mapping.remoteUrl.url to account.id
     return connection
   }
 

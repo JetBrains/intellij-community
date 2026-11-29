@@ -14,7 +14,7 @@ import com.intellij.vcs.gitlab.icons.GitlabIcons
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabProjectViewModel
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 internal class GitLabMergeRequestOpenCreateTabAction : DumbAwareAction() {
@@ -48,7 +48,7 @@ internal class GitLabMergeRequestOpenCreateTabAction : DumbAwareAction() {
 
 internal class GitLabOpenMergeRequestExistingTabNotificationAction(
   private val project: Project,
-  private val projectMapping: GitLabProjectMapping,
+  private val projectMapping: GitLabRemoteMapping,
   private val account: GitLabAccount,
   private val existingMrOrNull: String,
 ) : NotificationAction(GitLabBundle.message("merge.request.notification.open.action.text")) {
@@ -70,7 +70,7 @@ private fun openExistingTab(event: AnActionEvent, mrId: String) {
 // NOTE: no need to register in plugin.xml (or any xml-file replacing plugin.xml)
 internal class GitLabMergeRequestOpenCreateTabNotificationAction(
   private val project: Project,
-  private val projectMapping: GitLabProjectMapping,
+  private val projectMapping: GitLabRemoteMapping,
   private val account: GitLabAccount,
 ) : NotificationAction(GitLabBundle.message("merge.request.notification.create.action.text")) {
   override fun actionPerformed(e: AnActionEvent, notification: Notification) {

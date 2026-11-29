@@ -7,13 +7,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 internal fun createSingleProjectAndAccountState(
   cs: CoroutineScope,
-  projectsManager: GitLabProjectsManager,
+  projectsManager: GitLabRepositoriesManager,
   accountManager: GitLabAccountManager
-): StateFlow<Pair<GitLabProjectMapping, GitLabAccount>?> =
+): StateFlow<Pair<GitLabRemoteMapping, GitLabAccount>?> =
   combineState(cs, projectsManager.knownRepositoriesState, accountManager.accountsState) { repos, accounts ->
     repos.singleOrNull()?.let { repo ->
       accounts.singleOrNull { URIUtil.equalWithoutSchema(it.server.toURI(), repo.repository.serverPath.toURI()) }?.let {

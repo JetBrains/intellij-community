@@ -26,7 +26,6 @@ import com.intellij.openapi.util.Disposer
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
 import git4idea.GitStandardLocalBranch
-import git4idea.remote.GitRemoteUrlCoordinates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,7 +110,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   parentCs: CoroutineScope,
   private val projectsManager: GitLabProjectsManager,
   private val projectData: GitLabProject,
-  private val gitRemote: GitRemoteUrlCoordinates,
+  override val projectMapping: GitLabProjectMapping,
   private val localRepositoryProvider: GitLabLocalRepositoryProvider,
   override val avatarIconProvider: IconsProvider<GitLabUserDTO>,
   private val openReviewTabAction: suspend (mrIid: String) -> Unit,
@@ -172,7 +171,6 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val localRepository: GitLabLocalRepository = projectData.localRepository
-  override val projectMapping: GitLabProjectMapping = GitLabProjectMapping(projectData.projectCoordinates, gitRemote)
 
   private val branchHashesFlow: Flow<GitLabLocalRepository.BranchHashes?> =
     combine(localRepository.changes.withInitial(Unit), branchState) { _, state -> state }
@@ -287,7 +285,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   }
 
   private fun initBranchState() {
-    val baseRepo = GitLabProjectMapping(projectData.projectCoordinates, gitRemote)
+    val baseRepo = projectMapping
     val defaultBranch = projectData.defaultBranch ?: return
     val baseBranch = localRepository.findTrackedBranch(defaultBranch) ?: return
     val currentBranch = localRepository.currentBranch ?: return

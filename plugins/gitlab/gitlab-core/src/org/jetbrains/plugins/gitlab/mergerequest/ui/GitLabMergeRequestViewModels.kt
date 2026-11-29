@@ -11,7 +11,7 @@ import com.intellij.openapi.ListSelection
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.childScope
-import git4idea.remote.GitRemoteUrlCoordinates
+import git4idea.remote.hosting.GitRemoteUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -37,6 +37,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.timeline.GitLabMergeRequestT
 import org.jetbrains.plugins.gitlab.ui.GitLabMarkdownToHtmlConverter
 import org.jetbrains.plugins.gitlab.ui.GitLabViewModelWithTextCompletion
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
+import java.nio.file.Path
 
 private val LOG = logger<GitLabMergeRequestViewModels>()
 
@@ -47,7 +48,7 @@ internal class GitLabMergeRequestViewModels(
   private val project: Project,
   parentCs: CoroutineScope,
   projectData: GitLabProject,
-  private val gitRemote: GitRemoteUrlCoordinates,
+  private val gitRemote: GitRemoteUrl,
   private val avatarIconProvider: IconsProvider<GitLabUserDTO>,
   private val imageLoader: GitLabImageLoader,
   private val mergeRequest: GitLabMergeRequest,
@@ -65,7 +66,7 @@ internal class GitLabMergeRequestViewModels(
   private val htmlConverter: GitLabMarkdownToHtmlConverter =
     GitLabMarkdownToHtmlConverter(
       project,
-      gitRemote.repository.root.toNioPath(),
+      Path.of(projectData.localRepository.root.path),
       projectData.projectCoordinates.serverPath,
       projectData.projectId,
       projectData.projectCoordinates.projectPath
