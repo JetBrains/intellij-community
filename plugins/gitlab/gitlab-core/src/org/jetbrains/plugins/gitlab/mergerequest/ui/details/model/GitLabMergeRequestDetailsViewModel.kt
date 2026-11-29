@@ -92,9 +92,10 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
     project, cs, currentUser, projectData, mergeRequest, avatarIconsProvider
   )
   override val branchesVm = GitLabMergeRequestBranchesViewModel(
+    project,
     cs,
     mergeRequest,
-    gitRemote,
+    projectData.localRepository,
     preferredProjectAndAccount
   )
   override val statusVm = GitLabMergeRequestStatusViewModelImpl(

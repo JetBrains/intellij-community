@@ -234,6 +234,7 @@ private fun createGitRemote(): GitRemoteUrlCoordinates {
   }
   val gitRepository = mockk<GitRepository> {
     every { root } returns vcsRoot
+    every { project } returns mockk()
   }
   return GitRemoteUrlCoordinates("http://127.0.0.1/owner/repo.git", mockk(), gitRepository)
 }

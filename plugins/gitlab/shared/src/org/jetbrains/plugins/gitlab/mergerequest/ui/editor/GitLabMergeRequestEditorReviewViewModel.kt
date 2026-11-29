@@ -185,7 +185,7 @@ class GitLabMergeRequestEditorReviewViewModel(
   override fun updateBranch() {
     cs.launch {
       val details = mergeRequest.refreshDataNow()
-      localRepository.checkoutBranch(details)
+      localRepository.fetchAndCheckoutBranch(details)
     }
   }
 

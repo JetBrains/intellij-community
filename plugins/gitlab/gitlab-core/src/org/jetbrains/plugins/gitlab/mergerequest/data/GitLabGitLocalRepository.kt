@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.data
 
+import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.collaboration.util.map
@@ -20,6 +21,7 @@ import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.GitCodeReviewUtils
 import git4idea.remote.hosting.GitRemoteBranchesUtil
 import git4idea.remote.hosting.changesSignalFlow
+import git4idea.remote.hosting.gitRemotesFlow
 import git4idea.remote.hosting.localCommitsSyncStatus
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
+import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUtil
 
 /**
@@ -73,8 +77,35 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   override fun hasIncomingCommits(commits: List<String>): Flow<ComputedResult<Boolean>?> =
     flowOf(commits).localCommitsSyncStatus(repository).map { result -> result?.map { it?.incoming == true } }
 
-  override suspend fun checkoutBranch(details: GitLabMergeRequestFullDetails) {
+  override suspend fun fetchAndCheckoutBranch(details: GitLabMergeRequestFullDetails) {
     GitLabMergeRequestBranchUtil.fetchAndCheckoutBranch(remote, details)
+  }
+
+  override fun isCheckedOut(details: GitLabMergeRequestFullDetails): Flow<Boolean> = changes.withInitial(Unit).map {
+    val sourceRemote = details.getSourceRemoteDescriptor(remote)
+    if (sourceRemote != null) {
+      GitRemoteBranchesUtil.testRemoteBranchCheckedOut(repository, sourceRemote, details.sourceBranch)
+    }
+    else {
+      val specialRef = details.getSpecialRemoteBranchForHead(remote.remote)
+      GitRemoteBranchesUtil.testRemoteBranchCheckedOut(repository, specialRef)
+    }
+  }
+
+  override val canCreateWorktree: Flow<Boolean> = gitRemotesFlow(repository.project).map {
+    GitWorkingTreesService.isWorktreeCreationSupported(repository)
+  }
+
+  override suspend fun fetchAndCheckoutBranchInNewWorktree(
+    details: GitLabMergeRequestFullDetails,
+    projectCoordinates: GitLabProjectCoordinates,
+    account: GitLabAccount,
+  ) {
+    GitLabMergeRequestBranchUtil.fetchAndCheckoutBranchInNewWorktree(remote, details, projectCoordinates to account)
+  }
+
+  override suspend fun fetchAndShowBranchInLog(details: GitLabMergeRequestFullDetails) {
+    GitLabMergeRequestBranchUtil.fetchAndShowRemoteBranchInLog(remote, details)
   }
 
   override suspend fun findFilePath(file: VirtualFile): FilePath? {

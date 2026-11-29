@@ -9,6 +9,8 @@ import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VirtualFile
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
+import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 
 /**
  * The local git repository of a GitLab project, as the merge request data and the review in editors need it.
@@ -63,7 +65,37 @@ interface GitLabLocalRepository {
   /**
    * Fetches the source branch of the merge request and checks it out.
    */
-  suspend fun checkoutBranch(details: GitLabMergeRequestFullDetails)
+  suspend fun fetchAndCheckoutBranch(details: GitLabMergeRequestFullDetails)
+
+  /**
+   * Whether the current branch tracks the source branch of the merge request, re-emitted when the repository changes.
+   * It reads the branches of the repository.
+   * For a merge request with no source project, it compares the head with the special ref of the merge request.
+   * This check runs a git command.
+   */
+  fun isCheckedOut(details: GitLabMergeRequestFullDetails): Flow<Boolean>
+
+  /**
+   * Whether the user can check out a branch of this repository in a new git worktree.
+   * The result depends on all the repositories of the project, so the flow emits again when they change.
+   * It reads the repositories of the project and the worktree feature flag. It runs no git command.
+   */
+  val canCreateWorktree: Flow<Boolean>
+
+  /**
+   * Fetches the source branch of the merge request, checks it out in a new git worktree, and opens the worktree as a
+   * new project. The new project then connects to [projectCoordinates] with [account] and shows the merge request.
+   */
+  suspend fun fetchAndCheckoutBranchInNewWorktree(
+    details: GitLabMergeRequestFullDetails,
+    projectCoordinates: GitLabProjectCoordinates,
+    account: GitLabAccount,
+  )
+
+  /**
+   * Fetches the source and the target branches of the merge request, and shows the source branch in the VCS log.
+   */
+  suspend fun fetchAndShowBranchInLog(details: GitLabMergeRequestFullDetails)
 
   /**
    * The path of [file] in the repository, or `null` when [file] is not a file of the repository.

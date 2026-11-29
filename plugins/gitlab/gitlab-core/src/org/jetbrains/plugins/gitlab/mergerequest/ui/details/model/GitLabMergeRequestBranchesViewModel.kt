@@ -3,38 +3,34 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details.model
 
 import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranches
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranchesViewModel
 import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.dvcs.DvcsUtil
-import git4idea.remote.GitRemoteUrlCoordinates
-import git4idea.remote.hosting.GitRemoteBranchesUtil
-import git4idea.remote.hosting.changesSignalFlow
-import git4idea.remote.hosting.gitRemotesFlow
-import git4idea.workingTrees.GitWorkingTreesService
+import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestFullDetails
-import org.jetbrains.plugins.gitlab.mergerequest.data.getSourceRemoteDescriptor
-import org.jetbrains.plugins.gitlab.mergerequest.data.getSpecialRemoteBranchForHead
-import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUtil
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 internal class GitLabMergeRequestBranchesViewModel(
+  private val project: Project,
   parentCs: CoroutineScope,
   private val mergeRequest: GitLabMergeRequest,
-  private val gitRemote: GitRemoteUrlCoordinates,
+  private val localRepository: GitLabLocalRepository,
   private val preferredProjectAndAccount: Pair<GitLabProjectCoordinates, GitLabAccount>,
 ) : CodeReviewBranchesViewModel {
 
@@ -59,56 +55,43 @@ internal class GitLabMergeRequestBranchesViewModel(
     return "$sourceProjectOwner:${details.sourceBranch}"
   }
 
-  override val isCheckedOut: StateFlow<Boolean> = gitRemote.repository.changesSignalFlow().withInitial(Unit)
-    .combine(mergeRequest.details) { _, details ->
-      val sourceRemote = details.getSourceRemoteDescriptor(gitRemote)
-      if (sourceRemote != null) {
-        GitRemoteBranchesUtil.testRemoteBranchCheckedOut(gitRemote.repository, sourceRemote, details.sourceBranch)
-      }
-      else {
-        val specialRef = details.getSpecialRemoteBranchForHead(gitRemote.remote)
-        GitRemoteBranchesUtil.testRemoteBranchCheckedOut(gitRemote.repository, specialRef)
-      }
-    }.stateIn(cs, SharingStarted.Eagerly, false)
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override val isCheckedOut: StateFlow<Boolean> = mergeRequest.details.flatMapLatest { details ->
+    localRepository.isCheckedOut(details)
+  }.stateIn(cs, SharingStarted.Eagerly, false)
 
   private val _showBranchesRequests = MutableSharedFlow<CodeReviewBranches>()
   override val showBranchesRequests: SharedFlow<CodeReviewBranches> = _showBranchesRequests
 
   override fun fetchAndCheckoutRemoteBranch() {
-    GitLabStatistics.logMrActionExecuted(gitRemote.repository.project, GitLabStatistics.MergeRequestAction.BRANCH_CHECKOUT)
+    GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.BRANCH_CHECKOUT)
     checkoutLauncher.launch {
       val details = mergeRequest.details.first()
-      GitLabMergeRequestBranchUtil.fetchAndCheckoutBranch(gitRemote, details)
+      localRepository.fetchAndCheckoutBranch(details)
     }
   }
 
   // A new worktree can't be created for a branch that is already checked out in the current one.
   override val canCheckoutInNewWorktree: StateFlow<Boolean> =
-    combine(gitRemotesFlow(gitRemote.repository.project), isCheckedOut) { _, checkedOut ->
-      GitWorkingTreesService.isWorktreeCreationSupported(gitRemote.repository) && !checkedOut
-    }.stateIn(
-      cs,
-      SharingStarted.Eagerly,
-      GitWorkingTreesService.isWorktreeCreationSupported(gitRemote.repository) && !isCheckedOut.value
-    )
+    combine(localRepository.canCreateWorktree, isCheckedOut) { canCreateWorktree, checkedOut ->
+      canCreateWorktree && !checkedOut
+    }.stateIn(cs, SharingStarted.Eagerly, false)
 
   override fun checkoutInNewWorktree() {
     if (!canCheckoutInNewWorktree.value) return
-    GitLabStatistics.logMrActionExecuted(gitRemote.repository.project, GitLabStatistics.MergeRequestAction.BRANCH_CHECKOUT)
+    GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.BRANCH_CHECKOUT)
     checkoutLauncher.launch {
       val details = mergeRequest.details.first()
-      GitLabMergeRequestBranchUtil.fetchAndCheckoutBranchInNewWorktree(gitRemote,
-                                                                       details,
-                                                                       preferredProjectAndAccount)
+      localRepository.fetchAndCheckoutBranchInNewWorktree(details, preferredProjectAndAccount.first, preferredProjectAndAccount.second)
     }
   }
 
   override val canShowInLog: Boolean = true
   override fun fetchAndShowInLog() {
-    GitLabStatistics.logMrActionExecuted(gitRemote.repository.project, GitLabStatistics.MergeRequestAction.SHOW_BRANCH_IN_LOG)
+    GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.SHOW_BRANCH_IN_LOG)
     cs.launch {
       val details = mergeRequest.details.first()
-      GitLabMergeRequestBranchUtil.fetchAndShowRemoteBranchInLog(gitRemote, details)
+      localRepository.fetchAndShowBranchInLog(details)
     }
   }
 
