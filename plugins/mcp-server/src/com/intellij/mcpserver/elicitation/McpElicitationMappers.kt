@@ -39,7 +39,7 @@ internal fun <T> ElicitResult.toElicitationResult(deserializer: DeserializationS
     ElicitResult.Action.Cancel -> Cancel
   }
 
-private val mcpElicitationJson: Json = Json {
+internal val mcpElicitationJson: Json = Json {
   ignoreUnknownKeys = true
   isLenient = true
 }

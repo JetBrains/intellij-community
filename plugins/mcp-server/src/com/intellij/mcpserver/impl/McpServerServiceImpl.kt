@@ -13,6 +13,7 @@ import com.intellij.mcpserver.McpUnauthorizedRequestNotifier
 import com.intellij.mcpserver.elicitation.McpElicitationKind
 import com.intellij.mcpserver.elicitation.McpElicitationKind.CLI
 import com.intellij.mcpserver.elicitation.McpElicitationKind.IDE
+import com.intellij.mcpserver.elicitation.McpElicitationProvider
 import com.intellij.mcpserver.impl.McpServerService.AskCommandExecutionMode
 import com.intellij.mcpserver.impl.McpServerService.McpSessionOptions
 import com.intellij.mcpserver.impl.util.network.McpServerConnectionAddressProvider
@@ -305,7 +306,8 @@ open class McpServerServiceImpl(private val cs: CoroutineScope) : McpServerServi
     clientInfo: ClientInfo,
     toolName: String,
     arguments: JsonObject,
-  ): McpToolCallResult = callToolInProcess(this, mcpSessionOptions, projectPath, clientInfo, toolName, arguments)
+    elicitationProvider: McpElicitationProvider?,
+  ): McpToolCallResult = callToolInProcess(this, mcpSessionOptions, projectPath, clientInfo, toolName, arguments, elicitationProvider)
 
   private fun isKnownToken(token: String): Boolean {
     return activeAuthorizedSessions.containsKey(token)
