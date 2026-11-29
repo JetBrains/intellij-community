@@ -709,7 +709,7 @@ public final class PostprocessReformattingAspectImpl extends PostprocessReformat
       return;
     }
     for (final FileASTNode fileElement : ((AbstractFileViewProvider)key).getKnownTreeRoots()) {
-      ((TreeElement) fileElement).acceptTree(new RecursiveTreeElementWalkingVisitor(fileElement, true) {
+      ((TreeElement) fileElement).acceptTree(new RecursiveTreeElementWalkingVisitor(fileElement, false) {
         @Override
         protected void visitNode(TreeElement element) {
           if (CodeEditUtil.isMarkedToReformatBefore(element)) {
