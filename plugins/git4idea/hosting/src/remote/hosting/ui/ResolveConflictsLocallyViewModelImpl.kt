@@ -37,61 +37,40 @@ object ResolveConflictsLocallyViewModelUtil {
     initialRequestOrErrorState: Either<Error, ResolveConflictsLocallyCoordinates>
   ): ResolveConflictsLocallyViewModel<Error> =
     ResolveConflictsLocallyViewModelImpl(parentCs, project, gitRepository, hasConflicts, requestOrError, initialRequestOrErrorState)
-}
 
-private class ResolveConflictsLocallyViewModelImpl<Error : Any>(
-  parentCs: CoroutineScope,
-  private val project: Project,
-  private val gitRepository: GitRepository,
-  hasConflicts: Flow<Boolean?>,
-  requestOrError: Flow<Either<Error, ResolveConflictsLocallyCoordinates>>,
-  initialRequestOrErrorState: Either<Error, ResolveConflictsLocallyCoordinates>
-) : ResolveConflictsLocallyViewModel<Error> {
-  private val cs: CoroutineScope = parentCs.childScope("Resolve Conflicts Locally Scope")
-  private val taskLauncher = SingleCoroutineLauncher(cs.childScope("Resolve Conflicts Locally Task"))
-
-  private val requestFlow: StateFlow<ResolveConflictsLocallyCoordinates?>
-    get() = requestOrError.mapStateIn(cs) { it.asRightOrNull() }
-
-  private val repositories = listOf(gitRepository)
-
-  override val isBusy: StateFlow<Boolean> = taskLauncher.busy
-
-  override val hasConflicts: StateFlow<Boolean?> =
-    hasConflicts.stateIn(cs, SharingStarted.Lazily, null)
-  override val requestOrError: StateFlow<Either<Error, ResolveConflictsLocallyCoordinates>> =
-    requestOrError.stateIn(cs, SharingStarted.Lazily, initialRequestOrErrorState)
-
-  override fun performResolveConflicts(chooseMethod: suspend () -> ResolveConflictsMethod?) {
-    taskLauncher.launch {
-      val method = chooseMethod()
-      when (method) {
-        ResolveConflictsMethod.REBASE -> rebase()
-        ResolveConflictsMethod.MERGE -> merge()
-        else -> {}
+  /**
+   * Fetches the base branch of [request], checks out its head branch, and rebases the head branch onto the base branch
+   * or merges the base branch into it, by [method].
+   * It adds a missing remote of [request] to [gitRepository] first.
+   */
+  @ApiStatus.Internal
+  suspend fun resolveConflicts(
+    project: Project,
+    gitRepository: GitRepository,
+    request: ResolveConflictsLocallyCoordinates,
+    method: ResolveConflictsMethod,
+  ) {
+    val repositories = listOf(gitRepository)
+    when (method) {
+      ResolveConflictsMethod.REBASE -> prepareAndPerformUpdate(project, gitRepository, request) { brancher, baseBranch ->
+        brancher.rebase(repositories, baseBranch)
+      }
+      ResolveConflictsMethod.MERGE -> prepareAndPerformUpdate(project, gitRepository, request) { brancher, baseBranch ->
+        brancher.merge(baseBranch, GitBrancher.DeleteOnMergeOption.NOTHING, repositories, false)
       }
     }
   }
 
-  private suspend fun rebase() {
-    prepareAndPerformUpdate { brancher, baseBranch ->
-      brancher.rebase(repositories, baseBranch)
-    }
-  }
-
-  private suspend fun merge() {
-    prepareAndPerformUpdate { brancher, baseBranch ->
-      brancher.merge(baseBranch, GitBrancher.DeleteOnMergeOption.NOTHING, repositories, false)
-    }
-  }
-
-  private suspend fun prepareAndPerformUpdate(updater: suspend (brancher: GitBrancher, baseBranch: GitRemoteBranch) -> Unit) {
-    val request = requestFlow.value ?: return
-
-    val headRemote = getOrCreateRemote(request.headRemoteDescriptor) ?: return
+  private suspend fun prepareAndPerformUpdate(
+    project: Project,
+    gitRepository: GitRepository,
+    request: ResolveConflictsLocallyCoordinates,
+    updater: suspend (brancher: GitBrancher, baseBranch: GitRemoteBranch) -> Unit,
+  ) {
+    val headRemote = getOrCreateRemote(gitRepository, request.headRemoteDescriptor) ?: return
     val headBranch = GitStandardRemoteBranch(headRemote, request.headRefName)
 
-    val baseRemote = getOrCreateRemote(request.baseRemoteDescriptor) ?: return
+    val baseRemote = getOrCreateRemote(gitRepository, request.baseRemoteDescriptor) ?: return
     val baseBranch = GitStandardRemoteBranch(baseRemote, request.baseRefName)
 
     // Fetch base ref
@@ -113,6 +92,36 @@ private class ResolveConflictsLocallyViewModelImpl<Error : Any>(
     return updater(brancher, baseBranch)
   }
 
-  private suspend fun getOrCreateRemote(remoteDescriptor: HostedGitRepositoryRemote): GitRemote? =
+  private suspend fun getOrCreateRemote(gitRepository: GitRepository, remoteDescriptor: HostedGitRepositoryRemote): GitRemote? =
     GitRemoteBranchesUtil.findOrCreateRemote(gitRepository, remoteDescriptor)
+}
+
+private class ResolveConflictsLocallyViewModelImpl<Error : Any>(
+  parentCs: CoroutineScope,
+  private val project: Project,
+  private val gitRepository: GitRepository,
+  hasConflicts: Flow<Boolean?>,
+  requestOrError: Flow<Either<Error, ResolveConflictsLocallyCoordinates>>,
+  initialRequestOrErrorState: Either<Error, ResolveConflictsLocallyCoordinates>
+) : ResolveConflictsLocallyViewModel<Error> {
+  private val cs: CoroutineScope = parentCs.childScope("Resolve Conflicts Locally Scope")
+  private val taskLauncher = SingleCoroutineLauncher(cs.childScope("Resolve Conflicts Locally Task"))
+
+  private val requestFlow: StateFlow<ResolveConflictsLocallyCoordinates?>
+    get() = requestOrError.mapStateIn(cs) { it.asRightOrNull() }
+
+  override val isBusy: StateFlow<Boolean> = taskLauncher.busy
+
+  override val hasConflicts: StateFlow<Boolean?> =
+    hasConflicts.stateIn(cs, SharingStarted.Lazily, null)
+  override val requestOrError: StateFlow<Either<Error, ResolveConflictsLocallyCoordinates>> =
+    requestOrError.stateIn(cs, SharingStarted.Lazily, initialRequestOrErrorState)
+
+  override fun performResolveConflicts(chooseMethod: suspend () -> ResolveConflictsMethod?) {
+    taskLauncher.launch {
+      val method = chooseMethod() ?: return@launch
+      val request = requestFlow.value ?: return@launch
+      ResolveConflictsLocallyViewModelUtil.resolveConflicts(project, gitRepository, request, method)
+    }
+  }
 }
