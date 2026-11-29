@@ -1,14 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.packaging.toolwindow
 
-import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleOrderEntry
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.intellij.python.pyproject.model.usePyprojectToml
-import com.intellij.python.pyproject.model.evolution.findModuleFor
+import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.requirements.PyPackageVersionNormalizer
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyPackageName
@@ -35,9 +31,12 @@ import com.jetbrains.python.packaging.toolwindow.model.ModuleDependencyDisplayab
 import com.jetbrains.python.packaging.toolwindow.model.RequirementPackage
 import com.jetbrains.python.packaging.toolwindow.model.UndeclaredPackagesGroup
 import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
+import com.jetbrains.python.project.moduleDependencyNames
 import com.jetbrains.python.project.name
 import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.findPyProject
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -117,11 +116,11 @@ private suspend fun buildAvailable(
   val projectPackageNames = collectProjectPackageNames(packageTree) + aliasNames.map { it.value }
   val ctx = PyPackageBuildContext(project, manager)
   val packages = buildPackages(ctx, packageTree, packageIndex, declaredPackageNames, projectPackageNames, newNodeSet(), memberFilter)
-  val jpsModule = when (moduleOrProject) {
-    is ModuleOrProject.ModuleAndProject -> moduleOrProject.module
-    is ModuleOrProject.ProjectOnly -> project.findModuleFor(manager.interpreter)
+  val pyProject = when (moduleOrProject) {
+    is ModuleOrProject.ModuleAndProject -> moduleOrProject.findPyProject()
+    is ModuleOrProject.ProjectOnly -> project.evoPyProjects().firstOrNull { it.interpreter == manager.interpreter }?.pyProject
   }
-  val jpsDeps = collectJpsModuleDependencyNames(project, jpsModule)
+  val jpsDeps = collectJpsModuleDependencyNames(pyProject)
   return PyDisplayablePackagesResult(packages, aliasNames, jpsDeps, unavailable = null)
 }
 
@@ -362,10 +361,5 @@ internal fun DisplayablePackage.isBuilderProjectPackage(): Boolean = when (this)
 internal suspend fun computeModuleAliasNames(project: Project): Set<WorkspaceMemberName> =
   project.getPyProjects().mapTo(HashSet()) { WorkspaceMemberName(it.name) }
 
-internal fun collectJpsModuleDependencyNames(project: Project, module: Module?): List<ModuleDepName> {
-  if (module == null) return emptyList()
-  if (ModuleManager.getInstance(project).modules.size <= 1) return emptyList()
-  return ModuleRootManager.getInstance(module).orderEntries
-    .filterIsInstance<ModuleOrderEntry>()
-    .mapNotNull { it.module?.name?.let { name -> ModuleDepName(name) } }
-}
+internal fun collectJpsModuleDependencyNames(pyProject: PyProject?): List<ModuleDepName> =
+  pyProject?.moduleDependencyNames.orEmpty().map(::ModuleDepName)
