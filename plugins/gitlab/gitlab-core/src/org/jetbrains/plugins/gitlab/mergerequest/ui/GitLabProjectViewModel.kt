@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
+import org.jetbrains.plugins.gitlab.GitLabProjectsAndAccountsUtil
 import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnection
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnectionManager
@@ -34,7 +35,6 @@ import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabProjectDefaultAccountHolder
-import org.jetbrains.plugins.gitlab.createSingleProjectAndAccountState
 import org.jetbrains.plugins.gitlab.mergerequest.GitLabMergeRequestsPreferences
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model.GitLabRepositoryAndAccountSelectorViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestsUtil
@@ -91,7 +91,7 @@ class GitLabProjectViewModel(
   val activationRequests: Flow<Unit> = _activationRequests.asSharedFlow()
 
   private val singleProjectAndAccountState: StateFlow<Pair<GitLabRemoteMapping, GitLabAccount>?> =
-    createSingleProjectAndAccountState(cs, projectsManager, accountManager)
+    GitLabProjectsAndAccountsUtil.createSingleProjectAndAccountState(cs, projectsManager, accountManager)
 
   val canSwitchProject: StateFlow<Boolean> =
     combineState(cs, connectedProjectVm, singleProjectAndAccountState) { currentProjectContext, currentSingleRepoAndAccountState ->

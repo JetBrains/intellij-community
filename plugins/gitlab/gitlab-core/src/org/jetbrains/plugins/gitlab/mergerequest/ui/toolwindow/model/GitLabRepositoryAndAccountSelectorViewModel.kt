@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.plugins.gitlab.GitLabProjectsAndAccountsUtil
 import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.authentication.GitLabCredentials
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
-import org.jetbrains.plugins.gitlab.createSingleProjectAndAccountState
 import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 @ApiStatus.Internal
@@ -36,7 +36,8 @@ class GitLabRepositoryAndAccountSelectorViewModel(
   onSelected
 ) {
 
-  private val singleProjectAndAccountState = createSingleProjectAndAccountState(scope, projectsManager, accountManager)
+  private val singleProjectAndAccountState =
+    GitLabProjectsAndAccountsUtil.createSingleProjectAndAccountState(scope, projectsManager, accountManager)
   val isLoginAvailable: StateFlow<Boolean> =
     combineState(scope, repoSelectionState, accountSelectionState, missingCredentialsState, ::isLoginAvailable)
 
