@@ -1,16 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.keymap.netbeans` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/keymap-netbeans.jar": ["intellij.keymap.netbeans"]},
-    main_module = "intellij.keymap.netbeans",
-    module_labels = {"intellij.keymap.netbeans": "//plugins/keymaps/netbeans5.6-keymap:keymap-netbeans"},
-)
-### auto-generated section `dev intellij.keymap.netbeans` end
 
 ### auto-generated section `build intellij.keymap.netbeans` start
 jvm_library(

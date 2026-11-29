@@ -1,16 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.color.scheme.twilight` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/color-scheme-twilight.jar": ["intellij.color.scheme.twilight"]},
-    main_module = "intellij.color.scheme.twilight",
-    module_labels = {"intellij.color.scheme.twilight": "//plugins/color-schemes/twilight-color-scheme:color-scheme-twilight"},
-)
-### auto-generated section `dev intellij.color.scheme.twilight` end
 
 ### auto-generated section `build intellij.color.scheme.twilight` start
 jvm_library(

@@ -969,7 +969,7 @@ internal fun distBundledModules(components: List<GeneratedPluginComponent>): Dis
  * plan file sits in another package than the call.
  *
  * A plugin with a simple packaging has no chain here. Its component is the `dev_plugin` target its own section or its
- * product package declares, and the index names that label. A plugin of [IJ_PLUGIN_COMPONENT_PLUGINS] has its
+ * product package declares, and the index names that label. A conforming plugin outside [IJ_PLUGIN_COMPONENT_HOLD_OUTS] has its
  * `ij_plugin` target as its component, see [DistBuildSections.pluginComponentLabel]. The component map states no bundled tier for a product
  * of [communityProducts], see [distCommunityProducts].
  */
@@ -1215,7 +1215,7 @@ private fun renderEmbeddedProductDescriptorCall(
 /**
  * One plugin component, keyed by its main module: one label for every platform, or one label per platform for a
  * platform-specific plugin. The component name is the main module, so it is not stated. [ijPlugin] says that [label]
- * is the `ij_plugin` target of the plugin, see [IJ_PLUGIN_COMPONENT_PLUGINS].
+ * is the `ij_plugin` target of the plugin, see [selectIjPluginComponents].
  */
 internal class GeneratedPluginComponent(
   @JvmField val mainModule: String,
@@ -1285,7 +1285,7 @@ private fun checkComponentMembership(products: Map<String, Map<DistPluginTier, L
  *
  * The text states the map in the compact tables of `plugin_components` in `dist_plugin_components.bzl`, which expands
  * them at load time. The component of a plugin in most products goes into `_LABELS` or `_PLATFORM_STEMS` once, see
- * [ComponentForm]. The `ij_plugin` target of a plugin of [IJ_PLUGIN_COMPONENT_PLUGINS] goes into `_IJ_PLUGIN_LABELS`,
+ * [ComponentForm]. The `ij_plugin` target of a plugin of [selectIjPluginComponents] goes into `_IJ_PLUGIN_LABELS`,
  * and `plugin_components` marks such a component in its result. A product lists the main modules of each tier in order. The override tables hold each component
  * that differs from the one of the plugin. The caller writes the `load` statement.
  */

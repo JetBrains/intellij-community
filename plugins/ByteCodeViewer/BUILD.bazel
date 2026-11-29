@@ -3,7 +3,6 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "java-byteCodeViewer-tests_test",
@@ -12,15 +11,6 @@ jps_test(
     runtime_deps = [":java-byteCodeViewer-tests_test_lib"],
 )
 ### skip generation section `test intellij.java.byteCodeViewer.tests`
-
-### auto-generated section `dev intellij.java.byteCodeViewer` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/java-byteCodeViewer.jar": ["intellij.java.byteCodeViewer"]},
-    main_module = "intellij.java.byteCodeViewer",
-    module_labels = {"intellij.java.byteCodeViewer": "//plugins/ByteCodeViewer:java-byteCodeViewer"},
-)
-### auto-generated section `dev intellij.java.byteCodeViewer` end
 
 ### auto-generated section `build intellij.java.byteCodeViewer` start
 create_kotlinc_options(

@@ -1,16 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.classic.ui` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/classic-ui.jar": ["intellij.classic.ui"]},
-    main_module = "intellij.classic.ui",
-    module_labels = {"intellij.classic.ui": "//plugins/classic-ui"},
-)
-### auto-generated section `dev intellij.classic.ui` end
 
 ### auto-generated section `build intellij.classic.ui` start
 jvm_library(

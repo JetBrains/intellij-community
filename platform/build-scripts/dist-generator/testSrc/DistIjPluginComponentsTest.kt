@@ -2,7 +2,6 @@
 package com.intellij.platform.buildScripts.distGenerator
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.jps.model.JpsElementFactory
@@ -337,10 +336,11 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `a cross-half packaging of a content module of the other half conforms, because the ij_plugin target binds it through a select`() {
+  fun `a cross-half packaging of a content module of the other half does not conform, because a community query cannot resolve the select`() {
     val otherHalf = packaging(crossHalfCauses = setOf(DistCrossHalfCause.NO_OWN_DESCRIPTOR, DistCrossHalfCause.OTHER_HALF_REUSE))
 
-    assertThat(check(otherHalf, leafLeftOut = DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE).conforming).isTrue()
+    assertThat(check(otherHalf, leafLeftOut = DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE).deviations.map { it.toString() })
+      .containsExactly("a content module of the other half, which a query of the community checkout cannot resolve")
     assertThat(check(otherHalf, leafLeftOut = DevSectionLeafLeftOut.OTHER_HALF_DESCRIPTOR_ROW).deviations.map { it.toString() })
       .containsExactly("a cross-half dev_plugin in the product package: no own descriptor leaf, OTHER_HALF_DESCRIPTOR_ROW")
   }
@@ -484,28 +484,19 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `the allowlist takes the ij_plugin target of a conforming plugin, and a plugin outside the half is left out`() {
+  fun `every conforming plugin outside the hold-outs takes its ij_plugin target`() {
     val conforming = IjPluginConformance(mainModule = "intellij.c", ijPluginLabel = "//plugins/c:c_plugin", deviations = emptyList())
-    val other = IjPluginConformance(mainModule = "intellij.d", ijPluginLabel = "//plugins/d:d_plugin", deviations = emptyList())
-
-    val components = selectIjPluginComponents(listOf(conforming, other), allowlist = setOf("intellij.c", "intellij.absent"), halfName = "ultimate")
-
-    assertThat(components).containsExactly(entry("intellij.c", "//plugins/c:c_plugin"))
-  }
-
-  @Test
-  fun `a plugin of the allowlist that does not conform stops the run and names its deviations`() {
+    val heldOut = IjPluginConformance(mainModule = "intellij.d", ijPluginLabel = "//plugins/d:d_plugin", deviations = emptyList())
     val complex = IjPluginConformance(
-      mainModule = "intellij.c",
-      ijPluginLabel = "//plugins/c:c_plugin",
+      mainModule = "intellij.e",
+      ijPluginLabel = "//plugins/e:e_plugin",
       deviations = listOf(IjPluginDeviationRow(IjPluginDeviation.COMPLEX_CHAIN, "")),
     )
+    val noTarget = IjPluginConformance(mainModule = "intellij.f", ijPluginLabel = null, deviations = emptyList())
 
-    assertThatThrownBy { selectIjPluginComponents(listOf(complex), allowlist = setOf("intellij.c"), halfName = "ultimate") }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessage("The ultimate half cannot take the ij_plugin target as the component of these plugins of IJ_PLUGIN_COMPONENT_PLUGINS, " +
-                  "because their layout does not conform to the ij_plugin convention:\n" +
-                  "  intellij.c: a complex chain, because the plugin keeps its plan file")
+    val components = selectIjPluginComponents(listOf(conforming, heldOut, complex, noTarget), holdOuts = setOf("intellij.d"))
+
+    assertThat(components).containsExactly(entry("intellij.c", "//plugins/c:c_plugin"))
   }
 
   @Test
@@ -543,11 +534,6 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `the pilot plugins are the allowlist`() {
-    assertThat(IJ_PLUGIN_COMPONENT_PLUGINS).containsExactly("intellij.cron", "intellij.javascript.bun", "intellij.vagrant")
-  }
-
-  @Test
   fun `the report states one line per plugin and the deviations by count`() {
     val report = renderIjPluginConformanceReport(
       halfName = "ultimate",
@@ -568,7 +554,7 @@ class DistIjPluginComponentsTest {
           deviations = listOf(IjPluginDeviationRow(IjPluginDeviation.COMPLEX_CHAIN, "")),
         ),
       ),
-      allowlist = setOf("intellij.c"),
+      holdOuts = setOf("intellij.f"),
     )
 
     val lines = listOf(
@@ -577,7 +563,6 @@ class DistIjPluginComponentsTest {
              "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER; a complex chain, because the plugin keeps its plan file"),
       listOf("ij-plugin", "ultimate", "intellij.e", "no", "section", "//plugins/e:e_plugin", "a complex chain, because the plugin keeps its plan file"),
       listOf("ij-plugin", "ultimate", "intellij.f", "yes", "section", "//plugins/f:f_plugin", ""),
-      listOf("ij-plugin-candidate", "ultimate", "intellij.f", "//plugins/f:f_plugin"),
       listOf("ij-plugin-summary", "ultimate", "2", "conforming plugins of 4"),
       listOf("ij-plugin-summary", "ultimate", "2", "a complex chain, because the plugin keeps its plan file (1 alone)"),
       listOf("ij-plugin-summary", "ultimate", "1", "no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER (0 alone)"),

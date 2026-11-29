@@ -1,29 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.python.basic.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.python.parser": "//python/python-parser:parser",
-        "intellij.python.ast": "//python/python-ast:ast",
-        "intellij.python.syntax.core": "//python/python-syntax-core:syntax-core",
-        "intellij.python.syntax": "//python/python-syntax:syntax",
-        "intellij.python.syntax.core.frontend": "//python/python-syntax-core/frontend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/python-basic-plugin.jar": ["intellij.python.basic.plugin"]},
-    main_module = "intellij.python.basic.plugin",
-    module_jar_paths = {
-        "intellij.python.parser": "lib/intellij.python.parser.jar",
-        "intellij.python.ast": "lib/intellij.python.ast.jar",
-        "intellij.python.syntax.core": "lib/intellij.python.syntax.core.jar",
-        "intellij.python.syntax": "lib/intellij.python.syntax.jar",
-    },
-    module_labels = {"intellij.python.basic.plugin": "//python/basic-plugin"},
-)
-### auto-generated section `dev intellij.python.basic.plugin` end
 
 ### auto-generated section `build intellij.python.basic.plugin` start
 jvm_library(

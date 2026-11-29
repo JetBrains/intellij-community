@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "jsonpath-tests_test",
@@ -11,17 +10,6 @@ jps_test(
     runtime_deps = [":jsonpath-tests_test_lib"],
 )
 ### skip generation section `test intellij.jsonpath.tests`
-
-### auto-generated section `dev intellij.jsonpath` start
-dist_plugin(
-    content_modules = {"intellij.jsonpath.scratch": "//plugins/jsonpath/scratch"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/jsonpath.jar": ["intellij.jsonpath"]},
-    main_module = "intellij.jsonpath",
-    mode_refused_content_modules = {"frontend": ["intellij.jsonpath.scratch"]},
-    module_labels = {"intellij.jsonpath": "//plugins/jsonpath"},
-)
-### auto-generated section `dev intellij.jsonpath` end
 
 ### auto-generated section `build intellij.jsonpath` start
 jvm_library(

@@ -1,23 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.python.pixi.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.python.pixi.common": "//python/python-pixi/common",
-        "intellij.python.pixi.backend": "//python/python-pixi/backend",
-        "intellij.python.pixi.frontend": "//python/python-pixi/frontend",
-        "intellij.libraries.night.config.toml": "//libraries/night-config-toml",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/python-pixi-plugin.jar": ["intellij.python.pixi.plugin"]},
-    main_module = "intellij.python.pixi.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.python.pixi.backend"]},
-    module_labels = {"intellij.python.pixi.plugin": "//python/python-pixi/plugin"},
-)
-### auto-generated section `dev intellij.python.pixi.plugin` end
 
 ### auto-generated section `build intellij.python.pixi.plugin` start
 jvm_library(

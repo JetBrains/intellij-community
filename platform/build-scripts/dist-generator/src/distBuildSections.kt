@@ -118,8 +118,8 @@ internal class DistBuildSections private constructor(
   private val registrySourceTrees: Map<String, List<DeclaredResourceSource>> = emptyMap(),
   /** The planned update plugins of each updater product, see [DistSectionInputs.updatePluginModules]. */
   @JvmField val updatePluginModules: Map<String, List<String>> = emptyMap(),
-  /** The plugins whose component is their `ij_plugin` target, see [IJ_PLUGIN_COMPONENT_PLUGINS]. */
-  private val ijPluginComponentPlugins: Set<String> = IJ_PLUGIN_COMPONENT_PLUGINS,
+  /** The conforming plugins that keep their section, see [IJ_PLUGIN_COMPONENT_HOLD_OUTS]. */
+  private val ijPluginComponentHoldOuts: Set<String> = IJ_PLUGIN_COMPONENT_HOLD_OUTS,
   /** The community plugins whose section this half states differently, see [foreignCommunitySections]. */
   private val foreignSections: Set<String> = emptySet(),
   /** Whether a module descriptor file declares `package`, see [DistSectionInputs.hasPackageAttribute]. */
@@ -338,8 +338,8 @@ internal class DistBuildSections private constructor(
 
   /**
    * Checks the `ij_plugin` conformance of every plugin of [packagings], and takes the `ij_plugin` target as the component
-   * of each plugin of [ijPluginComponentPlugins]. Such a plugin renders no section, and its plans name no resource
-   * statement. A plugin of the list that does not conform stops the run, see [selectIjPluginComponents].
+   * of each conforming plugin outside [ijPluginComponentHoldOuts]. Such a plugin renders no section, and its plans name
+   * no resource statement, see [selectIjPluginComponents].
    */
   private fun bindIjPluginComponents(entries: List<DistPluginPlanEntry>, packagings: Map<String, DistSimplePackaging?>) {
     val productsByPlugin = entries.groupBy(keySelector = { it.mainModule }, valueTransform = { it.product })
@@ -365,7 +365,7 @@ internal class DistBuildSections private constructor(
         moduleFacts = moduleFacts,
       ))
     }
-    ijPluginComponents.putAll(selectIjPluginComponents(ijPluginConformances.values, ijPluginComponentPlugins, half.name))
+    ijPluginComponents.putAll(selectIjPluginComponents(ijPluginConformances.values, ijPluginComponentHoldOuts))
     droppedContentModuleJarCalls.addAll(unusedContentModuleJarCalls())
   }
 
@@ -437,7 +437,7 @@ internal class DistBuildSections private constructor(
 
   /**
    * The component label of the simple plugin of [packaging] for [product]: the `ij_plugin` target of a plugin of
-   * [ijPluginComponentPlugins], else its `dev_plugin`, see [devPluginLabel]. The label is in the recorded form.
+   * [selectIjPluginComponents], else its `dev_plugin`, see [devPluginLabel]. The label is in the recorded form.
    */
   fun pluginComponentLabel(packaging: DistSimplePackaging, product: String): String {
     return ijPluginComponents.get(packaging.mainModule) ?: devPluginLabel(packaging, product)

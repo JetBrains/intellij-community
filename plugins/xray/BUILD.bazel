@@ -1,22 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.xray` start
-dist_plugin(
-    content_modules = {
-        "intellij.xray.frontend": "//plugins/xray/frontend",
-        "intellij.xray.shared": "//plugins/xray/shared",
-        "intellij.xray.backend": "//plugins/xray/backend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/xray.jar": ["intellij.xray"]},
-    main_module = "intellij.xray",
-    mode_refused_content_modules = {"frontend": ["intellij.xray.backend"]},
-    module_labels = {"intellij.xray": "//plugins/xray"},
-)
-### auto-generated section `dev intellij.xray` end
 
 ### auto-generated section `build intellij.xray` start
 jvm_library(

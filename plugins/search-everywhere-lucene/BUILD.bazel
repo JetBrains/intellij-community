@@ -1,29 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.searchEverywhereLucene.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.searchEverywhereLucene.common": "//plugins/search-everywhere-lucene/common",
-        "intellij.searchEverywhereLucene.frontend": "//plugins/search-everywhere-lucene/frontend",
-        "intellij.searchEverywhereLucene.backend": "//plugins/search-everywhere-lucene/backend",
-        "intellij.searchEverywhereLucene.performanceTesting": "//plugins/search-everywhere-lucene/test-commands:searchEverywhereLucene-performanceTesting",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/searchEverywhereLucene-plugin.jar": ["intellij.searchEverywhereLucene.plugin"]},
-    main_module = "intellij.searchEverywhereLucene.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.searchEverywhereLucene.backend",
-            "intellij.searchEverywhereLucene.performanceTesting",
-        ],
-    },
-    module_jar_paths = {"intellij.searchEverywhereLucene.common": "lib/intellij.searchEverywhereLucene.common.jar"},
-    module_labels = {"intellij.searchEverywhereLucene.plugin": "//plugins/search-everywhere-lucene:searchEverywhereLucene-plugin"},
-)
-### auto-generated section `dev intellij.searchEverywhereLucene.plugin` end
 
 ### auto-generated section `build intellij.searchEverywhereLucene.plugin` start
 jvm_library(

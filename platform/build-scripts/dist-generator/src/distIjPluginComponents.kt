@@ -10,16 +10,17 @@ import java.nio.file.Path
 import java.util.TreeMap
 
 /**
- * The plugins whose component is their `ij_plugin` target, by main module.
+ * The conforming plugins that keep their `dev` section, by main module.
  *
- * The generator writes no `dev` section for such a plugin. The component table names the `ij_plugin` label in place of
- * `<main module>_dev_plugin`, and the bridge aspect of `ij_plugin_component.bzl` packs the plugin. A plugin of this
- * list must conform to the `ij_plugin` layout convention, see [checkIjPluginConformance], or the run fails.
+ * Every other plugin that conforms to the `ij_plugin` layout convention, see [checkIjPluginConformance], has its
+ * `ij_plugin` target as its component. The generator writes no `dev` section for such a plugin. The component table
+ * names the `ij_plugin` label in place of `<main module>_dev_plugin`, and the bridge aspect of `ij_plugin_component.bzl`
+ * packs the plugin. A plugin goes here only when the convention check of one half cannot see the reason: a community
+ * plugin that the ultimate half lays out differently, or a defect of the bridge.
  */
-internal val IJ_PLUGIN_COMPONENT_PLUGINS: Set<String> = linkedSetOf(
-  "intellij.cron",
-  "intellij.javascript.bun",
-  "intellij.vagrant",
+internal val IJ_PLUGIN_COMPONENT_HOLD_OUTS: Set<String> = linkedSetOf(
+  // The ultimate layout adds `lib/bundles` from the resource statements of the community section.
+  "intellij.textmate.plugin",
 )
 
 /**
@@ -325,15 +326,16 @@ internal interface IjPluginModuleFacts {
  * merges a content module into the main jar when it is not `embedded`, its `<module>.xml` declares `package`, and it has
  * one jar, as `IjPluginPackager` does. A module has one jar when its build section states no `packed_deps`.
  *
- * A community plugin whose `<content>` names a module of the other half conforms, although its packaging is cross-half.
- * A community section cannot name such a module, and the `ij_plugin` target binds it through a `select`. Outside the
- * monorepo, the bridge skips the unbound optional module, which the descriptor entry of the community half refuses.
+ * A community plugin whose `<content>` names a module of the other half does not conform. Its `ij_plugin` target binds
+ * that module through a `select` on `is_inside_ultimate`. A query of the community checkout, such as a `genquery`
+ * over a community distribution, walks every branch of the `select` and fails on the label of the other half.
  */
 internal enum class IjPluginDeviation(@JvmField val text: String) {
   NO_IJ_PLUGIN_TARGET("no ij_plugin target, because the plugin.xml has no BUILD_USING_BAZEL_MARKER"),
   COMPLEX_CHAIN("a complex chain, because the plugin keeps its plan file"),
   NO_SECTION("no dist_plugin call, because the plugin states no content module and no descriptor"),
   CROSS_HALF("a cross-half dev_plugin in the product package"),
+  OTHER_HALF_CONTENT_MODULE("a content module of the other half, which a query of the community checkout cannot resolve"),
   FOREIGN_SECTION("the half states another leaf or packaging than the community section"),
   TEST_MODULE("a test-only module in a jar"),
   NO_DESCRIPTOR_ENTRY("no neutral descriptor entry"),
@@ -631,7 +633,7 @@ private fun checkCrossHalf(packaging: DistSimplePackaging, section: PendingDevSe
       DistCrossHalfCause.TEST_MODULES -> add(IjPluginDeviation.TEST_MODULE, packaging.testModules.joinToString())
       DistCrossHalfCause.NO_OWN_DESCRIPTOR -> when {
         foreign -> add(IjPluginDeviation.FOREIGN_SECTION, "")
-        section?.leafLeftOut == DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE -> {}
+        section?.leafLeftOut == DevSectionLeafLeftOut.OTHER_HALF_CONTENT_MODULE -> add(IjPluginDeviation.OTHER_HALF_CONTENT_MODULE, "")
         else -> add(IjPluginDeviation.CROSS_HALF, "no own descriptor leaf" + (section?.leafLeftOut?.let { ", $it" } ?: ""))
       }
       DistCrossHalfCause.OTHER_HALF_REUSE -> {}
@@ -771,34 +773,21 @@ internal fun libraryTokenJarNames(token: String, libraryJars: Map<String, List<S
   return if (token.endsWith(".jar")) listOf(token.substringAfterLast(':').substringAfterLast('/')) else null
 }
 
+/** Whether [conformance] makes the `ij_plugin` target the component of its plugin, see [IJ_PLUGIN_COMPONENT_HOLD_OUTS]. */
+internal fun isIjPluginComponent(conformance: IjPluginConformance, holdOuts: Set<String>): Boolean {
+  return conformance.conforming && conformance.ijPluginLabel != null && conformance.mainModule !in holdOuts
+}
+
 /**
- * The `ij_plugin` label of each plugin of [allowlist] that [conformances] holds, keyed by main module and sorted.
- *
- * A plugin of [allowlist] outside [conformances] is not planned by this half, so it gets no entry. A plugin of
- * [allowlist] that does not conform stops the run, and the message names its deviations. [halfName] names the half in
- * that message.
+ * The `ij_plugin` label of each plugin of [conformances] whose component is its `ij_plugin` target, keyed by main module
+ * and sorted: every conforming plugin outside [holdOuts].
  */
-internal fun selectIjPluginComponents(
-  conformances: Collection<IjPluginConformance>,
-  allowlist: Set<String>,
-  halfName: String,
-): Map<String, String> {
+internal fun selectIjPluginComponents(conformances: Collection<IjPluginConformance>, holdOuts: Set<String>): Map<String, String> {
   val result = TreeMap<String, String>()
-  val failures = ArrayList<String>()
   for (conformance in conformances) {
-    if (conformance.mainModule !in allowlist) {
-      continue
+    if (isIjPluginComponent(conformance, holdOuts)) {
+      result.put(conformance.mainModule, conformance.ijPluginLabel!!)
     }
-    val label = conformance.ijPluginLabel
-    if (!conformance.conforming || label == null) {
-      failures.add("${conformance.mainModule}: ${conformance.deviations.joinToString(separator = "; ")}")
-      continue
-    }
-    result.put(conformance.mainModule, label)
-  }
-  check(failures.isEmpty()) {
-    "The ${halfName} half cannot take the ij_plugin target as the component of these plugins of IJ_PLUGIN_COMPONENT_PLUGINS, " +
-    "because their layout does not conform to the ij_plugin convention:\n" + failures.sorted().joinToString(separator = "\n") { "  $it" }
   }
   return result
 }
@@ -806,30 +795,22 @@ internal fun selectIjPluginComponents(
 /**
  * The `ij_plugin` conformance report of one half, as tab-separated lines.
  *
- * Each line of a plugin is `ij-plugin`, the half, the main module, `yes` or `no`, `component` for a plugin of [allowlist]
- * or `section` for another one, the `ij_plugin` label or `-`, and the deviations separated by `; `. The plugins are
+ * Each line of a plugin is `ij-plugin`, the half, the main module, `yes` or `no`, `component` for a plugin whose component
+ * is its `ij_plugin` target or `section` for another one, the `ij_plugin` label or `-`, and the deviations separated by
+ * `; `. The plugins are
  * sorted by main module. Each summary line is `ij-plugin-summary`, the half, a count and a text: first the conforming plugins, then each deviation by the number of plugins it stops, most
  * common first. A plugin with several deviations counts under each of them. The `alone` count is the number of plugins
- * with no other deviation. [allowlist] names the plugins whose component is their `ij_plugin` target.
- *
- * Each line of a candidate is `ij-plugin-candidate`, the half, the main module and the `ij_plugin` label: a conforming
- * plugin outside [allowlist]. A community plugin is a candidate only when it is one in both halves.
+ * with no other deviation. [holdOuts] names the conforming plugins that keep their section.
  */
-internal fun renderIjPluginConformanceReport(halfName: String, conformances: Collection<IjPluginConformance>, allowlist: Set<String>): String {
+internal fun renderIjPluginConformanceReport(halfName: String, conformances: Collection<IjPluginConformance>, holdOuts: Set<String>): String {
   val sorted = conformances.sortedBy { it.mainModule }
   return buildString {
     for (conformance in sorted) {
       append("ij-plugin\t").append(halfName).append('\t').append(conformance.mainModule).append('\t')
       append(if (conformance.conforming) "yes" else "no").append('\t')
-      append(if (conformance.mainModule in allowlist) "component" else "section").append('\t')
+      append(if (isIjPluginComponent(conformance, holdOuts)) "component" else "section").append('\t')
       append(conformance.ijPluginLabel ?: "-").append('\t')
       append(conformance.deviations.joinToString(separator = "; ")).append('\n')
-    }
-    for (conformance in sorted) {
-      val label = conformance.ijPluginLabel
-      if (conformance.conforming && label != null && conformance.mainModule !in allowlist) {
-        append("ij-plugin-candidate\t").append(halfName).append('\t').append(conformance.mainModule).append('\t').append(label).append('\n')
-      }
     }
     val conforming = sorted.count { it.conforming }
     append("ij-plugin-summary\t").append(halfName).append('\t').append(conforming).append("\tconforming plugins of ").append(sorted.size).append('\n')

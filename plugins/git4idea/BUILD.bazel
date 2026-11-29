@@ -5,6 +5,14 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
+jps_test(
+    name = "vcs-git-backend-tests_test",
+    jvm_flags = ["-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider"],
+    tags = ["community-vcs-tests"],
+    runtime_deps = [":vcs-git-backend-tests_test_lib"],
+)
+### skip generation section `test intellij.vcs.git.backend.tests`
+
 ### auto-generated section `dev intellij.vcs.git` start
 dist_plugin(
     content_modules = {
@@ -23,14 +31,6 @@ dist_plugin(
     module_labels = {"intellij.vcs.git": "//plugins/git4idea:vcs-git"},
 )
 ### auto-generated section `dev intellij.vcs.git` end
-
-jps_test(
-    name = "vcs-git-backend-tests_test",
-    jvm_flags = ["-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider"],
-    tags = ["community-vcs-tests"],
-    runtime_deps = [":vcs-git-backend-tests_test_lib"],
-)
-### skip generation section `test intellij.vcs.git.backend.tests`
 
 ### auto-generated section `build intellij.vcs.git` start
 create_kotlinc_options(

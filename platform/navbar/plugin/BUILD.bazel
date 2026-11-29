@@ -1,22 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.navbar.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.navbar": "//platform/navbar/shared:navbar",
-        "intellij.platform.navbar.backend": "//platform/navbar/backend",
-        "intellij.platform.navbar.frontend": "//platform/navbar/frontend",
-        "intellij.platform.navbar.monolith": "//platform/navbar/monolith",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-navbar-plugin.jar": ["intellij.platform.navbar.plugin"]},
-    main_module = "intellij.platform.navbar.plugin",
-    module_labels = {"intellij.platform.navbar.plugin": "//platform/navbar/plugin"},
-)
-### auto-generated section `dev intellij.platform.navbar.plugin` end
 
 ### auto-generated section `build intellij.platform.navbar.plugin` start
 jvm_library(

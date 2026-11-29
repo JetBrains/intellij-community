@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 filegroup(
     name = "testData",
@@ -17,15 +16,6 @@ jps_test(
     runtime_deps = [":java-rareRefactorings-tests_test_lib"],
 )
 ### skip generation section `test intellij.java.rareRefactorings.tests`
-
-### auto-generated section `dev intellij.java.rareRefactorings` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/java-rareRefactorings.jar": ["intellij.java.rareRefactorings"]},
-    main_module = "intellij.java.rareRefactorings",
-    module_labels = {"intellij.java.rareRefactorings": "//plugins/rareJavaRefactorings:java-rareRefactorings"},
-)
-### auto-generated section `dev intellij.java.rareRefactorings` end
 
 ### auto-generated section `build intellij.java.rareRefactorings` start
 jvm_library(

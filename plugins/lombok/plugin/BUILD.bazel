@@ -1,29 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.lombok.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.lombok": "//plugins/lombok",
-        "intellij.lombok.generated": "//plugins/lombok/generated",
-        "intellij.lombok.compiler": "//plugins/lombok/compiler",
-        "intellij.lombok.shared": "//plugins/lombok/shared",
-        "intellij.lombok.backend": "//plugins/lombok/backend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/lombok-plugin.jar": ["intellij.lombok.plugin"]},
-    main_module = "intellij.lombok.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.lombok.compiler",
-            "intellij.lombok.backend",
-        ],
-    },
-    module_labels = {"intellij.lombok.plugin": "//plugins/lombok/plugin"},
-)
-### auto-generated section `dev intellij.lombok.plugin` end
 
 ### auto-generated section `build intellij.lombok.plugin` start
 jvm_library(

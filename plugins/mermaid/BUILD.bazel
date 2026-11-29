@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "mermaid-tests_test",
@@ -12,22 +11,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.mermaid.tests`
-
-### auto-generated section `dev intellij.mermaid` start
-dist_plugin(
-    content_modules = {
-        "intellij.mermaid.markdown": "//plugins/mermaid/markdown",
-        "intellij.mermaid.frontend": "//plugins/mermaid/frontend",
-        "intellij.mermaid.json": "//plugins/mermaid/json",
-        "intellij.mermaid.spellchecker": "//plugins/mermaid/spellchecker",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/mermaid.jar": ["intellij.mermaid"]},
-    main_module = "intellij.mermaid",
-    mode_refused_content_modules = {"frontend": ["intellij.mermaid.json"]},
-    module_labels = {"intellij.mermaid": "//plugins/mermaid"},
-)
-### auto-generated section `dev intellij.mermaid` end
 
 ### auto-generated section `build intellij.mermaid` start
 jvm_library(

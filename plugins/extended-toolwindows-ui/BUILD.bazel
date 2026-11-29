@@ -1,17 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.extendedToolWindowsUi` start
-dist_plugin(
-    content_modules = {"intellij.extendedToolWindowsUi.frontend": "//plugins/extended-toolwindows-ui/frontend"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/extendedToolWindowsUi.jar": ["intellij.extendedToolWindowsUi"]},
-    main_module = "intellij.extendedToolWindowsUi",
-    module_labels = {"intellij.extendedToolWindowsUi": "//plugins/extended-toolwindows-ui:extendedToolWindowsUi"},
-)
-### auto-generated section `dev intellij.extendedToolWindowsUi` end
 
 ### auto-generated section `build intellij.extendedToolWindowsUi` start
 jvm_library(

@@ -1,31 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.bookmarks.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.bookmarks": "//platform/bookmarks",
-        "intellij.platform.bookmarks.backend": "//platform/bookmarks/backend",
-        "intellij.platform.bookmarks.frontend": "//platform/bookmarks/frontend",
-        "intellij.platform.debugger.impl.bookmarks": "//platform/xdebugger-impl/bookmarks",
-        "intellij.platform.vcs.log.impl.bookmarks": "//platform/vcs-log/impl/bookmarks",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {
-        "lib/platform-bookmarks-plugin.jar": [
-            "intellij.platform.bookmarks.plugin",
-            "intellij.platform.bookmarks.backend",
-            "intellij.platform.bookmarks.frontend",
-            "intellij.platform.debugger.impl.bookmarks",
-        ],
-    },
-    main_module = "intellij.platform.bookmarks.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.platform.bookmarks.backend"]},
-    module_labels = {"intellij.platform.bookmarks.plugin": "//platform/bookmarks/plugin"},
-)
-### auto-generated section `dev intellij.platform.bookmarks.plugin` end
 
 ### auto-generated section `build intellij.platform.bookmarks.plugin` start
 jvm_library(

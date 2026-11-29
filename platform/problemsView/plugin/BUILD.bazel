@@ -1,34 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.problemView.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.problemView.core": "//platform/problemsView/core",
-        "intellij.platform.problemView.collector": "//platform/problemsView/collector",
-        "intellij.platform.problemView.shared": "//platform/problemsView/shared",
-        "intellij.platform.problemView.ui": "//platform/problemsView/ui",
-        "intellij.platform.problemView.backend": "//platform/problemsView/backend",
-        "intellij.platform.problemView.rpc.backend": "//platform/problemsView/rpc.backend",
-        "intellij.platform.problemView.frontend": "//platform/problemsView/frontend",
-        "intellij.platform.problemView.security": "//platform/problemsView/security",
-        "intellij.platform.problemView.security.backend": "//platform/problemsView/security/backend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-problemView-plugin.jar": ["intellij.platform.problemView.plugin"]},
-    main_module = "intellij.platform.problemView.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.platform.problemView.backend",
-            "intellij.platform.problemView.rpc.backend",
-            "intellij.platform.problemView.security.backend",
-        ],
-    },
-    module_labels = {"intellij.platform.problemView.plugin": "//platform/problemsView/plugin"},
-)
-### auto-generated section `dev intellij.platform.problemView.plugin` end
 
 ### auto-generated section `build intellij.platform.problemView.plugin` start
 jvm_library(

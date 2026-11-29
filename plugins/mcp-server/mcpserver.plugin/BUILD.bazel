@@ -1,64 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.mcpserver.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.mcpserver": "//plugins/mcp-server:mcpserver",
-        "intellij.mcpserver.toolsets": "//plugins/mcp-server/mcpserver.toolsets",
-        "intellij.mcpserver.toolsets.skills": "//plugins/mcp-server/mcpserver.toolsets/skills",
-        "intellij.mcpserver.stdio": "//plugins/mcp-server/mcpserver.stdio",
-        "intellij.mcpserver.vcs": "//plugins/mcp-server/mcpserver.vcs",
-        "intellij.mcpserver.skills": "//plugins/mcp-server/mcpserver.skills",
-        "intellij.mcpserver.terminal": "//plugins/mcp-server/mcpserver.terminal",
-        "intellij.mcpserver.terminal.frontend": "//plugins/mcp-server/mcpserver.terminal.frontend",
-        "intellij.mcpserver.frontend": "//plugins/mcp-server/mcpserver.frontend",
-        "intellij.mcpserver.configurables": "//plugins/mcp-server/mcpserver.configurables",
-        "intellij.libraries.kotlin.logging": "//libraries/kotlin/logging",
-        "intellij.libraries.mcp.kotlin.sdk": "//libraries/mcp-kotlin-sdk",
-        "intellij.libraries.night.config.toml": "//libraries/night-config-toml",
-        "intellij.libraries.ktor.server.content.negotiation": "//libraries/ktor/server-content-negotiation:libraries-ktor-server-content-negotiation",
-        "intellij.libraries.ktor.server.sse": "//libraries/ktor/server-sse:libraries-ktor-server-sse",
-        "intellij.libraries.schema.kenerator": "//libraries/schema-kenerator",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {
-        "lib/intellij.libraries.kotlin.logging.jar": [
-            "intellij.libraries.kotlin.logging",
-            "@lib//:libraries-kotlin-logging-io-github-oshai-kotlin-logging-jvm",
-        ],
-        "lib/intellij.libraries.mcp.kotlin.sdk.jar": [
-            "intellij.libraries.mcp.kotlin.sdk",
-            "@lib//:libraries-mcp-kotlin-sdk-io-modelcontextprotocol-kotlin-sdk",
-        ],
-        "lib/intellij.libraries.ktor.server.content.negotiation.jar": [
-            "intellij.libraries.ktor.server.content.negotiation",
-            "@lib//:libraries-ktor-server-content-negotiation-ktor-server-content-negotiation",
-            "@lib//:libraries-ktor-server-content-negotiation-ktor-server-routing-openapi",
-        ],
-        "lib/intellij.libraries.ktor.server.sse.jar": [
-            "intellij.libraries.ktor.server.sse",
-            "@lib//:libraries-ktor-server-sse-ktor-server-sse-jvm",
-        ],
-        "lib/intellij.libraries.schema.kenerator.jar": [
-            "intellij.libraries.schema.kenerator",
-            "@lib//:libraries-schema-kenerator-io-github-smiley4-schema-kenerator-core",
-            "@lib//:libraries-schema-kenerator-io-github-smiley4-schema-kenerator-jsonschema",
-            "@lib//:libraries-schema-kenerator-io-github-smiley4-schema-kenerator-serialization",
-        ],
-        "lib/mcpserver-plugin.jar": ["intellij.mcpserver.plugin"],
-    },
-    main_module = "intellij.mcpserver.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.mcpserver.terminal"]},
-    module_jar_paths = {
-        "intellij.mcpserver": "lib/intellij.mcpserver.jar",
-        "intellij.mcpserver.stdio": "lib/intellij.mcpserver.stdio.jar",
-    },
-    module_labels = {"intellij.mcpserver.plugin": "//plugins/mcp-server/mcpserver.plugin"},
-)
-### auto-generated section `dev intellij.mcpserver.plugin` end
 
 ### auto-generated section `build intellij.mcpserver.plugin` start
 jvm_library(

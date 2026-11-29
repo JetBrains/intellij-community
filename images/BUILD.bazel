@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "images-tests_test",
@@ -12,20 +11,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.platform.images.tests`
-
-### auto-generated section `dev intellij.platform.images` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.images.jcef": "//images/jcef",
-        "intellij.platform.images.copyright": "//images/intellij.platform.images.copyright:copyright",
-        "intellij.platform.images.xdebugger": "//images/intellij.platform.images.xdebugger:xdebugger",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-images.jar": ["intellij.platform.images"]},
-    main_module = "intellij.platform.images",
-    module_labels = {"intellij.platform.images": "//images"},
-)
-### auto-generated section `dev intellij.platform.images` end
 
 ### auto-generated section `build intellij.platform.images` start
 resourcegroup(

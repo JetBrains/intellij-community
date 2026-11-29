@@ -3,7 +3,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 BAZEL_TARGETS_JSON = current_bazel_targets_json()
 
@@ -22,17 +21,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.java.guiForms.designer.tests`
-
-### auto-generated section `dev intellij.java.guiForms.designer` start
-dist_plugin(
-    content_modules = {"intellij.java.guiForms.jps": "//plugins/ui-designer/jps-plugin:java-guiForms-jps"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/java-guiForms-designer.jar": ["intellij.java.guiForms.designer"]},
-    main_module = "intellij.java.guiForms.designer",
-    mode_refused_content_modules = {"frontend": ["intellij.java.guiForms.jps"]},
-    module_labels = {"intellij.java.guiForms.designer": "//plugins/ui-designer:java-guiForms-designer"},
-)
-### auto-generated section `dev intellij.java.guiForms.designer` end
 
 ### auto-generated section `build intellij.java.guiForms.designer` start
 jvm_library(

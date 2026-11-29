@@ -1,18 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.structuralSearch.plugin` start
-dist_plugin(
-    content_modules = {"intellij.platform.structuralSearch": "//platform/structuralsearch:structuralSearch"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-structuralSearch-plugin.jar": ["intellij.platform.structuralSearch.plugin"]},
-    main_module = "intellij.platform.structuralSearch.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.platform.structuralSearch"]},
-    module_labels = {"intellij.platform.structuralSearch.plugin": "//platform/structuralsearch/plugin"},
-)
-### auto-generated section `dev intellij.platform.structuralSearch.plugin` end
 
 ### auto-generated section `build intellij.platform.structuralSearch.plugin` start
 jvm_library(

@@ -1,32 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.execution.serviceView.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.execution.serviceView": "//platform/execution.serviceView",
-        "intellij.platform.clouds": "//platform/remote-servers/clouds",
-        "intellij.platform.execution.dashboard": "//platform/execution.dashboard",
-        "intellij.platform.execution.dashboard.backend": "//platform/execution.dashboard/backend",
-        "intellij.platform.execution.dashboard.frontend": "//platform/execution.dashboard/frontend",
-        "intellij.platform.execution.dashboard.debugger": "//platform/execution.dashboard/debugger",
-        "intellij.platform.execution.serviceView.backend": "//platform/execution.serviceView/backend",
-        "intellij.platform.execution.serviceView.frontend": "//platform/execution.serviceView/frontend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-execution-serviceView-plugin.jar": ["intellij.platform.execution.serviceView.plugin"]},
-    main_module = "intellij.platform.execution.serviceView.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.platform.execution.dashboard.backend",
-            "intellij.platform.execution.serviceView.backend",
-        ],
-    },
-    module_labels = {"intellij.platform.execution.serviceView.plugin": "//platform/execution.serviceView/plugin"},
-)
-### auto-generated section `dev intellij.platform.execution.serviceView.plugin` end
 
 ### auto-generated section `build intellij.platform.execution.serviceView.plugin` start
 jvm_library(

@@ -1,16 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.keymap.visualStudioForMac` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/keymap-visualStudioForMac.jar": ["intellij.keymap.visualStudioForMac"]},
-    main_module = "intellij.keymap.visualStudioForMac",
-    module_labels = {"intellij.keymap.visualStudioForMac": "//plugins/keymaps/visual-studio-for-mac-keymap:keymap-visualStudioForMac"},
-)
-### auto-generated section `dev intellij.keymap.visualStudioForMac` end
 
 ### auto-generated section `build intellij.keymap.visualStudioForMac` start
 jvm_library(

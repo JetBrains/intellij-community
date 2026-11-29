@@ -1,68 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.xml.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.xml.dom": "//xml/dom-openapi:dom",
-        "intellij.xml.dom.impl": "//xml/dom-impl",
-        "intellij.xml.structureView": "//xml/xml-structure-view-api:structureView",
-        "intellij.xml.structureView.impl": "//xml/xml-structure-view-impl:structureView-impl",
-        "intellij.xml.psi": "//xml/xml-psi-api:psi",
-        "intellij.xml.psi.impl": "//xml/xml-psi-impl:psi-impl",
-        "intellij.xml.psi.impl.regexp": "//xml/xml-psi-impl/regexp",
-        "intellij.xml.analysis": "//xml/xml-analysis-api:analysis",
-        "intellij.xml.emmet": "//xml/emmet",
-        "intellij.xml.emmet.shared": "//xml/emmet/shared",
-        "intellij.xml.emmet.backend": "//xml/emmet/backend",
-        "intellij.xml.emmet.frontend": "//xml/emmet/frontend",
-        "intellij.xml.ui.common": "//xml/xml-ui-common:ui-common",
-        "intellij.xml.parser": "//xml/xml-parser:parser",
-        "intellij.xml.syntax": "//xml/xml-syntax:syntax",
-        "intellij.relaxng": "//xml/relaxng",
-        "intellij.libraries.isorelax": "//libraries/isorelax",
-        "intellij.libraries.jing": "//libraries/jing",
-        "intellij.libraries.xerces": "//libraries/xerces",
-        "intellij.libraries.xml.resolver": "//libraries/xml-resolver",
-        "intellij.xml.impl": "//xml/impl",
-        "intellij.xml.analysis.impl": "//xml/xml-analysis-impl:analysis-impl",
-        "intellij.xml.langInjection": "//xml/langInjection",
-        "intellij.xml.vcs": "//xml/vcs",
-        "intellij.spellchecker.xml": "//spellchecker/xml",
-        "intellij.spellchecker.xml.backend": "//spellchecker/xml/backend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {
-        "lib/modules/intellij.relaxng.jar": [
-            "intellij.relaxng",
-            "//xml/relaxng/lib:relaxng-rngom-20051226-patched",
-            "//xml/relaxng/lib:relaxng-trang-core",
-        ],
-        "lib/xml-plugin.jar": ["intellij.xml.plugin"],
-    },
-    main_module = "intellij.xml.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.xml.dom",
-            "intellij.xml.dom.impl",
-            "intellij.xml.structureView",
-            "intellij.xml.structureView.impl",
-            "intellij.xml.psi.impl.regexp",
-            "intellij.xml.analysis",
-            "intellij.xml.emmet.backend",
-            "intellij.relaxng",
-            "intellij.xml.impl",
-            "intellij.xml.analysis.impl",
-            "intellij.xml.langInjection",
-            "intellij.xml.vcs",
-            "intellij.spellchecker.xml.backend",
-        ],
-    },
-    module_labels = {"intellij.xml.plugin": "//xml/plugin"},
-)
-### auto-generated section `dev intellij.xml.plugin` end
 
 ### auto-generated section `build intellij.xml.plugin` start
 jvm_library(

@@ -1,22 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.python.zuban.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.python.zuban.common": "//python/python-zuban/common",
-        "intellij.python.zuban.frontend": "//python/python-zuban/frontend",
-        "intellij.python.zuban": "//python/python-zuban:zuban",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/python-zuban-plugin.jar": ["intellij.python.zuban.plugin"]},
-    main_module = "intellij.python.zuban.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.python.zuban"]},
-    module_labels = {"intellij.python.zuban.plugin": "//python/python-zuban/plugin"},
-)
-### auto-generated section `dev intellij.python.zuban.plugin` end
 
 ### auto-generated section `build intellij.python.zuban.plugin` start
 jvm_library(

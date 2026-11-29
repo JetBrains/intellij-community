@@ -1,24 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.todo.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.todo": "//platform/todo",
-        "intellij.platform.todo.backend": "//platform/todo/backend",
-        "intellij.platform.todo.frontend": "//platform/todo/frontend",
-        "intellij.platform.vcs.impl.lang.todo": "//platform/vcs-impl/lang/todo",
-        "intellij.platform.vcs.impl.lang.todo.frontend": "//platform/vcs-impl/lang/todo/frontend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-todo-plugin.jar": ["intellij.platform.todo.plugin"]},
-    main_module = "intellij.platform.todo.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.platform.todo.backend"]},
-    module_labels = {"intellij.platform.todo.plugin": "//platform/todo/plugin"},
-)
-### auto-generated section `dev intellij.platform.todo.plugin` end
 
 ### auto-generated section `build intellij.platform.todo.plugin` start
 jvm_library(

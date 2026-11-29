@@ -1,17 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.peek.definition.plugin` start
-dist_plugin(
-    content_modules = {"intellij.peek.definition.frontend": "//plugins/peek-definition/frontend"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/peek-definition-plugin.jar": ["intellij.peek.definition.plugin"]},
-    main_module = "intellij.peek.definition.plugin",
-    module_labels = {"intellij.peek.definition.plugin": "//plugins/peek-definition/plugin"},
-)
-### auto-generated section `dev intellij.peek.definition.plugin` end
 
 ### auto-generated section `build intellij.peek.definition.plugin` start
 jvm_library(

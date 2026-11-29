@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "eclipse-tests_test",
@@ -11,23 +10,6 @@ jps_test(
     runtime_deps = [":eclipse-tests_test_lib"],
 )
 ### skip generation section `test intellij.eclipse.tests`
-
-### auto-generated section `dev intellij.eclipse` start
-dist_plugin(
-    content_modules = {
-        "intellij.eclipse.common": "//plugins/eclipse/common-eclipse-util:common",
-        "intellij.eclipse.jps": "//plugins/eclipse/jps-plugin:jps",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/eclipse.jar": ["intellij.eclipse"]},
-    main_module = "intellij.eclipse",
-    module_jar_paths = {
-        "intellij.eclipse.common": "lib/intellij.eclipse.common.jar",
-        "intellij.eclipse.jps": "lib/intellij.eclipse.jps.jar",
-    },
-    module_labels = {"intellij.eclipse": "//plugins/eclipse"},
-)
-### auto-generated section `dev intellij.eclipse` end
 
 ### auto-generated section `build intellij.eclipse` start
 jvm_library(

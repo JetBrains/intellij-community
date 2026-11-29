@@ -252,7 +252,7 @@ internal fun computeDistBazelFiles(
   }
   upstream?.let(sections::requireResourcesDeclaredBy)
   if (ijPluginReportRequested()) {
-    print(renderIjPluginConformanceReport(halfName = half.name, conformances = sections.ijPluginConformance.values, allowlist = IJ_PLUGIN_COMPONENT_PLUGINS))
+    print(renderIjPluginConformanceReport(halfName = half.name, conformances = sections.ijPluginConformance.values, holdOuts = IJ_PLUGIN_COMPONENT_HOLD_OUTS))
   }
   val communityProducts = if (upstream == null) {
     emptySet()

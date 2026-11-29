@@ -1,29 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.tasks.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.platform.tasks": "//platform/tasks-platform-api:tasks",
-        "intellij.platform.tasks.impl": "//platform/tasks-platform-impl:tasks-impl",
-        "intellij.platform.tasks.impl.bookmarks": "//platform/tasks-platform-impl/tasks.impl.bookmarks",
-        "intellij.platform.tasks.impl.debugger": "//platform/tasks-platform-impl/tasks.impl.debugger",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-tasks-plugin.jar": ["intellij.platform.tasks.plugin"]},
-    main_module = "intellij.platform.tasks.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.platform.tasks.impl",
-            "intellij.platform.tasks.impl.bookmarks",
-            "intellij.platform.tasks.impl.debugger",
-        ],
-    },
-    module_labels = {"intellij.platform.tasks.plugin": "//platform/tasks-platform-impl/plugin"},
-)
-### auto-generated section `dev intellij.platform.tasks.plugin` end
 
 ### auto-generated section `build intellij.platform.tasks.plugin` start
 jvm_library(

@@ -1,40 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.junit` start
-dist_plugin(
-    content_modules = {
-        "intellij.junit.properties": "//plugins/junit/properties",
-        "intellij.junit.vcs": "//plugins/junit/vcs",
-        "intellij.junit.dashboard": "//plugins/junit/dashboard",
-        "intellij.junit.rt": "//plugins/junit_rt:junit-rt",
-        "intellij.junit.v5.rt": "//plugins/junit5_rt:junit-v5-rt",
-        "intellij.junit.v6.rt": "//plugins/junit6_rt:junit-v6-rt",
-        "intellij.libraries.hamcrest": "//libraries/hamcrest",
-        "intellij.libraries.junit4": "//libraries/junit4",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/junit.jar": ["intellij.junit"]},
-    main_module = "intellij.junit",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.junit.properties",
-            "intellij.junit.vcs",
-            "intellij.junit.dashboard",
-        ],
-    },
-    module_jar_paths = {
-        "intellij.junit.rt": "lib/intellij.junit.rt.jar",
-        "intellij.junit.v5.rt": "lib/intellij.junit.v5.rt.jar",
-        "intellij.junit.v6.rt": "lib/intellij.junit.v6.rt.jar",
-        "intellij.libraries.hamcrest": "lib/intellij.libraries.hamcrest.jar",
-        "intellij.libraries.junit4": "lib/intellij.libraries.junit4.jar",
-    },
-    module_labels = {"intellij.junit": "//plugins/junit"},
-)
-### auto-generated section `dev intellij.junit` end
 
 ### auto-generated section `build intellij.junit` start
 jvm_library(

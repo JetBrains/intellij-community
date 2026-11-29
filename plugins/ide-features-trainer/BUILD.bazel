@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "featuresTrainer-tests_test",
@@ -11,46 +10,6 @@ jps_test(
     runtime_deps = [":featuresTrainer-tests_test_lib"],
 )
 ### skip generation section `test intellij.featuresTrainer.tests`
-
-### auto-generated section `dev intellij.featuresTrainer` start
-dist_plugin(
-    content_modules = {
-        "intellij.vcs.git.featuresTrainer": "//plugins/git-features-trainer:vcs-git-featuresTrainer",
-        "intellij.featuresTrainer.onboarding": "//plugins/ide-features-trainer/onboarding",
-        "intellij.kotlin.onboarding.promoter": "//plugins/kotlin/onboarding-promoter",
-        "intellij.featuresTrainer.tips": "//plugins/ide-features-trainer/tips",
-        "intellij.libraries.assertj.core": "//libraries/assertj-core",
-        "intellij.libraries.assertj.swing": "//libraries/assertj-swing",
-        "intellij.libraries.git.learning.project": "//libraries/git-learning-project",
-    },
-    descriptor = "res/META-INF/plugin.xml",
-    jars = {
-        "lib/featuresTrainer.jar": [
-            "intellij.featuresTrainer",
-            "intellij.vcs.git.featuresTrainer",
-            "intellij.featuresTrainer.onboarding",
-        ],
-        "lib/intellij.libraries.assertj.core.jar": [
-            "intellij.libraries.assertj.core",
-            "@lib//:libraries-assertj-core-assert_j",
-        ],
-        "lib/intellij.libraries.assertj.swing.jar": [
-            "intellij.libraries.assertj.swing",
-            "@lib//:libraries-assertj-swing-assertj-swing",
-        ],
-    },
-    main_module = "intellij.featuresTrainer",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.vcs.git.featuresTrainer",
-            "intellij.featuresTrainer.onboarding",
-            "intellij.kotlin.onboarding.promoter",
-            "intellij.featuresTrainer.tips",
-        ],
-    },
-    module_labels = {"intellij.featuresTrainer": "//plugins/ide-features-trainer:featuresTrainer"},
-)
-### auto-generated section `dev intellij.featuresTrainer` end
 
 ### auto-generated section `build intellij.featuresTrainer` start
 jvm_library(

@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "turboComplete-tests_test",
@@ -11,15 +10,6 @@ jps_test(
     runtime_deps = [":turboComplete-tests_test_lib"],
 )
 ### skip generation section `test intellij.turboComplete.tests`
-
-### auto-generated section `dev intellij.turboComplete` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/turboComplete.jar": ["intellij.turboComplete"]},
-    main_module = "intellij.turboComplete",
-    module_labels = {"intellij.turboComplete": "//plugins/turboComplete"},
-)
-### auto-generated section `dev intellij.turboComplete` end
 
 ### auto-generated section `build intellij.turboComplete` start
 jvm_library(

@@ -1,16 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.marketplaceMl` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/marketplaceMl.jar": ["intellij.marketplaceMl"]},
-    main_module = "intellij.marketplaceMl",
-    module_labels = {"intellij.marketplaceMl": "//plugins/marketplace-ml"},
-)
-### auto-generated section `dev intellij.marketplaceMl` end
 
 ### auto-generated section `build intellij.marketplaceMl` start
 jvm_library(

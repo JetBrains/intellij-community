@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "xpath-tests_test",
@@ -11,20 +10,6 @@ jps_test(
     runtime_deps = [":xpath-tests_test_lib"],
 )
 ### skip generation section `test intellij.xpath.tests`
-
-### auto-generated section `dev intellij.xpath` start
-dist_plugin(
-    content_modules = {
-        "intellij.xml.langInjection.xpath": "//xml/langInjection/xpath",
-        "intellij.xpath.rt": "//plugins/xpath/xslt-rt:rt",
-    },
-    descriptor = "xpath-lang/resources/META-INF/plugin.xml",
-    jars = {"lib/xpath.jar": ["intellij.xpath"]},
-    main_module = "intellij.xpath",
-    mode_refused_content_modules = {"frontend": ["intellij.xml.langInjection.xpath"]},
-    module_labels = {"intellij.xpath": "//plugins/xpath"},
-)
-### auto-generated section `dev intellij.xpath` end
 
 ### auto-generated section `build intellij.xpath` start
 jvm_library(

@@ -1,18 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.minimap.plugin` start
-dist_plugin(
-    content_modules = {"intellij.minimap.core": "//plugins/minimap/core"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/minimap-plugin.jar": ["intellij.minimap.plugin"]},
-    main_module = "intellij.minimap.plugin",
-    mode_refused_content_modules = {"frontend": ["intellij.minimap.core"]},
-    module_labels = {"intellij.minimap.plugin": "//plugins/minimap/plugin"},
-)
-### auto-generated section `dev intellij.minimap.plugin` end
 
 ### auto-generated section `build intellij.minimap.plugin` start
 jvm_library(

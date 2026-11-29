@@ -108,7 +108,7 @@ internal class CrossHalfDescriptorPackages(
    * community complex plugin to its plugin package, keyed the same way. A package without a descriptor leaf gets one
    * for the target or the calls.
    *
-   * [ijPluginComponents] are the plugins whose component is their `ij_plugin` target, see [IJ_PLUGIN_COMPONENT_PLUGINS].
+   * [ijPluginComponents] are the plugins whose component is their `ij_plugin` target, see [selectIjPluginComponents].
    * Only the `dev_plugin` of such a plugin reads its leaf, so its plugin package is left out. Such a plugin has no product
    * package, because a product package does not conform, see [checkIjPluginConformance].
    */

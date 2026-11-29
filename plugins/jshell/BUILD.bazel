@@ -1,28 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.java.jshell` start
-dist_plugin(
-    content_modules = {
-        "intellij.java.jshell.console": "//plugins/jshell/console",
-        "intellij.java.jshell.execution": "//plugins/jshell/execution",
-        "intellij.java.jshell.protocol": "//plugins/jshell/protocol",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {
-        "lib/intellij.java.jshell.execution.jar": [
-            "intellij.java.jshell.execution",
-            "//plugins/jshell/execution:java-jshell-execution-jshell-frontend",
-        ],
-        "lib/java-jshell.jar": ["intellij.java.jshell"],
-    },
-    main_module = "intellij.java.jshell",
-    mode_refused_content_modules = {"frontend": ["intellij.java.jshell.console"]},
-    module_labels = {"intellij.java.jshell": "//plugins/jshell"},
-)
-### auto-generated section `dev intellij.java.jshell` end
 
 ### auto-generated section `build intellij.java.jshell` start
 jvm_library(

@@ -1,33 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.java.basic.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.java.syntax": "//java/java-syntax:syntax",
-        "intellij.java.frontback.psi": "//java/java-frontback-psi-api:frontback-psi",
-        "intellij.java.frontback.psi.impl": "//java/java-frontback-psi-impl:frontback-psi-impl",
-        "intellij.java.psi": "//java/java-psi-api:psi",
-        "intellij.java.psi.impl": "//java/java-psi-impl:psi-impl",
-        "intellij.java.frontback.impl": "//java/java-frontback-impl:frontback-impl",
-        "intellij.java.basic.frontend": "//java/basic-plugin/frontend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/java-basic-plugin.jar": ["intellij.java.basic.plugin"]},
-    main_module = "intellij.java.basic.plugin",
-    module_jar_paths = {
-        "intellij.java.syntax": "lib/intellij.java.syntax.jar",
-        "intellij.java.frontback.psi": "lib/intellij.java.frontback.psi.jar",
-        "intellij.java.frontback.psi.impl": "lib/intellij.java.frontback.psi.impl.jar",
-        "intellij.java.psi": "lib/intellij.java.psi.jar",
-        "intellij.java.psi.impl": "lib/intellij.java.psi.impl.jar",
-        "intellij.java.frontback.impl": "lib/intellij.java.frontback.impl.jar",
-    },
-    module_labels = {"intellij.java.basic.plugin": "//java/basic-plugin"},
-)
-### auto-generated section `dev intellij.java.basic.plugin` end
 
 ### auto-generated section `build intellij.java.basic.plugin` start
 jvm_library(

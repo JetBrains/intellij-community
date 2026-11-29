@@ -1,36 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.groovy.scripting` start
-dist_plugin(
-    content_modules = {
-        "intellij.libraries.groovy": "//libraries/groovy",
-        "intellij.libraries.groovy.jsr223": "//libraries/groovy/jsr223",
-        "intellij.libraries.ivy": "//libraries/ivy",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {
-        "lib/intellij.libraries.groovy.jar": [
-            "intellij.libraries.groovy",
-            "@lib//:libraries-groovy-groovy",
-        ],
-        "lib/intellij.libraries.groovy.jsr223.jar": [
-            "intellij.libraries.groovy.jsr223",
-            "@lib//:libraries-groovy-jsr223-groovy-jsr223",
-        ],
-        "lib/intellij.libraries.ivy.jar": [
-            "intellij.libraries.ivy",
-            "@lib//:libraries-ivy-ivy",
-            "@lib//:libraries-ivy-jsch-agent-proxy-connector-factory",
-        ],
-        "lib/groovy-scripting.jar": ["intellij.groovy.scripting"],
-    },
-    main_module = "intellij.groovy.scripting",
-    module_labels = {"intellij.groovy.scripting": "//plugins/groovy-scripting"},
-)
-### auto-generated section `dev intellij.groovy.scripting` end
 
 ### auto-generated section `build intellij.groovy.scripting` start
 jvm_library(

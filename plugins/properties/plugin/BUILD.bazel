@@ -1,35 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.properties.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.properties.copyright": "//plugins/properties/copyright",
-        "intellij.properties.backend.psi": "//plugins/properties/properties-psi-impl:backend-psi",
-        "intellij.properties.backend": "//plugins/properties:properties-backend",
-        "intellij.properties.structuralSearch": "//plugins/properties/structuralsearch:structuralSearch",
-        "intellij.properties": "//plugins/properties/properties-common:properties",
-        "intellij.properties.psi": "//plugins/properties/properties-psi-api:psi",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/properties-plugin.jar": ["intellij.properties.plugin"]},
-    main_module = "intellij.properties.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.properties.backend.psi",
-            "intellij.properties.backend",
-            "intellij.properties.structuralSearch",
-        ],
-    },
-    module_jar_paths = {
-        "intellij.properties": "lib/intellij.properties.jar",
-        "intellij.properties.psi": "lib/intellij.properties.psi.jar",
-    },
-    module_labels = {"intellij.properties.plugin": "//plugins/properties/plugin"},
-)
-### auto-generated section `dev intellij.properties.plugin` end
 
 ### auto-generated section `build intellij.properties.plugin` start
 jvm_library(

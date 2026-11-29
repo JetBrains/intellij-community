@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 filegroup(
     name = "testData",
@@ -22,17 +21,6 @@ jps_test(
     runtime_deps = [":java-decompiler-tests_test_lib"],
 )
 ### skip generation section `test intellij.java.decompiler.tests`
-
-### auto-generated section `dev intellij.java.decompiler` start
-dist_plugin(
-    content_modules = {"intellij.java.decompiler.engine": "//plugins/java-decompiler/engine"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/java-decompiler.jar": ["intellij.java.decompiler"]},
-    main_module = "intellij.java.decompiler",
-    module_jar_paths = {"intellij.java.decompiler.engine": "lib/intellij.java.decompiler.engine.jar"},
-    module_labels = {"intellij.java.decompiler": "//plugins/java-decompiler/plugin:java-decompiler"},
-)
-### auto-generated section `dev intellij.java.decompiler` end
 
 ### auto-generated section `build intellij.java.decompiler` start
 jvm_library(

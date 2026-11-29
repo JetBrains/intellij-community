@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
     name = "ide-customization-tests_test",
@@ -11,25 +10,6 @@ jps_test(
     runtime_deps = [":ide-customization-tests_test_lib"],
 )
 ### skip generation section `test intellij.java.ide.customization.tests`
-
-### auto-generated section `dev intellij.java.ide.customization` start
-dist_plugin(
-    content_modules = {
-        "intellij.java.ide.customization.training": "//java/ide-customization/training",
-        "intellij.java.ide.customization.backend": "//java/ide-customization/backend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/java-ide-customization.jar": ["intellij.java.ide.customization"]},
-    main_module = "intellij.java.ide.customization",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.java.ide.customization.training",
-            "intellij.java.ide.customization.backend",
-        ],
-    },
-    module_labels = {"intellij.java.ide.customization": "//java/ide-customization"},
-)
-### auto-generated section `dev intellij.java.ide.customization` end
 
 ### auto-generated section `build intellij.java.ide.customization` start
 jvm_library(

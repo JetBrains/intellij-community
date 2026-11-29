@@ -1,16 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.color.scheme.github` start
-dist_plugin(
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/color-scheme-github.jar": ["intellij.color.scheme.github"]},
-    main_module = "intellij.color.scheme.github",
-    module_labels = {"intellij.color.scheme.github": "//plugins/color-schemes/github-color-scheme:color-scheme-github"},
-)
-### auto-generated section `dev intellij.color.scheme.github` end
 
 ### auto-generated section `build intellij.color.scheme.github` start
 jvm_library(

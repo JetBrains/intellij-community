@@ -1,18 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.restructuredtext` start
-dist_plugin(
-    content_modules = {"intellij.restructuredtext.python": "//python/python-restructuredtext:restructuredtext-python"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/restructuredtext.jar": ["intellij.restructuredtext"]},
-    main_module = "intellij.restructuredtext",
-    mode_refused_content_modules = {"frontend": ["intellij.restructuredtext.python"]},
-    module_labels = {"intellij.restructuredtext": "//plugins/restructuredtext"},
-)
-### auto-generated section `dev intellij.restructuredtext` end
 
 ### auto-generated section `build intellij.restructuredtext` start
 jvm_library(

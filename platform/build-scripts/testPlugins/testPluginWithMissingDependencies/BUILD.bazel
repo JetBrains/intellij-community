@@ -1,18 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies` start
-dist_plugin(
-    content_modules = {"intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies.module": "//platform/build-scripts/testPlugins/testPluginWithMissingDependencies/module"},
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/platform-buildScripts-testPlugins-testPluginWithMissingDependencies.jar": ["intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies"]},
-    main_module = "intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies",
-    mode_refused_content_modules = {"frontend": ["intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies.module"]},
-    module_labels = {"intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies": "//platform/build-scripts/testPlugins/testPluginWithMissingDependencies"},
-)
-### auto-generated section `dev intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies` end
 
 ### auto-generated section `build intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies` start
 jvm_library(
