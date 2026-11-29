@@ -31,6 +31,9 @@ import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 import com.jetbrains.python.tools.sdkTools.PythonMockSdkKeys
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -169,6 +172,19 @@ internal class PythonInterpreterDetailsTest {
       interpreter.writeRequirementsPath(file)
 
       assertThat(interpreter.requirementsPath).isEqualTo(file.normalize())
+    }
+  }
+
+  @Test
+  fun `a write of the requirements file reports a change`(): Unit = timeoutRunBlocking {
+    withMockInterpreter { interpreter ->
+      val file = interpreter.ownerDir.resolve("pyproject.toml")
+      // A reader such as the packages view checks the stored file on each change, so the change comes after the write.
+      val change = async(start = CoroutineStart.UNDISPATCHED) { details.changes.first { interpreter.requirementsPath == file } }
+
+      interpreter.writeRequirementsPath(file)
+
+      change.await()
     }
   }
 

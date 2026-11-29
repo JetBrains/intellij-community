@@ -10,8 +10,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootEvent
-import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -21,7 +19,9 @@ import com.intellij.python.pyproject.model.evolution.currentPythonInterpreter
 import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.requirements.pyRequirement
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.intellij.python.sdk.backend.asItem
+import com.intellij.python.sdk.backend.key
 import com.jetbrains.python.NON_INTERACTIVE_ROOT_TRACE_CONTEXT
 import com.jetbrains.python.PyBundle.message
 import com.jetbrains.python.TraceContext
@@ -550,17 +550,17 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
 
   /**
    * Rebinds this view when the bound manager no longer [PythonPackageManager.matchesInterpreter] its interpreter.
-   * The commit that changes the root dependency file of the interpreter fires [ModuleRootListener.rootsChanged].
-   * The rebind runs off the event thread.
+   * A manager answers from the stored dependency file of the interpreter, and [PythonInterpreterDetails.changes] reports
+   * each write of that file. The rebind runs off the event thread.
    */
   private fun followPackageManager() {
-    project.messageBus.connect(serviceScope).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
-      override fun rootsChanged(event: ModuleRootEvent) {
-        val context = interpreterContext ?: return
-        if (context.manager.matchesInterpreter()) return
-        serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) { rebind(context) }
+    serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
+      PythonInterpreterDetails.getInstance(project).changes.collect { key ->
+        val context = interpreterContext ?: return@collect
+        if (key != null && key != context.interpreter.key) return@collect
+        if (!context.manager.matchesInterpreter()) rebind(context)
       }
-    })
+    }
   }
 
   /** Binds this view to the current manager of the interpreter of [context], while [context] is still the bound one. */
