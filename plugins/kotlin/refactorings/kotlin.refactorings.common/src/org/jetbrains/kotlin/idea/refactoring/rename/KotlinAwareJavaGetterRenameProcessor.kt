@@ -9,14 +9,18 @@ import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReference
+import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.OverridingMethodsSearch
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.listeners.RefactoringElementListener
+import com.intellij.refactoring.modplan.ModPlanChain
+import com.intellij.refactoring.modplan.ModPlanChainBuilder
 import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.ModPlanUiInterpreter
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
@@ -350,6 +354,43 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
 
     /** The processor that the legacy rename gives [element] to: the getter processor or the setter processor. */
     override fun processorOf(element: PsiElement): RenamePsiElementProcessor = RenamePsiElementProcessor.forElement(element)
+
+    /** As the provider of the Java methods, then the question whether the other accessor of the property is renamed too. */
+    override fun prepare(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, elementsForRename: ElementsForRename): ModPlanChain<ElementsForRename> =
+        super.prepare(chainBuilder, subject, elementsForRename).andThen { afterJava, prepared ->
+            askOtherAccessorQuestion(afterJava, subject, prepared)
+        }
+
+    /** The question whether the other accessor of the property is renamed too, and the other accessor if it is. */
+    private fun askOtherAccessorQuestion(
+        chainBuilder: ModPlanChainBuilder,
+        subject: SymbolPointer,
+        elementsForRename: ElementsForRename,
+    ): ModPlanChain<ElementsForRename> {
+        val accessor = subject.element() as? PsiMethod
+        val newName = elementsForRename.newNameOf(subject)
+        if (accessor == null || newName == null || !isOwner(subject)) return chainBuilder.passValue(elementsForRename)
+        val renamedMethods = elementsForRename.subjects().mapNotNull { it.element() } + OverridingMethodsSearch.search(accessor).findAll()
+        val otherAccessors = findOtherAccessors(accessor, newName, renamedMethods)
+        if (otherAccessors.isEmpty()) return chainBuilder.passValue(elementsForRename)
+        val otherPointers = otherAccessors.map { (otherAccessor, otherName) -> SymbolPointer.of(otherAccessor) to otherName }
+        val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
+        return chainBuilder.askAll(listOf(question)) { afterQuestion ->
+            if (!afterQuestion.request.optionValues().get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR)) {
+                return@askAll afterQuestion.passValue(elementsForRename)
+            }
+            var result = elementsForRename
+            for ((pointer, otherName) in otherPointers) {
+                val otherAccessor = pointer.element() as? PsiMethod ?: continue
+                val renamed = LinkedHashMap<PsiElement, String>()
+                addOtherAccessors(mapOf(otherAccessor to otherName), renamed, PsiSearchHelper.getInstance(otherAccessor.project).getUseScope(otherAccessor))
+                for ((element, elementName) in renamed) {
+                    result = result.plus(ElementsForRename.of(SymbolPointer.of(element), elementName))
+                }
+            }
+            afterQuestion.passValue(result)
+        }
+    }
 
     /**
      * The usages of the provider of the Java methods. A Kotlin write such as `bean.count++` refers to the getter and to the setter, so the
