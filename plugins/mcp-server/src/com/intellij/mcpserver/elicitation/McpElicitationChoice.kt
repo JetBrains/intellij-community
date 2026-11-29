@@ -46,6 +46,7 @@ class McpElicitationChoice internal constructor(
  *
  * Deny declines the form. Any other form gives `null`: a string or a number field, a multi-select field, or more than one
  * field. A message longer than [MAX_CHOICE_MESSAGE_LENGTH] characters or [MAX_CHOICE_MESSAGE_LINES] lines also gives `null`.
+ * An option label that starts with `<html>` also gives `null`, because Swing shows such a label as HTML.
  */
 @ApiStatus.Internal
 fun ElicitationForm.asChoice(): McpElicitationChoice? {
@@ -58,7 +59,7 @@ fun ElicitationForm.asChoice(): McpElicitationChoice? {
     1 -> fields.single()
     else -> return null
   }
-  return when (field) {
+  val choice = when (field) {
     is SingleSelectField -> McpElicitationChoice(
       message = message,
       options = field.options.map { McpElicitationChoice.Option(it.value, it.title ?: it.value) },
@@ -69,8 +70,9 @@ fun ElicitationForm.asChoice(): McpElicitationChoice? {
       allowLabel = field.title ?: McpServerBundle.message("elicitation.choice.allow"),
       allowContent = JsonObject(mapOf(field.name to JsonPrimitive(true))),
     )
-    is StringField, is IntegerField, is NumberField, is MultiSelectField -> null
+    is StringField, is IntegerField, is NumberField, is MultiSelectField -> return null
   }
+  return choice.takeIf { it.options.none { option -> option.label.trimStart().startsWith("<html>", ignoreCase = true) } }
 }
 
 private fun allowOrDeny(message: String, allowLabel: @Nls String, allowContent: JsonObject): McpElicitationChoice =
