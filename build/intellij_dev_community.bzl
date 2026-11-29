@@ -5,7 +5,7 @@ macros. `build/intellij_dev_ultimate.bzl` of the ultimate checkout is the twin o
 """
 
 load("//build:bazel_targets_json.bzl", "BAZEL_TARGETS_JSON_COMMUNITY")
-load("//build/dist-content:dist_content_sets.bzl", "DIST_IJ_PLUGIN_LABELS", "DIST_PLUGIN_COMPONENTS")
+load("//build/dist-content:dist_content_sets.bzl", "DIST_PLUGIN_COMPONENTS")
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_module_facts")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_project_model_tree")
 load(":component_names.bzl", "PLATFORM_LIB_COMPONENT", "PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT")
@@ -53,7 +53,6 @@ _DECLARATIONS = intellij_dist_declarations(struct(
     platform_jar_orders = DIST_PLATFORM_JAR_ORDERS,
     component_inputs = DIST_COMPONENT_INPUTS,
     plugin_components = DIST_PLUGIN_COMPONENTS,
-    ij_plugin_labels = DIST_IJ_PLUGIN_LABELS,
     product = dist_product,
     platform_lib_component = PLATFORM_LIB_COMPONENT,
     runtime_module_repository_component = PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT,

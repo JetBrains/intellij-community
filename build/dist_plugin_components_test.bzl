@@ -1,8 +1,8 @@
 """Unit tests for `plugin_components`, which expands the compact component tables of the plan generator.
 
 A plugin takes its component from the tables of every product, unless an override table of the product states another
-one. A platform stem expands to one label per host platform, in sorted order. The result keeps the order of the
-products, of the tiers and of the main modules of a tier.
+one. A platform stem expands to one label per host platform, in sorted order. An `ij_plugin` label comes out as
+`struct(ij_plugin = label)`. The result keeps the order of the products, of the tiers and of the main modules of a tier.
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
@@ -69,5 +69,19 @@ def _product_overrides_test_impl(ctx):
 
 product_overrides_test = unittest.make(_product_overrides_test_impl)
 
+def _ij_plugin_labels_test_impl(ctx):
+    env = unittest.begin(ctx)
+    actual = plugin_components(
+        labels = {"a": "//p:a_dev_plugin"},
+        platform_stems = {},
+        products = {"x": {"bundled": ["c", "a"], "additional": []}},
+        ij_plugin_labels = {"c": "//c:c_plugin"},
+    )
+    asserts.equals(env, {"c": struct(ij_plugin = "//c:c_plugin"), "a": "//p:a_dev_plugin"}, actual["x"]["bundled"])
+    asserts.equals(env, ["c", "a"], list(actual["x"]["bundled"].keys()))
+    return unittest.end(env)
+
+ij_plugin_labels_test = unittest.make(_ij_plugin_labels_test_impl)
+
 def dist_plugin_components_test_suite(name):
-    unittest.suite(name, shared_tables_test, product_overrides_test)
+    unittest.suite(name, shared_tables_test, product_overrides_test, ij_plugin_labels_test)

@@ -1285,10 +1285,8 @@ private fun checkComponentMembership(products: Map<String, Map<DistPluginTier, L
  *
  * The text states the map in the compact tables of `plugin_components` in `dist_plugin_components.bzl`, which expands
  * them at load time. The component of a plugin in most products goes into `_LABELS` or `_PLATFORM_STEMS` once, see
- * [ComponentForm]. The `ij_plugin` target of a plugin of [IJ_PLUGIN_COMPONENT_PLUGINS] goes into `_IJ_PLUGIN_LABELS`.
- * `DIST_IJ_PLUGIN_LABELS` maps the main module of each such plugin to that label, and it is empty in a map without such
- * a plugin, so a consumer can load it from either half and give the label to an attribute without the stamp class
- * transition. A product lists the main modules of each tier in order. The override tables hold each component
+ * [ComponentForm]. The `ij_plugin` target of a plugin of [IJ_PLUGIN_COMPONENT_PLUGINS] goes into `_IJ_PLUGIN_LABELS`,
+ * and `plugin_components` marks such a component in its result. A product lists the main modules of each tier in order. The override tables hold each component
  * that differs from the one of the plugin. The caller writes the `load` statement.
  */
 internal fun renderPluginComponents(
@@ -1392,10 +1390,6 @@ internal fun renderPluginComponents(
     append("    ij_plugin_labels = _IJ_PLUGIN_LABELS,\n")
   }
   append(")\n")
-  append("\n")
-  append("# The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.\n")
-  append("# A consumer gives such a label to an attribute without the stamp class transition.\n")
-  append("DIST_IJ_PLUGIN_LABELS = ").append(if (ijPluginLabels.isEmpty()) "{}" else "_IJ_PLUGIN_LABELS").append("\n")
 }
 
 /**

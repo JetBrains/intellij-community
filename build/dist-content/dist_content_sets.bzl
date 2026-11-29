@@ -258,7 +258,3 @@ DIST_PLUGIN_COMPONENTS = plugin_components(
     platform_stems = _PLATFORM_STEMS,
     products = _PRODUCTS,
 )
-
-# The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.
-# A consumer gives such a label to an attribute without the stamp class transition.
-DIST_IJ_PLUGIN_LABELS = {}
