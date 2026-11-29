@@ -661,7 +661,11 @@ public final class DebugUtil {
   }
 
   public static void revalidateNode(@NotNull ASTNode element) {
-    PsiInvalidElementAccessException.setInvalidationTrace(element, null);
+    // Most nodes have no trace. Do not write the user data of such a node:
+    // in the versioned PSI, each write also cleans the old versions of the user data.
+    if (PsiInvalidElementAccessException.getInvalidationTrace(element) != null) {
+      PsiInvalidElementAccessException.setInvalidationTrace(element, null);
+    }
   }
 
   public static void sleep(long millis) {
