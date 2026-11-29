@@ -59,7 +59,6 @@
   <!-- endregion -->
 
   <projectListeners>
-    <listener class="com.intellij.pycharm.community.ide.impl.PyModuleListener" topic="com.intellij.openapi.project.ModuleListener"/>
     <listener class="com.intellij.pycharm.community.ide.impl.PySdkFromEnvironmentVariableConfigurator"
               topic="com.intellij.workspaceModel.ide.JpsProjectLoadedListener"/>
   </projectListeners>
