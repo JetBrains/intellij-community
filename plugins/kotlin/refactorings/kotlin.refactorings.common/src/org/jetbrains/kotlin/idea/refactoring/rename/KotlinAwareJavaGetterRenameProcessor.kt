@@ -12,6 +12,7 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.OverridingMethodsSearch
+import com.intellij.psi.search.searches.MethodReferencesSearch
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.listeners.RefactoringElementListener
 import com.intellij.refactoring.modplan.ModPlanChain
@@ -22,7 +23,9 @@ import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.ModPlanUiInterpreter
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
+import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor.ModPlanJavaMethodRenameProvider
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
@@ -36,6 +39,7 @@ import org.jetbrains.kotlin.asJava.syntheticGetter
 import org.jetbrains.kotlin.idea.base.util.restrictToKotlinSources
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.idea.references.KtReferenceMutateService
+import org.jetbrains.kotlin.idea.refactoring.rename.RenameJavaSyntheticPropertyHandler.SyntheticPropertyWrapper
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.kotlin.load.java.propertyNameByGetMethodName
 import org.jetbrains.kotlin.load.java.propertyNameBySetMethodName
@@ -153,17 +157,52 @@ private fun addOtherAccessors(otherAccessors: Map<PsiMethod, String>, allRenames
  * legacy rename calls it: the ModPlan rename asks the same question in [ModPlanKotlinAwareJavaMethodRenameProvider.prepare].
  */
 private fun prepareOtherAccessors(accessor: PsiMethod, newName: String, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
+    // Only the EDT shows the question. With no question, the other accessor keeps its name.
+    if (!ApplicationManager.getApplication().isDispatchThread) return
+    // An accessor of an automatic renamer, such as the renamer of the accessors of a field, comes with a map that does not hold it.
+    // The renamer renames the other accessor too, so the question is not asked.
+    if (accessor !in allRenames) return
     val otherAccessors = findOtherAccessors(accessor, newName, allRenames.keys)
     if (otherAccessors.isEmpty()) return
+    val accessorPointers = findPropertyAccessors(accessor, allRenames.keys, otherAccessors.keys).map { SymbolPointer.of(it) }
     val request = ModPlanRequest(accessor.project, listOf(SymbolPointer.of(accessor)), ModPlanOptionValues.EMPTY)
     val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
     val finished = ModPlanUiInterpreter.getInstance().interpret(RefactoringBundle.message("rename.title"), request) { chainBuilder ->
-        chainBuilder.askAll(listOf(question)) { afterQuestion ->
-            afterQuestion.passValue(afterQuestion.request.optionValues().get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR))
+        val accessors = accessorPointers.mapNotNull { it.element() as? PsiMethod }
+        if (!hasKotlinPropertyAccess(accessors, scope)) {
+            chainBuilder.passValue(false)
+        }
+        else {
+            chainBuilder.askAll(listOf(question)) { afterQuestion ->
+                afterQuestion.passValue(afterQuestion.request.optionValues().get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR))
+            }
         }
     }
     if (finished?.value == true) {
         addOtherAccessors(otherAccessors, allRenames, scope)
+    }
+}
+
+/** @return [accessor], the renamed methods of [renamedMethods] with its name, and [otherAccessors]: the accessors of one property */
+private fun findPropertyAccessors(
+    accessor: PsiMethod,
+    renamedMethods: Collection<PsiElement>,
+    otherAccessors: Collection<PsiMethod>,
+): List<PsiMethod> =
+    (renamedMethods.filterIsInstance<PsiMethod>().filter { it.name == accessor.name } + accessor + otherAccessors).distinct()
+
+/**
+ * @return whether Kotlin code in [scope] refers to the property of one of [accessors], such as `bean.count` or `bean::isActive`. With no
+ * such reference, the answer about the other accessor changes no Kotlin code. So the rename does not ask it, as the rename of a Java
+ * method does not. A call of an accessor by its own name, such as `bean.getCount()`, is not a reference to the property.
+ */
+private fun hasKotlinPropertyAccess(accessors: Collection<PsiMethod>, scope: SearchScope): Boolean {
+    val kotlinScope = scope.restrictToKotlinSources()
+    return accessors.any { accessor ->
+        MethodReferencesSearch.search(accessor, kotlinScope, true).anyMatch { reference ->
+            val element = reference.element
+            findSyntheticProperty(element.containingFile, element.textRange.startOffset) != null
+        }
     }
 }
 
@@ -176,7 +215,18 @@ private fun prepareOtherAccessors(accessor: PsiMethod, newName: String, allRenam
 private fun findAccessNames(accessor: PsiMethod, newName: String, allRenames: Map<out PsiElement, String>): JavaPropertyAccessorNames? {
     val isGetter = accessor.syntheticGetter != null
     if (if (isGetter) !JvmAbi.isGetterName(newName) else !JvmAbi.isSetterName(newName)) return null
-    val methods = allRenames.keys.filterIsInstance<PsiMethod>().filter { it.name == accessor.name } + accessor
+    return findAccessorNames(accessor, newName, allRenames)
+}
+
+/**
+ * @return the names of both accessors of the property of [accessor] after the rename to [newName]. The other accessor has its name from
+ * [allRenames], or keeps its name. The search looks in the classes of [accessor], of its overriders, and of the renamed methods with its
+ * name. A base getter, such as `HasCount.getCount`, has no setter. The setter `Base.setCount` of a base class is not in the class of the
+ * overrider `Bean.getCount`.
+ */
+private fun findAccessorNames(accessor: PsiMethod, newName: String, allRenames: Map<out PsiElement, String>): JavaPropertyAccessorNames {
+    val isGetter = accessor.syntheticGetter != null
+    val methods = findPropertyAccessors(accessor, allRenames.keys, emptyList()) + OverridingMethodsSearch.search(accessor).findAll()
     val otherNewName = methods.distinct().flatMap { findOtherAccessorsInClass(it, isGetter) }.firstNotNullOfOrNull { allRenames[it] }
     return if (isGetter) JavaPropertyAccessorNames(newName, otherNewName) else JavaPropertyAccessorNames(otherNewName, newName)
 }
@@ -347,6 +397,7 @@ class KotlinAwareJavaSetterRenameProcessor : RenameJavaMethodProcessor() {
 class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvider(KotlinAwareJavaGetterRenameProcessor()) {
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
+        if (element is SyntheticPropertyWrapper) return true
         val processor = RenamePsiElementProcessor.forElement(element)
         return element.language.`is`(JavaLanguage.INSTANCE) &&
                (processor is KotlinAwareJavaGetterRenameProcessor || processor is KotlinAwareJavaSetterRenameProcessor)
@@ -354,6 +405,48 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
 
     /** The processor that the legacy rename gives [element] to: the getter processor or the setter processor. */
     override fun processorOf(element: PsiElement): RenamePsiElementProcessor = RenamePsiElementProcessor.forElement(element)
+
+    /** The getter of a property that the rename started at in Kotlin, see the class KDoc; else as the provider of the Java methods. */
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
+        val property = when (val element = subject.element()) {
+            is SyntheticPropertyWrapper -> element
+            is PsiMethod -> ModPlanRenameOptions.findStartElement(chainBuilder.request)
+                ?.let { findSyntheticProperty(it.containingFile, it.textRange.startOffset) }
+                ?.takeIf { it.getter == element || it.setter == element }
+            else -> null
+        } ?: return super.substituteRequest(chainBuilder, subject, newName)
+        return substituteJavaProperty(chainBuilder, property.getter, newName)
+    }
+
+    /**
+     * The substitution of a rename of the Java property of [getter] that started in Kotlin: the getter gets the getter name of [newName].
+     * If the request substitutes, the question about the base method comes first, as in
+     * [RenameJavaSyntheticPropertyHandler.Processor.substituteElementToRename]. Then the base method gets the name.
+     * ```
+     * // Java: interface HasCount { int getCount(); }  class Bean implements HasCount { ... }
+     * bean.count   // Kotlin, rename `count` to `hit`: HasCount.getCount, or Bean.getCount, is renamed to getHit
+     * ```
+     */
+    private fun substituteJavaProperty(chainBuilder: ModPlanChainBuilder, getter: PsiMethod, newName: String): ModPlanChain<Substitution?> {
+        val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
+        val getterPointer = SymbolPointer.of(getter)
+        val questions = if (substitutes) {
+            listOfNotNull(RenameJavaMethodProcessor.baseMethodQuestion(getterPointer, getter))
+        } else {
+            emptyList()
+        }
+        val getterName = JvmAbi.getterName(newName)
+        return chainBuilder.askAll(questions) { afterBase ->
+            val currentGetter = getterPointer.element() as? PsiMethod ?: return@askAll afterBase.passValue(null)
+            val target = if (substitutes) {
+                val renameBase = afterBase.request.optionValues().get(ModPlanJavaRenameOptions.RENAME_BASE_METHOD)
+                RenameJavaMethodProcessor.substituteElementToRename(currentGetter, null, false, renameBase)
+            } else {
+                currentGetter
+            } ?: return@askAll afterBase.passValue(null)
+            afterBase.passValue(Substitution(if (target == currentGetter) getterPointer else SymbolPointer.of(target), getterName))
+        }
+    }
 
     /** As the provider of the Java methods, then the question whether the other accessor of the property is renamed too. */
     override fun prepare(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, elementsForRename: ElementsForRename): ModPlanChain<ElementsForRename> =
@@ -373,6 +466,10 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         val renamedMethods = elementsForRename.subjects().mapNotNull { it.element() } + OverridingMethodsSearch.search(accessor).findAll()
         val otherAccessors = findOtherAccessors(accessor, newName, renamedMethods)
         if (otherAccessors.isEmpty()) return chainBuilder.passValue(elementsForRename)
+        val accessors = findPropertyAccessors(accessor, renamedMethods, otherAccessors.keys)
+        if (!hasKotlinPropertyAccess(accessors, PsiSearchHelper.getInstance(accessor.project).getUseScope(accessor))) {
+            return chainBuilder.passValue(elementsForRename)
+        }
         val otherPointers = otherAccessors.map { (otherAccessor, otherName) -> SymbolPointer.of(otherAccessor) to otherName }
         val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
         return chainBuilder.askAll(listOf(question)) { afterQuestion ->
@@ -426,17 +523,5 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
             with(mutateService) { (reference as KtReference).renameJavaPropertyAccess(newGetterName, newSetterName) }
         } ?: return null
         return otherEdits + accessEdits
-    }
-
-    /**
-     * @return the names of both accessors of the property of [accessor] after the rename. A base getter, such as `HasCount.getCount`, has no
-     * setter: the other accessor is in the class of an overrider.
-     */
-    private fun findAccessorNames(accessor: PsiMethod, newName: String, renamed: Map<PsiElement, String>): JavaPropertyAccessorNames {
-        val isGetter = accessor.syntheticGetter != null
-        val otherNewName = (listOf(accessor) + OverridingMethodsSearch.search(accessor).findAll())
-            .flatMap { findOtherAccessorsInClass(it, isGetter) }
-            .firstNotNullOfOrNull { renamed[it] }
-        return if (isGetter) JavaPropertyAccessorNames(newName, otherNewName) else JavaPropertyAccessorNames(otherNewName, newName)
     }
 }

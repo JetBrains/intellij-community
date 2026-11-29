@@ -6,6 +6,7 @@ import com.intellij.ide.util.SuperMethodWarningUtil
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
@@ -16,6 +17,7 @@ import com.intellij.psi.util.PsiFormatUtil
 import com.intellij.psi.util.PsiFormatUtilBase
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.resolution.symbols
@@ -23,8 +25,10 @@ import org.jetbrains.kotlin.analysis.api.resolution.tryResolveSymbols
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaSyntheticJavaPropertySymbol
 import org.jetbrains.kotlin.idea.KotlinLanguage
+import org.jetbrains.kotlin.idea.refactoring.rename.RenameJavaSyntheticPropertyHandler.SyntheticPropertyWrapper
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 
 class RenameJavaSyntheticPropertyHandler : AbstractReferenceSubstitutionRenameHandler() {
     class Processor : RenamePsiElementProcessor() {
@@ -88,18 +92,27 @@ class RenameJavaSyntheticPropertyHandler : AbstractReferenceSubstitutionRenameHa
 
     override fun getElementToRename(dataContext: DataContext): PsiElement? {
         val refExpr = getReferenceExpression(dataContext) ?: return null
-        @OptIn(KaAllowAnalysisOnEdt::class)
-        allowAnalysisOnEdt {
-            analyze(refExpr) {
-              val symbol = refExpr.tryResolveSymbols()?.symbols?.singleOrNull() as? KaSyntheticJavaPropertySymbol
-                      ?: return null
+        return findSyntheticProperty(refExpr)
+    }
+}
 
-                val getter = symbol.javaGetterSymbol.psi as? PsiMethod ?: return null
-                return SyntheticPropertyWrapper(refExpr.manager,
-                                                getter,
-                                                symbol.javaSetterSymbol?.psi as? PsiMethod,
-                                                symbol.name)
-            }
+/** @return the Java property that the Kotlin reference at [offset] of [file] reads as a property; null if there is none */
+@ApiStatus.Internal
+fun findSyntheticProperty(file: PsiFile, offset: Int): SyntheticPropertyWrapper? =
+    AbstractReferenceSubstitutionRenameHandler.getReferenceExpression(file, offset)?.let { findSyntheticProperty(it) }
+
+private fun findSyntheticProperty(refExpr: KtSimpleNameExpression): SyntheticPropertyWrapper? {
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    allowAnalysisOnEdt {
+        analyze(refExpr) {
+            val symbol = refExpr.tryResolveSymbols()?.symbols?.singleOrNull() as? KaSyntheticJavaPropertySymbol
+                         ?: return null
+
+            val getter = symbol.javaGetterSymbol.psi as? PsiMethod ?: return null
+            return SyntheticPropertyWrapper(refExpr.manager,
+                                            getter,
+                                            symbol.javaSetterSymbol?.psi as? PsiMethod,
+                                            symbol.name)
         }
     }
 }
