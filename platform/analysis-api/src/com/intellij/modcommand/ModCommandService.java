@@ -7,6 +7,7 @@ import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.LocalQuickFixAndIntentionActionOnPsiElement;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
@@ -106,5 +107,17 @@ public interface ModCommandService {
      */
     @Nullable
     PsiFile createCopy(@NotNull PsiFile file);
+
+    /**
+     * Creates a copy of the given PSI file without the text of the given range. The copy is committed.
+     * @param file the PSI file to copy
+     * @param range the range of the file text that the copy must not contain
+     * @return the copied PSI file, or null if this handler does not make such a copy.
+     * The caller then asks this handler for a copy of {@link #createCopy} and deletes the range from it.
+     * Only if that copy is null too, the caller asks the next handler.
+     */
+    default @Nullable PsiFile createCopyWithoutRange(@NotNull PsiFile file, @NotNull TextRange range) {
+      return null;
+    }
   }
 }

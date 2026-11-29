@@ -3,24 +3,34 @@ package com.intellij.modcommand;
 
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileTypes.UserBinaryFileType;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Key;
+import com.intellij.openapi.util.Ref;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -38,6 +48,9 @@ public final class ModCommandTest {
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
   private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightModuleFixture(projectFixture);
+
+  private static final ExtensionPointName<ModCommandService.ModCommandPsiCopyHandler> COPY_HANDLER_EP =
+    new ExtensionPointName<>("com.intellij.modCommandCopyHandler");
 
   @Test
   public void testBinaryFile() throws IOException {
@@ -179,6 +192,125 @@ public final class ModCommandTest {
       // An editor was created for a new file
       FileEditor openEditor = FileEditorManager.getInstance(myFixture.getProject()).getSelectedEditor(target);
       assertNotNull(openEditor);
+    });
+  }
+
+  /**
+   * With a selection to delete, the first copy handler that gives a copy of the file wins, as without a selection.
+   * A later handler that can give a copy without the selection must not take the file from it.
+   */
+  @Test
+  public void testCopyHandlerOrderWithDeletedSelection(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByText("dummy.txt", "hello world");
+      Key<Boolean> copyOfFirst = Key.create("copy.of.first.handler");
+      List<String> calls = new ArrayList<>();
+      ModCommandService.ModCommandPsiCopyHandler first = file -> {
+        calls.add("first.createCopy");
+        PsiFile copy = (PsiFile)file.copy();
+        copy.putUserData(copyOfFirst, true);
+        return copy;
+      };
+      ModCommandService.ModCommandPsiCopyHandler second = new ModCommandService.ModCommandPsiCopyHandler() {
+        @Override
+        public PsiFile createCopy(@NotNull PsiFile file) {
+          calls.add("second.createCopy");
+          return (PsiFile)file.copy();
+        }
+
+        @Override
+        public PsiFile createCopyWithoutRange(@NotNull PsiFile file, @NotNull TextRange range) {
+          calls.add("second.createCopyWithoutRange");
+          String text = range.replace(file.getText(), "");
+          return PsiFileFactory.getInstance(file.getProject()).createFileFromText(file.getName(), file.getFileType(), text);
+        }
+      };
+      ExtensionTestUtil.maskExtensions(COPY_HANDLER_EP, List.of(first, second), disposable);
+
+      ActionContext context = ActionContext.from(null, myFixture.getFile()).withSelection(TextRange.create(0, 6));
+      Ref<Boolean> fromFirst = Ref.create();
+      Ref<String> text = Ref.create();
+      ModCommand.psiUpdate(context, true, updater -> {
+        PsiFile copy = updater.getPsiFile();
+        fromFirst.set(copy.getUserData(copyOfFirst));
+        text.set(copy.getText());
+      });
+      assertEquals(List.of("first.createCopy"), calls);
+      assertEquals(Boolean.TRUE, fromFirst.get());
+      assertEquals("world", text.get());
+    });
+  }
+
+  /** A handler that gives a copy without the selection gets the file before the next handler gives a plain copy. */
+  @Test
+  public void testCopyHandlerGivesCopyWithoutSelection(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByText("dummy.txt", "hello world");
+      List<String> calls = new ArrayList<>();
+      ModCommandService.ModCommandPsiCopyHandler first = new ModCommandService.ModCommandPsiCopyHandler() {
+        @Override
+        public PsiFile createCopy(@NotNull PsiFile file) {
+          calls.add("first.createCopy");
+          return null;
+        }
+
+        @Override
+        public PsiFile createCopyWithoutRange(@NotNull PsiFile file, @NotNull TextRange range) {
+          calls.add("first.createCopyWithoutRange");
+          String text = range.replace(file.getText(), "");
+          return PsiFileFactory.getInstance(file.getProject()).createFileFromText(file.getName(), file.getFileType(), text);
+        }
+      };
+      ModCommandService.ModCommandPsiCopyHandler second = file -> {
+        calls.add("second.createCopy");
+        return (PsiFile)file.copy();
+      };
+      ExtensionTestUtil.maskExtensions(COPY_HANDLER_EP, List.of(first, second), disposable);
+
+      ActionContext context = ActionContext.from(null, myFixture.getFile()).withSelection(TextRange.create(0, 6));
+      Ref<String> text = Ref.create();
+      ModCommand.psiUpdate(context, true, updater -> text.set(updater.getPsiFile().getText()));
+      assertEquals(List.of("first.createCopyWithoutRange"), calls);
+      assertEquals("world", text.get());
+    });
+  }
+
+  /** The caret is at the end of the selection that `psiUpdate` deletes. The first read of the caret offset gives the new offset. */
+  @Test
+  public void testCaretOffsetAfterDeletedSelection() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByText("dummy.txt", "abc");
+      ActionContext context = ActionContext.from(null, myFixture.getFile()).withSelection(TextRange.create(1, 3)).withOffset(3);
+      Ref<Integer> caret = Ref.create();
+      Ref<String> text = Ref.create();
+      ModCommand.psiUpdate(context, true, updater -> {
+        caret.set(updater.getCaretOffset());
+        text.set(updater.getDocument().getText());
+      });
+      assertEquals("a", text.get());
+      assertEquals(Integer.valueOf(1), caret.get());
+    });
+  }
+
+  /** After the deletion of the selection, the caret is one offset and not a range, so a text that is put at the caret follows it. */
+  @Test
+  public void testCaretStaysBeforeTextInsertedAfterDeletedSelection() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByText("dummy.txt", "abc");
+      ActionContext context = ActionContext.from(null, myFixture.getFile()).withSelection(TextRange.create(1, 3)).withOffset(3);
+      Ref<Integer> caret = Ref.create();
+      Ref<String> text = Ref.create();
+      ModCommand.psiUpdate(context, true, updater -> {
+        updater.getDocument().insertString(1, "xy");
+        caret.set(updater.getCaretOffset());
+        text.set(updater.getDocument().getText());
+      });
+      assertEquals("axy", text.get());
+      assertEquals(Integer.valueOf(1), caret.get());
     });
   }
 }

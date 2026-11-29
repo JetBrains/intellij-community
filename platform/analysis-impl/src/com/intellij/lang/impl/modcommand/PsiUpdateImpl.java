@@ -127,7 +127,11 @@ final class PsiUpdateImpl {
 
     FileTracker(@NotNull PsiFile origFile, @NotNull Map<PsiFile, FileTracker> changedFiles, @Nullable TextRange selectionToDelete) {
       Project project = origFile.getProject();
-      myCopyFile = isAddedFile(origFile) ? origFile : copyFile(project, origFile);
+      FileCopy copy = isAddedFile(origFile) ? new FileCopy(origFile, false) : copyFile(project, origFile, selectionToDelete);
+      if (copy.withoutSelection()) {
+        selectionToDelete = null;
+      }
+      myCopyFile = copy.file();
       PsiFileImplUtil.setNonPhysicalFileDeleteHandler(myCopyFile, _ -> myDeleted = true);
       assert !myCopyFile.getViewProvider().supportsSendingPsiEvents() : "Event system for " + myCopyFile.getName();
       myManager = PsiDocumentManager.getInstance(project);
@@ -316,6 +320,38 @@ final class PsiUpdateImpl {
     return file;
   }
 
+  /** A copy of a file. With {@code withoutSelection}, a handler left the text of the selection out, and the copy is committed. */
+  private record FileCopy(@NotNull PsiFile file, boolean withoutSelection) {
+  }
+
+  /**
+   * @return the copy of {@code origFile} for the changes. With a selection to delete, each handler gets the file in the order
+   * of the extension point: first for a copy without the selection, then for a plain copy. So the handler of a file is the same
+   * with a selection and without one. An injected fragment and a file with another navigation element get the copy of
+   * {@link #copyFile(Project, PsiFile)}, which copies another file for them.
+   */
+  private static @NotNull FileCopy copyFile(@NotNull Project project, @NotNull PsiFile origFile, @Nullable TextRange selectionToDelete) {
+    if (selectionToDelete == null ||
+        InjectedLanguageManager.getInstance(project).isInjectedFragment(origFile) || origFile.getNavigationElement() != origFile) {
+      return new FileCopy(copyFile(project, origFile), false);
+    }
+    PsiFile copy = null;
+    boolean withoutSelection = false;
+    for (ModCommandService.ModCommandPsiCopyHandler handler : EP.getExtensionList()) {
+      copy = handler.createCopyWithoutRange(origFile, selectionToDelete);
+      withoutSelection = copy != null;
+      if (copy == null) {
+        copy = handler.createCopy(origFile);
+      }
+      if (copy != null) break;
+    }
+    if (copy == null) {
+      copy = (PsiFile)origFile.copy();
+    }
+    copy.putUserData(PsiFileFactory.ORIGINAL_FILE, origFile);
+    return new FileCopy(copy, withoutSelection);
+  }
+
   private static final ExtensionPointName<ModCommandService.ModCommandPsiCopyHandler> EP =
     new ExtensionPointName<>("com.intellij.modCommandCopyHandler");
 
@@ -429,7 +465,7 @@ final class PsiUpdateImpl {
         FileTracker tracker;
         if (myDeleteSelection && myActionContext.file() == file && mySelection.getLength() > 0) {
           tracker = new FileTracker(origFile, myChangedFiles, mySelection);
-          myCaretOffset = mySelection.getStartOffset();
+          myCaretOffset = myCaretVirtualEnd = mySelection.getStartOffset();
           mySelection = TextRange.from(myCaretOffset, 0);
         }
         else {
@@ -803,8 +839,9 @@ final class PsiUpdateImpl {
 
     @Override
     public int getCaretOffset() {
-      int offset = myCaretOffset;
+      // The first call of `tracker()` can delete the selection and move the caret.
       PsiLanguageInjectionHost host = tracker().getHostCopy();
+      int offset = myCaretOffset;
       if (host != null) {
         InjectedLanguageManager instance = InjectedLanguageManager.getInstance(myActionContext.project());
         PsiFile file = findInjectedFile(instance, host);
