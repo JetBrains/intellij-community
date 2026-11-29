@@ -42,6 +42,7 @@ import com.jetbrains.python.PyBundle;
 import com.jetbrains.python.PythonPluginDisposable;
 import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.console.PydevConsoleRunnerUtil;
+import com.jetbrains.python.debugger.PyEelSdkKt;
 import com.jetbrains.python.run.target.HelpersAwareTargetEnvironmentRequest;
 import com.jetbrains.python.sdk.PythonEnvUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -250,8 +251,12 @@ public class PythonTask {
     };
 
 
+    var eel = PyEelSdkKt.remoteEelOrNull(myInterpreter);
+    var commandLineString = eel != null
+                            ? PyEelSdkKt.commandPresentationOnEel(commandLine.collectCommandsSynchronously(), eel)
+                            : commandLine.getCommandPresentation(environment);
     var handler = new CapturingProcessHandler(environment.createProcess(commandLine, new EmptyProgressIndicator()), StandardCharsets.UTF_8,
-                                              commandLine.getCommandPresentation(environment));
+                                              commandLineString);
     handler.addProcessListener(new OutputListener() {
       @Override
       public void processTerminated(@NotNull ProcessEvent event) {

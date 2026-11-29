@@ -7,6 +7,8 @@ import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.python.sdk.backend.NativePythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
+import com.intellij.util.execution.ParametersListUtil
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * The eel of a native interpreter when it is not the local eel, such as WSL in the eel native mode. The debugger and
@@ -15,4 +17,15 @@ import com.intellij.python.sdk.backend.TargetPythonInterpreter
 internal fun PythonInterpreter.remoteEelOrNull(): EelDescriptor? = when (this) {
   is NativePythonInterpreter -> pythonBinary.getEelDescriptor().takeIf { it != LocalEelDescriptor }
   is TargetPythonInterpreter -> null
+}
+
+/**
+ * The command line that the console shows for [command] of a process on [eel]. The platform starts a process of an SDK
+ * without a target with the eel paths of its arguments, so each path is named as on [eel]: `/home/user/main.py`, not
+ * `\\wsl.localhost\Ubuntu\home\user\main.py` (PY-94450).
+ */
+@ApiStatus.Internal
+fun commandPresentationOnEel(command: List<String>, eel: EelDescriptor): String {
+  val mapper = PyEelPathMapper(eel)
+  return ParametersListUtil.join(command.map(mapper::convertToRemote))
 }

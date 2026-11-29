@@ -501,7 +501,11 @@ public abstract class PythonCommandLineState extends CommandLineState {
     final ProcessHandler processHandler;
     Process process = targetEnvironment.createProcess(commandLine, progressIndicator);
     // TODO [Targets API] [major] The command line should be prefixed with the interpreter identifier (f.e. Docker container id)
-    String commandLineString = StringUtil.join(commandLine.getCommandPresentation(targetEnvironment), " ");
+    PythonInterpreter interpreter = getPythonInterpreter();
+    EelDescriptor eel = interpreter != null ? PyEelSdkKt.remoteEelOrNull(interpreter) : null;
+    String commandLineString = eel != null
+                               ? PyEelSdkKt.commandPresentationOnEel(commandLine.collectCommandsSynchronously(), eel)
+                               : StringUtil.join(commandLine.getCommandPresentation(targetEnvironment), " ");
     processHandler = createPtyAwaredProcessHandler(process, commandLineString, targetEnvironment, commandLine);
     ProcessTerminatedListener.attach(processHandler);
     return processHandler;

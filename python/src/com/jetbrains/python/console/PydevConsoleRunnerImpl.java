@@ -572,7 +572,10 @@ public class PydevConsoleRunnerImpl implements PydevConsoleRunner {
     }
     Process process = targetEnvironment.createProcess(targetedCommandLine, new EmptyProgressIndicator());
     communicationServer.setPythonConsoleProcess(process);
-    String commandLineString = StringUtil.join(targetedCommandLine.getCommandPresentation(targetEnvironment), " ");
+    var eel = PyEelSdkKt.remoteEelOrNull(interpreter);
+    String commandLineString = eel != null
+                               ? PyEelSdkKt.commandPresentationOnEel(targetedCommandLine.collectCommandsSynchronously(), eel)
+                               : StringUtil.join(targetedCommandLine.getCommandPresentation(targetEnvironment), " ");
     var pathMapper =
       PydevConsoleRunnerUtil.createTargetEnvironmentPathMapper(myProject, interpreter, myConsoleSettings, targetEnvironment);
     boolean isMostlySilentProcess = true;
