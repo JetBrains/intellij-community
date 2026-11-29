@@ -50,6 +50,7 @@ jvm_library(
         "//platform/util",
         "//platform/util:util-ui",
         "//python/python-ast:ast",
+        "//python/openapi:community",
         "//python/python-psi-api:psi",
         "//python/python-psi-impl:psi-impl",
         "//python/python-sdk/backend",
