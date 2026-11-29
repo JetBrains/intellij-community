@@ -8,6 +8,7 @@ import com.intellij.openapi.util.registry.Registry;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.rename.impl.ModPlanRenameFlow;
 import com.intellij.refactoring.rename.inplace.MemberInplaceRenameHandler;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ModPlanRenameTestSupport;
@@ -165,6 +166,9 @@ public class LombokRenameTest {
     Disposable disposable = Disposer.newDisposable();
     try {
       Registry.get("refactoring.rename.modPlan").setValue(onModPlan, disposable);
+      if (onModPlan) {
+        ModPlanRenameFlow.INSTANCE.failOnLegacyInTests(disposable);
+      }
       EdtTestUtil.runInEdtAndWait(() -> {
         CodeInsightTestUtil.doInlineRename(new MemberInplaceRenameHandler(), "title", myFixture);
 

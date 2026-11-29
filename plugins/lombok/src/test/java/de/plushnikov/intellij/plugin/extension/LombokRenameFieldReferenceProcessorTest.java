@@ -3,7 +3,11 @@ package de.plushnikov.intellij.plugin.extension;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiRecordComponent;
+import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions;
+import com.intellij.refactoring.rename.naming.ConstructorParameterOnFieldRenameRenamerFactory;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.ModPlanRenameTestSupport;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -29,8 +33,18 @@ public class LombokRenameFieldReferenceProcessorTest {
   }
 
   @Test
+  public void testRenameFieldInDataClassOnModPlan() {
+    doTest("RenameFieldInDataClass", "oldField", "newField", true);
+  }
+
+  @Test
   public void testRenameFieldInBuilderClass() {
     doTest("RenameFieldInBuilderClass", "oldField", "newField");
+  }
+
+  @Test
+  public void testRenameFieldInBuilderClassOnModPlan() {
+    doTest("RenameFieldInBuilderClass", "oldField", "newField", true);
   }
 
   @Test
@@ -39,8 +53,18 @@ public class LombokRenameFieldReferenceProcessorTest {
   }
 
   @Test
+  public void testRenameFieldInDataBuilderClassOnModPlan() {
+    doTest("RenameFieldInDataBuilderClass", "oldField", "newField", true);
+  }
+
+  @Test
   public void testRenameFieldInRecord() {
     doTest("RenameFieldInRecord", "oldField", "newField");
+  }
+
+  @Test
+  public void testRenameFieldInRecordOnModPlan() {
+    doTest("RenameFieldInRecord", "oldField", "newField", true);
   }
 
   @Test
@@ -49,8 +73,18 @@ public class LombokRenameFieldReferenceProcessorTest {
   }
 
   @Test
+  public void testRenameFieldInRecordWithBuilderOnModPlan() {
+    doTest("RenameFieldInRecordWithBuilder", "oldField", "newField", true);
+  }
+
+  @Test
   public void testRenameFieldWithWithAnnotation() {
     doTest("RenameFieldWithWithAnnotation", "oldField", "newField");
+  }
+
+  @Test
+  public void testRenameFieldWithWithAnnotationOnModPlan() {
+    doTest("RenameFieldWithWithAnnotation", "oldField", "newField", true);
   }
 
   @Test
@@ -59,8 +93,18 @@ public class LombokRenameFieldReferenceProcessorTest {
   }
 
   @Test
+  public void testRenameFieldWithFieldNameConstantsOnModPlan() {
+    doTest("RenameFieldWithFieldNameConstants", "oldField", "newField", true);
+  }
+
+  @Test
   public void testRenameFieldWithWithAndFieldNameConstants() {
     doTest("RenameFieldWithWithAndFieldNameConstants", "oldField", "newField");
+  }
+
+  @Test
+  public void testRenameFieldWithWithAndFieldNameConstantsOnModPlan() {
+    doTest("RenameFieldWithWithAndFieldNameConstants", "oldField", "newField", true);
   }
 
   @Test
@@ -68,9 +112,19 @@ public class LombokRenameFieldReferenceProcessorTest {
     doTest("RenameFieldWithWitherAndFieldNameConstants", "oldField", "newField");
   }
 
+  @Test
+  public void testRenameFieldWithWitherAndFieldNameConstantsOnModPlan() {
+    doTest("RenameFieldWithWitherAndFieldNameConstants", "oldField", "newField", true);
+  }
+
   private void doTest(final String className, final String oldFieldName, final String newFieldName) {
+    doTest(className, oldFieldName, newFieldName, false);
+  }
+
+  /** The class name is the name of the test data too. */
+  private void doTest(String className, String oldFieldName, String newFieldName, boolean onModPlan) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    myFixture.configureByFile(myFixture.getTestName(false) + ".java");
+    myFixture.configureByFile(className + ".java");
     EdtTestUtil.runInEdtAndWait(() -> {
       PsiClass aClass = myFixture.findClass(className);
       assertNotNull(aClass, "Tested class not found");
@@ -82,7 +136,7 @@ public class LombokRenameFieldReferenceProcessorTest {
           if (oldFieldName.equals(recordComponent.getName())) {
             // Position caret at the record component
             myFixture.getEditor().getCaretModel().moveToOffset(recordComponent.getTextOffset());
-            myFixture.renameElementAtCaret(newFieldName);
+            renameElementAtCaret(myFixture, newFieldName, onModPlan);
             break;
           }
         }
@@ -90,10 +144,23 @@ public class LombokRenameFieldReferenceProcessorTest {
       else {
         // Position caret at the field
         myFixture.getEditor().getCaretModel().moveToOffset(field.getTextOffset());
-        myFixture.renameElementAtCaret(newFieldName);
+        renameElementAtCaret(myFixture, newFieldName, onModPlan);
       }
 
-      myFixture.checkResultByFile(myFixture.getTestName(false) + "_after.java", true);
+      myFixture.checkResultByFile(className + "_after.java", true);
     });
+  }
+
+  private static void renameElementAtCaret(LightJavaCodeInsightTestFixture myFixture, String newName, boolean onModPlan) {
+    if (onModPlan) {
+      // The legacy rename always runs a renamer with no option, such as the one of the constructor parameter of the field.
+      ModPlanOptionValues options = ModPlanRenameTestSupport.withRenamersOf(ConstructorParameterOnFieldRenameRenamerFactory.class)
+        .with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, false)
+        .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, false);
+      ModPlanRenameTestSupport.renameOnModPlan(myFixture.getProject(), myFixture.getElementAtCaret(), newName, options);
+    }
+    else {
+      myFixture.renameElementAtCaret(newName);
+    }
   }
 }

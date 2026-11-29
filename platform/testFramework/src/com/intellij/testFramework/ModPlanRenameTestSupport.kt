@@ -15,8 +15,10 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.rename.PsiElementRenameHandler
+import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.refactoring.util.CommonRefactoringUtil
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.Callable
 
@@ -50,6 +52,19 @@ object ModPlanRenameTestSupport {
       is ModPlan.AcceptedPlan -> plan
     }
     applyAsLegacyTest(ready)
+  }
+
+  /**
+   * Renames the element at the caret of [fixture] on the ModPlan engine, as [CodeInsightTestFixture.renameElementAtCaret] renames it:
+   * the element of the rename processor, with no search in comments and in text occurrences.
+   */
+  @JvmStatic
+  fun renameElementAtCaretOnModPlan(fixture: CodeInsightTestFixture, newName: String) {
+    val element = fixture.elementAtCaret
+    val substitution = RenamePsiElementProcessor.forElement(element).substituteElementToRename(element, fixture.editor) ?: return
+    val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, false)
+      .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, false)
+    renameOnModPlan(fixture.project, substitution, newName, options)
   }
 
   /**

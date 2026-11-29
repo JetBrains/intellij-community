@@ -3,7 +3,10 @@ package de.plushnikov.intellij.plugin.action.intellij;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.ModPlanRenameTestSupport;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -21,15 +24,26 @@ public class RenameClassActionTest {
     lombokCodeInsightFixture(projectFixture, "/action/intellij");
 
   protected void doTest(String newName) throws Exception {
+    doTest(codeInsightFixture.get().getTestName(false), newName, false);
+  }
+
+  private void doTest(String testName, String newName, boolean onModPlan) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    myFixture.configureByFile("/before" + myFixture.getTestName(false) + ".java");
+    myFixture.configureByFile("/before" + testName + ".java");
 
     EdtTestUtil.runInEdtAndWait(() -> {
       PsiElement psiElement = myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset());
       PsiElement psiClass = PsiTreeUtil.getContextOfType(psiElement, PsiClass.class, true);
-      myFixture.renameElement(psiClass, newName);
+      if (onModPlan) {
+        ModPlanOptionValues options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, false)
+          .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, false);
+        ModPlanRenameTestSupport.renameOnModPlan(myFixture.getProject(), psiClass, newName, options);
+      }
+      else {
+        myFixture.renameElement(psiClass, newName);
+      }
 
-      myFixture.checkResultByFile("/after" + myFixture.getTestName(false) + ".java", true);
+      myFixture.checkResultByFile("/after" + testName + ".java", true);
     });
   }
 
@@ -39,7 +53,17 @@ public class RenameClassActionTest {
   }
 
   @Test
+  public void testLogClassRenamedOnModPlan() {
+    doTest("LogClassRenamed", "CakeCooked", true);
+  }
+
+  @Test
   public void testConstructors() throws Exception {
     doTest("MyBaseClass1");
+  }
+
+  @Test
+  public void testConstructorsOnModPlan() {
+    doTest("Constructors", "MyBaseClass1", true);
   }
 }
