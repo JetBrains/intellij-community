@@ -652,21 +652,21 @@ internal class PyLspServedModulesTest {
 
     @Test
     fun `a nested module the server does not serve is excluded`() {
-      val all = listOf(outerPyProject.get().residesOnModule, nestedPyProject.get().residesOnModule, siblingPyProject.get().residesOnModule)
+      val all = listOf(outerPyProject.get(), nestedPyProject.get(), siblingPyProject.get())
 
       assertEquals(listOf(nestedPyProject.get().residesOnModule.rootPath()), pyLspForeignNestedRoots(listOf(outerPyProject.get()), all))
     }
 
     @Test
     fun `a nested module the server serves is not excluded`() {
-      val all = listOf(outerPyProject.get().residesOnModule, nestedPyProject.get().residesOnModule, siblingPyProject.get().residesOnModule)
+      val all = listOf(outerPyProject.get(), nestedPyProject.get(), siblingPyProject.get())
 
       assertEquals(emptyList<String>(), pyLspForeignNestedRoots(listOf(outerPyProject.get(), nestedPyProject.get()), all))
     }
 
     @Test
     fun `a module outside every folder of the server is not excluded`() {
-      val all = listOf(outerPyProject.get().residesOnModule, siblingPyProject.get().residesOnModule)
+      val all = listOf(outerPyProject.get(), siblingPyProject.get())
 
       assertEquals(emptyList<String>(), pyLspForeignNestedRoots(listOf(outerPyProject.get()), all))
     }
@@ -674,12 +674,12 @@ internal class PyLspServedModulesTest {
     /** A tool cannot include a file again once a glob excludes it, so excluding `nested` would drop `inner`. */
     @Test
     fun `a module that holds a folder of the server is not excluded`() {
-      val all = listOf(outerPyProject.get().residesOnModule, nestedPyProject.get().residesOnModule, innerPyProject.get().residesOnModule)
+      val all = listOf(outerPyProject.get(), nestedPyProject.get(), innerPyProject.get())
 
       assertEquals(emptyList<String>(), pyLspForeignNestedRoots(listOf(outerPyProject.get(), innerPyProject.get()), all))
     }
 
-    /** The descriptor reads every module of the project, so the assertions name only the modules of this case. */
+    /** The descriptor reads every Python project of the project, so the assertions name only the modules of this case. */
     @Test
     fun `a descriptor excludes the nested modules it does not serve, and nothing outside its folders`() {
       val descriptor = tyDescriptorServing(outerPyProject.get())

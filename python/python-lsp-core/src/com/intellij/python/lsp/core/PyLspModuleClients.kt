@@ -6,9 +6,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
@@ -464,24 +462,23 @@ fun pyLspContentRootsOf(pyProjects: List<PyProject>): Array<VirtualFile> =
     .toTypedArray()
 
 /**
- * The content roots inside the folders of [served] that belong to a module [served] does not hold,
- * ordered by path.
+ * The content roots inside the folders of [served] that belong to a Python project of [all] that
+ * [served] does not hold, ordered by path.
  *
- * A workspace folder holds its whole tree, so this server also analyses a module nested in it, with
- * the interpreter of the outer folder. The IDE never sends a file of that module to this server, see
+ * A workspace folder holds its whole tree, so this server also analyses a Python project nested in it, with
+ * the interpreter of the outer folder. The IDE never sends a file of that project to this server, see
  * [PyLspToolDescriptor.isSupportedFile], so that analysis only costs. It happens when the nested
- * module has a server of its own, because it pins another tool version, and when no server serves it.
+ * project has a server of its own, because it pins another tool version, and when no server serves it.
  *
  * A root that contains a folder of [served] is left out. Excluding it would also exclude that
  * folder, and a tool cannot include a file again once a glob excludes it.
  */
 @ApiStatus.Internal
-fun pyLspForeignNestedRoots(served: List<PyProject>, all: List<Module>): List<String> {
+fun pyLspForeignNestedRoots(served: List<PyProject>, all: List<PyProject>): List<String> {
   val folders = pyLspContentRootsOf(served).map { it.path }
-  val servedModules = served.mapTo(HashSet()) { it.residesOnModule }
   return all.asSequence()
-    .filter { it !in servedModules && !it.isDisposed }
-    .flatMap { ModuleRootManager.getInstance(it).contentRoots.asSequence() }
+    .filterNot { served.holds(it) }
+    .flatMap { it.contentRoots.asSequence() }
     .map { it.path }
     .filter { root -> folders.any { folder -> FileUtil.isAncestor(folder, root, true) } }
     .filter { root -> folders.none { folder -> FileUtil.isAncestor(root, folder, false) } }

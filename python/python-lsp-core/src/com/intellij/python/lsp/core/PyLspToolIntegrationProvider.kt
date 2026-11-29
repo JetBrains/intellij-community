@@ -31,7 +31,6 @@ import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.modules
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.NlsSafe
@@ -84,6 +83,7 @@ import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectForFile
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.project
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.sdk.ModuleOrProject
 import kotlinx.coroutines.CoroutineScope
@@ -689,7 +689,7 @@ abstract class PyLspToolDescriptor(
   /** Computes the [projectExcludes] again, and answers whether they changed. */
   @RequiresReadLock
   fun refreshProjectExcludes(): Boolean {
-    val fresh = pyLspForeignNestedRoots(liveServedProjects, project.modules.toList())
+    val fresh = pyLspForeignNestedRoots(liveServedProjects, project.pyProjects)
       .filter { path -> GLOB_CHARACTERS.none { it in path } }
     if (fresh == cachedProjectExcludes) return false
     cachedProjectExcludes = fresh
