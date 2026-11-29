@@ -123,6 +123,8 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     mySnapshot = new EditorViewSnapshot(
       normalizeFontRenderContext(readFontRenderContext(), true),
       myDocument.getDocumentText(),
+      myEditorModel.getHighlighter(),
+      myEditor::bidiTextFound,
       readTabSize(settings),
       settings.isRtlEnabled(),
       settings.isCaretInsideTabs(),
@@ -469,6 +471,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     int newBidiFlags = readBidiFlags(settings);
     int newTabSize = readTabSize(settings);
     CharacterGridSpec newGridSpec = myEditor.getCharacterGridSpec();
+    EditorHighlighter newHighlighter = myEditorModel.getHighlighter();
     SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> {
       FontRenderContext newFontRenderContext = readFontRenderContext(snapshot);
       return snapshot
@@ -480,7 +483,8 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withRtlEnabled(settings.isRtlEnabled())
         .withCaretInsideTabs(settings.isCaretInsideTabs())
         .withPrefixLayout(StandaloneTextLayout.UNINITIALIZED)
-        .withGridSpec(newGridSpec);
+        .withGridSpec(newGridSpec)
+        .withHighlighter(newHighlighter);
     });
     myTextLayoutCache.resetToDocumentSize(false);
     mySizeManager.reset();

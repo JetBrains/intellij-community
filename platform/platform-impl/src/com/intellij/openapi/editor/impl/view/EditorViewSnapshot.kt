@@ -4,6 +4,7 @@ package com.intellij.openapi.editor.impl.view
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.ex.DocumentText
+import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
 import java.awt.font.FontRenderContext
 
@@ -31,6 +32,8 @@ internal data class EditorViewSnapshot private constructor(
   private val insets: EditorInsets,
   private val textLayoutInputs: TextLayoutInputs,
   private val logicalPositions: LogicalPositionIndex,
+  private val highlighter: EditorHighlighter,
+  private val bidiTextFoundCallback: Runnable,
 ) {
   init {
     checkLogicalPositionsTabSize()
@@ -39,6 +42,8 @@ internal data class EditorViewSnapshot private constructor(
   constructor(
     fontRenderContext: FontRenderContext,
     document: DocumentText,
+    highlighter: EditorHighlighter,
+    bidiTextFoundCallback: Runnable,
     tabSize: Int,
     rtlEnabled: Boolean,
     caretInsideTabs: Boolean,
@@ -66,6 +71,8 @@ internal data class EditorViewSnapshot private constructor(
       gridSpec = null,
     ),
     logicalPositions = LogicalPositionIndex(document, tabSize),
+    highlighter = highlighter,
+    bidiTextFoundCallback = bidiTextFoundCallback,
   )
 
   fun fontRenderContext(): FontRenderContext = fontRenderContext
@@ -88,6 +95,17 @@ internal data class EditorViewSnapshot private constructor(
   fun metrics(): EditorViewMetrics = metrics
   fun fontResolver(): EditorFontResolver = fontResolver
   fun insets(): EditorInsets = insets
+
+  /**
+   * Returns the highlighter that the editor had when the view made this snapshot.
+   * The highlighter itself is not a snapshot. It follows the changes of the document.
+   */
+  fun highlighter(): EditorHighlighter = highlighter
+
+  /**
+   * Returns the callback that tells the editor about bidirectional text in its document.
+   */
+  fun bidiTextFoundCallback(): Runnable = bidiTextFoundCallback
 
   /**
    * Returns the document text that the logical positions of this snapshot belong to.
@@ -320,6 +338,14 @@ internal data class EditorViewSnapshot private constructor(
       this
     } else {
       copy(insets = insets)
+    }
+  }
+
+  fun withHighlighter(highlighter: EditorHighlighter): EditorViewSnapshot {
+    return if (highlighter === this.highlighter) {
+      this
+    } else {
+      copy(highlighter = highlighter)
     }
   }
 
