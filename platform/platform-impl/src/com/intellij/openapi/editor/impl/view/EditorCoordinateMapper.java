@@ -40,15 +40,13 @@ final class EditorCoordinateMapper {
   private final FoldingModelInternal myFoldingModel;
   private final InlayModelEx myInlayModel;
   private final SoftWrapModelImpl mySoftWrapModel;
-  private final LogicalPositionCache myLogicalPositionCache;
 
-  EditorCoordinateMapper(EditorView view, LogicalPositionCache logicalPositionCache) {
+  EditorCoordinateMapper(EditorView view) {
     myView = view;
     myDocument = myView.getDocument();
     myFoldingModel = myView.getFoldingModel();
     myInlayModel = myView.getInlayModel();
     mySoftWrapModel = myView.getSoftWrapModel();
-    myLogicalPositionCache = logicalPositionCache;
   }
 
   int @NotNull [] visualLineToYRange(DocumentText document, int line) {
@@ -111,27 +109,6 @@ final class EditorCoordinateMapper {
     return lineMin;
   }
 
-  /**
-   * Safe without read action
-   */
-  @NotNull LogicalPosition offsetToLogicalPosition(int offset) {
-    return myLogicalPositionCache.offsetToLogicalPosition(offset);
-  }
-
-  /**
-   * Safe without read action
-   */
-  int offsetToLogicalColumn(int line, int intraLineOffset) {
-    return myLogicalPositionCache.offsetToLogicalColumn(line, intraLineOffset);
-  }
-
-  /**
-   * Safe without read action
-   */
-  int logicalPositionToOffset(@NotNull LogicalPosition pos) {
-    return myLogicalPositionCache.logicalPositionToOffset(pos);
-  }
-
   @NotNull VisualPosition logicalToVisualPosition(@NotNull DocumentText document, @NotNull LogicalPosition pos, boolean beforeSoftWrap) {
     int line = pos.line;
     int column = pos.column;
@@ -143,7 +120,7 @@ final class EditorCoordinateMapper {
         pos.leansForward
       );
     }
-    int offset = logicalPositionToOffset(pos);
+    int offset = myView.logicalPositionToOffset(pos);
     int visualLine = offsetToVisualLine(document, offset, beforeSoftWrap);
     int maxVisualColumn = 0;
     int maxLogicalColumn = 0;
@@ -235,7 +212,7 @@ final class EditorCoordinateMapper {
         }
       }
       if (column < minColumn || column == minColumn && !pos.leansRight && minColumn != maxColumn) {
-        return offsetToLogicalPosition(offset);
+        return myView.offsetToLogicalPosition(offset);
       }
       if (column > minColumn && column < maxColumn ||
           column == minColumn ||
@@ -270,18 +247,18 @@ final class EditorCoordinateMapper {
       }
       return new LogicalPosition(logicalLine, resultColumn, leansForward[0]);
     } else {
-      return offsetToLogicalPosition(maxOffset).leanForward(true);
+      return myView.offsetToLogicalPosition(maxOffset).leanForward(true);
     }
   }
 
   @NotNull VisualPosition offsetToVisualPosition(@NotNull DocumentText document, int offset, boolean leanTowardsLargerOffsets, boolean beforeSoftWrap) {
-    LogicalPosition pos = offsetToLogicalPosition(offset).leanForward(leanTowardsLargerOffsets);
+    LogicalPosition pos = myView.offsetToLogicalPosition(offset).leanForward(leanTowardsLargerOffsets);
     return logicalToVisualPosition(document, pos, beforeSoftWrap);
   }
 
   int visualPositionToOffset(@NotNull DocumentText document, VisualPosition visualPosition) {
     LogicalPosition pos = visualToLogicalPosition(document, visualPosition);
-    return logicalPositionToOffset(pos);
+    return myView.logicalPositionToOffset(pos);
   }
 
   int offsetToVisualLine(@NotNull DocumentText document, int offset, boolean beforeSoftWrap) {

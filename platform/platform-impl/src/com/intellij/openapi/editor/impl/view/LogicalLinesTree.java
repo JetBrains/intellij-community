@@ -138,7 +138,7 @@ final class LogicalLinesTree {
 
   void validateState(@NotNull DocumentText document, int tabSize) {
     if (lineCount() != document.lineCount()) {
-      throw new IllegalStateException("Line count: " + document.lineCount() + ", cache size: " + lineCount());
+      throw new IllegalStateException("Line count: " + document.lineCount() + ", index line count: " + lineCount());
     }
     int minLineCount = pages.length == 1 ? 1 : PAGE_MIN_LINE_COUNT;
     for (int i = 0; i < pages.length; i++) {

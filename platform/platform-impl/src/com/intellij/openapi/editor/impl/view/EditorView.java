@@ -20,6 +20,7 @@ import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.colors.EditorFontType;
 import com.intellij.openapi.editor.colors.FontPreferences;
 import com.intellij.openapi.editor.colors.impl.FontPreferencesSnapshot;
+import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.VisibleAreaEvent;
 import com.intellij.openapi.editor.event.VisibleAreaListener;
 import com.intellij.openapi.editor.ex.DocumentEx;
@@ -27,9 +28,11 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.EditorModel;
 import com.intellij.openapi.editor.ex.InlayModelEx;
 import com.intellij.openapi.editor.ex.MarkupModelEx;
+import com.intellij.openapi.editor.ex.PrioritizedDocumentListener;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.impl.CaretModelImpl;
 import com.intellij.openapi.editor.impl.DocumentImpl;
+import com.intellij.openapi.editor.impl.EditorDocumentPriorities;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.FocusModeModel;
@@ -54,6 +57,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
@@ -80,6 +84,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 /**
  * A facade for components responsible for drawing editor contents, managing editor size 
  * and coordinate conversions (offset <-> logical position <-> visual position <-> x,y).
@@ -104,7 +110,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   private final EditorCoordinateMapper myMapper;
   private final EditorSizeManager mySizeManager;
   private final TextLayoutCache myTextLayoutCache;
-  private final LogicalPositionCache myLogicalPositionCache;
 
   public EditorView(
     @NotNull EditorImpl editor,
@@ -112,19 +117,31 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     @NotNull EditorPainterCache painterCache
   ) {
     myEditor = editor;
+    myEditorModel = editorModel;
+    myDocument = myEditorModel.getDocument();
     SettingsSnapshot settings = editor.getSettingsSnapshot();
     mySnapshot = new EditorViewSnapshot(
       normalizeFontRenderContext(readFontRenderContext(), true),
+      myDocument.getDocumentText(),
       readTabSize(settings),
       settings.isRtlEnabled(),
       settings.isCaretInsideTabs(),
       readInsets()
     );
-    myEditorModel = editorModel;
-    myDocument = myEditorModel.getDocument();
-    myLogicalPositionCache = new LogicalPositionCache(myDocument, () -> myEditor.throwDisposalError("Editor is already disposed"));
+    var documentListener = new PrioritizedDocumentListener() {
+      @Override
+      public int getPriority() {
+        return EditorDocumentPriorities.LOGICAL_POSITION_CACHE;
+      }
+
+      @Override
+      public void documentChanged(@NotNull DocumentEvent event) {
+        applyDocumentChange(event);
+      }
+    };
+    myDocument.addDocumentListener(documentListener, this);
     myPainter = new EditorPainter(this, new EditorCaretPainter(this), painterCache);
-    myMapper = new EditorCoordinateMapper(this, myLogicalPositionCache);
+    myMapper = new EditorCoordinateMapper(this);
     mySizeManager = new EditorSizeManager(this);
     myTextLayoutCache = new TextLayoutCache(this, new ComponentVisibilityTracker(myEditor.getContentComponent()));
 
@@ -133,7 +150,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     myEditor.getContentComponent().addPropertyChangeListener(UI_PROPERTY, myInsetsListener);
     getScrollingModel().addVisibleAreaListener(this);
 
-    Disposer.register(this, myLogicalPositionCache);
     Disposer.register(this, myTextLayoutCache);
     Disposer.register(this, mySizeManager);
   }
@@ -159,15 +175,15 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   }
 
   public @NotNull LogicalPosition offsetToLogicalPosition(int offset) {
-    return myMapper.offsetToLogicalPosition(offset);
+    return mySnapshot.offsetToLogicalPosition(offset);
   }
 
   public int offsetToLogicalColumn(int line, int intraLineOffset) {
-    return myMapper.offsetToLogicalColumn(line, intraLineOffset);
+    return mySnapshot.offsetToLogicalColumn(line, intraLineOffset);
   }
 
   public int logicalPositionToOffset(@NotNull LogicalPosition pos) {
-    return myMapper.logicalPositionToOffset(pos);
+    return mySnapshot.logicalPositionToOffset(pos);
   }
 
   @RequiresEdt
@@ -466,7 +482,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withPrefixLayout(StandaloneTextLayout.UNINITIALIZED)
         .withGridSpec(newGridSpec);
     });
-    myLogicalPositionCache.reset(getTabSize());
     myTextLayoutCache.resetToDocumentSize(false);
     mySizeManager.reset();
   }
@@ -492,9 +507,27 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   @RequiresEdt
   public void reset() {
     invalidateAnimationCaches(null);
-    myLogicalPositionCache.reset(getTabSize());
+    DocumentText document = myDocument.getDocumentText();
+    SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(document));
     myTextLayoutCache.resetToDocumentSize(true);
     mySizeManager.reset();
+  }
+
+  /**
+   * Gives the snapshot the document text after {@code event}.
+   * A change that does not match the snapshot gives it the logical positions of the current document text.
+   * Such a change also logs an error.
+   */
+  @VisibleForTesting
+  void applyDocumentChange(@NotNull DocumentEvent event) {
+    DocumentText newDocument = myDocument.getDocumentText();
+    try {
+      SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocumentChange(newDocument, event));
+    } catch (RuntimeException e) {
+      rethrowControlFlowException(e);
+      SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(newDocument));
+      LOG.error("The logical positions of the editor view do not match the document change", e);
+    }
   }
 
   public void invalidateFoldRegionLayout(@NotNull FoldRegion region) {
@@ -525,36 +558,11 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   @Override
   public @NotNull String dumpState() {
-    EditorViewSnapshot snapshot = mySnapshot;
-    String prefixText = snapshot.prefixText();
-    TextAttributes prefixAttributes = snapshot.prefixAttributes();
-    EditorViewMetrics metrics = snapshot.metrics();
-    float plainSpaceWidth = metrics.plainSpaceWidth();
-    int lineHeight = metrics.lineHeight();
-    int descent = metrics.descent();
-    int charHeight = metrics.charHeight();
-    float charWidth = metrics.maxCharWidth();
-    return "[prefix text: " + prefixText +
-           ", prefix attributes: " + prefixAttributes +
-           ", space width: " + plainSpaceWidth +
-           ", line height: " + lineHeight +
-           ", descent: " + descent +
-           ", char height: " + charHeight +
-           ", max char width: " + charWidth +
-           ", tab size: " + snapshot.tabSize() +
-           ", insets: " + snapshot.insets() +
-           " ,size manager: " + mySizeManager.dumpState() +
-           " ,logical position cache: " + myLogicalPositionCache.dumpState() +
-           "]";
-  }
-
-  public LogicalPositionCache getLogicalPositionCache() {
-    return myLogicalPositionCache;
+    return "[" + mySnapshot.dumpState() + ", size manager: " + mySizeManager.dumpState() + "]";
   }
 
   @TestOnly
   public void validateState() {
-    myLogicalPositionCache.validateState();
     mySizeManager.validateState();
   }
 

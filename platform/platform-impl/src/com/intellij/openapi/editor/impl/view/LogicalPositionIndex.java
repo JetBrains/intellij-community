@@ -7,22 +7,24 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 /**
  * Converts between offsets and logical positions in one document text with one tab size.
  * <p>
- * A cache is immutable. A method that changes a cache returns a new cache, and this cache keeps its answers.
- * Any thread can use a cache without a lock.
+ * An index is immutable. A method that changes an index returns a new index, and this index keeps its answers.
+ * Any thread can use an index without a lock.
  */
-final class LogicalPositionCacheNew {
+final class LogicalPositionIndex {
   private final @NotNull DocumentText document;
   private final int tabSize;
   private final @NotNull LogicalLinesTree lines;
 
-  LogicalPositionCacheNew(@NotNull DocumentText initialDocument, int initialTabSize) {
+  LogicalPositionIndex(@NotNull DocumentText initialDocument, int initialTabSize) {
     this(initialDocument, initialTabSize, LogicalLinesTree.unknown(initialDocument.lineCount()));
   }
 
-  private LogicalPositionCacheNew(@NotNull DocumentText document, int tabSize, @NotNull LogicalLinesTree lines) {
+  private LogicalPositionIndex(@NotNull DocumentText document, int tabSize, @NotNull LogicalLinesTree lines) {
     this.document = document;
     this.tabSize = tabSize;
     this.lines = lines;
@@ -54,6 +56,10 @@ final class LogicalPositionCacheNew {
     return columns(pos.line).logicalColumnToOffset(document, tabSize, pos.line, pos.column);
   }
 
+  @NotNull DocumentText document() {
+    return document;
+  }
+
   int tabSize() {
     return tabSize;
   }
@@ -63,29 +69,30 @@ final class LogicalPositionCacheNew {
       validateState();
       return "valid";
     } catch (Exception e) {
+      rethrowControlFlowException(e);
       return "invalid (" + e.getMessage() + ")";
     }
   }
 
   /**
-   * Returns a cache of {@code newDocument} with {@code newTabSize}.
-   * The result is this cache when the document and the tab size do not change.
+   * Returns an index of {@code newDocument} with {@code newTabSize}.
+   * The result is this index when the document and the tab size do not change.
    */
-  @NotNull LogicalPositionCacheNew reset(@NotNull DocumentText newDocument, int newTabSize) {
+  @NotNull LogicalPositionIndex reset(@NotNull DocumentText newDocument, int newTabSize) {
     if (newDocument != document) {
-      return new LogicalPositionCacheNew(newDocument, newTabSize);
+      return new LogicalPositionIndex(newDocument, newTabSize);
     }
     if (newTabSize == tabSize) {
       return this;
     }
-    return new LogicalPositionCacheNew(document, newTabSize, lines.withTrivialColumnsOnly());
+    return new LogicalPositionIndex(document, newTabSize, lines.withTrivialColumnsOnly());
   }
 
   /**
-   * Returns a cache of {@code newDocument}.
-   * {@code newDocument} must be the document of this cache after {@code event}.
+   * Returns an index of {@code newDocument}.
+   * {@code newDocument} must be the document of this index after {@code event}.
    */
-  @NotNull LogicalPositionCacheNew applyDocumentChange(@NotNull DocumentText newDocument, @NotNull DocumentEvent event) {
+  @NotNull LogicalPositionIndex applyDocumentChange(@NotNull DocumentText newDocument, @NotNull DocumentEvent event) {
     checkDocumentChange(newDocument, event);
     int offset = event.getOffset();
     int startLine = newDocument.lineNumber(offset);
@@ -93,10 +100,10 @@ final class LogicalPositionCacheNew {
     int newLineCount = adjustedLineNumber(newDocument, offset + event.getNewLength()) - startLine + 1;
     boolean trivial = isSimpleText(event.getNewFragment()) && lines.isTrivial(startLine, startLine + oldLineCount);
     if (trivial && oldLineCount == newLineCount) {
-      return new LogicalPositionCacheNew(newDocument, tabSize, lines);
+      return new LogicalPositionIndex(newDocument, tabSize, lines);
     }
     var newLines = lines.replaceLines(startLine, oldLineCount, newLineCount, trivial);
-    return new LogicalPositionCacheNew(newDocument, tabSize, newLines);
+    return new LogicalPositionIndex(newDocument, tabSize, newLines);
   }
 
   @VisibleForTesting

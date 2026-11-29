@@ -33,7 +33,7 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     boolean skipBidiLayout
   ) {
     List<LineBidiRun> runs = createRunsForDocumentLine(view, document, line, skipBidiLayout);
-    return createLayout(runs, view.getLogicalPositionCache(), line);
+    return createLayout(runs, view.getPublishedSnapshot(), line);
   }
 
   abstract void forEachChunk(@NotNull Consumer<? super LineChunk> action);
@@ -113,11 +113,11 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
 
   /**
    * Creates the layout of the runs of a document line.
-   * {@code logicalPositionCache} gives the logical column at the end of a run.
+   * {@code viewSnapshot} gives the logical column at the end of a run.
    */
   private static @NotNull DocumentLineLayout createLayout(
     @NotNull List<LineBidiRun> runs,
-    @NotNull LogicalPositionCache logicalPositionCache,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line
   ) {
     if (runs.isEmpty()) {
@@ -136,7 +136,7 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
       assert i == 0 || run.getStartOffset() == runs.get(i - 1).getEndOffset();
       boolean endColumnNeeded = run.isRtl() || i < runs.size() - 1;
       if (endColumnNeeded) {
-        int endColumn = logicalPositionCache.offsetToLogicalColumn(line, run.getEndOffset());
+        int endColumn = viewSnapshot.offsetToLogicalColumn(line, run.getEndOffset());
         run.setVisualStartLogicalColumn(run.isRtl() ? endColumn : startColumn);
         startColumn = endColumn;
       } else {

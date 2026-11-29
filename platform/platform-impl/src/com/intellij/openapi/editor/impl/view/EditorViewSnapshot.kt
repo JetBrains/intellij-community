@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl.view
 
+import com.intellij.openapi.editor.LogicalPosition
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.ex.DocumentText
 import com.intellij.openapi.editor.markup.TextAttributes
 import java.awt.font.FontRenderContext
 
@@ -10,6 +13,8 @@ import java.awt.font.FontRenderContext
  * Without metrics, [metrics] returns [EditorViewMetrics.UNINITIALIZED] and does not fail.
  *
  * A copy keeps the instance of the text layout inputs while their values stay equal, see [textLayoutInputs].
+ *
+ * The logical positions of a snapshot belong to its [document] and its [tabSize].
  */
 @ConsistentCopyVisibility
 internal data class EditorViewSnapshot private constructor(
@@ -25,9 +30,15 @@ internal data class EditorViewSnapshot private constructor(
   private val gridSpec: CharacterGridSpec?,
   private val insets: EditorInsets,
   private val textLayoutInputs: TextLayoutInputs,
+  private val logicalPositions: LogicalPositionIndex,
 ) {
+  init {
+    checkLogicalPositionsTabSize()
+  }
+
   constructor(
     fontRenderContext: FontRenderContext,
+    document: DocumentText,
     tabSize: Int,
     rtlEnabled: Boolean,
     caretInsideTabs: Boolean,
@@ -54,6 +65,7 @@ internal data class EditorViewSnapshot private constructor(
       caretInsideTabs = caretInsideTabs,
       gridSpec = null,
     ),
+    logicalPositions = LogicalPositionIndex(document, tabSize),
   )
 
   fun fontRenderContext(): FontRenderContext = fontRenderContext
@@ -76,6 +88,52 @@ internal data class EditorViewSnapshot private constructor(
   fun metrics(): EditorViewMetrics = metrics
   fun fontResolver(): EditorFontResolver = fontResolver
   fun insets(): EditorInsets = insets
+
+  /**
+   * Returns the document text that the logical positions of this snapshot belong to.
+   */
+  fun document(): DocumentText {
+    return logicalPositions.document()
+  }
+
+  /**
+   * Returns the logical position of [offset] in [document].
+   */
+  fun offsetToLogicalPosition(offset: Int): LogicalPosition {
+    return logicalPositions.offsetToLogicalPosition(offset)
+  }
+
+  /**
+   * Returns the logical column of the offset [intraLineOffset] from the start of [line] in [document].
+   */
+  fun offsetToLogicalColumn(line: Int, intraLineOffset: Int): Int {
+    return logicalPositions.offsetToLogicalColumn(line, intraLineOffset)
+  }
+
+  /**
+   * Returns the offset of [position] in [document].
+   */
+  fun logicalPositionToOffset(position: LogicalPosition): Int {
+    return logicalPositions.logicalPositionToOffset(position)
+  }
+
+  /**
+   * Returns the values of this snapshot for a diagnostic report.
+   */
+  fun dumpState(): String {
+    return listOf(
+      "prefix text: ${prefixText()}",
+      "prefix attributes: ${prefixAttributes()}",
+      "space width: ${metrics.plainSpaceWidth}",
+      "line height: ${metrics.lineHeight}",
+      "descent: ${metrics.descent}",
+      "char height: ${metrics.charHeight}",
+      "max char width: ${metrics.maxCharWidth}",
+      "tab size: $tabSize",
+      "insets: $insets",
+      "logical positions: ${logicalPositions.dumpState()}",
+    ).joinToString()
+  }
 
   /**
    * Returns the setup of the character grid mode, or null when the editor lays out its text without a grid.
@@ -147,6 +205,31 @@ internal data class EditorViewSnapshot private constructor(
     return metrics
   }
 
+  private fun checkLogicalPositionsTabSize() {
+    require(logicalPositions.tabSize() == tabSize) {
+      "The logical positions use the tab size ${logicalPositions.tabSize()}, but the snapshot uses $tabSize"
+    }
+  }
+
+  /**
+   * Returns a snapshot of [newDocument], which must be the document of this snapshot after [event].
+   */
+  fun withDocumentChange(newDocument: DocumentText, event: DocumentEvent): EditorViewSnapshot {
+    return copy(logicalPositions = logicalPositions.applyDocumentChange(newDocument, event))
+  }
+
+  /**
+   * Returns a snapshot of [newDocument]. The result is this snapshot when [newDocument] is the document of this snapshot.
+   */
+  fun withDocument(newDocument: DocumentText): EditorViewSnapshot {
+    val newLogicalPositions = logicalPositions.reset(newDocument, tabSize)
+    return if (newLogicalPositions === logicalPositions) {
+      this
+    } else {
+      copy(logicalPositions = newLogicalPositions)
+    }
+  }
+
   fun withFontRenderContext(fontRenderContext: FontRenderContext): EditorViewSnapshot {
     return if (fontRenderContext === this.fontRenderContext) {
       this
@@ -175,7 +258,8 @@ internal data class EditorViewSnapshot private constructor(
     return if (tabSize == this.tabSize) {
       this
     } else {
-      copy(tabSize = tabSize).withDerivedTextLayoutInputs()
+      val newLogicalPositions = logicalPositions.reset(logicalPositions.document(), tabSize)
+      copy(tabSize = tabSize, logicalPositions = newLogicalPositions).withDerivedTextLayoutInputs()
     }
   }
 

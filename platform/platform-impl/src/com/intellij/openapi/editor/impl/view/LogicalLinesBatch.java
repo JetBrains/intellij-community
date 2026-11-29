@@ -104,7 +104,7 @@ final class LogicalLinesBatch {
     var known = columns;
     for (int i = 0; i < lineCount; i++) {
       if (known[i] != null && !Objects.equals(known[i], LogicalColumns.create(document, tabSize, firstLine + i))) {
-        throw new IllegalStateException("Wrong cache state at line " + (firstLine + i));
+        throw new IllegalStateException("Wrong logical columns at line " + (firstLine + i));
       }
     }
   }

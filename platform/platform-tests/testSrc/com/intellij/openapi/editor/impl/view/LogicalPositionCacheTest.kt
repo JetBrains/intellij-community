@@ -1,4 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:Suppress("SuspiciousPackagePrivateAccess")
+
 package com.intellij.openapi.editor.impl.view
 
 import com.intellij.openapi.editor.EditorFactory
@@ -340,13 +342,13 @@ class LogicalPositionCacheTest {
       rendererEditor.resetSizes()
       assertEquals(LogicalPosition(1, 2), rendererEditor.offsetToLogicalPosition(6))
       assertEquals(6, rendererEditor.logicalPositionToOffset(LogicalPosition(1, 2)))
-      EditorViewAccessor.getView(rendererEditor).logicalPositionCache.validateState()
+      assertLogicalPositionsMatchText(rendererEditor)
 
       document.setText("x")
       rendererEditor.resetSizes()
       assertEquals(LogicalPosition(0, 1), rendererEditor.offsetToLogicalPosition(1))
       assertEquals(1, rendererEditor.logicalPositionToOffset(LogicalPosition(1, 2)))
-      EditorViewAccessor.getView(rendererEditor).logicalPositionCache.validateState()
+      assertLogicalPositionsMatchText(rendererEditor)
     }
     finally {
       editorFactory.releaseEditor(rendererEditor)
@@ -354,7 +356,7 @@ class LogicalPositionCacheTest {
   }
 
   @Test
-  fun `a change that does not match the cache rebuilds the cache`(): Unit = fixture.runTest {
+  fun `a change that does not match the logical positions logs an error`(): Unit = fixture.runTest {
     initText("a\tb\nplain")
     editor.settings.setTabSize(4)
     assertLogicalPosition(offset=2, expectedLine=0, expectedColumn=4)
@@ -372,7 +374,7 @@ class LogicalPositionCacheTest {
       document.textLength,
     )
     val error = LoggedErrorProcessor.executeAndReturnLoggedError {
-      EditorViewAccessor.getView(editor).logicalPositionCache.documentChanged(unappliedInsert)
+      EditorViewAccessor.getView(editor).applyDocumentChange(unappliedInsert)
     }
     assertInstanceOf(IllegalArgumentException::class.java, error)
     assertLogicalPosition(offset=2, expectedLine=0, expectedColumn=4)
@@ -395,6 +397,6 @@ class LogicalPositionCacheTest {
   }
 
   private fun checkConsistency() {
-    EditorViewAccessor.getView(fixture.editor).logicalPositionCache.validateState()
+    assertLogicalPositionsMatchText(fixture.editor)
   }
 }

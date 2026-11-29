@@ -359,7 +359,7 @@ com.intellij.openapi.editor.impl.view.LogicalColumns
 com.intellij.openapi.editor.impl.view.LogicalLinesBatch
 com.intellij.openapi.editor.impl.view.LogicalLinesPage
 com.intellij.openapi.editor.impl.view.LogicalLinesTree
-com.intellij.openapi.editor.impl.view.LogicalPositionCacheNew
+com.intellij.openapi.editor.impl.view.LogicalPositionIndex
 com.intellij.openapi.editor.impl.view.PositionedLineFragment
 com.intellij.openapi.editor.impl.view.SimpleGlyphFragment
 com.intellij.openapi.editor.impl.view.SpecialCharacterFragment
@@ -587,6 +587,7 @@ com.intellij.openapi.editor.impl.multiverse.CodeInsightContextSwitcher$SwitcherS
 com.intellij.openapi.editor.impl.view.ComponentVisibilityTracker$runWhenHidden$1
 com.intellij.openapi.editor.impl.view.EditorSizeManager$1
 com.intellij.openapi.editor.impl.view.EditorView$1
+com.intellij.openapi.editor.impl.view.EditorView$2
 com.intellij.openapi.editor.impl.view.GuardedBlocksIndex$Builder$1
 com.intellij.openapi.editor.impl.view.IterationState$HighlighterSweep$1
 com.intellij.openapi.editor.impl.view.animation.EditorPainterCache$serveRequests$1

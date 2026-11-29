@@ -3,6 +3,7 @@
 
 package com.intellij.openapi.editor.impl.view
 
+import com.intellij.openapi.editor.ex.DocumentText
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -41,6 +42,7 @@ internal class SpecialCharacterFragmentTest {
 private fun specialCharacterFragment(metrics: EditorViewMetrics): LineFragment {
   val viewSnapshot = EditorViewSnapshot(
     fontRenderContext = FontRenderContext(null, false, false),
+    document = DocumentText.createText(""),
     tabSize = 4,
     rtlEnabled = false,
     caretInsideTabs = false,

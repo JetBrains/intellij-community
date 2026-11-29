@@ -22,7 +22,6 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.openapi.editor.impl.EditorModelFixture;
-import com.intellij.openapi.editor.impl.EditorViewAccessor;
 import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -95,11 +94,11 @@ public class LogicalPositionCacheStressTest {
   }
 
   private static void checkConsistency(Editor editor) {
-    checkLogicalPositionCache(editor);
+    checkLogicalPositions(editor);
   }
 
-  private static void checkLogicalPositionCache(Editor editor) {
-    EditorViewAccessor.getView(editor).getLogicalPositionCache().validateState();
+  private static void checkLogicalPositions(Editor editor) {
+    LogicalPositionAssertions.assertLogicalPositionsMatchText(editor);
   }
 
   private static CharSequence generateText(Random random) {
