@@ -76,7 +76,7 @@ public final class EditorLineExtensions {
         if (layout == null) {
           layout = new ArrayList<>();
         }
-        StandaloneTextLayout text = StandaloneTextLayout.create(view, viewSnapshot, info.getText(), info.getFontType());
+        StandaloneTextLayout text = StandaloneTextLayout.create(viewSnapshot, info.getText(), info.getFontType());
         layout.add(new LineExtensionLayout(info, text));
       }
     }
@@ -91,7 +91,7 @@ public final class EditorLineExtensions {
             if (layout == null) {
               layout = new ArrayList<>();
             }
-            StandaloneTextLayout text = StandaloneTextLayout.create(view, viewSnapshot, info.getText(), info.getFontType());
+            StandaloneTextLayout text = StandaloneTextLayout.create(viewSnapshot, info.getText(), info.getFontType());
             layout.add(new LineExtensionLayout(info, text));
           }
         }

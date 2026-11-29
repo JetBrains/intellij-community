@@ -329,7 +329,8 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   @RequiresEdt
   public boolean isRtlLocation(@NotNull VisualPosition visualPosition) {
-    DocumentText document = myDocument.getDocumentText();
+    EditorViewSnapshot viewSnapshot = mySnapshot;
+    DocumentText document = viewSnapshot.document();
     if (document.length() == 0) {
       return false;
     }
@@ -353,7 +354,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       }
     } 
     int line = document.lineNumber(offset);
-    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(document, line);
+    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(viewSnapshot, line);
     return layout.isRtlLocation(offset - document.lineStartOffset(line), logicalPosition.leansForward);
   }
 
@@ -370,13 +371,14 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
    */
   @RequiresEdt
   public int findNearestDirectionBoundary(int offset, boolean lookForward) {
-    DocumentText document = myDocument.getDocumentText();
+    EditorViewSnapshot viewSnapshot = mySnapshot;
+    DocumentText document = viewSnapshot.document();
     int textLength = document.length();
     if (textLength == 0 || offset < 0 || offset > textLength) {
       return -1;
     }
     int line = document.lineNumber(offset);
-    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(document, line);
+    DocumentLineLayout layout = myTextLayoutCache.getLineLayout(viewSnapshot, line);
     int lineStartOffset = document.lineStartOffset(line);
     int relativeOffset = layout.findNearestDirectionBoundary(offset - lineStartOffset, lookForward);
     return relativeOffset < 0 ? -1 : lineStartOffset + relativeOffset;
@@ -675,7 +677,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     FoldRegionTextLayout cached = foldRegion.getUserData(FOLD_REGION_TEXT_LAYOUT);
     if (cached == null || cached.inputs() != inputs || cached.fontStyle() != fontStyle) {
       StandaloneTextLayout layout = StandaloneTextLayout.create(
-        this,
         viewSnapshot,
         StringUtil.replace(foldRegion.getPlaceholderText(), "\n", " "),
         fontStyle
@@ -1045,7 +1046,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       // setPrefix rejects a text without attributes, so the last test only makes the null safety local.
       StandaloneTextLayout newPrefixLayout = prefixText == null || prefixText.isEmpty() || attributes == null
                                              ? null
-                                             : StandaloneTextLayout.create(this, snapshot, prefixText, attributes.getFontType());
+                                             : StandaloneTextLayout.create(snapshot, prefixText, attributes.getFontType());
       EditorViewSnapshot newSnapshot = snapshot.withPrefixLayout(newPrefixLayout);
       if (SNAPSHOT_UPDATER.compareAndSet(this, snapshot, newSnapshot)) {
         return newPrefixLayout;

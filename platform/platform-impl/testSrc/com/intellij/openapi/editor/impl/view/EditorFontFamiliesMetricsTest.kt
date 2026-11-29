@@ -198,7 +198,7 @@ internal class EditorFontFamiliesMetricsTest {
 
       view.textLayoutCache.invalidateLines(2, 2)
       // A query such as the bidi check of the caret creates the layout of the line and lays out no chunk of it.
-      view.textLayoutCache.getLineLayout(editor.document.documentText, 2)
+      view.textLayoutCache.getLineLayout(view.publishedSnapshot, 2)
 
       assertThat(reachedLines(editor, 0..4)).containsExactly(1, 3)
     }
@@ -210,7 +210,7 @@ internal class EditorFontFamiliesMetricsTest {
     layOut(editor, 0..2)
 
     view.textLayoutCache.invalidateLines(1, 1)
-    view.textLayoutCache.getLineLayout(editor.document.documentText, 1)
+    view.textLayoutCache.getLineLayout(view.publishedSnapshot, 1)
 
     assertThat(reachedLines(editor, 0..2)).isEmpty()
   }
@@ -243,9 +243,10 @@ internal class EditorFontFamiliesMetricsTest {
    */
   private fun layOut(editor: EditorImpl, lines: Iterable<Int>) {
     val view = editor.view
-    val text = editor.document.documentText
+    val viewSnapshot = view.publishedSnapshot
+    val text = viewSnapshot.document()
     for (line in lines) {
-      view.textLayoutCache.getLineLayout(text, line).forEachChunk { it.ensureLayout(view, text, line, 0) }
+      view.textLayoutCache.getLineLayout(viewSnapshot, line).forEachChunk { it.ensureLayout(view, text, line, 0) }
     }
   }
 

@@ -22,18 +22,17 @@ import java.util.function.Consumer;
 sealed abstract class DocumentLineLayout implements DocumentLineState permits SingleChunkLayout, MultiChunkLayout {
 
   /**
-   * Creates the layout of a logical line of {@code document}.
+   * Creates the layout of a logical line of the document text of {@code viewSnapshot}.
    * It reads the highlighting lazily, when a chunk is laid out.
    * With {@code skipBidiLayout}, the line is one left-to-right run.
    */
   static @NotNull DocumentLineLayout create(
-    @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     boolean skipBidiLayout
   ) {
-    List<LineBidiRun> runs = createRunsForDocumentLine(view, document, line, skipBidiLayout);
-    return createLayout(runs, view.getPublishedSnapshot(), line);
+    List<LineBidiRun> runs = createRunsForDocumentLine(viewSnapshot, line, skipBidiLayout);
+    return createLayout(runs, viewSnapshot, line);
   }
 
   abstract void forEachChunk(@NotNull Consumer<? super LineChunk> action);
@@ -93,11 +92,11 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
   }
 
   private static List<LineBidiRun> createRunsForDocumentLine(
-    @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     boolean skipBidiLayout
   ) {
+    DocumentText document = viewSnapshot.document();
     int lineStartOffset = document.lineStartOffset(line);
     int lineEndOffset = document.lineEndOffset(line);
     if (lineEndOffset <= lineStartOffset) {
@@ -107,8 +106,7 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
       return Collections.singletonList(new LineBidiRun(lineEndOffset - lineStartOffset));
     }
     char[] chars = CharArrayUtil.fromSequence(document.chars(), lineStartOffset, lineEndOffset);
-    EditorViewSnapshot viewSnapshot = view.getPublishedSnapshot();
-    return BidiRunUtil.createRuns(view, viewSnapshot.rtlEnabled(), viewSnapshot.bidiFlags(), chars, lineStartOffset);
+    return BidiRunUtil.createRuns(viewSnapshot, chars, lineStartOffset);
   }
 
   /**

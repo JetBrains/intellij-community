@@ -114,6 +114,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
   }
 
   private final EditorView myView;
+  private final EditorViewSnapshot myViewSnapshot;
   private final DocumentText myDocument;
   private final InlayModelEx myInlayModel;
   private final ScaleContext myScaleContext;
@@ -198,6 +199,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     float xOffset
   ) {
     myView = view;
+    myViewSnapshot = view.getPublishedSnapshot();
     myDocument = document;
     myInlayModel = view.getInlayModel();
     myTextLayoutCache = view.getTextLayoutCache();
@@ -469,7 +471,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       myView.getEditor().throwEditorInvariantBroken(message);
     }
     int lineStartOffset = myDocument.lineStartOffset(logicalLine);
-    DocumentLineLayout lineLayout = myTextLayoutCache.getLineLayout(myDocument, logicalLine);
+    DocumentLineLayout lineLayout = myTextLayoutCache.getLineLayout(myViewSnapshot, logicalLine);
     return lineLayout.getFragmentsInVisualOrder(
       myView,
       myDocument,

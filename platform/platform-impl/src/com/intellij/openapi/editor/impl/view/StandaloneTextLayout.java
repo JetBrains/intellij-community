@@ -45,7 +45,6 @@ final class StandaloneTextLayout {
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    */
   static @NotNull StandaloneTextLayout create(
-    @NotNull EditorView view,
     @NotNull EditorViewSnapshot viewSnapshot,
     @NotNull CharSequence text,
     @FontStyle int fontStyle
@@ -60,13 +59,7 @@ final class StandaloneTextLayout {
       fontStyle
     );
     char[] chars = CharArrayUtil.fromSequence(text);
-    List<LineBidiRun> bidiRuns = BidiRunUtil.createRuns(
-      view,
-      viewSnapshot.rtlEnabled(),
-      viewSnapshot.bidiFlags(),
-      chars,
-      -1
-    );
+    List<LineBidiRun> bidiRuns = BidiRunUtil.createRuns(viewSnapshot, chars, -1);
     Run[] runs = new Run[bidiRuns.size()];
     int startColumn = 0;
     for (int i = 0; i < runs.length; i++) {

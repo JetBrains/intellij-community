@@ -63,7 +63,11 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     myVisibilityTracker.runWhenHidden(this, this::trimChunkCache);
   }
 
-  @NotNull DocumentLineLayout getLineLayout(@NotNull DocumentText document, int line) {
+  /**
+   * Returns the layout of a logical line.
+   * A line without a layout gets a new layout of the document text of {@code viewSnapshot}.
+   */
+  @NotNull DocumentLineLayout getLineLayout(@NotNull EditorViewSnapshot viewSnapshot, int line) {
     checkDisposed();
     if (line >= myLines.size()) {
       LOG.error(
@@ -73,13 +77,17 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     }
     return switch (myLines.get(line)) {
       case DocumentLineLayout cached -> cached;
-      case DocumentLineState.LeftToRightText _ -> createLineLayout(document, line, true);
-      case null -> createLineLayout(document, line, false);
+      case DocumentLineState.LeftToRightText _ -> createLineLayout(viewSnapshot, line, true);
+      case null -> createLineLayout(viewSnapshot, line, false);
     };
   }
 
-  private @NotNull DocumentLineLayout createLineLayout(@NotNull DocumentText document, int line, boolean skipBidiLayout) {
-    DocumentLineLayout layout = DocumentLineLayout.create(myView, document, line, skipBidiLayout);
+  private @NotNull DocumentLineLayout createLineLayout(
+    @NotNull EditorViewSnapshot viewSnapshot,
+    int line,
+    boolean skipBidiLayout
+  ) {
+    DocumentLineLayout layout = DocumentLineLayout.create(viewSnapshot, line, skipBidiLayout);
     myLines.set(line, layout);
     return layout;
   }
