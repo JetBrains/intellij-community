@@ -16,6 +16,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.time.Duration.Companion.milliseconds
@@ -45,6 +46,25 @@ internal class StartupManagerActivityHoldTest {
 
       assertNull(withTimeoutOrNull(300.milliseconds) { activity.ran.await() })
       assertFalse(activity.ran.isCompleted)
+    }
+    finally {
+      hold.finish()
+    }
+
+    activity.ran.await()
+  }
+
+  @Test
+  fun `an activity added after the initial pass took its activities runs after the hold`(): Unit = timeoutRunBlocking {
+    val startupManager = startupManager()
+    val activity = RecordingActivity()
+    val hold = startupManager.holdActivities()
+    try {
+      val activities = startupManager.takePostStartupActivities(listenForAdded = true)
+      StartupActivity.POST_STARTUP_ACTIVITY.point.registerExtension(activity, disposable)
+
+      assertTrue(activities.none { it.implementationClassName == RecordingActivity::class.java.name })
+      assertNull(withTimeoutOrNull(300.milliseconds) { activity.ran.await() })
     }
     finally {
       hold.finish()
