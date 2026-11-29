@@ -6,7 +6,8 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.module.Module
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys
 import com.intellij.util.PlatformUtils
 import com.jetbrains.python.PyLanguageFacade
 import com.jetbrains.python.psi.LanguageLevel
@@ -29,7 +30,7 @@ class PyMarkAsNamespacePackageAction : AnAction() {
       return
     }
 
-    val module = e.getData(PlatformCoreDataKeys.MODULE) ?: return
+    val module = e.pyProjectModule() ?: return
     val service = PyNamespacePackagesService.getInstance(module)
     if (!PyNamespacePackagesService.isEnabled()) return
     presentation.isVisible = true
@@ -67,9 +68,13 @@ class PyMarkAsNamespacePackageAction : AnAction() {
   }
 
   override fun actionPerformed(e: AnActionEvent) {
-    val module = e.getData(PlatformCoreDataKeys.MODULE) ?: return
+    val module = e.pyProjectModule() ?: return
     val virtualFiles = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY) ?: return
     val service = PyNamespacePackagesService.getInstance(module)
     virtualFiles.forEach { service.toggleMarkingAsNamespacePackage(it) }
   }
 }
+
+/** The module of the Python project of the context. [PyNamespacePackagesService] is a service of that module. */
+@Suppress("DEPRECATION")
+private fun AnActionEvent.pyProjectModule(): Module? = getData(PyProjectDataKeys.PY_PROJECT)?.residesOnModule
