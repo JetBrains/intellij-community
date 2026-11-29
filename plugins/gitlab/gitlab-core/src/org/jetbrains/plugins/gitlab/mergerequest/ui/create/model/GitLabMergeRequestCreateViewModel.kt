@@ -12,33 +12,23 @@ import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.ListenableProgressIndicator
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
-import com.intellij.collaboration.ui.codereview.commits.toCodeReviewCommit
 import com.intellij.collaboration.ui.codereview.create.CodeReviewTitleDescriptionViewModel
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.util.IncrementallyComputedValue
 import com.intellij.collaboration.util.ResultUtil.runCatchingUser
 import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.collaboration.util.collectIncrementallyTo
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.vcs.log.Hash
 import git4idea.GitBranch
-import git4idea.GitLocalBranch
-import git4idea.GitPushUtil
 import git4idea.GitRemoteBranch
-import git4idea.config.GitSharedSettings
-import git4idea.history.GitLogUtil
+import git4idea.GitStandardLocalBranch
 import git4idea.remote.GitRemoteUrlCoordinates
-import git4idea.remote.hosting.changesSignalFlow
-import git4idea.remote.hosting.knownRepositories
-import git4idea.repo.GitRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -53,15 +43,13 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLabel
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
-import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
@@ -123,6 +111,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   private val projectsManager: GitLabProjectsManager,
   private val projectData: GitLabProject,
   private val gitRemote: GitRemoteUrlCoordinates,
+  private val localRepositoryOf: (GitLabProjectMapping) -> GitLabLocalRepository,
   override val avatarIconProvider: IconsProvider<GitLabUserDTO>,
   private val openReviewTabAction: suspend (mrIid: String) -> Unit,
   private val onReviewCreated: () -> Unit,
@@ -181,30 +170,28 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }.stateIn(cs, SharingStarted.Eagerly, null)
 
-  private val gitRepository: GitRepository = gitRemote.repository
+  private val localRepository: GitLabLocalRepository = projectData.localRepository
   override val projectMapping: GitLabProjectMapping = GitLabProjectMapping(projectData.projectCoordinates, gitRemote)
 
-  private val commitRevisionComparisonFlow: Flow<CommitRevisionComparison?> =
-    combine(gitRepository.changesSignalFlow().withInitial(Unit), branchState) { _, state -> state }
+  private val branchHashesFlow: Flow<GitLabLocalRepository.BranchHashes?> =
+    combine(localRepository.changes.withInitial(Unit), branchState) { _, state -> state }
       .map { state ->
         state ?: return@map null
-        CommitRevisionComparison.create(gitRepository, state.headBranch, state.baseBranch)
+        localRepository.findBranchHashes(state.headBranch, state.baseBranch)
       }
       .distinctUntilChangedBy { it }
 
-  override val commits: StateFlow<Result<List<CodeReviewCommit>>?> = commitRevisionComparisonFlow.transformLatest { revisionComparison ->
-    if (revisionComparison?.baseRevision == null || revisionComparison.headRevision == null) {
+  override val commits: StateFlow<Result<List<CodeReviewCommit>>?> = branchHashesFlow.transformLatest { branchHashes ->
+    val baseRevision = branchHashes?.baseHash
+    val headRevision = branchHashes?.headHash
+    if (baseRevision == null || headRevision == null) {
       emit(Result.success(emptyList()))
       return@transformLatest
     }
 
     emit(null)
-    val result = withContext(Dispatchers.IO) {
-      runCatchingUser {
-        val revisionRange = "${revisionComparison.baseRevision}..${revisionComparison.headRevision}"
-        val metadata = GitLogUtil.collectMetadata(project, gitRepository.root, revisionRange)
-        metadata.commits.map { it.toCodeReviewCommit() }
-      }
+    val result = runCatchingUser {
+      localRepository.loadCommits(baseRevision, headRevision)
     }
     emit(result)
   }.modelFlow(cs, thisLogger())
@@ -215,9 +202,9 @@ internal class GitLabMergeRequestCreateViewModelImpl(
       branchState ?: return@combine null
       commits ?: return@combine null
 
-      checkDirection(branchState)
+      checkDirection(branchState, localRepository)
       ?: checkChanges(commits)
-      ?: checkProtectedBranch(branchState, project)
+      ?: checkProtectedBranch(branchState, localRepository)
     }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private val _reviewCreatingError: MutableStateFlow<Throwable?> = MutableStateFlow(null)
@@ -300,14 +287,13 @@ internal class GitLabMergeRequestCreateViewModelImpl(
 
   private fun initBranchState() {
     val baseRepo = GitLabProjectMapping(projectData.projectCoordinates, gitRemote)
-    val baseGitRepo = baseRepo.gitRepository
     val defaultBranch = projectData.defaultBranch ?: return
-    val baseBranch = baseGitRepo.getBranchTrackInfo(defaultBranch)?.remoteBranch ?: return
-    val currentBranch = baseGitRepo.currentBranch ?: return
-    val currentBranchTrackInfo = currentBranch.let { baseGitRepo.getBranchTrackInfo(it.name) }
+    val baseBranch = localRepository.findTrackedBranch(defaultBranch) ?: return
+    val currentBranch = localRepository.currentBranch ?: return
+    val currentBranchUpstream = localRepository.findTrackedBranch(currentBranch.name)
     val projects = projectsManager.knownRepositoriesState.value
-    val headRepo = currentBranchTrackInfo?.remote?.let { remote ->
-      projects.find { it.gitRepository.root == baseGitRepo.root && it.remote.remote == remote }
+    val headRepo = currentBranchUpstream?.remote?.let { remote ->
+      projects.find { it.remoteUrl.remote == remote && localRepositoryOf(it).root == localRepository.root }
     } ?: baseRepo
 
     _branchState.value = BranchState(baseRepo, baseBranch, headRepo, currentBranch)
@@ -326,7 +312,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     _branchState.value = state
   }
 
-  override fun getAllKnownProjects(): List<GitLabProjectMapping> = projectsManager.knownRepositories.toList()
+  override fun getAllKnownProjects(): List<GitLabProjectMapping> = projectsManager.knownRepositoriesState.value.toList()
 
   override fun setReviewers(reviewers: List<GitLabUserDTO>) {
     _reviewers.value = reviewers
@@ -404,26 +390,13 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }
 
-  private suspend fun findGitRemoteBranch(headRepo: GitLabProjectMapping, headBranch: GitBranch): GitRemoteBranch {
-    return withContext(Dispatchers.EDT) {
-      when (headBranch) {
-        is GitRemoteBranch -> headBranch
-        is GitLocalBranch -> {
-          val dialogMessages = GitPushUtil.BranchNameInputDialogMessages(
-            GitLabBundle.message("merge.request.create.branch.dialog.title"),
-            GitLabBundle.message("merge.request.create.branch.dialog.message"),
-            GitLabBundle.message("merge.request.create.branch.dialog.comment")
-          )
-          GitPushUtil.findOrPushRemoteBranch(
-            project, listenableProgressIndicator,
-            headRepo.gitRepository, headRepo.gitRemote, headBranch,
-            dialogMessages
-          ).await()
-        }
-        else -> error("No more inheritances")
-      }
+  private suspend fun findGitRemoteBranch(headRepo: GitLabProjectMapping, headBranch: GitBranch): GitRemoteBranch =
+    when (headBranch) {
+      is GitRemoteBranch -> headBranch
+      is GitStandardLocalBranch ->
+        localRepositoryOf(headRepo).findOrPushRemoteBranch(headRepo.remoteUrl.remote, headBranch, listenableProgressIndicator)
+      else -> error("No more inheritances")
     }
-  }
 }
 
 private data class TitleState(
@@ -455,13 +428,12 @@ internal enum class MergeRequestRequirementsErrorType {
   PROTECTED_BRANCH
 }
 
-private fun checkDirection(branchState: BranchState): MergeRequestRequirementsErrorType? {
+private fun checkDirection(branchState: BranchState, localRepository: GitLabLocalRepository): MergeRequestRequirementsErrorType? {
   val headBranch = branchState.headBranch
-  val baseBranch = branchState.baseBranch
-  val baseRepo = branchState.baseRepo
+  val baseBranchName = branchState.baseBranch.nameForRemoteOperations
 
-  val trackInfo = baseRepo.gitRepository.getBranchTrackInfo(baseBranch.nameForRemoteOperations) ?: return null
-  return if (trackInfo.localBranch == headBranch) MergeRequestRequirementsErrorType.WRONG_DIRECTION else null
+  localRepository.findTrackedBranch(baseBranchName) ?: return null
+  return if (GitStandardLocalBranch(baseBranchName) == headBranch) MergeRequestRequirementsErrorType.WRONG_DIRECTION else null
 }
 
 private fun checkChanges(loadingCommits: Result<List<CodeReviewCommit>>): MergeRequestRequirementsErrorType? {
@@ -476,30 +448,13 @@ private fun checkChanges(loadingCommits: Result<List<CodeReviewCommit>>): MergeR
   )
 }
 
-private fun checkProtectedBranch(branchState: BranchState, project: Project): MergeRequestRequirementsErrorType? {
-  val settings = GitSharedSettings.getInstance(project)
+private fun checkProtectedBranch(branchState: BranchState, localRepository: GitLabLocalRepository): MergeRequestRequirementsErrorType? {
   val localBranchName = if (branchState.headBranch is GitRemoteBranch)
     branchState.headBranch.nameForRemoteOperations
   else
     branchState.headBranch.name
 
-  if (!settings.isBranchProtected(localBranchName)) return null
+  if (!localRepository.isBranchProtected(localBranchName)) return null
 
   return MergeRequestRequirementsErrorType.PROTECTED_BRANCH
-}
-
-private data class CommitRevisionComparison(val headRevision: Hash?, val baseRevision: Hash?) {
-  companion object {
-    fun create(repository: GitRepository, headBranch: GitBranch, baseBranch: GitRemoteBranch): CommitRevisionComparison {
-      val info = repository.info
-      val headRevision = if (headBranch.isRemote) {
-        info.remoteBranchesWithHashes[headBranch]
-      }
-      else {
-        info.localBranchesWithHashes[headBranch]
-      }
-      val baseRevision = info.remoteBranchesWithHashes[baseBranch]
-      return CommitRevisionComparison(headRevision, baseRevision)
-    }
-  }
 }

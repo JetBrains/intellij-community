@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabGitLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.GitLabMergeRequestCreateViewModelImpl
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestDetailsLoadingViewModel
@@ -52,7 +53,7 @@ internal sealed interface GitLabReviewTabViewModel : ReviewTabViewModel {
 
     val createVm = GitLabMergeRequestCreateViewModelImpl(
       project, cs,
-      projectsManager, projectData, gitRemote, avatarIconProvider,
+      projectsManager, projectData, gitRemote, { GitLabGitLocalRepository(it.remote) }, avatarIconProvider,
       openReviewTabAction, onReviewCreated
     )
 

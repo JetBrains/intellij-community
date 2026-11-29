@@ -1,14 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.data
 
+import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
+import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.vcs.git.repo.GitOperationState
+import com.intellij.vcs.log.Hash
+import git4idea.GitBranch
 import git4idea.GitRemoteBranch
+import git4idea.GitStandardLocalBranch
+import git4idea.repo.GitRemote
 import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
@@ -131,6 +137,51 @@ interface GitLabLocalRepository {
   val currentBranchUpstream: Flow<GitRemoteBranch?>
 
   /**
+   * The current branch, or `null` when the head is detached.
+   * It reads the branches of the repository. It runs no git command.
+   */
+  val currentBranch: GitStandardLocalBranch?
+
+  /**
+   * The remote branch that the local branch [localBranchName] tracks, or `null` when it tracks no remote branch.
+   * It reads the branches of the repository. It runs no git command.
+   */
+  fun findTrackedBranch(localBranchName: String): GitRemoteBranch?
+
+  /**
+   * The commits at the tips of [headBranch] and [baseBranch], read from one state of the repository.
+   * It reads the branches of the repository and their hashes. It runs no git command.
+   */
+  suspend fun findBranchHashes(headBranch: GitBranch, baseBranch: GitBranch): BranchHashes
+
+  /**
+   * Loads the commits that [headRevision] has and [baseRevision] does not have. This runs `git log`.
+   *
+   * @throws com.intellij.openapi.vcs.VcsException when git fails
+   */
+  suspend fun loadCommits(baseRevision: Hash, headRevision: Hash): List<CodeReviewCommit>
+
+  /**
+   * The remote branch of the local [branch] on [remote], after a push when necessary.
+   * When the remote branch has the same commit as [branch], it returns the remote branch with no push.
+   * When [branch] has no remote branch on [remote], it asks the user for the name of the new remote branch.
+   * The push shows its progress in [progressIndicator].
+   *
+   * @throws com.intellij.openapi.progress.ProcessCanceledException when the user cancels the name dialog
+   */
+  suspend fun findOrPushRemoteBranch(
+    remote: GitRemote,
+    branch: GitStandardLocalBranch,
+    progressIndicator: ProgressIndicator,
+  ): GitRemoteBranch
+
+  /**
+   * Whether the git settings of the project protect the branch [branchName] from a force push.
+   * It reads the settings. It runs no git command.
+   */
+  fun isBranchProtected(branchName: String): Boolean
+
+  /**
    * Whether the commit [sha] is an ancestor of the head, re-emitted when the head changes.
    * The flow emits `null` while this is unknown. The check runs a git command.
    */
@@ -161,4 +212,10 @@ interface GitLabLocalRepository {
    * Starts to delete the linked git worktree of the project. The deletion continues after the project closes.
    */
   suspend fun deleteWorktree()
+
+  /**
+   * The commits at the tips of a head branch and a base branch.
+   * A hash is `null` when the repository does not know the branch.
+   */
+  data class BranchHashes(val headHash: Hash?, val baseHash: Hash?)
 }

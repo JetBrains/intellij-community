@@ -2,11 +2,15 @@
 package org.jetbrains.plugins.gitlab.mergerequest.data
 
 import com.intellij.collaboration.async.withInitial
+import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
+import com.intellij.collaboration.ui.codereview.commits.toCodeReviewCommit
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.collaboration.util.map
 import com.intellij.dvcs.repo.Repository
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
+import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.FilePath
@@ -17,10 +21,16 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.vcs.git.repo.GitOperationState
 import com.intellij.vcs.log.Hash
 import com.intellij.vcsUtil.VcsUtil
+import git4idea.GitBranch
+import git4idea.GitLocalBranch
+import git4idea.GitPushUtil
 import git4idea.GitRemoteBranch
 import git4idea.GitRevisionNumber
+import git4idea.GitStandardLocalBranch
 import git4idea.GitStandardRemoteBranch
 import git4idea.changes.createVcsChange
+import git4idea.config.GitSharedSettings
+import git4idea.history.GitLogUtil
 import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.GitCodeReviewUtils
 import git4idea.remote.hosting.GitRemoteBranchesUtil
@@ -34,16 +44,19 @@ import git4idea.remote.hosting.localCommitsSyncStatus
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
+import git4idea.repo.GitRemote
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUtil
+import org.jetbrains.plugins.gitlab.util.GitLabBundle
 
 /**
  * The git repository of [remote].
@@ -132,6 +145,45 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     val upstream = info.findFirstRemoteBranchTrackedByCurrent()
     UpstreamTip(upstream, upstream?.let { info.remoteBranchesWithHashes[it] })
   }.distinctUntilChanged().map { it.upstream }
+
+  override val currentBranch: GitStandardLocalBranch?
+    get() = repository.currentBranch
+
+  override fun findTrackedBranch(localBranchName: String): GitRemoteBranch? =
+    repository.getBranchTrackInfo(localBranchName)?.remoteBranch
+
+  override suspend fun findBranchHashes(headBranch: GitBranch, baseBranch: GitBranch): GitLabLocalRepository.BranchHashes {
+    val info = repository.info
+    fun findHash(branch: GitBranch): Hash? =
+      if (branch.isRemote) info.remoteBranchesWithHashes[branch] else info.localBranchesWithHashes[branch]
+    return GitLabLocalRepository.BranchHashes(findHash(headBranch), findHash(baseBranch))
+  }
+
+  override suspend fun loadCommits(baseRevision: Hash, headRevision: Hash): List<CodeReviewCommit> =
+    withContext(Dispatchers.IO) {
+      GitLogUtil.collectMetadata(repository.project, repository.root, "$baseRevision..$headRevision").commits
+        .map { it.toCodeReviewCommit() }
+    }
+
+  override suspend fun findOrPushRemoteBranch(
+    remote: GitRemote,
+    branch: GitStandardLocalBranch,
+    progressIndicator: ProgressIndicator,
+  ): GitRemoteBranch = withContext(Dispatchers.EDT) {
+    val dialogMessages = GitPushUtil.BranchNameInputDialogMessages(
+      GitLabBundle.message("merge.request.create.branch.dialog.title"),
+      GitLabBundle.message("merge.request.create.branch.dialog.message"),
+      GitLabBundle.message("merge.request.create.branch.dialog.comment")
+    )
+    GitPushUtil.findOrPushRemoteBranch(
+      repository.project, progressIndicator,
+      repository, remote, branch as? GitLocalBranch ?: GitLocalBranch(branch.fullName),
+      dialogMessages
+    ).await()
+  }
+
+  override fun isBranchProtected(branchName: String): Boolean =
+    GitSharedSettings.getInstance(repository.project).isBranchProtected(branchName)
 
   override fun isInCurrentHistory(sha: String): Flow<Boolean?> = repository.isInCurrentHistory(flowOf(sha))
 
