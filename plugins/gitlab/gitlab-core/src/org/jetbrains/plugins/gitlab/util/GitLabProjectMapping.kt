@@ -1,6 +1,8 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.util
 
+import com.intellij.dvcs.repo.repositoryId
+import com.intellij.platform.vcs.impl.shared.RepositoryId
 import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.HostedGitRepositoryMapping
 import git4idea.repo.GitRemote
@@ -11,13 +13,15 @@ import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 
 data class GitLabProjectMapping(override val repository: GitLabProjectCoordinates,
                                 override val remote: GitRemoteUrlCoordinates)
-  : HostedGitRepositoryMapping, GitRepositoryMappingData {
+  : HostedGitRepositoryMapping, GitRepositoryMappingData, GitLabRemoteMapping {
   override val gitRemote: GitRemote
     get() = remote.remote
   override val gitRepository: GitRepository
     get() = remote.repository
   override val repositoryPath: String
     get() = repository.projectPath.name
+  override val repositoryId: RepositoryId
+    get() = remote.repository.repositoryId()
 
   companion object {
     fun create(server: GitLabServerPath, remote: GitRemoteUrlCoordinates): GitLabProjectMapping? {

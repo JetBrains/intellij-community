@@ -59,7 +59,6 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsF
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsPersistentFiltersHistory
 import org.jetbrains.plugins.gitlab.mergerequest.ui.list.GitLabMergeRequestsListViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.timeline.GitLabMergeRequestTimelineViewModel
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 @ApiStatus.Internal
@@ -116,7 +115,6 @@ abstract class GitLabConnectedProjectViewModelBase(
   private val connection: GitLabProjectConnection,
   accountManager: GitLabAccountManager,
   projectsManager: GitLabProjectsManager,
-  localRepositoryOf: (GitLabProjectMapping) -> GitLabLocalRepository,
 ) : GitLabConnectedProjectViewModel {
   protected val cs: CoroutineScope = parentCs.childScope(javaClass.name)
 
@@ -180,7 +178,7 @@ abstract class GitLabConnectedProjectViewModelBase(
             mergeRequestOnCurrentBranchRefresh.withInitial(Unit)) { repositories, branch, _ ->
       branch ?: return@combine null
       val targetRepo = repositories.find {
-        it.remoteUrl.remote == branch.remote && localRepositoryOf(it).root == localRepository.root
+        it.remoteUrl.remote == branch.remote && it.repositoryId == connection.repo.repositoryId
       } ?: return@combine null
       try {
         findOpenReviewIdByBranch(connection, branch.nameForRemoteOperations, targetRepo.repository.projectPath.fullPath())

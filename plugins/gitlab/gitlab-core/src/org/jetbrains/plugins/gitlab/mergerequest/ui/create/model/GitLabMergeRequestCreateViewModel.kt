@@ -48,6 +48,7 @@ import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLabel
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
@@ -111,7 +112,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   private val projectsManager: GitLabProjectsManager,
   private val projectData: GitLabProject,
   private val gitRemote: GitRemoteUrlCoordinates,
-  private val localRepositoryOf: (GitLabProjectMapping) -> GitLabLocalRepository,
+  private val localRepositoryProvider: GitLabLocalRepositoryProvider,
   override val avatarIconProvider: IconsProvider<GitLabUserDTO>,
   private val openReviewTabAction: suspend (mrIid: String) -> Unit,
   private val onReviewCreated: () -> Unit,
@@ -293,7 +294,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     val currentBranchUpstream = localRepository.findTrackedBranch(currentBranch.name)
     val projects = projectsManager.knownRepositoriesState.value
     val headRepo = currentBranchUpstream?.remote?.let { remote ->
-      projects.find { it.remoteUrl.remote == remote && localRepositoryOf(it).root == localRepository.root }
+      projects.find { it.remoteUrl.remote == remote && it.repositoryId == baseRepo.repositoryId }
     } ?: baseRepo
 
     _branchState.value = BranchState(baseRepo, baseBranch, headRepo, currentBranch)
@@ -393,8 +394,14 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   private suspend fun findGitRemoteBranch(headRepo: GitLabProjectMapping, headBranch: GitBranch): GitRemoteBranch =
     when (headBranch) {
       is GitRemoteBranch -> headBranch
-      is GitStandardLocalBranch ->
-        localRepositoryOf(headRepo).findOrPushRemoteBranch(headRepo.remoteUrl.remote, headBranch, listenableProgressIndicator)
+      is GitStandardLocalBranch -> {
+        val headRepository = localRepositoryProvider.getLocalRepository(headRepo)
+                             ?: throw IllegalStateException(
+                               "Git repository of the remote ${headRepo.remoteUrl.remote.name} " +
+                               "for ${headRepo.repository.projectPath.fullPath()} is missing"
+                             )
+        headRepository.findOrPushRemoteBranch(headRepo.remoteUrl.remote, headBranch, listenableProgressIndicator)
+      }
       else -> error("No more inheritances")
     }
 }

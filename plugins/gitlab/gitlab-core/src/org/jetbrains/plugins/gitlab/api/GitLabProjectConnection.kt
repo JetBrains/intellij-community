@@ -10,7 +10,7 @@ import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.data.GitLabProjectDetails
-import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabGitLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import java.util.UUID
@@ -22,6 +22,7 @@ class GitLabProjectConnection(
   project: Project,
   private val scope: CoroutineScope,
   override val repo: GitLabProjectMapping,
+  localRepository: GitLabLocalRepository,
   projectDetails: GitLabProjectDetails,
   override val account: GitLabAccount,
   val currentUser: GitLabUserDTO,
@@ -40,7 +41,7 @@ class GitLabProjectConnection(
                                                          currentUser,
                                                          // handle the project rename
                                                          repo.repository.copy(projectPath = projectDetails.path),
-                                                         GitLabGitLocalRepository(repo.remote))
+                                                         localRepository)
 
   val serverVersion: GitLabVersion? = glMetadata?.version
 

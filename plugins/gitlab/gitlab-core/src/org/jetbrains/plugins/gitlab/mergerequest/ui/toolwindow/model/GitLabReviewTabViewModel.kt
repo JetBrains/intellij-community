@@ -6,6 +6,7 @@ import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.ui.toolwindow.ReviewTabViewModel
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import git4idea.remote.GitRemoteUrlCoordinates
@@ -13,7 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
-import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabGitLocalRepository
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.GitLabMergeRequestCreateViewModelImpl
 import org.jetbrains.plugins.gitlab.mergerequest.ui.details.model.GitLabMergeRequestDetailsLoadingViewModel
@@ -53,7 +54,7 @@ internal sealed interface GitLabReviewTabViewModel : ReviewTabViewModel {
 
     val createVm = GitLabMergeRequestCreateViewModelImpl(
       project, cs,
-      projectsManager, projectData, gitRemote, { GitLabGitLocalRepository(it.remote) }, avatarIconProvider,
+      projectsManager, projectData, gitRemote, project.service<GitLabLocalRepositoryProvider>(), avatarIconProvider,
       openReviewTabAction, onReviewCreated
     )
 

@@ -20,7 +20,6 @@ import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.GitLabProjectConnection
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
-import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabGitLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabConnectedProjectViewModelBase
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.GitLabReviewTab
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
@@ -33,8 +32,7 @@ internal class GitLabToolWindowConnectedProjectViewModel(
   private val connection: GitLabProjectConnection,
   private val activate: () -> Unit,
 ) : ReviewToolwindowProjectViewModel<GitLabReviewTab, GitLabReviewTabViewModel>,
-    GitLabConnectedProjectViewModelBase(parentCs, project, connection, accountManager, projectsManager,
-                                        localRepositoryOf = { GitLabGitLocalRepository(it.remote) }) {
+    GitLabConnectedProjectViewModelBase(parentCs, project, connection, accountManager, projectsManager) {
 
   override val projectName: @Nls String = connection.repo.repository.projectPath.name
 

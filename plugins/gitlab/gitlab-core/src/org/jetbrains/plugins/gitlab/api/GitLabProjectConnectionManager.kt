@@ -14,6 +14,7 @@ import org.jetbrains.plugins.gitlab.GitLabProjectsManager
 import org.jetbrains.plugins.gitlab.api.request.getCurrentUser
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
 import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 
 @Service(Service.Level.PROJECT)
@@ -22,6 +23,7 @@ internal class GitLabProjectConnectionManager(private val project: Project, cs: 
 
   private val accountManager = service<GitLabAccountManager>()
   private val projectsManager = project.service<GitLabProjectsManager>()
+  private val localRepositoryProvider = project.service<GitLabLocalRepositoryProvider>()
 
   private val connectionFactory = ValidatingHostedGitRepositoryConnectionFactory(
     { projectsManager },
@@ -51,6 +53,11 @@ internal class GitLabProjectConnectionManager(private val project: Project, cs: 
     glProjectMapping: GitLabProjectMapping,
     account: GitLabAccount,
   ): GitLabProjectConnection {
+    val localRepository = localRepositoryProvider.getLocalRepository(glProjectMapping)
+                          ?: throw IllegalStateException(
+                            "Git repository of the remote ${glProjectMapping.remoteUrl.remote.name} " +
+                            "for ${glProjectMapping.repository.projectPath.fullPath()} is missing"
+                          )
     val apiClient = service<GitLabApiManager>().getClient(account)
     val glMetadata = apiClient.getMetadataOrNull()
     val currentUser = apiClient.graphQL.getCurrentUser()
@@ -58,6 +65,7 @@ internal class GitLabProjectConnectionManager(private val project: Project, cs: 
     return GitLabProjectConnection(project,
                                    scope,
                                    glProjectMapping,
+                                   localRepository,
                                    projectDetails,
                                    account,
                                    currentUser,
