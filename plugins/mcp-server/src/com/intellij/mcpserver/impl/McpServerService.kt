@@ -7,27 +7,7 @@ import com.intellij.mcpserver.McpToolFilter
 import com.intellij.mcpserver.McpToolFilterProvider
 import com.intellij.mcpserver.McpToolInvocationMode
 import com.intellij.mcpserver.elicitation.McpElicitationKind
-import com.intellij.mcpserver.elicitation.McpElicitationKind.CLI
-import com.intellij.mcpserver.elicitation.McpElicitationKind.IDE
-import com.intellij.mcpserver.impl.util.network.McpServerConnectionAddressProvider
-import com.intellij.mcpserver.impl.util.network.findFirstFreePort
-import com.intellij.mcpserver.impl.util.network.installHostValidation
-import com.intellij.mcpserver.impl.util.network.installHttpRequestPropagation
-import com.intellij.mcpserver.impl.util.network.isPortAvailable
-import com.intellij.mcpserver.impl.util.network.mcpPatched
-import com.intellij.mcpserver.settings.McpServerConsent
-import com.intellij.mcpserver.settings.McpServerSettings
-import com.intellij.mcpserver.settings.McpToolFilterSettings
-import com.intellij.mcpserver.stdio.IJ_MCP_ALLOWED_TOOLS
-import com.intellij.mcpserver.stdio.IJ_MCP_SERVER_PROJECT_PATH
-import com.intellij.mcpserver.toolsets.general.ROUTER_TOOL_NAME
-import com.intellij.mcpserver.toolwindow.TransportType
-import com.intellij.mcpserver.util.enableIfNotExplicitlyDisabled
-import com.intellij.notification.NotificationGroupManager
-import com.intellij.notification.NotificationType
-import com.intellij.openapi.application.ApplicationInfo
-import com.intellij.openapi.application.ApplicationNamesInfo
-import com.intellij.openapi.application.EDT
+import com.intellij.mcpserver.elicitation.McpElicitationProvider
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.components.serviceIfCreated
@@ -296,9 +276,10 @@ open class McpServerService(val cs: CoroutineScope) {
    *
    * The call reaches only the tools that a session with [mcpSessionOptions] lists: its direct tools and, through the
    * router tool `execute_tool`, its routed tools. [projectPath] names the project of the call, and [clientInfo] names the
-   * caller in the telemetry of the call. The caller asks no user, so an MCP elicitation of a tool fails the call. A tool
-   * that asks only with its IDE dialog still shows it. A routed tool runs only through the router. An unknown tool, a
-   * project that does not resolve, and a failed tool give an error result.
+   * caller in the telemetry of the call. [elicitationProvider] is the provider of the caller. It answers each MCP
+   * elicitation of a tool, also of a routed tool. Without it, the caller asks no user, and an MCP elicitation of a tool
+   * fails the call. A tool that asks only with its IDE dialog still shows it. A routed tool runs only through the router.
+   * An unknown tool, a project that does not resolve, and a failed tool give an error result.
    */
   @ApiStatus.Internal
   suspend fun callTool(
@@ -307,5 +288,6 @@ open class McpServerService(val cs: CoroutineScope) {
     clientInfo: ClientInfo,
     toolName: String,
     arguments: JsonObject,
+    elicitationProvider: McpElicitationProvider? = null,
   ): McpToolCallResult
 }

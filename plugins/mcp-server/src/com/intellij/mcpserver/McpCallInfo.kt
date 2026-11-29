@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import org.jetbrains.annotations.ApiStatus
 import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -84,6 +85,20 @@ val CoroutineContext.clientInfo: ClientInfo get() = mcpCallInfo.clientInfo
  * Returns information about the MCP tool that is called.
  */
 val CoroutineContext.currentToolDescriptor: McpToolDescriptor get() = mcpCallInfo.mcpToolDescriptor
+
+/**
+ * Returns the tool that the router tool `execute_tool` dispatches in this call, or `null` outside a dispatched tool.
+ * [currentToolDescriptor] names the router tool in such a call.
+ */
+@get:ApiStatus.Internal
+val CoroutineContext.mcpDispatchedToolOrNull: McpToolDescriptor? get() = get(McpDispatchedToolElement)?.descriptor
+
+/** Carries the [descriptor] of the tool that the router tool dispatches, see [mcpDispatchedToolOrNull]. */
+internal class McpDispatchedToolElement(
+  val descriptor: McpToolDescriptor,
+) : AbstractCoroutineContextElement(McpDispatchedToolElement), IntelliJContextElement {
+  companion object Key : CoroutineContext.Key<McpDispatchedToolElement>
+}
 
 /**
  * The same as [projectOrNull], but throws an McpExpectedError if no project is open.

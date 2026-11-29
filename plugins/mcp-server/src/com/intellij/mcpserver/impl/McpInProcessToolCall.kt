@@ -11,7 +11,9 @@ import com.intellij.mcpserver.McpSessionInvocationMode
 import com.intellij.mcpserver.McpTool
 import com.intellij.mcpserver.McpToolCallResult
 import com.intellij.mcpserver.McpToolInvocationMode
-import com.intellij.mcpserver.elicitation.McpNoElicitationElement
+import com.intellij.mcpserver.elicitation.McpCallerElicitationElement
+import com.intellij.mcpserver.elicitation.McpElicitationProvider
+import com.intellij.mcpserver.elicitation.McpRefusedElicitationProvider
 import com.intellij.mcpserver.settings.McpToolFilterSettings
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -25,8 +27,9 @@ import kotlinx.serialization.json.JsonObject
 /**
  * See [McpServerService.callTool]. The tools of the call are the tools that a session of [options] lists at the call,
  * read once. The call runs with [runMcpToolCall], as the call of an MCP session does, with no MCP session in its context.
- * So a tool gets no progress notification, and an elicitation of a tool fails, see [McpNoElicitationElement]. While the call runs, a document of the IDE merges a
- * change on the disk, as it does for an MCP session.
+ * So a tool gets no progress notification. [elicitationProvider] answers each elicitation of a tool, see
+ * [McpCallerElicitationElement]. Without it, an elicitation fails the call, see [McpRefusedElicitationProvider]. While the
+ * call runs, a document of the IDE merges a change on the disk, as it does for an MCP session.
  */
 internal suspend fun callToolInProcess(
   service: McpServerServiceImpl,
@@ -35,6 +38,7 @@ internal suspend fun callToolInProcess(
   clientInfo: ClientInfo,
   toolName: String,
   arguments: JsonObject,
+  elicitationProvider: McpElicitationProvider?,
 ): McpToolCallResult {
   val invocationMode = options.invocationMode ?: McpToolFilterSettings.getInstance().effectiveInvocationMode
   val tools = sessionTools(service, options, invocationMode)
@@ -68,7 +72,8 @@ internal suspend fun callToolInProcess(
   }
   return coroutineScope {
     FileDocumentManager.getInstance().overrideConflictResolution(ConflictResolution.MERGE, asDisposable())
-    withContext(McpCallAdditionalDataElement(callInfo) + McpNoElicitationElement + ExecutionInitiator.MCP.contextElement) {
+    val elicitation = McpCallerElicitationElement(elicitationProvider ?: McpRefusedElicitationProvider)
+    withContext(McpCallAdditionalDataElement(callInfo) + elicitation + ExecutionInitiator.MCP.contextElement) {
       runMcpToolCall(
         mcpTool = tool,
         arguments = arguments,
