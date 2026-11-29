@@ -4,16 +4,13 @@ package com.jetbrains.python.sdk.uv
 import com.intellij.openapi.application.readAction
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.intellij.python.pyproject.PyProjectToml
 import com.intellij.python.pyproject.PyProjectTomlFile
-import com.intellij.python.pyproject.model.evolution.findModuleFor
-import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspaceLayout
+import com.intellij.python.pyproject.model.evolution.evoPyProjects
+import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspacePyProjects
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.python.uv.backend.PyUvBundle.message
 import com.intellij.python.uv.common.UV_TOOL_ID
@@ -39,10 +36,10 @@ import com.jetbrains.python.packaging.packageRequirements.collectAllNames
 import com.jetbrains.python.packaging.packageRequirements.extractDeclaredDependencies
 import com.jetbrains.python.packaging.packageRequirements.packagesUnavailable
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
-import com.jetbrains.python.project.asPyProjectOrCandidate
 import com.jetbrains.python.project.name
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.project
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.requirements.PyDependenciesFile
 import com.jetbrains.python.uv.UV_LOCK
@@ -276,15 +273,11 @@ class UvPackageManager internal constructor(
     val rootPyProjectToml = (rootFile as? PyProjectTomlFile) ?: return listOf(rootFile)
 
     val uvWorkingDirectory = interpreter.ownerDir
-    val memberModules = readAction {
-      val rootModule = ModuleManager.getInstance(project).modules.firstOrNull { module ->
-        ModuleRootManager.getInstance(module).contentRoots.any { it.toNioPath() == uvWorkingDirectory }
-      } ?: return@readAction emptyList()
-      rootModule.getToolWorkspaceLayout(UV_TOOL_ID)?.memberModules.orEmpty()
+    val root = readAction {
+      project.pyProjects.firstOrNull { pyProject -> pyProject.contentRoots.any { it.toNioPath() == uvWorkingDirectory } }
     }
-    val memberFiles = memberModules.mapNotNull { member ->
-      member.asPyProject()?.let { PyProjectToml.findPyProjectTomlFile(it) }
-    }
+    val members = root?.getToolWorkspacePyProjects(UV_TOOL_ID)?.drop(1).orEmpty()
+    val memberFiles = members.mapNotNull { PyProjectToml.findPyProjectTomlFile(it) }
     return listOf(rootPyProjectToml) + memberFiles
   }
 
@@ -321,53 +314,49 @@ private fun isNewer(version: String, than: String): Boolean {
 
 private class UvWorkspaceSupport(private val project: Project, private val interpreter: PythonInterpreter) : PythonWorkspaceSupport {
   override suspend fun getWorkspaceMembers(projectName: ProjectName): List<PyWorkspaceMember> {
-    val modules = getProjectModules()
-    if (modules.isEmpty()) return listOf(PyWorkspaceMember(projectName.name))
-    return modules.map { module ->
+    val pyProjects = getWorkspacePyProjects()
+    if (pyProjects.isEmpty()) return listOf(PyWorkspaceMember(projectName.name))
+    return pyProjects.map { pyProject ->
       val tomlVf = readAction {
-        ModuleRootManager.getInstance(module).contentRoots.firstOrNull()?.findFileByRelativePath(PY_PROJECT_TOML)
+        pyProject.contentRoots.firstOrNull()?.findFileByRelativePath(PY_PROJECT_TOML)
       }
-      val name = if (tomlVf != null) PyProjectToml.parseCached(project, tomlVf)?.project?.name ?: module.name
-      else module.name
+      val name = if (tomlVf != null) PyProjectToml.parseCached(project, tomlVf)?.project?.name ?: pyProject.name
+      else pyProject.name
       PyWorkspaceMember(name)
     }
   }
 
   override suspend fun getDependencyGroups(projectName: ProjectName): Map<PyWorkspaceMember, List<PyDependencyGroup>> {
-    val modules = getProjectModules()
     val result = mutableMapOf<PyWorkspaceMember, List<PyDependencyGroup>>()
-    for (module in modules) {
-      val (name, groups) = parseModuleGroups(module) ?: continue
+    for (pyProject in getWorkspacePyProjects()) {
+      val (name, groups) = parseGroups(pyProject) ?: continue
       result[PyWorkspaceMember(name)] = groups.map { PyDependencyGroup(it) }
     }
     return result
   }
 
   override suspend fun resolvePyProject(member: PyWorkspaceMember): PyProject? {
-    val module = getProjectModules().firstOrNull { module ->
+    // A member can have no interpreter yet. It is still the target of the install, see [getToolWorkspacePyProjects].
+    return getWorkspacePyProjects().firstOrNull { pyProject ->
       val tomlVf = readAction {
-        ModuleRootManager.getInstance(module).contentRoots
-          .firstNotNullOfOrNull { it.findFileByRelativePath(PY_PROJECT_TOML) }
+        pyProject.contentRoots.firstNotNullOfOrNull { it.findFileByRelativePath(PY_PROJECT_TOML) }
       }
-      val name = if (tomlVf != null) PyProjectToml.parseCached(project, tomlVf)?.project?.name ?: module.name
-      else module.name
+      val name = if (tomlVf != null) PyProjectToml.parseCached(project, tomlVf)?.project?.name ?: pyProject.name
+      else pyProject.name
       name == member.name
-    } ?: return null
-    // A member can have no interpreter yet. It is still the target of the install.
-    return module.asPyProjectOrCandidate()
-  }
-
-  private suspend fun getProjectModules(): List<Module> {
-    val layout = readAction {
-      ModuleManager.getInstance(project).modules.firstNotNullOfOrNull { it.getToolWorkspaceLayout(UV_TOOL_ID) }
     }
-    if (layout != null) return listOf(layout.rootModule) + layout.memberModules
-    return listOfNotNull(project.findModuleFor(interpreter))
   }
 
-  private suspend fun parseModuleGroups(module: Module): Pair<String, List<String>>? {
+  /** The Python projects of the first uv workspace of the project, or else the Python project of [interpreter]. */
+  private suspend fun getWorkspacePyProjects(): List<PyProject> {
+    val workspace = project.pyProjects.firstNotNullOfOrNull { it.getToolWorkspacePyProjects(UV_TOOL_ID) }
+    if (workspace != null) return workspace
+    return listOfNotNull(project.evoPyProjects().firstOrNull { it.interpreter == interpreter }?.pyProject)
+  }
+
+  private suspend fun parseGroups(pyProject: PyProject): Pair<String, List<String>>? {
     val tomlVf = readAction {
-      ModuleRootManager.getInstance(module).contentRoots.firstOrNull()?.findFileByRelativePath(PY_PROJECT_TOML)
+      pyProject.contentRoots.firstOrNull()?.findFileByRelativePath(PY_PROJECT_TOML)
     } ?: return null
     val parsed = PyProjectToml.parseCached(project, tomlVf) ?: return null
     return parsed.project.name to parsed.getDependencyGroupNames()

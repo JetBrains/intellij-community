@@ -8,6 +8,8 @@ import com.intellij.python.junit5Tests.framework.env.pyMockInterpreterWithoutMod
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.setOnWorkspace
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_OWNS_MODULES_KEY
+import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspacePyProjects
+import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.sdk.backend.evolution.EvoWorkspace
 import com.intellij.python.sdk.backend.pyInterpreterDependency
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -84,6 +86,20 @@ internal abstract class PyUvWorkspaceInterpreterTest {
       .describedAs("the entry of each member names the interpreter of the root, so one library carries its roots: $entries")
       .doesNotContainNull()
       .containsOnly(entries.getValue(ROOT))
+  }
+
+  @Test
+  fun `the uv workspace of a member gives the root first and then every member`(): Unit = timeoutRunBlocking(60.seconds) {
+    val memberNames = createUvWorkspace()
+    val member = awaitWorkspace().members.first { it.pyProject.name != ROOT }.pyProject
+
+    val names = member.getToolWorkspacePyProjects(ToolId("uv"))?.map { it.name }
+
+    assertThat(names)
+      .describedAs("a member finds the whole workspace, so the uv package manager reads every member without the modules")
+      .isNotNull
+      .startsWith(ROOT)
+      .containsExactlyInAnyOrder(ROOT, *memberNames.toTypedArray())
   }
 
   /** Writes the root `pyproject.toml` with its two members and syncs the project. Returns the names of the members. */

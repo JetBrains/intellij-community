@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.internal.workspaceBridge
 
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
@@ -10,6 +11,8 @@ import com.intellij.platform.workspace.storage.entities
 import com.intellij.python.community.common.tools.ToolId
 import com.intellij.workspaceModel.ide.legacyBridge.findModule
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.asPyProjectOrCandidate
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -38,6 +41,18 @@ data class ToolWorkspaceLayout internal constructor(
 @ApiStatus.Internal
 fun Module.getToolWorkspaceLayout(toolId: ToolId): ToolWorkspaceLayout? =
   getToolWorkspaceLayout(toolId, project.workspaceModel.currentSnapshot)
+
+/**
+ * The Python projects of the [toolId] workspace that this project takes part in: the root first, then the members. A
+ * member without an interpreter is in the list as a candidate, see [asPyProjectOrCandidate]. `null` when
+ * [getToolWorkspaceLayout] is `null`.
+ */
+@ApiStatus.Internal
+suspend fun PyProject.getToolWorkspacePyProjects(toolId: ToolId): List<PyProject>? {
+  @Suppress("DEPRECATION") val module = residesOnModule
+  val layout = readAction { module.getToolWorkspaceLayout(toolId) } ?: return null
+  return layout.allModules.mapNotNull { it.asPyProjectOrCandidate() }
+}
 
 /** [getToolWorkspaceLayout], read from [storage]. */
 @ApiStatus.Internal
