@@ -63,6 +63,15 @@ fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileInde
 val PyProject.moduleDependencyNames: List<String>
   get() = rootManager()?.orderEntries.orEmpty().filterIsInstance<ModuleOrderEntry>().mapNotNull { it.module?.name }
 
+/**
+ * The content roots of the modules that this project depends on directly in the project model. A Python project or
+ * another module can be such a dependency.
+ */
+@get:ApiStatus.Internal
+@get:RequiresReadLock(generateAssertion = false)
+val PyProject.moduleDependencyContentRoots: List<VirtualFile>
+  get() = rootManager()?.dependencies.orEmpty().flatMap { ModuleRootManager.getInstance(it).contentRoots.asList() }
+
 /** The root manager of the module of this project, or `null` when the module is gone. */
 private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUnless { it.isDisposed }?.let(ModuleRootManager::getInstance)
 

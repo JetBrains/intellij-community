@@ -12,7 +12,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.backend.workspace.workspaceModel
@@ -22,6 +21,8 @@ import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.asPyProjectCandidate
+import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.sdk.InvalidSdkException
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.add.v2.PathHolder
@@ -156,7 +157,7 @@ suspend fun removeTestInterpreterFromOpenProjects(interpreter: PythonInterpreter
 fun Module.setPythonSdkForTests(sdk: Sdk?) {
   val prevSdk = PythonSdkUtil.readStoredPythonSdk(this)
   if (isInterpreterLibraryFlowEnabled()) {
-    val ownerDir = ModuleRootManager.getInstance(this).contentRoots.minByOrNull { it.url }?.toNioPathOrNull()
+    val ownerDir = asPyProjectCandidate()?.contentRoots?.minByOrNull { it.url }?.toNioPathOrNull()
     val key = if (sdk != null && ownerDir != null) blockingForTests { PythonInterpreterRegistry.getInstance(project).putTestSdk(sdk, ownerDir) } else null
     writeInterpreterLibraryEntryForTests(key)
   }
