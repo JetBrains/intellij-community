@@ -78,7 +78,7 @@ interface UastReferenceTestBase {
             )
 
             runInEdtAndWait {
-                myFixture.renameElementAtCaret("myRenamedField")
+                rename(myFixture, "myRenamedField")
             }
 
             myFixture.checkResult(
@@ -145,7 +145,7 @@ interface UastReferenceTestBase {
             )
 
             runInEdtAndWait {
-                myFixture.renameElementAtCaret("Greeting")
+                rename(myFixture, "Greeting")
             }
 
             myFixture.checkResult(
@@ -158,6 +158,11 @@ interface UastReferenceTestBase {
         } finally {
             Disposer.dispose(myDisposable)
         }
+    }
+
+    /** Renames the element at the caret to [newName]; a subclass renames with another engine. */
+    fun rename(myFixture: JavaCodeInsightTestFixture, newName: String) {
+        myFixture.renameElementAtCaret(newName)
     }
 
     private fun registerReferenceContributor(disposable: Disposable, clazz: Class<out PsiReferenceContributor>) {

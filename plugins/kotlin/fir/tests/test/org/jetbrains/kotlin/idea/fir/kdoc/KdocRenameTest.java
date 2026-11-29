@@ -34,7 +34,12 @@ public class KdocRenameTest extends KotlinLightCodeInsightFixtureTestCase {
                 .findTargetElement(getEditor(),
                                    TargetElementUtil.ELEMENT_NAME_ACCEPTED | TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED);
         assertNotNull(element);
-        new RenameProcessor(getProject(), element, newName, true, true).run();
+        rename(element, newName);
         myFixture.checkResultByFile(getTestName(false) + ".kt.after");
+    }
+
+    /** Renames {@code element} to {@code newName}, with the search in comments and in text occurrences; a subclass renames with another engine. */
+    protected void rename(PsiElement element, String newName) {
+        new RenameProcessor(getProject(), element, newName, true, true).run();
     }
 }

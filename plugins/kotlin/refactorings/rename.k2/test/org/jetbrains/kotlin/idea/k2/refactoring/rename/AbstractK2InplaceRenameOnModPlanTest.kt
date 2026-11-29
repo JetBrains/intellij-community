@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.rename
 
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.refactoring.modplan.rename.impl.ModPlanRenameFlow
 import com.intellij.testFramework.PlatformTestUtil
 import org.jetbrains.kotlin.idea.refactoring.rename.doInplaceRenameTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
@@ -24,6 +25,7 @@ abstract class AbstractK2InplaceRenameOnModPlanTest {
     fun enableModPlanRename(testInfo: TestInfo) {
         testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, false)
         Registry.get("refactoring.rename.modPlan").setValue(true, fixture.testRootDisposable)
+        ModPlanRenameFlow.failOnLegacyInTests(fixture.testRootDisposable)
     }
 
     /**

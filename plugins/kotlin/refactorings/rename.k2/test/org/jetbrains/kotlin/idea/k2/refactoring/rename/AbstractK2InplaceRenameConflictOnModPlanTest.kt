@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.rename
 
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.refactoring.modplan.rename.impl.ModPlanRenameFlow
 import org.jetbrains.kotlin.idea.refactoring.rename.checkMarkedRenameResult
 import org.jetbrains.kotlin.idea.refactoring.rename.doInplaceRenameTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
@@ -18,6 +19,7 @@ abstract class AbstractK2InplaceRenameConflictOnModPlanTest {
     @BeforeEach
     fun enableModPlanRename() {
         Registry.get("refactoring.rename.modPlan").setValue(true, fixture.testRootDisposable)
+        ModPlanRenameFlow.failOnLegacyInTests(fixture.testRootDisposable)
     }
 
     /**

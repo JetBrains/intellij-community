@@ -9,9 +9,12 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.impl.JavaPsiFacadeEx
+import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.rename.RenameProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
+import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.analysis.decompiled.light.classes.KtLightClassForDecompiledDeclaration
 import org.jetbrains.kotlin.asJava.elements.KtLightElement
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
@@ -232,6 +235,34 @@ class KotlinDetachedUastTest {
         }
 
         assertTrue(linkedMapOf.any())
+    }
+
+    /** The test of [testRenameHandlers] on the ModPlan engine: the rename of the property also renames the call of its getter in Java. */
+    @Test
+    fun testRenameHandlersOnModPlan() {
+        val javaFile = myFixture.configureByText(
+            "JavaClass.java", """
+            class JavaClass {
+              void foo(){
+                 new MyClass().getBar();
+              }
+            }
+        """
+        )
+
+        myFixture.configureByText(
+            "MyClass.kt", """
+            class MyClass() {
+              val b<caret>ar = 42
+            }
+        """
+        )
+
+        runInEdtAndWait {
+            ModPlanRenameTestSupport.renameOnModPlan(myFixture.project, myFixture.elementAtCaret, "newName", ModPlanOptionValues.EMPTY)
+        }
+
+        assertTrue(javaFile.text.contains("new MyClass().getNewName();"))
     }
 
     @Test

@@ -3,6 +3,7 @@
 package org.jetbrains.kotlin.idea.fir.refactoring
 
 import com.intellij.codeInsight.TargetElementUtil
+import com.intellij.psi.PsiElement
 import com.intellij.refactoring.rename.RenameProcessor
 import org.jetbrains.kotlin.idea.base.test.TestRoot
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
@@ -10,7 +11,7 @@ import org.jetbrains.kotlin.test.TestMetadata
 
 @TestRoot("refactorings/rename.k2")
 @TestMetadata("testData/rename/simpleNameReference")
-class SimpleNameReferenceRenameTest : KotlinLightCodeInsightFixtureTestCase() {
+open class SimpleNameReferenceRenameTest : KotlinLightCodeInsightFixtureTestCase() {
 
     fun testRenameLabel() {
         doTest("foo")
@@ -48,7 +49,12 @@ class SimpleNameReferenceRenameTest : KotlinLightCodeInsightFixtureTestCase() {
                 TargetElementUtil.ELEMENT_NAME_ACCEPTED or TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED
             )
         assertNotNull(element)
-        RenameProcessor(project, element!!, newName, true, true).run()
+        rename(element!!, newName)
         myFixture.checkResultByFile(getTestName(true) + ".kt.after")
+    }
+
+    /** Renames [element] to [newName], with the search in comments and in text occurrences; a subclass renames with another engine. */
+    protected open fun rename(element: PsiElement, newName: String) {
+        RenameProcessor(project, element, newName, true, true).run()
     }
 }

@@ -20,7 +20,7 @@ import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
 
-class RenameKotlinClassInDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
+open class RenameKotlinClassInDumbModeTest : KotlinLightCodeInsightFixtureTestCase() {
 
     override fun setUp() {
         super.setUp()

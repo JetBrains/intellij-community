@@ -2,12 +2,16 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.rename
 
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiMethod
 import com.intellij.refactoring.modplan.ModPlanOptionValues
+import com.intellij.refactoring.modplan.impl.ModPlanFlow
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
+import com.intellij.refactoring.modplan.rename.impl.ModPlanRenameFlow
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
+import com.intellij.refactoring.rename.RenameProcessor
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinRenameOptions
@@ -161,6 +165,26 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
             "fun use(flag: Flag) {\n    val active = flag.isEnabled\n    flag.setActive(!active)\n}",
             runReadActionBlocking { user.text },
         )
+    }
+
+    /** The rename dialog gets the wrapper of the property from the rename handler, and runs it on the ModPlan flow. */
+    @Test
+    fun testRenameOfTheWrapperInTheRenameDialogRunsOnModPlan() {
+        Registry.get("refactoring.rename.modPlan").setValue(true, testRootDisposable)
+        ModPlanRenameFlow.failOnLegacyInTests(testRootDisposable)
+        val counter = myFixture.addFileToProject("Counter.java", "public class Counter {\n  public int getTotal() { return 0; }\n  public void setTotal(int total) {}\n}")
+        val user = myFixture.addFileToProject("counter.kt", "fun use(counter: Counter) {\n    counter.total = counter.total + 1\n}")
+        val wrapper = runReadActionBlocking { findSyntheticProperty(user, user.text.indexOf("total")) }
+        assertNotNull(wrapper)
+
+        val result = runInEdtWithAnalysis { RenameProcessor(project, wrapper!!, "sum", false, false).runOnModPlan(false) }
+
+        assertEquals(ModPlanFlow.Result.DONE, result)
+        assertEquals(
+            "public class Counter {\n  public int getSum() { return 0; }\n  public void setSum(int total) {}\n}",
+            runReadActionBlocking { counter.text },
+        )
+        assertEquals("fun use(counter: Counter) {\n    counter.sum = counter.sum + 1\n}", runReadActionBlocking { user.text })
     }
 
     private fun addIsProperty(): Pair<PsiFile, PsiFile> =

@@ -9,7 +9,7 @@ import org.jetbrains.uast.test.common.kotlin.UastReferenceTestBase
 import org.junit.jupiter.api.Test
 
 @TestApplication
-class FirUastReferenceTest : UastReferenceTestBase {
+open class FirUastReferenceTest : UastReferenceTestBase {
     companion object {
         private val descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
         private val projectFixture = kotlinProjectFixture(descriptor)

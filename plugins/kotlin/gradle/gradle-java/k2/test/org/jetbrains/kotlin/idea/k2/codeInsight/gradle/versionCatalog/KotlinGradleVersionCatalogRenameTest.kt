@@ -28,33 +28,33 @@ import kotlin.test.assertNotNull
 @TestRoot("gradle/gradle-java/k2")
 @TestDataPath("\$CONTENT_ROOT")
 @TestMetadata("../../../idea/tests/testData/gradle/versionCatalog/rename")
-class KotlinGradleVersionCatalogRenameTest : AbstractGradleCodeInsightTest() {
+open class KotlinGradleVersionCatalogRenameTest : AbstractGradleCodeInsightTest() {
 
     @ParameterizedTest
     @BaseGradleVersionSource
     @TestMetadata("renameLibraryInToml.test")
-    fun testRenameLibraryInToml(gradleVersion: GradleVersion) {
+    open fun testRenameLibraryInToml(gradleVersion: GradleVersion) {
         verifyRenameOfDeclaration(gradleVersion)
     }
 
     @ParameterizedTest
     @BaseGradleVersionSource
     @TestMetadata("renameVersionInToml.test")
-    fun testRenameVersionInToml(gradleVersion: GradleVersion) {
+    open fun testRenameVersionInToml(gradleVersion: GradleVersion) {
         verifyRenameOfDeclaration(gradleVersion)
     }
 
     @ParameterizedTest
     @BaseGradleVersionSource
     @TestMetadata("renamePluginInToml.test")
-    fun testRenamePluginInToml(gradleVersion: GradleVersion) {
+    open fun testRenamePluginInToml(gradleVersion: GradleVersion) {
         verifyRenameOfDeclaration(gradleVersion)
     }
 
     @ParameterizedTest
     @BaseGradleVersionSource
     @TestMetadata("renameBundleInToml.test")
-    fun testRenameBundleInToml(gradleVersion: GradleVersion) {
+    open fun testRenameBundleInToml(gradleVersion: GradleVersion) {
         verifyRenameOfDeclaration(gradleVersion)
     }
 
@@ -66,12 +66,17 @@ class KotlinGradleVersionCatalogRenameTest : AbstractGradleCodeInsightTest() {
             codeInsightFixture.configureFromExistingVirtualFile(mainFile)
             runInEdtAndWait {
                 TestDialogManager.setTestDialog(TestDialog.OK)
-                codeInsightFixture.renameElementAtCaret(newName)
+                rename(newName)
 
                 openUsageAndAssertRenamed(usagePath)
                 assertUsageNavigatesToDeclaration(mainFile, newName)
             }
         }
+    }
+
+    /** Renames the element at the caret to [newName]; a subclass renames with another engine. */
+    protected open fun rename(newName: String) {
+        codeInsightFixture.renameElementAtCaret(newName)
     }
 
     private fun openUsageAndAssertRenamed(usagePath: String) {
