@@ -118,7 +118,7 @@ internal class VisualLineFragmentsIteratorTest {
   @Test
   fun `a fold region across lines ends on the next logical line`(): Unit = withEditor("ab\ncd") { editor ->
     editor.addCollapsedFoldRegion(1, 4, ".")
-    val iterable = VisualLineFragmentsIterator.create(editor.view, editor.document.documentText, 0, false, false)
+    val iterable = VisualLineFragmentsIterator.create(editor.view, editor.document.documentText, 0, false)
     val logicalLines = iterable.map { it.startLogicalLine..it.endLogicalLine }
     assertEquals(listOf(0..0, 0..1, 1..1), logicalLines)
     assertEquals(
@@ -159,7 +159,7 @@ internal class VisualLineFragmentsIteratorTest {
 
   @Test
   fun `next fails after the last fragment`(): Unit = withEditor("abc") { editor ->
-    val iterable = VisualLineFragmentsIterator.create(editor.view, editor.document.documentText, 0, false, false)
+    val iterable = VisualLineFragmentsIterator.create(editor.view, editor.document.documentText, 0, false)
     val iterator = iterable.iterator()
     assertEquals(Kind.TEXT, iterator.next().kind())
     assertFalse(iterator.hasNext())
@@ -183,7 +183,6 @@ internal class VisualLineFragmentsIteratorTest {
         editor.document.documentText,
         visualLines,
         null,
-        false,
       ).map { it.state(editor.originX()) }
       val byOffset = editor.fragmentsAt(visualLines.visualLineStartOffset)
       assertEquals(byVisualLine, byOffset, "visual line ${visualLines.visualLine}")
@@ -207,6 +206,22 @@ internal class VisualLineFragmentsIteratorTest {
     editor.alignRight()
     assertTrue(editor.offsetToPoint2D(0, false, false).x > 500, "the line must be shifted to the right")
     assertEquals(LINE_WITH_INLAY_AND_FOLD_REGION, editor.checkFragmentCoordinates(true))
+  }
+
+  @Test
+  fun `an aligned iteration follows the alignment of its snapshot`(): Unit = withEditor("ab") { editor ->
+    editor.alignRight()
+    val rightAligned = editor.stateSnapshot
+    val rightAlignedStartX = editor.offsetToPoint2D(0, false, false).x
+    editor.setHorizontalTextAlignment(EditorImpl.TEXT_ALIGNMENT_LEFT)
+    assertEquals(editor.originX().toDouble(), editor.offsetToPoint2D(0, false, false).x)
+
+    val document = editor.document.documentText
+    val fragments = VisualLineFragmentsIterator.createAligned(editor.view, document, 0, false, rightAligned)
+    assertEquals(rightAlignedStartX, fragments.first().startX.toDouble())
+    val visualLines = VisualLinesIterator(editor, 0)
+    val lineFragments = VisualLineFragmentsIterator.createAligned(editor.view, document, visualLines, rightAligned)
+    assertEquals(rightAlignedStartX, lineFragments.first().startX.toDouble())
   }
 
   @Test
@@ -341,7 +356,7 @@ private data class FragmentState(
 )
 
 private fun EditorImpl.fragmentsAt(offset: Int, beforeSoftWrap: Boolean = false): List<FragmentState> {
-  val iterable = VisualLineFragmentsIterator.create(view, document.documentText, offset, beforeSoftWrap, false)
+  val iterable = VisualLineFragmentsIterator.create(view, document.documentText, offset, beforeSoftWrap)
   return iterable.map { it.state(originX()) }
 }
 
@@ -352,7 +367,12 @@ private fun EditorImpl.fragmentsAt(offset: Int, beforeSoftWrap: Boolean = false)
  */
 private fun EditorImpl.checkFragmentCoordinates(align: Boolean): List<Kind> {
   val kinds = ArrayList<Kind>()
-  for (fragment in VisualLineFragmentsIterator.create(view, document.documentText, 0, false, align)) {
+  val fragments = if (align) {
+    VisualLineFragmentsIterator.createAligned(view, document.documentText, 0, false, stateSnapshot)
+  } else {
+    VisualLineFragmentsIterator.create(view, document.documentText, 0, false)
+  }
+  for (fragment in fragments) {
     val kind = fragment.kind()
     val name = "$kind ${fragment.startOffset}..${fragment.endOffset}"
     assertEquals(fragment.startX, fragment.visualColumnToX(fragment.startVisualColumn), "$name: x of the start column")

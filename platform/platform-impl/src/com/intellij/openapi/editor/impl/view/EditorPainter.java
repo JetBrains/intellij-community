@@ -1764,7 +1764,8 @@ public final class EditorPainter implements TextDrawingCallback {
       }
       else {
         float lastX = -1;
-        for (var fragment : VisualLineFragmentsIterator.create(myView, myDocument, startOffset, false, true)) {
+        var fragments = VisualLineFragmentsIterator.createAligned(myView, myDocument, startOffset, false, myState);
+        for (var fragment : fragments) {
           int minOffset = fragment.getMinOffset();
           int maxOffset = fragment.getMaxOffset();
           if (startOffset == endOffset) {
@@ -1970,7 +1971,7 @@ public final class EditorPainter implements TextDrawingCallback {
       boolean marginReached = false;
       double visitStartX = myClip.getMinX() - myVisitMargin;
       double visitEndX = myClip.getMaxX() + myVisitMargin;
-      for (var fragment : VisualLineFragmentsIterator.create(myView, myDocument, visLineIterator, null, true)) {
+      for (var fragment : VisualLineFragmentsIterator.createAligned(myView, myDocument, visLineIterator, myState)) {
         int fragmentStartOffset = fragment.getStartOffset();
         int start = fragmentStartOffset;
         int end = fragment.getEndOffset();

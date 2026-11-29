@@ -34,7 +34,7 @@ interface XCorrector {
                                     @NotNull SettingsSnapshot settings,
                                     @NotNull EditorRegistry registry) {
     return state.isRightAligned()
-           ? new RightAligned(view, viewSnapshot, settings, registry)
+           ? new RightAligned(view, viewSnapshot, state, settings, registry)
            : new LeftAligned(view, viewSnapshot, insets, settings, registry);
   }
 
@@ -128,44 +128,47 @@ interface XCorrector {
   final class RightAligned implements XCorrector {
     private final EditorView myView;
     private final EditorViewSnapshot myViewSnapshot;
+    private final EditorStateSnapshot myState;
     private final SettingsSnapshot mySettings;
     private final EditorRegistry myRegistry;
 
     private RightAligned(
       @NotNull EditorView view,
       @NotNull EditorViewSnapshot viewSnapshot,
+      @NotNull EditorStateSnapshot state,
       @NotNull SettingsSnapshot settings,
       @NotNull EditorRegistry registry
     ) {
       myView = view;
       myViewSnapshot = viewSnapshot;
+      myState = state;
       mySettings = settings;
       myRegistry = registry;
     }
 
     @Override
     public float startX(int line) {
-      return myView.getRightAlignmentLineStartX(line);
+      return myView.getRightAlignmentLineStartX(line, myState);
     }
 
     @Override
     public int lineWidth(int line, float x) {
-      return (int)(x - myView.getRightAlignmentLineStartX(line));
+      return (int)(x - myView.getRightAlignmentLineStartX(line, myState));
     }
 
     @Override
     public int emptyTextX() {
-      return myView.getRightAlignmentMarginX();
+      return myView.getRightAlignmentMarginX(myState);
     }
 
     @Override
     public int minX(int startLine, int endLine) {
-      return myView.getRightAlignmentMarginX() - myView.getMaxTextWidthInLineRange(startLine, endLine - 1) - 1;
+      return myView.getRightAlignmentMarginX(myState) - myView.getMaxTextWidthInLineRange(startLine, endLine - 1) - 1;
     }
 
     @Override
     public int maxX(int startLine, int endLine) {
-      return myView.getRightAlignmentMarginX() - 1;
+      return myView.getRightAlignmentMarginX(myState) - 1;
     }
 
     @Override
@@ -190,7 +193,7 @@ interface XCorrector {
 
     @Override
     public int marginX(float marginWidth) {
-      return (int)(myView.getRightAlignmentMarginX() - marginWidth);
+      return (int)(myView.getRightAlignmentMarginX(myState) - marginWidth);
     }
 
     private boolean isMarginShown() {
@@ -205,7 +208,7 @@ interface XCorrector {
       List<Integer> margins = mySettings.getSoftMargins();
       List<Integer> result = new ArrayList<>(margins.size());
       for (Integer margin : margins) {
-        result.add((int)(myView.getRightAlignmentMarginX() - margin * myView.getPlainSpaceWidth()));
+        result.add((int)(myView.getRightAlignmentMarginX(myState) - margin * myView.getPlainSpaceWidth()));
       }
       return result;
     }

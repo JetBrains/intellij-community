@@ -13,6 +13,7 @@ import com.intellij.openapi.editor.ex.DocumentTextUtil;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.ex.InlayModelEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.FoldingKeys;
 import com.intellij.openapi.editor.impl.FoldingModelInternal;
 import com.intellij.openapi.editor.impl.SoftWrapModelImpl;
@@ -147,7 +148,7 @@ final class EditorCoordinateMapper {
     int maxVisualColumn = 0;
     int maxLogicalColumn = 0;
     int endLogicalLine = line;
-    for (var fragment : createVisualLineFragmentsIterator(document, offset, beforeSoftWrap, false)) {
+    for (var fragment : VisualLineFragmentsIterator.create(myView, document, offset, beforeSoftWrap)) {
       if (!pos.leansForward && offset == fragment.getVisualLineStartOffset()) {
         return new VisualPosition(visualLine, fragment.getStartVisualColumn());
       }
@@ -212,7 +213,7 @@ final class EditorCoordinateMapper {
     int maxOffset = offset;
     LogicalPosition delayedResult = null;
     boolean delayedInlay = false;
-    for (var fragment : createVisualLineFragmentsIterator(document, offset, false, false)) {
+    for (var fragment : VisualLineFragmentsIterator.create(myView, document, offset, false)) {
       FoldRegion foldRegion = fragment.getFoldRegion();
       if (foldRegion instanceof CustomFoldRegion) {
         return new LogicalPosition(fragment.getStartLogicalLine(), fragment.getStartLogicalColumn());
@@ -329,10 +330,10 @@ final class EditorCoordinateMapper {
     return visualLineStartOffset(document, current, true);
   }
 
-  float getRightAlignmentLineStartX(int visualLine) {
-    checkRightAlignment();
+  float getRightAlignmentLineStartX(int visualLine, @NotNull EditorStateSnapshot state) {
+    checkRightAlignment(state);
     DocumentText document = myDocument.getDocumentText();
-    int max = getRightAlignmentMarginX();
+    int max = getRightAlignmentMarginX(state);
     float shift = visualLine == 0 ? getPrefixTextWidthInPixels() : 0;
     if (visualLine >= getVisibleLineCount(document)) {
       return max - shift;
@@ -342,11 +343,11 @@ final class EditorCoordinateMapper {
     return Math.max(max - lineWidth, 0);
   }
 
-  int getRightAlignmentMarginX() {
-    checkRightAlignment();
+  int getRightAlignmentMarginX(@NotNull EditorStateSnapshot state) {
+    checkRightAlignment(state);
     EditorEx editor = myView.getEditor();
     JScrollBar vsb = editor.getScrollPane().getVerticalScrollBar();
-    int vsbWidth = vsb != null && editor.getVerticalScrollbarOrientation() == EditorEx.VERTICAL_SCROLLBAR_RIGHT
+    int vsbWidth = vsb != null && state.getVerticalScrollbarOrientation() == EditorEx.VERTICAL_SCROLLBAR_RIGHT
                    ? vsb.getWidth()
                    : 0;
     return editor.getContentComponent().getWidth()
@@ -359,13 +360,15 @@ final class EditorCoordinateMapper {
   @NotNull VisualPosition xyToVisualPosition(@NotNull DocumentText document, @NotNull Point2D p) {
     int visualLine = yToVisualLine((int) p.getY());
     int lastColumn = 0;
-    float x = getStartX(visualLine);
+    EditorStateSnapshot state = getStateSnapshot();
+    float x = getStartX(visualLine, state);
     float px = (float) p.getX();
     int logicalLine = -1;
     if (visualLine < getVisibleLineCount(document)) {
       int maxOffset = 0;
       int visualLineStartOffset = visualLineToOffset(document, visualLine);
-      for (var fragment : createVisualLineFragmentsIterator(document, visualLineStartOffset, false, true)) {
+      var fragments = VisualLineFragmentsIterator.createAligned(myView, document, visualLineStartOffset, false, state);
+      for (var fragment : fragments) {
         if (fragment.getFoldRegion() instanceof CustomFoldRegion) {
           return new VisualPosition(visualLine, 0);
         }
@@ -454,13 +457,15 @@ final class EditorCoordinateMapper {
     int visualLine = pos.line;
     int column = pos.column;
     int y = visualLineToY(document, visualLine);
-    float x = getStartX(visualLine);
+    EditorStateSnapshot state = getStateSnapshot();
+    float x = getStartX(visualLine, state);
     int lastColumn = 0;
     int logicalLine = -1;
     if (visualLine < getVisibleLineCount(document)) {
       int maxOffset = 0;
       int visualLineStartOffset = visualLineToOffset(document, visualLine);
-      for (var fragment : createVisualLineFragmentsIterator(document, visualLineStartOffset, false, true)) {
+      var fragments = VisualLineFragmentsIterator.createAligned(myView, document, visualLineStartOffset, false, state);
+      for (var fragment : fragments) {
         if (fragment.getFoldRegion() instanceof CustomFoldRegion) {
           return new Point2D.Double(fragment.getStartX(), y);
         }
@@ -510,9 +515,10 @@ final class EditorCoordinateMapper {
     int visualLine = offsetToVisualLine(document, offset, beforeSoftWrap);
     int visualLineStartOffset = visualLineToOffset(document, visualLine);
     int y = visualLineToY(document, visualLine);
-    float x = getStartX(visualLine);
+    EditorStateSnapshot state = getStateSnapshot();
+    float x = getStartX(visualLine, state);
     boolean firstFragment = true;
-    for (var fragment : createVisualLineFragmentsIterator(document, offset, beforeSoftWrap, true)) {
+    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, document, offset, beforeSoftWrap, state)) {
       if (firstFragment && offset == visualLineStartOffset && !leanTowardsLargerOffsets ||
           fragment.getFoldRegion() instanceof CustomFoldRegion) {
         x = fragment.getStartX();
@@ -591,19 +597,10 @@ final class EditorCoordinateMapper {
     return remainingVisColumns - inlayCount;
   }
 
-  private float getStartX(int line) {
-    return isRightAligned()
-           ? getRightAlignmentLineStartX(line)
+  private float getStartX(int line, @NotNull EditorStateSnapshot state) {
+    return state.isRightAligned()
+           ? getRightAlignmentLineStartX(line, state)
            : getInsets().left + (line == 0 ? getPrefixTextWidthInPixels() : 0);
-  }
-
-  private @NotNull Iterable<VisualLineFragment> createVisualLineFragmentsIterator(
-    @NotNull DocumentText document,
-    int offset,
-    boolean beforeSoftWrap,
-    boolean align
-  ) {
-    return VisualLineFragmentsIterator.create(myView, document, offset, beforeSoftWrap, align);
   }
 
   private @NotNull VisualLinesIterator createVisualLinesIterator(@NotNull DocumentText document, int visualLine) {
@@ -626,16 +623,16 @@ final class EditorCoordinateMapper {
     return myView.getLineHeight();
   }
 
-  private boolean isRightAligned() {
-    return myView.getEditor().isRightAligned();
+  private @NotNull EditorStateSnapshot getStateSnapshot() {
+    return myView.getEditor().getStateSnapshot();
   }
 
   private EditorSizeManager getSizeManager() {
     return myView.getSizeManager();
   }
 
-  private void checkRightAlignment() {
-    if (!isRightAligned()) {
+  private static void checkRightAlignment(@NotNull EditorStateSnapshot state) {
+    if (!state.isRightAligned()) {
       throw new IllegalStateException("Editor is not right-aligned");
     }
   }

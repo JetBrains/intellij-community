@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.FoldingModelEx;
 import com.intellij.openapi.editor.ex.InlayModelEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.SoftWrapModelImpl;
 import com.intellij.openapi.editor.impl.softwrap.CustomWrapToSoftWrapAdapter;
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapEx;
@@ -30,17 +31,37 @@ import java.util.NoSuchElementException;
  * as fragments.
  */
 final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> {
+  /**
+   * Iterates over the fragments of the visual line at {@code offset}. The line starts at the left inset.
+   */
   static @NotNull Iterable<VisualLineFragment> create(
     @NotNull EditorView view,
     @NotNull DocumentText document,
     int offset,
-    boolean beforeSoftWrap,
-    boolean align
+    boolean beforeSoftWrap
   ) {
-    return () -> new VisualLineFragmentsIterator(view, document, offset, beforeSoftWrap, align);
+    return () -> new VisualLineFragmentsIterator(view, document, offset, beforeSoftWrap, view.getInsets().left);
   }
 
   /**
+   * Iterates over the fragments of the visual line at {@code offset}. The line starts where the text alignment of
+   * {@code state} puts it.
+   */
+  static @NotNull Iterable<VisualLineFragment> createAligned(
+    @NotNull EditorView view,
+    @NotNull DocumentText document,
+    int offset,
+    boolean beforeSoftWrap,
+    @NotNull EditorStateSnapshot state
+  ) {
+    return () -> {
+      float xOffset = alignedXOffset(view, state, offset, beforeSoftWrap);
+      return new VisualLineFragmentsIterator(view, document, offset, beforeSoftWrap, xOffset);
+    };
+  }
+
+  /**
+   * Iterates over the fragments of the current line of {@code visualLinesIterator}. The line starts at the left inset.
    * If {@code quickEvaluationListener} is provided, quick approximate iteration mode becomes enabled, listener will be invoked
    * if approximation will in fact be used during width calculation.
    */
@@ -48,10 +69,48 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     @NotNull EditorView view,
     @NotNull DocumentText document,
     @NotNull VisualLinesIterator visualLinesIterator,
-    @Nullable Runnable quickEvaluationListener,
-    boolean align
+    @Nullable Runnable quickEvaluationListener
   ) {
-    return () -> new VisualLineFragmentsIterator(view, document, visualLinesIterator, quickEvaluationListener, align);
+    return () -> {
+      float xOffset = view.getInsets().left;
+      return new VisualLineFragmentsIterator(view, document, visualLinesIterator, quickEvaluationListener, xOffset);
+    };
+  }
+
+  /**
+   * Iterates over the fragments of the current line of {@code visualLinesIterator}. The line starts where the text
+   * alignment of {@code state} puts it.
+   */
+  static @NotNull Iterable<VisualLineFragment> createAligned(
+    @NotNull EditorView view,
+    @NotNull DocumentText document,
+    @NotNull VisualLinesIterator visualLinesIterator,
+    @NotNull EditorStateSnapshot state
+  ) {
+    return () -> {
+      float xOffset = alignedXOffset(view, state, visualLinesIterator.getVisualLine());
+      return new VisualLineFragmentsIterator(view, document, visualLinesIterator, null, xOffset);
+    };
+  }
+
+  private static float alignedXOffset(
+    @NotNull EditorView view,
+    @NotNull EditorStateSnapshot state,
+    int offset,
+    boolean beforeSoftWrap
+  ) {
+    if (state.isRightAligned()) {
+      int visualLine = view.offsetToVisualLine(offset, beforeSoftWrap);
+      return view.getRightAlignmentLineStartX(visualLine, state);
+    }
+    return view.getInsets().left;
+  }
+
+  private static float alignedXOffset(@NotNull EditorView view, @NotNull EditorStateSnapshot state, int visualLine) {
+    if (state.isRightAligned()) {
+      return view.getRightAlignmentLineStartX(visualLine, state);
+    }
+    return view.getInsets().left;
   }
 
   private final EditorView myView;
@@ -82,7 +141,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     @NotNull DocumentText document,
     int offset,
     boolean beforeSoftWrap,
-    boolean align
+    float xOffset
   ) {
     FoldingModelEx foldingModel = view.getFoldingModel();
     SoftWrapModelImpl softWrapModel = view.getSoftWrapModel();
@@ -95,13 +154,6 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       startOrPrevWrapIndex
     );
     int startFoldingIndex = foldingModel.getLastCollapsedRegionBefore(visualLineStartOffset) + 1;
-    float xOffset;
-    if (align && view.getEditor().isRightAligned()) {
-      int visualLine = view.offsetToVisualLine(offset, beforeSoftWrap);
-      xOffset = view.getRightAlignmentLineStartX(visualLine);
-    } else {
-      xOffset = view.getInsets().left;
-    }
     int startLogicalLine = document.lineNumber(visualLineStartOffset);
     this(
       view,
@@ -120,15 +172,9 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     @NotNull DocumentText document,
     @NotNull VisualLinesIterator visualLinesIterator,
     @Nullable Runnable quickEvaluationListener,
-    boolean align
+    float xOffset
   ) {
     assert !visualLinesIterator.atEnd();
-    float xOffset;
-    if (align && view.getEditor().isRightAligned()) {
-      xOffset = view.getRightAlignmentLineStartX(visualLinesIterator.getVisualLine());
-    } else {
-      xOffset = view.getInsets().left;
-    }
     this(
       view,
       document,

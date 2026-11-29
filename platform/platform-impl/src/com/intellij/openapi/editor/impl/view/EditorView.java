@@ -31,6 +31,7 @@ import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.impl.CaretModelImpl;
 import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.FocusModeModel;
 import com.intellij.openapi.editor.impl.FoldingModelInternal;
 import com.intellij.openapi.editor.impl.FontInfo;
@@ -641,12 +642,12 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return myTextLayoutCache;
   }
 
-  float getRightAlignmentLineStartX(int visualLine) {
-    return myMapper.getRightAlignmentLineStartX(visualLine);
+  float getRightAlignmentLineStartX(int visualLine, @NotNull EditorStateSnapshot state) {
+    return myMapper.getRightAlignmentLineStartX(visualLine, state);
   }
 
-  int getRightAlignmentMarginX() {
-    return myMapper.getRightAlignmentMarginX();
+  int getRightAlignmentMarginX(@NotNull EditorStateSnapshot state) {
+    return myMapper.getRightAlignmentMarginX(state);
   }
 
   /**
