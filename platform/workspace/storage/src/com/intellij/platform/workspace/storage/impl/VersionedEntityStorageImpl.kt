@@ -225,17 +225,23 @@ public open class VersionedEntityStorageImpl(
 ) : VersionedEntityStorage {
   private val currentSnapshot: AtomicReference<StorageSnapshotCache> =
     AtomicReference(sharedValuesCache?.let { StorageSnapshotCache(INITIAL_VERSION, it, initialStorage) })
-  private val valuesCache: ValuesCache
+  /**
+   * The cache of the current storage, with this storage. A reader takes both from one object:
+   * a [replace] between two reads of [currentPointer] gives the cache of one storage and the other storage.
+   */
+  private val snapshotCache: StorageSnapshotCache
     get() {
       val pointer = currentPointer
       val snapshotCache = currentSnapshot.get()
       if (snapshotCache == null || pointer.version != snapshotCache.storageVersion) {
-        val cache = ValuesCache()
-        currentSnapshot.set(StorageSnapshotCache(pointer.version, cache, pointer.storage))
-        return cache
+        val newSnapshotCache = StorageSnapshotCache(pointer.version, ValuesCache(), pointer.storage)
+        currentSnapshot.set(newSnapshotCache)
+        return newSnapshotCache
       }
-      return snapshotCache.cache
+      return snapshotCache
     }
+  private val valuesCache: ValuesCache
+    get() = snapshotCache.cache
 
   private val lock = ThreadContextAwareReentrantLock()
 
@@ -251,11 +257,15 @@ public open class VersionedEntityStorageImpl(
   public val pointer: Current
     get() = currentPointer
 
-  override fun <R> cachedValue(value: CachedValue<R>): R =
-    valuesCache.cachedValue(value, current)
+  override fun <R> cachedValue(value: CachedValue<R>): R {
+    val snapshotCache = snapshotCache
+    return snapshotCache.cache.cachedValue(value, snapshotCache.storage)
+  }
 
-  override fun <P, R> cachedValue(value: CachedValueWithParameter<P, R>, parameter: P): R =
-    valuesCache.cachedValue(value, parameter, current)
+  override fun <P, R> cachedValue(value: CachedValueWithParameter<P, R>, parameter: P): R {
+    val snapshotCache = snapshotCache
+    return snapshotCache.cache.cachedValue(value, parameter, snapshotCache.storage)
+  }
 
   override fun <R> clearCachedValue(value: CachedValue<R>): Unit = valuesCache.clearCachedValue(value)
   override fun <P, R> clearCachedValue(value: CachedValueWithParameter<P, R>, parameter: P): Unit =
