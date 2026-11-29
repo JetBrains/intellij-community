@@ -10,6 +10,7 @@ import git4idea.remote.hosting.ValidatingHostedGitRepositoryConnectionFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.request.getCurrentUser
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
@@ -17,8 +18,9 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
 import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
+@ApiStatus.Internal
 @Service(Service.Level.PROJECT)
-internal class GitLabProjectConnectionManager(private val project: Project, cs: CoroutineScope) :
+class GitLabProjectConnectionManager(private val project: Project, cs: CoroutineScope) :
   SingleHostedGitRepositoryConnectionManager<GitLabRemoteMapping, GitLabAccount, GitLabProjectConnection> {
 
   private val accountManager = service<GitLabAccountManager>()
@@ -76,5 +78,5 @@ internal class GitLabProjectConnectionManager(private val project: Project, cs: 
   override suspend fun openConnection(repo: GitLabRemoteMapping, account: GitLabAccount): GitLabProjectConnection? =
     delegate.openConnection(repo, account)
 
-  override suspend fun closeConnection() = delegate.closeConnection()
+  override suspend fun closeConnection(): Unit = delegate.closeConnection()
 }

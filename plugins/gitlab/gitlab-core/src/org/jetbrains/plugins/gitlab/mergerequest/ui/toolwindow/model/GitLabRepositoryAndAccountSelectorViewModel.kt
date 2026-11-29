@@ -22,7 +22,7 @@ import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 @ApiStatus.Internal
 class GitLabRepositoryAndAccountSelectorViewModel(
-  internal val project: Project,
+  val project: Project,
   private val scope: CoroutineScope,
   projectsManager: GitLabRepositoriesManager,
   val accountManager: GitLabAccountManager,

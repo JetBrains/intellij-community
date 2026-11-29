@@ -5,11 +5,13 @@ import com.intellij.collaboration.async.combineState
 import com.intellij.collaboration.util.URIUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
-internal object GitLabProjectsAndAccountsUtil {
+@ApiStatus.Internal
+object GitLabProjectsAndAccountsUtil {
   fun createSingleProjectAndAccountState(
     cs: CoroutineScope,
     projectsManager: GitLabRepositoriesManager,

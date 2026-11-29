@@ -4,10 +4,12 @@ package org.jetbrains.plugins.gitlab.mergerequest.util
 import com.intellij.collaboration.async.combineState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
-internal object GitLabMergeRequestsUtil {
+@ApiStatus.Internal
+object GitLabMergeRequestsUtil {
   fun repoAndAccountState(
     projectsState: StateFlow<Set<GitLabRemoteMapping>>,
     accountsState: StateFlow<Set<GitLabAccount>>,
