@@ -995,7 +995,10 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - sf:SEARCH_IN_COMMENTS:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SEARCH_TEXT_OCCURRENCES:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SKIP_READ_ONLY_USAGES:com.intellij.refactoring.modplan.ModPlanOption
+- sf:START_PLACE:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SUBSTITUTE_TARGET:com.intellij.refactoring.modplan.ModPlanOption
+- s:findStartElement(com.intellij.refactoring.modplan.ModPlanRequest):com.intellij.psi.PsiElement
+- s:formatStartPlace(com.intellij.psi.PsiFile,I):java.lang.String
 - s:newNameOfSubject(I):com.intellij.refactoring.modplan.ModPlanOption
 - s:relatedRename(java.lang.String,com.intellij.psi.PsiElement,java.lang.String):java.lang.String
 - s:renamerIds(com.intellij.refactoring.modplan.ModPlanOptionValues):java.util.Set

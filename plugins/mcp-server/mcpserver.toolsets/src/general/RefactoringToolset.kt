@@ -293,8 +293,9 @@ class RefactoringToolset : McpToolset {
       readAction {
         if (++attempts > MAX_ANALYSIS_ATTEMPTS) return@readAction null
         val element = ready.element() ?: return@readAction null
-        val renameRequest = ModPlanRenameRefactoring.request(project, element, newName, substitute = true,
-                                                             modPlanOptions(applyAutomaticRenamers, searchInComments, searchInText))
+        val options = modPlanOptions(applyAutomaticRenamers, searchInComments, searchInText)
+          .with(ModPlanRenameOptions.START_PLACE, ready.startPlace)
+        val renameRequest = ModPlanRenameRefactoring.request(project, element, newName, substitute = true, options)
         val refactoring = ModPlanRenameRefactoring.getInstance()
         if (!refactoring.isSupported(renameRequest)) return@readAction ModPlanPlanned(null)
         ModPlanPlanned(refactoring.plan(renameRequest))
@@ -485,12 +486,13 @@ class RefactoringToolset : McpToolset {
                   ?: mcpFail("Cannot build a syntax tree for file: $pathInProject")
 
     val resolution = resolveRenameTarget(psiFile, document, request)
-    val target = when (resolution) {
-      is RenameTargetResolution.Resolved -> resolution.element
+    val resolved = when (resolution) {
+      is RenameTargetResolution.Resolved -> resolution
       is RenameTargetResolution.Ambiguous -> return Preparation.Stop(ambiguousResult(resolution.candidates, request.symbolName))
       is RenameTargetResolution.Unresolved -> return Preparation.Stop(
         failed(resolution.kind.name.lowercase(), resolution.hint))
     }
+    val target = resolved.element
 
     // The substitution of an override, a constructor or an accessor happens in
     // HeadlessRenameProcessor.analyze, because it requires EDT. So does the renamable check.
@@ -504,7 +506,8 @@ class RefactoringToolset : McpToolset {
         failed("new_name_invalid", "'$newName' is not a valid identifier for ${symbol?.language ?: "this language"}.")
           .copy(resolvedSymbol = symbol))
     }
-    return Preparation.Ready(SmartPointerManager.createPointer(target), symbol)
+    val startPlace = resolved.startOffset?.let { ModPlanRenameOptions.formatStartPlace(psiFile, it) }.orEmpty()
+    return Preparation.Ready(SmartPointerManager.createPointer(target), symbol, startPlace)
   }
 
   private fun ambiguousResult(candidates: List<PsiElement>, symbolName: String): RenameResult {
@@ -606,8 +609,14 @@ class RefactoringToolset : McpToolset {
      * It is a pointer and not an element, because the rename resolves the target in one read action
      * and analyzes it in another. The code can change in between, and a raw element would go stale
      * with no report. [element] answers null then, and the caller reports `plan_stale`.
+     *
+     * @property startPlace the place that the caller pointed at, see [ModPlanRenameOptions.START_PLACE]
      */
-    class Ready(private val pointer: SmartPsiElementPointer<PsiElement>, val resolvedSymbol: SymbolInfo?) : Preparation {
+    class Ready(
+      private val pointer: SmartPsiElementPointer<PsiElement>,
+      val resolvedSymbol: SymbolInfo?,
+      val startPlace: String,
+    ) : Preparation {
       @RequiresReadLock
       fun element(): PsiElement? = pointer.element?.takeIf { it.isValid }
     }

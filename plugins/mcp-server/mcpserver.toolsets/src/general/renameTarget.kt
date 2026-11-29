@@ -34,7 +34,12 @@ internal class RenameTargetRequest(
 )
 
 internal sealed interface RenameTargetResolution {
-  class Resolved(val element: PsiElement) : RenameTargetResolution
+  /**
+   * @property element the declaration to rename
+   * @property startOffset the offset of the name that the caller pointed at, such as `count` in `bean.count` for the Java getter `getCount`;
+   * null if the caller named a declaration of the file
+   */
+  class Resolved(val element: PsiElement, val startOffset: Int? = null) : RenameTargetResolution
 
   /** The name matches several declarations. The order is document order, and `targetIndex` is 1-based. */
   class Ambiguous(val candidates: List<PsiElement>) : RenameTargetResolution
@@ -144,10 +149,14 @@ private fun resolveBySnippet(psiFile: PsiFile, document: Document, snippet: Stri
     )
   }
 
-  val resolved = LinkedHashSet<PsiElement>()
+  val resolved = LinkedHashMap<PsiElement, Int>()
   var at = needle.indexOf(symbolName)
   while (at >= 0) {
-    elementsAt(psiFile, document, start + at).filterTo(resolved) { (it as? PsiNamedElement)?.name == symbolName }
+    val offset = start + at
+    val isWrittenThere = psiFile.findElementAt(TargetElementUtil.adjustOffset(psiFile, document, offset))?.text == symbolName
+    for (element in elementsAt(psiFile, document, offset)) {
+      if (isWrittenThere || (element as? PsiNamedElement)?.name == symbolName) resolved.putIfAbsent(element, offset)
+    }
     at = needle.indexOf(symbolName, at + 1)
   }
   return when (resolved.size) {
@@ -155,8 +164,8 @@ private fun resolveBySnippet(psiFile: PsiFile, document: Document, snippet: Stri
       RenameTargetProblem.SYMBOL_NOT_FOUND,
       "'$symbolName' inside contextSnippet does not resolve to a symbol that can be renamed.",
     )
-    1 -> RenameTargetResolution.Resolved(resolved.first())
-    else -> RenameTargetResolution.Ambiguous(resolved.toList())
+    1 -> resolved.entries.first().let { [element, offset] -> RenameTargetResolution.Resolved(element, offset) }
+    else -> RenameTargetResolution.Ambiguous(resolved.keys.toList())
   }
 }
 
@@ -178,8 +187,11 @@ private fun resolveByPosition(psiFile: PsiFile, document: Document, line: Int, c
   }
 
   val candidates = elementsAt(psiFile, document, offset)
-  val matching = candidates.firstOrNull { (it as? PsiNamedElement)?.name == symbolName }
-  if (matching != null) return RenameTargetResolution.Resolved(matching)
+  // The caller names a symbol as it is written at the position, also if its declaration has another name: the Kotlin access
+  // `bean.count` points at the Java getter `getCount`.
+  val isWrittenThere = psiFile.findElementAt(TargetElementUtil.adjustOffset(psiFile, document, offset))?.text == symbolName
+  val matching = candidates.firstOrNull { isWrittenThere || (it as? PsiNamedElement)?.name == symbolName }
+  if (matching != null) return RenameTargetResolution.Resolved(matching, offset)
 
   val other = candidates.firstNotNullOfOrNull { (it as? PsiNamedElement)?.name }
   if (other != null) {

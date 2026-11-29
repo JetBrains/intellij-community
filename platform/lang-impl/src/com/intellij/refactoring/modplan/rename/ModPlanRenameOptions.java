@@ -4,13 +4,16 @@ package com.intellij.refactoring.modplan.rename;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.RefactoringSettings;
 import com.intellij.refactoring.modplan.ModPlanOption;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import org.jetbrains.annotations.NotNull;
@@ -73,7 +76,38 @@ public final class ModPlanRenameOptions {
    */
   public static final @NotNull ModPlanOption<Boolean> SKIP_READ_ONLY_USAGES =
     ModPlanOption.bool("skipReadOnlyUsages", false, RefactoringBundle.messagePointer("modplan.rename.skip.read.only.usages"));
+  /**
+   * The place where the rename started, such as the position of an LSP or an MCP request: the URL of the file and the offset, see
+   * {@link #formatStartPlace}. The caller sets it, as {@link #NEW_NAME}. The owner of the requested subject may read it in
+   * {@link ModPlanRenameProvider#substituteRequest}, as a legacy rename handler reads the caret. Empty if the rename started at no place.
+   * <pre>{@code
+   * // Kotlin: val a = bean.count, where the Java class Bean has getCount()
+   * // a rename at `count` to `hit`: the subject is getCount, and the start place is the place of `count`
+   * // the Kotlin owner of getCount renames it to getHit, not to hit
+   * }</pre>
+   */
+  public static final @NotNull ModPlanOption<String> START_PLACE =
+    ModPlanOption.text("startPlace", "", RefactoringBundle.messagePointer("modplan.rename.start.place"));
   private ModPlanRenameOptions() {
+  }
+
+  /** @return the value of {@link #START_PLACE} for {@code offset} of {@code file} */
+  @RequiresReadLock
+  public static @NotNull String formatStartPlace(@NotNull PsiFile file, int offset) {
+    return file.getViewProvider().getVirtualFile().getUrl() + ":" + offset;
+  }
+
+  /**
+   * @return the leaf at {@link #START_PLACE} of {@code request}; null if the option is empty, or the file or the position is gone
+   */
+  @RequiresReadLock
+  public static @Nullable PsiElement findStartElement(@NotNull ModPlanRequest request) {
+    String place = request.optionValues().get(START_PLACE);
+    int colon = place.lastIndexOf(':');
+    int offset = colon <= 0 ? -1 : StringUtil.parseInt(place.substring(colon + 1), -1);
+    VirtualFile virtualFile = offset < 0 ? null : VirtualFileManager.getInstance().findFileByUrl(place.substring(0, colon));
+    PsiFile file = virtualFile == null ? null : PsiManager.getInstance(request.project()).findFile(virtualFile);
+    return file == null ? null : file.findElementAt(offset);
   }
 
   /** @return the ids of the factories that {@link #RENAMERS} of {@code options} turns on */
