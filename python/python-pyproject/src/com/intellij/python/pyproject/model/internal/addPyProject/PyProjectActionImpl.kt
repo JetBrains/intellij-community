@@ -5,12 +5,12 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.actionSystem.LangDataKeys
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.components.service
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.python.pyproject.icons.PythonPyprojectIcons
-import com.intellij.python.pyproject.model.evolution.findEvoPyProjectIfReady
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys
+import com.intellij.python.pyproject.model.evolution.getInterpreterIfReady
 import com.intellij.python.pyproject.model.internal.PyProjectScopeService
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -76,9 +76,9 @@ fun AnActionEvent.projectCreationPresenter(forNewProject: Boolean): PyProjectPre
                ?: CommonDataKeys.VIRTUAL_FILE.getData(dataContext))
               ?: return null
 
-  val module = LangDataKeys.MODULE.getData(dataContext) ?: return null
+  val pyProject = PyProjectDataKeys.PY_PROJECT.getData(dataContext) ?: return null
   // The action's update cannot suspend, so it peeks at the snapshot. Before the first one, the action stays hidden.
-  val interpreter = module.findEvoPyProjectIfReady()?.interpreter ?: return null
+  val interpreter = pyProject.getInterpreterIfReady() ?: return null
   return PyProjectPresenter.create(where = vPath, interpreter = interpreter, forNewProject = forNewProject)
 }
 
