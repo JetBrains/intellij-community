@@ -117,7 +117,9 @@
     <orderEntry type="module" module-name="intellij.java.ui.tests.maven" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.maven.integration.tests.docker" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.lang" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.maven.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.grazie" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.structuralSearch.plugin" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.groovy.scripting" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
   </component>
 </module>
