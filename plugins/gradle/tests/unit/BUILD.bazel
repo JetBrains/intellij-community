@@ -67,7 +67,6 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
-        "//platform/external-system-impl:externalSystem-tests_test_lib",
         "//platform/external-system-api/testFramework",
         "//java/testFramework",
         "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",

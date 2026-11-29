@@ -33,10 +33,6 @@ jvm_library(
         allow_empty = True,
     ),
     module_name = "intellij.maven.tests",
-    resource_strip_prefix = "resources",
-    resources = glob(
-        ["resources/**/*"],
-    ),
     visibility = ["//visibility:public"],
     runtime_deps = ["//plugins/properties/plugin"],
     deps = [
@@ -128,6 +124,7 @@ jvm_library(
 ### auto-generated section `iml intellij.maven.tests` start
 jps_module(
     name = "intellij.maven.tests",
+    resources = False,
     target = "maven-tests_test_lib",
 )
 ### auto-generated section `iml intellij.maven.tests` end
