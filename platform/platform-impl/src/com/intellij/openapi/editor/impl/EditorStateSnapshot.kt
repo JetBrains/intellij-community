@@ -30,8 +30,12 @@ class EditorStateSnapshot internal constructor(
   fun isMirrored(): Boolean = getVerticalScrollbarOrientation() != EditorEx.VERTICAL_SCROLLBAR_RIGHT
   fun isRightAligned(): Boolean = intAt(Index.horizontalTextAlignment) == EditorImpl.TEXT_ALIGNMENT_RIGHT
   fun getPlaceholder(): CharSequence? = valueAt(Index.placeholder) as CharSequence?
-  fun getPlaceholderAttributes(): TextAttributes? = valueAt(Index.placeholderAttributes) as TextAttributes?
   fun getShowPlaceholderWhenFocused(): Boolean = booleanAt(Index.placeholderShownWhenFocused)
+
+  /**
+   * The placeholder attributes of the state itself, not a copy. A caller must not change them.
+   */
+  fun getPlaceholderAttributes(): TextAttributes? = valueAt(Index.placeholderAttributes) as TextAttributes?
 
   /**
    * The background that [EditorImpl.setBackgroundColor] forces, or `null` when the editor uses the background of its

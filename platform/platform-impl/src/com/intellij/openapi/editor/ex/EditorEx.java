@@ -230,15 +230,17 @@ public interface EditorEx extends Editor {
    * any user data is entered.
    * Feel free to see the detailed feature
    * definition <a href="http://dev.w3.org/html5/spec/Overview.html#the-placeholder-attribute">here</a>.
+   * The editor keeps the characters that {@code text} has at this call.
    *
    * @param text    virtual text to show until user data is entered or the editor is focused
    */
   void setPlaceholder(@Nullable @Nls CharSequence text);
 
   /**
-   * Sets text attributes for a placeholder. Font style and color are currently supported. 
+   * Sets text attributes for a placeholder. Font style and color are currently supported.
    * {@code null} means default values should be used.
-   * 
+   * The editor keeps a copy of {@code attributes}, so a later change of {@code attributes} does not reach the editor.
+   *
    * @see #setPlaceholder(CharSequence)
    */
   void setPlaceholderAttributes(@Nullable TextAttributes attributes);

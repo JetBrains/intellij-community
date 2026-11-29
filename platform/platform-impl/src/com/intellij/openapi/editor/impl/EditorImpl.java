@@ -2731,16 +2731,23 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public void setPlaceholder(@Nullable CharSequence text) {
-    myState.setMyPlaceholderText(text);
+    myState.setMyPlaceholderText(text == null ? null : text.toString());
   }
 
   @Override
   public void setPlaceholderAttributes(@Nullable TextAttributes attributes) {
-    myState.setMyPlaceholderAttributes(attributes);
+    myState.setMyPlaceholderAttributes(attributes == null ? null : attributes.clone());
   }
 
+  /**
+   * Returns a copy of the placeholder attributes. A change of the copy does not reach the editor.
+   */
   public @Nullable TextAttributes getPlaceholderAttributes() {
-    return getStateSnapshot().getPlaceholderAttributes();
+    TextAttributes attributes = getStateSnapshot().getPlaceholderAttributes();
+    if (attributes == null) {
+      return null;
+    }
+    return attributes.clone();
   }
 
   public CharSequence getPlaceholder() {

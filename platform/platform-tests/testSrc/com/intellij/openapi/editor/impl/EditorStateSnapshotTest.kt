@@ -172,6 +172,65 @@ class EditorStateSnapshotTest {
   }
 
   /**
+   * A later change of the text of a caller must not reach a snapshot. A new call with the changed text reaches the
+   * editor.
+   */
+  @Test
+  fun testASnapshotKeepsItsPlaceholder(): Unit = fixture.runTest {
+    initText("abc")
+    val editorImpl = editor as EditorImpl
+    val text = StringBuilder("hint")
+
+    editorImpl.setPlaceholder(text)
+    val before = editorImpl.stateSnapshot
+    text.append(" changed")
+    assertEquals("hint", before.getPlaceholder().toString())
+    assertEquals("hint", editorImpl.placeholder.toString())
+
+    editorImpl.setPlaceholder(text)
+    assertEquals("hint changed", editorImpl.stateSnapshot.getPlaceholder().toString())
+  }
+
+  /**
+   * A later change of the attributes of a caller must not reach a snapshot. A new call with the changed attributes
+   * reaches the editor.
+   */
+  @Test
+  fun testASnapshotKeepsItsPlaceholderAttributes(): Unit = fixture.runTest {
+    initText("abc")
+    val editorImpl = editor as EditorImpl
+    val attributes = TextAttributes()
+    attributes.foregroundColor = Color.RED
+
+    editorImpl.setPlaceholderAttributes(attributes)
+    val before = editorImpl.stateSnapshot
+    attributes.foregroundColor = Color.BLUE
+    val kept = requireNotNull(before.getPlaceholderAttributes())
+    assertEquals(Color.RED, kept.foregroundColor)
+
+    editorImpl.setPlaceholderAttributes(attributes)
+    val changed = requireNotNull(editorImpl.stateSnapshot.getPlaceholderAttributes())
+    assertEquals(Color.BLUE, changed.foregroundColor)
+  }
+
+  /**
+   * The getter gives a copy, so a change of its result must not reach the editor.
+   */
+  @Test
+  fun testAChangeOfTheGottenAttributesDoesNotReachTheEditor(): Unit = fixture.runTest {
+    initText("abc")
+    val editorImpl = editor as EditorImpl
+    val attributes = TextAttributes()
+    attributes.foregroundColor = Color.RED
+    editorImpl.setPlaceholderAttributes(attributes)
+
+    val gotten = requireNotNull(editorImpl.placeholderAttributes)
+    gotten.foregroundColor = Color.BLUE
+    val stored = requireNotNull(editorImpl.stateSnapshot.getPlaceholderAttributes())
+    assertEquals(Color.RED, stored.foregroundColor)
+  }
+
+  /**
    * The reactions of [EditorImpl] to a change read its getters, so a listener of the state must see the new value.
    */
   @Test
