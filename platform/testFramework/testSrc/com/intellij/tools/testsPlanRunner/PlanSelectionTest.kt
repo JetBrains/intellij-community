@@ -2,10 +2,12 @@
 package com.intellij.tools.testsPlanRunner
 
 import com.intellij.tests.BazelTestRun
+import com.intellij.util.lang.UrlClassLoader
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.junit.platform.engine.DiscoverySelector
@@ -74,6 +76,18 @@ class PlanSelectionTest {
     assertThatThrownBy { PlanSelection.roots(plan, classPath.take(2), runfiles) }
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessageStartingWith("The classpath has no jar [_main/pkg/b.jar] of the test plan.")
+  }
+
+  @Test
+  fun `the roots of a class loader that opened no jar are every jar of the plan`(@TempDir runfilesDir: Path) {
+    // no lookup runs in the loader, so the jars need not exist
+    val jars = listOf(runfilesDir.resolve(JAR), runfilesDir.resolve("_main/pkg/b.jar"))
+    val loader = UrlClassLoader.build().files(jars).get()
+    val plan = TestPlanFile(1, setOf(JAR, "_main/pkg/b.jar"), mapOf(A to 0))
+
+    assertThat(BazelTestRun.classPathEntries(loader)).isEmpty()
+    assertThat(PlanSelection.roots(plan, BazelTestRun.classPathFiles(loader), RunfilesPaths(runfilesDir) { emptyMap() }))
+      .containsExactlyElementsOf(jars.map { it.toAbsolutePath() })
   }
 
   @Test

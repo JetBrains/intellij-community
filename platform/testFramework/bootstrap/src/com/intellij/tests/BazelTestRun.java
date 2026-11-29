@@ -244,11 +244,25 @@ public final class BazelTestRun {
     return builder;
   }
 
-  /** The classpath of {@code classLoader}, a {@code PathClassLoader} of the platform, in its order. */
+  /**
+   * The entries of the classpath that {@code classLoader}, a {@code PathClassLoader} of the platform, has opened, in their order.
+   * The loader opens an entry at the first lookup that reaches it. Thus the list is complete only after a lookup of a resource
+   * in every entry, such as a {@link java.util.ServiceLoader} scan. {@link #classPathFiles} does not depend on such a lookup.
+   */
   public static List<Path> classPathEntries(ClassLoader classLoader) throws ReflectiveOperationException {
     Method getBaseUrls = classLoader.getClass().getMethod("getBaseUrls");
     //noinspection unchecked
     return (List<Path>)getBaseUrls.invoke(classLoader);
+  }
+
+  /**
+   * Every entry of the classpath of {@code classLoader}, a {@code PathClassLoader} of the platform, as an absolute path, in its order.
+   * Unlike {@link #classPathEntries}, the list also holds the entries that the loader did not open yet.
+   */
+  public static List<Path> classPathFiles(ClassLoader classLoader) throws ReflectiveOperationException {
+    Method getFiles = classLoader.getClass().getMethod("getFiles");
+    //noinspection unchecked
+    return ((List<Path>)getFiles.invoke(classLoader)).stream().map(Path::toAbsolutePath).toList();
   }
 
   /**

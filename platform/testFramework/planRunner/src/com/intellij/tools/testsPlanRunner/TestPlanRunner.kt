@@ -72,7 +72,7 @@ object TestPlanRunner {
 
     val classLoader = Thread.currentThread().contextClassLoader
     val explicitSelectors = explicitSelectors(classLoader)
-    val classPath = BazelTestRun.classPathEntries(classLoader)
+    val classPath = BazelTestRun.classPathFiles(classLoader)
     val runfilesPaths = RunfilesPaths.fromEnvironment()
     if (System.getenv(PlanCheck.CHECK_ENV) == "1" && explicitSelectors.isEmpty()) {
       val roots = PlanSelection.roots(plan, classPath, runfilesPaths)
