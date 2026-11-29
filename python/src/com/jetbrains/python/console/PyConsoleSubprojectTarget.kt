@@ -3,12 +3,14 @@ package com.jetbrains.python.console
 
 import com.intellij.python.pyproject.model.evolution.findEvoPyProject
 import com.intellij.python.pyproject.model.evolution.findMainEvoPyProject
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.isMain
+import com.jetbrains.python.project.name
 
 /**
  * The subproject a Python Console runs for, awaiting the project structure and the SDK table when either is still
@@ -24,19 +26,14 @@ import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 internal suspend fun resolveConsoleTarget(project: Project, file: VirtualFile?): EvoPyProject? =
   if (file == null) project.findMainEvoPyProject() else project.findEvoPyProject(file)
 
-/** The main subproject, the one at the base dir of the project, or `null` when the project has none. */
-internal suspend fun mainConsoleTarget(project: Project): EvoPyProject? =
-  project.findMainEvoPyProject()
-
 /**
- * The tab title of a console running on [module]: [defaultTitle] for the main subproject, the module's own name for
- * any other one.
+ * The tab title of a console running on [pyProject]: [defaultTitle] for the main subproject, the name of [pyProject]
+ * for any other one.
  */
-internal suspend fun consoleTabTitle(
-  project: Project,
-  module: Module?,
+internal fun consoleTabTitle(
+  pyProject: PyProject?,
   defaultTitle: @NlsContexts.TabTitle String,
 ): @NlsContexts.TabTitle String {
-  if (module == null || module == mainConsoleTarget(project)?.pyProject?.residesOnModule) return defaultTitle
-  return module.name
+  if (pyProject == null || pyProject.isMain) return defaultTitle
+  return pyProject.name
 }

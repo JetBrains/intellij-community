@@ -86,6 +86,14 @@ internal suspend fun findPythonSdkAndModule(moduleOrProject: ModuleOrProject): P
 internal fun toModuleOrProject(project: Project, module: Module?): ModuleOrProject =
   module?.asModuleOrProject ?: project.asModuleOrProject
 
+/**
+ * [ModuleOrProject] for the module of [pyProject] when it is not `null`, and for [project] otherwise.
+ * The interpreter lookup and the Python path of a console read the SDK and the order entries of the module.
+ * The facade has no API for them yet.
+ */
+internal fun consoleTargetOf(project: Project, pyProject: PyProject?): ModuleOrProject =
+  @Suppress("DEPRECATION") toModuleOrProject(project, pyProject?.residesOnModule)
+
 @ApiStatus.Internal
 fun constructPyPathAndWorkingDirCommand(pythonPath: MutableCollection<Function<TargetEnvironment, String>>,
                                         workingDirFunction: TargetEnvironmentFunction<String>?,

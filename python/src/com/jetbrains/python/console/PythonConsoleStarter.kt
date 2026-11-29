@@ -6,11 +6,11 @@ package com.jetbrains.python.console
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.run.asyncPromise
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -27,8 +27,8 @@ import java.util.function.Consumer
  * the tool window.
  */
 @ApiStatus.Internal
-fun launchPythonConsoleRunner(project: Project, contextModule: Module?, andThen: Consumer<PydevConsoleRunner>) {
-  launch(project, contextModule, onlyWithInterpreter = false, andThen)
+fun launchPythonConsoleRunner(project: Project, contextPyProject: PyProject?, andThen: Consumer<PydevConsoleRunner>) {
+  launch(project, contextPyProject, onlyWithInterpreter = false, andThen)
 }
 
 /**
@@ -40,19 +40,19 @@ fun launchPythonConsoleRunner(project: Project, contextModule: Module?, andThen:
  * the log — see `PydevConsoleRunnerImpl.runSync` (PY-92174).
  */
 @ApiStatus.Internal
-fun launchPythonConsoleRunnerIfInterpreterExists(project: Project, contextModule: Module?, andThen: Consumer<PydevConsoleRunner>) {
-  launch(project, contextModule, onlyWithInterpreter = true, andThen)
+fun launchPythonConsoleRunnerIfInterpreterExists(project: Project, contextPyProject: PyProject?, andThen: Consumer<PydevConsoleRunner>) {
+  launch(project, contextPyProject, onlyWithInterpreter = true, andThen)
 }
 
 private fun launch(
   project: Project,
-  contextModule: Module?,
+  contextPyProject: PyProject?,
   onlyWithInterpreter: Boolean,
   andThen: Consumer<PydevConsoleRunner>,
 ) {
   asyncPromise(project) {
-    if (onlyWithInterpreter && findPythonSdkAndModule(toModuleOrProject(project, contextModule)).first == null) return@asyncPromise
-    val runner = PyConsoleRunnerFactoryAsync.getInstance().createConsoleRunnerAsync(project, contextModule)
+    if (onlyWithInterpreter && findPythonSdkAndModule(consoleTargetOf(project, contextPyProject)).first == null) return@asyncPromise
+    val runner = PyConsoleRunnerFactoryAsync.getInstance().createConsoleRunnerAsync(project, contextPyProject)
     withContext(Dispatchers.EDT) { andThen.accept(runner) }
   }
 }
@@ -89,13 +89,13 @@ fun setConsoleInterpreterState(
 @ApiStatus.Internal
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
 @RequiresBlockingContext
-fun hasPythonConsoleInterpreter(project: Project, contextModule: Module?): Boolean =
-  runBlockingCancellable { findPythonSdkAndModule(toModuleOrProject(project, contextModule)).first != null }
+fun hasPythonConsoleInterpreter(project: Project, contextPyProject: PyProject?): Boolean =
+  runBlockingCancellable { findPythonSdkAndModule(consoleTargetOf(project, contextPyProject)).first != null }
 
 @TestOnly
 @ApiStatus.Internal
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-fun createConsoleRunnerForTest(project: Project, contextModule: Module?): PydevConsoleRunner =
+fun createConsoleRunnerForTest(project: Project, contextPyProject: PyProject?): PydevConsoleRunner =
   @Suppress("SSBasedInspection") runBlocking {
-    PyConsoleRunnerFactoryAsync.getInstance().createConsoleRunnerAsync(project, contextModule)
+    PyConsoleRunnerFactoryAsync.getInstance().createConsoleRunnerAsync(project, contextPyProject)
   }

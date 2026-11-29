@@ -2,8 +2,8 @@
 package com.jetbrains.python.console
 
 import com.intellij.openapi.extensions.ExtensionPointName
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.jetbrains.python.project.PyProject
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -13,5 +13,5 @@ interface PyConsoleCustomizer {
       ExtensionPointName.create("com.jetbrains.python.console.customizer")
   }
 
-  fun guessConsoleModule(project: Project, contextModule: Module?): Module?
+  fun guessConsolePyProject(project: Project, contextPyProject: PyProject?): PyProject?
 }

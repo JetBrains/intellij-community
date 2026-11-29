@@ -21,6 +21,8 @@ import com.intellij.python.sdk.backend.targetEnvironmentRequest
 import com.intellij.python.sdk.backend.createMapper
 import com.jetbrains.python.console.PyConsoleOptions.PyConsoleSettings
 import com.jetbrains.python.debugger.PyDebuggerOptionsProvider
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.remote.PyRemotePathMapper
@@ -98,15 +100,15 @@ open class PydevConsoleRunnerFactory : PyConsoleRunnerFactoryAsync() {
       .also { it.module = target.moduleIfExists }
   }
 
-  override suspend fun createConsoleRunnerAsync(project: Project, contextModule: Module?): PydevConsoleRunner {
-    val module = PyConsoleCustomizer.EP_NAME.extensionList.firstNotNullOfOrNull { it.guessConsoleModule(project, contextModule) }
-    return when (val consoleParameters = createConsoleParametersAsync(toModuleOrProject(project, module))) {
+  override suspend fun createConsoleRunnerAsync(project: Project, contextPyProject: PyProject?): PydevConsoleRunner {
+    val pyProject = PyConsoleCustomizer.EP_NAME.extensionList.firstNotNullOfOrNull { it.guessConsolePyProject(project, contextPyProject) }
+    return when (val consoleParameters = createConsoleParametersAsync(consoleTargetOf(project, pyProject))) {
       is ConstantConsoleParameters -> PydevConsoleRunnerImpl(project, consoleParameters.interpreter, consoleParameters.consoleType,
                                                              consoleParameters.workingDir,
                                                              consoleParameters.envs, consoleParameters.settingsProvider,
                                                              *consoleParameters.setupFragment)
       is TargetedConsoleParameters -> PydevConsoleRunnerImpl(project, consoleParameters.interpreter, consoleParameters.consoleType,
-                                                             consoleTabTitle(project, consoleParameters.module,
+                                                             consoleTabTitle(consoleParameters.module?.asPyProject(),
                                                                              consoleParameters.consoleType.title),
                                                              consoleParameters.workingDirFunction,
                                                              consoleParameters.envs, consoleParameters.settingsProvider,

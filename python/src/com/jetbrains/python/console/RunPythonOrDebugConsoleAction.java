@@ -5,9 +5,9 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys;
 import com.jetbrains.python.PyBundle;
 import com.jetbrains.python.actions.PyExecuteInConsole;
 import com.jetbrains.python.icons.PythonIcons;
@@ -35,7 +35,7 @@ public class RunPythonOrDebugConsoleAction extends AnAction implements DumbAware
     if (project != null) {
       // Blocking is allowed here: getActionUpdateThread names BGT, and choosing the interpreter waits for the
       // project model rather than answering null while the SDK table still loads.
-      boolean hasInterpreter = PythonConsoleStarter.hasPythonConsoleInterpreter(project, e.getData(PlatformCoreDataKeys.MODULE));
+      boolean hasInterpreter = PythonConsoleStarter.hasPythonConsoleInterpreter(project, e.getData(PyProjectDataKeys.PY_PROJECT));
       PythonConsoleStarter.setConsoleInterpreterState(
         e.getPresentation(), hasInterpreter,
         PyBundle.message("python.console.no.interpreter.project"), getTemplatePresentation().getDescription());

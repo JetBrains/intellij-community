@@ -10,10 +10,10 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys;
 import com.intellij.openapi.ui.SimpleToolWindowPanel;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
@@ -178,7 +178,7 @@ public final class PythonConsoleToolWindow {
       e.getPresentation().setEnabled(false);
       Project project = e.getData(CommonDataKeys.PROJECT);
       if (project == null) return;
-      boolean hasInterpreter = PythonConsoleStarter.hasPythonConsoleInterpreter(project, e.getData(PlatformCoreDataKeys.MODULE));
+      boolean hasInterpreter = PythonConsoleStarter.hasPythonConsoleInterpreter(project, e.getData(PyProjectDataKeys.PY_PROJECT));
       PythonConsoleStarter.setConsoleInterpreterState(
         e.getPresentation(), hasInterpreter,
         PyBundle.message("python.console.no.interpreter.project"), getTemplatePresentation().getDescription());
@@ -188,7 +188,7 @@ public final class PythonConsoleToolWindow {
     public void actionPerformed(@NotNull AnActionEvent e) {
       final Project project = e.getData(CommonDataKeys.PROJECT);
       if (project != null) {
-        PythonConsoleStarter.launchPythonConsoleRunner(project, e.getData(PlatformCoreDataKeys.MODULE),
+        PythonConsoleStarter.launchPythonConsoleRunner(project, e.getData(PyProjectDataKeys.PY_PROJECT),
                                                        runner -> runner.run(true));
       }
     }
