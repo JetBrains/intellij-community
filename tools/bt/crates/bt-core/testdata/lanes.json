@@ -81,6 +81,7 @@
     "//plugins/air/backend/workflows/git:air-backend-workflows-git-tests_test_lib",
     "//plugins/air/backend/workflows:air-backend-workflows-tests_test_lib",
     "//plugins/air/frontback/cloud:air-cloud-git-tests_test_lib",
+    "//plugins/air/frontback/sandbox/real-git:air-sandbox-realGit-tests_test_lib",
     "//plugins/air/frontback/session/runtime:air-session-runtime-tests_test_lib",
     "//plugins/air/frontback/session/ui/real-git:air-session-ui-realGit-tests_test_lib",
     "//plugins/air/frontback/session/view.gui:air-session-view-gui-tests_test_lib",
