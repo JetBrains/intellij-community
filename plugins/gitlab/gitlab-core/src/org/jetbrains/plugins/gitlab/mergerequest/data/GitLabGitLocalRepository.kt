@@ -5,6 +5,7 @@ import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.RefComparisonChange
 import com.intellij.collaboration.util.map
+import com.intellij.dvcs.repo.Repository
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.util.text.StringUtil
@@ -13,6 +14,7 @@ import com.intellij.openapi.vcs.actions.VcsContextFactory
 import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.vcs.git.repo.GitOperationState
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitRevisionNumber
 import git4idea.GitStandardRemoteBranch
@@ -20,12 +22,20 @@ import git4idea.changes.createVcsChange
 import git4idea.remote.GitRemoteUrlCoordinates
 import git4idea.remote.hosting.GitCodeReviewUtils
 import git4idea.remote.hosting.GitRemoteBranchesUtil
+import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.changesSignalFlow
+import git4idea.remote.hosting.findFirstRemoteBranchTrackedByCurrent
 import git4idea.remote.hosting.gitRemotesFlow
+import git4idea.remote.hosting.infoFlow
+import git4idea.remote.hosting.isInCurrentHistory
 import git4idea.remote.hosting.localCommitsSyncStatus
+import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
+import git4idea.remote.hosting.ui.ResolveConflictsLocallyViewModelUtil
+import git4idea.remote.hosting.ui.ResolveConflictsMethod
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -108,6 +118,20 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     GitLabMergeRequestBranchUtil.fetchAndShowRemoteBranchInLog(remote, details)
   }
 
+  override val operationState: Flow<GitOperationState> = repository.infoFlow().map { it.state.toOperationState() }.distinctUntilChanged()
+
+  override fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Flow<Boolean> =
+    repository.infoFlow().map { info ->
+      val upstream = info.findFirstRemoteBranchTrackedByCurrent() ?: return@map false
+      upstream.nameForRemoteOperations == branchName && upstream.remote == GitRemoteBranchesUtil.findRemote(repository, remote)
+    }.distinctUntilChanged()
+
+  override fun isInCurrentHistory(sha: String): Flow<Boolean?> = repository.isInCurrentHistory(flowOf(sha))
+
+  override suspend fun resolveConflicts(request: ResolveConflictsLocallyCoordinates, method: ResolveConflictsMethod) {
+    ResolveConflictsLocallyViewModelUtil.resolveConflicts(repository.project, repository, request, method)
+  }
+
   override suspend fun findFilePath(file: VirtualFile): FilePath? {
     if (!file.isValid || file.isDirectory || !VfsUtilCore.isAncestor(repository.root, file, true)) return null
     return VcsContextFactory.getInstance().createFilePathOn(file)
@@ -125,5 +149,14 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
 
   override suspend fun deleteWorktree() {
     GitWorkingTreesService.getInstance(repository.project).deleteCurrentProjectWorktree()
+  }
+
+  private fun Repository.State.toOperationState(): GitOperationState = when (this) {
+    Repository.State.NORMAL -> GitOperationState.NORMAL
+    Repository.State.MERGING -> GitOperationState.MERGE
+    Repository.State.REBASING -> GitOperationState.REBASE
+    Repository.State.GRAFTING -> GitOperationState.CHERRY_PICK
+    Repository.State.REVERTING -> GitOperationState.REVERT
+    Repository.State.DETACHED -> GitOperationState.DETACHED_HEAD
   }
 }

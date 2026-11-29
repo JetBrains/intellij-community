@@ -12,7 +12,7 @@ import com.intellij.collaboration.ui.codereview.issues.processIssueIdsHtml
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
-import git4idea.remote.GitRemoteUrlCoordinates
+import git4idea.remote.hosting.GitRemoteUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -53,7 +53,7 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
   parentCs: CoroutineScope,
   currentUser: GitLabUserDTO,
   projectData: GitLabProject,
-  gitRemote: GitRemoteUrlCoordinates,
+  gitRemote: GitRemoteUrl,
   private val mergeRequest: GitLabMergeRequest,
   avatarIconsProvider: IconsProvider<GitLabUserDTO>,
   htmlConverter: GitLabMarkdownToHtmlConverter,
@@ -99,11 +99,11 @@ internal class GitLabMergeRequestDetailsViewModelImpl(
     preferredProjectAndAccount
   )
   override val statusVm = GitLabMergeRequestStatusViewModelImpl(
-    project,
     cs,
     gitRemote,
     projectData.projectCoordinates.serverPath,
-    mergeRequest
+    mergeRequest,
+    projectData.localRepository
   )
   override val changesVm = GitLabMergeRequestChangesViewModelImpl(project, cs, mergeRequest, projectData.localRepository, htmlConverter)
 

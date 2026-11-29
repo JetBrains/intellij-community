@@ -7,6 +7,10 @@ import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.vcs.git.repo.GitOperationState
+import git4idea.remote.hosting.HostedGitRepositoryRemote
+import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
+import git4idea.remote.hosting.ui.ResolveConflictsMethod
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
@@ -96,6 +100,32 @@ interface GitLabLocalRepository {
    * Fetches the source and the target branches of the merge request, and shows the source branch in the VCS log.
    */
   suspend fun fetchAndShowBranchInLog(details: GitLabMergeRequestFullDetails)
+
+  /**
+   * The operation in progress in the repository, for example a merge or a rebase, re-emitted when it changes.
+   * The flow emits the current state at once when the collection starts. It runs no git command.
+   */
+  val operationState: Flow<GitOperationState>
+
+  /**
+   * Whether the current branch tracks the branch [branchName] of [remote], re-emitted when the repository changes.
+   * Only the upstream of the current branch counts, not another local branch that tracks the same branch.
+   * It reads the branches of the repository, and its remotes only when the name of the upstream matches.
+   * It runs no git command.
+   */
+  fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Flow<Boolean>
+
+  /**
+   * Whether the commit [sha] is an ancestor of the head, re-emitted when the head changes.
+   * The flow emits `null` while this is unknown. The check runs a git command.
+   */
+  fun isInCurrentHistory(sha: String): Flow<Boolean?>
+
+  /**
+   * Fetches the base branch of [request], checks out its head branch, and rebases or merges it by [method].
+   * It adds a missing remote of [request] first.
+   */
+  suspend fun resolveConflicts(request: ResolveConflictsLocallyCoordinates, method: ResolveConflictsMethod)
 
   /**
    * The path of [file] in the repository, or `null` when [file] is not a file of the repository.

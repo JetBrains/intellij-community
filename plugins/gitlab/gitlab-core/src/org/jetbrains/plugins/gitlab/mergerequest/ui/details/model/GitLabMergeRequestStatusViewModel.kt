@@ -8,9 +8,8 @@ import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJob
 import com.intellij.collaboration.ui.codereview.details.data.CodeReviewCIJobState
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewStatusViewModel
-import com.intellij.openapi.project.Project
 import com.intellij.util.io.URLUtil
-import git4idea.remote.GitRemoteUrlCoordinates
+import git4idea.remote.hosting.GitRemoteUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,6 +24,7 @@ import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.api.dto.GitLabCiJobDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabPipelineDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabCiJobStatus
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequest
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestDiscussionUtil.createAnyDiscussionsUnresolvedFlow
@@ -36,12 +36,12 @@ interface GitLabMergeRequestStatusViewModel : CodeReviewStatusViewModel {
 }
 
 class GitLabMergeRequestStatusViewModelImpl(
-  project: Project,
   parentCs: CoroutineScope,
-  gitRemote: GitRemoteUrlCoordinates,
+  gitRemote: GitRemoteUrl,
   private val serverPath: GitLabServerPath,
   mergeRequest: GitLabMergeRequest,
-) : GitLabMergeRequestStatusViewModel {
+  localRepository: GitLabLocalRepository,
+): GitLabMergeRequestStatusViewModel {
   private val cs = parentCs.childScope(this::class)
 
   private val pipeline: StateFlow<GitLabPipelineDTO?> = mergeRequest.details.mapState { it.headPipeline }
@@ -81,7 +81,7 @@ class GitLabMergeRequestStatusViewModelImpl(
   }
 
   override val resolveConflictsVm: GitLabResolveConflictsLocallyViewModel =
-    GitLabResolveConflictsLocallyViewModel(cs, project, gitRemote, mergeRequest)
+    GitLabResolveConflictsLocallyViewModel(cs, gitRemote, mergeRequest, localRepository)
 
   private fun GitLabCiJobDTO.convert(): CodeReviewCIJob? {
     val jobUrl: String? = detailedStatus?.detailsPath?.let { url ->
