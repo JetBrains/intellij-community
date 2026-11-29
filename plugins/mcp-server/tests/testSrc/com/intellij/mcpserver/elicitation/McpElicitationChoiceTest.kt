@@ -82,6 +82,19 @@ class McpElicitationChoiceTest {
   }
 
   @Test
+  fun `an HTML option label gives null`() {
+    assertThat(buildElicitationForm {
+      message { text("Open the site?") }
+      singleSelect("decision") {
+        option("ALLOW", "Allow")
+        option("DENY", "  <HTML><b>Deny</b>")
+      }
+    }.asChoice()).isNull()
+    assertThat(buildElicitationForm { message { text("Go on?") }; booleanField("confirm") { title = "<html>Go" } }.asChoice()).isNull()
+    assertThat(buildElicitationForm { message { text("Go on?") }; booleanField("confirm") { title = "Go <html>" } }.asChoice()).isNotNull()
+  }
+
+  @Test
   fun `a long message gives null`() {
     assertThat(buildElicitationForm { message { text("x".repeat(MAX_CHOICE_MESSAGE_LENGTH)) } }.asChoice()).isNotNull()
     assertThat(buildElicitationForm { message { text("x".repeat(MAX_CHOICE_MESSAGE_LENGTH + 1)) } }.asChoice()).isNull()
