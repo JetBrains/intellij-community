@@ -133,7 +133,7 @@ internal class DocumentSettingsImpl private constructor(
     return oldValue
   }
 
-  override fun isWritable(hostDocument: Document): Boolean {
+  override fun isWritable(): Boolean {
     return !mutableSettings.get().isReadOnly
   }
 

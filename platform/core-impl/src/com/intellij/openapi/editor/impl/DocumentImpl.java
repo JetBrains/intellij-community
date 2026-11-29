@@ -341,7 +341,7 @@ public final class DocumentImpl extends UserDataHolderBase implements DocumentEx
 
   @Override
   public boolean isWritable() {
-    return impl.settings().isWritable(hostDocument());
+    return impl.settings().isWritable();
   }
 
   @Override

@@ -59,7 +59,7 @@ public interface DocumentSettings {
 
   boolean setReadOnly(boolean readOnly);
 
-  boolean isWritable(@NotNull Document hostDocument);
+  boolean isWritable();
 
   void assertWriteAccess(@NotNull Document hostDocument);
 
