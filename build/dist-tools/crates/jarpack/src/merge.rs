@@ -154,9 +154,11 @@ pub struct MergeSpec {
 /// One rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one library source: it renames the entry `entry`
 /// to `target`, or skips it when `target` is `None`.
 ///
-/// The rule applies before the entry filter, so the filter of the source sees the new name. `LibraryEntryRenaming.kt`
-/// applies the rules in the same order. A rule of a group of jars states one `id` on each jar of the group. The merge
-/// refuses an `id` whose entry is in none of its jars, as `checkAllRulesApplied` does.
+/// The entry filter of the source judges the entry by its name in the source jar, and a rule renames only an entry
+/// that the filter keeps. A rule resolves a collision between entries that ship. A legal notice that the library filter
+/// drops, such as `META-INF/NOTICE`, ships under no name, as in the jar of the Kotlin packer. A rule of a group of jars
+/// states one `id` on each jar of the group. The merge refuses an `id` whose entry is in none of its jars, as
+/// `checkAllRulesApplied` does.
 ///
 /// A group spans the jars of one recipe. Each `packed_deps` jar of a descriptor module is a jar of its own, so each one
 /// is a recipe of its own, and a rule must find its entry in each such jar. That is stricter than `ij_plugin`, which
@@ -295,7 +297,8 @@ impl MergeSpec {
                 .map(|natives| &natives.reserved);
             let source_rules = rules.get(&i);
             for entry in jar.entries() {
-                // A rule renames or skips the entry before every other check, so each check reads the new name.
+                // The filter judges the name in the source jar. A rule renames or skips the entry before every other
+                // check, so each other check reads the new name.
                 let name: &str = match source_rules.and_then(|rules| rules.get(entry.name)) {
                     None => entry.name,
                     Some(rule) => {
@@ -321,7 +324,7 @@ impl MergeSpec {
                     continue;
                 }
                 let is_manifest = name == MANIFEST_ENTRY_NAME;
-                if (is_manifest && !keep_manifest) || !filter.accepts(name) {
+                if (is_manifest && !keep_manifest) || !filter.accepts(entry.name) {
                     continue;
                 }
                 let is_module_manifest = is_manifest && filter == EntryFilter::ModuleOutput;

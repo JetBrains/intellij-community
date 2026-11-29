@@ -104,7 +104,8 @@ reserves its names inside the merge.
 ## Entry rules
 
 An `EntryRule` of `MergeSpec::entry_rules` is one rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one
-library source. It renames an entry or skips it before the entry filter, so the filter of the source reads the new name.
+library source. The entry filter of the source judges the name in the source jar, so a legal notice that the library
+filter drops ships under no name. A rule renames or skips an entry that the filter keeps.
 A rule of a group of jars has one `id` on each jar of the group. The merge refuses an `id` whose entry no jar of the
 group has, as `LibraryEntryRenaming.checkAllRulesApplied` does. A group spans the jars of one recipe, so a rule on the
 separate `packed_deps` jars of a descriptor module must find its entry in each jar. That is stricter than `ij_plugin`.

@@ -795,6 +795,34 @@ fn an_entry_rule_renames_or_skips_an_entry_of_its_library() {
     assert!(!entry_names(&data).iter().any(|name| name == "org/first/skipped.txt"));
 }
 
+/// A rule of a legal notice that the library filter drops applies, and the notice ships under no name.
+#[test]
+fn an_entry_rule_does_not_bring_back_an_entry_that_the_filter_drops() {
+    let scratch = Scratch::new();
+    let library = write_zip_jar(
+        &scratch,
+        "notices.jar",
+        &[
+            entry("org/notices/C.class", "c"),
+            entry("META-INF/NOTICE", "dropped"),
+            entry("META-INF/DEPENDENCIES", "dropped"),
+        ],
+    );
+    let (data, _) = pack(
+        &scratch,
+        MergeSpec {
+            entry_rules: vec![
+                rule("1", 0, "META-INF/NOTICE", Some("META-INF/NOTICE-notices")),
+                rule("2", 0, "META-INF/DEPENDENCIES", Some("META-INF/DEPENDENCIES-notices")),
+            ],
+            ..spec("notices-out.jar", vec![Source::library(&library)])
+        },
+    );
+    let names = entry_names(&data);
+    assert!(names.iter().any(|name| name == "org/notices/C.class"), "{names:?}");
+    assert!(!names.iter().any(|name| name.starts_with("META-INF/")), "{names:?}");
+}
+
 /// A rule of a group of jars applies when one jar of the group has the entry, as `checkAllRulesApplied` states.
 #[test]
 fn an_entry_rule_of_a_group_needs_its_entry_in_one_jar() {
