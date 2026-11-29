@@ -44,6 +44,25 @@ class McpAirChatElicitationProviderTest {
     }
   }
 
+  @Test
+  fun `the message of a dispatched tool starts with the title of the tool`() {
+    val form = buildElicitationForm { message { text("Open the site?") } }
+
+    assertThat(renderToMarkdown(form.withToolHeading(descriptor(title = "Read a page")).messageParts))
+      .isEqualTo("**Read a page**  \n  \nOpen the site?")
+    assertThat(renderToMarkdown(form.withToolHeading(descriptor(title = null)).messageParts))
+      .isEqualTo("**test**  \n  \nOpen the site?")
+  }
+
+  private fun descriptor(title: String? = null): McpToolDescriptor = McpToolDescriptor(
+    name = "test",
+    title = title,
+    description = "test",
+    fullyQualifiedName = "test",
+    category = McpToolCategory(shortName = "Test", fullyQualifiedName = "test", isExperimental = false),
+    inputSchema = McpToolSchema.ofPropertiesSchema(JsonObject(emptyMap()), emptySet(), emptyMap()),
+  )
+
   private fun headers(origin: String): McpCallHeaders = McpCallHeaders(mapOf(McpLaunchOrigin.NAME to listOf(origin)))
 
   private fun withOrigin(origin: String?, block: () -> Unit) {
@@ -51,13 +70,7 @@ class McpAirChatElicitationProviderTest {
       callId = 1,
       clientInfo = ClientInfo("test client", "1.0"),
       project = null,
-      mcpToolDescriptor = McpToolDescriptor(
-        name = "test",
-        description = "test",
-        fullyQualifiedName = "test",
-        category = McpToolCategory(shortName = "Test", fullyQualifiedName = "test", isExperimental = false),
-        inputSchema = McpToolSchema.ofPropertiesSchema(JsonObject(emptyMap()), emptySet(), emptyMap()),
-      ),
+      mcpToolDescriptor = descriptor(),
       rawArguments = JsonObject(emptyMap()),
       meta = JsonObject(emptyMap()),
       mcpSessionOptions = McpServerService.McpSessionOptions(McpServerService.AskCommandExecutionMode.DONT_ASK),

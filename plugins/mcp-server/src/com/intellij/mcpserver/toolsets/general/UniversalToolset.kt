@@ -2,6 +2,7 @@
 
 package com.intellij.mcpserver.toolsets.general
 
+import com.intellij.mcpserver.McpDispatchedToolElement
 import com.intellij.mcpserver.McpExpectedError
 import com.intellij.mcpserver.McpServerBundle
 import com.intellij.mcpserver.McpToolCallId
@@ -211,14 +212,15 @@ class UniversalToolset : McpToolset {
   /**
    * Calls the dispatched tool and reports it as a tool call in its own right. The call goes straight to
    * [McpToolDef.call], bypassing the wrapper `runMcpToolCall` that reports `mcp.tool.call`, so without this a
-   * routed call produced a dispatch row and no call row.
+   * routed call produced a dispatch row and no call row. The tool sees itself as
+   * [com.intellij.mcpserver.mcpDispatchedToolOrNull], so an elicitation can name it.
    */
   private suspend fun invokeTool(tool: McpToolDef, jsonArgs: JsonObject): String {
     val callMark = TimeSource.Monotonic.markNow()
     var outcome = McpToolCallOutcome.SUCCESS
     var resultBytes: Int? = null
     try {
-      val result = tool.call(jsonArgs)
+      val result = withContext(McpDispatchedToolElement(tool.descriptor)) { tool.call(jsonArgs) }
       resultBytes = result.reportableResultSize()
       if (result.isError) {
         outcome = McpToolCallOutcome.RESULT_ERROR
