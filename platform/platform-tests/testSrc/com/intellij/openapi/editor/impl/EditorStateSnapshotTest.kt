@@ -46,6 +46,7 @@ class EditorStateSnapshotTest {
    * A wrong position in [EditorStateSnapshot] gives an accessor the value of another property. So each setter must reach
    * its accessor and its getter, with a changed value and with the original value.
    */
+  @Suppress("SuspiciousPackagePrivateAccess")
   @Test
   fun testEachSetterReachesItsAccessor(): Unit = fixture.runTest {
     initText("abc")
