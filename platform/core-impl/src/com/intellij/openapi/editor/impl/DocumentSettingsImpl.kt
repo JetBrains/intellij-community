@@ -134,16 +134,7 @@ internal class DocumentSettingsImpl private constructor(
   }
 
   override fun isWritable(hostDocument: Document): Boolean {
-    if (mutableSettings.get().isReadOnly) {
-      return false
-    }
-    for (guard in DocumentWriteAccessGuard.EP_NAME.extensionList) {
-      val result = guard.isWritable(hostDocument)
-      if (!result.isSuccess) {
-        return false
-      }
-    }
-    return true
+    return !mutableSettings.get().isReadOnly
   }
 
   override fun assertWriteAccess(hostDocument: Document) {
@@ -163,23 +154,11 @@ internal class DocumentSettingsImpl private constructor(
   }
 
   override fun assertWritable(hostDocument: Document) {
-    val settings = mutableSettings.get()
-    if (settings.isReadOnly) {
+    if (mutableSettings.get().isReadOnly) {
       throw ReadOnlyModificationException(
         hostDocument,
         CoreBundle.message("attempt.to.modify.read.only.document.error.message"),
       )
-    }
-    for (guard in DocumentWriteAccessGuard.EP_NAME.extensionsIfPointIsRegistered) {
-      val result = guard.isWritable(hostDocument)
-      if (!result.isSuccess) {
-        throw ReadOnlyModificationException(
-          hostDocument,
-          "${CoreBundle.message("attempt.to.modify.read.only.document.error.message")}: " +
-          "guardClass=${guard.javaClass.getName()}, " +
-          "failureReason=${result.failureReason}",
-        )
-      }
     }
   }
 

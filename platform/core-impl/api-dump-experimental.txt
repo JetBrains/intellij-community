@@ -72,15 +72,6 @@ f:com.intellij.openapi.editor.impl.DocumentImpl
 - com.intellij.openapi.util.UserDataHolderBase
 - com.intellij.openapi.editor.ex.DocumentEx
 - *:getDocumentText():com.intellij.openapi.editor.ex.DocumentText
-*a:com.intellij.openapi.editor.impl.DocumentWriteAccessGuard
-- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
-- <init>():V
-- ps:fail(java.lang.String):com.intellij.openapi.editor.impl.DocumentWriteAccessGuard$Result
-- a:isWritable(com.intellij.openapi.editor.Document):com.intellij.openapi.editor.impl.DocumentWriteAccessGuard$Result
-- ps:success():com.intellij.openapi.editor.impl.DocumentWriteAccessGuard$Result
-*c:com.intellij.openapi.editor.impl.DocumentWriteAccessGuard$Result
-- getFailureReason():java.lang.String
-- isSuccess():Z
 c:com.intellij.openapi.editor.impl.EditorTextFieldRendererDocument
 - com.intellij.openapi.util.UserDataHolderBase
 - com.intellij.openapi.editor.ex.DocumentEx

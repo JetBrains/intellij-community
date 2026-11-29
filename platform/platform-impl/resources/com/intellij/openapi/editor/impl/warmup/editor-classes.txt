@@ -183,7 +183,6 @@ com.intellij.openapi.editor.impl.CustomWrapModelImpl$CustomWrapTree
 com.intellij.openapi.editor.impl.DefaultEditorScrollableIncrementProvider
 com.intellij.openapi.editor.impl.DisplayedFoldingAnchor$Type
 com.intellij.openapi.editor.impl.DocumentListenerDisposable
-com.intellij.openapi.editor.impl.DocumentWriteAccessGuard
 com.intellij.openapi.editor.impl.EditorAccessibleText$Companion
 com.intellij.openapi.editor.impl.EditorAccessibleText$Fold
 com.intellij.openapi.editor.impl.EditorColorSchemeDelegate

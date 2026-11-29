@@ -35,7 +35,6 @@ import com.intellij.openapi.application.impl.ApplicationInfoImpl;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.impl.CoreCommandProcessor;
 import com.intellij.openapi.editor.impl.DocumentImpl;
-import com.intellij.openapi.editor.impl.DocumentWriteAccessGuard;
 import com.intellij.openapi.extensions.ExtensionPoint;
 import com.intellij.openapi.extensions.ExtensionPointDescriptor;
 import com.intellij.openapi.extensions.ExtensionPointName;
@@ -184,7 +183,6 @@ public class CoreApplicationEnvironment {
     registerApplicationExtensionPoint(SmartPointerAnchorProvider.EP_NAME, SmartPointerAnchorProvider.class);
     registerApplicationExtensionPoint(TreeCopyHandler.EP_NAME, TreeCopyHandler.class);
     registerApplicationExtensionPoint(TreeGenerator.EP_NAME, TreeGenerator.class);
-    registerApplicationExtensionPoint(DocumentWriteAccessGuard.EP_NAME, DocumentWriteAccessGuard.class);
 
     registerApplicationService(TransactionGuard.class, new TransactionGuardImpl());
     registerApplicationService(VirtualFileSetFactory.class, new CompactVirtualFileSetFactory());
