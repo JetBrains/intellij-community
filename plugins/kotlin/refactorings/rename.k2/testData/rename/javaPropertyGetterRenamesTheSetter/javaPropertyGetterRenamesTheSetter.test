@@ -1,0 +1,7 @@
+{
+  "type": "JAVA_METHOD",
+  "classId": "testing/HasCount",
+  "methodSignature": "int getCount()",
+  "newName": "getHit",
+  "renameOtherAccessor": true
+}

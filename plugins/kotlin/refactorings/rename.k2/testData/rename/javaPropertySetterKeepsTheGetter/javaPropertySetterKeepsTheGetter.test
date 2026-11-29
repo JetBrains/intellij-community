@@ -1,0 +1,7 @@
+{
+  "type": "JAVA_METHOD",
+  "classId": "testing/Bean",
+  "methodSignature": "void setCount(int count)",
+  "newName": "setHit",
+  "renameOtherAccessor": false
+}

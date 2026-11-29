@@ -1,0 +1,7 @@
+{
+  "type": "JAVA_METHOD",
+  "classId": "testing/Flag",
+  "methodSignature": "void setActive(boolean active)",
+  "newName": "setEnabled",
+  "renameOtherAccessor": false
+}

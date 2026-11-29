@@ -603,9 +603,10 @@ class ModPlanKotlinPropertyRenameProvider :
 
   /**
    * The question "rename the other accessor as well?". Its answer is [ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR]. It shows the
-   * dialog of `prepareRenaming`.
+   * dialog of `prepareRenaming`. The rename of a Java accessor asks it too, see [KotlinAwareJavaGetterRenameProcessor].
    */
-  private class OtherAccessorQuestion(private val accessorName: String) : ModPlanQuestion.Custom {
+  @ApiStatus.Internal
+  class OtherAccessorQuestion(private val accessorName: String) : ModPlanQuestion.Custom {
     override fun options(): List<ModPlanOption<*>> = listOf(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR)
 
     override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues {

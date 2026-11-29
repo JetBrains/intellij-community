@@ -4,6 +4,7 @@ package org.jetbrains.kotlin.idea.refactoring.rename
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.parents
 import com.intellij.util.IncorrectOperationException
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.idea.base.psi.astReplace
 import org.jetbrains.kotlin.idea.base.psi.copied
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
@@ -103,15 +104,83 @@ abstract class KtReferenceMutateServiceBase : KtReferenceMutateService {
         }
 
         val newSetterName = if (isGetterRename) JvmAbi.setterName(expression.text) else newElementName
+        return replaceWriteWithSetterCall(expression, psiFactory, newSetterName) { fullExpression ->
+            if (isGetterRename) fullExpression.createCall(psiFactory, newGetterName) else fullExpression
+        }
+    }
 
+    /**
+     * Writes this Kotlin access of a Java property after a rename of its accessors. A read uses the getter and a write uses the setter, so
+     * the access needs both new names. Null in [newGetterName] or [newSetterName] keeps the name of that accessor.
+     *
+     * @return the new access; null if this reference is not a simple name
+     */
+    @ApiStatus.Internal
+    fun KtReference.renameJavaPropertyAccess(newGetterName: String?, newSetterName: String?): KtElement? {
+        val expression = element as? KtSimpleNameExpression ?: return null
+        val psiFactory = KtPsiFactory(expression.project)
+        val oldPropertyName = expression.getReferencedName()
+        val getterName = newGetterName ?: JvmAbi.getterName(oldPropertyName)
+        val setterName = newSetterName ?: JvmAbi.setterName(oldPropertyName)
+        // The examples rename getCount() and setCount(int) of the Java class Bean to the new getter and setter names.
+        // The property of the new getter: hit for getHit, isEnabled for isEnabled; null for a method name such as hit.
+        val getterPropertyName = if (JvmAbi.isGetterName(getterName)) {
+            propertyNameByGetMethodName(Name.identifier(getterName))?.asString()
+        } else {
+            null
+        }
+        // getHit, setHit: bean.count = a + 1 → bean.hit = a + 1
+        // A callable reference bean::count becomes bean::hit. If the code needs a mutable property, it does not compile after the rename.
+        if (getterPropertyName != null && JvmAbi.setterName(getterPropertyName) == setterName) {
+            return expression.replaceReferencedName(psiFactory, getterPropertyName)
+        }
+        if (expression.readWriteAccess(false) == ReferenceAccess.READ) {
+            // getHit, setCount kept: val a = bean.count → val a = bean.hit
+            if (getterPropertyName != null) return expression.replaceReferencedName(psiFactory, getterPropertyName)
+            // hit, setCount kept: val a = bean.count → val a = bean.hit()
+            return expression.replaced(expression.createCall(psiFactory, getterName))
+        }
+        // getHit, setCount kept: bean.count = a + 1 → bean.setCount(a + 1)
+        return replaceWriteWithSetterCall(expression, psiFactory, setterName) { fullExpression ->
+            if (getterPropertyName != null) {
+                // getHit, setCount kept: bean.count++ → bean.setCount(bean.hit.inc())
+                // getCount kept, setHit: bean.count += 2 → bean.setHit(bean.count + 2)
+                fullExpression.copied().also { copy ->
+                    val name = copy.getQualifiedElementSelector() as? KtSimpleNameExpression ?: copy as? KtSimpleNameExpression
+                    name?.replaceReferencedName(psiFactory, getterPropertyName)
+                }
+            } else {
+                // hit, setCount kept: bean.count += 2 → bean.setCount(bean.hit() + 2)
+                fullExpression.createCall(psiFactory, getterName)
+            }
+        }
+    }
+
+    private fun KtSimpleNameExpression.replaceReferencedName(psiFactory: KtPsiFactory, newName: String): KtSimpleNameExpression {
+        getReferencedNameElement().replace(psiFactory.createNameIdentifier(newName.quoteIfNeeded()))
+        return this
+    }
+
+    /**
+     * Replaces the write of [expression], an access of a property, with a call of [newSetterName]: an assignment, a compound assignment,
+     * or an increment with its temporary variable.
+     *
+     * @param readValue gives the value that the access reads, from the full expression of the access
+     * @return [expression] if it is not a write
+     */
+    private fun KtReference.replaceWriteWithSetterCall(
+        expression: KtExpression,
+        psiFactory: KtPsiFactory,
+        newSetterName: String,
+        readValue: (KtExpression) -> KtExpression,
+    ): KtElement? {
         val fullExpression = expression.getQualifiedExpressionForSelectorOrThis()
         fullExpression.getAssignmentByLHS()?.let { assignment ->
             val rhs = assignment.right ?: return expression
             val operationToken = assignment.operationToken as? KtSingleValueToken ?: return expression
             val counterpartOp = OperatorConventions.ASSIGNMENT_OPERATION_COUNTERPARTS[operationToken]
             val setterArgument = if (counterpartOp != null) {
-                val getterCall = if (isGetterRename) fullExpression.createCall(psiFactory, newGetterName) else fullExpression
-                psiFactory.createExpressionByPattern("$0 ${counterpartOp.value} $1", getterCall, rhs)
+                psiFactory.createExpressionByPattern("$0 ${counterpartOp.value} $1", readValue(fullExpression), rhs)
             } else {
                 rhs
             }
@@ -123,7 +192,7 @@ abstract class KtReferenceMutateServiceBase : KtReferenceMutateService {
             val operationToken = unaryExpr.operationToken as? KtSingleValueToken ?: return expression
             if (operationToken !in OperatorConventions.INCREMENT_OPERATIONS) return expression
             val operationName = OperatorConventions.getNameForOperationSymbol(operationToken)
-            val originalValue = if (isGetterRename) fullExpression.createCall(psiFactory, newGetterName) else fullExpression
+            val originalValue = readValue(fullExpression)
             val incDecValue = psiFactory.createExpressionByPattern("$0.$operationName()", originalValue)
             val parent = unaryExpr.parent
             val context = parent.parents(true).firstOrNull { it is KtBlockExpression || it is KtDeclarationContainer }

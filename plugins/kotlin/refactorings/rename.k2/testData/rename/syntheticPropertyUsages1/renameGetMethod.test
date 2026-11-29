@@ -3,5 +3,6 @@
   "classId": "testing/JavaClass",
   "methodSignature": "int getSomething()",
   "newName": "getSomethingNew",
-  "enabledInK2": "true"
+  "enabledInK2": "true",
+  "renameOtherAccessor": false
 }

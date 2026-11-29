@@ -5,12 +5,14 @@ import com.google.gson.JsonObject
 import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.lang.properties.psi.PropertiesFile
 import com.intellij.lang.properties.psi.Property
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.extensions.Extensions
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -25,6 +27,10 @@ import com.intellij.psi.PsiPackage
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.refactoring.BaseRefactoringProcessor
+import com.intellij.refactoring.modplan.ModPlanOptionValues
+import com.intellij.refactoring.modplan.ModPlanQuestion
+import com.intellij.refactoring.modplan.impl.ModPlanFlowUi
+import com.intellij.refactoring.modplan.impl.ModPlanTestFlowUi
 import com.intellij.refactoring.rename.PsiElementRenameHandler
 import com.intellij.refactoring.rename.RenameHandlerRegistry
 import com.intellij.refactoring.rename.RenameProcessor
@@ -37,6 +43,7 @@ import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil
+import com.intellij.testFramework.replaceService
 import org.jetbrains.kotlin.asJava.finder.KtLightPackage
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
 import org.jetbrains.kotlin.idea.base.util.allScope
@@ -507,7 +514,20 @@ fun runRenameProcessor(
         @Suppress("DEPRECATION")
         Extensions.getExtensions(AutomaticRenamerFactory.EP_NAME).forEach { processor.addRenamerFactory(it) }
     }
-    processor.run()
+    val answers = Disposer.newDisposable()
+    try {
+        // The rename of a Java accessor asks whether the other accessor of the property is renamed too, see KotlinAwareJavaGetterRenameProcessor.
+        renameParamsObject["renameOtherAccessor"]?.asBoolean?.let { renamesOtherAccessor ->
+            ApplicationManager.getApplication().replaceService(ModPlanFlowUi::class.java, object : ModPlanTestFlowUi() {
+                override fun ask(project: Project, title: String, question: ModPlanQuestion, initialValues: ModPlanOptionValues) =
+                    initialValues.with(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR, renamesOtherAccessor)
+            }, answers)
+        }
+        processor.run()
+    }
+    finally {
+        Disposer.dispose(answers)
+    }
 }
 
 fun doRenameMarkedElement(

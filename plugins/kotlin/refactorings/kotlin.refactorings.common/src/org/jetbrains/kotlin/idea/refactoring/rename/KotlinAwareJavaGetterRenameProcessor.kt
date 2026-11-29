@@ -2,13 +2,23 @@
 
 package org.jetbrains.kotlin.idea.refactoring.rename
 
+import com.intellij.lang.java.JavaLanguage
+import com.intellij.model.SymbolPointer
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
+import com.intellij.refactoring.RefactoringBundle
+import com.intellij.refactoring.listeners.RefactoringElementListener
+import com.intellij.refactoring.modplan.ModPlanOptionValues
+import com.intellij.refactoring.modplan.ModPlanRequest
+import com.intellij.refactoring.modplan.ModPlanUiInterpreter
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor.ModPlanJavaMethodRenameProvider
+import com.intellij.refactoring.util.MoveRenameUsageInfo
+import com.intellij.usageView.UsageInfo
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.asJava.canHaveSyntheticGetter
 import org.jetbrains.kotlin.asJava.canHaveSyntheticSetter
@@ -16,12 +26,210 @@ import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.asJava.syntheticGetter
 import org.jetbrains.kotlin.idea.base.util.restrictToKotlinSources
 import org.jetbrains.kotlin.idea.references.KtReference
+import org.jetbrains.kotlin.idea.references.KtReferenceMutateService
 import org.jetbrains.kotlin.load.java.JvmAbi
+import org.jetbrains.kotlin.load.java.propertyNameByGetMethodName
+import org.jetbrains.kotlin.load.java.propertyNameBySetMethodName
+import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.psi.KtCallElement
+import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 
 private val RENAME_JAVA_GETTER_MARKER = Key.create<Boolean>("RenameJavaGetterMarker")
 internal fun isKotlinAwareJavaGetterRename(ref: KtReference) : Boolean = ref.element.getUserData(RENAME_JAVA_GETTER_MARKER) != null
+
+/**
+ * The new names of the accessors of a Java property, for the write of a Kotlin access of the property. Null keeps the name of an
+ * accessor. The rename gives both names to the write, see [KtReferenceMutateServiceBase.renameJavaPropertyAccess], because
+ * `handleElementRename` gets only one name.
+ * ```
+ * // Java: getCount() {...} setCount(int) {...}; getCount is renamed to getHit, setCount keeps its name
+ * bean.count = bean.count + 1     // Kotlin, before
+ * bean.setCount(bean.hit + 1)     // after, with JavaPropertyAccessorNames("getHit", null)
+ * ```
+ */
+internal data class JavaPropertyAccessorNames(val newGetterName: String?, val newSetterName: String?)
+
+/**
+ * @return whether [reference] is a Kotlin access of the property of [accessor], such as `bean.count`, and not a call of the accessor by its
+ * own name, such as `bean.getCount()`
+ */
+private fun isJavaPropertyAccess(reference: PsiReference, accessor: PsiMethod): Boolean {
+    val expression = reference.element as? KtSimpleNameExpression ?: return false
+    if (expression.getReferencedName() != accessor.name) return true
+    // A property such as `flag.isActive` has the name of its getter isActive(), so only the syntax tells it from the call `flag.isActive()`.
+    return (expression.parent as? KtCallElement)?.calleeExpression != expression && expression.parent !is KtCallableReferenceExpression
+}
+
+/**
+ * The other accessors of the Java property of [accessor], with their new names, that a rename of [accessor] to [newName] leaves on the
+ * old property:
+ * - A getter: its setters get the setter name of the new property.
+ *   `getCount` to `getHit` gives `setCount` to `setHit`. `isActive` to `isEnabled` gives `setActive` to `setEnabled`.
+ * - A setter: its getters get the getter name of the new property, with `is` if the getter has it.
+ *   `setCount` to `setHit` gives `getCount` to `getHit`. `setActive` to `setEnabled` gives `isActive` to `isEnabled`.
+ *
+ * The search looks in the class of [accessor] and in the classes of the methods of [renamedMethods] with its name. The class of a base
+ * getter, such as `HasCount`, has no setter, and the class of an overrider, such as `Bean`, has it. A method of [renamedMethods] is not
+ * returned.
+ * @return empty if [newName] is not an accessor name of the same kind, such as `getCount` to `hit`, or if it keeps the property; empty for
+ * a method that is not in a Java file, such as a Groovy one
+ */
+private fun findOtherAccessors(accessor: PsiMethod, newName: String, renamedMethods: Collection<PsiElement>): Map<PsiMethod, String> {
+    if (!accessor.isPhysical || !accessor.language.`is`(JavaLanguage.INSTANCE)) return emptyMap()
+    val isGetter = accessor.syntheticGetter != null
+    if (if (isGetter) !JvmAbi.isGetterName(newName) else !JvmAbi.isSetterName(newName)) return emptyMap()
+    val methods = renamedMethods.filterIsInstance<PsiMethod>().filter { it.name == accessor.name } + accessor
+    val result = LinkedHashMap<PsiMethod, String>()
+    for (other in methods.distinct().flatMap { findOtherAccessorsInClass(it, isGetter) }) {
+        val otherNewName = findOtherNewName(other, newName, isGetter)
+        if (other !in renamedMethods && otherNewName != null && otherNewName != other.name) {
+            result[other] = otherNewName
+        }
+    }
+    return result
+}
+
+/**
+ * @return the other accessors of the property of [accessor] in its class: the setters of a getter, the getters of a setter. The type of
+ * the setter parameter is the type of the getter, as Kotlin requires: `setCount(String)` is not a setter of `int getCount()`.
+ */
+private fun findOtherAccessorsInClass(accessor: PsiMethod, isGetter: Boolean): List<PsiMethod> {
+    val containingClass = accessor.containingClass ?: return emptyList()
+    if (isGetter) {
+        val property = accessor.syntheticGetter ?: return emptyList()
+        return containingClass.findMethodsByName(JvmAbi.setterName(property.asString()), false)
+            .filter { it.canHaveSyntheticSetter && isPropertyPair(accessor, it) }
+    }
+    return containingClass.methods.filter { getter ->
+        getter.syntheticGetter?.let { JvmAbi.setterName(it.asString()) } == accessor.name && isPropertyPair(getter, accessor)
+    }
+}
+
+private fun isPropertyPair(getter: PsiMethod, setter: PsiMethod): Boolean =
+    getter.returnType == setter.parameterList.parameters.singleOrNull()?.type
+
+/**
+ * @return the name of [other] on the property of [newName], the new name of the accessor of the other kind: `setHit` for `getHit`,
+ * `getHit` or `isHit` for `setHit`; null if [newName] names no property
+ */
+private fun findOtherNewName(other: PsiMethod, newName: String, isGetter: Boolean): String? {
+    if (isGetter) {
+        val newProperty = propertyNameByGetMethodName(Name.identifier(newName)) ?: return null
+        return JvmAbi.setterName(newProperty.asString())
+    }
+    val newProperty = propertyNameBySetMethodName(Name.identifier(newName), withIsPrefix = other.name.startsWith("is")) ?: return null
+    return JvmAbi.getterName(newProperty.asString())
+}
+
+/**
+ * Adds [otherAccessors] and the methods that are renamed with them to [allRenames], as
+ * `RenameJavaSyntheticPropertyHandler.Processor.prepareRenaming` adds the setter. An accessor is renamed from its base method with the
+ * overriders, so that the overrides stay valid:
+ * ```
+ * // Java: interface HasCount { int getCount(); }  class Bean implements HasCount { getCount(), setCount(int) }
+ * // rename setCount to setHit, and the getter too: HasCount.getCount and Bean.getCount get getHit
+ * ```
+ */
+private fun addOtherAccessors(otherAccessors: Map<PsiMethod, String>, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
+    for ([otherAccessor, newName] in otherAccessors) {
+        val baseAccessor = RenameJavaMethodProcessor.substituteElementToRename(otherAccessor, null, false, true) as? PsiMethod ?: otherAccessor
+        allRenames[baseAccessor] = newName
+        RenameJavaMethodProcessor.prepareMethodRenaming(baseAccessor, newName, allRenames, scope)
+    }
+}
+
+/**
+ * Asks whether the other accessors of the property, see [findOtherAccessors], are renamed with [accessor], and adds them if so. Only the
+ * legacy rename calls it: the ModPlan rename asks the same question in [ModPlanKotlinAwareJavaMethodRenameProvider.prepare].
+ */
+private fun prepareOtherAccessors(accessor: PsiMethod, newName: String, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
+    val otherAccessors = findOtherAccessors(accessor, newName, allRenames.keys)
+    if (otherAccessors.isEmpty()) return
+    val request = ModPlanRequest(accessor.project, listOf(SymbolPointer.of(accessor)), ModPlanOptionValues.EMPTY)
+    val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
+    val finished = ModPlanUiInterpreter.getInstance().interpret(RefactoringBundle.message("rename.title"), request) { chainBuilder ->
+        chainBuilder.askAll(listOf(question)) { afterQuestion ->
+            afterQuestion.passValue(afterQuestion.request.optionValues().get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR))
+        }
+    }
+    if (finished?.value == true) {
+        addOtherAccessors(otherAccessors, allRenames, scope)
+    }
+}
+
+/**
+ * The names of the accessors after the rename of [accessor] to [newName], for the Kotlin accesses of its property: the other accessor has
+ * its name from [allRenames], or keeps its name. The accesses of a getter and a setter that are both renamed get the same names, so the
+ * order of their writes does not change the text. Null if [newName] is not an accessor name of the same kind, such as `getCount` to `hit`.
+ * The legacy rename writes the accesses with [RENAME_JAVA_GETTER_MARKER] then.
+ */
+private fun findAccessNames(accessor: PsiMethod, newName: String, allRenames: Map<out PsiElement, String>): JavaPropertyAccessorNames? {
+    val isGetter = accessor.syntheticGetter != null
+    if (if (isGetter) !JvmAbi.isGetterName(newName) else !JvmAbi.isSetterName(newName)) return null
+    val methods = allRenames.keys.filterIsInstance<PsiMethod>().filter { it.name == accessor.name } + accessor
+    val otherNewName = methods.distinct().flatMap { findOtherAccessorsInClass(it, isGetter) }.firstNotNullOfOrNull { allRenames[it] }
+    return if (isGetter) JavaPropertyAccessorNames(newName, otherNewName) else JavaPropertyAccessorNames(otherNewName, newName)
+}
+
+/** A Kotlin access of the property of a renamed accessor, with the new names of both accessors, see [replaceJavaPropertyAccesses]. */
+private class JavaPropertyAccessUsage(reference: PsiReference, accessor: PsiMethod, val names: JavaPropertyAccessorNames) :
+    MoveRenameUsageInfo(reference, accessor)
+
+/**
+ * Replaces the Kotlin accesses of the property of [accessor] among [usages] with a [JavaPropertyAccessUsage], if [newName] is an accessor
+ * name, see [findAccessNames]. The legacy rename calls it in `findCollisions`, the last step that sees the renames and the usages. An access
+ * such as `bean.count++` refers to the getter and to the setter, and gets one usage.
+ */
+private fun replaceJavaPropertyAccesses(
+    accessor: PsiMethod,
+    newName: String,
+    allRenames: Map<out PsiElement, String>,
+    usages: MutableList<UsageInfo>,
+) {
+    val names = findAccessNames(accessor, newName, allRenames) ?: return
+    val accesses = HashSet<PsiElement>()
+    val iterator = usages.listIterator()
+    while (iterator.hasNext()) {
+        val reference = iterator.next().reference ?: continue
+        if (!isJavaPropertyAccess(reference, accessor)) continue
+        if (accesses.add(reference.element)) {
+            iterator.set(JavaPropertyAccessUsage(reference, accessor, names))
+        }
+        else {
+            iterator.remove()
+        }
+    }
+}
+
+/**
+ * Writes each [JavaPropertyAccessUsage] of [usages] with the names of both accessors, see
+ * [KtReferenceMutateServiceBase.renameJavaPropertyAccess].
+ *
+ * @return the other usages
+ */
+private fun renameJavaPropertyAccesses(usages: Array<out UsageInfo>): Array<UsageInfo> {
+    val (accesses, otherUsages) = usages.partition { it is JavaPropertyAccessUsage }
+    if (accesses.isEmpty()) return otherUsages.toTypedArray()
+    val mutateService = ApplicationManager.getApplication().getService(KtReferenceMutateService::class.java) as KtReferenceMutateServiceBase
+    for (access in accesses) {
+        val reference = access.reference as? KtReference ?: continue
+        (val newGetterName, val newSetterName) = (access as JavaPropertyAccessUsage).names
+        with(mutateService) { reference.renameJavaPropertyAccess(newGetterName, newSetterName) }
+    }
+    return otherUsages.toTypedArray()
+}
+
 /**
  * Renames a Java getter, and also the Kotlin references which read it as a property.
+ *
+ * If the class has a setter of the property, the rename asks whether the setter is renamed too. Both answers keep the Kotlin code valid:
+ * ```
+ * // Java: class Bean { int getCount() {...} void setCount(int c) {...} }
+ * bean.count = bean.count + 1     // Kotlin, rename getCount to getHit
+ * bean.hit = bean.hit + 1         // after, with the setter renamed to setHit
+ * bean.setCount(bean.hit + 1)     // after, with setCount kept
+ * ```
  */
 class KotlinAwareJavaGetterRenameProcessor : RenameJavaMethodProcessor() {
     override fun canProcessElement(element: PsiElement): Boolean =
@@ -40,6 +248,24 @@ class KotlinAwareJavaGetterRenameProcessor : RenameJavaMethodProcessor() {
         }
     }
 
+    override fun prepareRenaming(element: PsiElement, newName: String, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
+        super.prepareRenaming(element, newName, allRenames, scope)
+        prepareOtherAccessors(element as PsiMethod, newName, allRenames, scope)
+    }
+
+    override fun findCollisions(element: PsiElement, newName: String, allRenames: Map<out PsiElement, String>, result: MutableList<UsageInfo>) {
+        super.findCollisions(element, newName, allRenames, result)
+        replaceJavaPropertyAccesses(element as PsiMethod, newName, allRenames, result)
+    }
+
+    override fun renameElement(element: PsiElement, newName: String, usages: Array<out UsageInfo>, listener: RefactoringElementListener?) {
+        super.renameElement(element, newName, renameJavaPropertyAccesses(usages), listener)
+    }
+
+    /**
+     * The Kotlin writes of the property, which refer to the setter. A call of the setter by its own name, such as `bean.setCount(5)`,
+     * is not one: the rename of the setter writes it, if the setter is renamed.
+     */
     @ApiStatus.Internal
     fun findSetterReferences(
         element: PsiElement,
@@ -55,8 +281,41 @@ class KotlinAwareJavaGetterRenameProcessor : RenameJavaMethodProcessor() {
             .findMethodsByName(setterName, false)
             .filter { it.canHaveSyntheticSetter }
             .asSequence()
-            .flatMap { super.findReferences(it, restrictedToKotlinScope, searchInCommentsAndStrings) }
+            .flatMap { setter ->
+                super.findReferences(setter, restrictedToKotlinScope, searchInCommentsAndStrings).filter { isJavaPropertyAccess(it, setter) }
+            }
             .toList()
+    }
+}
+
+/**
+ * Renames a Java setter. If the class has a getter of the property, the rename asks whether the getter is renamed too. Both answers keep
+ * the Kotlin code valid:
+ * ```
+ * // Java: class Bean { int getCount() {...} void setCount(int c) {...} }
+ * bean.count = bean.count + 1     // Kotlin, rename setCount to setHit
+ * bean.hit = bean.hit + 1         // after, with the getter renamed to getHit
+ * bean.setHit(bean.count + 1)     // after, with getCount kept
+ * ```
+ */
+class KotlinAwareJavaSetterRenameProcessor : RenameJavaMethodProcessor() {
+    /** A setter in a Java file. A method of another language, such as Groovy, or a generated one keeps the processor it had. */
+    override fun canProcessElement(element: PsiElement): Boolean =
+        super.canProcessElement(element) && element.isPhysical && element.language.`is`(JavaLanguage.INSTANCE) &&
+        (element as PsiMethod).canHaveSyntheticSetter
+
+    override fun prepareRenaming(element: PsiElement, newName: String, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
+        super.prepareRenaming(element, newName, allRenames, scope)
+        prepareOtherAccessors(element as PsiMethod, newName, allRenames, scope)
+    }
+
+    override fun findCollisions(element: PsiElement, newName: String, allRenames: Map<out PsiElement, String>, result: MutableList<UsageInfo>) {
+        super.findCollisions(element, newName, allRenames, result)
+        replaceJavaPropertyAccesses(element as PsiMethod, newName, allRenames, result)
+    }
+
+    override fun renameElement(element: PsiElement, newName: String, usages: Array<out UsageInfo>, listener: RefactoringElementListener?) {
+        super.renameElement(element, newName, renameJavaPropertyAccesses(usages), listener)
     }
 }
 

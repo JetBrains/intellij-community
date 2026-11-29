@@ -378,6 +378,51 @@ public class FirRenameOnModPlanTestGenerated extends AbstractFirRenameOnModPlanT
         runTest("testData/rename/javaGetterToOrdinaryMethod/javaGetterToOrdinaryMethod.test");
     }
 
+    @TestMetadata("javaPropertyGetterKeepsTheSetter/javaPropertyGetterKeepsTheSetter.test")
+    public void testJavaPropertyGetterKeepsTheSetter_JavaPropertyGetterKeepsTheSetter() throws Exception {
+        runTest("testData/rename/javaPropertyGetterKeepsTheSetter/javaPropertyGetterKeepsTheSetter.test");
+    }
+
+    @TestMetadata("javaPropertyGetterRenamesTheSetter/javaPropertyGetterRenamesTheSetter.test")
+    public void testJavaPropertyGetterRenamesTheSetter_JavaPropertyGetterRenamesTheSetter() throws Exception {
+        runTest("testData/rename/javaPropertyGetterRenamesTheSetter/javaPropertyGetterRenamesTheSetter.test");
+    }
+
+    @TestMetadata("javaPropertyGetterToMethodName/javaPropertyGetterToMethodName.test")
+    public void testJavaPropertyGetterToMethodName_JavaPropertyGetterToMethodName() throws Exception {
+        runTest("testData/rename/javaPropertyGetterToMethodName/javaPropertyGetterToMethodName.test");
+    }
+
+    @TestMetadata("javaPropertyIsGetterKeepsTheSetter/javaPropertyIsGetterKeepsTheSetter.test")
+    public void testJavaPropertyIsGetterKeepsTheSetter_JavaPropertyIsGetterKeepsTheSetter() throws Exception {
+        runTest("testData/rename/javaPropertyIsGetterKeepsTheSetter/javaPropertyIsGetterKeepsTheSetter.test");
+    }
+
+    @TestMetadata("javaPropertyIsGetterRenamesTheSetter/javaPropertyIsGetterRenamesTheSetter.test")
+    public void testJavaPropertyIsGetterRenamesTheSetter_JavaPropertyIsGetterRenamesTheSetter() throws Exception {
+        runTest("testData/rename/javaPropertyIsGetterRenamesTheSetter/javaPropertyIsGetterRenamesTheSetter.test");
+    }
+
+    @TestMetadata("javaPropertyIsSetterKeepsTheGetter/javaPropertyIsSetterKeepsTheGetter.test")
+    public void testJavaPropertyIsSetterKeepsTheGetter_JavaPropertyIsSetterKeepsTheGetter() throws Exception {
+        runTest("testData/rename/javaPropertyIsSetterKeepsTheGetter/javaPropertyIsSetterKeepsTheGetter.test");
+    }
+
+    @TestMetadata("javaPropertyIsSetterRenamesTheGetter/javaPropertyIsSetterRenamesTheGetter.test")
+    public void testJavaPropertyIsSetterRenamesTheGetter_JavaPropertyIsSetterRenamesTheGetter() throws Exception {
+        runTest("testData/rename/javaPropertyIsSetterRenamesTheGetter/javaPropertyIsSetterRenamesTheGetter.test");
+    }
+
+    @TestMetadata("javaPropertySetterKeepsTheGetter/javaPropertySetterKeepsTheGetter.test")
+    public void testJavaPropertySetterKeepsTheGetter_JavaPropertySetterKeepsTheGetter() throws Exception {
+        runTest("testData/rename/javaPropertySetterKeepsTheGetter/javaPropertySetterKeepsTheGetter.test");
+    }
+
+    @TestMetadata("javaPropertySetterRenamesTheGetter/javaPropertySetterRenamesTheGetter.test")
+    public void testJavaPropertySetterRenamesTheGetter_JavaPropertySetterRenamesTheGetter() throws Exception {
+        runTest("testData/rename/javaPropertySetterRenamesTheGetter/javaPropertySetterRenamesTheGetter.test");
+    }
+
     @TestMetadata("javaSetterToOrdinaryMethod/javaSetterToOrdinaryMethod.test")
     public void testJavaSetterToOrdinaryMethod_JavaSetterToOrdinaryMethod() throws Exception {
         runTest("testData/rename/javaSetterToOrdinaryMethod/javaSetterToOrdinaryMethod.test");
@@ -1523,14 +1568,29 @@ public class FirRenameOnModPlanTestGenerated extends AbstractFirRenameOnModPlanT
         runTest("testData/rename/secondaryCnstructorParameterRedeclaration/secondaryConstructorParameterRedeclaration.test");
     }
 
+    @TestMetadata("syntheticPropertyUsages1RenameBoth/renameGetMethod.test")
+    public void testSyntheticPropertyUsages1RenameBoth_RenameGetMethod() throws Exception {
+        runTest("testData/rename/syntheticPropertyUsages1RenameBoth/renameGetMethod.test");
+    }
+
     @TestMetadata("syntheticPropertyUsages1/renameGetMethod.test")
     public void testSyntheticPropertyUsages1_RenameGetMethod() throws Exception {
         runTest("testData/rename/syntheticPropertyUsages1/renameGetMethod.test");
     }
 
+    @TestMetadata("syntheticPropertyUsages2RenameBoth/renameSetMethod.test")
+    public void testSyntheticPropertyUsages2RenameBoth_RenameSetMethod() throws Exception {
+        runTest("testData/rename/syntheticPropertyUsages2RenameBoth/renameSetMethod.test");
+    }
+
     @TestMetadata("syntheticPropertyUsages2/renameSetMethod.test")
     public void testSyntheticPropertyUsages2_RenameSetMethod() throws Exception {
         runTest("testData/rename/syntheticPropertyUsages2/renameSetMethod.test");
+    }
+
+    @TestMetadata("syntheticPropertyUsages3RenameBoth/renameSetMethod.test")
+    public void testSyntheticPropertyUsages3RenameBoth_RenameSetMethod() throws Exception {
+        runTest("testData/rename/syntheticPropertyUsages3RenameBoth/renameSetMethod.test");
     }
 
     @TestMetadata("syntheticPropertyUsages3/renameSetMethod.test")

@@ -39,6 +39,7 @@ import com.intellij.psi.impl.light.LightMethodBuilder;
 import com.intellij.psi.impl.light.LightRecordCanonicalConstructor;
 import com.intellij.psi.impl.light.LightRecordMethod;
 import com.intellij.psi.search.PsiElementProcessor;
+import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.search.searches.ClassInheritorsSearch;
 import com.intellij.psi.search.searches.MethodReferencesSearch;
@@ -300,8 +301,20 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
                               @NotNull String newName,
                               @NotNull Map<PsiElement, String> allRenames,
                               @NotNull SearchScope scope) {
-    final PsiMethod method = (PsiMethod) element;
+    if (!(element instanceof PsiMethod method)) return;
+    prepareMethodRenaming(method, newName, allRenames, scope);
+  }
 
+  /**
+   * As {@link #prepareRenaming(PsiElement, String, Map, SearchScope)} of this processor, for a caller that must not run the
+   * {@code prepareRenaming} of a subclass, which can ask the user: the ModPlan provider of the methods, and the processor of a subclass for
+   * another method.
+   */
+  @ApiStatus.Internal
+  public static void prepareMethodRenaming(@NotNull PsiMethod method,
+                                           @NotNull String newName,
+                                           @NotNull Map<PsiElement, String> allRenames,
+                                           @NotNull SearchScope scope) {
     for (PsiMethod sibling : SuperMethodWarningUtil.getSiblings(method)) {
       //append all super methods
       if (sibling != method) {
@@ -312,7 +325,7 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
         () -> OverridingMethodsSearch.search(sibling, scope, true).findAll();
       Collection<PsiMethod> allOverriders = EDT.isCurrentThreadEdt()
                                             ? ProgressManager.getInstance().runProcessWithProgressSynchronously(
-                                              search, RefactoringBundle.message("searching.for.overrides"), true, element.getProject())
+                                              search, RefactoringBundle.message("searching.for.overrides"), true, method.getProject())
                                             : search.compute();
 
       for (PsiMethod overrider : allOverriders) {
@@ -616,13 +629,18 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
       return substituteElementToRename(element, null, false, answers.get(ModPlanJavaRenameOptions.RENAME_BASE_METHOD));
     }
 
-    /** As {@code LightRecordMethod.setName}, the implicit accessor of a record component is renamed by the component. */
+    /**
+     * As {@link #prepareMethodRenaming}, also for a subclass of the processor: a subclass that asks the user in {@code prepareRenaming} has
+     * its own provider for the question. As {@code LightRecordMethod.setName}, the implicit accessor of a record component is renamed by the
+     * component.
+     */
     @Override
     protected void prepareRenaming(@NotNull PsiElement element,
                                    @NotNull String newName,
                                    @NotNull Map<PsiElement, String> renamed,
                                    @NotNull ModPlanOptionValues answers) {
-      super.prepareRenaming(element, newName, renamed, answers);
+      if (!(element instanceof PsiMethod method)) return;
+      prepareMethodRenaming(method, newName, renamed, PsiSearchHelper.getInstance(method.getProject()).getUseScope(method));
       if (element instanceof LightRecordMethod accessor) {
         renamed.putIfAbsent(accessor.getRecordComponent(), newName);
       }

@@ -9,6 +9,7 @@ import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import org.jetbrains.kotlin.idea.refactoring.rename.AutomaticOverloadsRenamer
+import org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinRenameOptions
 
 /**
  * The tests of the legacy rename of Kotlin, run on the ModPlan engine. A test that fails here is a difference of the ModPlan rename from the
@@ -53,6 +54,7 @@ internal fun runRenameOnModPlan(
     val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, isSearchInComments)
         .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, isSearchTextOccurrences)
         .with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false)
+        .with(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR, renameParamsObject["renameOtherAccessor"]?.asBoolean ?: true)
     ModPlanRenameTestSupport.renameOnModPlan(
         project, substitution, newName, substitute = false, ModPlanRenameTestSupport.withEveryRenamer(options)
     )

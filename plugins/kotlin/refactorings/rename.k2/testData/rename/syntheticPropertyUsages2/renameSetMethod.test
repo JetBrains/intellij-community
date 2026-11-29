@@ -3,5 +3,6 @@
   "classId": "testing/JavaClass",
   "methodSignature": "void setSomething(int value)",
   "newName": "setSomethingNew",
-  "enabledInK2": "true"
+  "enabledInK2": "true",
+  "renameOtherAccessor": false
 }
