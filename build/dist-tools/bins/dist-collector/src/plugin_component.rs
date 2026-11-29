@@ -31,7 +31,9 @@
 //! A packed spec with a `layout` can name `refusedModules` too: the content modules that the product mode refuses, as
 //! the bridge of an `ij_plugin` target computes them. The descriptor and the jars are the same for every mode, so only
 //! the collector reads the refusals. It does not place the jar of a refused `optional` or `on-demand` module, and the
-//! runtime layout part leaves such a module out. A refused `required` or `embedded` module stays, because the plugin
+//! runtime layout part leaves such a module out. A refused module that the main jar merges stays in the part, because
+//! its bytes stay in the main jar, as the runtime module repository of the `dev_plugin` states it. A refused
+//! `required` or `embedded` module stays, because the plugin
 //! cannot load without it. That is `DeclaredContentModule.isOptional` of the generator. A packed spec without a layout
 //! lists only the placed jars, so it names no refusal.
 
@@ -425,11 +427,7 @@ impl PluginComponentSpec {
         let main_jar_merge = layout.as_ref().map(|layout| {
             (
                 layout.descriptor_module.clone(),
-                layout
-                    .main_jar_modules()
-                    .filter(|module| !refused.contains(*module))
-                    .map(str::to_owned)
-                    .collect(),
+                layout.main_jar_modules().map(str::to_owned).collect(),
             )
         });
         let spec = PackedSpec {

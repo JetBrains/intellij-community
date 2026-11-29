@@ -1644,9 +1644,9 @@ fn packed_component_drops_the_jar_of_a_refused_optional_module() {
     );
 }
 
-/// A refused optional module that the main jar merges stays in the bytes of the main jar, and the part leaves it out.
+/// A refused optional module that the main jar merges stays in the bytes of the main jar, and so in the part.
 #[test]
-fn packed_component_leaves_a_refused_merged_module_out_of_the_part() {
+fn packed_component_keeps_a_refused_merged_module_in_the_part() {
     let _directory = WorkingDirectory::enter();
     let mut spec = member_spec();
     spec["refusedModules"] = json!(["intellij.json.merged"]);
@@ -1656,7 +1656,7 @@ fn packed_component_leaves_a_refused_merged_module_out_of_the_part() {
     let part = read_json("component.runtime-layout.json");
     assert_eq!(
         part["jars"][1],
-        json!({"destination": "lib/json.jar", "members": [{"module": "intellij.json"}]})
+        json!({"destination": "lib/json.jar", "members": [{"module": "intellij.json"}, {"module": "intellij.json.merged"}]})
     );
     assert_eq!(part["jars"].as_array().unwrap().len(), 3);
 }
