@@ -32,6 +32,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.LazyExtension
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
@@ -352,6 +353,21 @@ open class StartupManagerImpl(private val project: Project, private val coroutin
     runActivities(initProjectStartupActivities)
   }
 
+  /**
+   * Returns the `postStartupActivity` extensions for the initial pass. With [listenForAdded], [startAddedActivity] starts
+   * each extension that a plugin load adds after this call.
+   * A plugin load runs in a write action, so each extension is either in the result or reaches the listener.
+   */
+  @VisibleForTesting
+  suspend fun takePostStartupActivities(listenForAdded: Boolean): Sequence<LazyExtension<Any>> {
+    return readActionBlocking {
+      if (listenForAdded) {
+        addActivityEpListener(project)
+      }
+      StartupActivity.POST_STARTUP_ACTIVITY.filterableLazySequence()
+    }
+  }
+
   // Must be executed in a pooled thread outside a project loading modal task. The only exclusion - test mode.
   private suspend fun doRunPostStartupActivities() {
     try {
@@ -364,7 +380,8 @@ open class StartupManagerImpl(private val project: Project, private val coroutin
       val counter = AtomicInteger()
       val dumbService = project.serviceAsync<DumbService>()
       val isProjectLightEditCompatible = project is LightEditCompatible
-      for (item in StartupActivity.POST_STARTUP_ACTIVITY.filterableLazySequence()) {
+      val activities = takePostStartupActivities(listenForAdded = !ApplicationManager.getApplication().isUnitTestMode)
+      for (item in activities) {
         val activity = item.instance ?: continue
         if (isProjectLightEditCompatible && activity !is LightEditCompatible) {
           continue
@@ -436,7 +453,6 @@ open class StartupManagerImpl(private val project: Project, private val coroutin
         snapshot.logResponsivenessSinceCreation("Post-startup activities under progress")
 
         scheduleBackgroundPostStartupActivities(project, coroutineScope)
-        addActivityEpListener(project)
       }
     }
     catch (e: CancellationException) {
