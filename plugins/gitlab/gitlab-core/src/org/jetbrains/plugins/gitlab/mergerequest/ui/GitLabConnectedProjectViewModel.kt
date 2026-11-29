@@ -15,8 +15,6 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import git4idea.remote.hosting.findHostedRemoteBranchTrackedByCurrent
-import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +45,7 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModel
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModelImpl
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
+import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestFullDetails
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
@@ -60,7 +59,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsF
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsPersistentFiltersHistory
 import org.jetbrains.plugins.gitlab.mergerequest.ui.list.GitLabMergeRequestsListViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.timeline.GitLabMergeRequestTimelineViewModel
-import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabMergeRequestBranchUtil
+import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 @ApiStatus.Internal
@@ -117,6 +116,7 @@ abstract class GitLabConnectedProjectViewModelBase(
   private val connection: GitLabProjectConnection,
   accountManager: GitLabAccountManager,
   projectsManager: GitLabProjectsManager,
+  localRepositoryOf: (GitLabProjectMapping) -> GitLabLocalRepository,
 ) : GitLabConnectedProjectViewModel {
   protected val cs: CoroutineScope = parentCs.childScope(javaClass.name)
 
@@ -172,21 +172,27 @@ abstract class GitLabConnectedProjectViewModelBase(
   // (or otherwise missed by the initial lookup) is picked up on the next refresh without switching branches.
   private val mergeRequestOnCurrentBranchRefresh = merge(mergeRequestCreatedSignal, listVm.listUpdated)
 
+  private val localRepository: GitLabLocalRepository = connection.projectData.localRepository
+
   private val mergeRequestOnCurrentBranch: StateFlow<String?> =
-    projectsManager.findHostedRemoteBranchTrackedByCurrent(connection.repo.gitRepository)
-      .combine(mergeRequestOnCurrentBranchRefresh.withInitial(Unit)) { repoAndBranch, _ ->
-        val (targetRepo, branch) = repoAndBranch ?: return@combine null
-        try {
-          findOpenReviewIdByBranch(connection, branch.nameForRemoteOperations, targetRepo.repository.projectPath.fullPath())
-        }
-        catch (ce: CancellationException) {
-          null
-        }
-        catch (e: Exception) {
-          LOG.warn("Could not lookup a merge request for current branch", e)
-          null
-        }
-      }.stateIn(cs, SharingStarted.Eagerly, null)
+    combine(projectsManager.knownRepositoriesState,
+            localRepository.currentBranchUpstream,
+            mergeRequestOnCurrentBranchRefresh.withInitial(Unit)) { repositories, branch, _ ->
+      branch ?: return@combine null
+      val targetRepo = repositories.find {
+        it.remoteUrl.remote == branch.remote && localRepositoryOf(it).root == localRepository.root
+      } ?: return@combine null
+      try {
+        findOpenReviewIdByBranch(connection, branch.nameForRemoteOperations, targetRepo.repository.projectPath.fullPath())
+      }
+      catch (ce: CancellationException) {
+        null
+      }
+      catch (e: Exception) {
+        LOG.warn("Could not lookup a merge request for current branch", e)
+        null
+      }
+    }.stateIn(cs, SharingStarted.Eagerly, null)
 
   private suspend fun findOpenReviewIdByBranch(
     connection: GitLabProjectConnection,
@@ -242,7 +248,7 @@ abstract class GitLabConnectedProjectViewModelBase(
   }
 
   override val canCheckoutInNewWorktree: Boolean
-    get() = GitWorkingTreesService.isWorktreeCreationSupported(connection.repo.gitRepository)
+    get() = localRepository.isWorktreeCreationSupported()
 
   override fun isCheckedOut(mrIid: String): Boolean =
     mergeRequestOnCurrentBranch.value == mrIid
@@ -251,7 +257,7 @@ abstract class GitLabConnectedProjectViewModelBase(
     GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.BRANCH_CHECKOUT)
     cs.launch {
       val details = loadMergeRequestFullDetails(mrIid) ?: return@launch
-      GitLabMergeRequestBranchUtil.fetchAndCheckoutBranch(connection.repo.remote, details)
+      localRepository.fetchAndCheckoutBranch(details)
     }
   }
 
@@ -259,9 +265,7 @@ abstract class GitLabConnectedProjectViewModelBase(
     GitLabStatistics.logMrActionExecuted(project, GitLabStatistics.MergeRequestAction.BRANCH_CHECKOUT)
     cs.launch {
       val details = loadMergeRequestFullDetails(mrIid) ?: return@launch
-      GitLabMergeRequestBranchUtil.fetchAndCheckoutBranchInNewWorktree(connection.repo.remote,
-                                                                       details,
-                                                                       preferredProjectAndAccount)
+      localRepository.fetchAndCheckoutBranchInNewWorktree(details, connection.repo.repository, connection.account)
     }
   }
 

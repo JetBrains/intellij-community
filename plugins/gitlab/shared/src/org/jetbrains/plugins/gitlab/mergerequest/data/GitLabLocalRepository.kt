@@ -8,6 +8,7 @@ import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.vcs.git.repo.GitOperationState
+import git4idea.GitRemoteBranch
 import git4idea.remote.hosting.HostedGitRepositoryRemote
 import git4idea.remote.hosting.ui.ResolveConflictsLocallyCoordinates
 import git4idea.remote.hosting.ui.ResolveConflictsMethod
@@ -87,6 +88,12 @@ interface GitLabLocalRepository {
   val canCreateWorktree: Flow<Boolean>
 
   /**
+   * Whether the user can check out a branch of this repository in a new git worktree, at the time of the call.
+   * It reads the repositories of the project, their worktrees and the worktree feature flag. It runs no git command.
+   */
+  fun isWorktreeCreationSupported(): Boolean
+
+  /**
    * Fetches the source branch of the merge request, checks it out in a new git worktree, and opens the worktree as a
    * new project. The new project then connects to [projectCoordinates] with [account] and shows the merge request.
    */
@@ -114,6 +121,14 @@ interface GitLabLocalRepository {
    * It runs no git command.
    */
   fun isCurrentBranchTracking(remote: HostedGitRepositoryRemote, branchName: String): Flow<Boolean>
+
+  /**
+   * The upstream of the current branch, or `null` when the current branch tracks no remote branch.
+   * The flow emits the current upstream at once.
+   * It emits again when the upstream changes or when its tip moves, for example after a push.
+   * It reads the branches of the repository and their hashes. It runs no git command.
+   */
+  val currentBranchUpstream: Flow<GitRemoteBranch?>
 
   /**
    * Whether the commit [sha] is an ancestor of the head, re-emitted when the head changes.

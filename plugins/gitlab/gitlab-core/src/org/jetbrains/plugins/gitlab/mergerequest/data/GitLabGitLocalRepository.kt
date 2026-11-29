@@ -15,7 +15,9 @@ import com.intellij.openapi.vcs.history.ShortVcsRevisionNumber
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.vcs.git.repo.GitOperationState
+import com.intellij.vcs.log.Hash
 import com.intellij.vcsUtil.VcsUtil
+import git4idea.GitRemoteBranch
 import git4idea.GitRevisionNumber
 import git4idea.GitStandardRemoteBranch
 import git4idea.changes.createVcsChange
@@ -102,9 +104,9 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     }
   }
 
-  override val canCreateWorktree: Flow<Boolean> = gitRemotesFlow(repository.project).map {
-    GitWorkingTreesService.isWorktreeCreationSupported(repository)
-  }
+  override val canCreateWorktree: Flow<Boolean> = gitRemotesFlow(repository.project).map { isWorktreeCreationSupported() }
+
+  override fun isWorktreeCreationSupported(): Boolean = GitWorkingTreesService.isWorktreeCreationSupported(repository)
 
   override suspend fun fetchAndCheckoutBranchInNewWorktree(
     details: GitLabMergeRequestFullDetails,
@@ -125,6 +127,11 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
       val upstream = info.findFirstRemoteBranchTrackedByCurrent() ?: return@map false
       upstream.nameForRemoteOperations == branchName && upstream.remote == GitRemoteBranchesUtil.findRemote(repository, remote)
     }.distinctUntilChanged()
+
+  override val currentBranchUpstream: Flow<GitRemoteBranch?> = repository.infoFlow().map { info ->
+    val upstream = info.findFirstRemoteBranchTrackedByCurrent()
+    UpstreamTip(upstream, upstream?.let { info.remoteBranchesWithHashes[it] })
+  }.distinctUntilChanged().map { it.upstream }
 
   override fun isInCurrentHistory(sha: String): Flow<Boolean?> = repository.isInCurrentHistory(flowOf(sha))
 
@@ -150,6 +157,11 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   override suspend fun deleteWorktree() {
     GitWorkingTreesService.getInstance(repository.project).deleteCurrentProjectWorktree()
   }
+
+  /**
+   * The equality of [GitRemoteBranch] ignores the commit, so the [hash] makes a moved tip a new value.
+   */
+  private data class UpstreamTip(val upstream: GitRemoteBranch?, val hash: Hash?)
 
   private fun Repository.State.toOperationState(): GitOperationState = when (this) {
     Repository.State.NORMAL -> GitOperationState.NORMAL
