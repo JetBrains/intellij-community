@@ -4,8 +4,10 @@ package com.jetbrains.python.debugger
 
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.languageLevel
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
+import com.jetbrains.python.psi.LanguageLevel
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -39,9 +41,11 @@ interface PyDebuggerBackendSwitchHandler {
   fun shouldShowSwitcher(project: Project, e: AnActionEvent): Boolean = true
 
   /**
-   * Returns true if debugpy is available for the interpreter of [interpreter] in its project.
+   * Returns true if debugpy is available for [interpreter] in its project.
+   *
+   * An implementation must call this method through `super` and add it to its own conditions.
    */
-  fun isDebugpyAvailable(interpreter: PythonInterpreter): Boolean
+  fun isDebugpyAvailable(interpreter: PythonInterpreter): Boolean = isPythonSupportedByDebugpy(interpreter)
 
   /**
    * Returns a non-empty set of available backends, or null to use the SDK defaults.
@@ -70,3 +74,17 @@ interface PyDebuggerBackendSwitchHandler {
       ExtensionPointName.create("com.jetbrains.python.debugger.backendSwitchHandler")
   }
 }
+
+/** The oldest Python that the bundled debugpy runs on. debugpy 1.8.22 dropped Python 3.9 (PY-93624). */
+private val DEBUGPY_MIN_LANGUAGE_LEVEL: LanguageLevel = LanguageLevel.PYTHON310
+
+/**
+ * Whether the bundled debugpy runs on the Python version of [interpreter], wherever the interpreter is.
+ *
+ * The version is only here: [PyDebuggerBackendSwitchHandler.isDebugpyAvailable] and the launch check of the debugpy
+ * plugin both ask. With a copy of the version in each check, the Python run configurations and Jupyter disagreed
+ * after a debugpy update (PY-94566).
+ */
+@ApiStatus.Internal
+fun isPythonSupportedByDebugpy(interpreter: PythonInterpreter): Boolean =
+  !interpreter.languageLevel.isOlderThan(DEBUGPY_MIN_LANGUAGE_LEVEL)
