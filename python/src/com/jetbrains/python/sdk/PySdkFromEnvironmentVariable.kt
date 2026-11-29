@@ -6,7 +6,6 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.modules
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -27,6 +26,7 @@ import com.jetbrains.python.errorProcessing.MessageError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.errorProcessing.getOr
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
+import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.CheckReturnValue
 import java.nio.file.InvalidPathException
@@ -103,22 +103,25 @@ class PySdkFromEnvironmentVariable private constructor(
   }
 
   /**
-   * Creates SDK from [python] (or takes the one that exists) and sets it for [modules].
+   * Creates SDK from [python] (or takes the one that exists) and sets it for the Python projects of [modules], or for
+   * every Python project of [project] when [modules] is `null`.
    * All modules **must** be in the same [project].
    * Use [configureSdkForModulesLogIfError] to log errors.
    */
   @CheckReturnValue
-  suspend fun configureSdkForModules(modules: Array<Module> = project.modules): PyResult<Unit> {
+  suspend fun configureSdkForModules(modules: Array<Module>? = null): PyResult<Unit> {
     python.detectPythonEnvironment()
       .mapResult { it.getPythonInfo() }
       .getOr(PyBundle.message("sdk.configuration.path.python.invalid", python)) { return it }
 
-    // Skip modules with same SDK
-    val modules = modules.filter {
-      it.asPyProject()?.getInterpreter()?.detectedEnvironment?.pythonBinaryPath != python
-    }
+    val candidates = modules?.mapNotNull { module ->
+      check(module.project == project) { "Module $module is not in $project" }
+      module.asPyProject()
+    } ?: project.getPyProjects()
+    // Skip the Python projects that already use [python].
+    val toConfigure = candidates.filter { it.getInterpreter()?.detectedEnvironment?.pythonBinaryPath != python }
 
-    if (modules.isEmpty()) {
+    if (toConfigure.isEmpty()) {
       return Result.success(Unit)
     }
 
@@ -127,19 +130,17 @@ class PySdkFromEnvironmentVariable private constructor(
     val pyProjects = withSdkConfigurationLock(project) {
       val pythonInterpreter = createLocalSdkGuessingTypeByPath(python, ModuleOrProject.ProjectOnly(project))
         .getOr(PyBundle.message("sdk.configuration.path.cant.create.sdk", python)) { return@withSdkConfigurationLock it }
-      modules.mapNotNull { module ->
-        check(module.project == project) { "Module $module is not in $project" }
-        val pyProject = module.asPyProject() ?: return@mapNotNull null
+      toConfigure.forEach { pyProject ->
         pyProject.setPythonInterpreter(pythonInterpreter, waitForSnapshot = false).getOr { return@withSdkConfigurationLock it }
-        pyProject
-      }.let { Result.success(it) }
+      }
+      Result.success(toConfigure)
     }.getOr { return it }
     // Once for all modules, so that a caller that reads the snapshot next sees the new interpreter.
     EvoPyProjectModel.getInstance(project).awaitInterpreterOf(pyProjects)
     return Result.success(Unit)
   }
 
-  suspend fun configureSdkForModulesLogIfError(log: Logger, modules: Array<Module> = project.modules) {
+  suspend fun configureSdkForModulesLogIfError(log: Logger, modules: Array<Module>? = null) {
     when (val r = configureSdkForModules(modules)) {
       is Result.Failure -> {
         log.warn("Failed to configure with python ${python} : ${r.error}")
