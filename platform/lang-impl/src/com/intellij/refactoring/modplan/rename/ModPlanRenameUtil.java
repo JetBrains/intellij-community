@@ -55,8 +55,8 @@ import java.util.function.Predicate;
  * Static helpers for the providers that edit with the legacy {@code UsageInfo}s, which the search of the legacy rename or move finds, see
  * {@link #ownUsages}. Every edit here carries out a decision of the analysis.
  * <p>
- * An edit resolves nothing in the copy it writes, with two exceptions. {@link #referenceEdits} computes the path of a file reference to
- * its target. {@link #bindingEdits} calls {@link PsiReference#bindToElement}, which resolves in the copy.
+ * An edit resolves nothing in the copy it writes, with two exceptions. {@link #createReferenceEdits} computes the path of a file reference
+ * to its target. {@link #bindingEdits} calls {@link PsiReference#bindToElement}, which resolves in the copy.
  */
 @ApiStatus.Internal
 public final class ModPlanRenameUtil {
@@ -101,7 +101,7 @@ public final class ModPlanRenameUtil {
    * @return the edit that renames a named element; a file or a directory is moved to its new name
    */
   @RequiresReadLock
-  public static @NotNull ModPlanEdit declarationEdit(@NotNull PsiElement element, @NotNull String newName) {
+  public static @NotNull ModPlanEdit createDeclarationEdit(@NotNull PsiElement element, @NotNull String newName) {
     if (element instanceof PsiFileSystemItem item) {
       VirtualFile file = item.getVirtualFile();
       VirtualFile parent = file == null ? null : file.getParent();
@@ -122,7 +122,7 @@ public final class ModPlanRenameUtil {
    * @return the edit that renames {@code target}, or null if its navigation element has no name range or no manipulator
    */
   @RequiresReadLock
-  public static @Nullable ModPlanEdit declaredTargetEdit(@NotNull PsiDeclaredTarget target, @NotNull String newName) {
+  public static @Nullable ModPlanEdit createDeclaredTargetEdit(@NotNull PsiDeclaredTarget target, @NotNull String newName) {
     PsiElement navigationElement = target.getNavigationElement();
     TextRange range = target.getNameIdentifierRange();
     if (range == null || !navigationElement.isPhysical() || ElementManipulators.getManipulator(navigationElement) == null) return null;
@@ -141,7 +141,7 @@ public final class ModPlanRenameUtil {
    * Null if a reference cannot get the new name, see {@link #isRenamedByName}
    */
   @RequiresReadLock
-  public static @Nullable List<ModPlanEdit> referenceEdits(@NotNull List<UsageInfo> references, @NotNull String newName) {
+  public static @Nullable List<ModPlanEdit> createReferenceEdits(@NotNull List<UsageInfo> references, @NotNull String newName) {
     return editsAtPlaces(
       references, ModPlanRenameUtil::isRenamedByName,
       usage -> {
@@ -162,19 +162,19 @@ public final class ModPlanRenameUtil {
   }
 
   /**
-   * @return the edits that write {@code references} with {@code write}, placed as {@link #referenceEdits(List, String)} places them: one
-   * {@link ModPlanEdit.UpdateRange} for each range. The caller writes the whole reference, so it is not bound, and only the copy must
+   * @return the edits that write {@code references} with {@code write}, placed as {@link #createReferenceEdits(List, String)} places them:
+   * one {@link ModPlanEdit.UpdateRange} for each range. The caller writes the whole reference, so it is not bound, and only the copy must
    * find it again, see {@link #indexAt}. Null if the copy cannot find a reference.
    * <pre>{@code
    * // Kotlin: bean.count = bean.count + 1; getCount is renamed to getHit, setCount keeps its name
-   * referenceEdits(accesses, reference -> renameJavaPropertyAccess(reference, "getHit", null))
+   * createReferenceEdits(accesses, reference -> renameJavaPropertyAccess(reference, "getHit", null))
    * // after: bean.setCount(bean.hit + 1)
    * }</pre>
    */
   @ApiStatus.Internal
   @RequiresReadLock
-  public static @Nullable List<ModPlanEdit> referenceEdits(@NotNull List<UsageInfo> references,
-                                                           @NotNull Consumer<? super PsiReference> write) {
+  public static @Nullable List<ModPlanEdit> createReferenceEdits(@NotNull List<UsageInfo> references,
+                                                                 @NotNull Consumer<? super PsiReference> write) {
     return editsAtPlaces(references, reference -> indexAt(reference) >= 0, usage -> null, (reference, ignored) -> write.accept(reference));
   }
 
@@ -216,7 +216,8 @@ public final class ModPlanRenameUtil {
   /**
    * The edits bind each reference to the element that {@code targetOf} gives for its usage. The bind resolves in the copy of the file.
    * <p>
-   * The edit of a place finds every reference of the place again in the copy before it binds the first, as {@link #referenceEdits} does.
+   * The edit of a place finds every reference of the place again in the copy before it binds the first, as
+   * {@link #createReferenceEdits} does.
    *
    * @param targetOf gives the element that a reference of the usage refers to after the edit
    * @return one {@link ModPlanEdit.UpdateRange} for each place; null if a usage has no reference or the write cannot find it again,
@@ -258,7 +259,7 @@ public final class ModPlanRenameUtil {
   }
 
   /**
-   * @return whether {@link #referenceEdits} writes {@code reference} as the legacy rename does. The legacy rename binds a
+   * @return whether {@link #createReferenceEdits} writes {@code reference} as the legacy rename does. The legacy rename binds a
    * {@link BindablePsiReference} to the renamed element after the write, see {@code RenameUtilBase.renameReference}. A fragment-only
    * reference gets the new name there too. A {@link FileReference} to a file or a directory is bound, then renamed. False for another
    * bindable reference, and if the write cannot find the reference again in the copy, see {@link #indexAt}.

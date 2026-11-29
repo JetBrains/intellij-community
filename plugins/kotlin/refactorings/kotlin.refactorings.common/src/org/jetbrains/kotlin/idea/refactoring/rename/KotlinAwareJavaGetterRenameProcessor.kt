@@ -507,19 +507,19 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
      * The edits of the provider of the Java methods for every reference but the Kotlin accesses of the property. This provider writes these
      * accesses with the new names of both accessors, see [KtReferenceMutateServiceBase.renameJavaPropertyAccess].
      */
-    override fun referenceEdits(
+    override fun createReferenceEdits(
         element: PsiElement,
         newName: String,
         references: List<UsageInfo>,
         renamed: MutableMap<PsiElement, String>,
     ): List<ModPlanEdit>? {
-        val accessor = element as? PsiMethod ?: return super.referenceEdits(element, newName, references, renamed)
+        val accessor = element as? PsiMethod ?: return super.createReferenceEdits(element, newName, references, renamed)
         val (accesses, otherReferences) = references.partition { usage -> usage.reference?.let { isJavaPropertyAccess(it, accessor) } == true }
-        val otherEdits = super.referenceEdits(element, newName, otherReferences, renamed) ?: return null
+        val otherEdits = super.createReferenceEdits(element, newName, otherReferences, renamed) ?: return null
         if (accesses.isEmpty()) return otherEdits
         val (newGetterName, newSetterName) = findAccessorNames(accessor, newName, renamed)
         val mutateService = ApplicationManager.getApplication().getService(KtReferenceMutateService::class.java) as KtReferenceMutateServiceBase
-        val accessEdits = ModPlanRenameUtil.referenceEdits(accesses) { reference ->
+        val accessEdits = ModPlanRenameUtil.createReferenceEdits(accesses) { reference ->
             with(mutateService) { (reference as KtReference).renameJavaPropertyAccess(newGetterName, newSetterName) }
         } ?: return null
         return otherEdits + accessEdits

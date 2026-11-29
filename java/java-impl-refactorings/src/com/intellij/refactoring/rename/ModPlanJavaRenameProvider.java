@@ -94,7 +94,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
                                             @NotNull Map<PsiElement, String> renamed) {
     List<UsageInfo> ownUsages = super.usagesOf(element, newName, request, renamed);
     Set<UsageInfo> references = Collections.newSetFromMap(new IdentityHashMap<>());
-    references.addAll(referencesAmong(ownUsages, renamed));
+    references.addAll(filterReferences(ownUsages, renamed));
     List<PsiImportStatementBase> deletedImports = new ArrayList<>();
     for (UsageInfo usage : ownUsages) {
       if (usage instanceof CollidingClassImportUsageInfo info) deletedImports.add(info.getImportStatement());
@@ -176,7 +176,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
                                                    @NotNull String newName,
                                                    @NotNull List<UsageInfo> usages,
                                                    @NotNull Map<PsiElement, String> renamed) {
-    if (ContainerUtil.exists(referencesAmong(usages, renamed), usage -> usage instanceof ResolvableCollisionUsageInfo)) {
+    if (ContainerUtil.exists(filterReferences(usages, renamed), usage -> usage instanceof ResolvableCollisionUsageInfo)) {
       return new ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED);
     }
     Set<PsiElement> writtenByCollisions = new HashSet<>();
@@ -215,7 +215,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
         RenameJavaMethodProcessor.overrideAfterRename(method, newName, renamed) instanceof PsiAnnotation override) {
       edits.add(ModPlanEdit.delete(override));
     }
-    edits.addAll(importEdits(keptUsages, renamed));
+    edits.addAll(createImportEdits(keptUsages, renamed));
     return new ModPlanAnalysisResult.Found(edits, conflicts);
   }
 
@@ -413,7 +413,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
    *
    * @return the edits that keep an import, then the deletes
    */
-  private static @NotNull List<ModPlanEdit> importEdits(@NotNull List<UsageInfo> usages, @NotNull Map<PsiElement, String> renamed) {
+  private static @NotNull List<ModPlanEdit> createImportEdits(@NotNull List<UsageInfo> usages, @NotNull Map<PsiElement, String> renamed) {
     Set<PsiFile> qualifiedIn = new HashSet<>();
     Set<PsiFile> shortIn = new HashSet<>();
     for (UsageInfo usage : usages) {
@@ -428,7 +428,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
     Map<PsiImportStatementBase, PsiFile> singleImports = new LinkedHashMap<>();
     Map<PsiImportStatementBase, ModPlanEdit> keptImports = new LinkedHashMap<>();
     Map<PsiImportStatementBase, String> singleImportsOfShortReferences = new LinkedHashMap<>();
-    for (UsageInfo usage : referencesAmong(usages, renamed)) {
+    for (UsageInfo usage : filterReferences(usages, renamed)) {
       if (usage.isNonCodeUsage || !(usage.getElement() instanceof PsiJavaCodeReferenceElement reference)) continue;
       if (reference.getParent() instanceof PsiImportStatementBase statement && !statement.isOnDemand()) {
         singleImports.put(statement, usage.getFile());
@@ -463,17 +463,17 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
    * with its constructors, and its file, if it has the name of the class, is moved to the new name: the copy cannot rename the file.
    */
   @Override
-  protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+  protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
     if (element instanceof LightRecordMethod) return List.of();
     if (!(element instanceof PsiClass aClass) || aClass.getNameIdentifier() == null) {
-      return List.of(ModPlanRenameUtil.declarationEdit(element, newName));
+      return List.of(ModPlanRenameUtil.createDeclarationEdit(element, newName));
     }
     String oldName = aClass.getName();
     List<ModPlanEdit> result = new ArrayList<>();
     result.add(ModPlanEdit.update(aClass, copy -> copy.setName(newName)));
     if (aClass.getParent() instanceof PsiFile file && FileUtilRt.getNameWithoutExtension(file.getName()).equals(oldName)) {
       String extension = FileUtilRt.getExtension(file.getName());
-      result.add(ModPlanRenameUtil.declarationEdit(file, extension.isEmpty() ? newName : newName + "." + extension));
+      result.add(ModPlanRenameUtil.createDeclarationEdit(file, extension.isEmpty() ? newName : newName + "." + extension));
     }
     return result;
   }

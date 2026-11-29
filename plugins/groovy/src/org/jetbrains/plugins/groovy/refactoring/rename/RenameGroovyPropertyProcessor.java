@@ -99,7 +99,7 @@ public final class RenameGroovyPropertyProcessor extends RenamePsiElementProcess
      * edits of the field {@code hits} and of the accessors write every name. The property itself has no text to write.
      */
     @Override
-    protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+    protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
       return List.of();
     }
   }

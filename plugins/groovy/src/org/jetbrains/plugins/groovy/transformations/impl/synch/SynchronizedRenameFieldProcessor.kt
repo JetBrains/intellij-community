@@ -56,10 +56,10 @@ private fun renameLock(annotation: PsiAnnotation, newName: String) {
 @ApiStatus.Internal
 class ModPlanSynchronizedFieldRenameProvider :
   ModPlanGrFieldRenameProvider(SynchronizedRenameFieldProcessor()) {
-  override fun declarationEdits(element: PsiElement, newName: String): List<ModPlanEdit> {
+  override fun createDeclarationEdits(element: PsiElement, newName: String): List<ModPlanEdit> {
     val lockEdits = (element as? GrField)?.let { field ->
       getImplicitLockUsages(field).map { annotation -> ModPlanEdit.update(annotation) { copy -> renameLock(copy, newName) } }.toList()
     }.orEmpty()
-    return lockEdits + super.declarationEdits(element, newName)
+    return lockEdits + super.createDeclarationEdits(element, newName)
   }
 }

@@ -169,7 +169,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
      * package test
      * ```
      */
-    override fun declarationEdits(element: PsiElement, newName: String): List<ModPlanEdit> {
+    override fun createDeclarationEdits(element: PsiElement, newName: String): List<ModPlanEdit> {
         val declaration = (element as? KtLightElement<*, *>)?.kotlinOrigin ?: element
         return when (element) {
             // The wrapper of an accessor renames its usages only, as its setName does nothing.
@@ -178,7 +178,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             is RenameKotlinFileProcessor.FileRenamingPsiClassWrapper -> emptyList()
             is KtLightClassForFacade -> RenameLightElementsHelper.createFacadeEdits(element, newName)
             is KtLightMethod -> listOfNotNull(RenameLightElementsHelper.createLightMethodEdit(element, newName))
-            else -> listOf(ModPlanRenameUtil.declarationEdit(declaration, newName))
+            else -> listOf(ModPlanRenameUtil.createDeclarationEdit(declaration, newName))
         }
     }
 
@@ -200,7 +200,8 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
      * before the write. It takes them from the processor: `importState` of [RenameKotlinPsiProcessor],
      * [RenameKotlinPropertyProcessor.getUsageKind] and [RenameKotlinPsiProcessor.MangledJavaRefUsageInfo].
      *
-     * As the legacy rename, the imports go first. The references of one name are written together, see [ModPlanRenameUtil.referenceEdits].
+     * As the legacy rename, the imports go first. The references of one name are written together, see
+     * [ModPlanRenameUtil.createReferenceEdits].
      * Null refuses the plan: a collision has no edit of its own, or a reference cannot get the new name.
      *
      * A usage of an accessor gets the name of the new accessor, see [computeNewReferenceName]:
@@ -213,7 +214,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
      * ```
      * An import of several declarations keeps the old name for the others, see [addAmbiguousImportEdits].
      */
-    override fun referenceEdits(
+    override fun createReferenceEdits(
         element: PsiElement,
         newName: String,
         references: MutableList<UsageInfo>,
@@ -248,9 +249,9 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             }
         }
         val result = ArrayList<ModPlanEdit>()
-        result.addAll(ModPlanRenameUtil.referenceEdits(importUsages, newName) ?: return null)
+        result.addAll(ModPlanRenameUtil.createReferenceEdits(importUsages, newName) ?: return null)
         for ([name, usagesOfNewName] in usagesByNewName) {
-            result.addAll(ModPlanRenameUtil.referenceEdits(usagesOfNewName, name) ?: return null)
+            result.addAll(ModPlanRenameUtil.createReferenceEdits(usagesOfNewName, name) ?: return null)
         }
         result.addAll(importDirectiveEdits)
         return result
@@ -258,7 +259,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
 
     /**
      * @return how [usage] refers to the renamed declaration: from an import, from an import that also names another declaration, or not
-     * from an import. [referenceEdits] writes each kind in a different way:
+     * from an import. [createReferenceEdits] writes each kind in a different way:
      * ```
      * // lib/lib.kt
      * package lib

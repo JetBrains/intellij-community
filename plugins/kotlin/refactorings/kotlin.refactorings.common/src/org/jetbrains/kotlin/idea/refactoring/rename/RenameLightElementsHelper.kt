@@ -90,7 +90,7 @@ internal object RenameLightElementsHelper {
             is LightMethodRename.ReplaceJvmName -> ModPlanEdit.update(rename.nameExpression) { copy ->
                 copy.replace(KtPsiFactory(copy.project).createStringTemplate(rename.name))
             }
-            is LightMethodRename.RenameOrigin -> ModPlanRenameUtil.declarationEdit(rename.origin, rename.name)
+            is LightMethodRename.RenameOrigin -> ModPlanRenameUtil.createDeclarationEdit(rename.origin, rename.name)
             null -> null
         }
     }
@@ -175,7 +175,7 @@ internal object RenameLightElementsHelper {
         return classForFacade.files.mapNotNull { file -> findFacadeFileRename(file, name) }.map { rename ->
             when (rename) {
                 is FacadeFileRename.DeleteJvmName -> ModPlanEdit.delete(rename.annotation)
-                is FacadeFileRename.RenameFile -> ModPlanRenameUtil.declarationEdit(rename.file, rename.newFileName)
+                is FacadeFileRename.RenameFile -> ModPlanRenameUtil.createDeclarationEdit(rename.file, rename.newFileName)
                 is FacadeFileRename.AddJvmName -> ModPlanEdit.update(rename.file) { copy -> addJvmName(copy, name) }
                 is FacadeFileRename.ReplaceJvmName -> ModPlanEdit.update(rename.nameExpression) { copy ->
                     ElementManipulators.handleContentChange(copy, name)

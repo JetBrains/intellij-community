@@ -240,11 +240,11 @@ public class RenameAliasImportedMethodProcessor extends RenameJavaMethodProcesso
      * }</pre>
      */
     @Override
-    protected @Nullable List<ModPlanEdit> referenceEdits(@NotNull PsiElement element,
-                                                         @NotNull String newName,
-                                                         @NotNull List<UsageInfo> references,
-                                                         @NotNull Map<PsiElement, String> renamed) {
-      if (!(element instanceof PsiMethod method)) return super.referenceEdits(element, newName, references, renamed);
+    protected @Nullable List<ModPlanEdit> createReferenceEdits(@NotNull PsiElement element,
+                                                               @NotNull String newName,
+                                                               @NotNull List<UsageInfo> references,
+                                                               @NotNull Map<PsiElement, String> renamed) {
+      if (!(element instanceof PsiMethod method)) return super.createReferenceEdits(element, newName, references, renamed);
       String propertyName = propertyNameAfterRename(method, newName);
       boolean isGetter = GroovyPropertyUtils.isSimplePropertyGetter(method);
       List<UsageInfo> methodAccess = new ArrayList<>();
@@ -254,7 +254,7 @@ public class RenameAliasImportedMethodProcessor extends RenameJavaMethodProcesso
         if (isPropertyAccess(usage)) {
           GrReferenceExpression reference = (GrReferenceExpression)usageElement;
           if (propertyName != null) {
-            List<ModPlanEdit> edits = ModPlanRenameUtil.referenceEdits(List.of(usage), propertyName);
+            List<ModPlanEdit> edits = ModPlanRenameUtil.createReferenceEdits(List.of(usage), propertyName);
             if (edits == null) return null;
             propertyAccessEdits.addAll(edits);
           }
@@ -275,7 +275,7 @@ public class RenameAliasImportedMethodProcessor extends RenameJavaMethodProcesso
           methodAccess.add(usage);
         }
       }
-      List<ModPlanEdit> methodAccessEdits = super.referenceEdits(element, newName, methodAccess, renamed);
+      List<ModPlanEdit> methodAccessEdits = super.createReferenceEdits(element, newName, methodAccess, renamed);
       if (methodAccessEdits == null) return null;
       return ContainerUtil.concat(methodAccessEdits, propertyAccessEdits);
     }

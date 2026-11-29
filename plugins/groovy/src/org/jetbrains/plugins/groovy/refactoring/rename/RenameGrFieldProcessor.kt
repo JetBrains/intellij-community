@@ -235,11 +235,11 @@ open class ModPlanGrFieldRenameProvider(
    * }
    * ```
    */
-  override fun referenceEdits(element: PsiElement,
-                              newName: String,
-                              references: List<UsageInfo>,
-                              renamed: Map<PsiElement, String>): List<ModPlanEdit>? {
-    val field = element as? GrField ?: return super.referenceEdits(element, newName, references, renamed)
+  override fun createReferenceEdits(element: PsiElement,
+                                    newName: String,
+                                    references: List<UsageInfo>,
+                                    renamed: Map<PsiElement, String>): List<ModPlanEdit>? {
+    val field = element as? GrField ?: return super.createReferenceEdits(element, newName, references, renamed)
     val result = ArrayList<ModPlanEdit>()
     for (usage in references) {
       val ref = usage.reference ?: return null
@@ -252,7 +252,7 @@ open class ModPlanGrFieldRenameProvider(
       }
       val qualifiedText = expression?.takeIf { isHiddenAfterRename(it, name, renamed) }?.let { qualifiedReferenceText(field, it, name) }
       if (expression == null || qualifiedText == null) {
-        result.addAll(ModPlanRenameUtil.referenceEdits(listOf(usage), name) ?: return null)
+        result.addAll(ModPlanRenameUtil.createReferenceEdits(listOf(usage), name) ?: return null)
       }
       else {
         result.add(ModPlanEdit.update(expression) { copy -> replaceWithQualified(copy, qualifiedText) })

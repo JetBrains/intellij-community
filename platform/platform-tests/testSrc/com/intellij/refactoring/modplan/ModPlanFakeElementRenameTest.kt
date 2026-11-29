@@ -17,7 +17,7 @@ class ModPlanFakeElementRenameTest : BasePlatformTestCase() {
   }
 
   private class RenameableFakeElement(parent: PsiElement) : FakeElement(parent), ModPlanRenameableElement {
-    override fun nameEdits(newName: String): List<ModPlanEdit> = emptyList()
+    override fun createNameEdits(newName: String): List<ModPlanEdit> = emptyList()
   }
 
   private fun requestOf(element: PsiElement): ModPlanRequest =

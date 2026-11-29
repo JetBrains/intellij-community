@@ -104,7 +104,7 @@ public final class GrInlineTransformationElementRenamer extends RenamePsiElement
      * declaration edit would write the name a second time.
      */
     @Override
-    protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+    protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
       return List.of();
     }
   }

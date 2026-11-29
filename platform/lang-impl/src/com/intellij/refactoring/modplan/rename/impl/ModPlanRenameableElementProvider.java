@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Renames a {@link ModPlanRenameableElement} that the default processor renames in the legacy rename, in any language. The element gives
- * the edits of its name, see {@link com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase#declarationEdits}, and the
+ * the edits of its name, see {@link com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase#createDeclarationEdits}, and the
  * references get the new name.
  */
 @ApiStatus.Internal

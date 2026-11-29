@@ -19,5 +19,5 @@ public interface ModPlanRenameableElement {
    * if the {@code setName} writes nothing, so that only the references get the new name
    */
   @RequiresReadLock
-  @NotNull List<ModPlanEdit> nameEdits(@NotNull String newName);
+  @NotNull List<ModPlanEdit> createNameEdits(@NotNull String newName);
 }

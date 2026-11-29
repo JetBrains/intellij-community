@@ -129,11 +129,11 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
      * }</pre>
      */
     @Override
-    protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
-      if (!(element instanceof GroovyScriptClass scriptClass)) return super.declarationEdits(element, newName);
+    protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+      if (!(element instanceof GroovyScriptClass scriptClass)) return super.createDeclarationEdits(element, newName);
       PsiFile file = scriptClass.getContainingFile();
       String extension = file.getViewProvider().getVirtualFile().getExtension();
-      return List.of(ModPlanRenameUtil.declarationEdit(file, PathUtil.makeFileName(newName, extension)));
+      return List.of(ModPlanRenameUtil.createDeclarationEdit(file, PathUtil.makeFileName(newName, extension)));
     }
   }
 }

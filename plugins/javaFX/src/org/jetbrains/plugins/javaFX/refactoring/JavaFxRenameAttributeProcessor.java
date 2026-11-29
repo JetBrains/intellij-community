@@ -67,7 +67,7 @@ public final class JavaFxRenameAttributeProcessor extends RenameXmlAttributeProc
      * {@link XmlAttributeValue} is not a {@link PsiNamedElement}.
      */
     @Override
-    protected @NotNull List<ModPlanEdit> declarationEdits(@NotNull PsiElement element, @NotNull String newName) {
+    protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
       return List.of(ModPlanEdit.update(element, copy -> ElementManipulators.handleContentChange(copy, newName)));
     }
   }

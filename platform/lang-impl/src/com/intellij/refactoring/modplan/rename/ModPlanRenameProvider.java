@@ -242,7 +242,7 @@ public interface ModPlanRenameProvider {
    * the analysis runs in the background.
    * <p>
    * The engine gives a place that two subjects found only to the first one, see {@link SubjectUsage}. The edits of all subjects run in one
-   * copy of each file. A reference is written at its range, see {@link ModPlanRenameUtil#referenceEdits}, so the write of an earlier
+   * copy of each file. A reference is written at its range, see {@link ModPlanRenameUtil#createReferenceEdits}, so the write of an earlier
    * subject can move the reference or build its element again.
    *
    * @param elementsForRename everything that the run renames

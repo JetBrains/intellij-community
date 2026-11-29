@@ -323,7 +323,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
      * @return the provider that owns [subject]: the first one in the extension order that is applicable to it; null if it is legacy only
      * for [subject], or if the ModPlan rename does not support its language, see [ModPlanRenameLanguages]. A fake element that is not a
      * [ModPlanRenameableElement] has no owner, as its `setName` cannot run on a copy. A [PomTargetPsiElement] is not such a fake element:
-     * the provider writes a declared target on a copy, see [ModPlanRenameUtil.declaredTargetEdit].
+     * the provider writes a declared target on a copy, see [ModPlanRenameUtil.createDeclaredTargetEdit].
      */
     internal fun ownerOf(subject: SymbolPointer): ModPlanRenameProvider? {
       val element = subject.element()
