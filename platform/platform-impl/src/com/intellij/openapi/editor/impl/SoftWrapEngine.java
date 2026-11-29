@@ -343,7 +343,7 @@ public final class SoftWrapEngine {
   // the returned offset is in [minOffset; maxOffset], possibly in [minOffset-1; maxOffset] due to a surrogate pair
   private int calcSoftWrapOffset(int minOffset, int maxOffset, boolean preferMinOffset) {
     LineWrapPositionStrategy strategy = getLineWrapPositionStrategy();
-    if (!myEditor.getState().getDisableDefaultSoftWrapsCalculation()) {
+    if (!myEditor.getStateSnapshot().isDefaultSoftWrapsCalculationDisabled()) {
       int position = findWrapPosition(myText, maxOffset, minOffset, strategy);
       if (position != -1) {
         return position;

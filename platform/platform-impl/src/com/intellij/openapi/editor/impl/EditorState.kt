@@ -5,6 +5,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.editor.state.ObservableState
+import com.intellij.openapi.editor.state.StateLayout
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Color
 import javax.swing.border.Border
@@ -62,4 +63,15 @@ class EditorState internal constructor() : ObservableState() {
 
   // leading spaces
   var disableDefaultSoftWrapsCalculation: Boolean by property(false)
+
+  /**
+   * The current values, with the accessors of [EditorStateSnapshot].
+   */
+  override fun getSnapshot(): EditorStateSnapshot {
+    return super.getSnapshot() as EditorStateSnapshot
+  }
+
+  override fun createSnapshot(layout: StateLayout, values: Array<Any?>, overrides: Array<Any?>): EditorStateSnapshot {
+    return EditorStateSnapshot(layout, values, overrides)
+  }
 }

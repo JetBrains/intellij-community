@@ -1269,7 +1269,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public boolean isRendererMode() {
-    return myState.isRendererMode();
+    return getStateSnapshot().isRendererMode();
   }
 
   @Override
@@ -1939,7 +1939,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public boolean isInsertMode() {
-    return myState.isInsertMode();
+    return getStateSnapshot().isInsertMode();
   }
 
   @Override
@@ -2517,7 +2517,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   public boolean isRightAligned() {
-    return myState.getHorizontalTextAlignment() == TEXT_ALIGNMENT_RIGHT;
+    return getStateSnapshot().isRightAligned();
   }
 
   @Override
@@ -2719,7 +2719,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   @Override
   public @NotNull Color getBackgroundColor() {
     return EditorThreading.compute(() -> {
-      Color forcedBackground = myState.getMyForcedBackground();
+      Color forcedBackground = getStateSnapshot().getForcedBackground();
       return forcedBackground == null ? getBackgroundIgnoreForced() : forcedBackground;
     });
   }
@@ -2740,11 +2740,11 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   public @Nullable TextAttributes getPlaceholderAttributes() {
-    return myState.getMyPlaceholderAttributes();
+    return getStateSnapshot().getPlaceholderAttributes();
   }
 
   public CharSequence getPlaceholder() {
-    return myState.getMyPlaceholderText();
+    return getStateSnapshot().getPlaceholder();
   }
 
   @Override
@@ -2753,7 +2753,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   public boolean getShowPlaceholderWhenFocused() {
-    return myState.getMyShowPlaceholderWhenFocused();
+    return getStateSnapshot().getShowPlaceholderWhenFocused();
   }
 
   Color getBackgroundColor(@NotNull TextAttributes attributes) {
@@ -2791,7 +2791,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   public boolean isPaintSelection() {
-    return myState.isPaintSelection() || !isOneLineMode() || IJSwingUtilities.hasFocus(getContentComponent());
+    return !getStateSnapshot().isSelectionPaintedOnlyWithFocus() || IJSwingUtilities.hasFocus(getContentComponent());
   }
 
   public void setPaintSelection(boolean paintSelection) {
@@ -3613,7 +3613,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public boolean isOneLineMode() {
-    return myState.isOneLineMode();
+    return getStateSnapshot().isOneLineMode();
   }
 
   @Override
@@ -4041,11 +4041,11 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   @Override
   public int getVerticalScrollbarOrientation() {
     //noinspection MagicConstant
-    return myState.getVerticalScrollBarOrientation();
+    return getStateSnapshot().getVerticalScrollbarOrientation();
   }
 
   public boolean isMirrored() {
-    return myState.getVerticalScrollBarOrientation() != VERTICAL_SCROLLBAR_RIGHT;
+    return getStateSnapshot().isMirrored();
   }
 
   @NotNull
@@ -5187,7 +5187,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   boolean useEditorAntialiasing() {
-    return myState.isUseAntialiasing();
+    return getStateSnapshot().useEditorAntialiasing();
   }
 
   public void setUseEditorAntialiasing(boolean value) {
@@ -5457,6 +5457,15 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   @ApiStatus.Internal
   public @NotNull EditorState getState() {
     return myState;
+  }
+
+  /**
+   * The current values of {@link #getState()}. A read takes no lock.
+   * Inside a batch of the state, the snapshot does not show the changes of the batch yet.
+   */
+  @ApiStatus.Internal
+  public @NotNull EditorStateSnapshot getStateSnapshot() {
+    return myState.getSnapshot();
   }
 
   private static @Nullable Object extractOldValueOrLog(
