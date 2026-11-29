@@ -19,6 +19,7 @@ import com.intellij.util.SystemProperties;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.platform.engine.UniqueId;
 import org.junit.platform.launcher.LauncherSession;
@@ -45,6 +46,14 @@ import java.util.prefs.Preferences;
  */
 @SuppressWarnings({"UseOfSystemOutOrSystemErr", "JavadocReference"})
 public class JUnit5TestSessionListener implements LauncherSessionListener {
+  /**
+   * With {@code true}, the listener does not print {@link Timings#getStatistics()} at the start of the test plan, also on TeamCity.
+   * Thus the listener does not run the CPU and I/O calibration of {@link Timings}.
+   * A test that reads {@link Timings} runs the calibration at its first read.
+   * {@code TestPlanRunner} sets this property.
+   */
+  public static final String LAZY_TIMINGS_CALIBRATION_PROPERTY = "intellij.build.test.lazyTimingsCalibration";
+
   private final boolean includeFirstLast = !"true".equals(System.getProperty("intellij.build.test.ignoreFirstAndLastTests"));
 
   private final List<Throwable> caughtExceptions = new ArrayList<>();
@@ -63,6 +72,10 @@ public class JUnit5TestSessionListener implements LauncherSessionListener {
       caughtExceptions.stream().skip(1).forEach(e::addSuppressed);
       throw e;  // rethrow to exit abnormally
     }
+  }
+
+  static boolean printsTimingsStatistics(boolean underTeamCity, @Nullable String lazyTimingsCalibration) {
+    return underTeamCity && !Boolean.parseBoolean(lazyTimingsCalibration);
   }
 
   private static class FirstAndLastInSuiteTestExecutionListener implements TestExecutionListener {
@@ -113,7 +126,7 @@ public class JUnit5TestSessionListener implements LauncherSessionListener {
       });
 
       // testNothingPerformance
-      if (TeamCityLogger.isUnderTC) {
+      if (printsTimingsStatistics(TeamCityLogger.isUnderTC, System.getProperty(LAZY_TIMINGS_CALIBRATION_PROPERTY))) {
         System.out.println(Timings.getStatistics());
       }
 

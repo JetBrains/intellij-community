@@ -33,6 +33,13 @@ object TestPlanRunner {
   /** The runfiles path of the plan file, as `$(rlocationpath)` gives it. */
   const val PLAN_ENV: String = "JB_TEST_PLAN"
 
+  /**
+   * The property that `JUnit5TestSessionListener` of the test framework reads. This module does not depend on the test
+   * framework, so it repeats the name, and `JUnit5TestSessionListenerTest` checks that the names match. With `true`, the
+   * listener does not run the calibration of `Timings` at the start.
+   */
+  const val LAZY_TIMINGS_CALIBRATION_PROPERTY: String = "intellij.build.test.lazyTimingsCalibration"
+
   private const val TEST_RUNNERS_COUNT_PROPERTY = "idea.test.runners.count"
   private const val TEST_GROUPS_PROPERTY = "intellij.build.test.groups"
   private const val TEST_JAR_ENV = "JB_TEST_JAR"
@@ -45,6 +52,7 @@ object TestPlanRunner {
 
   private fun run() {
     BazelTestRun.checkEnvironment()
+    System.setProperty(LAZY_TIMINGS_CALIBRATION_PROPERTY, "true")
     val tempDir = BazelTestRun.getBazelTempDir()
     ShardFilter.writeShardStatus()
 
