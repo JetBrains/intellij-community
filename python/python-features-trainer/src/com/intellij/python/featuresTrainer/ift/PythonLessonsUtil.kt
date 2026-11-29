@@ -37,7 +37,7 @@ object PythonLessonsUtil {
   fun LessonContext.showWarningIfPython3NotFound() {
     task {
       val callbackId = LearningUiManager.addCallback {
-        InterpreterSettingsQuickFix.showPythonInterpreterSettings(project, project.modules.first())
+        InterpreterSettingsQuickFix.showPythonInterpreterSettings(project, project.modules.firstOrNull())
       }
       stateCheck { isPython3Installed(project) }
       showWarning(PythonLessonsBundle.message("python.3.required.warning.message", callbackId)) {

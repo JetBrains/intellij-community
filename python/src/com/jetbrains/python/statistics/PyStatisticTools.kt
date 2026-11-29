@@ -9,7 +9,6 @@ import com.intellij.internal.statistic.eventLog.events.EventPair
 import com.intellij.internal.statistic.eventLog.events.StringEventField
 import com.intellij.internal.statistic.eventLog.events.VarargEventId
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.python.sdk.backend.NativePythonInterpreter
@@ -26,6 +25,7 @@ import com.jetbrains.python.configuration.findModuleInterpreterIfReady
 import com.jetbrains.python.hatch.sdk.isHatch
 import com.jetbrains.python.isCondaVirtualEnv
 import com.jetbrains.python.isNonToolVirtualEnv
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.run.PythonCommandLineState
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
@@ -66,9 +66,11 @@ import com.jetbrains.python.target.PyTargetAwareAdditionalData
 import com.jetbrains.python.venvReader.VirtualEnvReader
 import org.jetbrains.annotations.ApiStatus
 
+/** The modules of the Python projects of this project, see [pyProjects]. A module of another language is not here. */
 @get:ApiStatus.Internal
 @Deprecated(message = "Use com.jetbrains.python.project.PyProject.Companion.getPyProjects")
-val Project.modules: Array<Module> get() = ModuleManager.getInstance(this).modules
+@Suppress("DEPRECATION")
+val Project.modules: Array<Module> get() = pyProjects.map { it.residesOnModule }.toTypedArray()
 
 /**
  * Adds python language and interpreter version if the module has an interpreter
