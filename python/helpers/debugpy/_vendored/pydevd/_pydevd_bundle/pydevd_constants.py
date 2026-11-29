@@ -378,7 +378,13 @@ PYDEVD_UNBLOCK_THREADS_TIMEOUT = as_float_in_env("PYDEVD_UNBLOCK_THREADS_TIMEOUT
 # forever.
 #
 # A negative value disables this behavior.
-PYDEVD_UNBLOCK_THREADS_ON_VARIABLES_TIMEOUT = as_float_in_env("PYDEVD_UNBLOCK_THREADS_ON_VARIABLES_TIMEOUT", 3.0)
+#
+# JetBrains extension (PY-94564): disabled unless the environment variable sets a timeout; the upstream default is
+# 3.0. pydevd reports the resume of the other threads and their new suspension to the client as a `continued` and a
+# `stopped` event. A client that loads the variables of the frame at each stop then sends the same request again,
+# so one value that takes longer than the timeout to show reloads the frame without end, while the other threads
+# run behind a pause.
+PYDEVD_UNBLOCK_THREADS_ON_VARIABLES_TIMEOUT = as_float_in_env("PYDEVD_UNBLOCK_THREADS_ON_VARIABLES_TIMEOUT", -1.0)
 
 # Timeout to interrupt a thread (so, if some evaluation doesn't finish until this
 # timeout, the thread doing the evaluation is interrupted).
