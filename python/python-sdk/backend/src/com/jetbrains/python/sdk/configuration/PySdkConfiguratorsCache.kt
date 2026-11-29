@@ -8,7 +8,6 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.project.ModuleListener
 import com.intellij.openapi.project.Project
 import com.intellij.python.pytools.backend.getOrLoad
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -17,8 +16,10 @@ import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.project
+import com.jetbrains.python.project.pyProjectChanges
 import com.jetbrains.python.sdk.PythonInterpreterListener
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
@@ -56,8 +57,9 @@ private val TTL = 20.seconds
  */
 @Service(Service.Level.PROJECT)
 internal class PySdkConfiguratorsCache(private val project: Project, private val scope: CoroutineScope) {
-  // Keyed by the module that a project resides on: the one identity that `PythonInterpreterListener` and
-  // `ModuleListener` report a change for. Declared above `init`, because the listeners of `init` read it.
+  // Keyed by the module that a project resides on: the identity that `PythonInterpreterListener` reports a change for.
+  // A `PyProject` gets another base dir with one more content root, so it is no stable key. Declared above `init`,
+  // because the listeners of `init` read it.
   private val cache: AsyncCache<Module, PyProjectConfigurators> = Caffeine.newBuilder()
     .expireAfterWrite(TTL.inWholeSeconds, TimeUnit.SECONDS)
     .buildAsync()
@@ -73,20 +75,19 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
         if (module.project == project) cancel(module)
       }
     })
-    // ModuleListener fires in the write action that removes or unloads the module, before the module is disposed.
-    project.messageBus.connect(disposable).subscribe(ModuleListener.TOPIC, object : ModuleListener {
-      override fun moduleRemoved(project: Project, module: Module) {
-        cancel(module)
+    // A removal of a module changes the Python projects, and the module is disposed when the change comes.
+    scope.launch {
+      project.pyProjectChanges().collect {
+        cache.asMap().keys.filter { it.isDisposed }.forEach(::cancel)
       }
-    })
+    }
   }
 
   private suspend fun load(pyProject: PyProject): PyProjectConfigurators =
     cache.getOrLoad(pyProject.residesOnModule, scope) { module ->
       // The automatic configuration walks every project on a scope of its own, and a project can close under it. A
-      // disposed module is not probed: that would run the tool of each configurator for something that is gone. The
-      // read action and the write action of moduleRemoved() exclude each other. So either moduleRemoved() cancels
-      // this load, or the check sees the disposed module.
+      // disposed module is not probed: that would run the tool of each configurator for something that is gone. A
+      // probe that this check let through stops at the change of the Python projects that follows the removal.
       if (readAction { module.isDisposed }) {
         throw AlreadyDisposedException("Module $module is disposed, its configurators are not probed")
       }

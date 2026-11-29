@@ -16,6 +16,7 @@ import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.project.impl.PyProjectService
 import com.jetbrains.python.venvReader.Directory
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -87,6 +88,15 @@ class PyProject @PyInternalExecApi constructor(
 @get:ApiStatus.Internal
 val Project.pyProjects: List<PyProject>
   get() = ApplicationManager.getApplication().service<PyProjectService>().getPyProjectsWithoutJpsSync(this)
+
+/**
+ * A value for the current [PyProject]s of this project, and one more for each change of them or of their modules. The
+ * removal of a module is such a change, also of a module that is no Python project. Its value comes after the removal,
+ * so the module is disposed then. Read the [PyProject]s again on each value.
+ */
+@ApiStatus.Internal
+fun Project.pyProjectChanges(): Flow<Unit> =
+  ApplicationManager.getApplication().service<PyProjectService>().pyProjectChanges(this)
 
 /**
  * Whether this project is at the base dir of its IDE project. The main Python project makes the IDE project a Python
