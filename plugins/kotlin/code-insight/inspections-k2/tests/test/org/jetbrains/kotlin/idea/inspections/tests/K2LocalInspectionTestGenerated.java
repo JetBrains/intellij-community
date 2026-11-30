@@ -13499,6 +13499,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/assignment.kt");
             }
 
+            @TestMetadata("callableReferenceOperand.kt")
+            public void testCallableReferenceOperand() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/callableReferenceOperand.kt");
+            }
+
             @TestMetadata("caretAtCall.kt")
             public void testCaretAtCall() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/caretAtCall.kt");
