@@ -27,6 +27,21 @@ internal class GradleServerProcessListener(
   private val buildEventConsumer: BuildEventConsumer,
 ) : ProcessListener {
 
+  private val mutedMessages = setOf(
+    "WARNING: A restricted method in java.lang.System has been called\n",
+    "WARNING: A terminally deprecated method in sun.misc.Unsafe has been called\n",
+    "WARNING: Please consider reporting this to the maintainers of class com.esotericsoftware.kryo.kryo5.unsafe.UnsafeUtil\n",
+    "WARNING: Restricted methods will be blocked in a future release unless native access is enabled\n",
+    "WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\n",
+    "WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.esotericsoftware.kryo.kryo5.unsafe.UnsafeUtil\n",
+    "WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release\n"
+  )
+
+  private val mutedMessagePrefixes =
+    setOf(
+      "WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.esotericsoftware.kryo.kryo5.unsafe.UnsafeUtil",
+    )
+
   @Volatile
   private var listenerJob: Future<*>? = null
 
@@ -60,6 +75,9 @@ internal class GradleServerProcessListener(
       return
     }
     if (ProcessOutputType.isStderr(outputType)) {
+      if (mutedMessages.contains(event.text) || mutedMessagePrefixes.any { event.text.startsWith(it) }) {
+        return
+      }
       targetProgressIndicator.addText(event.text, outputType)
     }
     if (event.text.startsWith(CONNECTION_CONF_LINE_PREFIX)) {
