@@ -159,8 +159,8 @@ public class ProjectJdkImpl extends UserDataHolderBase implements SdkBridge, Sdk
 
   @Override
   @ApiStatus.Internal
-  public void changeType(@NotNull SdkTypeId newType, @Nullable Element additionalDataElement) {
-    delegate.changeType(newType, additionalDataElement);
+  public void reloadAdditionalData() {
+    delegate.reloadAdditionalData();
   }
 
   // SdkModificator implementation

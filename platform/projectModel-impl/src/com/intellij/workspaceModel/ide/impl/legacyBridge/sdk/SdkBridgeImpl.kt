@@ -1,8 +1,10 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.impl.legacyBridge.sdk
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkAdditionalData
@@ -39,15 +41,16 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.util.EventDispatcher
-import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileSetImpl
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jps.util.JpsPathUtil
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Function
 
+private val LOG = logger<SdkBridgeImpl>()
 
 // SdkBridgeImpl.clone called from com.intellij.openapi.roots.ui.configuration.projectRoot.ProjectSdksModel.reset
 // So I need to have such implementation and can't use implementation with SymbolicId and searching in storage
@@ -58,11 +61,11 @@ class SdkBridgeImpl(
   private var environmentName: InternalEnvironmentName,
 ) : UserDataHolderBase(), SdkBridge, RootProvider, Sdk {
 
-  private var additionalData: SdkAdditionalData? = null
+  private val loadedAdditionalData = AtomicReference<LoadedAdditionalData?>()
   private val dispatcher = EventDispatcher.create(RootSetChangedListener::class.java)
 
   init {
-    reloadAdditionalData()
+    initAdditionalData()
   }
 
   override fun getSdkType(): SdkTypeId = sdkEntityBuilder.getSdkType()
@@ -128,7 +131,13 @@ class SdkBridgeImpl(
     }
   }
 
-  override fun getSdkAdditionalData(): SdkAdditionalData? = additionalData
+  override fun getSdkAdditionalData(): SdkAdditionalData? {
+    val loaded = loadedAdditionalData.get() ?: return null
+    val sdkType = sdkEntityBuilder.getSdkType()
+    if (loaded.sdkType === sdkType) return loaded.data
+    loadedAdditionalData.compareAndSet(loaded, loadAdditionalDataAfterTypeChange(sdkType))
+    return loadedAdditionalData.get()?.data
+  }
 
   override fun clone(): SdkBridgeImpl {
     val sdkEntityClone = createEmptySdkEntity("", "", environmentName = environmentName)
@@ -136,23 +145,12 @@ class SdkBridgeImpl(
     return SdkBridgeImpl(sdkEntityClone, environmentName)
   }
 
-  @ApiStatus.Internal
-  override fun changeType(newType: SdkTypeId, additionalDataElement: Element?) {
-    ThreadingAssertions.assertWriteAccess()
-    sdkModificator.let {
-      it as SdkModificatorBridgeImpl
-      it.setType(newType.name)
-      it.sdkAdditionalData = if (additionalDataElement != null) newType.loadAdditionalData(this, additionalDataElement) else null
-      it.commitChanges()
-    }
-  }
-
   override fun readExternal(element: Element) {
     val sdkSerializer = createSerializer(InternalEnvironmentName.Local)
     val sdkEntity = sdkSerializer.loadSdkEntity(element, getVirtualFileUrlManager())
 
     sdkEntityBuilder.applyChangesFrom(sdkEntity)
-    reloadAdditionalData()
+    initAdditionalData()
   }
 
   override fun readExternal(element: Element, sdkTypeByNameFunction: Function<String, SdkTypeId>) {
@@ -181,19 +179,42 @@ class SdkBridgeImpl(
       sdkEntityBuilder = createEmptySdkEntity("", "", "", environmentName = environmentName)
     }
     sdkEntityBuilder.applyChangesFrom(sdkEntity)
-    reloadAdditionalData()
+    initAdditionalData()
   }
 
-  internal fun reloadAdditionalData() {
-    val rawAdditionalData = sdkEntityBuilder.additionalData
-    additionalData = if (rawAdditionalData.isNotBlank()) {
-      val additionalDataElement = JDOMUtil.load(rawAdditionalData)
-      sdkEntityBuilder.getSdkType().loadAdditionalData(this, additionalDataElement)
+  override fun reloadAdditionalData() {
+    if (sdkEntityBuilder.additionalData.isBlank()) {
+      loadedAdditionalData.set(null)
+      return
     }
-    else {
-      null
+    loadedAdditionalData.set(loadAdditionalDataAfterTypeChange(sdkEntityBuilder.getSdkType()))
+  }
+
+  private fun initAdditionalData() {
+    val rawAdditionalData = sdkEntityBuilder.additionalData
+    if (rawAdditionalData.isBlank()) {
+      loadedAdditionalData.set(null)
+      return
+    }
+    loadedAdditionalData.set(loadAdditionalData(sdkEntityBuilder.getSdkType(), rawAdditionalData))
+  }
+
+  private fun loadAdditionalDataAfterTypeChange(sdkType: SdkTypeId): LoadedAdditionalData {
+    try {
+      return loadAdditionalData(sdkType, sdkEntityBuilder.additionalData)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.error("Cannot load the additional data of the SDK '$name' with the type '${sdkType.name}'", e)
+      return LoadedAdditionalData(sdkType, null)
     }
   }
+
+  private fun loadAdditionalData(sdkType: SdkTypeId, rawAdditionalData: String): LoadedAdditionalData {
+    return LoadedAdditionalData(sdkType, sdkType.loadAdditionalData(this, JDOMUtil.load(rawAdditionalData)))
+  }
+
+  private class LoadedAdditionalData(val sdkType: SdkTypeId, val data: SdkAdditionalData?)
 
   internal fun applyChangesTo(sdkEntity: SdkEntityBuilder) {
     sdkEntity.applyChangesFrom(sdkEntityBuilder)

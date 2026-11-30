@@ -4,7 +4,6 @@ package com.intellij.openapi.projectRoots.impl
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.PathManager.DEFAULT_EXT
-import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.extensions.ExtensionPointListener
@@ -20,9 +19,7 @@ import com.intellij.platform.workspace.jps.serialization.impl.JpsGlobalEntitiesS
 import com.intellij.platform.workspace.storage.InternalEnvironmentName
 import com.intellij.workspaceModel.ide.impl.getInternalEnvironmentName
 import com.intellij.workspaceModel.ide.legacyBridge.sdk.SdkTableImplementationDelegate
-import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.jps.model.serialization.JpsGlobalSettingsLoading.SDK_TABLE_COMPONENT_NAME
 
@@ -132,11 +129,8 @@ open class ProjectJdkTableImpl: ProjectJdkTable(), EnvironmentScopedSdkTableOps 
 
   private fun loadSdkType(newSdkType: SdkType) {
     allJdks.forEach { sdk ->
-      val sdkType = sdk.sdkType
-      if (sdkType is UnknownSdkType && sdkType.getName() == newSdkType.name && sdk is SdkBridge) {
-        runWriteAction {
-          sdk.changeType(newSdkType, saveSdkAdditionalData(sdk))
-        }
+      if (sdk is SdkBridge && sdk.sdkType.name == newSdkType.name) {
+        sdk.reloadAdditionalData()
       }
     }
   }
@@ -144,15 +138,14 @@ open class ProjectJdkTableImpl: ProjectJdkTable(), EnvironmentScopedSdkTableOps 
   private fun forgetSdkType(extension: SdkType) {
     val sdkToRemove = hashSetOf<Sdk>()
     allJdks.forEach { sdk ->
-      val sdkType = sdk.sdkType
-      if (sdkType === extension) {
-        if (sdk is SdkBridge) {
-          sdk.changeType(UnknownSdkType.getInstance(sdkType.getName()), saveSdkAdditionalData(sdk))
+      if (sdk is SdkBridge) {
+        if (sdk.sdkType.name == extension.name) {
+          sdk.reloadAdditionalData()
         }
-        else {
-          //sdk was dynamically added by a plugin, so we can only remove it
-          sdkToRemove.add(sdk)
-        }
+      }
+      else if (sdk.sdkType === extension) {
+        //sdk was dynamically added by a plugin, so we can only remove it
+        sdkToRemove.add(sdk)
       }
     }
     sdkToRemove.forEach { sdk ->
@@ -161,21 +154,7 @@ open class ProjectJdkTableImpl: ProjectJdkTable(), EnvironmentScopedSdkTableOps 
     }
   }
 
-  private fun saveSdkAdditionalData(sdk: Sdk): Element? {
-    val additionalData = sdk.sdkAdditionalData
-    if (additionalData == null) return null
-    val additionalDataElement = Element(ELEMENT_ADDITIONAL)
-    sdk.sdkType.saveAdditionalData(additionalData, additionalDataElement)
-    return additionalDataElement
-  }
-
   internal class PresentableNameGetter : State.NameGetter() {
     override fun get(): String = ProjectBundle.message("sdk.table.settings")
-  }
-
-  @ApiStatus.Internal
-  companion object {
-    @NonNls
-    private const val ELEMENT_ADDITIONAL: String = "additional"
   }
 }

@@ -7,7 +7,6 @@ import com.intellij.openapi.util.InvalidDataException;
 import org.jdom.Element;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
 
@@ -17,7 +16,7 @@ import java.util.function.Function;
  */
 @ApiStatus.Internal
 public interface SdkBridge extends Sdk {
-  void changeType(@NotNull SdkTypeId newType, @Nullable Element additionalDataElement);
+  void reloadAdditionalData();
   void readExternal(@NotNull Element element);
   void readExternal(@NotNull Element element, @NotNull Function<String, SdkTypeId> sdkTypeByNameFunction) throws InvalidDataException;
   void writeExternal(@NotNull Element element);
