@@ -21,6 +21,7 @@ import com.jetbrains.python.packaging.PyRequirement
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.packaging.common.PythonOutdatedPackage
 import com.jetbrains.python.packaging.common.PythonPackage
+import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.sdk.add.v2.EelOrJustPath.Companion.toFileSystem
 import com.jetbrains.python.sdk.add.v2.EelOrTarget
 import com.jetbrains.python.sdk.add.v2.FileSystem
@@ -127,13 +128,9 @@ suspend fun <P : PathHolder> setupPoetry(
       initArgs.add(projectName)
     }
 
-    // Validate Python and get version info
     val pythonInfo = fileSystem.getBinaryToExec(basePythonBinaryPath).validatePythonAndGetInfo().getOr { return it }
-    val major = pythonInfo.languageLevel.majorVersion
-    val minor = pythonInfo.languageLevel.minorVersion
-    // Add --python flag with caret constraint (e.g., "^3.10")
     initArgs.add("--python")
-    initArgs.add("^$major.$minor")
+    initArgs.add(pythonInfo.languageLevel.toPoetryPythonConstraint())
 
     runPoetry(
       fileSystem = fileSystem,
@@ -193,6 +190,15 @@ suspend fun <P : PathHolder> setupPoetry(
   ).getOr { return it }
   return fileSystem.parsePath(pythonHomePath.trim())
 }
+
+/**
+ * The `--python` value of `poetry init` and `poetry new` for this language level, such as `>=3.12`.
+ *
+ * Poetry 2 writes the value into `requires-python` as it is, so the value must be a PEP 440 specifier.
+ * A Poetry caret constraint such as `^3.12` is not one, and uv then cannot read the `pyproject.toml`.
+ */
+@Internal
+fun LanguageLevel.toPoetryPythonConstraint(): String = ">=$majorVersion.$minorVersion"
 
 @Internal
 suspend fun setupPoetry(
