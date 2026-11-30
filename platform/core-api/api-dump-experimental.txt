@@ -419,6 +419,13 @@ f:com.intellij.openapi.vfs.VirtualFileUtil
 *:com.intellij.openapi.workspace.Workspace
 - com.intellij.openapi.components.ComponentManager
 - a:getProjects():java.util.List
+*:com.intellij.openapi.workspace.WorkspaceMembersListener
+- java.util.EventListener
+- *sf:Companion:com.intellij.openapi.workspace.WorkspaceMembersListener$Companion
+- sf:TOPIC:com.intellij.util.messages.Topic
+- memberAdded(com.intellij.openapi.project.Project):V
+- memberRemoved(com.intellij.openapi.project.Project):V
+*f:com.intellij.openapi.workspace.WorkspaceMembersListener$Companion
 com.intellij.pom.Navigatable
 - *:navigationRequest():com.intellij.platform.backend.navigation.NavigationRequest
 *f:com.intellij.psi.BasicInspectionVisitorBean
