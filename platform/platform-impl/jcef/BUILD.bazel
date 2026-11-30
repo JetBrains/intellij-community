@@ -51,6 +51,9 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/statistics",
         "//platform/welcome-screen",
+        "//platform/lang-impl",
+        "//platform/refactoring",
+        "//platform/indexing-api:indexing",
     ],
 )
 ### auto-generated section `build intellij.platform.ide.impl.jcef` end

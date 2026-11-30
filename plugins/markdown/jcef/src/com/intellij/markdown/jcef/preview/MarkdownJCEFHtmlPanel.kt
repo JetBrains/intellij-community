@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.markdown.jcef.preview
 
-import com.intellij.find.FindManager
 import com.intellij.markdown.jcef.preview.impl.IncrementalDOMBuilder
 import com.intellij.markdown.jcef.preview.impl.JcefBrowserPipeImpl
 import com.intellij.markdown.jcef.preview.impl.addDisplayHandler
@@ -11,7 +10,6 @@ import com.intellij.markdown.jcef.preview.impl.waitForPageLoad
 import com.intellij.markdown.jcef.preview.impl.waitForReloadIgnoringCache
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.diagnostic.rethrowControlFlowException
@@ -26,6 +24,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.impl.jcef.JcefSearchSession
 import com.intellij.ui.components.JBLoadingPanel
 import com.intellij.ui.components.Magnificator
 import com.intellij.ui.components.ZoomableViewport
@@ -48,7 +47,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
@@ -167,7 +165,7 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
 
   private val panelComponent by lazy { createComponent() }
 
-  private var searchSession: MarkdownPreviewSearchSession? = null
+  private var searchSession: JcefSearchSession? = null
 
   override fun showSearchBar() {
     searchSession?.showSearchBar()
@@ -438,13 +436,9 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
       project.serviceOrNull<MarkdownPreviewZoomIndicator>()?.show(this@MarkdownJCEFHtmlPanel, previewInnerComponent)
     }
 
-    // MarkdownPreviewSearchSession requires EDT context to update actions in SearchReplaceComponent.updateBindingsActionsAndFocus
     coroutineScope.launch(context = Dispatchers.EDT, start = CoroutineStart.UNDISPATCHED) {
       panel.startLoading()
-      // preload it before we hit it on EDT from MarkdownPreviewSearchSession
-      val findManager = withContext(Dispatchers.Default) { project.serviceAsync<FindManager>() }
-
-      val session = MarkdownPreviewSearchSession(project, findManager, cefBrowser, previewInnerComponent)
+      val session = JcefSearchSession.create(project, cefBrowser, previewInnerComponent)
       previewInnerComponent.add(session.getComponent(), BorderLayout.NORTH)
       searchSession = session
       val viewPort = ViewPort()

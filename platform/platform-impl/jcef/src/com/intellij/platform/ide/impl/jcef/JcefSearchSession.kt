@@ -1,5 +1,5 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.markdown.jcef.preview
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.ide.impl.jcef
 
 import com.intellij.find.FindManager
 import com.intellij.find.FindModel
@@ -10,18 +10,35 @@ import com.intellij.find.editorHeaderActions.PrevOccurrenceAction
 import com.intellij.find.editorHeaderActions.ToggleMatchCase
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.IdeFocusManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.cef.browser.CefBrowser
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
 import javax.swing.text.JTextComponent
 
-internal class MarkdownPreviewSearchSession(
+@ApiStatus.Internal
+class JcefSearchSession private constructor(
   private val project: Project,
   private val findManager: FindManager,
   private val browser: CefBrowser,
-  private val targetComponent: JComponent
+  private val targetComponent: JComponent,
 ) : SearchSession, SearchReplaceComponent.Listener, FindModel.FindModelObserver {
+  companion object {
+    suspend fun create(project: Project, browser: CefBrowser, targetComponent: JComponent): JcefSearchSession {
+      // preload it before we hit it on EDT in the constructor
+      val findManager = withContext(Dispatchers.Default) { project.serviceAsync<FindManager>() }
+      // JcefSearchSession requires EDT context to update actions in SearchReplaceComponent.updateBindingsActionsAndFocus
+      return withContext(Dispatchers.EDT) {
+        JcefSearchSession(project, findManager, browser, targetComponent)
+      }
+    }
+  }
+
   private val findModel: FindModel = createFindModel()
   private val searchComponent: SearchReplaceComponent = createSearchComponent()
 
@@ -55,7 +72,7 @@ internal class MarkdownPreviewSearchSession(
     }
   }
 
-  internal fun showSearchBar() {
+  fun showSearchBar() {
     searchComponent.isVisible = true
     searchComponent.requestFocusInTheSearchFieldAndSelectContent(project)
   }

@@ -42,6 +42,7 @@ jvm_library(
         "//plugins/jcef/plugin",
         "//libraries/jcef",
         "//platform/ui.jcef",
+        "//platform/platform-impl/jcef",
         "//platform/analysis-api:analysis",
         "//platform/core-api:core",
         "//platform/core-impl",
