@@ -43,9 +43,13 @@ class MarkdownPreviewUnavailableBannerProvider : EditorNotificationProvider, Dum
           PluginManagerConfigurable.showPluginConfigurable(project, listOf(JCEF_PLUGIN_ID))
         }
       }
-      Reason.JCEF_DISABLED -> {
+      Reason.JCEF_DISABLED_BY_VM_OPTION -> {
         panel.text = MarkdownBundle.message("markdown.preview.unavailable.banner.jcef.disabled")
         panel.createActionLabel(MarkdownBundle.message("markdown.preview.unavailable.banner.edit.vm.options"), EDIT_VM_OPTIONS_ACTION_ID)
+      }
+      Reason.JCEF_DISABLED_IN_REGISTRY -> {
+        panel.text = MarkdownBundle.message("markdown.preview.unavailable.banner.jcef.disabled.in.registry")
+        panel.createActionLabel(MarkdownBundle.message("markdown.preview.unavailable.banner.open.registry"), SHOW_REGISTRY_ACTION_ID)
       }
       Reason.JCEF_NOT_SUPPORTED -> {
         panel.text = MarkdownBundle.message("markdown.preview.unavailable.banner.jcef.not.supported")
@@ -60,13 +64,16 @@ class MarkdownPreviewUnavailableBannerProvider : EditorNotificationProvider, Dum
 
   private enum class Reason {
     PLUGIN_DISABLED,
-    JCEF_DISABLED,
+    JCEF_DISABLED_BY_VM_OPTION,
+    JCEF_DISABLED_IN_REGISTRY,
     JCEF_NOT_SUPPORTED,
   }
 
   private companion object {
     const val DISMISSED_PROPERTY = "markdown.preview.unavailable.banner.dismissed"
     const val EDIT_VM_OPTIONS_ACTION_ID = "EditCustomVmOptions"
+    const val SHOW_REGISTRY_ACTION_ID = "ShowRegistry"
+    const val JCEF_REGISTRY_KEY = "ide.browser.jcef.enabled"
 
     /** Turns live preview on. Live preview is a preview, so the banner does not show then. */
     const val LIVE_PREVIEW_REGISTRY_KEY = "markdown.live.preview.enabled"
@@ -79,8 +86,9 @@ class MarkdownPreviewUnavailableBannerProvider : EditorNotificationProvider, Dum
       if (Registry.`is`(LIVE_PREVIEW_REGISTRY_KEY, true)) return null
       return when {
         PluginManagerCore.isDisabled(JCEF_PLUGIN_ID) -> Reason.PLUGIN_DISABLED
-        !Registry.`is`("ide.browser.jcef.enabled") -> Reason.JCEF_DISABLED
-        else -> Reason.JCEF_NOT_SUPPORTED
+        Registry.`is`(JCEF_REGISTRY_KEY) -> Reason.JCEF_NOT_SUPPORTED
+        Registry.get(JCEF_REGISTRY_KEY).getSource() != null -> Reason.JCEF_DISABLED_IN_REGISTRY
+        else -> Reason.JCEF_DISABLED_BY_VM_OPTION
       }
     }
   }
