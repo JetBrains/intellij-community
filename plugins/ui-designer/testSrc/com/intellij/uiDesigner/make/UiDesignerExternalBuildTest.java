@@ -15,7 +15,8 @@
  */
 package com.intellij.uiDesigner.make;
 
-import com.intellij.compiler.artifacts.ArtifactCompilerTestCase;
+import com.intellij.compiler.CompilerTestFixture;
+import com.intellij.compiler.artifacts.ArtifactsTestFixture;
 import com.intellij.compiler.server.CompileServerPlugin;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ex.PathManagerEx;
@@ -26,27 +27,50 @@ import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.packaging.artifacts.Artifact;
 import com.intellij.testFramework.ExtensionTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.uiDesigner.GuiDesignerConfiguration;
 import com.intellij.uiDesigner.core.AbstractLayout;
 import com.intellij.util.containers.ContainerUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
-public class UiDesignerExternalBuildTest extends ArtifactCompilerTestCase {
+import static com.intellij.compiler.CompilerTestFixture.assertOutput;
+import static com.intellij.compiler.CompilerTestFixture.fs;
+import static com.intellij.compiler.CompilerTestFixture.getOutputDir;
+import static com.intellij.compiler.CompilerTestFixtureKt.compilerTestFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class UiDesignerExternalBuildTest {
+  private final TestFixture<CompilerTestFixture> compilerFixture = compilerTestFixture();
+  private CompilerTestFixture myFixture;
+  private ArtifactsTestFixture myArtifacts;
+
+  @BeforeEach
+  void setUpFixture() {
+    myFixture = compilerFixture.get();
+    myArtifacts = myFixture.getArtifacts();
+  }
 
   //IDEA-94779
+  @Test
   public void testCopyFormsRuntimeToArtifact() throws IOException {
-    VirtualFile file = createFile("src/A.java", "class A{}");
+    VirtualFile file = myFixture.createFile("src/A.java", "class A{}");
     VirtualFile srcRoot = file.getParent();
-    Module module = addModule("a", srcRoot);
-    Artifact a = addArtifact(root().module(module));
-    make(a);
+    Module module = myFixture.addModule("a", srcRoot);
+    Artifact a = myArtifacts.addArtifact(myArtifacts.root().module(module));
+    myFixture.make(a);
     assertOutput(a, fs().file("A.class"));
 
     copyClassWithForm(srcRoot);
-    make(a);
+    myFixture.make(a);
     File outputDir = VfsUtilCore.virtualToIoFile(getOutputDir(a));
     assertTrue(new File(outputDir, "A.class").exists());
     assertTrue(new File(outputDir, "B.class").exists());
@@ -54,8 +78,9 @@ public class UiDesignerExternalBuildTest extends ArtifactCompilerTestCase {
     assertTrue(new File(outputDir, AbstractLayout.class.getName().replace('.', '/') + ".class").exists());
   }
 
+  @Test
   public void testRecompileFormOnFormFileRecompilation() throws IOException {
-    VirtualFile javaFileWithoutForm = createFile("src/A.java", "class A{}");
+    VirtualFile javaFileWithoutForm = myFixture.createFile("src/A.java", "class A{}");
     VirtualFile srcRoot = javaFileWithoutForm.getParent();
     copyClassWithForm(srcRoot);
     VirtualFile javaFile = srcRoot.findChild("B.java");
@@ -63,13 +88,13 @@ public class UiDesignerExternalBuildTest extends ArtifactCompilerTestCase {
     VirtualFile formFile = srcRoot.findChild("B.form");
     assertNotNull(formFile);
 
-    GuiDesignerConfiguration.getInstance(myProject).COPY_FORMS_RUNTIME_TO_OUTPUT = false;
-    Module module = addModule("a", srcRoot);
-    make(module);
+    GuiDesignerConfiguration.getInstance(myFixture.getProject()).COPY_FORMS_RUNTIME_TO_OUTPUT = false;
+    Module module = myFixture.addModule("a", srcRoot);
+    myFixture.make(module);
 
-    compile(true, javaFileWithoutForm).assertGenerated("A.class");
-    compile(true, javaFile).assertGenerated("B.class");
-    compile(true, formFile).assertGenerated("B.class");
+    myFixture.compile(true, javaFileWithoutForm).assertGenerated("A.class");
+    myFixture.compile(true, javaFile).assertGenerated("B.class");
+    myFixture.compile(true, formFile).assertGenerated("B.class");
   }
 
   private static void copyClassWithForm(VirtualFile srcRoot) throws IOException {
@@ -78,12 +103,13 @@ public class UiDesignerExternalBuildTest extends ArtifactCompilerTestCase {
     srcRoot.refresh(false, false);
   }
   
+  @Test
   public void testDisableAndEnableSwingUiDesignerPlugin() throws IOException {
-    VirtualFile javaFileWithoutForm = createFile("src/A.java", "class A{}");
+    VirtualFile javaFileWithoutForm = myFixture.createFile("src/A.java", "class A{}");
     VirtualFile srcRoot = javaFileWithoutForm.getParent();
     copyClassWithForm(srcRoot);
-    Module module = addModule("a", srcRoot);
-    make(module);
+    Module module = myFixture.addModule("a", srcRoot);
+    myFixture.make(module);
     assertFalse(isInstrumented(module, "A.class"));
     assertTrue(isInstrumented(module, "B.class"));
 
@@ -92,7 +118,7 @@ public class UiDesignerExternalBuildTest extends ArtifactCompilerTestCase {
     try {
       ExtensionTestUtil.maskExtensions(CompileServerPlugin.EP_NAME, withoutUiDesigner, disableUiDesigner);
 
-      make(module);
+      myFixture.make(module);
       assertFalse(isInstrumented(module, "B.class"));
     }
     finally {
@@ -103,9 +129,9 @@ public class UiDesignerExternalBuildTest extends ArtifactCompilerTestCase {
        requires restart, so this won't be a problem; however, it would be better to automatically skip fast up-to-date check if the set
        of enabled instrumenters changes
     */
-    changeFile(javaFileWithoutForm, "class A{ void foo(){} }");
+    myFixture.changeFile(javaFileWithoutForm, "class A{ void foo(){} }");
     
-    make(module);
+    myFixture.make(module);
     assertTrue(isInstrumented(module, "B.class"));
   }
 

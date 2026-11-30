@@ -23,6 +23,11 @@ import java.io.File;
 
 import static com.intellij.compiler.artifacts.ArtifactsTestCase.commitModel;
 
+/**
+ * @deprecated Use {@link com.intellij.compiler.CompilerTestFixture} with its {@code getArtifacts()} in a JUnit 6 test:
+ * {@code compilerTestFixture()}.
+ */
+@Deprecated
 public abstract class ArtifactCompilerTestCase extends BaseCompilerTestCase {
 
   protected void deleteArtifact(final Artifact artifact) {

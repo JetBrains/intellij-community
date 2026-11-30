@@ -2,10 +2,11 @@
 package com.intellij.compiler.progress
 
 import com.intellij.build.BuildWorkspaceConfiguration
-import com.intellij.compiler.BaseCompilerTestCase
+import com.intellij.compiler.CompilationLog
 import com.intellij.compiler.CompilerWorkspaceConfiguration
+import com.intellij.compiler.compilerTestFixture
 import com.intellij.compiler.server.BuildManager
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.compiler.CompilationStatusListener
 import com.intellij.openapi.compiler.CompileContext
 import com.intellij.openapi.compiler.CompileStatusNotification
@@ -23,40 +24,52 @@ import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertB
 import com.intellij.platform.testFramework.assertion.assertConsoleText
 import com.intellij.platform.testFramework.assertion.consoleText
 import com.intellij.pom.java.LanguageLevel
+import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil.addSourceRoot
 import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.fixtures.BuildViewTestFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.java.JavaResourceRootType
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class CompilerBuildViewTest : BaseCompilerTestCase() {
+@TestApplication
+class CompilerBuildViewTest {
+  private val fixture by compilerTestFixture()
+  private val myProject get() = fixture.project
+  private val compilerManager get() = fixture.compilerManager
   private lateinit var buildViewTestFixture: BuildViewTestFixture
   private val buildView get() = buildViewTestFixture.buildView
 
   private val testDisposable = Disposer.newDisposable()
 
-  public override fun setUp() {
-    super.setUp()
-    buildViewTestFixture = BuildViewTestFixture(project)
+  @BeforeEach
+  fun setUp() {
+    // if possible, use the language level, that corresponds to the build's jdk to avoid various compatibility warnings in compiler output
+    val languageLevel = BuildManager.getBuildProcessRuntimeSdk(myProject).second?.maxLanguageLevel ?: LanguageLevel.JDK_1_8
+    IdeaTestUtil.setProjectLanguageLevel(myProject, languageLevel)
+    buildViewTestFixture = BuildViewTestFixture(myProject)
     buildViewTestFixture.setUp()
   }
 
-  override fun getProjectLanguageLevel(): LanguageLevel {
-    // if possible, use the language level, that corresponds to the build's jdk to avoid various compatibility warnings in compiler output
-    return BuildManager.getBuildProcessRuntimeSdk(myProject).second?.maxLanguageLevel ?: super.getProjectLanguageLevel()
-  }
-
-  public override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     runAll (
       { if (::buildViewTestFixture.isInitialized) buildViewTestFixture.tearDown() },
       { Disposer.dispose(testDisposable) },
-      { super.tearDown() }
     )
   }
 
+  @Test
   fun `test empty build`() {
-    make(compilerManager.createProjectCompileScope(myProject))
+    fixture.make(compilerManager.createProjectCompileScope(myProject))
     assertBuildViewTree(buildView) {
       assertNode("build finished") {
         assertConsoleText("")
@@ -70,7 +83,7 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
       }
     }
 
-    compile(compilerManager.createProjectCompileScope(myProject), true)
+    fixture.compile(compilerManager.createProjectCompileScope(myProject), true)
     assertBuildViewTree(buildView) {
       assertNode("recompile finished") {
         assertConsoleText("")
@@ -78,12 +91,13 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
     }
   }
 
+  @Test
   fun `test successful build`() {
-    val file = createFile("src/A.java", "public class A {}")
+    val file = fixture.createFile("src/A.java", "public class A {}")
     val srcRoot = file.parent
-    val module = addModule("a", srcRoot)
-    val propFile = createFile("resources/foo.properties", "bar=baz")
-    runWriteAction { addSourceRoot(module, propFile.parent, JavaResourceRootType.RESOURCE) }
+    val module = fixture.addModule("a", srcRoot)
+    val propFile = fixture.createFile("resources/foo.properties", "bar=baz")
+    runWriteActionAndWait { addSourceRoot(module, propFile.parent, JavaResourceRootType.RESOURCE) }
 
     build(module)
     assertBuildViewTree(buildView) {
@@ -165,10 +179,11 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
     }
   }
 
+  @Test
   fun `test build with compile error`() {
-    val file = createFile("src/A.java", "public class A a{}foo")
+    val file = fixture.createFile("src/A.java", "public class A a{}foo")
     val srcRoot = file.parent
-    val module = addModule("a", srcRoot)
+    val module = fixture.addModule("a", srcRoot)
 
     build(module, true)
     assertBuildViewTree(buildView) {
@@ -201,6 +216,7 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
     }
   }
 
+  @Test
   fun `test build workspace settings sync`() {
     val workspaceConfiguration = myProject.service<CompilerWorkspaceConfiguration>()
     val oldAutoShowErrorsInEditor = workspaceConfiguration.AUTO_SHOW_ERRORS_IN_EDITOR
@@ -217,14 +233,15 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
     }
   }
 
+  @Test
   fun `test build autoShowFirstError`() {
     val workspaceConfiguration = myProject.service<CompilerWorkspaceConfiguration>()
     val oldAutoShowErrorsInEditor = workspaceConfiguration.AUTO_SHOW_ERRORS_IN_EDITOR
 
     try {
-      val file = createFile("src/A.java", "public class A a{}foo")
+      val file = fixture.createFile("src/A.java", "public class A a{}foo")
       val srcRoot = file.parent
-      val module = addModule("a", srcRoot)
+      val module = fixture.addModule("a", srcRoot)
 
       workspaceConfiguration.AUTO_SHOW_ERRORS_IN_EDITOR = false
       build(module, true)
@@ -245,10 +262,11 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
     }
   }
 
+  @Test
   @Suppress("DialogTitleCapitalization")
   fun `test build messages started with carriage return`() {
-    val module = addModule("a", null)
-    myProject.messageBus.connect(testRootDisposable).subscribe(CompilerTopics.COMPILATION_STATUS, object : CompilationStatusListener {
+    val module = fixture.addModule("a", null)
+    myProject.messageBus.connect(fixture.testRootDisposable).subscribe(CompilerTopics.COMPILATION_STATUS, object : CompilationStatusListener {
       override fun compilationFinished(aborted: Boolean, errors: Int, warnings: Int, compileContext: CompileContext) {
         compileContext.addMessage(INFORMATION, "some progress 0%", null, -1, -1)
         compileContext.addMessage(INFORMATION, "\rsome progress 30%", null, -1, -1)
@@ -277,16 +295,16 @@ class CompilerBuildViewTest : BaseCompilerTestCase() {
 
   private fun build(module: Module, errorsExpected: Boolean = false): CompilationLog? {
     val compileScope = compilerManager.createModuleCompileScope(module, false)
-    return compile(compileScope, false, errorsExpected)
+    return fixture.compile(compileScope, false, errorsExpected)
   }
 
   private fun rebuild(module: Module, errorsExpected: Boolean = false): CompilationLog? {
     val compileScope = compilerManager.createModuleCompileScope(module, false)
-    return compile(compileScope, true, errorsExpected)
+    return fixture.compile(compileScope, true, errorsExpected)
   }
 
   private fun rebuildProject(errorsExpected: Boolean = false): CompilationLog? {
-    return compile(errorsExpected) { compileStatusNotification: CompileStatusNotification? ->
+    return fixture.compile(errorsExpected) { compileStatusNotification: CompileStatusNotification? ->
       compilerManager.rebuild(compileStatusNotification)
     }
   }

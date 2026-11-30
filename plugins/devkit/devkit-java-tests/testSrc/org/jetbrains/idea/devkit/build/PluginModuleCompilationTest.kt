@@ -1,10 +1,12 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.build
 
-import com.intellij.compiler.BaseCompilerTestCase
+import com.intellij.compiler.CompilerTestFixture.Companion.assertOutput
+import com.intellij.compiler.compilerTestFixture
 import com.intellij.devkit.ide.build.PrepareToDeployAction
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleType
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -18,40 +20,49 @@ import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.project.stateStore
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.SmartList
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContent
 import com.intellij.util.io.zipFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.idea.devkit.projectRoots.IdeaJdk
 import org.jetbrains.idea.devkit.projectRoots.Sandbox
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
-class PluginModuleCompilationTest : BaseCompilerTestCase() {
-  override fun setUpJdk() {
-    super.setUpJdk()
-    runWriteAction {
+@TestApplication
+class PluginModuleCompilationTest {
+  // minimal runtime SDK version for JPS build
+  private val fixture by compilerTestFixture(LanguageLevel.JDK_11)
+  private val projectBasePath get() = fixture.projectBasePath
+
+  @BeforeEach
+  fun setUpPluginSdk() {
+    runWriteActionAndWait {
       val table = ProjectJdkTable.getInstance()
       val pluginSdk: Sdk = table.createSdk("IDEA plugin SDK", SdkType.findInstance(IdeaJdk::class.java))
       val modificator = pluginSdk.sdkModificator
-      modificator.sdkAdditionalData = Sandbox(getSandboxPath(), testProjectJdk, pluginSdk)
+      modificator.sdkAdditionalData = Sandbox(getSandboxPath(), fixture.testProjectJdk, pluginSdk)
       val rootPath = FileUtil.toSystemIndependentName(PathManager.getJarPathForClass(FileUtilRt::class.java)!!)
       modificator.addRoot(StandardFileSystems.local().refreshAndFindFileByPath(rootPath)!!, OrderRootType.CLASSES)
       modificator.commitChanges()
-      table.addJdk(pluginSdk, testRootDisposable)
+      table.addJdk(pluginSdk, fixture.testRootDisposable)
     }
-  }
-  override fun getProjectLanguageLevel(): LanguageLevel {
-    // minimal runtime SDK version for JPS build
-    return LanguageLevel.JDK_11
   }
 
   private fun getSandboxPath() = "$projectBasePath/sandbox"
 
+  @Test
   fun testMakeSimpleModule() {
     val module = setupSimplePluginProject()
-    make(module)
+    fixture.make(module)
     assertOutput(module, directoryContent {
       dir("xxx") {
         file("MyAction.class")
@@ -76,15 +87,17 @@ class PluginModuleCompilationTest : BaseCompilerTestCase() {
     })
   }
 
+  @Test
   fun testRebuildSimpleProject() {
     setupSimplePluginProject()
-    val log = rebuild()
+    val log = fixture.rebuild()
     assertThat(log.warnings).`as`("Rebuild finished with warnings: ${log.warnings.contentToString()}").isEmpty()
   }
 
+  @Test
   fun testPrepareSimpleProjectForDeployment() {
     val module = setupSimplePluginProject()
-    rebuild()
+    fixture.rebuild()
     prepareForDeployment(module)
 
     val outputFile = File("$projectBasePath/pluginProject.jar")
@@ -99,15 +112,16 @@ class PluginModuleCompilationTest : BaseCompilerTestCase() {
     })
   }
 
+  @Test
   fun testNativeLibraries() {
     val module = setupSimplePluginProject()
     ModuleRootModificationUtil.updateModel(module) { model ->
       val library = model.moduleLibraryTable.createLibrary()
       val libModel = library.modifiableModel
-      libModel.addRoot(createFile("lib/a.so"), NativeLibraryOrderRootType.getInstance())
+      libModel.addRoot(fixture.createFile("lib/a.so"), NativeLibraryOrderRootType.getInstance())
       libModel.commit()
     }
-    rebuild()
+    fixture.rebuild()
     prepareForDeployment(module)
 
     val outputFile = File("$projectBasePath/pluginProject.zip")
@@ -129,9 +143,10 @@ class PluginModuleCompilationTest : BaseCompilerTestCase() {
     })
   }
 
+  @Test
   fun testBuildProjectWithJpsModule() {
     val module = setupPluginProjectWithJpsModule()
-    rebuild()
+    fixture.rebuild()
     prepareForDeployment(module)
 
     val outputFile = File("$projectBasePath/pluginProject.zip")
@@ -157,23 +172,27 @@ class PluginModuleCompilationTest : BaseCompilerTestCase() {
 
   private fun prepareForDeployment(module: Module) {
     val errorMessages = SmartList<String>()
-    PrepareToDeployAction.doPrepare(module, errorMessages, SmartList())
+    timeoutRunBlocking(timeout = 1.minutes) {
+      withContext(Dispatchers.EDT) {
+        PrepareToDeployAction.doPrepare(module, errorMessages, SmartList())
+      }
+    }
     assertThat(errorMessages).`as`("Building plugin zip finished with errors: $errorMessages").isEmpty()
   }
 
   private fun setupSimplePluginProject() = copyAndCreateModule("plugins/devkit/devkit-java-tests/testData/build/simple")
 
   private fun copyAndCreateModule(relativePath: String): Module {
-    copyToProject(relativePath)
-    val module = loadModule(myProject.stateStore.projectBasePath.resolve("pluginProject.iml"))
+    fixture.copyToProject(relativePath)
+    val module = fixture.loadModule(fixture.project.stateStore.projectBasePath.resolve("pluginProject.iml"))
     assertThat(ModuleType.get(module)).isEqualTo(PluginModuleType.getInstance())
     return module
   }
 
   private fun setupPluginProjectWithJpsModule(): Module {
     val module = copyAndCreateModule("plugins/devkit/devkit-java-tests/testData/build/withJpsModule")
-    val jpsModule = loadModule(myProject.stateStore.projectBasePath.resolve("jps-plugin/jps-plugin.iml"))
-    ModuleRootModificationUtil.setModuleSdk(jpsModule, testProjectJdk)
+    val jpsModule = fixture.loadModule(fixture.project.stateStore.projectBasePath.resolve("jps-plugin/jps-plugin.iml"))
+    ModuleRootModificationUtil.setModuleSdk(jpsModule, fixture.testProjectJdk)
     return module
   }
 }

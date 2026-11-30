@@ -5,15 +5,31 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.jps.model.java.JavaResourceRootType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
+import static com.intellij.compiler.CompilerTestFixture.assertOutput;
+import static com.intellij.compiler.CompilerTestFixtureKt.compilerTestFixture;
 import static com.intellij.util.io.TestFileSystemBuilder.fs;
 
-public class RecompileAfterVfsChangesTest extends BaseCompilerTestCase {
+@TestApplication
+public class RecompileAfterVfsChangesTest {
+  private final TestFixture<CompilerTestFixture> compilerFixture = compilerTestFixture();
+  private CompilerTestFixture myFixture;
+
+  @BeforeEach
+  void setUpFixture() {
+    myFixture = compilerFixture.get();
+  }
+
+  @Test
   public void testMoveFile() throws IOException {
-    VirtualFile file = createFile("res/dir1/a.txt", "hello");
+    VirtualFile file = myFixture.createFile("res/dir1/a.txt", "hello");
     VirtualFile root = file.getParent().getParent();
     Module m = addModuleWithResourceRoot(root);
     makeProjectForTheFirstTime();
@@ -23,31 +39,32 @@ public class RecompileAfterVfsChangesTest extends BaseCompilerTestCase {
       VirtualFile dir2 = root.createChildDirectory(this, "dir2");
       file.move(this, dir2);
     });
-    make(m);
+    myFixture.make(m);
     assertOutput(m, fs().dir("dir2").file("a.txt", "hello"));
   }
 
+  @Test
   public void testRenameFile() throws IOException {
-    VirtualFile file = createFile("res/a.txt", "hello");
+    VirtualFile file = myFixture.createFile("res/a.txt", "hello");
     Module m = addModuleWithResourceRoot(file.getParent());
     makeProjectForTheFirstTime();
     assertOutput(m, fs().file("a.txt", "hello"));
 
     WriteAction.run(() -> file.rename(this, "b.txt"));
-    make(m);
+    myFixture.make(m);
     assertOutput(m, fs().file("b.txt", "hello"));
   }
 
   private void makeProjectForTheFirstTime() {
-    buildAllModules();
+    myFixture.buildAllModules();
 
     // first compilation creates an output directory which causes 'rootChanged' which drops BuildManager's ProjectData cache and forces rescanning,
     // so we need to perform an additional dummy compilation to check that ProjectData is updated correctly
-    buildAllModules().assertUpToDate();
+    myFixture.buildAllModules().assertUpToDate();
   }
 
   private Module addModuleWithResourceRoot(VirtualFile root) {
-    Module m = addModule("m", null);
+    Module m = myFixture.addModule("m", null);
     PsiTestUtil.addSourceRoot(m, root, JavaResourceRootType.RESOURCE);
     return m;
   }

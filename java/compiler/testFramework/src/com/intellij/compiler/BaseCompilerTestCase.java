@@ -44,7 +44,6 @@ import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestLoggerFactory;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.util.concurrency.Semaphore;
-import com.intellij.util.containers.CollectionFactory;
 import com.intellij.util.io.DirectoryContentSpec;
 import com.intellij.util.io.DirectoryContentSpecKt;
 import com.intellij.util.io.TestFileSystemBuilder;
@@ -61,11 +60,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 
+/**
+ * @deprecated Use {@link CompilerTestFixture} in a JUnit 6 test: {@code compilerTestFixture()}.
+ */
+@Deprecated
 public abstract class BaseCompilerTestCase extends JavaModuleTestCase {
   @Override
   protected void setUpModule() {
@@ -240,11 +241,11 @@ public abstract class BaseCompilerTestCase extends JavaModuleTestCase {
 
   protected CompilationLog compile(final boolean errorsExpected, final Consumer<? super CompileStatusNotification> action) {
     CompilationLog log = compile(action);
-    if (errorsExpected && log.myErrors.length == 0) {
+    if (errorsExpected && log.getErrors().length == 0) {
       Assert.fail("compilation finished without errors");
     }
-    else if (!errorsExpected && log.myErrors.length > 0) {
-      Assert.fail("compilation finished with errors: " + Arrays.toString(log.myErrors));
+    else if (!errorsExpected && log.getErrors().length > 0) {
+      Assert.fail("compilation finished with errors: " + Arrays.toString(log.getErrors()));
     }
     return log;
   }
@@ -415,45 +416,10 @@ public abstract class BaseCompilerTestCase extends JavaModuleTestCase {
     }
   }
 
-  protected static class CompilationLog {
-    private final Set<String> myGeneratedPaths;
-    private final boolean myExternalBuildUpToDate;
-    private final CompilerMessage[] myErrors;
-    private final CompilerMessage[] myWarnings;
-
+  protected static class CompilationLog extends com.intellij.compiler.CompilationLog {
     public CompilationLog(boolean externalBuildUpToDate, List<String> generatedFilePaths, CompilerMessage[] errors,
                           CompilerMessage[] warnings) {
-      myExternalBuildUpToDate = externalBuildUpToDate;
-      myErrors = errors;
-      myWarnings = warnings;
-      myGeneratedPaths = CollectionFactory.createFilePathSet(generatedFilePaths);
-    }
-
-    public void assertUpToDate() {
-      assertTrue(myExternalBuildUpToDate);
-    }
-
-    public void assertGenerated(String... expected) {
-      assertSet("generated", myGeneratedPaths, expected);
-    }
-
-    public CompilerMessage[] getErrors() {
-      return myErrors;
-    }
-
-    public CompilerMessage[] getWarnings() {
-      return myWarnings;
-    }
-
-    private static void assertSet(String name, Set<String> actual, String[] expected) {
-      for (String path : expected) {
-        if (!actual.remove(path)) {
-          Assert.fail("'" + path + "' is not " + name + ". " + name + ": " + new HashSet<>(actual));
-        }
-      }
-      if (!actual.isEmpty()) {
-        Assert.fail("'" + actual.iterator().next() + "' must not be " + name);
-      }
+      super(externalBuildUpToDate, generatedFilePaths, errors, warnings);
     }
   }
 }

@@ -8,6 +8,8 @@ import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.RefreshQueue;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.Compressor;
 import org.jetbrains.annotations.Nls;
@@ -18,15 +20,9 @@ import org.jetbrains.jps.builders.java.CannotCreateJavaCompilerException;
 import org.jetbrains.jps.javac.JpsJavacFileManager;
 import org.jetbrains.jps.javac.OutputFileObject;
 import org.jetbrains.jps.javac.ZipFileObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import javax.tools.Diagnostic;
-import javax.tools.DiagnosticListener;
-import javax.tools.FileObject;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileManager;
-import javax.tools.JavaFileObject;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.StandardLocation;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,42 +32,67 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticListener;
+import javax.tools.FileObject;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileManager;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.StandardLocation;
 
+import static com.intellij.compiler.CompilerTestFixture.assertOutput;
+import static com.intellij.compiler.CompilerTestFixtureKt.compilerTestFixture;
 import static com.intellij.util.io.TestFileSystemItem.fs;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class JavaCompilerBasicTest extends BaseCompilerTestCase {
+@TestApplication
+public class JavaCompilerBasicTest {
+  private final TestFixture<CompilerTestFixture> compilerFixture = compilerTestFixture();
+  private CompilerTestFixture myFixture;
 
+  @BeforeEach
+  void setUpFixture() {
+    myFixture = compilerFixture.get();
+  }
+
+  @Test
   public void testAddRemoveJavaClass() throws IOException {
-    final VirtualFile file = createFile("src/A.java", "public class A {}");
+    final VirtualFile file = myFixture.createFile("src/A.java", "public class A {}");
     VirtualFile srcRoot = file.getParent();
-    final Module module = addModule("a", srcRoot);
-    make(module);
+    final Module module = myFixture.addModule("a", srcRoot);
+    myFixture.make(module);
     assertOutput(module, fs().file("A.class"));
 
     //perform second make to clear BuildManager.ProjectData.myNeedRescan which was set by 'rootsChanged' event caused by creation of output directory
-    make(module);
+    myFixture.make(module);
     assertOutput(module, fs().file("A.class"));
 
     File b = new File(VfsUtilCore.virtualToIoFile(srcRoot), "B.java");
     FileUtil.writeToFile(b, "public class B{}");
     RefreshQueue.getInstance().refreshPaths(false, false, null, ContainerUtil.map(Collections.singletonList(b), File::toPath));
-    make(module);
+    myFixture.make(module);
     assertOutput(module, fs().file("A.class").file("B.class"));
 
-    deleteFile(file);
-    make(module);
+    myFixture.deleteFile(file);
+    myFixture.make(module);
     assertOutput(module, fs().file("B.class"));
   }
 
+  @Test
   public void testFilterSourcesFromLibraries() throws IOException {
-    final VirtualFile libJavaFile = createFile("lib/ppp/B.java", "package ppp; public class B {}");
-    final VirtualFile libClsFile = createFile("lib/ppp/B.class", "package ppp; public class B {}");
+    final VirtualFile libJavaFile = myFixture.createFile("lib/ppp/B.java", "package ppp; public class B {}");
+    final VirtualFile libClsFile = myFixture.createFile("lib/ppp/B.class", "package ppp; public class B {}");
     final File jarFile = new File(libJavaFile.getParent().getParent().getPath(), "lib.jar");
     try (Compressor.Jar jar = new Compressor.Jar(jarFile)) {
       jar.addFile("ppp/B.java", new File(libJavaFile.getPath()));
       jar.addFile("ppp/B.class", new File(libClsFile.getPath()));
     }
-    final VirtualFile srcFile = createFile("src/A.java", "import ppp.B; public class A { B b; }");
+    final VirtualFile srcFile = myFixture.createFile("src/A.java", "import ppp.B; public class A { B b; }");
 
     final StandardJavaFileManager stdFileManager = getSystemJavaCompiler().getStandardFileManager(new DiagnosticListener<>() {
       @Override
@@ -102,9 +123,10 @@ public class JavaCompilerBasicTest extends BaseCompilerTestCase {
     }
   }
 
+  @Test
   public void testFilterSourcesFromOutput() throws IOException {
-    final VirtualFile javaFile = createFile("out/ppp/B.java", "package ppp; public class B {}");
-    final VirtualFile clsFile = createFile("out/ppp/B.class", "package ppp; public class B {}");
+    final VirtualFile javaFile = myFixture.createFile("out/ppp/B.java", "package ppp; public class B {}");
+    final VirtualFile clsFile = myFixture.createFile("out/ppp/B.class", "package ppp; public class B {}");
     final File outputRoot = new File(javaFile.getParent().getParent().getPath());
 
     final StandardJavaFileManager stdFileManager = getSystemJavaCompiler().getStandardFileManager(new DiagnosticListener<>() {
@@ -133,9 +155,10 @@ public class JavaCompilerBasicTest extends BaseCompilerTestCase {
     }
   }
 
+  @Test
   public void testFileObjectComparison() throws IOException {
-    final VirtualFile srcAFile = createFile("src/A.java", "public class A {}");
-    final VirtualFile srcBFile = createFile("src/B.java", "public class B {}");
+    final VirtualFile srcAFile = myFixture.createFile("src/A.java", "public class A {}");
+    final VirtualFile srcBFile = myFixture.createFile("src/B.java", "public class B {}");
     final File jarFile = new File(srcAFile.getParent().getParent().getPath(), "lib.jar");
     try (Compressor.Jar jar = new Compressor.Jar(jarFile)) {
       jar.addFile("arch/A.java", new File(srcAFile.getPath()));
@@ -190,9 +213,10 @@ public class JavaCompilerBasicTest extends BaseCompilerTestCase {
     }
   }
 
+  @Test
   public void testPatchModulePath() throws IOException {
-    final VirtualFile srcAFile = createFile("src/A.java", "public class A {}");
-    final VirtualFile srcBFile = createFile("src/B.java", "public class B {}");
+    final VirtualFile srcAFile = myFixture.createFile("src/A.java", "public class A {}");
+    final VirtualFile srcBFile = myFixture.createFile("src/B.java", "public class B {}");
     final File srcRoot = new File(srcAFile.getParent().getPath());
 
     final StandardJavaFileManager stdFileManager = getSystemJavaCompiler().getStandardFileManager(new DiagnosticListener<>() {
@@ -238,16 +262,17 @@ public class JavaCompilerBasicTest extends BaseCompilerTestCase {
 
   private static void checkFileObjectsBelongToLocation(JpsJavacFileManager fileManager, final JavaFileManager.Location location, Iterable<? extends FileObject> fileObjects) throws IOException {
     for (FileObject source : fileObjects) {
-      assertTrue(source.getName() + " should belong to " + location.getName(), fileManager.contains(location, source));
+      assertTrue(fileManager.contains(location, source), source.getName() + " should belong to " + location.getName());
     }
   }
 
+  @Test
   public void testSymlinksInSources() throws IOException {
     if (!IoTestUtil.isSymLinkCreationSupported) {
-      System.out.println("Test " + getTestName(false) + " skipped because symlink creation is not supported on this machine");
+      System.out.println("Test " + "SymlinksInSources" + " skipped because symlink creation is not supported on this machine");
       return;
     }
-    final VirtualFile file = createFile("src/A.java", "public class A {}");
+    final VirtualFile file = myFixture.createFile("src/A.java", "public class A {}");
     VirtualFile srcRoot = file.getParent();
     final File linkFile = new File(srcRoot.getParent().getPath(), "src-link");
     FileUtil.delete(linkFile); // ensure the link does not exist
@@ -255,9 +280,9 @@ public class JavaCompilerBasicTest extends BaseCompilerTestCase {
 
     VirtualFile sourceRoot = StandardFileSystems.local().refreshAndFindFileByPath(new File(srcRoot.getParent().getPath(), symlink).getAbsolutePath());
     assertNotNull(sourceRoot);
-    final Module module = addModule("a", sourceRoot);
+    final Module module = myFixture.addModule("a", sourceRoot);
 
-    make(module);
+    myFixture.make(module);
     assertOutput(module, fs().file("A.class"));
   }
 

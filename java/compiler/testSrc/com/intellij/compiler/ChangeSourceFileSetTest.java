@@ -8,90 +8,108 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.io.TestFileSystemBuilder;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.compiler.CompilerTestFixture.assertOutput;
+import static com.intellij.compiler.CompilerTestFixtureKt.compilerTestFixture;
 import static com.intellij.util.io.TestFileSystemBuilder.fs;
 
-public class ChangeSourceFileSetTest extends BaseCompilerTestCase {
+@TestApplication
+public class ChangeSourceFileSetTest {
+  private final TestFixture<CompilerTestFixture> compilerFixture = compilerTestFixture();
+  private CompilerTestFixture myFixture;
 
+  @BeforeEach
+  void setUpFixture() {
+    myFixture = compilerFixture.get();
+  }
+
+  @Test
   public void testAddRemoveSourceRoot() {
-    VirtualFile a = createFile("src1/A.java", "class A{}");
-    VirtualFile b = createFile("src2/B.java", "class B{}");
-    Module module = addModule("a", a.getParent());
-    make(module);
-    assertModulesUpToDate();
+    VirtualFile a = myFixture.createFile("src1/A.java", "class A{}");
+    VirtualFile b = myFixture.createFile("src2/B.java", "class B{}");
+    Module module = myFixture.addModule("a", a.getParent());
+    myFixture.make(module);
+    myFixture.assertModulesUpToDate();
     assertOutput(module, fs().file("A.class"));
 
     PsiTestUtil.addSourceRoot(module, b.getParent());
-    make(module);
+    myFixture.make(module);
     assertOutput(module, fs().file("A.class").file("B.class"));
 
     PsiTestUtil.removeSourceRoot(module, b.getParent());
-    make(module);
+    myFixture.make(module);
     assertOutput(module, fs().file("A.class"));
-    assertModulesUpToDate();
+    myFixture.assertModulesUpToDate();
   }
 
+  @Test
   public void testAddRemoveExcludedFolder() {
-    VirtualFile a = createFile("src/a/A.java", "package a; class A{}");
-    createFile("src/b/B.java", "package b; class B{}");
-    Module m = addModule("m", a.getParent().getParent());
-    make(m);
-    assertModulesUpToDate();
+    VirtualFile a = myFixture.createFile("src/a/A.java", "package a; class A{}");
+    myFixture.createFile("src/b/B.java", "package b; class B{}");
+    Module m = myFixture.addModule("m", a.getParent().getParent());
+    myFixture.make(m);
+    myFixture.assertModulesUpToDate();
     assertOutput(m, fs().dir("a").file("A.class").end().dir("b").file("B.class"));
 
     PsiTestUtil.addExcludedRoot(m, a.getParent());
-    make(m);
+    myFixture.make(m);
     assertOutput(m, fs().dir("b").file("B.class"));
 
     PsiTestUtil.removeExcludedRoot(m, a.getParent());
-    make(m);
+    myFixture.make(m);
     assertOutput(m, fs().dir("a").file("A.class").end().dir("b").file("B.class"));
   }
 
+  @Test
   public void testAddRemoveExcludedPattern() {
-    VirtualFile a = createFile("root/src/a/A.java", "package a; class A{}");
-    createFile("root/src/b/B.java", "package b; class B{}");
-    Module m = addModule("m", null);
+    VirtualFile a = myFixture.createFile("root/src/a/A.java", "package a; class A{}");
+    myFixture.createFile("root/src/b/B.java", "package b; class B{}");
+    Module m = myFixture.addModule("m", null);
     VirtualFile srcRoot = a.getParent().getParent();
     PsiTestUtil.addContentRoot(m, srcRoot.getParent());
     PsiTestUtil.addSourceRoot(m, srcRoot);
-    make(m);
-    assertModulesUpToDate();
+    myFixture.make(m);
+    myFixture.assertModulesUpToDate();
     assertOutput(m, fs().dir("a").file("A.class").end().dir("b").file("B.class"));
 
     ModuleRootModificationUtil.updateModel(m, model -> ApplicationManager.getApplication().runReadAction(() -> {
       model.getContentEntries()[0].addExcludePattern("B.*");
     }));
-    make(m);
+    myFixture.make(m);
     assertOutput(m, fs().dir("a").file("A.class"));
 
     ModuleRootModificationUtil.updateModel(m, model -> ApplicationManager.getApplication().runReadAction(() -> {
       model.getContentEntries()[0].removeExcludePattern("B.*");
     }));
-    make(m);
+    myFixture.make(m);
     assertOutput(m, fs().dir("a").file("A.class").end().dir("b").file("B.class"));
   }
 
+  @Test
   public void testAddRemoveIgnoredPattern() {
     String oldPatterns = FileTypeManager.getInstance().getIgnoredFilesList();
     try {
-      VirtualFile src = createFile("src/A.java", "class A{}").getParent();
-      createFile("src/Ignored.java", "class Ignored{}");
-      createFile("src/IgnoredDir/B.java", "package IgnoredDir; class B{}");
-      createFile("src/IgnoredDir/p/C.java", "package IgnoredDir.p; class C{}");
-      Module m = addModule("m", src);
-      make(m);
-      assertModulesUpToDate();
+      VirtualFile src = myFixture.createFile("src/A.java", "class A{}").getParent();
+      myFixture.createFile("src/Ignored.java", "class Ignored{}");
+      myFixture.createFile("src/IgnoredDir/B.java", "package IgnoredDir; class B{}");
+      myFixture.createFile("src/IgnoredDir/p/C.java", "package IgnoredDir.p; class C{}");
+      Module m = myFixture.addModule("m", src);
+      myFixture.make(m);
+      myFixture.assertModulesUpToDate();
       TestFileSystemBuilder all = fs().file("A.class").file("Ignored.class").dir("IgnoredDir").file("B.class").dir("p").file("C.class");
       assertOutput(m, all);
 
       setIgnoredFiles(oldPatterns + ";Ignored*");
-      make(m);
+      myFixture.make(m);
       assertOutput(m, fs().file("A.class"));
 
       setIgnoredFiles(oldPatterns);
-      make(m);
+      myFixture.make(m);
       assertOutput(m, all);
     }
     finally {
@@ -99,28 +117,29 @@ public class ChangeSourceFileSetTest extends BaseCompilerTestCase {
     }
   }
 
+  @Test
   public void testChangeResourcePatterns() {
-    CompilerConfigurationImpl configuration = (CompilerConfigurationImpl)CompilerConfiguration.getInstance(myProject);
+    CompilerConfigurationImpl configuration = (CompilerConfigurationImpl)CompilerConfiguration.getInstance(myFixture.getProject());
     String[] oldPatterns = configuration.getResourceFilePatterns();
     try {
       configuration.removeResourceFilePatterns();
       configuration.addResourceFilePattern("*.xml");
-      VirtualFile src = createFile("src/a.txt").getParent();
-      createFile("src/b.xml");
-      Module m = addModule("m", src);
-      make(m);
-      assertModulesUpToDate();
+      VirtualFile src = myFixture.createFile("src/a.txt").getParent();
+      myFixture.createFile("src/b.xml");
+      Module m = myFixture.addModule("m", src);
+      myFixture.make(m);
+      myFixture.assertModulesUpToDate();
       assertOutput(m, fs().file("b.xml"));
 
       configuration.addResourceFilePattern("*.txt");
-      forceFSRescan();
-      make(m);
+      myFixture.forceFSRescan();
+      myFixture.make(m);
       assertOutput(m, fs().file("a.txt").file("b.xml"));
 
       configuration.removeResourceFilePatterns();
       configuration.addResourceFilePattern("*.txt");
-      forceFSRescan();
-      make(m);
+      myFixture.forceFSRescan();
+      myFixture.make(m);
       assertOutput(m, fs().file("a.txt"));
     }
     finally {
