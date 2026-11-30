@@ -485,8 +485,11 @@ context. A run that is not finished refuses the remount as `daemon_remount_ide_r
 
 ### The JetBrains Light lane
 
-The lane `ui-light` runs JetBrains Light, not IDEA. Its suites check the frame model of Air in a workspace host frame of
-JetBrains Light. Use it for a change of `plugins/air/frontend/session/unifiedIde/`,
+The lane `ui-light` runs JetBrains Light, not IDEA. JetBrains Light is the main product of the Air UI lanes: every suite
+that needs no part of IDEA runs here. The lanes `ui` and `gui-chat` keep the suites that need IDEA, such as Kotlin, the
+AI Assistant, the Database plugin, the start-up budget of IDEA, or the attached folders of the Agent Sessions window. Some suites check the
+frame model of Air in a workspace host frame of JetBrains Light. Use the lane for a change of
+`plugins/air/frontend/session/unifiedIde/`,
 `plugins/air/frontend/session/toolwindow.unifiedIde/` or `platform/unified/workspace/`. The suite `light-accio` checks
 Go to File and Find in Files of the accio plugin against the accio of the guest, so use the lane for a change of
 `platform/unified/accio-plugin/` too. `vm.cmd suites` maps these paths to its suites.
@@ -502,8 +505,8 @@ workspace host frame. It also sets `ijlight.accio.test.any.mode`, the test switc
 product mode `monolith` of the lane IDE.
 
 One build names one distribution. So a run that reaches `ui-light` and another lane is refused with
-`light_lane_beside_other_lanes`. Run the selection twice, once with `--lane ui-light`. The lane test is `manual`, so
-neither a wildcard build nor the TeamCity UI job assembles the JetBrains Light distribution.
+`light_lane_beside_other_lanes`. Run the selection twice, once with `--lane ui-light`. The TeamCity build type
+`AirPluginUiLightTests` runs the lane, and the build type of the lane `ui` leaves it out.
 
 ### Guest-local writable state
 

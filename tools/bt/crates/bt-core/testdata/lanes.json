@@ -67,7 +67,7 @@
       "name": "air-integration-ui-light",
       "axis": "lane",
       "category": "air-integration-ui",
-      "description": "The JetBrains Light workspace suites, `ui-light_lane_test`. `BT --lane ui-light` selects it."
+      "description": "The Air UI suites on JetBrains Light, `ui-light_lane_test`. `BT --lane ui-light` selects it."
     },
     {
       "name": "air-integration-jcp",
@@ -238,7 +238,7 @@
     },
     {
       "name": "ui-light",
-      "description": "the JetBrains Light workspace scenarios (launches JetBrains Light through the guest agent; its target is manual, so a guest run is vm.cmd run --lane ui-light, or a suite, flow or changed path of the lane)",
+      "description": "the Air UI scenarios on JetBrains Light, the main product of the UI lanes (launches JetBrains Light through the guest agent; one run names one distribution, so a guest run of this lane is vm.cmd run --lane ui-light, apart from the other lanes)",
       "target": "//plugins/air/tests/integration/ui-light:ui-light_lane_test",
       "extra": [],
       "shards": 1,
