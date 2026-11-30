@@ -4,6 +4,7 @@ package org.jetbrains.idea.maven.server;
 import com.google.inject.AbstractModule;
 import com.intellij.maven.server.telemetry.MavenServerOpenTelemetry;
 import com.intellij.openapi.util.Ref;
+import com.intellij.openapi.util.SystemInfoRt;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.util.text.StringUtilRt;
 import com.intellij.util.ExceptionUtilRt;
@@ -273,6 +274,11 @@ public abstract class Maven3XServerEmbedder extends Maven3ServerEmbedder {
       // Maven Resolver 2 uses file locks as the named locks of the local repository. "rwlock-local" locks only inside the process.
       // This is the legacy name of the property: Maven Resolver reads "aether.system.named.factory" first, so its value has priority.
       setDefaultSystemProperty("aether.syncContext.named.factory", "rwlock-local");
+      if (SystemInfoRt.isFileSystemCaseSensitive) {
+        // Maven Resolver 2 gets the real path of each artifact that it finds in the local repository.
+        // The check rejects a file whose name has a different case. Only a case-insensitive file system can return such a file.
+        setDefaultSystemProperty("aether.lrm.enhanced.verifyRealPath", "false");
+      }
     }
 
     if (serverSettings.getProjectJdk() != null) {
