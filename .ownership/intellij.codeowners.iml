@@ -31,16 +31,16 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jetbrains.patronus.codeowners.lib.core" type="repository">
-        <properties maven-id="org.jetbrains.patronus:codeowners-lib-core:2026.11.17-1859">
+        <properties maven-id="org.jetbrains.patronus:codeowners-lib-core:2026.11.30-1877">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.17-1859/codeowners-lib-core-2026.11.17-1859.jar">
-              <sha256sum>fa7fcb1e2572b6fe9e6e839908a585375fa828af906d4eb0337c71b92105068d</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877.jar">
+              <sha256sum>00cf1598f88d951be8ec5cf1f6e9efaa45bb198d61058084bd0f516323f125d3</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.17-1859/gitignore-2026.11.17-1859.jar">
-              <sha256sum>56e01b05efc04b7bacac4c8e0b97603e8210f6bf2f5cfea54911bffc6e9ef9bc</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877.jar">
+              <sha256sum>6e9c636c5ac9a276220d7ddeb10d3c67f1581cb7d77b5f1b920129397e1f0cc0</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.17-1859/logging-2026.11.17-1859.jar">
-              <sha256sum>5edbc0611ee28662aa8bbf23d2d8804554b0acca08fc39b40a3f084fecaf0c79</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877.jar">
+              <sha256sum>b2abba2be845690e98d76555ad8534d2d8d9b120392e738f12a26c5231758aa6</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -51,24 +51,24 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.17-1859/codeowners-lib-core-2026.11.17-1859.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.17-1859/gitignore-2026.11.17-1859.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.17-1859/logging-2026.11.17-1859.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.17-1859/codeowners-lib-core-2026.11.17-1859-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.17-1859/gitignore-2026.11.17-1859-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.17-1859/logging-2026.11.17-1859-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="jetbrains.patronus.codeowners.lib.serialization" type="repository">
-        <properties maven-id="org.jetbrains.patronus:codeowners-lib-serialization:2026.11.17-1859">
+        <properties maven-id="org.jetbrains.patronus:codeowners-lib-serialization:2026.11.30-1877">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.17-1859/codeowners-lib-serialization-2026.11.17-1859.jar">
-              <sha256sum>800a4419d4b8dcc0b091dec608eba0f10fc156a169b85d10b6e5295cd26a15de</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877.jar">
+              <sha256sum>dad6d7b8772220f6920caebaaf9a03637d723f4aba53234c9c0c94b9c1b56f26</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -81,11 +81,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.17-1859/codeowners-lib-serialization-2026.11.17-1859.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.17-1859/codeowners-lib-serialization-2026.11.17-1859-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

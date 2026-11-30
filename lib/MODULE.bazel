@@ -323,59 +323,59 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859_http",
-    downloaded_file_path = "codeowners-lib-core-2026.11.17-1859.jar",
-    sha256 = "fa7fcb1e2572b6fe9e6e839908a585375fa828af906d4eb0337c71b92105068d",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-core/2026.11.17-1859/codeowners-lib-core-2026.11.17-1859.jar",
+    name = "org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877_http",
+    downloaded_file_path = "codeowners-lib-core-2026.11.30-1877.jar",
+    sha256 = "00cf1598f88d951be8ec5cf1f6e9efaa45bb198d61058084bd0f516323f125d3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-gitignore-2026_11_17-1859_http",
-    downloaded_file_path = "gitignore-2026.11.17-1859.jar",
-    sha256 = "56e01b05efc04b7bacac4c8e0b97603e8210f6bf2f5cfea54911bffc6e9ef9bc",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/gitignore/2026.11.17-1859/gitignore-2026.11.17-1859.jar",
+    name = "org_jetbrains_patronus-gitignore-2026_11_30-1877_http",
+    downloaded_file_path = "gitignore-2026.11.30-1877.jar",
+    sha256 = "6e9c636c5ac9a276220d7ddeb10d3c67f1581cb7d77b5f1b920129397e1f0cc0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-logging-2026_11_17-1859_http",
-    downloaded_file_path = "logging-2026.11.17-1859.jar",
-    sha256 = "5edbc0611ee28662aa8bbf23d2d8804554b0acca08fc39b40a3f084fecaf0c79",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/logging/2026.11.17-1859/logging-2026.11.17-1859.jar",
+    name = "org_jetbrains_patronus-logging-2026_11_30-1877_http",
+    downloaded_file_path = "logging-2026.11.30-1877.jar",
+    sha256 = "b2abba2be845690e98d76555ad8534d2d8d9b120392e738f12a26c5231758aa6",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859-sources_http",
-    downloaded_file_path = "codeowners-lib-core-2026.11.17-1859-sources.jar",
-    sha256 = "b689ba9db5b6e9aca6ce776c34daa0c67755f41d9c290aba41a2650e69ae1f65",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-core/2026.11.17-1859/codeowners-lib-core-2026.11.17-1859-sources.jar",
+    name = "org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877-sources_http",
+    downloaded_file_path = "codeowners-lib-core-2026.11.30-1877-sources.jar",
+    sha256 = "64f0ad96a96cbd1938f3213dee806a8e1b56d18d936a6a0eede5e85abed17e1e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-gitignore-2026_11_17-1859-sources_http",
-    downloaded_file_path = "gitignore-2026.11.17-1859-sources.jar",
-    sha256 = "776dbb72856b89ec7d072c78c58405f16728505d020bdbc55ae5313e06ce2961",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/gitignore/2026.11.17-1859/gitignore-2026.11.17-1859-sources.jar",
+    name = "org_jetbrains_patronus-gitignore-2026_11_30-1877-sources_http",
+    downloaded_file_path = "gitignore-2026.11.30-1877-sources.jar",
+    sha256 = "af8083633852d544f363d38458c3ba4c68f694583f905dfbaf2a26205011abbd",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-logging-2026_11_17-1859-sources_http",
-    downloaded_file_path = "logging-2026.11.17-1859-sources.jar",
-    sha256 = "43b08d65147435d9aa5bf1c6667a7ed9422662c54650a507fa003eb1aa4af09e",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/logging/2026.11.17-1859/logging-2026.11.17-1859-sources.jar",
+    name = "org_jetbrains_patronus-logging-2026_11_30-1877-sources_http",
+    downloaded_file_path = "logging-2026.11.30-1877-sources.jar",
+    sha256 = "aabbc22c131fc4391af23b69adff230c54af7834b05346c2e509bbb061e863a4",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-codeowners-lib-serialization-2026_11_17-1859_http",
-    downloaded_file_path = "codeowners-lib-serialization-2026.11.17-1859.jar",
-    sha256 = "800a4419d4b8dcc0b091dec608eba0f10fc156a169b85d10b6e5295cd26a15de",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.17-1859/codeowners-lib-serialization-2026.11.17-1859.jar",
+    name = "org_jetbrains_patronus-codeowners-lib-serialization-2026_11_30-1877_http",
+    downloaded_file_path = "codeowners-lib-serialization-2026.11.30-1877.jar",
+    sha256 = "dad6d7b8772220f6920caebaaf9a03637d723f4aba53234c9c0c94b9c1b56f26",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877.jar",
 )
 
 http_file(
-    name = "org_jetbrains_patronus-codeowners-lib-serialization-2026_11_17-1859-sources_http",
-    downloaded_file_path = "codeowners-lib-serialization-2026.11.17-1859-sources.jar",
-    sha256 = "909ac13d997c8399c51be65ff14fa0ed8425c191c0549475c620ee3dbcff7fa0",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.17-1859/codeowners-lib-serialization-2026.11.17-1859-sources.jar",
+    name = "org_jetbrains_patronus-codeowners-lib-serialization-2026_11_30-1877-sources_http",
+    downloaded_file_path = "codeowners-lib-serialization-2026.11.30-1877-sources.jar",
+    sha256 = "2658d4f0edc49d99c6aea1048dc41cb383a8c74c768dc221867de778226bc02b",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877-sources.jar",
 )
 
 http_file(

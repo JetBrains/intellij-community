@@ -682,25 +682,25 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.patronus/codeowners-lib-core-2026.11.17-1859.jar_copy",
-    src = "@org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859_http//file",
-    out = "org.jetbrains.patronus/codeowners-lib-core-2026.11.17-1859.jar",
+    name = "org.jetbrains.patronus/codeowners-lib-core-2026.11.30-1877.jar_copy",
+    src = "@org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877_http//file",
+    out = "org.jetbrains.patronus/codeowners-lib-core-2026.11.30-1877.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.patronus/gitignore-2026.11.17-1859.jar_copy",
-    src = "@org_jetbrains_patronus-gitignore-2026_11_17-1859_http//file",
-    out = "org.jetbrains.patronus/gitignore-2026.11.17-1859.jar",
+    name = "org.jetbrains.patronus/gitignore-2026.11.30-1877.jar_copy",
+    src = "@org_jetbrains_patronus-gitignore-2026_11_30-1877_http//file",
+    out = "org.jetbrains.patronus/gitignore-2026.11.30-1877.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.patronus/logging-2026.11.17-1859.jar_copy",
-    src = "@org_jetbrains_patronus-logging-2026_11_17-1859_http//file",
-    out = "org.jetbrains.patronus/logging-2026.11.17-1859.jar",
+    name = "org.jetbrains.patronus/logging-2026.11.30-1877.jar_copy",
+    src = "@org_jetbrains_patronus-logging-2026_11_30-1877_http//file",
+    out = "org.jetbrains.patronus/logging-2026.11.30-1877.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -710,42 +710,42 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859_http_import",
-        ":org_jetbrains_patronus-gitignore-2026_11_17-1859_http_import",
-        ":org_jetbrains_patronus-logging-2026_11_17-1859_http_import",
+        ":org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877_http_import",
+        ":org_jetbrains_patronus-gitignore-2026_11_30-1877_http_import",
+        ":org_jetbrains_patronus-logging-2026_11_30-1877_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859_http_import",
-    jar = "@org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859_http//file",
-    source_jar = "@org_jetbrains_patronus-codeowners-lib-core-2026_11_17-1859-sources_http//file",
+    name = "org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877_http_import",
+    jar = "@org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877_http//file",
+    source_jar = "@org_jetbrains_patronus-codeowners-lib-core-2026_11_30-1877-sources_http//file",
 )
 
 jvm_import(
-    name = "org_jetbrains_patronus-gitignore-2026_11_17-1859_http_import",
-    jar = "@org_jetbrains_patronus-gitignore-2026_11_17-1859_http//file",
-    source_jar = "@org_jetbrains_patronus-gitignore-2026_11_17-1859-sources_http//file",
+    name = "org_jetbrains_patronus-gitignore-2026_11_30-1877_http_import",
+    jar = "@org_jetbrains_patronus-gitignore-2026_11_30-1877_http//file",
+    source_jar = "@org_jetbrains_patronus-gitignore-2026_11_30-1877-sources_http//file",
 )
 
 jvm_import(
-    name = "org_jetbrains_patronus-logging-2026_11_17-1859_http_import",
-    jar = "@org_jetbrains_patronus-logging-2026_11_17-1859_http//file",
-    source_jar = "@org_jetbrains_patronus-logging-2026_11_17-1859-sources_http//file",
+    name = "org_jetbrains_patronus-logging-2026_11_30-1877_http_import",
+    jar = "@org_jetbrains_patronus-logging-2026_11_30-1877_http//file",
+    source_jar = "@org_jetbrains_patronus-logging-2026_11_30-1877-sources_http//file",
 )
 
 copy_file(
-    name = "org.jetbrains.patronus/codeowners-lib-serialization-2026.11.17-1859.jar_copy",
-    src = "@org_jetbrains_patronus-codeowners-lib-serialization-2026_11_17-1859_http//file",
-    out = "org.jetbrains.patronus/codeowners-lib-serialization-2026.11.17-1859.jar",
+    name = "org.jetbrains.patronus/codeowners-lib-serialization-2026.11.30-1877.jar_copy",
+    src = "@org_jetbrains_patronus-codeowners-lib-serialization-2026_11_30-1877_http//file",
+    out = "org.jetbrains.patronus/codeowners-lib-serialization-2026.11.30-1877.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "codeowners-jetbrains-patronus-codeowners-lib-serialization",
-    jar = "@org_jetbrains_patronus-codeowners-lib-serialization-2026_11_17-1859_http//file",
-    source_jar = "@org_jetbrains_patronus-codeowners-lib-serialization-2026_11_17-1859-sources_http//file",
+    jar = "@org_jetbrains_patronus-codeowners-lib-serialization-2026_11_30-1877_http//file",
+    source_jar = "@org_jetbrains_patronus-codeowners-lib-serialization-2026_11_30-1877-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
