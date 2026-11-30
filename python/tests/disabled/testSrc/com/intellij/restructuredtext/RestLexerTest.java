@@ -3,15 +3,19 @@ package com.intellij.restructuredtext;
 
 import com.intellij.psi.tree.IElementType;
 import com.intellij.restructuredtext.lexer._RestFlexLexer;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * User : catherine
  */
-public class RestLexerTest extends TestCase {
+public class RestLexerTest {
 
+  @Test
   public void testTitle() throws IOException {
     doTest("""
 
@@ -32,6 +36,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testDirective() throws IOException {
     doTest("""
 
@@ -46,6 +51,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testSubstitution() throws IOException {
     doTest(".. |grappelli| replace:: Grappelli",
            "[.. , EXPLISIT_MARKUP_START]",
@@ -56,6 +62,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testField() throws IOException {
     doTest(".. figure:: image.png\n" +
            "   :width: 300pt",
@@ -70,6 +77,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testRole() throws IOException {                //PY-3810
     doTest("""
               role :roole1:`some text` :notparsed: text
@@ -96,6 +104,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testFootnote() throws IOException {
     doTest(".. [2] Random",
            "[.. , EXPLISIT_MARKUP_START]",
@@ -105,6 +114,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testHyperlink() throws IOException {
     doTest(".. _`dvipng`: http://savannah.nongnu.org/projects/dvipng/",
            "[.. , EXPLISIT_MARKUP_START]",
@@ -114,6 +124,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testItalics() throws IOException {
     doTest("*italics* highlighting",
            "[*italics*, ITALIC]",
@@ -122,6 +133,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testBold() throws IOException {
     doTest("**bold** highlighting",
            "[**bold**, BOLD]",
@@ -130,6 +142,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testShortHeading() throws IOException {
     doTest("DSF\n" +
            "===",
@@ -139,6 +152,7 @@ public class RestLexerTest extends TestCase {
     );
   }
 
+  @Test
   public void testSubstitutions() throws IOException {
     doTest("""
              .. |end-user| replace:: :term:`user`
@@ -164,6 +178,7 @@ public class RestLexerTest extends TestCase {
            );
   }
 
+  @Test
   public void testLinks() throws IOException {
     doTest("""
              link_/
@@ -192,6 +207,7 @@ public class RestLexerTest extends TestCase {
            );
   }
 
+  @Test
   public void testFieldInCodeBlock() throws IOException {
     doTest("""
              .. code-block:: python
@@ -217,6 +233,7 @@ public class RestLexerTest extends TestCase {
            );
   }
 
+  @Test
   public void testInterpreted() throws IOException {
     doTest("""
              :kbd:`1`
