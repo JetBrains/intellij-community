@@ -57,7 +57,9 @@ interface TerminalPersistentSessionsManagerApi : RemoteApi<Unit> {
 /** The id of a persistent session. The client makes it. */
 @ApiStatus.Internal
 @Serializable
-data class TerminalPersistentSessionId(val uid: String)
+data class TerminalPersistentSessionId(val uid: String) {
+  override fun toString(): String = uid
+}
 
 /** The values that the backend needs to start the process of a persistent session. */
 @ApiStatus.Internal

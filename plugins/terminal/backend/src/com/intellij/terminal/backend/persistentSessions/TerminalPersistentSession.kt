@@ -10,6 +10,7 @@ import com.intellij.terminal.emulator.CellPixelSize
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.util.TimeoutUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +97,7 @@ internal class TerminalPersistentSession private constructor(
   private var ptyGridSize: TerminalGridSize = options.geometry.gridSize
 
   private val isReadLoopStarted = AtomicBoolean(false)
+  private val isTerminating = AtomicBoolean(false)
   private val terminated = CompletableDeferred<Unit>()
 
   /**
@@ -185,10 +187,12 @@ internal class TerminalPersistentSession private constructor(
   suspend fun getCurrentWorkingDirectory(): String? = connector.processInfo.currentWorkingDirectory()
 
   /**
-   * Ends the process, and does not wait for its exit. The session ends when the read loop sees the exit.
-   * A second call and a call after the exit of the process do nothing.
+   * Terminates the process, and does not wait for its exit. The session ends when the read loop sees the exit.
+   * The log gets [reason] with the id of the process. Only the first call terminates the process.
    */
-  fun terminate() {
+  fun terminate(reason: String) {
+    if (!isTerminating.compareAndSet(false, true)) return
+    LOG.info("Terminating the process ${connector.processInfo.processId} of the persistent session $id, because $reason")
     // A session with no attach has no read loop yet. It must see the exit too.
     startReadLoop()
     connector.close()
@@ -287,6 +291,7 @@ internal class TerminalPersistentSession private constructor(
     if (!isReadLoopStarted.compareAndSet(false, true)) return
     // ATOMIC: the finally block must end the session also when the scope is cancelled before the start.
     coroutineScope.launch(readDispatcher + CoroutineName("TerminalPersistentSession read loop"), start = CoroutineStart.ATOMIC) {
+      var endReason = "the output of the process ended"
       try {
         connector.output.collect { output ->
           when (output) {
@@ -296,13 +301,14 @@ internal class TerminalPersistentSession private constructor(
         }
       }
       catch (t: Throwable) {
+        endReason = if (t is CancellationException) "the read loop was cancelled" else "the read loop failed"
         rethrowControlFlowException(t)
         LOG.warn("The read loop of the persistent session $id failed", t)
       }
       finally {
         withContext(NonCancellable) {
           // Without the read loop, nothing reads the output. So the process must not continue to run.
-          terminate()
+          terminate(endReason)
           end(connector.awaitExit())
         }
       }
@@ -329,7 +335,7 @@ internal class TerminalPersistentSession private constructor(
   }
 
   private suspend fun end(exitCode: Int) {
-    LOG.info("The process of the persistent session $id exited with the code $exitCode")
+    LOG.info("The persistent session $id ended")
     // The manager forgets the session first. So a client that gets `Exited` finds no session.
     onTerminated(this)
     try {

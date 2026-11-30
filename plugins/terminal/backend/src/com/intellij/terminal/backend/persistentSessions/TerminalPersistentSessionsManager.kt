@@ -83,10 +83,9 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
   /** Idempotent. Removes the session at once. Waits for a start in progress, and starts the end of its process. Does not wait for its exit. */
   suspend fun terminateSession(id: TerminalPersistentSessionId) {
     val start = sessions.remove(id) ?: return
-    LOG.info("Ending the persistent session $id at the request of a client")
     // Nothing else ends the process of a start in progress, so a cancellation of the call must not stop the wait.
     withContext(NonCancellable) {
-      start.awaitStarted()?.terminate()
+      start.awaitStarted()?.terminate("a client requested it")
     }
   }
 
@@ -122,15 +121,12 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
       isProjectClosing = true
       sessions.values.toList().also { sessions.clear() }
     }
-    if (toTerminate.isNotEmpty()) {
-      LOG.info("Ending ${toTerminate.size} persistent sessions at the close of the project")
-    }
     // Each session ends in parallel, because one at a time can take much more time.
     coroutineScope {
       for (start in toTerminate) {
         launch {
           val session = start.awaitStarted() ?: return@launch
-          session.terminate()
+          session.terminate("the project closes")
           withTimeoutOrNull(CONNECTOR_CLOSING_TIMEOUT.toKotlinDuration()) {
             session.awaitTermination()
           } ?: LOG.warn("The persistent session ${session.id} did not end in $CONNECTOR_CLOSING_TIMEOUT at the close of the project")

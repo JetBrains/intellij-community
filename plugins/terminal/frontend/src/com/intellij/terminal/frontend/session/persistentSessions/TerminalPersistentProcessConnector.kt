@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
 import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.TerminalProcessOutput
+import org.jetbrains.plugins.terminal.TerminalProcessTerminator
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentAttachOptions
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionApi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
@@ -28,8 +29,8 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
 import org.jetbrains.plugins.terminal.persistentSessions.toLogString
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
-import org.jetbrains.plugins.terminal.util.terminalApplicationScope
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
 
 /**
  * The [TerminalProcessConnector] of a persistent session. The backend owns the process, and the connector reads and writes it over RPC.
@@ -76,7 +77,7 @@ internal class TerminalPersistentProcessConnector(
   @Volatile
   private var exited: Boolean = false
 
-  private val closeRequested = AtomicBoolean(false)
+  private val terminator = persistentSessionTerminator(projectId, id, "the persistent session $id with the process ${info.processId}") { exited }
 
   override val output: Flow<TerminalProcessOutput> = flow {
     while (true) {
@@ -198,33 +199,34 @@ internal class TerminalPersistentProcessConnector(
     input.trySend(TerminalPersistentSessionInputEvent.ClearBuffer)
   }
 
-  /**
-   * Ends the persistent session, and does not wait for the end. Does nothing after `Exited`, so that the close of a tab
-   * does not end the process of another attach. Does nothing at a second call.
-   */
+  /** Ends the persistent session. Ends nothing after `Exited`, so that the close of a tab does not end the process of another attach. */
   override fun close() {
-    if (exited || !closeRequested.compareAndSet(false, true)) return
-    LOG.info("Ending the persistent session $id")
-    terminatePersistentSession(projectId, id)
+    terminator.terminate()
   }
+
+  override suspend fun awaitClosed(timeout: Duration): Boolean = terminator.await(timeout)
 
   override fun toString(): String {
     return "TerminalPersistentProcessConnector(id=$id)"
   }
 }
 
-/** Ends the persistent session with [id] in the terminal application scope, and does not wait for the end. */
+/** Ends the persistent session with [id], and does not wait for the end. */
 internal fun terminatePersistentSession(projectId: ProjectId, id: TerminalPersistentSessionId) {
-  terminalApplicationScope().launch {
-    try {
-      // The application scope outlives the tab, so the call can wait for a lost connection.
-      durable { TerminalPersistentSessionsManagerApi.getInstance().terminateSession(projectId, id) }
-    }
-    catch (e: Exception) {
-      rethrowControlFlowException(e)
-      LOG.warn("Failed to end the persistent session $id", e)
-    }
-  }
+  persistentSessionTerminator(projectId, id, "the persistent session $id") { false }.terminate()
+}
+
+/** [name] names the session in the log. [isExited] is true after `Exited`. Then the terminator ends nothing. */
+private fun persistentSessionTerminator(
+  projectId: ProjectId,
+  id: TerminalPersistentSessionId,
+  name: String,
+  isExited: () -> Boolean,
+): TerminalProcessTerminator = TerminalProcessTerminator(name) {
+  if (isExited()) return@TerminalProcessTerminator "nothing to terminate, because the process exited or another client took the session"
+  // The application scope outlives the tab, so the call can wait for a lost connection.
+  durable { TerminalPersistentSessionsManagerApi.getInstance().terminateSession(projectId, id) }
+  "the backend ends the process"
 }
 
 private class PersistentProcessInfo(
