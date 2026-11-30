@@ -1,0 +1,27 @@
+<html>
+<body>
+<p>Reports introspection of names imported with <code>lazy</code>
+  (<a href="https://peps.python.org/pep-0810/">PEP 810</a>) whose result depends on whether the import has been
+  reified yet:</p>
+<ul>
+  <li><code>"m" in sys.modules</code>, <code>sys.modules["m"]</code> and <code>sys.modules.get("m")</code>: a lazily
+    imported module is not in <code>sys.modules</code> until its name is first used;
+  </li>
+  <li><code>globals()["name"]</code> and <code>globals().get("name")</code>: <code>globals()</code> does not reify
+    lazy imports, so it can return a <code>types.LazyImportType</code> proxy instead of the imported object.
+  </li>
+</ul>
+<p>For <code>globals()["name"]</code> of a name imported unconditionally at the module level, the quick-fix replaces
+  the lookup with a direct reference to the name, which reifies the import.</p>
+<p><b>Example:</b></p>
+<pre><code>
+import sys
+lazy import json
+
+if "json" in sys.modules:  # Module 'json' may be missing from 'sys.modules'
+    ...
+
+encoder = globals()["json"]  # 'globals()' may return a lazy proxy for 'json'
+</code></pre>
+</body>
+</html>

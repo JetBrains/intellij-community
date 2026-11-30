@@ -382,6 +382,10 @@
                      groupPathKey="INSP.GROUP.python" groupKey="INSP.GROUP.python.general" key="INSP.NAME.redundant.lazy.import"
                      enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="com.jetbrains.python.inspections.PyRedundantLazyImportInspection"/>
+    <localInspection language="Python" shortName="PyLazyImportIntrospectionInspection" suppressId="PyLazyImportIntrospection" bundle="messages.PyPsiBundle"
+                     groupPathKey="INSP.GROUP.python" groupKey="INSP.GROUP.python.general" key="INSP.NAME.lazy.import.introspection"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="com.jetbrains.python.inspections.PyLazyImportIntrospectionInspection"/>
     <localInspection language="Python" shortName="PyGlobalUndefinedInspection" suppressId="PyGlobalUndefined" bundle="messages.PyPsiBundle"
                      groupPathKey="INSP.GROUP.python" groupKey="INSP.GROUP.python.general"
                      key="INSP.NAME.global.undefined" enabledByDefault="true" level="WEAK WARNING"
