@@ -478,21 +478,26 @@ class RootBus(owner: MessageBusOwner) : CompositeMessageBus(owner) {
     super.dispose()
   }
 
+  /** Removes [handler] from the message that this thread delivers now and from the queued messages of this thread. */
   fun removeDisposedHandlers(topic: Topic<*>, handler: Any) {
-    val queue = queue.queue
+    val jobQueue = queue
+    jobQueue.current?.let { current ->
+      if (current.topic === topic) {
+        removeHandler(current.handlers, handler)
+      }
+    }
+
+    val queue = jobQueue.queue
     if (queue.isEmpty()) {
       return
     }
 
     queue.removeIf { message ->
-      for (messageIndex in message.handlers.indices) {
-        val messageHandler = message.handlers[messageIndex] ?: return@removeIf false
-        if (message.topic === topic && messageHandler === handler) {
-          message.handlers[messageIndex] = null
-          return@removeIf message.handlers.size == 1
-        }
+      if (message.topic !== topic) {
+        return@removeIf false
       }
-      false
+      removeHandler(message.handlers, handler)
+      message.handlers.all { it == null }
     }
   }
 }
@@ -719,7 +724,10 @@ private fun clearSubscriberCacheOnConnectionTerminated(topicAndHandlerPairs: Arr
   var i = 0
   while (i < topicAndHandlerPairs.size) {
     val topic = topicAndHandlerPairs[i] as Topic<*>
-    removeDisposedHandlers(topicAndHandlerPairs, i, topic, bus)
+    val handler = topicAndHandlerPairs[i + 1]
+    removeDisposedHandler(topic, handler, bus)
+    // a queued message can hold the handler even when no cache holds it now
+    bus.rootBus.removeDisposedHandlers(topic, handler)
     val direction = topic.broadcastDirection
     if (direction != BroadcastDirection.TO_CHILDREN) {
       i += 2
@@ -730,7 +738,7 @@ private fun clearSubscriberCacheOnConnectionTerminated(topicAndHandlerPairs: Arr
     var parentBus = bus
     while (true) {
       parentBus = parentBus.parentBus ?: break
-      removeDisposedHandlers(topicAndHandlerPairs, i, topic, parentBus)
+      removeDisposedHandler(topic, handler, parentBus)
     }
     if (bus.hasChildren()) {
       // clear children
@@ -741,29 +749,31 @@ private fun clearSubscriberCacheOnConnectionTerminated(topicAndHandlerPairs: Arr
   return isChildClearingNeeded
 }
 
-private fun removeDisposedHandlers(topicAndHandlerPairs: Array<Any>, index: Int, topic: Topic<*>, bus: MessageBusImpl) {
-  val handler = topicAndHandlerPairs[index + 1]
+private fun removeDisposedHandler(topic: Topic<*>, handler: Any, bus: MessageBusImpl) {
   // during immediate delivery, execution of one handler can lead to dispose of some connection,
   // and as a result, other handlers may become obsolete
-  val isRemoved = if (topic.isImmediateDelivery) {
+  if (topic.isImmediateDelivery) {
     bus.subscriberCache.removeAndForEachDelivered(topic) { handlers ->
-      var i = 0
-      val length = handlers.size
-      while (i < length) {
-        if (handlers[i] === handler) {
-          handlers[i] = null
-        }
-        i++
-      }
+      removeHandler(handlers, handler)
     }
   }
   else {
     bus.subscriberCache.remove(topic)
   }
-  if (!isRemoved) {
-    return
+}
+
+/**
+ * Replaces each [handler] in [handlers] with `null`.
+ * A slot does not name its connection, so the same handler object of another connection loses this message too.
+ * A later publish computes a new array, and that connection gets it.
+ * A second call for the same array changes nothing.
+ */
+private fun removeHandler(handlers: Array<Any?>, handler: Any) {
+  for (i in handlers.indices) {
+    if (handlers[i] === handler) {
+      handlers[i] = null
+    }
   }
-  bus.rootBus.removeDisposedHandlers(topic, handler)
 }
 
 private fun deliverImmediately(connection: MessageBusConnectionImpl, jobs: Deque<Message>): List<Message>? {
@@ -773,16 +783,19 @@ private fun deliverImmediately(connection: MessageBusConnectionImpl, jobs: Deque
   while (jobIterator.hasNext()) {
     val job = jobIterator.next()
     var handlers: MutableList<Any>? = null
-    val allHandlers = job.handlers
+    var allHandlers = job.handlers
     var i = 0
     val length = allHandlers.size
     while (i < length) {
       val handler = allHandlers[i]
       if (handler != null && connection.bus === job.bus && connection.isMyHandler(job.topic, handler)) {
-        allHandlers[i] = null
         if (handlers == null) {
+          // the array can be the cached one of the bus, and a later publish must still deliver to the handler
+          allHandlers = allHandlers.copyOf()
+          job.handlers = allHandlers
           handlers = mutableListOf()
         }
+        allHandlers[i] = null
         handlers.add(handler)
       }
       i++

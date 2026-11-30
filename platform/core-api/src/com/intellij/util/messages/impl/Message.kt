@@ -12,7 +12,8 @@ internal class Message(
   @JvmField val methodName: String,
   // it allows us to cache MethodHandle per method and partially reuse it
   @JvmField val args: Array<Any?>?,
-  @JvmField val handlers: Array<Any?>,
+  // the array can be the cached one of the bus: copy it before a write that does not remove a disposed handler
+  @JvmField var handlers: Array<Any?>,
   @JvmField val bus: MessageBusImpl,
 ) {
   @JvmField

@@ -84,10 +84,6 @@ open class CompositeMessageBus : MessageBusImpl, MessageBusEx {
     for (bus in childBuses) {
       bus.clearSubscriberCache(topicAndHandlerPairs)
     }
-
-    // disposed handlers are not removed for TO_CHILDREN topics in the same way as for other directions
-    // because it is not wise to check each child bus
-    rootBus.queue.queue.removeIf { nullizeHandlersFromMessage(it, topicAndHandlerPairs) }
     return false
   }
 
@@ -211,27 +207,4 @@ private fun childrenListChanged(changedBus: MessageBusImpl) {
     bus.subscriberCache.removeIf { it.broadcastDirection == BroadcastDirection.TO_CHILDREN }
     bus = bus.parentBus ?: break
   }
-}
-
-/**
- * Returns true if no more handlers.
- */
-private fun nullizeHandlersFromMessage(message: Message, topicAndHandlerPairs: Array<Any>): Boolean {
-  var nullElementCount = 0
-  for (messageIndex in message.handlers.indices) {
-    val handler = message.handlers[messageIndex]
-    if (handler == null) {
-      nullElementCount++
-    }
-
-    var i = 0
-    while (i < topicAndHandlerPairs.size) {
-      if (message.topic === topicAndHandlerPairs[i] && handler === topicAndHandlerPairs[i + 1]) {
-        message.handlers[messageIndex] = null
-        nullElementCount++
-      }
-      i += 2
-    }
-  }
-  return nullElementCount == message.handlers.size
 }

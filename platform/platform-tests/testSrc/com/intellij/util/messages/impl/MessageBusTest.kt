@@ -13,6 +13,7 @@ import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.messages.MessageBus
+import com.intellij.util.messages.MessageBusConnection
 import com.intellij.util.messages.MessageBusOwner
 import com.intellij.util.messages.ReadOnlyTopic
 import com.intellij.util.messages.Topic
@@ -793,6 +794,94 @@ class MessageBusTest : MessageBusOwner {
     bus.connect().subscribe(topic, Runnable { Disposer.dispose(disposable) })
     bus.connect(disposable).subscribe(topic, Runnable { Fail.fail<Any>("must be not called") })
     bus.syncPublisher(topic).run()
+  }
+
+  @Test
+  fun immediateDeliverySkipsHandlersThatAnEarlierHandlerDisconnectsAfterASubscription() {
+    lateinit var first: MessageBusConnection
+    lateinit var second: MessageBusConnection
+    bus.connect().subscribe(IMMEDIATE_DELIVERY, object : T1Listener {
+      override fun t11() {
+        log.add("disconnecting:t11")
+        // the subscription invalidates the cache, and the delivery goes on with the array that holds both handlers
+        bus.connect().subscribe(IMMEDIATE_DELIVERY, T1Handler("subscribed"))
+        first.disconnect()
+        second.disconnect()
+      }
+    })
+    first = bus.connect()
+    first.subscribe(IMMEDIATE_DELIVERY, T1Handler("first"))
+    second = bus.connect()
+    second.subscribe(IMMEDIATE_DELIVERY, T1Handler("second"))
+
+    bus.syncPublisher(IMMEDIATE_DELIVERY).t11()
+
+    assertEvents("disconnecting:t11")
+  }
+
+  @Test
+  fun queuedMessageSkipsHandlersThatDisconnectBeforeItsDelivery() {
+    val first = bus.connect()
+    val second = bus.connect()
+    bus.connect().subscribe(TOPIC1, object : T1Listener {
+      override fun t11() {
+        // the message stays in the queue until the other handlers of this one get it
+        bus.syncPublisher(TOPIC2).t21()
+      }
+    })
+    bus.connect().subscribe(TOPIC1, object : T1Listener {
+      override fun t11() {
+        log.add("disconnecting:t11")
+        first.disconnect()
+        second.disconnect()
+      }
+    })
+    first.subscribe(TOPIC2, T2Handler("first"))
+    second.subscribe(TOPIC2, T2Handler("second"))
+
+    bus.syncPublisher(TOPIC1).t11()
+
+    assertEvents("disconnecting:t11")
+  }
+
+  @Test
+  fun currentMessageSkipsAHandlerThatAnEarlierHandlerDisconnects() {
+    lateinit var disconnected: MessageBusConnection
+    bus.connect().subscribe(TOPIC1, object : T1Listener {
+      override fun t11() {
+        log.add("disconnecting:t11")
+        disconnected.disconnect()
+      }
+    })
+    disconnected = bus.connect()
+    disconnected.subscribe(TOPIC1, T1Handler("disconnected"))
+
+    bus.syncPublisher(TOPIC1).t11()
+
+    assertEvents("disconnecting:t11")
+  }
+
+  @Test
+  fun deliverImmediatelyKeepsTheHandlerForTheNextPublish() {
+    val connection = bus.connect()
+    bus.connect().subscribe(TOPIC1, object : T1Listener {
+      override fun t11() {
+        // the message stays in the queue until the other handlers of this one get it
+        bus.syncPublisher(TOPIC2).t21()
+      }
+    })
+    bus.connect().subscribe(TOPIC1, object : T1Listener {
+      override fun t11() {
+        log.add("delivering:t11")
+        connection.deliverImmediately()
+      }
+    })
+    connection.subscribe(TOPIC2, T2Handler("immediate"))
+
+    bus.syncPublisher(TOPIC1).t11()
+    bus.syncPublisher(TOPIC2).t21()
+
+    assertEvents("delivering:t11", "immediate:t21", "immediate:t21")
   }
 }
 
