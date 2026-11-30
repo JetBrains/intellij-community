@@ -3,10 +3,8 @@ package com.intellij.java.codeInsight.daemon.impl
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.WriteAction
-import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -27,18 +25,18 @@ import com.intellij.openapi.roots.ui.configuration.UnknownSdkResolver
 import com.intellij.openapi.roots.ui.configuration.projectRoot.SdkDownloadTask
 import com.intellij.openapi.roots.ui.configuration.projectRoot.SdkDownloadTracker
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.SystemPropertyRule
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.SystemProperty
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.WaitFor
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicReference
@@ -46,16 +44,24 @@ import kotlin.concurrent.thread
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.test.assertTrue
 
-@RunsInEdt
-class SdkLookupTest : BareTestFixtureTestCase() {
-  @Rule @JvmField val tempDir = TempDirectory()
-  @Rule @JvmField val runInEdt = EdtRule()
-  @Rule @JvmField val testProgress = SystemPropertyRule("intellij.progress.task.ignoreHeadless", "true")
+@TestApplication
+@SystemProperty(propertyKey = "intellij.progress.task.ignoreHeadless", propertyValue = "true")
+class SdkLookupTest {
+  @TempDir
+  lateinit var tempDir: Path
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
   val log: MutableList<String> = Collections.synchronizedList(mutableListOf<String>())
   val sdkType get() = SimpleJavaSdkType.getInstance()!!
 
-  @After
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
+
+  @AfterEach
   fun tearDown() {
     val registeredJdks = ProjectJdkTable.getInstance().allJdks
     assertTrue(
@@ -173,7 +179,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
     val downloadStarted = CountDownLatch(1)
     Disposer.register(testRootDisposable, Disposable { taskLatch.countDown() })
     val eternalTask = object : SdkDownloadTask {
-      val home = tempDir.newDirectoryPath("planned-home").invariantSeparatorsPathString
+      val home = newDirectoryPath("planned-home").invariantSeparatorsPathString
       override fun getPlannedHomeDir() = home
       override fun getSuggestedSdkName() = "suggested name"
       override fun getPlannedVersion() = "planned version"
@@ -232,7 +238,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
     val downloadStarted = CountDownLatch(1)
     Disposer.register(testRootDisposable, Disposable { taskLatch.countDown() })
     val eternalTask = object : SdkDownloadTask {
-      val home = tempDir.newDirectoryPath("planned-home").invariantSeparatorsPathString
+      val home = newDirectoryPath("planned-home").invariantSeparatorsPathString
       override fun getPlannedHomeDir() = home
       override fun getSuggestedSdkName() = "suggested name"
       override fun getPlannedVersion() = "planned version"
@@ -295,7 +301,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
     val downloadStarted = CountDownLatch(1)
     Disposer.register(testRootDisposable, Disposable { taskLatch.countDown() })
     val eternalTask = object : SdkDownloadTask {
-      val home = tempDir.newDirectoryPath("planned-home").invariantSeparatorsPathString
+      val home = newDirectoryPath("planned-home").invariantSeparatorsPathString
       override fun getPlannedHomeDir() = home
       override fun getSuggestedSdkName() = "suggested name"
       override fun getPlannedVersion() = "planned version"
@@ -356,7 +362,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
         override fun proposeLocalFix(sdk: UnknownSdk, indicator: ProgressIndicator): UnknownSdkLocalSdkFix? {
           if (sdk.sdkName != "xqwr") return null
           return object : UnknownSdkLocalSdkFix {
-            val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+            val home = newDirectoryPath("our home for ${sdk.sdkName}")
             override fun configureSdk(sdk: Sdk)  { log += "configure: ${sdk.name}"}
             override fun getExistingSdkHome() = home.toString()
             override fun getVersionString() = "1.2.3"
@@ -390,7 +396,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
       override fun createResolver(project: Project?, indicator: ProgressIndicator) = object : UnknownSdkResolver.UnknownSdkLookup {
         override fun proposeDownload(sdk: UnknownSdk, indicator: ProgressIndicator): UnknownSdkDownloadableSdkFix? = null
         override fun proposeLocalFix(sdk: UnknownSdk, indicator: ProgressIndicator) = object : UnknownSdkLocalSdkFix {
-          val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+          val home = newDirectoryPath("our home for ${sdk.sdkName}")
           override fun configureSdk(sdk: Sdk) { log += "configure: ${sdk.name}" }
           override fun getExistingSdkHome() = home.toString()
           override fun getVersionString() = "1.2.3"
@@ -421,7 +427,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
       override fun createResolver(project: Project?, indicator: ProgressIndicator) = object : UnknownSdkResolver.UnknownSdkLookup {
         override fun proposeDownload(sdk: UnknownSdk, indicator: ProgressIndicator): UnknownSdkDownloadableSdkFix? = null
         override fun proposeLocalFix(sdk: UnknownSdk, indicator: ProgressIndicator) = object : UnknownSdkLocalSdkFix {
-          val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+          val home = newDirectoryPath("our home for ${sdk.sdkName}")
           override fun configureSdk(sdk: Sdk) { log += "configure: ${sdk.name}" }
           override fun getExistingSdkHome() = home.toString()
           override fun getVersionString() = "1.2.3"
@@ -454,7 +460,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
       override fun createResolver(project: Project?, indicator: ProgressIndicator) = object : UnknownSdkResolver.UnknownSdkLookup {
         override fun proposeDownload(sdk: UnknownSdk, indicator: ProgressIndicator): UnknownSdkDownloadableSdkFix? = null
         override fun proposeLocalFix(sdk: UnknownSdk, indicator: ProgressIndicator) = object : UnknownSdkLocalSdkFix {
-          val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+          val home = newDirectoryPath("our home for ${sdk.sdkName}")
           override fun configureSdk(sdk: Sdk) { log += "configure: ${sdk.name}" }
           override fun getExistingSdkHome() = home.toString()
           override fun getVersionString() = "1.2.3"
@@ -486,7 +492,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
       override fun createResolver(project: Project?, indicator: ProgressIndicator) = object : UnknownSdkResolver.UnknownSdkLookup {
         override fun proposeDownload(sdk: UnknownSdk, indicator: ProgressIndicator): UnknownSdkDownloadableSdkFix? = null
         override fun proposeLocalFix(sdk: UnknownSdk, indicator: ProgressIndicator) = object : UnknownSdkLocalSdkFix {
-          val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+          val home = newDirectoryPath("our home for ${sdk.sdkName}")
           override fun configureSdk(sdk: Sdk) { log += "configure: ${sdk.name}" }
           override fun getExistingSdkHome() = home.toString()
           override fun getVersionString() = "1.2.3"
@@ -526,7 +532,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
               override fun getPlannedVersion() = versionString
               override fun doDownload(indicator: ProgressIndicator) { log += "download: ${sdk.sdkName}" }
             }
-            val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+            val home = newDirectoryPath("our home for ${sdk.sdkName}")
             override fun configureSdk(sdk: Sdk)  { log += "configure: ${sdk.name}"}
             override fun getVersionString() = "1.2.3"
           }
@@ -567,7 +573,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
               override fun getPlannedVersion() = versionString
               override fun doDownload(indicator: ProgressIndicator) { log += "download: ${sdk.sdkName}" }
             }
-            val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+            val home = newDirectoryPath("our home for ${sdk.sdkName}")
             override fun configureSdk(sdk: Sdk)  { log += "configure: ${sdk.name}"}
             override fun getVersionString() = "1.2.3"
           }
@@ -605,7 +611,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
               override fun getPlannedVersion() = versionString
               override fun doDownload(indicator: ProgressIndicator) { log += "download: ${sdk.sdkName}" }
             }
-            val home = tempDir.newDirectoryPath("our home for ${sdk.sdkName}")
+            val home = newDirectoryPath("our home for ${sdk.sdkName}")
             override fun configureSdk(sdk: Sdk)  { log += "configure: ${sdk.name}"}
             override fun getVersionString() = "1.2.3"
         }
@@ -629,7 +635,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
   }
 
   private fun newSdk(sdkName: String, version: String = "1.2.3"): Sdk {
-    return WriteAction.compute<Sdk, Throwable> {
+    return WriteAction.computeAndWait<Sdk, Throwable> {
       val sdk = newUnregisteredSdk(sdkName, version)
       ProjectJdkTable.getInstance().addJdk(sdk, testRootDisposable)
       sdk
@@ -649,7 +655,7 @@ class SdkLookupTest : BareTestFixtureTestCase() {
     val sdk = ProjectJdkTable.getInstance().createSdk(sdkName, sdkType)
     val sdkModificator = sdk.sdkModificator
     sdkModificator.versionString = version
-    runWriteAction { sdkModificator.commitChanges() }
+    WriteAction.runAndWait<Throwable> { sdkModificator.commitChanges() }
     if (sdk is Disposable) {
       Disposer.register(testRootDisposable, sdk)
     }
@@ -659,13 +665,11 @@ class SdkLookupTest : BareTestFixtureTestCase() {
   private fun <R> runInThreadAndPumpMessages(action: () -> R) : R {
     val result = AtomicReference<Result<R>>(null)
     val th = threadEx { result.set(runCatching { action() }) }
-    while (th.isAlive) {
-      ProgressManager.checkCanceled()
-      PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
-      th.join(100)
-    }
+    th.join()
     return result.get()?.getOrThrow() ?: error("No result was set")
   }
+
+  private fun newDirectoryPath(relativePath: String): Path = Files.createDirectories(tempDir.resolve(relativePath))
 
   private fun threadEx(task: () -> Unit): Thread {
     val thread = thread(block = task)

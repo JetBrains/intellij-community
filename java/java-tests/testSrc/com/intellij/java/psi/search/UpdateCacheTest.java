@@ -1,20 +1,31 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.search;
 
 import com.intellij.JavaTestUtil;
+import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.ide.highlighter.ModuleFileType;
 import com.intellij.ide.todo.TodoConfiguration;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.module.JavaModuleType;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ex.ProjectManagerEx;
+import com.intellij.openapi.projectRoots.ProjectJdkTable;
+import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.projectRoots.impl.ProjectRootUtil;
 import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.roots.ex.ProjectRootManagerEx;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.project.ProjectKt;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDirectory;
@@ -25,7 +36,6 @@ import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiFileSystemItem;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.impl.JavaPsiFacadeEx;
-import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.cache.impl.id.IdIndex;
 import com.intellij.psi.impl.cache.impl.id.IdIndexEntry;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageManagerImpl;
@@ -35,18 +45,28 @@ import com.intellij.psi.search.PsiTodoSearchHelper;
 import com.intellij.psi.search.TodoAttributesUtil;
 import com.intellij.psi.search.TodoPattern;
 import com.intellij.psi.search.searches.ReferencesSearch;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.HeavyTestHelper;
+import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
-import com.intellij.testFramework.JavaPsiTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.indexing.FileBasedIndex;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -58,36 +78,60 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class UpdateCacheTest extends JavaPsiTestCase {
-  @Override
-  protected void setUpProject() {
-    loadAndSetupProject(getProjectDirOrFile());
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.createChildData;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
+import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.setFileText;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class UpdateCacheTest {
+  private static final String TEST_PROJECT_ROOT = JavaTestUtil.getJavaTestDataPath() + "/psi/search/updateCache";
+
+  private final TestFixture<HeavyJavaCodeInsightFixture> heavyFixture = heavyJavaCodeInsightFixture(JavaTestUtil.getJavaTestDataPath());
+  private final TestFixture<Disposable> testRootDisposable = disposableFixture();
+
+  private Path myTempDir;
+  private Project myProject;
+  private Module myModule;
+  private JavaPsiFacadeEx myJavaFacade;
+
+  @BeforeEach
+  void setUp(@TempDir Path tempDir) {
+    myTempDir = tempDir;
+    HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+    myProject = fixture.getProject();
+    myModule = fixture.getModule();
+    myJavaFacade = fixture.getJavaFacade();
+    fixture.createTestProjectStructure(TEST_PROJECT_ROOT);
   }
 
-  private void loadAndSetupProject(@NotNull Path path) {
-    myProject = PlatformTestUtil.loadAndOpenProject(path, getTestRootDisposable());
-
-    setUpModule();
-
-    String root = JavaTestUtil.getJavaTestDataPath() + "/psi/search/updateCache";
-    createTestProjectStructure(root);
-
-    setUpJdk();
+  private Project getProject() {
+    return myProject;
   }
 
+  private Module getModule() {
+    return myModule;
+  }
+
+  @Test
   public void testFileCreation() {
-    PsiDirectory root = ProjectRootUtil.getAllContentRoots(myProject) [0];
+    PsiDirectory root = ReadAction.computeBlocking(() -> ProjectRootUtil.getAllContentRoots(myProject) [0]);
 
-    PsiFile file = PsiFileFactory.getInstance(myProject).createFileFromText("New.java", JavaFileType.INSTANCE, "class A{ Object o;}");
+    PsiFile file = ReadAction.computeBlocking(
+      () -> PsiFileFactory.getInstance(myProject).createFileFromText("New.java", JavaFileType.INSTANCE, "class A{ Object o;}"));
     final PsiFile finalFile = file;
-    file = WriteAction.compute(() -> (PsiFile)root.add(finalFile));
+    file = WriteAction.computeAndWait(() -> (PsiFile)root.add(finalFile));
     assertNotNull(file);
 
-    PsiClass objectClass = myJavaFacade.findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(getProject()));
+    PsiClass objectClass = findClass(CommonClassNames.JAVA_LANG_OBJECT);
     assertNotNull(objectClass);
     checkUsages(objectClass, new String[]{"New.java"});
   }
 
+  @Test
   public void testExternalFileCreation() throws Exception {
     VirtualFile root = ProjectRootManager.getInstance(myProject).getContentRoots()[0];
 
@@ -96,42 +140,54 @@ public class UpdateCacheTest extends JavaPsiTestCase {
     VirtualFile file = StandardFileSystems.local().refreshAndFindFileByPath(newFilePath.replace(File.separatorChar, '/'));
     IndexingTestUtil.waitUntilIndexesAreReady(myProject); // wait for indexes after VFS refresh
     assertNotNull(file);
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
-    PsiClass objectClass = myJavaFacade.findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(getProject()));
+    PsiClass objectClass = findClass(CommonClassNames.JAVA_LANG_OBJECT);
     assertNotNull(objectClass);
     checkUsages(objectClass, new String[]{"New.java"});
   }
 
+  @Test
   public void testExternalFileDeletion() {
     VirtualFile root = ProjectRootManager.getInstance(myProject).getContentRoots()[0];
 
     VirtualFile file = root.findChild("1.java");
     assertNotNull(file);
-    delete(file);
+    VfsTestUtil.deleteFile(file);
 
-    PsiClass stringClass = myJavaFacade.findClass("java.lang.String", GlobalSearchScope.allScope(getProject()));
+    PsiClass stringClass = findClass("java.lang.String");
     assertNotNull(stringClass);
     checkUsages(stringClass, ArrayUtilRt.EMPTY_STRING_ARRAY);
   }
 
+  @Test
   public void testExternalFileModification() {
     VirtualFile root = ProjectRootManager.getInstance(myProject).getContentRoots()[0];
 
     VirtualFile file = root.findChild("1.java");
     assertNotNull(file);
     setFileText(file, "class A{ Object o;}");
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
-    PsiClass objectClass = myJavaFacade.findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(getProject()));
+    PsiClass objectClass = findClass(CommonClassNames.JAVA_LANG_OBJECT);
     assertNotNull(objectClass);
     checkUsages(objectClass, new String[]{"1.java"});
   }
 
+  @Test
   public void testExternalFileModificationWhileProjectClosed() throws Exception {
+    myProject = PlatformTestUtil.loadAndOpenProject(myTempDir.resolve("project.ipr"), testRootDisposable.get());
+    myModule = createMainModule(myProject);
+    Path structureDir = Files.createDirectories(myTempDir.resolve("structure"));
+    HeavyTestHelper.createTestProjectStructure(myModule, TEST_PROJECT_ROOT, structureDir, true);
+    commitAllDocuments();
+    setUpJdk(myProject);
+    InjectedLanguageManagerImpl.pushInjectors(myProject);
+    myJavaFacade = JavaPsiFacadeEx.getInstanceEx(myProject);
+
     VirtualFile root = ProjectRootManager.getInstance(myProject).getContentRoots()[0];
 
-    PsiClass objectClass = myJavaFacade.findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(getProject()));
+    PsiClass objectClass = findClass(CommonClassNames.JAVA_LANG_OBJECT);
     assertNotNull(objectClass);
     checkUsages(objectClass, ArrayUtil.EMPTY_STRING_ARRAY);
     ensureCachesAreUpToDate();
@@ -141,11 +197,11 @@ public class UpdateCacheTest extends JavaPsiTestCase {
     PlatformTestUtil.saveProject(myProject);
     VirtualFile content = ModuleRootManager.getInstance(getModule()).getContentRoots()[0];
     Project project = myProject;
-    ProjectManagerEx.getInstanceEx().forceCloseProject(project);
+    EdtTestUtil.runInEdtAndWait(() -> ProjectManagerEx.getInstanceEx().forceCloseProject(project));
     myProject = null;
     InjectedLanguageManagerImpl.checkInjectorsAreDisposed(project);
 
-    assertTrue("Project was not disposed", project.isDisposed());
+    assertTrue(project.isDisposed(), "Project was not disposed");
     myModule = null;
 
     final File file = new File(root.getPath(), "1.java");
@@ -158,78 +214,85 @@ public class UpdateCacheTest extends JavaPsiTestCase {
     Set<String> rootChildren = Stream.of(root.getChildren()).map(f -> f.getName()).collect(Collectors.toSet());
     assertTrue(rootChildren.contains("1.java"));
 
-    myProject = PlatformTestUtil.loadAndOpenProject(Paths.get(projectLocation), getTestRootDisposable());
+    myProject = PlatformTestUtil.loadAndOpenProject(Paths.get(projectLocation), testRootDisposable.get());
     InjectedLanguageManagerImpl.pushInjectors(getProject());
 
-    setUpModule();
-    setUpJdk();
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue(); // startup activities
+    myModule = createMainModule(myProject);
+    setUpJdk(myProject);
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()); // startup activities
 
     PsiTestUtil.addSourceContentToRoots(getModule(), content);
 
     assertNotNull(myProject);
-    myPsiManager = PsiManagerEx.getInstanceEx(myProject);
     myJavaFacade = JavaPsiFacadeEx.getInstanceEx(myProject);
 
     GlobalSearchScope scope = GlobalSearchScope.allScope(getProject());
-    objectClass = myJavaFacade.findClass(CommonClassNames.JAVA_LANG_OBJECT, scope);
+    objectClass = findClass(CommonClassNames.JAVA_LANG_OBJECT);
     assertNotNull(objectClass);
 
-    Set<String> filesWithObject = FileBasedIndex.getInstance().getContainingFiles(
+    Set<String> filesWithObject = ReadAction.computeBlocking(() -> FileBasedIndex.getInstance().getContainingFiles(
         IdIndex.NAME, new IdIndexEntry("Object", true), scope)
-      .stream().map(f -> f.getName()).collect(Collectors.toSet());
+      .stream().map(f -> f.getName()).collect(Collectors.toSet()));
     assertTrue(filesWithObject.contains("1.java"));
 
     checkUsages(objectClass, new String[]{"1.java"});
   }
 
+  @Test
   public void testExternalDirCreation() throws Exception {
     VirtualFile root = ProjectRootManager.getInstance(myProject).getContentRoots()[0];
 
     String newFilePath = root.getPresentableUrl() + File.separatorChar + "dir" + File.separatorChar + "New.java";
-    LOG.assertTrue(new File(newFilePath).getParentFile().mkdir());
+    assertTrue(new File(newFilePath).getParentFile().mkdir());
     FileUtil.writeToFile(new File(newFilePath), "class A{ Object o;}".getBytes(StandardCharsets.UTF_8));
     VirtualFile file = StandardFileSystems.local().refreshAndFindFileByPath(newFilePath.replace(File.separatorChar, '/'));
     IndexingTestUtil.waitUntilIndexesAreReady(myProject); // wait for indexes after VFS refresh
     assertNotNull(file);
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
-    PsiClass objectClass = myJavaFacade.findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(getProject()));
+    PsiClass objectClass = findClass(CommonClassNames.JAVA_LANG_OBJECT);
     assertNotNull(objectClass);
     checkUsages(objectClass, new String[]{"New.java"});
   }
 
+  @Test
   public void testExternalDirDeletion() {
     VirtualFile root = ProjectRootManager.getInstance(myProject).getContentRoots()[0];
 
     VirtualFile file = root.findChild("aDir");
     assertNotNull(file);
-    delete(file);
+    VfsTestUtil.deleteFile(file);
 
-    PsiClass threadClass = myJavaFacade.findClass("java.lang.Thread", GlobalSearchScope.allScope(getProject()));
+    PsiClass threadClass = findClass("java.lang.Thread");
     assertNotNull(threadClass);
     checkUsages(threadClass, ArrayUtilRt.EMPTY_STRING_ARRAY);
   }
 
+  @Test
   public void testTodoConfigurationChange() {
     TodoPattern pattern = new TodoPattern("newtodo", TodoAttributesUtil.createDefault(), true);
     TodoPattern[] oldPatterns = TodoConfiguration.getInstance().getTodoPatterns();
 
     checkTodos(new String[]{"2.java"});
 
-    TodoConfiguration.getInstance().setTodoPatterns(new TodoPattern[]{pattern});
-    PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      TodoConfiguration.getInstance().setTodoPatterns(new TodoPattern[]{pattern});
+      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+    });
 
     try{
       checkTodos(new String[]{"1.java"});
     }
     finally{
-      TodoConfiguration.getInstance().setTodoPatterns(oldPatterns);
-      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+      EdtTestUtil.runInEdtAndWait(() -> {
+        TodoConfiguration.getInstance().setTodoPatterns(oldPatterns);
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+      });
       checkTodos(new String[]{"2.java"});
     }
   }
 
+  @Test
   public void testAddExcludeRoot() {
     ensureCachesAreUpToDate();
 
@@ -243,16 +306,17 @@ public class UpdateCacheTest extends JavaPsiTestCase {
       setFileText(newFile, "class A{ Exception e;} //todo");
     });
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
     PsiTestUtil.addExcludedRoot(myModule, dir);
 
-    PsiClass exceptionClass = myJavaFacade.findClass("java.lang.Exception", GlobalSearchScope.allScope(getProject()));
+    PsiClass exceptionClass = findClass("java.lang.Exception");
     assertNotNull(exceptionClass);
     checkUsages(exceptionClass, new String[]{"1.java"});
     checkTodos(ArrayUtil.EMPTY_STRING_ARRAY);
   }
 
+  @Test
   public void testRemoveExcludeRoot() {
     ProjectRootManagerEx rootManager = (ProjectRootManagerEx)ProjectRootManager.getInstance(myProject);
     final VirtualFile root = rootManager.getContentRoots()[0];
@@ -268,23 +332,24 @@ public class UpdateCacheTest extends JavaPsiTestCase {
       setFileText(newFile, "class A{ Exception e;} //todo");
     });
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
     ensureCachesAreUpToDate();
 
     PsiTestUtil.removeExcludedRoot(myModule, dir);
 
-    PsiClass exceptionClass = myJavaFacade.findClass("java.lang.Exception", GlobalSearchScope.allScope(getProject()));
+    PsiClass exceptionClass = findClass("java.lang.Exception");
     assertNotNull(exceptionClass);
     checkUsages(exceptionClass, new String[]{"1.java", "2.java", "New.java"});
     checkTodos(new String[]{"2.java", "New.java"});
   }
 
+  @Test
   public void testAddSourceRoot() throws Exception {
-    File dir = createTempDirectory();
+    Path dir = Files.createTempDirectory(myTempDir, "");
 
     final VirtualFile root =
-      StandardFileSystems.local().refreshAndFindFileByPath(dir.getCanonicalPath().replace(File.separatorChar, '/'));
+      StandardFileSystems.local().refreshAndFindFileByPath(dir.toRealPath().toString().replace(File.separatorChar, '/'));
 
     WriteCommandAction.writeCommandAction(getProject()).run(() -> {
       PsiTestUtil.addContentRoot(myModule, root);
@@ -293,18 +358,19 @@ public class UpdateCacheTest extends JavaPsiTestCase {
       setFileText(newFile, "class A{ Exception e;} //todo");
     });
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
     ensureCachesAreUpToDate();
 
     PsiTestUtil.addSourceRoot(myModule, root);
 
-    PsiClass exceptionClass = myJavaFacade.findClass("java.lang.Exception", GlobalSearchScope.allScope(getProject()));
+    PsiClass exceptionClass = findClass("java.lang.Exception");
     assertNotNull(exceptionClass);
     checkUsages(exceptionClass, new String[]{"1.java", "2.java", "New.java"});
     checkTodos(new String[]{"2.java", "New.java"});
   }
 
+  @Test
   public void testRemoveSourceRoot() {
     final VirtualFile root = ModuleRootManager.getInstance(myModule).getContentRoots()[0];
 
@@ -315,16 +381,16 @@ public class UpdateCacheTest extends JavaPsiTestCase {
       setFileText(newFile, "class A{ Exception e;} //todo");
     });
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
     ensureCachesAreUpToDate();
 
     VirtualFile[] sourceRoots = ModuleRootManager.getInstance(myModule).getSourceRoots();
-    LOG.assertTrue(sourceRoots.length == 1);
+    assertEquals(1, sourceRoots.length);
     PsiTestUtil.removeSourceRoot(myModule, sourceRoots[0]);
 
 
-    PsiClass exceptionClass = myJavaFacade.findClass("java.lang.Exception", GlobalSearchScope.allScope(getProject()));
+    PsiClass exceptionClass = findClass("java.lang.Exception");
     assertNotNull(exceptionClass);
     // currently it actually finds usages by FQN due to Java PSI enabled for out-of-source java files
     // so the following check is disabled
@@ -332,11 +398,12 @@ public class UpdateCacheTest extends JavaPsiTestCase {
     checkTodos(new String[]{"2.java", "New.java"});
   }
 
+  @Test
   public void testAddProjectRoot() throws Exception {
-    File dir = createTempDirectory();
+    Path dir = Files.createTempDirectory(myTempDir, "");
 
     final VirtualFile root =
-      StandardFileSystems.local().refreshAndFindFileByPath(dir.getCanonicalPath().replace(File.separatorChar, '/'));
+      StandardFileSystems.local().refreshAndFindFileByPath(dir.toRealPath().toString().replace(File.separatorChar, '/'));
 
     WriteCommandAction.writeCommandAction(getProject()).run(() -> {
       PsiTestUtil.addSourceRoot(myModule, root);
@@ -345,9 +412,11 @@ public class UpdateCacheTest extends JavaPsiTestCase {
       setFileText(newFile, "class A{ Exception e;} //todo");
     });
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
-    PsiSearchHelper.getInstance(myProject).processAllFilesWithWord("aaa", GlobalSearchScope.allScope(myProject), psiFile -> true, true); // to initialize caches
+    ReadAction.runBlocking(() -> {
+      PsiSearchHelper.getInstance(myProject).processAllFilesWithWord("aaa", GlobalSearchScope.allScope(myProject), psiFile -> true, true); // to initialize caches
+    });
 
 /*
     rootManager.startChange();
@@ -355,12 +424,13 @@ public class UpdateCacheTest extends JavaPsiTestCase {
     rootManager.finishChange();
 */
 
-    PsiClass exceptionClass = myJavaFacade.findClass("java.lang.Exception", GlobalSearchScope.allScope(getProject()));
+    PsiClass exceptionClass = findClass("java.lang.Exception");
     assertNotNull(exceptionClass);
     checkUsages(exceptionClass, new String[]{"1.java", "2.java", "New.java"});
     checkTodos(new String[]{"2.java", "New.java"});
   }
 
+  @Test
   public void testSCR6066() {
     ProjectRootManagerEx rootManager = (ProjectRootManagerEx)ProjectRootManager.getInstance(myProject);
     final VirtualFile root = rootManager.getContentRoots()[0];
@@ -372,47 +442,59 @@ public class UpdateCacheTest extends JavaPsiTestCase {
       setFileText(newFile, "class A{ Exception e;} //todo");
     });
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    commitAllDocuments();
 
     ensureCachesAreUpToDate();
 
     PsiTestUtil.addExcludedRoot(myModule, root);
 
-    PsiClass exceptionClass = myJavaFacade.findClass("java.lang.Exception", GlobalSearchScope.allScope(getProject()));
+    PsiClass exceptionClass = findClass("java.lang.Exception");
     assertNotNull(exceptionClass);
     checkUsages(exceptionClass, ArrayUtil.EMPTY_STRING_ARRAY);
     checkTodos(ArrayUtil.EMPTY_STRING_ARRAY);
   }
 
+  private PsiClass findClass(String qualifiedName) {
+    return ReadAction.computeBlocking(() -> myJavaFacade.findClass(qualifiedName, GlobalSearchScope.allScope(getProject())));
+  }
+
+  private void commitAllDocuments() {
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(myProject).commitAllDocuments());
+  }
+
   private void checkUsages(PsiElement element, @NonNls String[] expectedFiles){
-    PsiReference[] refs = ReferencesSearch.search(element, GlobalSearchScope.projectScope(myProject), false).toArray(
-      PsiReference.EMPTY_ARRAY);
+    List<String> fileNames = ReadAction.computeBlocking(() -> {
+      PsiReference[] refs = ReferencesSearch.search(element, GlobalSearchScope.projectScope(myProject), false).toArray(
+        PsiReference.EMPTY_ARRAY);
 
-    List<PsiFile> files = new ArrayList<>();
-    for (PsiReference ref : refs) {
-      PsiFile file = ref.getElement().getContainingFile();
-      if (!files.contains(file)) {
-        files.add(file);
+      List<PsiFile> files = new ArrayList<>();
+      for (PsiReference ref : refs) {
+        PsiFile file = ref.getElement().getContainingFile();
+        if (!files.contains(file)) {
+          files.add(file);
+        }
       }
-    }
+      Collections.sort(files, Comparator.comparing(PsiFileSystemItem::getName));
+      return ContainerUtil.map(files, PsiFileSystemItem::getName);
+    });
 
-    assertEquals(Arrays.toString(expectedFiles) + ".length != " + files + ".size()", expectedFiles.length, files.size());
+    assertEquals(expectedFiles.length, fileNames.size(), Arrays.toString(expectedFiles) + ".length != " + fileNames + ".size()");
 
-    Collections.sort(files, Comparator.comparing(PsiFileSystemItem::getName));
     Arrays.sort(expectedFiles);
 
     for(int i = 0; i < expectedFiles.length; i++){
       String name = expectedFiles[i];
-      PsiFile file = files.get(i);
-      assertEquals(name, file.getName());
+      assertEquals(name, fileNames.get(i));
     }
   }
 
   private void checkTodos(@NonNls String[] expectedFiles) {
     List<String> names = new ArrayList<>();
-    PsiTodoSearchHelper.getInstance(myProject).processFilesWithTodoItems(o -> {
-      names.add(o.getName());
-      return true;
+    ReadAction.runBlocking(() -> {
+      PsiTodoSearchHelper.getInstance(myProject).processFilesWithTodoItems(o -> {
+        names.add(o.getName());
+        return true;
+      });
     });
     assertEquals(expectedFiles.length, names.size());
 
@@ -422,6 +504,32 @@ public class UpdateCacheTest extends JavaPsiTestCase {
   }
 
   private void ensureCachesAreUpToDate() {
-    FileBasedIndex.getInstance().ensureUpToDate(IdIndex.NAME, myProject, GlobalSearchScope.allScope(myProject));
+    ReadAction.runBlocking(() -> {
+      FileBasedIndex.getInstance().ensureUpToDate(IdIndex.NAME, myProject, GlobalSearchScope.allScope(myProject));
+    });
+  }
+
+  /**
+   * Creates the main module of {@code project}, as {@code setUpModule} of a heavy JUnit 3 test does.
+   * It is a Java module with the name of the project, in the project directory.
+   */
+  private static @NotNull Module createMainModule(@NotNull Project project) {
+    Path moduleFile = ProjectKt.getStateStore(project).getProjectBasePath().resolve(project.getName() + ModuleFileType.DOT_DEFAULT_EXTENSION);
+    Module module = WriteAction.computeAndWait(
+      () -> ModuleManager.getInstance(project).newModule(moduleFile, JavaModuleType.getModuleType().getId()));
+    IndexingTestUtil.waitUntilIndexesAreReady(project);
+    return module;
+  }
+
+  /**
+   * Adds the mock JDK 1.7 to the JDK table until {@code project} closes, and sets it for each module.
+   * It is {@code setUpJdk} of a heavy JUnit 3 test.
+   */
+  private static void setUpJdk(@NotNull Project project) {
+    Sdk jdk = IdeaTestUtil.getMockJdk17();
+    WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(jdk, project));
+    for (Module module : ModuleManager.getInstance(project).getModules()) {
+      ModuleRootModificationUtil.setModuleSdk(module, jdk);
+    }
   }
 }

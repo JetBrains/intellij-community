@@ -3,38 +3,55 @@ package com.intellij.java.execution.ui;
 
 import com.intellij.execution.application.ApplicationConfiguration;
 import com.intellij.execution.ui.VmOptionsEditor;
-import com.intellij.testFramework.LightPlatform4TestCase;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.EditorTextField;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-public class VmOptionsEditorTest extends LightPlatform4TestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class VmOptionsEditorTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
   @Test
   public void testVmOptionsEditor() {
-    ApplicationConfiguration configuration = new ApplicationConfiguration("Test", getProject());
-    VmOptionsEditor editor = new VmOptionsEditor(configuration);
-    String text = "  -XX:Abc=\"hello world\"   -XX<caret>:Def=123";
-    EditorTextField origField = editor.getTextField();
-    origField.addNotify();
-    assertNotNull(origField.getEditor(true));
-    assertTrue(origField.getEditor().isOneLineMode());
-    assertFalse(editor.isExpanded());
-    origField.setText(text.replace("<caret>", ""));
-    origField.getEditor().getCaretModel().moveToOffset(text.indexOf("<caret>"));
-    checkExpectedText(origField, text);
-    
-    editor.expand();
-    assertTrue(editor.isExpanded());
-    EditorTextField expanded = editor.getTextField();
-    expanded.addNotify();
-    assertNotNull(expanded.getEditor(true));
-    assertFalse(expanded.getEditor().isOneLineMode());
-    checkExpectedText(expanded, """
-      -XX:Abc="hello world"
-      -XX<caret>:Def=123""");
-    editor.collapse();
-    
-    expanded.removeNotify();
-    origField.removeNotify();
+    ApplicationConfiguration configuration = new ApplicationConfiguration("Test", projectFixture.get());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      VmOptionsEditor editor = new VmOptionsEditor(configuration);
+      String text = "  -XX:Abc=\"hello world\"   -XX<caret>:Def=123";
+      EditorTextField origField = editor.getTextField();
+      origField.addNotify();
+      assertNotNull(origField.getEditor(true));
+      assertTrue(origField.getEditor().isOneLineMode());
+      assertFalse(editor.isExpanded());
+      origField.setText(text.replace("<caret>", ""));
+      origField.getEditor().getCaretModel().moveToOffset(text.indexOf("<caret>"));
+      checkExpectedText(origField, text);
+
+      editor.expand();
+      assertTrue(editor.isExpanded());
+      EditorTextField expanded = editor.getTextField();
+      expanded.addNotify();
+      assertNotNull(expanded.getEditor(true));
+      assertFalse(expanded.getEditor().isOneLineMode());
+      checkExpectedText(expanded, """
+        -XX:Abc="hello world"
+        -XX<caret>:Def=123""");
+      editor.collapse();
+
+      expanded.removeNotify();
+      origField.removeNotify();
+    });
   }
 
   private static void checkExpectedText(EditorTextField expanded, String expected) {

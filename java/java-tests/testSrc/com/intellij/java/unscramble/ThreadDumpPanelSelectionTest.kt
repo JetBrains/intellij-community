@@ -7,22 +7,39 @@ import com.intellij.execution.filters.TextConsoleBuilderFactory
 import com.intellij.execution.ui.ConsoleView
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.threadDumpParser.ThreadState
 import com.intellij.unscramble.DumpItem
 import com.intellij.unscramble.JavaThreadContainerDesc
 import com.intellij.unscramble.ThreadDumpPanel
 import com.intellij.unscramble.toDumpItems
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreePath
 
-class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
-  private lateinit var panel: ThreadDumpPanel
-  private lateinit var consoleView: ConsoleView
+@TestApplication
+class ThreadDumpPanelSelectionTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
-  override fun setUp() {
-    super.setUp()
+  private val project get() = projectFixture.get()
+
+  private lateinit var panel: ThreadDumpPanel
+  private var consoleView: ConsoleView? = null
+
+  @BeforeEach
+  fun setUp() {
     val uiState = UISettings.getInstance().state
 
     uiState.mergeEqualStackTraces = false
@@ -30,25 +47,23 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     uiState.showOnlyPlatformThreads = false
   }
 
-  override fun tearDown() {
-    try {
-      Disposer.dispose(consoleView)
-    } catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking {
+    val view = consoleView ?: return@timeoutRunBlocking
+    withContext(Dispatchers.EDT) {
+      Disposer.dispose(view)
     }
   }
 
-  fun testSelectionAfterSwitchToShowOnlyPlatformThreads() {
+  @Test
+  fun testSelectionAfterSwitchToShowOnlyPlatformThreads(): Unit = timeoutRunBlocking {
     createPanel(
       thread("platform-thread-1", virtual = false),
       thread("platform-thread-2", virtual = false),
       thread("virtual-thread-1", virtual = true),
     )
 
-    panel.selectStackFrame(1)
+    withContext(Dispatchers.EDT) { panel.selectStackFrame(1) }
     assertSelectedThread("platform-thread-2")
 
     UISettings.getInstance().state.showOnlyPlatformThreads = true
@@ -57,13 +72,14 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertSelectedThread("platform-thread-2")
   }
 
-  fun testSelectionFallsBackToFirstWhenVirtualThreadSelectedAndSwitchingToPlatformOnly() {
+  @Test
+  fun testSelectionFallsBackToFirstWhenVirtualThreadSelectedAndSwitchingToPlatformOnly(): Unit = timeoutRunBlocking {
     createPanel(
       thread("platform-thread-1", virtual = false),
       thread("virtual-thread-1", virtual = true),
     )
 
-    panel.selectStackFrame(1)
+    withContext(Dispatchers.EDT) { panel.selectStackFrame(1) }
     assertSelectedThread("virtual-thread-1")
 
     UISettings.getInstance().state.showOnlyPlatformThreads = true
@@ -72,7 +88,8 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertSelectedThread("platform-thread-1")
   }
 
-  fun testSelectionPreservedWhenSwitchingToVirtualThreadContainersMode() {
+  @Test
+  fun testSelectionPreservedWhenSwitchingToVirtualThreadContainersMode(): Unit = timeoutRunBlocking {
     val containerId = 100L
     createPanelWithContainers(
       threads = listOf(
@@ -82,7 +99,7 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
       containers = listOf(container("Container", containerId)),
     )
 
-    panel.selectStackFrame(0)
+    withContext(Dispatchers.EDT) { panel.selectStackFrame(0) }
     assertSelectedThread("platform-thread-1")
 
     UISettings.getInstance().state.showDumpItemsHierarchy = true
@@ -91,7 +108,8 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertSelectedThread("platform-thread-1")
   }
 
-  fun testSelectionPreservedInHierarchyWhenSwitchingFromContainersToFlat() {
+  @Test
+  fun testSelectionPreservedInHierarchyWhenSwitchingFromContainersToFlat(): Unit = timeoutRunBlocking {
     val containerId = 100L
     createPanelWithContainers(
       threads = listOf(
@@ -113,7 +131,8 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertSelectedThread("platform-thread-1")
   }
 
-  fun testSelectionPreservedWhenFilterMatchesPreviousSelection() {
+  @Test
+  fun testSelectionPreservedWhenFilterMatchesPreviousSelection(): Unit = timeoutRunBlocking {
     createPanel(
       thread("worker-thread-1", virtual = false, stackTrace = "at com.example.Worker.run"),
       thread("worker-thread-2", virtual = false, stackTrace = "at com.example.Worker.run"),
@@ -121,7 +140,7 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
       thread("main-thread", virtual = false, stackTrace = "at com.example.Main.run"),
     )
 
-    panel.selectStackFrame(1)
+    withContext(Dispatchers.EDT) { panel.selectStackFrame(1) }
     assertSelectedThread("worker-thread-2")
 
     filterItemsBy("worker")
@@ -130,13 +149,14 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertVisibleItems("worker-thread-1", "worker-thread-2", "worker-thread-3")
   }
 
-  fun testSelectionFallsBackToFirstWhenFilterDoesNotMatchPreviousSelection() {
+  @Test
+  fun testSelectionFallsBackToFirstWhenFilterDoesNotMatchPreviousSelection(): Unit = timeoutRunBlocking {
     createPanel(
       thread("worker-thread-1", virtual = false, stackTrace = "at com.example.Worker.run"),
       thread("main-thread", virtual = false, stackTrace = "at com.example.Main.run"),
     )
 
-    panel.selectStackFrame(0)
+    withContext(Dispatchers.EDT) { panel.selectStackFrame(0) }
     assertSelectedThread("worker-thread-1")
 
     filterItemsBy("main")
@@ -145,7 +165,8 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertVisibleItems("main-thread")
   }
 
-  fun testFilterAppliesToHierarchyMode() {
+  @Test
+  fun testFilterAppliesToHierarchyMode(): Unit = timeoutRunBlocking {
     val containerId = 100L
     createPanelWithContainers(
       threads = listOf(
@@ -163,7 +184,8 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertVisibleItems("worker-thread-1")
   }
 
-  fun testFilterInHierarchyPreservesSelection() {
+  @Test
+  fun testFilterInHierarchyPreservesSelection(): Unit = timeoutRunBlocking {
     val containerId = 100L
     createPanelWithContainers(
       threads = listOf(
@@ -186,7 +208,8 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     assertVisibleItems("worker-thread-1", "worker-thread-2")
   }
 
-  fun testFilterInHierarchyRemovesEmptyContainers() {
+  @Test
+  fun testFilterInHierarchyRemovesEmptyContainers(): Unit = timeoutRunBlocking {
     val containerId = 100L
     val container1Id = 101L
     createPanelWithContainers(
@@ -232,26 +255,33 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     return JavaThreadContainerDesc(name, ref.uniqueID(), null)
   }
 
-  private fun createPanel(vararg threads: ThreadState) {
+  private suspend fun createPanel(vararg threads: ThreadState) {
     createPanelWithContainers(threads.toList(), emptyList())
   }
 
-  private fun createPanelWithContainers(threads: List<ThreadState>, containers: List<JavaThreadContainerDesc>) {
-    consoleView = TextConsoleBuilderFactory.getInstance().createBuilder(project).console
-    val toolbarActions = DefaultActionGroup()
-    val dumpItems = toDumpItems(threads, containers)
-    panel = ThreadDumpPanel.createFromDumpItems(project, consoleView, toolbarActions, dumpItems)
+  private suspend fun createPanelWithContainers(threads: List<ThreadState>, containers: List<JavaThreadContainerDesc>) {
+    withContext(Dispatchers.EDT) {
+      val view = TextConsoleBuilderFactory.getInstance().createBuilder(project).console
+      consoleView = view
+      val toolbarActions = DefaultActionGroup()
+      val dumpItems = toDumpItems(threads, containers)
+      panel = ThreadDumpPanel.createFromDumpItems(project, view, toolbarActions, dumpItems)
+    }
   }
 
-  private fun filterItemsBy(text: String) {
-    setFilterText(text)
+  private suspend fun filterItemsBy(text: String) {
+    withContext(Dispatchers.EDT) {
+      setFilterText(text)
+    }
     invokeUpdateThreadsTree()
   }
 
-  private fun invokeUpdateThreadsTree() {
+  private suspend fun invokeUpdateThreadsTree() {
     val method = ThreadDumpPanel::class.java.getDeclaredMethod("updateThreadsTree")
     method.isAccessible = true
-    method.invoke(panel)
+    withContext(Dispatchers.EDT) {
+      method.invoke(panel)
+    }
   }
 
   private fun setFilterText(text: String) {
@@ -272,11 +302,14 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     return method.invoke(panel) as javax.swing.JTree
   }
 
-  private fun assertVisibleItems(vararg expectedNames: String) {
-    val tree = getTree()
-    val root = tree.model.root as DefaultMutableTreeNode
-    val visibleNames = mutableListOf<String>()
-    collectItemNames(root, visibleNames)
+  private suspend fun assertVisibleItems(vararg expectedNames: String) {
+    val visibleNames = withContext(Dispatchers.EDT) {
+      val tree = getTree()
+      val root = tree.model.root as DefaultMutableTreeNode
+      val visibleNames = mutableListOf<String>()
+      collectItemNames(root, visibleNames)
+      visibleNames
+    }
     assertEquals(expectedNames.toList(), visibleNames)
   }
 
@@ -294,26 +327,27 @@ class ThreadDumpPanelSelectionTest : BasePlatformTestCase() {
     val tree = getTree()
     val root = tree.model.root as DefaultMutableTreeNode
     val node = findNode(root, name)
-    assertNotNull("Could not find node with name '$name'", node)
+    assertNotNull(node, "Could not find node with name '$name'")
     val path = TreePath(node!!.path)
-    assertEquals("Expected node '$name' to be ${if (expectedExpanded) "expanded" else "collapsed"}", expectedExpanded, tree.isExpanded(path))
+    assertEquals(expectedExpanded, tree.isExpanded(path), "Expected node '$name' to be ${if (expectedExpanded) "expanded" else "collapsed"}")
   }
 
-  private fun assertSelectedThread(expectedName: String) {
-    val tree = getTree()
-    val path = tree.selectionPath
-    assertNotNull("Expected a selected node but selection was null", path)
+  private suspend fun assertSelectedThread(expectedName: String) {
+    val path = withContext(Dispatchers.EDT) { getTree().selectionPath }
+    assertNotNull(path, "Expected a selected node but selection was null")
     val node = path!!.lastPathComponent as DefaultMutableTreeNode
     val item = node.userObject as DumpItem
     assertEquals(expectedName, item.name)
   }
 
-  private fun selectThreadByName(name: String) {
-    val tree = getTree()
-    val root = tree.model.root as DefaultMutableTreeNode
-    val node = findNode(root, name)
-    assertNotNull("Could not find node with name '$name'", node)
-    tree.selectionPath = TreePath(node!!.path)
+  private suspend fun selectThreadByName(name: String) {
+    withContext(Dispatchers.EDT) {
+      val tree = getTree()
+      val root = tree.model.root as DefaultMutableTreeNode
+      val node = findNode(root, name)
+      assertNotNull(node, "Could not find node with name '$name'")
+      tree.selectionPath = TreePath(node!!.path)
+    }
   }
 
   private fun findNode(node: DefaultMutableTreeNode, name: String): DefaultMutableTreeNode? {

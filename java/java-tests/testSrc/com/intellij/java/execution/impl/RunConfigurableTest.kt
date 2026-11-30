@@ -16,19 +16,21 @@ import com.intellij.ide.DataManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.Trinity
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.EdtRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RunsInEdt
+import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.RowsDnDSupport
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.ABOVE
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.BELOW
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.INTO
 import com.intellij.ui.treeStructure.Tree
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreePath
 import kotlin.test.assertFalse
@@ -44,34 +46,39 @@ private val ORDER = arrayOf(CONFIGURATION_TYPE, //Application
                             CONFIGURATION, CONFIGURATION, TEMPORARY_CONFIGURATION
 )
 
-@RunsInEdt
+@TestApplication
 internal class RunConfigurableTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule(runPostStartUpActivities = false)
+    private val projectFixture = projectFixture()
   }
 
-  @JvmField
-  @Rule
-  val edtRule = EdtRule()
+  private val disposable = Disposer.newDisposable("RunConfigurableTest")
 
-  @JvmField
-  @Rule
-  val disposableRule = DisposableRule()
+  private lateinit var configurable: ProjectRunConfigurationConfigurable
 
-  private val configurable by lazy {
-    val runManager = RunManagerImpl(projectRule.project)
+  @BeforeEach
+  fun setUp(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val runManager = RunManagerImpl(project)
     runManager.initializeConfigurationTypes(listOf(ApplicationConfigurationType.getInstance(), JUnitConfigurationType.getInstance()))
     runManager.loadState(JDOMUtil.load(RunConfigurableTest::class.java.getResourceAsStream("folders.xml")))
 
-    val result = object : ProjectRunConfigurationConfigurable(projectRule.project) {
-      override val runManager = runManager
+    configurable = withContext(Dispatchers.EDT) {
+      val result = object : ProjectRunConfigurationConfigurable(project) {
+        override val runManager = runManager
+      }
+      result.createComponent()
+      Disposer.register(disposable, runManager)
+      Disposer.register(runManager, result)
+      result
     }
-    result.createComponent()
-    Disposer.register(disposableRule.disposable, runManager)
-    Disposer.register(runManager, result)
-    result
+  }
+
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      Disposer.dispose(disposable)
+    }
   }
 
   private val root: DefaultMutableTreeNode
@@ -84,7 +91,7 @@ internal class RunConfigurableTest {
     get() = configurable.treeModel
 
   @Test
-  fun dnd() {
+  fun dnd(): Unit = timeoutRunBlocking {
     doExpand()
     val never = intArrayOf(-1, 0, 14, 22, 23, 999)
     for (i in -1..16) {
@@ -119,61 +126,70 @@ internal class RunConfigurableTest {
     assertCannot(arrayOf(1, 2, 3), 2, BELOW)
     assertCan(arrayOf(2, 12), 9, INTO)
 
-    assertThat(model.isDropInto(tree, 2, 9)).isTrue()
-    assertThat(model.isDropInto(tree, 2, 1)).isTrue()
-    assertThat(model.isDropInto(tree, 12, 9)).isTrue()
-    assertThat(model.isDropInto(tree, 12, 1)).isTrue()
-    assertThat(model.isDropInto(tree, 999, 9)).isFalse()
-    assertThat(model.isDropInto(tree, 999, 1)).isFalse()
-    assertThat(model.isDropInto(tree, 2, 999)).isFalse()
-    assertThat(model.isDropInto(tree, 2, -1)).isFalse()
+    assertThat(isDropInto(2, 9)).isTrue()
+    assertThat(isDropInto(2, 1)).isTrue()
+    assertThat(isDropInto(12, 9)).isTrue()
+    assertThat(isDropInto(12, 1)).isTrue()
+    assertThat(isDropInto(999, 9)).isFalse()
+    assertThat(isDropInto(999, 1)).isFalse()
+    assertThat(isDropInto(2, 999)).isFalse()
+    assertThat(isDropInto(2, -1)).isFalse()
   }
 
-  private fun doExpand() {
+  private suspend fun isDropInto(oldIndex: Int, newIndex: Int): Boolean =
+    withContext(Dispatchers.EDT) { model.isDropInto(tree, oldIndex, newIndex) }
+
+  private suspend fun doExpand() {
     val toExpand = ArrayList<DefaultMutableTreeNode>()
-    RunConfigurable.collectNodesRecursively(root, toExpand, FOLDER)
+    withContext(Dispatchers.EDT) { RunConfigurable.collectNodesRecursively(root, toExpand, FOLDER) }
     assertThat(toExpand).hasSize(5)
-    val toExpand2 = ArrayList<DefaultMutableTreeNode>()
-    RunConfigurable.collectNodesRecursively(root, toExpand2, CONFIGURATION_TYPE)
-    toExpand.addAll(toExpand2)
-    for (node in toExpand) {
-      tree.expandPath(TreePath(node.path))
-    }
+    val kinds = withContext(Dispatchers.EDT) {
+      val toExpand2 = ArrayList<DefaultMutableTreeNode>()
+      RunConfigurable.collectNodesRecursively(root, toExpand2, CONFIGURATION_TYPE)
+      toExpand.addAll(toExpand2)
+      for (node in toExpand) {
+        tree.expandPath(TreePath(node.path))
+      }
 
-    assertThat(ORDER.mapIndexed { index, _ ->
-      RunConfigurable.getKind(tree.getPathForRow(index).lastPathComponent as DefaultMutableTreeNode)
-    }).containsExactly(*ORDER)
+      ORDER.mapIndexed { index, _ ->
+        RunConfigurable.getKind(tree.getPathForRow(index).lastPathComponent as DefaultMutableTreeNode)
+      }
+    }
+    assertThat(kinds).containsExactly(*ORDER)
   }
 
-  private fun assertCan(oldIndex: Int, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
+  private suspend fun assertCan(oldIndex: Int, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
     assertDrop(arrayOf(oldIndex), newIndex, position, true)
   }
 
-  private fun assertCannot(oldIndex: Int, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
+  private suspend fun assertCannot(oldIndex: Int, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
     assertDrop(arrayOf(oldIndex), newIndex, position, false)
   }
 
-  private fun assertCannot(oldIndices: Array<Int>, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
+  private suspend fun assertCannot(oldIndices: Array<Int>, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
     assertDrop(oldIndices, newIndex, position, false)
   }
 
-  private fun assertCan(oldIndices: Array<Int>, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
+  private suspend fun assertCan(oldIndices: Array<Int>, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position) {
     assertDrop(oldIndices, newIndex, position, true)
   }
 
-  private fun assertDrop(oldIndices: Array<Int>, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position, canDrop: Boolean) {
+  private suspend fun assertDrop(oldIndices: Array<Int>, newIndex: Int, position: RowsDnDSupport.RefinedDropSupport.Position, canDrop: Boolean) {
     assertThat(oldIndices.isNotEmpty())
-    tree.selectionPaths = oldIndices.map { tree.getPathForRow(it) }.toTypedArray()
+    val actual = withContext(Dispatchers.EDT) {
+      tree.selectionPaths = oldIndices.map { tree.getPathForRow(it) }.toTypedArray()
+      model.canDrop(oldIndices[0], newIndex, position)
+    }
     if (canDrop) {
-      assertThat(model.canDrop(oldIndices[0], newIndex, position)).isTrue()
+      assertThat(actual).isTrue()
     }
     else {
-      assertThat(model.canDrop(oldIndices[0], newIndex, position)).isFalse()
+      assertThat(actual).isFalse()
     }
   }
 
   @Test
-  fun testMoveUpDown() {
+  fun testMoveUpDown(): Unit = timeoutRunBlocking {
     doExpand()
     checkPositionToMove(0, 1, null)
     checkPositionToMove(2, 1, Trinity.create(2, 3, BELOW))
@@ -197,22 +213,27 @@ internal class RunConfigurableTest {
     checkPositionToMove(17, 1, Trinity.create(17, 18, BELOW))
   }
 
-  private fun checkPositionToMove(selectedRow: Int,
-                                  direction: Int,
-                                  expected: Trinity<Int, Int, RowsDnDSupport.RefinedDropSupport.Position>?) {
-    tree.setSelectionRow(selectedRow)
-    assertThat(configurable.getAvailableDropPosition(direction)).isEqualTo(expected)
+  private suspend fun checkPositionToMove(selectedRow: Int,
+                                          direction: Int,
+                                          expected: Trinity<Int, Int, RowsDnDSupport.RefinedDropSupport.Position>?) {
+    val actual = withContext(Dispatchers.EDT) {
+      tree.setSelectionRow(selectedRow)
+      configurable.getAvailableDropPosition(direction)
+    }
+    assertThat(actual).isEqualTo(expected)
   }
 
   @Test
-  fun sort() {
+  fun sort(): Unit = timeoutRunBlocking {
     doExpand()
-    assertFalse(model.canDrop(2, 0, ABOVE))
-    assertThat(configurable.isModified).isFalse()
-    tree.selectionPath = tree.getPathForRow(2)
-    model.drop(2, 14, ABOVE)
-    assertThat(configurable.isModified).isTrue()
-    configurable.apply()
+    assertFalse(withContext(Dispatchers.EDT) { model.canDrop(2, 0, ABOVE) })
+    assertThat(isModified()).isFalse()
+    withContext(Dispatchers.EDT) {
+      tree.selectionPath = tree.getPathForRow(2)
+      model.drop(2, 14, ABOVE)
+    }
+    assertThat(isModified()).isTrue()
+    withContext(Dispatchers.EDT) { configurable.apply() }
     val runManager = configurable.runManager
     assertThat(runManager.allSettings.map { it.name }).containsExactly("Renamer",
                                                                        "UI",
@@ -229,10 +250,12 @@ internal class RunConfigurableTest {
                                                                        "All in titled3",
                                                                        "All in titled4",
                                                                        "All in titled5")
-    assertThat(configurable.isModified).isFalse()
-    tree.selectionPath = tree.getPathForRow(4)
-    model.drop(4, 8, BELOW)
-    configurable.apply()
+    assertThat(isModified()).isFalse()
+    withContext(Dispatchers.EDT) {
+      tree.selectionPath = tree.getPathForRow(4)
+      model.drop(4, 8, BELOW)
+      configurable.apply()
+    }
     assertThat(runManager.allSettings.joinToString("\n") { "[${it.type.displayName}] [${it.folderName ?: ""}] ${it.name}" }).isEqualTo("""
       [Application] [1] Renamer
       [Application] [1] UI
@@ -252,7 +275,7 @@ internal class RunConfigurableTest {
     """.trimIndent())
 
     val executorProvider = ExecutorProvider { throw UnsupportedOperationException() }
-    val dataContext = DataManager.getInstance().getDataContext(configurable.tree)
+    val dataContext = withContext(Dispatchers.EDT) { DataManager.getInstance().getDataContext(configurable.tree) }
     assertThat(ChooseRunConfigurationManager.createSettingsList(runManager, executorProvider, false, false, dataContext).joinToString("\n") {
       val value = it.value
       if (value is String) {
@@ -290,13 +313,15 @@ internal class RunConfigurableTest {
   }
 
   @Test
-  fun insertMultiple() {
+  fun insertMultiple(): Unit = timeoutRunBlocking {
     doExpand()
-    assertThat(configurable.isModified).isFalse()
-    tree.selectionPaths = arrayOf(tree.getPathForRow(3), tree.getPathForRow(6))
-    model.drop(3, 9, INTO)
-    assertThat(configurable.isModified).isTrue()
-    configurable.apply()
+    assertThat(isModified()).isFalse()
+    withContext(Dispatchers.EDT) {
+      tree.selectionPaths = arrayOf(tree.getPathForRow(3), tree.getPathForRow(6))
+      model.drop(3, 9, INTO)
+    }
+    assertThat(isModified()).isTrue()
+    withContext(Dispatchers.EDT) { configurable.apply() }
     val runManager = configurable.runManager
     assertThat(runManager.allSettings.joinToString("\n") { "[${it.type.displayName}] [${it.folderName ?: ""}] ${it.name}" }).isEqualTo("""
       [Application] [1] CodeGenerator
@@ -316,4 +341,6 @@ internal class RunConfigurableTest {
       [JUnit] [] All in titled5
     """.trimIndent())
   }
+
+  private suspend fun isModified(): Boolean = withContext(Dispatchers.EDT) { configurable.isModified }
 }
