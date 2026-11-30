@@ -24,13 +24,15 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.NonExtendable
 interface Workspace : ComponentManager {
   /**
-   * A snapshot of the projects in this workspace, with the host first.
-   * Member projects appear after they open.
+   * A snapshot of the projects that the user works with in this workspace.
+   * A standalone project is the one project of its workspace.
+   * In a workspace of member projects, the list holds the open member projects in the order of the workspace.
+   * Member projects appear after they open. The host project of such a workspace is not in the list.
    */
   val projects: List<Project>
 
   /**
-   * The host project of this workspace. It is the first of [projects] while the host is open.
+   * The host project of this workspace. It is in [projects] only when it is a standalone project.
    *
    * This property is an adapter for a legacy consumer: workspace code that calls an API that takes a `Project`.
    * New code must not use it. Use the project of the element that the code handles, or a workspace service.
