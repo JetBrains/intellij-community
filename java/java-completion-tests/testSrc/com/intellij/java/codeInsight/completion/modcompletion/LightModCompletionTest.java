@@ -12,6 +12,8 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
+import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.NeedsIndex;
 import com.intellij.testFramework.UsefulTestCase;
@@ -28,6 +30,7 @@ import java.util.List;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @TestApplication
 @IndexingModeTemplate
@@ -104,6 +107,105 @@ public final class LightModCompletionTest {
         }
       }
     });
+  }
+
+  @Test
+  @NeedsIndex.SmartMode(reason = "Superclass search in ModCommand")
+  public void testVariableInsertedBeforeIdentifierUsesPsiUpdate() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> IdeaTestUtil.withLevel(myFixture.getModule(), LanguageLevel.JDK_1_7, () -> {
+      // The insertion of 'x' before 'yz' gives a reference to the local variable 'xyz'.
+      // The update makes 'xyz' final, so the simple insertion is not possible.
+      completeVariable(myFixture, "x", """
+        public class Test {
+          int x;
+          void test() {
+            int xyz = 1;
+            new Runnable() {
+              public void run() {
+                System.out.println(x<caret>yz);
+              }
+            };
+          }
+        }
+        """, """
+        public class Test {
+          int x;
+          void test() {
+            final int xyz = 1;
+            new Runnable() {
+              public void run() {
+                System.out.println(x<caret>yz);
+              }
+            };
+          }
+        }
+        """);
+    }));
+  }
+
+  @Test
+  public void testLocalVariableInsertedBeforeParenthesis() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> completeVariable(myFixture, "xyz", """
+      public class Test {
+        void test() {
+          int xyz = 1;
+          System.out.println(x<caret>);
+        }
+      }
+      """, """
+      public class Test {
+        void test() {
+          int xyz = 1;
+          System.out.println(xyz<caret>);
+        }
+      }
+      """));
+  }
+
+  @Test
+  public void testFieldInsertedAtLineEnd() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> completeVariable(myFixture, "value", """
+      public class Test {
+        int value;
+        void test() {
+          int y = va<caret>
+        }
+      }
+      """, """
+      public class Test {
+        int value;
+        void test() {
+          int y = value<caret>
+        }
+      }
+      """));
+  }
+
+  /**
+   * Completes the variable at the caret in the insert mode, and checks the result.
+   * The prefix before the caret is deleted before the command is executed.
+   */
+  private static void completeVariable(LightJavaCodeInsightTestFixture myFixture, String name, String before, String after) {
+    myFixture.configureByText("Test.java", before);
+    int offset = myFixture.getEditor().getCaretModel().getOffset();
+    int start = LightModCompletionServiceImpl.computePrefixStart(myFixture.getFile(), offset);
+    List<ModCompletionItem> result = new ArrayList<>();
+    LightModCompletionServiceImpl.getItems(myFixture.getFile(), offset, 1, CompletionType.BASIC, result::add);
+    ModCompletionItem item = ContainerUtil.find(result, i -> i.mainLookupString().equals(name));
+    assertNotNull(item, () -> name + " is not found in " + ContainerUtil.map(result, ModCompletionItem::mainLookupString));
+    ActionContext context = ActionContext.from(myFixture.getEditor(), myFixture.getFile())
+      .withSelection(TextRange.create(start, offset));
+    ModCommand command = item.perform(context, ModCompletionItem.DEFAULT_INSERTION_CONTEXT);
+    CommandProcessor.getInstance().executeCommand(
+      myFixture.getProject(), () -> {
+        WriteAction.run(() -> myFixture.getFile().getFileDocument().deleteString(start, offset));
+        ModCommandExecutor.getInstance().executeInteractively(context, command, myFixture.getEditor());
+      },
+      "Test", null);
+    myFixture.checkResult(after);
   }
 
   @Test
