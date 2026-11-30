@@ -37,8 +37,10 @@ fun parseLegacyPoetryDependencies(file: TomlFile): DependencyMap =
         (keyValue.value as? TomlLiteral)?.getStringOrNull()
         ?: return@mapNotNull null
 
+      // Poetry reads a version without an operator as an exact version.
+      val constraint = if (versionString.firstOrNull()?.isDigit() == true) "==$versionString" else versionString
       val normalizedName = PyPackageName.normalizePackageName(name)
-      (PyRequirementParser.fromLine("$name$versionString")?.takeIf { it.name == normalizedName }
+      (PyRequirementParser.fromLine("$name$constraint")?.takeIf { it.name == normalizedName }
        ?: PyRequirementParser.fromLine(name))
         ?.let { pyRequirement -> pyRequirement to keyValue }
     }
