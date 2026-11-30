@@ -18,6 +18,7 @@ import com.intellij.platform.navbar.frontend.ui.NavBarItemComponent.Companion.is
 import com.intellij.platform.navbar.frontend.vm.NavBarItemVm
 import com.intellij.platform.navbar.frontend.vm.NavBarPopupVm
 import com.intellij.platform.navbar.frontend.vm.NavBarVm
+import com.intellij.ui.ComponentUtil
 import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.Gray
 import com.intellij.ui.HintHint
@@ -33,9 +34,11 @@ import com.intellij.util.ui.RawSwingDispatcher
 import com.intellij.util.ui.StartupUiUtil
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.accessibility.AccessibleContextUtil
+import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -44,9 +47,11 @@ import kotlinx.coroutines.yield
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
 import java.awt.FlowLayout
+import java.awt.KeyboardFocusManager
 import java.awt.Point
 import java.awt.event.FocusEvent
 import java.awt.event.FocusListener
+import java.beans.PropertyChangeListener
 import java.lang.ref.WeakReference
 import javax.accessibility.AccessibleContext
 import javax.accessibility.AccessibleRole
@@ -84,6 +89,9 @@ class NewNavBarPanel(
 
     if (!isFloating) {
       addFocusListener(NavBarDialogFocusListener(this))
+      launchOnShow("NewNavBarPanel focus owner") {
+        clearSelectionOnFocusMove()
+      }
     }
     addFocusListener(object : FocusListener {
       override fun focusGained(e: FocusEvent?) = myItemComponents.forEach(NavBarItemComponent::update)
@@ -213,6 +221,43 @@ class NewNavBarPanel(
     return relativePoint.getPoint(this)
   }
 
+  /**
+   * Clears the selection of the static bar when [isFocusMovedAway] is true for a new permanent focus owner.
+   * The listener stays on the focus manager until the caller is cancelled.
+   */
+  private suspend fun clearSelectionOnFocusMove(): Nothing {
+    val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+    val listener = PropertyChangeListener { e ->
+      val owner = e.newValue as? Component
+      if (owner != null && isFocusMovedAway(owner)) {
+        vm.clearSelection()
+      }
+    }
+    focusManager.addPropertyChangeListener(PERMANENT_FOCUS_OWNER, listener)
+    try {
+      awaitCancellation()
+    }
+    finally {
+      focusManager.removePropertyChangeListener(PERMANENT_FOCUS_OWNER, listener)
+    }
+  }
+
+  /**
+   * The focus moved for good to [owner], and [owner] is in the window of the bar, outside the bar and outside its popup list.
+   * An open popup keeps the selection. A focus owner in another window, such as a dialog, also keeps it.
+   * A temporary loss of the focus does not change the permanent focus owner, so it keeps the selection too.
+   */
+  private fun isFocusMovedAway(owner: Component): Boolean {
+    if (vm.popup.value != null || UIUtil.isAncestor(this, owner)) {
+      return false
+    }
+    if (ComponentUtil.getWindow(owner) !== ComponentUtil.getWindow(this)) {
+      return false
+    }
+    val list = popupList?.get()
+    return list == null || !UIUtil.isAncestor(list, owner)
+  }
+
   fun isItemFocused(): Boolean {
     return when {
       vm.popup.value != null -> false
@@ -255,3 +300,5 @@ class NewNavBarPanel(
     override fun getAccessibleRole(): AccessibleRole = AccessibilityUtils.GROUPED_ELEMENTS
   }
 }
+
+private const val PERMANENT_FOCUS_OWNER: String = "permanentFocusOwner"

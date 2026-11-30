@@ -29,5 +29,8 @@ interface NavBarVm {
 
   fun selectTail(withPopupOpen: Boolean)
 
+  /** Clears the selection. An open popup stays open. */
+  fun clearSelection()
+
   fun showPopup()
 }

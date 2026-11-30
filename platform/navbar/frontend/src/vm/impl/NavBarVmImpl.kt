@@ -108,6 +108,10 @@ class NavBarVmImpl(
     if (withPopupOpen) showPopup()
   }
 
+  override fun clearSelection() {
+    _selectedIndex.value = -1
+  }
+
   override fun showPopup() {
     check(_popupRequests.tryEmit(_selectedIndex.value))
   }
