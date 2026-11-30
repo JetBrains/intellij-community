@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
@@ -41,6 +42,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * The pass:
  * 1. Each possible invalidation sends a request for a bulk revalidation with an explicit list of view providers.
  *    The view providers get no mark. One consumer takes the requests.
+ *    The request keeps the view providers weakly, as the cache does. The pass skips a view provider that the GC collected.
  * 2. A request fills a work queue with the files of its view providers. Then it starts a background read action
  *    that a write action cancels and that starts again after the write action.
  * 3. Each run of the read action takes files from the work queue and evaluates them in parallel.
@@ -69,7 +71,14 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
     fun getInstance(project: Project): ViewProviderRevalidator = project.service()
   }
 
-  private class Request(val generation: Long, val providers: List<FileViewProvider>)
+  private class Request(val generation: Long, val providers: List<ProviderReference>)
+
+  /**
+   * Keeps a listed view provider weakly, so a waiting or running pass does not keep it from the GC.
+   */
+  private class ProviderReference(provider: FileViewProvider) : WeakReference<FileViewProvider>(provider) {
+    val file: VirtualFile = provider.virtualFile
+  }
 
   private val requests = Channel<Unit>(Channel.CONFLATED)
   private val requestedGeneration = AtomicLong()
@@ -91,7 +100,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
   fun requestBulkRevalidation(providers: List<FileViewProvider>) {
     ThreadingAssertions.assertWriteAccess()
     val generation = requestedGeneration.incrementAndGet()
-    pendingRequest.set(Request(generation, providers))
+    pendingRequest.set(Request(generation, providers.map(::ProviderReference)))
     requests.trySend(Unit)
   }
 
@@ -139,7 +148,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
   private suspend fun runPass(request: Request) {
     if (project.isDisposed) return
     val fileManager = PsiManagerEx.getInstanceEx(project).fileManagerEx as? FileManagerImpl ?: return
-    val providersByFile: Map<VirtualFile, List<FileViewProvider>> = request.providers.groupBy { it.virtualFile }
+    val providersByFile: Map<VirtualFile, List<ProviderReference>> = request.providers.groupBy { it.file }
     if (providersByFile.isEmpty()) return
     val queue = ConcurrentLinkedQueue(providersByFile.keys)
     val filesToReset: MutableSet<VirtualFile> = ConcurrentHashMap.newKeySet()
@@ -164,7 +173,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
 
   private fun evaluate(
     fileManager: FileManagerImpl,
-    providersByFile: Map<VirtualFile, List<FileViewProvider>>,
+    providersByFile: Map<VirtualFile, List<ProviderReference>>,
     queue: ConcurrentLinkedQueue<VirtualFile>,
     failedFiles: MutableSet<VirtualFile>,
   ) {
@@ -186,7 +195,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
 
   private inline fun evaluateQueue(
     fileManager: FileManagerImpl,
-    providersByFile: Map<VirtualFile, List<FileViewProvider>>,
+    providersByFile: Map<VirtualFile, List<ProviderReference>>,
     queue: ConcurrentLinkedQueue<VirtualFile>,
     failedFiles: MutableSet<VirtualFile>,
     checkCanceled: () -> Unit,
@@ -214,10 +223,11 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
   private fun evaluateFile(
     fileManager: FileManagerImpl,
     file: VirtualFile,
-    providers: List<FileViewProvider>,
+    references: List<ProviderReference>,
     failedFiles: MutableSet<VirtualFile>,
   ) {
-    // a reload or a removal after the request replaced the listed view providers
+    val providers = references.mapNotNull { it.get() }
+    // a reload or a removal after the request replaced the listed view providers, or the GC collected them
     if (project.isDisposed || !fileManager.hasAnyCachedViewProvider(file, providers)) return
     val failureReason = try {
       fileManager.getRecreationFailureReason(file, providers)
@@ -235,12 +245,13 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
 
   private fun reload(
     fileManager: FileManagerImpl,
-    providersByFile: Map<VirtualFile, List<FileViewProvider>>,
+    providersByFile: Map<VirtualFile, List<ProviderReference>>,
     failedFiles: Set<VirtualFile>,
   ) {
     DebugUtil.performPsiModification<Throwable>("reload files after possible invalidation") {
       for (file in failedFiles) {
-        if (!fileManager.hasAnyCachedViewProvider(file, providersByFile.getValue(file))) continue
+        val providers = providersByFile.getValue(file).mapNotNull { it.get() }
+        if (!fileManager.hasAnyCachedViewProvider(file, providers)) continue
         if (file.isValid) {
           fileManager.forceReload(file)
         }
