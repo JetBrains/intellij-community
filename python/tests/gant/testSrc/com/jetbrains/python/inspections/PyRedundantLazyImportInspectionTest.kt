@@ -7,6 +7,7 @@ import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.psi.LanguageLevel
 import org.junit.jupiter.api.Test
 
 @TestFor(issues = ["PY-91606"], classes = [PyRedundantLazyImportInspection::class])
@@ -227,6 +228,18 @@ class PyRedundantLazyImportInspectionTest : PyCodeInsightTestCase() {
     DEFAULT = json.dumps({})
     """.trimIndent(),
   )
+
+  @Test
+  @TestFor(issues = ["PY-94600"])
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON314)
+  fun `before Python 3 15 only the compatibility error is reported`() = test("""
+    lazy import json
+    #^^^ ERROR Python version 3.14 does not support lazy imports
+    if json: lazy import csv
+    #        ^^^^ ERROR Python version 3.14 does not support lazy imports
+
+    DEFAULT = json.dumps(csv.excel)
+    """.trimIndent())
 
   @Test
   fun `quick fix navigates to the eager import`() = testQuickFix(

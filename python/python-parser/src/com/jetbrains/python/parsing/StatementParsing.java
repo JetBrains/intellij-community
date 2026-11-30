@@ -133,14 +133,6 @@ public class StatementParsing extends Parsing implements ITokenTypeRemapper {
         return;
       }
     }
-    if (atToken(PyTokenTypes.IDENTIFIER, TOK_LAZY)) {
-      IElementType nextToken = myBuilder.lookAhead(1);
-      if (nextToken == PyTokenTypes.IMPORT_KEYWORD || nextToken == PyTokenTypes.FROM_KEYWORD) {
-        parseLazyImport();
-        return;
-      }
-    }
-
     parseSimpleStatement();
   }
 
@@ -284,6 +276,13 @@ public class StatementParsing extends Parsing implements ITokenTypeRemapper {
     if (firstToken == PyTokenTypes.FROM_KEYWORD) {
       parseFromImportStatement();
       return;
+    }
+    if (atToken(PyTokenTypes.IDENTIFIER, TOK_LAZY)) {
+      IElementType nextToken = builder.lookAhead(1);
+      if (nextToken == PyTokenTypes.IMPORT_KEYWORD || nextToken == PyTokenTypes.FROM_KEYWORD) {
+        parseLazyImport();
+        return;
+      }
     }
     if (firstToken == PyTokenTypes.PASS_KEYWORD) {
       parseKeywordStatement(builder, PyElementTypes.PASS_STATEMENT);

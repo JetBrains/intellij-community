@@ -1768,6 +1768,12 @@ public class PythonParsingTest {
     doTest(LanguageLevel.PYTHON314);
   }
 
+  @TestFor(issues = "PY-94600")
+  @Test
+  public void testLazyImportInSimpleStatement() {
+    doTest(LanguageLevel.PYTHON315);
+  }
+
   // PEP 798: unpacking (* and **) in comprehensions and generator expressions
   @Test
   public void testUnpackingInComprehensions() {

@@ -112,7 +112,6 @@ backslash-space-after	3.14	error	clean
 type-oneline-suite	3.15	OK	parse error
 type-after-semicolon	3.15	OK	parse error
 type-in-class-oneline	3.15	OK	parse error
-lazy-oneline-suite	3.15	OK	parse error
 lazy-in-func	3.15	error	clean
 lazy-in-try	3.15	error	clean
 lazy-star	3.15	error	clean
