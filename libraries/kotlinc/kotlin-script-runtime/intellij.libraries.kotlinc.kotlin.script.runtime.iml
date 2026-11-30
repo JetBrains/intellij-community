@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-script-runtime" type="repository">
-        <properties maven-id="org.jetbrains.kotlin:kotlin-script-runtime:2.5.20-dev-5671">
+        <properties maven-id="org.jetbrains.kotlin:kotlin-script-runtime:2.5.20-dev-6710">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-5671/kotlin-script-runtime-2.5.20-dev-5671.jar">
-              <sha256sum>5f3e99aaedb298dbadf24d6664a4241c2c1648d143dfccb3a5427f209d282fb9</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-6710/kotlin-script-runtime-2.5.20-dev-6710.jar">
+              <sha256sum>12ee4f2db8c3808e420da01f3f48804528c8bc7bdea56da06b69c494015aabad</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-5671/kotlin-script-runtime-2.5.20-dev-5671.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-6710/kotlin-script-runtime-2.5.20-dev-6710.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-5671/kotlin-script-runtime-2.5.20-dev-5671-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-6710/kotlin-script-runtime-2.5.20-dev-6710-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

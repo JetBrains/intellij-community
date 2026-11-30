@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="kotlinc.kotlin-build-tools-impl" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-build-tools-impl:2.5.20-dev-5671">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-build-tools-impl:2.5.20-dev-6710">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-5671/kotlin-build-tools-impl-2.5.20-dev-5671.jar">
-          <sha256sum>32cb246f5dcc5e4b8c9831e44b3ede0015e28bbf7291cccdd59207f88daf9175</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-6710/kotlin-build-tools-impl-2.5.20-dev-6710.jar">
+          <sha256sum>c248dec6262801b7e64a366167254b2a907f80470bbb02c07aff5de19102a263</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-5671/kotlin-build-tools-impl-2.5.20-dev-5671.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-6710/kotlin-build-tools-impl-2.5.20-dev-6710.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-5671/kotlin-build-tools-impl-2.5.20-dev-5671-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-6710/kotlin-build-tools-impl-2.5.20-dev-6710-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

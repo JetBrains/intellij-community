@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.low-level-api-fir" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:low-level-api-fir-for-ide:2.5.20-dev-5671">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:low-level-api-fir-for-ide:2.5.20-dev-6710">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/low-level-api-fir-for-ide/2.5.20-dev-5671/low-level-api-fir-for-ide-2.5.20-dev-5671.jar">
-              <sha256sum>086b77e7d60f0dd160af3a7b2ad8669149a549d37e4e0856be66a5c3fb2c5560</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/low-level-api-fir-for-ide/2.5.20-dev-6710/low-level-api-fir-for-ide-2.5.20-dev-6710.jar">
+              <sha256sum>bc05d1d4f32e4790df93d80d16f55bdf86c250b1194fcdde4be99be69b483619</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/low-level-api-fir-for-ide/2.5.20-dev-5671/low-level-api-fir-for-ide-2.5.20-dev-5671.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/low-level-api-fir-for-ide/2.5.20-dev-6710/low-level-api-fir-for-ide-2.5.20-dev-6710.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/low-level-api-fir-for-ide/2.5.20-dev-5671/low-level-api-fir-for-ide-2.5.20-dev-5671-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/low-level-api-fir-for-ide/2.5.20-dev-6710/low-level-api-fir-for-ide-2.5.20-dev-6710-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

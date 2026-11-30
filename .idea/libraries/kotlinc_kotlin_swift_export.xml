@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="kotlinc.kotlin-swift-export" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-swift-export-for-ide:2.5.20-dev-5671">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-swift-export-for-ide:2.5.20-dev-6710">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-5671/kotlin-swift-export-for-ide-2.5.20-dev-5671.jar">
-          <sha256sum>88088a885aa4afae6d78ce45f84b9e6af6666a7d49cb628f747657b6441817be</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-6710/kotlin-swift-export-for-ide-2.5.20-dev-6710.jar">
+          <sha256sum>3006e4eddb6ce00774bdd2f18acaf47ea50b297288f987c9f1d5e1b67a740a33</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-5671/kotlin-swift-export-for-ide-2.5.20-dev-5671.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-6710/kotlin-swift-export-for-ide-2.5.20-dev-6710.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-5671/kotlin-swift-export-for-ide-2.5.20-dev-5671-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-6710/kotlin-swift-export-for-ide-2.5.20-dev-6710-sources.jar!/" />
     </SOURCES>
   </library>
 </component>
