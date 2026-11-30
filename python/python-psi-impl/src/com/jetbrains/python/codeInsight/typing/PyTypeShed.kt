@@ -4,7 +4,6 @@ package com.jetbrains.python.codeInsight.typing
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -20,7 +19,6 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.QualifiedName
 import com.intellij.python.community.helpersLocator.PythonBundledPyiStubsLocator
 import com.jetbrains.python.PyNames
-import com.jetbrains.python.PythonRuntimeService
 import com.jetbrains.python.psi.LanguageLevel
 import org.toml.lang.psi.TomlFile
 import org.toml.lang.psi.TomlFileType
@@ -166,16 +164,6 @@ object PyTypeShed {
              (maxLanguageLevel == null || maxLanguageLevel.isAtLeast(currentLanguageLevel))
     }
     return isInThirdPartyLibraries(root)
-  }
-
-  /**
-   * Returns the stdlib roots in Typeshed for the Python language level of [sdk].
-   *
-   * For Python 2, there are two entries: typeshed/stdlib and typeshed/stdlib/@python2.
-   */
-  fun findStdlibRootsForSdk(sdk: Sdk): List<VirtualFile> {
-    val level = PythonRuntimeService.getInstance().getLanguageLevelForSdk(sdk)
-    return findStdlibRootsForLanguageLevel(level)
   }
 
   /**

@@ -28,7 +28,6 @@ import com.jetbrains.python.isCondaVirtualEnv
 import com.jetbrains.python.isNonToolVirtualEnv
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.run.PythonCommandLineState
-import com.jetbrains.python.sdk.PySdkUtil
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.flavors.PythonSdkFlavor
 import com.jetbrains.python.sdk.flavors.conda.CondaEnvSdkFlavor
@@ -205,10 +204,6 @@ internal val PREVIOUSLY_CONFIGURED: BooleanEventField = EventFields.Boolean("pre
 
 
 private val Sdk.pythonImplementation: String get() = PythonSdkFlavor.getFlavor(this)?.name ?: "Python"
-
-@Deprecated("See  PySdkUtil.getLanguageLevelForSdk deprecation message")
-@get:ApiStatus.Internal
-val Sdk?.version: LanguageLevel get() = PySdkUtil.getLanguageLevelForSdk(this)
 
 /** The language level of the interpreter that this state runs, or `null` when it runs none. */
 @get:ApiStatus.Internal

@@ -26,11 +26,9 @@ import com.jetbrains.python.console.pydev.ConsoleCommunication;
 import com.jetbrains.python.documentation.PyRuntimeDocstringFormatter;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
 import com.jetbrains.python.parsing.console.PythonConsoleData;
-import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
-import com.jetbrains.python.sdk.PythonSdkType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -73,11 +71,6 @@ public final class PythonRuntimeServiceImpl extends PythonRuntimeService {
   @Override
   public String createPydevDoc(PsiElement element, PsiElement originalElement) {
     return PydevDocumentationProvider.createDoc(element, originalElement);
-  }
-
-  @Override
-  public @NotNull LanguageLevel getLanguageLevelForSdk(@Nullable Sdk sdk) {
-    return PythonSdkType.getLanguageLevelForSdk(sdk);
   }
 
   @Override

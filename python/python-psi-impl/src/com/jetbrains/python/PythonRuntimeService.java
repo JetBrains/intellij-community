@@ -11,7 +11,6 @@ import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.jetbrains.python.documentation.docstrings.DocStringFormat;
 import com.jetbrains.python.parsing.console.PythonConsoleData;
-import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
 import org.jetbrains.annotations.ApiStatus;
@@ -35,10 +34,6 @@ public class PythonRuntimeService {
 
   public @Nls String createPydevDoc(PsiElement element, PsiElement originalElement) {
     return null;
-  }
-
-  public @NotNull LanguageLevel getLanguageLevelForSdk(@Nullable Sdk sdk) {
-    return LanguageLevel.getDefault();
   }
 
   public PsiPolyVariantReference getPydevConsoleReference(@NotNull PyReferenceExpression element,

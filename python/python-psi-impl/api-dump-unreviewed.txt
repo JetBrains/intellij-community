@@ -548,7 +548,6 @@ f:com.jetbrains.python.codeInsight.typing.PyTypeShed
 - f:findAllRootsForLanguageLevel(com.jetbrains.python.psi.LanguageLevel):java.util.List
 - f:findStdlibModuleNames(com.jetbrains.python.psi.LanguageLevel):java.util.List
 - f:findStdlibRootsForLanguageLevel(com.jetbrains.python.psi.LanguageLevel):java.util.List
-- f:findStdlibRootsForSdk(com.intellij.openapi.projectRoots.Sdk):java.util.List
 - f:getDirectory():com.intellij.openapi.vfs.VirtualFile
 - f:getStubRootForPackage(java.lang.String):com.intellij.openapi.vfs.VirtualFile
 - f:getThirdPartyStubRoot():com.intellij.openapi.vfs.VirtualFile

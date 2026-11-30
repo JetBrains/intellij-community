@@ -2,7 +2,6 @@
 package com.jetbrains.python.sdk.skeleton;
 
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VfsUtil;
@@ -15,16 +14,12 @@ import com.intellij.util.PathMappingSettings;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.codeInsight.typing.PyTypeShed;
-import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import org.jetbrains.annotations.ApiStatus;
-import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.Objects;
-
-import static com.jetbrains.python.sdk.PySdkUtil.getLanguageLevelForSdk;
 
 /**
  * Skeleton logic from the original [com.jetbrains.python.sdk.PythonSdkUtil]
@@ -135,15 +130,5 @@ public final class PySkeletonUtil {
   private static @NotNull String mapToRemote(@NotNull String localRoot, @NotNull PythonInterpreter interpreter) {
     final PathMappingSettings mappings = PythonInterpreterExtKt.getPathMappings(interpreter);
     return mappings != null ? mappings.convertToRemote(localRoot) : localRoot;
-  }
-
-  /**
-   * @return name of builtins skeleton file; for Python 2.x it is '{@code __builtins__.py}'.
-   */
-
-
-  @ApiStatus.Internal
-  public static @NotNull @NonNls String getBuiltinsFileName(@NotNull Sdk sdk) {
-    return PyBuiltinCache.getBuiltinsFileName(getLanguageLevelForSdk(sdk));
   }
 }

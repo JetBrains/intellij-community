@@ -36,7 +36,6 @@ import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.resolve.PythonSdkPathCache;
 import com.jetbrains.python.pyi.PyiFile;
 import com.jetbrains.python.sdk.SdkExtKt;
-import com.jetbrains.python.sdk.skeleton.PySkeletonUtil;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -75,7 +74,7 @@ public class PythonSkeletonsTest extends PyEnvTestCase {
           assertTrue(PyTypeShed.INSTANCE.isInside(builtins.getVirtualFile()));
           final Path skeletonsPath = SdkExtKt.getSkeletonsPath(sdk);
           assertNotNull(skeletonsPath);
-          assertFalse(Files.exists(skeletonsPath.resolve(PySkeletonUtil.getBuiltinsFileName(sdk))));
+          assertFalse(Files.exists(skeletonsPath.resolve(PyBuiltinCache.getBuiltinsFileName(builtins.getLanguageLevel()))));
         });
 
         // Run inspections on a file that uses builtins
