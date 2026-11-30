@@ -38,6 +38,11 @@ public class KotlinFirFileStructureTestGenerated extends AbstractKotlinFirFileSt
         runTest("../../idea/tests/testData/structureView/fileStructure/CheckMemberLocationForJava.kt");
     }
 
+    @TestMetadata("CompanionBlock.kt")
+    public void testCompanionBlock() throws Exception {
+        runTest("../../idea/tests/testData/structureView/fileStructure/CompanionBlock.kt");
+    }
+
     @TestMetadata("ContextParameters.kt")
     public void testContextParameters() throws Exception {
         runTest("../../idea/tests/testData/structureView/fileStructure/ContextParameters.kt");

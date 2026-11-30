@@ -5,5 +5,5 @@ import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.hasActualModifier
 
 internal class FirKotlinIconProvider : KotlinIconProvider() {
-    override fun isMatchingExpected(declaration: KtDeclaration) = declaration.hasActualModifier()
+    override fun isMatchingExpected(declaration: KtDeclaration): Boolean = declaration.hasActualModifier()
 }

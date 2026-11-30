@@ -43,6 +43,7 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassInitializer
+import org.jetbrains.kotlin.psi.KtCompanionBlock
 import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtEnumEntry
@@ -234,7 +235,6 @@ abstract class KotlinIconProvider : IconProvider(), DumbAware {
         }
     }
 
-    context(_: KaSession)
     private fun getVisibilityIcon(symbol: KaSymbol): Icon? = when ((symbol as? KaDeclarationSymbol)?.visibility) {
         KaSymbolVisibility.PUBLIC -> PlatformIcons.PUBLIC_ICON
         KaSymbolVisibility.PROTECTED,
@@ -334,6 +334,7 @@ abstract class KotlinIconProvider : IconProvider(), DumbAware {
             }
 
             is KtObjectDeclaration -> KotlinIcons.OBJECT
+            is KtCompanionBlock -> AllIcons.Modifiers.Braces
             is KtParameter -> when {
                 KtPsiUtil.getClassIfParameterIsProperty(this) != null -> when {
                     isMutable -> KotlinIcons.FIELD_VAR

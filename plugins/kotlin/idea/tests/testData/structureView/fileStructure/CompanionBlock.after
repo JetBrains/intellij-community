@@ -1,0 +1,11 @@
+-CompanionBlock.kt
+ -Empty
+  companion
+ -Foo
+  -companion
+   inCompanionBlock(): Unit
+   inCompanionBlock: String
+  -companion object
+   inCompanionObject(): Unit
+   inCompanionObject: String
+  foo: String
