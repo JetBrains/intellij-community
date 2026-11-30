@@ -22,6 +22,7 @@ import com.intellij.openapi.options.BackedByPersistentState;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.options.SearchableConfigurable;
+import com.intellij.openapi.options.ex.BackgroundPreparableConfigurable;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.text.StringUtil;
@@ -42,7 +43,8 @@ import java.util.Map;
  * The constructor creates no Swing component, so any thread can create the page.
  * {@link #createComponent()} creates the UI, and {@link #disposeUIResources()} disposes it.
  */
-public final class KeymapPanel implements SearchableConfigurable, Configurable.NoScroll, BackedByPersistentState {
+public final class KeymapPanel implements SearchableConfigurable, Configurable.NoScroll, BackedByPersistentState,
+                                        BackgroundPreparableConfigurable {
   private final boolean myShowOnlyConflicts;
   private @Nullable KeymapPanelUi myUi;
   private @Nullable String actionIdToSelectAfterInit = null;
@@ -52,6 +54,12 @@ public final class KeymapPanel implements SearchableConfigurable, Configurable.N
 
   public KeymapPanel(boolean showOnlyConflicts) {
     myShowOnlyConflicts = showOnlyConflicts;
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public void prepareInBackground() {
+    ActionTreeGroupUtil.instantiateStubsWithoutText();
   }
 
   @ApiStatus.Internal

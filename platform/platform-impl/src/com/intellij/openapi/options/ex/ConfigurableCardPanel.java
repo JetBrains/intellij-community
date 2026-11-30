@@ -52,6 +52,10 @@ public class ConfigurableCardPanel extends CardLayoutPanel<Configurable, Configu
     long time = System.currentTimeMillis();
     try {
       ConfigurableWrapper.cast(Configurable.class, key); // create wrapped configurable on a pooled thread
+      if (!ApplicationManager.getApplication().isDispatchThread()) {
+        BackgroundPreparableConfigurable configurable = ConfigurableWrapper.cast(BackgroundPreparableConfigurable.class, key);
+        if (configurable != null) configurable.prepareInBackground();
+      }
     }
     catch (Exception unexpected) {
       LOG.error("cannot prepare configurable", unexpected);

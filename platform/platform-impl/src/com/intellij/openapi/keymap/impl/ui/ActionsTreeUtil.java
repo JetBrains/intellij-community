@@ -51,13 +51,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class ActionsTreeUtil {
   private static final Logger LOG = Logger.getInstance(ActionsTreeUtil.class);
 
-  private static final Set<String> ourBrokenActions = new HashSet<>();
+  private static final Set<String> ourBrokenActions = ConcurrentHashMap.newKeySet();
 
 
   private ActionsTreeUtil() {
@@ -99,6 +100,20 @@ public final class ActionsTreeUtil {
     else {
       return presentation;
     }
+  }
+
+  @Internal
+  public static @NotNull List<String> getStubIdsToInstantiate() {
+    ActionManager actionManager = ActionManager.getInstance();
+    List<String> result = new ArrayList<>();
+    for (String actionId : actionManager.getActionIdList("")) {
+      if (ourBrokenActions.contains(actionId)) continue;
+      AnAction action = actionManager.getActionOrStub(actionId);
+      if (action instanceof ActionStubBase && StringUtil.isEmpty(action.getTemplatePresentation().getText())) {
+        result.add(actionId);
+      }
+    }
+    return result;
   }
 
   public static @NotNull Map<String, String> createPluginActionsMap() {

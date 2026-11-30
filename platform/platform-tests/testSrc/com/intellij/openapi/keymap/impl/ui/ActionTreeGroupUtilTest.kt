@@ -3,20 +3,30 @@
 
 package com.intellij.openapi.keymap.impl.ui
 
+import com.intellij.ide.plugins.PluginMainDescriptor
+import com.intellij.openapi.actionSystem.ActionStub
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ex.ActionManagerEx
 import com.intellij.openapi.actionSystem.ex.QuickList
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.keymap.KeyMapBundle
+import com.intellij.platform.pluginSystem.parser.impl.PluginDescriptorBuilder
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.RunMethodInEdt
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import java.util.concurrent.Callable
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Supplier
+import javax.swing.SwingUtilities
 
 @RunInEdt(allMethods = false)
 @TestApplication
@@ -126,6 +136,70 @@ internal class ActionTreeGroupUtilTest {
     }
   }
 
+  @Test
+  @RunMethodInEdt(writeIntent = RunMethodInEdt.WriteIntentMode.True)
+  fun `create main group instantiates stubs without text`() {
+    val actionManager = ActionManagerEx.getInstanceEx()
+    val actionStub = ActionStub(
+      ConstructorTextAction::class.java.name,
+      CONSTRUCTOR_TEXT_ACTION_ID,
+      createPluginDescriptor(),
+      null,
+      null,
+    ) { Presentation.newTemplatePresentation() }
+
+    actionManager.registerAction(CONSTRUCTOR_TEXT_ACTION_ID, actionStub)
+    try {
+      assertThat(actionManager.getActionOrStub(CONSTRUCTOR_TEXT_ACTION_ID)).isSameAs(actionStub)
+      assertThat(ActionsTreeUtil.getStubIdsToInstantiate()).contains(CONSTRUCTOR_TEXT_ACTION_ID)
+
+      val mainGroup = ActionTreeGroupUtil.createMainGroup(null, null, emptyArray<QuickList>())
+      val otherGroup = requireNotNull(findGroup(mainGroup, KeyMapBundle.message("other.group.title")))
+      val action = actionManager.getAction(CONSTRUCTOR_TEXT_ACTION_ID)
+
+      assertThat(otherGroup.children).contains(CONSTRUCTOR_TEXT_ACTION_ID)
+      assertThat(action).isInstanceOf(ConstructorTextAction::class.java)
+      assertThat(action!!.templatePresentation.text).isEqualTo(CONSTRUCTOR_TEXT)
+      assertThat((action as ConstructorTextAction).createdOnEdt).isFalse()
+    }
+    finally {
+      unregisterIfPresent(actionManager, CONSTRUCTOR_TEXT_ACTION_ID)
+    }
+  }
+
+  @Test
+  fun `instantiate stubs without text runs on a background thread`() {
+    val actionManager = ActionManagerEx.getInstanceEx()
+    val actionStub = ActionStub(
+      ConstructorTextAction::class.java.name,
+      BACKGROUND_CONSTRUCTOR_TEXT_ACTION_ID,
+      createPluginDescriptor(),
+      null,
+      null,
+    ) { Presentation.newTemplatePresentation() }
+    val application = ApplicationManager.getApplication()
+
+    runInEdtAndWait {
+      actionManager.registerAction(BACKGROUND_CONSTRUCTOR_TEXT_ACTION_ID, actionStub)
+    }
+    try {
+      val future = application.executeOnPooledThread(Callable {
+        ActionTreeGroupUtil.instantiateStubsWithoutText()
+        actionManager.getActionOrStub(BACKGROUND_CONSTRUCTOR_TEXT_ACTION_ID)
+      })
+      val action = future.get(30, TimeUnit.SECONDS)
+
+      assertThat(action).isInstanceOf(ConstructorTextAction::class.java)
+      assertThat(action!!.templatePresentation.text).isEqualTo(CONSTRUCTOR_TEXT)
+      assertThat((action as ConstructorTextAction).createdOnEdt).isFalse()
+    }
+    finally {
+      runInEdtAndWait {
+        unregisterIfPresent(actionManager, BACKGROUND_CONSTRUCTOR_TEXT_ACTION_ID)
+      }
+    }
+  }
+
   private fun findGroup(parent: Group, groupName: String): Group? {
     for (child in parent.children) {
       if (child is Group && child.name == groupName) {
@@ -151,6 +225,19 @@ internal class ActionTreeGroupUtilTest {
     }
   }
 
+  private class ConstructorTextAction : AnAction(CONSTRUCTOR_TEXT) {
+    val createdOnEdt: Boolean = SwingUtilities.isEventDispatchThread()
+
+    override fun actionPerformed(e: AnActionEvent) {
+    }
+  }
+
+  private fun createPluginDescriptor(): PluginMainDescriptor {
+    val builder = PluginDescriptorBuilder.builder()
+    builder.id = TEST_PLUGIN_ID
+    return PluginMainDescriptor(raw = builder.build(), pluginPath = Path.of(TEST_PLUGIN_ID), isBundled = true)
+  }
+
   companion object {
     private const val ACTION_TREE_GROUP_UTIL_LOG_CATEGORY = "#com.intellij.openapi.keymap.impl.ui.ActionTreeGroupUtil"
     private const val OTHER_KEYMAP_GROUP_ID = "Other.KeymapGroup"
@@ -163,5 +250,9 @@ internal class ActionTreeGroupUtilTest {
     private const val OTHER_GROUP_PLAIN_ACTION_ID = "DummyOtherPlainAction"
     private const val EMPTY_TEXT_ACTION_ID = "DummyEmptyTextActionForSort"
     private const val UNSTABLE_SORT_ACTION_PREFIX = "DummyUnstableSortAction"
+    private const val CONSTRUCTOR_TEXT_ACTION_ID = "DummyConstructorTextAction"
+    private const val BACKGROUND_CONSTRUCTOR_TEXT_ACTION_ID = "DummyBackgroundConstructorTextAction"
+    private const val CONSTRUCTOR_TEXT = "Text set in action constructor"
+    private const val TEST_PLUGIN_ID = "com.intellij.keymap.ActionTreeGroupUtilTest"
   }
 }
