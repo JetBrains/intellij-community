@@ -6,15 +6,19 @@ import com.intellij.ide.actions.ActivateToolWindowAction
 import com.intellij.ide.actions.ToolWindowEmptyStateAction
 import com.intellij.ide.actions.ToolWindowsGroup
 import com.intellij.ide.impl.ContentManagerWatcher
+import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.PlatformDataKeys
+import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
@@ -50,8 +54,10 @@ import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.InternalDecoratorImpl
 import com.intellij.toolWindow.ToolWindowButtonManager
 import com.intellij.toolWindow.ToolWindowEventSource
+import com.intellij.toolWindow.ToolWindowHeader
 import com.intellij.toolWindow.ToolWindowPaneNewButtonManager
 import com.intellij.toolWindow.ToolWindowPaneOldButtonManager
+import com.intellij.toolWindow.ToolWindowProjectSelector
 import com.intellij.toolWindow.ToolWindowProjectSelectorTabs
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
@@ -67,6 +73,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.util.function.Supplier
+import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
@@ -914,6 +921,123 @@ internal class FrameGuestToolWindowPresentationTest {
   }
 
   @Test
+  fun `the row of the project selector has the window buttons`() = onEdt {
+    val managers = createManagers()
+    val firstToolWindow = managers.register(first)
+    managers.register(second)
+    firstToolWindow.show()
+    val presenting = managers.owner.getEntry(ID)!!.toolWindow
+
+    assertThat(selectorRowActions(presenting.decorator!!).map<AnAction, Class<*>> { it.javaClass }).containsExactly(
+      DockToolWindowAction::class.java,
+      ToolWindowProjectSelector.OptionsAction::class.java,
+      ToolWindowHeader.HideAction::class.java,
+    )
+    // a headless data context reads no component without this call
+    HeadlessDataManager.fallbackToProductionDataManager(disposable)
+    assertThat(selectorRowToolbar(presenting.decorator!!).toolbarDataContext.getData(PlatformDataKeys.TOOL_WINDOW))
+      .describedAs("the Dock button and the activation of a click act on the presenting tool window")
+      .isSameAs(presenting)
+  }
+
+  @Test
+  fun `a header below the row of the project selector has no window button and keeps its title actions`() = onEdt {
+    val managers = createManagers()
+    val firstToolWindow = managers.register(first)
+    managers.register(second)
+    val titleAction = ActionManager.getInstance().getAction("ExpandAll")
+    firstToolWindow.setTitleActions(listOf(titleAction))
+    firstToolWindow.show()
+    assertThat(selectorIn(managers.owner.getEntry(ID)!!.toolWindow.decorator!!)).isNotNull()
+
+    val actions = toolbarActions(firstToolWindow.decorator!!.headerToolbar)
+
+    assertThat(actions).contains(titleAction)
+    assertThat(actions.filter(::isWindowButton)).isEmpty()
+  }
+
+  @Test
+  fun `the headers of the frame owner have no window button below the row of the project selector`() = onEdt {
+    val managers = createManagers()
+    val own = managers.owner.registerToolWindow(task(), buttonManager(managers.owner)).toolWindow
+    addContent(own)
+    val splitContent = addContent(own)
+    managers.owner.showToolWindow(ID)
+    val decorator = own.decorator!!
+    assertThat(toolbarActions(decorator.headerToolbar).filter(::isWindowButton)).describedAs("one project").hasSize(3)
+
+    managers.register(first)
+
+    assertThat(selectorIn(decorator)).isNotNull()
+    assertThat(toolbarActions(decorator.headerToolbar).filter(::isWindowButton)).isEmpty()
+
+    decorator.splitWithContent(splitContent, SwingConstants.RIGHT, -1)
+
+    for (cell in decorator.getOrderedCells()) {
+      assertThat(toolbarActions(cell.headerToolbar).filter(::isWindowButton)).describedAs("the header of a cell").isEmpty()
+    }
+
+    managers.of(first).doUnregisterToolWindow(ID)
+
+    assertThat(selectorIn(decorator)).isNull()
+    for (cell in decorator.getOrderedCells()) {
+      assertThat(toolbarActions(cell.headerToolbar).filter(::isWindowButton)).describedAs("one project again").hasSize(3)
+    }
+  }
+
+  @Test
+  fun `a tool window with one project keeps the window buttons in its header`() = onEdt {
+    val managers = createManagers()
+    val firstToolWindow = managers.register(first)
+    firstToolWindow.show()
+
+    assertThat(selectorIn(managers.owner.getEntry(ID)!!.toolWindow.decorator!!)).isNull()
+    val windowButtons = toolbarActions(firstToolWindow.decorator!!.headerToolbar).filter(::isWindowButton)
+    assertThat(windowButtons.map<AnAction, Class<*>> { it.javaClass }).containsExactly(
+      DockToolWindowAction::class.java,
+      ToolWindowHeader.ShowOptionsAction::class.java,
+      ToolWindowHeader.HideAction::class.java,
+    )
+  }
+
+  @Test
+  fun `the Hide button of the row of the project selector hides the presenting tool window`() = onEdt {
+    val managers = createManagers()
+    val firstToolWindow = managers.register(first)
+    managers.register(second)
+    firstToolWindow.show()
+    val presenting = managers.owner.getEntry(ID)!!.toolWindow
+    val events = recordEvents(first)
+    val hide = selectorRowActions(presenting.decorator!!).filterIsInstance<ToolWindowHeader.HideAction>().single()
+
+    hide.actionPerformed(toolbarEvent())
+
+    assertThat(presenting.isVisible).isFalse()
+    assertThat(firstToolWindow.isVisible).isFalse()
+    assertThat(events).containsExactly(ToolWindowManagerEventType.HideToolWindow.name)
+    assertThat(managers.owner.presentation.selectedProjectOf(ID)).describedAs("the selection stays for the next show").isSameAs(first)
+  }
+
+  @Test
+  fun `the options of the row of the project selector are the options of the tool window that shows`() = onEdt {
+    val managers = createManagers()
+    val own = managers.owner.registerToolWindow(task(), buttonManager(managers.owner)).toolWindow
+    addContent(own)
+    val firstToolWindow = managers.register(first)
+    val secondToolWindow = managers.register(second)
+    firstToolWindow.show()
+    val options = selectorRowActions(own.decorator!!).filterIsInstance<ToolWindowProjectSelector.OptionsAction>().single()
+
+    assertThat(options.toolWindow).isSameAs(firstToolWindow)
+
+    managers.owner.presentation.select(ID, second)
+    assertThat(options.toolWindow).isSameAs(secondToolWindow)
+
+    managers.owner.presentation.select(ID, owner)
+    assertThat(options.toolWindow).describedAs("the frame owner is the selected entry").isSameAs(own)
+  }
+
+  @Test
   fun `the data context of a presented tool window has the project of the tool window`() = onEdt {
     val managers = createManagers()
     val firstToolWindow = managers.register(first)
@@ -1666,6 +1790,32 @@ internal class FrameGuestToolWindowPresentationTest {
   /** The tabs of the project selector in the hierarchy of [decorator], or `null` when the decorator shows no selector. */
   private fun selectorIn(decorator: InternalDecoratorImpl): ToolWindowProjectSelectorTabs? {
     return UIUtil.findComponentOfType(decorator, ToolWindowProjectSelectorTabs::class.java)
+  }
+
+  /** The toolbar in the row of the project selector of [decorator]. The toolbar is next to the tabs. */
+  private fun selectorRowToolbar(decorator: InternalDecoratorImpl): ActionToolbar {
+    val tabs = selectorIn(decorator)!!
+    // the tabs have a toolbar of their own for the tabs that do not fit
+    val toolbars = UIUtil.findComponentsOfType(tabs.parent as JComponent, ActionToolbarImpl::class.java)
+    return toolbars.single { !SwingUtilities.isDescendingFrom(it, tabs) }
+  }
+
+  private fun selectorRowActions(decorator: InternalDecoratorImpl): List<AnAction> = toolbarActions(selectorRowToolbar(decorator))
+
+  /** The actions that [toolbar] gives. The actions of a group of the toolbar take the place of the group. */
+  private fun toolbarActions(toolbar: ActionToolbar): List<AnAction> {
+    val event = toolbarEvent()
+    return toolbar.actionGroup.getChildren(event).flatMap { if (it is DefaultActionGroup) it.getChildren(event).toList() else listOf(it) }
+  }
+
+  /** The event of an action in the toolbar of a tool window header or of the row of a project selector. */
+  private fun toolbarEvent(): AnActionEvent {
+    return AnActionEvent.createEvent(DataContext.EMPTY_CONTEXT, null, ActionPlaces.TOOLWINDOW_TITLE, ActionUiKind.TOOLBAR, null)
+  }
+
+  /** Tells whether [action] is the Dock, the Show Options Menu or the Hide button of a tool window. */
+  private fun isWindowButton(action: AnAction): Boolean {
+    return action is DockToolWindowAction || action is ToolWindowHeader.ShowOptionsAction || action is ToolWindowHeader.HideAction
   }
 
   private fun addContent(toolWindow: ToolWindow): Content {

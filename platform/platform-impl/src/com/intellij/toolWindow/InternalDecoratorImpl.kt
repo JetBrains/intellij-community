@@ -73,6 +73,7 @@ import java.awt.Insets
 import java.awt.KeyboardFocusManager
 import java.awt.Point
 import java.awt.Rectangle
+import java.awt.event.InputEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.util.EnumSet
@@ -292,7 +293,7 @@ class InternalDecoratorImpl internal constructor(
 
   /** The root decorator of the tool window of a frame guest that this decorator shows in place of its own header and content. */
   private var presentedDecorator: InternalDecoratorImpl? = null
-  private var projectSelector: JComponent? = null
+  private var projectSelector: ToolWindowProjectSelector? = null
   private var disposable: CheckedDisposable? = null
   val header: ToolWindowHeader
   private val notificationHeader = Wrapper()
@@ -380,21 +381,24 @@ class InternalDecoratorImpl internal constructor(
     applyWindowInfo(toolWindow.windowInfo)
     revalidate()
     repaint()
+    projectSelectorRowChanged()
   }
 
   /**
-   * Puts [selector] above the header: the component that selects the project whose tool window this decorator shows.
-   * The selector is inside the border or the island of this decorator, also above a presented decorator, see [present].
-   * When the content of this decorator is split, each cell has its header, and the selector is above the cells.
+   * Puts the row of [selector] above the header: the row selects the project whose tool window this decorator shows.
+   * The row is inside the border or the island of this decorator, also above a presented decorator, see [present].
+   * When the content of this decorator is split, each cell has its header, and the row is above the cells.
+   *
+   * The row has the window buttons of the tool window, and the headers below the row have none, see [hasProjectSelectorRow].
    */
-  internal fun setProjectSelector(selector: JComponent?) {
+  internal fun setProjectSelector(selector: ToolWindowProjectSelector?) {
     if (projectSelector === selector) {
       return
     }
-    projectSelector?.let(dividerAndHeader::remove)
+    projectSelector?.let { dividerAndHeader.remove(it.component) }
     projectSelector = selector
     if (selector != null) {
-      dividerAndHeader.add(selector, BorderLayout.CENTER)
+      dividerAndHeader.add(selector.component, BorderLayout.CENTER)
     }
     if (mode.isSplit && presentedDecorator == null) {
       // the split content shows only the cells, see `doUpdateMode`: the selector comes above them and leaves with no rebuild of the cells
@@ -409,6 +413,36 @@ class InternalDecoratorImpl internal constructor(
     }
     dividerAndHeader.revalidate()
     dividerAndHeader.repaint()
+    projectSelectorRowChanged()
+  }
+
+  /**
+   * Tells whether the row of a project selector shows above the headers of the tool window of this decorator.
+   * The row is in the root decorator of the tool window, or in the decorator of the tool window that presents it.
+   * The row then has the Dock, Show Options Menu and Hide buttons, so a header below the row does not show them.
+   */
+  internal fun hasProjectSelectorRow(): Boolean {
+    return (toolWindow.presentedBy ?: toolWindow).decorator?.projectSelector != null
+  }
+
+  /**
+   * The row of the project selector came or left, or another decorator is below it. The header toolbars of this decorator
+   * and of the presented decorator get their buttons again, and the toolbar of the row gets its visible state.
+   */
+  private fun projectSelectorRowChanged() {
+    forAllNestedDecorators { it.header.getToolbar().updateActionsAsync() }
+    presentedDecorator?.forAllNestedDecorators { it.header.getToolbar().updateActionsAsync() }
+    updateProjectSelectorToolbar()
+  }
+
+  /**
+   * Shows the options menu of the tool window of this root decorator at the place of [inputEvent].
+   * The menu opens from the header that shows. When the content is split, it is the header of the cell with the active look.
+   */
+  internal fun showOptionsMenu(inputEvent: InputEvent) {
+    val cells = getOrderedCells()
+    val cell = cells.firstOrNull { ClientProperty.get(it, INACTIVE_LOOK) != true } ?: cells.first()
+    cell.header.showOptionsMenu(inputEvent)
   }
 
   private fun doUpdateMode(mode: Mode) {
@@ -1031,12 +1065,7 @@ class InternalDecoratorImpl internal constructor(
     get() = toolWindow.isActive
 
   fun updateActiveAndHoverState() {
-    val isHoverAlphaAnimationEnabled =
-      toolWindow.toolWindowManager.isNewUi &&
-      !AdvancedSettings.getBoolean("ide.always.show.tool.window.header.icons") &&
-      toolWindow.component.getClientProperty(ToolWindowContentUi.DONT_HIDE_TOOLBAR_IN_HEADER) != true
-    val narrow = this.toolWindow.decorator?.width?.let { it < JBUI.scale(120) } ?: false
-    val isVisible = narrow || !isHoverAlphaAnimationEnabled || isWindowHovered || header.isPopupShowing || toolWindow.isActive
+    val isVisible = showsHeaderIconsAlways() || isWindowHovered || header.isPopupShowing || toolWindow.isActive
 
     val toolbar = header.getToolbar()
     if (toolbar is AlphaAnimated) {
@@ -1047,6 +1076,43 @@ class InternalDecoratorImpl internal constructor(
     if (tabToolbar != null && tabToolbar is AlphaAnimated) {
       tabToolbar.alphaContext.isVisible = isVisible
     }
+
+    // the row of the project selector is in the root decorator of the presenting tool window
+    (toolWindow.presentedBy ?: toolWindow).decorator?.updateProjectSelectorToolbar()
+  }
+
+  /** Tells whether the icons of the header toolbars of the tool window show also while the tool window is not in use. */
+  private fun showsHeaderIconsAlways(): Boolean {
+    val isHoverAlphaAnimationEnabled =
+      toolWindow.toolWindowManager.isNewUi &&
+      !AdvancedSettings.getBoolean("ide.always.show.tool.window.header.icons") &&
+      toolWindow.component.getClientProperty(ToolWindowContentUi.DONT_HIDE_TOOLBAR_IN_HEADER) != true
+    val narrow = this.toolWindow.decorator?.width?.let { it < JBUI.scale(120) } ?: false
+    return narrow || !isHoverAlphaAnimationEnabled
+  }
+
+  /**
+   * Shows or hides the icons of the toolbar of the project selector row, as [updateActiveAndHoverState] does for a header toolbar.
+   * This decorator is the root decorator of the presenting tool window. The icons show while the mouse is over this decorator,
+   * while the tool window is active, and while a header of this decorator or of the presented decorator shows a popup.
+   * The presented decorator is inside this decorator, so the mouse over it is also over this decorator.
+   * The tool window that shows below the row decides whether the icons always show.
+   */
+  private fun updateProjectSelectorToolbar() {
+    val toolbar = projectSelector?.toolbar as? AlphaAnimated ?: return
+    val presentedDecorator = presentedDecorator
+    toolbar.alphaContext.isVisible = (presentedDecorator ?: this).showsHeaderIconsAlways() ||
+                                     isWindowHovered ||
+                                     toolWindow.isActive ||
+                                     showsHeaderPopup() ||
+                                     presentedDecorator?.showsHeaderPopup() == true
+  }
+
+  /** Tells whether the header of this decorator or the header of one of its cells shows a popup. */
+  private fun showsHeaderPopup(): Boolean {
+    var result = false
+    forAllNestedDecorators { result = result || it.header.isPopupShowing }
+    return result
   }
 
   fun activate(source: ToolWindowEventSource?) {

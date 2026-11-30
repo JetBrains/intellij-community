@@ -781,11 +781,11 @@ internal class ToolWindowManagerPresentation(private val manager: ToolWindowMana
     sortEntries(slot)
     val entries = slot.selection.entries
     if (entries.size > 1) {
-      val selector = slot.selector ?: ToolWindowProjectSelector(manager.project, slot.presenting.disposable) { toolWindow ->
+      val selector = slot.selector ?: ToolWindowProjectSelector(slot.presenting) { toolWindow ->
         select(slot, toolWindow)
       }.also { slot.selector = it }
       selector.update(entries, slot.selection.selected)
-      decorator.setProjectSelector(selector.component)
+      decorator.setProjectSelector(selector)
     }
     else {
       decorator.setProjectSelector(null)
