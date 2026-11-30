@@ -1,7 +1,10 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.compiler.artifacts;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.packaging.artifacts.Artifact;
 import com.intellij.packaging.artifacts.ArtifactListener;
 import com.intellij.packaging.artifacts.ArtifactManager;
@@ -12,27 +15,53 @@ import com.intellij.packaging.impl.artifacts.PlainArtifactType;
 import com.intellij.packaging.impl.elements.ArtifactRootElementImpl;
 import com.intellij.packaging.impl.elements.DirectoryPackagingElement;
 import com.intellij.packaging.impl.elements.LibraryPackagingElement;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.compiler.artifacts.ArtifactsTestFixtureKt.artifactsTestFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class ArtifactsModelTest extends ArtifactsTestCase {
+@TestApplication
+public class ArtifactsModelTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<ArtifactsTestFixture> artifactsFixture = artifactsTestFixture(projectFixture);
+  private ArtifactsTestFixture myFixture;
+
+  @BeforeEach
+  void setUpFixture() {
+    myFixture = artifactsFixture.get();
+  }
+
+  @Test
   public void testAddArtifact() {
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
 
     final long count = getModificationCount();
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     final ModifiableArtifact artifact = model.addArtifact("new art", PlainArtifactType.getInstance());
     artifact.setBuildOnMake(true);
     artifact.setOutputPath("/myout");
     artifact.setName("xxx");
 
     final MyArtifactListener listener = subscribe();
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
     commit(model);
-    final Artifact newArt = assertOneElement(getArtifacts());
+    final Artifact newArt = assertThat(getArtifacts()).singleElement().actual();
     assertEquals("xxx", newArt.getName());
     assertTrue(newArt.isBuildOnMake());
     assertEquals("/myout", newArt.getOutputPath());
@@ -40,12 +69,13 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
     assertTrue(getModificationCount() > count);
   }
 
+  @Test
   public void testAccessArtifactElementsThatAreUnderModification() {
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
 
-    var artifact = addArtifact("MyArtifact", new ArtifactRootElementImpl());
+    var artifact = myFixture.addArtifact("MyArtifact", new ArtifactRootElementImpl());
 
-    ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     ModifiableArtifact modifiableArtifact = model.getOrCreateModifiableArtifact(artifact);
     modifiableArtifact.getRootElement().getChildren();  // This is important to access prev root element
     modifiableArtifact.setRootElement(new ArtifactRootElementImpl());
@@ -56,14 +86,15 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
     root.getChildren();
   }
 
+  @Test
   public void testAccessArtifactElementsThatAreUnderModification2() {
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
 
     ArtifactRootElementImpl myRoot = new ArtifactRootElementImpl();
     myRoot.addFirstChild(new DirectoryPackagingElement("dir"));
-    var artifact = addArtifact("MyArtifact", myRoot);
+    var artifact = myFixture.addArtifact("MyArtifact", myRoot);
 
-    ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     ModifiableArtifact modifiableArtifact = model.getOrCreateModifiableArtifact(artifact);
     ((CompositePackagingElement<?>)modifiableArtifact.getRootElement().getChildren().get(0)).getChildren();  // This is important to access prev root element
     modifiableArtifact.setRootElement(new ArtifactRootElementImpl());
@@ -75,27 +106,29 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
   }
 
   private long getModificationCount() {
-    return getArtifactManager().getModificationTracker().getModificationCount();
+    return myFixture.getArtifactManager().getModificationTracker().getModificationCount();
   }
 
+  @Test
   public void testRemoveArtifact() {
-    Artifact artifact = addArtifact("aaa");
-    assertSame(artifact, assertOneElement(getArtifacts()));
+    Artifact artifact = myFixture.addArtifact("aaa");
+    assertSame(artifact, assertThat(getArtifacts()).singleElement().actual());
 
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     model.removeArtifact(artifact);
     final MyArtifactListener listener = subscribe();
     commit(model);
 
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
     assertEquals("removed:aaa;", listener.clearMessages());
   }
 
+  @Test
   public void testRemoveArtifactWithExistingModifiableArtifact() {
-    Artifact artifact = addArtifact("aaa");
-    assertSame(artifact, assertOneElement(getArtifacts()));
+    Artifact artifact = myFixture.addArtifact("aaa");
+    assertSame(artifact, assertThat(getArtifacts()).singleElement().actual());
 
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
 
     // Just create an instance of modifiable artifact
     model.getOrCreateModifiableArtifact(artifact);
@@ -104,21 +137,23 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
     final MyArtifactListener listener = subscribe();
     commit(model);
 
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
     assertEquals("removed:aaa;", listener.clearMessages());
   }
 
+  @Test
   public void testChangeAndRemoveArtifact() {
     doTestChangeAndRemove(false);
   }
 
+  @Test
   public void testChangeAndRemoveOriginalArtifact() {
     doTestChangeAndRemove(true);
   }
 
   private void doTestChangeAndRemove(final boolean removeOriginal) {
-    final Artifact artifact = addArtifact("aaa");
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    final Artifact artifact = myFixture.addArtifact("aaa");
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     final ModifiableArtifact modifiable = model.getOrCreateModifiableArtifact(artifact);
     modifiable.setName("bbb");
     model.removeArtifact(removeOriginal ? artifact : modifiable);
@@ -126,19 +161,20 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
 
     final MyArtifactListener listener = subscribe();
     commit(model);
-    assertEmpty(getArtifacts());
+    assertThat(getArtifacts()).isEmpty();
     assertEquals("removed:aaa;", listener.clearMessages());
   }
 
   private static void commit(ModifiableArtifactModel model) {
-    ApplicationManager.getApplication().runWriteAction(() -> model.commit());
+    WriteAction.runAndWait(() -> model.commit());
   }
 
+  @Test
   public void testChangeArtifact() {
-    Artifact artifact = addArtifact("xxx");
+    Artifact artifact = myFixture.addArtifact("xxx");
 
     long count = getModificationCount();
-    ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     assertFalse(model.isModified());
     assertSame(artifact, model.getArtifactByOriginal(artifact));
 
@@ -149,12 +185,12 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
 
     modifiable.setOutputPath("/aaa");
     modifiable.setName("qqq");
-    assertThat(artifact.getOutputPath()).isEqualTo(getProject().getBasePath() + "/out/artifacts/xxx");
+    assertThat(artifact.getOutputPath()).isEqualTo(myFixture.getProject().getBasePath() + "/out/artifacts/xxx");
     assertEquals("xxx", artifact.getName());
 
     assertSame(modifiable, model.getOrCreateModifiableArtifact(artifact));
     assertSame(modifiable, model.getOrCreateModifiableArtifact(modifiable));
-    assertSame(modifiable, assertOneElement(model.getArtifacts()));
+    assertSame(modifiable, assertThat(model.getArtifacts()).singleElement().actual());
     assertSame(modifiable, model.findArtifact("qqq"));
     assertNull(model.findArtifact("xxx"));
     assertSame(modifiable, model.getArtifactByOriginal(artifact));
@@ -163,19 +199,20 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
     MyArtifactListener listener = subscribe();
     commit(model);
     assertEquals("changed:xxx->qqq;", listener.clearMessages());
-    Artifact newArtifact = assertOneElement(getArtifacts());
+    Artifact newArtifact = assertThat(getArtifacts()).singleElement().actual();
     assertEquals("qqq", newArtifact.getName());
     assertEquals("/aaa", newArtifact.getOutputPath());
     assertSame(newArtifact, artifact);
     assertTrue(getModificationCount() > count);
   }
 
+  @Test
   public void testReplaceArtifact() {
     // This test checks if the recreation of the artifact with the same name doesn't replace the new artifact with the new one
-    Artifact artifact = addArtifact("aaa");
-    assertSame(artifact, assertOneElement(getArtifacts()));
+    Artifact artifact = myFixture.addArtifact("aaa");
+    assertSame(artifact, assertThat(getArtifacts()).singleElement().actual());
 
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
 
     // Just create a modifiable artifact
     model.getOrCreateModifiableArtifact(artifact);
@@ -189,11 +226,12 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
     assertTrue(newModifiableArtifact.isBuildOnMake());
   }
 
+  @Test
   public void testReplaceArtifactWithCheckingModifiableArtifactData() {
     // This test checks if the recreation of the artifact with the same name doesn't replace the new artifact with the new one
-    Artifact artifact = addArtifact("A");
-    assertSame(artifact, assertOneElement(getArtifacts()));
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    Artifact artifact = myFixture.addArtifact("A");
+    assertSame(artifact, assertThat(getArtifacts()).singleElement().actual());
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     // Just create a modifiable artifact
     ModifiableArtifact newArtifact = model.getOrCreateModifiableArtifact(artifact);
     model.removeArtifact(artifact);
@@ -207,24 +245,25 @@ public class ArtifactsModelTest extends ArtifactsTestCase {
     assertNotEquals("B", newArtifact.getOutputPath());
   }
 
+  @Test
   public void  testLibraryElementHasPresentationWithoutStorage() {
     try {
       new LibraryPackagingElement("level", "libName", "name").createPresentation(
-        new MockPackagingEditorContext(new MockArtifactsStructureConfigurableContext(), null));
+        new TestPackagingEditorContext(new TestArtifactsStructureConfigurableContext(myFixture.getProject()), null));
     }
     catch (Exception e) {
       e.printStackTrace();
-      Assert.fail("Exception is not expected");
+      fail("Exception is not expected");
     }
   }
 
   private Artifact[] getArtifacts() {
-    return getArtifactManager().getArtifacts();
+    return ReadAction.computeBlocking(() -> myFixture.getArtifactManager().getArtifacts());
   }
 
   private MyArtifactListener subscribe() {
     final MyArtifactListener listener = new MyArtifactListener();
-    myProject.getMessageBus().connect().subscribe(ArtifactManager.TOPIC, listener);
+    myFixture.getProject().getMessageBus().connect().subscribe(ArtifactManager.TOPIC, listener);
     return listener;
   }
 

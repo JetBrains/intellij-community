@@ -1,5 +1,8 @@
 package com.intellij.compiler.artifacts;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.packaging.artifacts.Artifact;
 import com.intellij.packaging.artifacts.ArtifactManager;
 import com.intellij.packaging.artifacts.ArtifactPointer;
@@ -8,208 +11,247 @@ import com.intellij.packaging.artifacts.ModifiableArtifact;
 import com.intellij.packaging.artifacts.ModifiableArtifactModel;
 import com.intellij.packaging.impl.artifacts.ArtifactPointerManagerImpl;
 import com.intellij.packaging.impl.artifacts.PlainArtifactType;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-public class ArtifactPointerTest extends ArtifactsTestCase {
+import static com.intellij.compiler.artifacts.ArtifactsTestFixture.commitModel;
+import static com.intellij.compiler.artifacts.ArtifactsTestFixtureKt.artifactsTestFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ArtifactPointerTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<ArtifactsTestFixture> artifactsFixture = artifactsTestFixture(projectFixture);
+  private ArtifactsTestFixture myFixture;
+
+  @BeforeEach
+  void setUpFixture() {
+    myFixture = artifactsFixture.get();
+  }
+
+  @Test
   public void testCreateFromName() {
-    final Artifact artifact = addArtifact("art");
+    final Artifact artifact = myFixture.addArtifact("art");
     final ArtifactPointer pointer = getPointerManager().createPointer("art");
-    assertSame(artifact, pointer.getArtifact());
-    assertSame(artifact, pointer.findArtifact(getArtifactManager()));
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.findArtifact(myFixture.getArtifactManager())));
     assertSame(pointer, getPointerManager().createPointer(artifact));
     assertEquals("art", pointer.getArtifactName());
   }
 
+  @Test
   public void testCreateFromArtifact() {
-    final Artifact artifact = addArtifact("aaa");
+    final Artifact artifact = myFixture.addArtifact("aaa");
     final ArtifactPointer pointer = getPointerManager().createPointer(artifact);
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertEquals("aaa", pointer.getArtifactName());
     assertSame(pointer, getPointerManager().createPointer("aaa"));
   }
 
+  @Test
   public void testRenameArtifact() {
-    final Artifact artifact = addArtifact("art1");
+    final Artifact artifact = myFixture.addArtifact("art1");
     final ArtifactPointer pointer = getPointerManager().createPointer("art1");
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertEquals("art1", pointer.getArtifactName());
 
-    final Artifact newArtifact = rename(artifact, "art2");
-    assertSame(newArtifact, pointer.getArtifact());
+    final Artifact newArtifact = myFixture.rename(artifact, "art2");
+    assertSame(newArtifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertEquals("art2", pointer.getArtifactName());
     assertSame(pointer, getPointerManager().createPointer("art2"));
   }
 
+  @Test
   public void testCreateArtifactAfterPointer() {
     final ArtifactPointer pointer = getPointerManager().createPointer("xxx");
-    assertNull(pointer.getArtifact());
+    assertNull(ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    final Artifact artifact = addArtifact("xxx");
-    assertSame(artifact, pointer.getArtifact());
+    final Artifact artifact = myFixture.addArtifact("xxx");
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertSame(pointer, getPointerManager().createPointer("xxx"));
     assertSame(pointer, getPointerManager().createPointer(artifact));
   }
 
+  @Test
   public void testDeleteArtifact() {
-    final Artifact artifact = addArtifact("abc");
+    final Artifact artifact = myFixture.addArtifact("abc");
     final ArtifactPointer pointer = getPointerManager().createPointer(artifact);
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    deleteArtifact(artifact);
-    assertNull(pointer.getArtifact());
+    myFixture.deleteArtifact(artifact);
+    assertNull(ReadAction.computeBlocking(() -> pointer.getArtifact()));
   }
 
+  @Test
   public void testRemoveAndAdd() {
-    final Artifact artifact = addArtifact("abc");
+    final Artifact artifact = myFixture.addArtifact("abc");
     final ArtifactPointer pointer = getPointerManager().createPointer(artifact);
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    deleteArtifact(artifact);
+    myFixture.deleteArtifact(artifact);
 
-    assertNull(pointer.getArtifact());
+    assertNull(ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    final Artifact artifact2 = addArtifact("abc");
-    assertSame(artifact2, pointer.getArtifact());
+    final Artifact artifact2 = myFixture.addArtifact("abc");
+    assertSame(artifact2, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertSame(pointer, getPointerManager().createPointer(artifact2));
   }
 
+  @Test
   public void testReloadArtifact() {
-    final Artifact oldArtifact = addArtifact("xxx");
+    final Artifact oldArtifact = myFixture.addArtifact("xxx");
     final ArtifactPointer pointer = getPointerManager().createPointer(oldArtifact);
 
-    ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     model.removeArtifact(oldArtifact);
     final ModifiableArtifact newArtifact = model.addArtifact("xxx", PlainArtifactType.getInstance());
     commitModel(model);
 
     assertSame(pointer, getPointerManager().createPointer(newArtifact));
     assertSame(pointer, getPointerManager().createPointer("xxx"));
-    assertSame(newArtifact, pointer.getArtifact());
+    assertSame(newArtifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    model = getArtifactManager().createModifiableModel();
+    model = myFixture.getArtifactManager().createModifiableModel();
     model.removeArtifact(newArtifact);
     final ModifiableArtifact newArtifact2 = model.addArtifact("xxx", PlainArtifactType.getInstance());
     commitModel(model);
 
     assertSame(pointer, getPointerManager().createPointer(newArtifact2));
     assertSame(pointer, getPointerManager().createPointer("xxx"));
-    assertSame(newArtifact2, pointer.getArtifact());
+    assertSame(newArtifact2, ReadAction.computeBlocking(() -> pointer.getArtifact()));
   }
 
+  @Test
   public void testRenameModifiable() {
-    final Artifact a = addArtifact("a");
+    final Artifact a = myFixture.addArtifact("a");
     final ArtifactPointer p = getPointerManager().createPointer(a);
 
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
-    assertSame(a, p.getArtifact());
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
+    assertSame(a, ReadAction.computeBlocking(() -> p.getArtifact()));
     final ModifiableArtifact modifiable = model.getOrCreateModifiableArtifact(a);
-    assertSame(modifiable, p.findArtifact(model));
+    assertSame(modifiable, ReadAction.computeBlocking(() -> p.findArtifact(model)));
     modifiable.setName("b");
-    assertSame(a, p.getArtifact());
-    assertSame(modifiable, p.findArtifact(model));
+    assertSame(a, ReadAction.computeBlocking(() -> p.getArtifact()));
+    assertSame(modifiable, ReadAction.computeBlocking(() -> p.findArtifact(model)));
     assertEquals("a", p.getArtifactName());
     assertEquals("b", p.getArtifactName(model));
 
     commitModel(model);
-    assertSame(a, p.getArtifact());
+    assertSame(a, ReadAction.computeBlocking(() -> p.getArtifact()));
     assertEquals("b", p.getArtifactName());
   }
 
+  @Test
   public void testModifyArtifact() {
-    final Artifact artifact = addArtifact("a");
+    final Artifact artifact = myFixture.addArtifact("a");
     ArtifactPointer pointer = getPointerManager().createPointer(artifact);
 
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
-    assertSame(artifact, pointer.getArtifact());
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
     final ModifiableArtifact modifiable = model.getOrCreateModifiableArtifact(artifact);
-    assertSame(artifact, pointer.getArtifact());
-    assertSame(modifiable, pointer.findArtifact(model));
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
+    assertSame(modifiable, ReadAction.computeBlocking(() -> pointer.findArtifact(model)));
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
     assertSame(pointer, getPointerManager().createPointer(artifact));
     assertSame(pointer, getPointerManager().createPointer("a"));
 
     commitModel(model);
 
-    assertSame(artifact, pointer.getArtifact());
-    Map.Entry<String, ? extends ArtifactPointer> mapping = assertOneElement(getPointerManager().getResolvedPointers());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
+    Map.Entry<String, ? extends ArtifactPointer> mapping = assertThat(getPointerManager().getResolvedPointers()).singleElement().actual();
     assertEquals(artifact.getName(), mapping.getKey());
-    assertSame(artifact, mapping.getValue().getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> mapping.getValue().getArtifact()));
     assertSame(pointer, mapping.getValue());
   }
 
+  @Test
   public void testSurviveAfterCommit() {
-    ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     model.addArtifact("a", PlainArtifactType.getInstance());
     commitModel(model);
 
-    Artifact artifact = ArtifactManager.getInstance(myProject).findArtifact("a");
+    Artifact artifact = ReadAction.computeBlocking(() -> ArtifactManager.getInstance(myFixture.getProject()).findArtifact("a"));
     ArtifactPointer pointer = getPointerManager().createPointer(artifact);
-    assertSame(artifact, pointer.getArtifact());
-    assertSame(artifact, pointer.findArtifact(getArtifactManager()));
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.findArtifact(myFixture.getArtifactManager())));
 
-    ModifiableArtifactModel model2 = getArtifactManager().createModifiableModel();
+    ModifiableArtifactModel model2 = myFixture.getArtifactManager().createModifiableModel();
     model2.getOrCreateModifiableArtifact(artifact).setName("b");
     assertEquals("b", pointer.getArtifactName(model2));
     commitModel(model2);
 
     assertSame(pointer, getPointerManager().createPointer(artifact));
-    Map.Entry<String, ? extends ArtifactPointer> mapping = assertOneElement(getPointerManager().getResolvedPointers());
+    Map.Entry<String, ? extends ArtifactPointer> mapping = assertThat(getPointerManager().getResolvedPointers()).singleElement().actual();
     assertEquals("b", mapping.getKey());
     assertEquals("b", artifact.getName());
-    assertSame(artifact, mapping.getValue().getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> mapping.getValue().getArtifact()));
     assertSame(pointer, mapping.getValue());
     assertSame(pointer, getPointerManager().createPointer("b"));
 
-    final Artifact b = getArtifactManager().findArtifact("b");
+    final Artifact b = ReadAction.computeBlocking(() -> myFixture.getArtifactManager().findArtifact("b"));
     assertNotNull(b);
-    assertSame(b, pointer.getArtifact());
+    assertSame(b, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertEquals("b", pointer.getArtifactName());
 
-    rename(b, "c");
-    assertSame(b, pointer.getArtifact());
+    myFixture.rename(b, "c");
+    assertSame(b, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertEquals("c", pointer.getArtifactName());
   }
   
+  @Test
   public void testSurviveAfterReload() {
-    final Artifact artifact = addArtifact("a");
+    final Artifact artifact = myFixture.addArtifact("a");
     final ArtifactPointer pointer = getPointerManager().createPointer(artifact);
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    deleteArtifact(artifact);
-    assertNull(pointer.getArtifact());
+    myFixture.deleteArtifact(artifact);
+    assertNull(ReadAction.computeBlocking(() -> pointer.getArtifact()));
 
-    final Artifact newArtifact = addArtifact("a");
-    assertSame(newArtifact, pointer.getArtifact());
+    final Artifact newArtifact = myFixture.addArtifact("a");
+    assertSame(newArtifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
   }
 
+  @Test
   public void testDisposePointer() {
-    final ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    final ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     final ModifiableArtifact artifact = model.addArtifact("a", PlainArtifactType.getInstance());
     final ArtifactPointer pointer = getPointerManager().createPointer(artifact, model);
-    assertSame(artifact, pointer.getArtifact());
+    assertSame(artifact, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     model.dispose();
-    assertNull(pointer.getArtifact());
+    assertNull(ReadAction.computeBlocking(() -> pointer.getArtifact()));
     assertTrue(getPointerManager().getResolvedPointers().isEmpty());
   }
 
+  @Test
   public void testDisposePointerForModifiableCopyAfterCommit() {
-    Artifact a = addArtifact("a");
-    ModifiableArtifactModel model = getArtifactManager().createModifiableModel();
+    Artifact a = myFixture.addArtifact("a");
+    ModifiableArtifactModel model = myFixture.getArtifactManager().createModifiableModel();
     ModifiableArtifact modifiable = model.getOrCreateModifiableArtifact(a);
     ArtifactPointer pointer = getPointerManager().createPointer(modifiable);
-    assertSame(modifiable, pointer.getArtifact());
+    assertSame(modifiable, ReadAction.computeBlocking(() -> pointer.getArtifact()));
     commitModel(model);
-    assertSame(a, pointer.getArtifact());
-    Map.Entry<String, ? extends ArtifactPointer> mapping = assertOneElement(getPointerManager().getResolvedPointers());
+    assertSame(a, ReadAction.computeBlocking(() -> pointer.getArtifact()));
+    Map.Entry<String, ? extends ArtifactPointer> mapping = assertThat(getPointerManager().getResolvedPointers()).singleElement().actual();
     assertEquals(a.getName(), mapping.getKey());
-    assertSame(a, mapping.getValue().getArtifact());
+    assertSame(a, ReadAction.computeBlocking(() -> mapping.getValue().getArtifact()));
     assertSame(pointer, mapping.getValue());
   }
 
   private ArtifactPointerManagerImpl getPointerManager() {
-    return (ArtifactPointerManagerImpl)ArtifactPointerManager.getInstance(myProject);
+    return (ArtifactPointerManagerImpl)ArtifactPointerManager.getInstance(myFixture.getProject());
   }
 }

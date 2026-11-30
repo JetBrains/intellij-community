@@ -18,6 +18,10 @@ import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * @deprecated Use {@link ArtifactsTestFixture} in a JUnit 6 test: {@code artifactsTestFixture(projectFixture)}.
+ */
+@Deprecated
 public abstract class PackagingElementsTestCase extends ArtifactsTestCase {
   protected Artifact addArtifact(TestPackagingElementBuilder builder) {
     return addArtifact("a", builder);

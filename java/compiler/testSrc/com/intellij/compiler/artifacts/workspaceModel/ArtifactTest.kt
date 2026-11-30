@@ -1,10 +1,10 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compiler.artifacts.workspaceModel
 
-import com.intellij.compiler.artifacts.ArtifactsTestCase
 import com.intellij.compiler.artifacts.MockArtifactProperties
 import com.intellij.compiler.artifacts.MockArtifactPropertiesProvider
 import com.intellij.compiler.artifacts.TestPackagingElementBuilder
+import com.intellij.compiler.artifacts.artifactsTestFixture
 import com.intellij.compiler.artifacts.propertybased.MyCompositeWorkspacePackagingElement
 import com.intellij.compiler.artifacts.propertybased.MyCompositeWorkspacePackagingElementType
 import com.intellij.compiler.artifacts.propertybased.MyWorkspacePackagingElement
@@ -29,7 +29,8 @@ import com.intellij.java.workspace.entities.modifyLibraryFilesPackagingElementEn
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.application.runReadAction
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.impl.ProjectLoadingErrorsHeadlessNotifier
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
@@ -59,37 +60,59 @@ import com.intellij.platform.workspace.jps.entities.LibraryId
 import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.storage.EntitySource
+import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.VersionedEntityStorageOnBuilder
-import com.intellij.testFramework.JUnit38AssumeSupportRunner
 import com.intellij.testFramework.LeakHunter
+import com.intellij.testFramework.common.runAll
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.concurrency.AppExecutorUtil
-import junit.framework.TestCase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.runner.RunWith
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.File
 import java.util.concurrent.Callable
+import kotlin.io.path.createFile
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(JUnit38AssumeSupportRunner::class)
-class ArtifactTest : ArtifactsTestCase() {
-
-  override fun tearDown() {
-    try {
-      ArtifactsTestingState.reset()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+@TestApplication
+class ArtifactTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  fun `test rename artifact via model`() = runWriteAction {
-    addArtifact("art")
+  private val fixture by artifactsTestFixture(projectFixture)
+  private val tempDir by tempPathFixture()
+  private val project get() = fixture.project
+  private val artifactManager get() = fixture.artifactManager
+
+  @AfterEach
+  fun tearDown() {
+    runAll(
+      { ArtifactsTestingState.reset() },
+      {
+        runWriteActionAndWait {
+          WorkspaceModel.getInstance(project).updateProjectModel {
+            it.replaceBySource({ source -> source == MySource }, MutableEntityStorage.create())
+          }
+        }
+      },
+    )
+  }
+
+  @Test
+  fun `test rename artifact via model`(): Unit = runWriteActionAndWait {
+    fixture.addArtifact("art")
 
     val anotherName = "anotherName"
 
@@ -101,18 +124,20 @@ class ArtifactTest : ArtifactsTestCase() {
     }
 
     val artifactObject = artifactManager.artifacts.single()
-    TestCase.assertEquals(anotherName, artifactObject.name)
+    assertEquals(anotherName, artifactObject.name)
   }
 
-  fun `test add artifact via model 2`() = runWriteAction {
-    addArtifact("A")
-    addArtifact("A2")
+  @Test
+  fun `test add artifact via model 2`(): Unit = runWriteActionAndWait {
+    fixture.addArtifact("A")
+    fixture.addArtifact("A2")
 
     val artifactsCount = artifactManager.artifacts.size
-    TestCase.assertEquals(2, artifactsCount)
+    assertEquals(2, artifactsCount)
   }
 
-  fun `test add artifact mix bridge and model`() = runWriteAction {
+  @Test
+  fun `test add artifact mix bridge and model`(): Unit = runWriteActionAndWait {
     val workspaceModel = WorkspaceModel.getInstance(project)
 
     // Add via model
@@ -123,17 +148,18 @@ class ArtifactTest : ArtifactsTestCase() {
     }
 
     // Add via bridge
-    addArtifact("AnotherName")
+    fixture.addArtifact("AnotherName")
 
-    rename(artifactManager.findArtifact("MyName"), "NameThree")
+    fixture.rename(artifactManager.findArtifact("MyName")!!, "NameThree")
 
     val artifacts = artifactManager.artifacts
-    TestCase.assertEquals(2, artifacts.size)
-    TestCase.assertTrue(artifacts.any { it.name == "AnotherName" })
-    TestCase.assertTrue(artifacts.any { it.name == "NameThree" })
+    assertEquals(2, artifacts.size)
+    assertTrue(artifacts.any { it.name == "AnotherName" })
+    assertTrue(artifacts.any { it.name == "NameThree" })
   }
 
-  fun `test add artifact mix bridge and model rename via model`() = runWriteAction {
+  @Test
+  fun `test add artifact mix bridge and model rename via model`(): Unit = runWriteActionAndWait {
     val workspaceModel = WorkspaceModel.getInstance(project)
 
     // Add via model
@@ -144,7 +170,7 @@ class ArtifactTest : ArtifactsTestCase() {
     }
 
     // Add via bridge
-    addArtifact("AnotherName")
+    fixture.addArtifact("AnotherName")
 
     workspaceModel.updateProjectModel {
       val artifactEntity = it.resolve(ArtifactId("MyName"))!!
@@ -154,16 +180,17 @@ class ArtifactTest : ArtifactsTestCase() {
     }
 
     val artifacts = artifactManager.artifacts
-    TestCase.assertEquals(2, artifacts.size)
-    TestCase.assertTrue(artifacts.any { it.name == "AnotherName" })
-    TestCase.assertTrue(artifacts.any { it.name == "NameThree" })
+    assertEquals(2, artifacts.size)
+    assertTrue(artifacts.any { it.name == "AnotherName" })
+    assertTrue(artifacts.any { it.name == "NameThree" })
   }
 
+  @Test
   fun `test edit file copy path via model`() {
-    val file1 = createTempFile("file1.txt", null)
-    val file2 = createTempFile("file2.txt", null)
-    addArtifact("a", TestPackagingElementBuilder.root(project).file(file1.systemIndependentPath).build())
-    runWriteAction {
+    val file1 = createTempFile("file1.txt")
+    val file2 = createTempFile("file2.txt")
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).file(file1.systemIndependentPath).build())
+    runWriteActionAndWait {
       val workspaceModel = WorkspaceModel.getInstance(project)
       workspaceModel.updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
@@ -174,15 +201,16 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
     
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as FileCopyPackagingElement
     assertEquals(file2.systemIndependentPath, element.filePath)
   }
 
+  @Test
   fun `test edit file renamed output name via model`() {
-    val file1 = createTempFile("file1.txt", null)
-    addArtifact("a", TestPackagingElementBuilder.root(project).file(file1.systemIndependentPath).build())
-    runWriteAction {
+    val file1 = createTempFile("file1.txt")
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).file(file1.systemIndependentPath).build())
+    runWriteActionAndWait {
       WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
         val elementEntity = artifactEntity.rootElement!!.children.single() as FileCopyPackagingElementEntity
@@ -192,14 +220,15 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
 
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as FileCopyPackagingElement
     assertEquals("AnotherName", element.renamedOutputFileName)
   }
 
+  @Test
   fun `test edit directory name via model`() {
-    addArtifact("a", TestPackagingElementBuilder.root(project).dir("MyDirectory").build())
-    runWriteAction {
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).dir("MyDirectory").build())
+    runWriteActionAndWait {
       WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
         val elementEntity = artifactEntity.rootElement!!.children.single() as DirectoryPackagingElementEntity
@@ -209,14 +238,15 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
 
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as DirectoryPackagingElement
     assertEquals("AnotherName", element.directoryName)
   }
 
+  @Test
   fun `test edit archive name via model`() {
-    addArtifact("a", TestPackagingElementBuilder.root(project).archive("MyArchive").build())
-    runWriteAction {
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).archive("MyArchive").build())
+    runWriteActionAndWait {
       WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
         val elementEntity = artifactEntity.rootElement!!.children.single() as ArchivePackagingElementEntity
@@ -226,18 +256,19 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
 
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as ArchivePackagingElement
     assertEquals("AnotherName", element.archiveFileName)
   }
 
+  @Test
   fun `test edit change library via model`() {
-    val library = runWriteAction {
-      LibraryTablesRegistrar.getInstance().getLibraryTable(project).createLibrary(name)
+    val library = runWriteActionAndWait {
+      LibraryTablesRegistrar.getInstance().getLibraryTable(project).createLibrary("test edit change library via model")
     }
 
-    addArtifact("a", TestPackagingElementBuilder.root(project).lib(library).build())
-    runWriteAction {
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).lib(library).build())
+    runWriteActionAndWait {
       WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
         val elementEntity = artifactEntity.rootElement!!.children.single() as LibraryFilesPackagingElementEntity
@@ -247,16 +278,17 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
 
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as LibraryPackagingElement
     assertEquals("module", element.level)
     assertEquals("123", element.libraryName)
     assertEquals("MyModule", element.moduleName)
   }
 
+  @Test
   fun `test edit extracted directory via model`() {
-    addArtifact("a", TestPackagingElementBuilder.root(project).extractedDir("/test/test", "/path/in/jar").build())
-    runWriteAction {
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).extractedDir("/test/test", "/path/in/jar").build())
+    runWriteActionAndWait {
       WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
         val elementEntity = artifactEntity.rootElement!!.children.single() as ExtractedDirectoryPackagingElementEntity
@@ -266,14 +298,15 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
 
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as ExtractedDirectoryPackagingElement
     assertEquals("/another/test", element.pathInJar)
   }
 
+  @Test
   fun `test edit file copy via model`() {
-    addArtifact("a", TestPackagingElementBuilder.root(project).file("/test/test").build())
-    runWriteAction {
+    fixture.addArtifact("a", TestPackagingElementBuilder.root(project).file("/test/test").build())
+    runWriteActionAndWait {
       WorkspaceModel.getInstance(project).updateProjectModel { builder ->
         val artifactEntity = builder.entities(ArtifactEntity::class.java).single()
         val elementEntity = artifactEntity.rootElement!!.children.single() as FileCopyPackagingElementEntity
@@ -283,12 +316,13 @@ class ArtifactTest : ArtifactsTestCase() {
       }
     }
 
-    val artifact = artifactManager.artifacts.single()
+    val artifact = runReadActionBlocking { artifactManager.artifacts.single() }
     val element = artifact.rootElement.children.single() as FileCopyPackagingElement
     assertEquals("output", element.renamedOutputFileName)
   }
 
-  fun `test add artifact mix bridge and model rename via model same name`() = runWriteAction {
+  @Test
+  fun `test add artifact mix bridge and model rename via model same name`(): Unit = runWriteActionAndWait {
     val workspaceModel = WorkspaceModel.getInstance(project)
 
     // Add via model
@@ -299,7 +333,7 @@ class ArtifactTest : ArtifactsTestCase() {
     }
 
     // Add via bridge
-    addArtifact("MyName")
+    fixture.addArtifact("MyName")
 
     workspaceModel.updateProjectModel {
       val artifactEntity = it.resolve(ArtifactId("MyName"))!!
@@ -309,12 +343,13 @@ class ArtifactTest : ArtifactsTestCase() {
     }
 
     val artifacts = artifactManager.artifacts
-    TestCase.assertEquals(2, artifacts.size)
-    TestCase.assertTrue(artifacts.any { it.name == "MyName2" })
-    TestCase.assertTrue(artifacts.any { it.name == "NameThree" })
+    assertEquals(2, artifacts.size)
+    assertTrue(artifacts.any { it.name == "MyName2" })
+    assertTrue(artifacts.any { it.name == "NameThree" })
   }
 
-  fun `test dispose modifiable model`() = runWriteAction {
+  @Test
+  fun `test dispose modifiable model`(): Unit = runWriteActionAndWait {
     val workspaceModel = WorkspaceModel.getInstance(project)
 
     // Add via model
@@ -335,9 +370,10 @@ class ArtifactTest : ArtifactsTestCase() {
     modifiableModel.dispose()
   }
 
+  @Test
   fun `test project does not keep bridges of disposed modifiable model`() {
-    val artifact = addArtifact("MyName")
-    val bridges = runWriteAction {
+    val artifact = fixture.addArtifact("MyName")
+    val bridges = runWriteActionAndWait {
       val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
       val modifiableArtifact = modifiableModel.getOrCreateModifiableArtifact(artifact)
       val addedArtifact = modifiableModel.addArtifact("Added", PlainArtifactType.getInstance())
@@ -347,7 +383,8 @@ class ArtifactTest : ArtifactsTestCase() {
     LeakHunter.checkLeak(project, ArtifactBridge::class.java) { bridge -> bridges.any { it === bridge } }
   }
 
-  fun `test commit of one model keeps bridges of another model`() = runWriteAction {
+  @Test
+  fun `test commit of one model keeps bridges of another model`(): Unit = runWriteActionAndWait {
     val workspaceModel = WorkspaceModel.getInstance(project)
     // Add via model, so the artifact has no bridge yet
     workspaceModel.updateProjectModel {
@@ -370,11 +407,12 @@ class ArtifactTest : ArtifactsTestCase() {
     assertSame(bridgeB, manager.findArtifact("X"))
   }
 
+  @Test
   fun `test project does not keep bridge of removed artifact`() {
-    val artifact = addArtifact("MyName")
-    deleteArtifact(artifact)
+    val artifact = fixture.addArtifact("MyName")
+    fixture.deleteArtifact(artifact)
     // The workspace model replays its last event, and the storage before the removal maps the bridge
-    addArtifact("Other")
+    fixture.addArtifact("Other")
     val workspaceModel = WorkspaceModel.getInstance(project)
     runBlocking {
       withTimeout(10.seconds) {
@@ -384,12 +422,13 @@ class ArtifactTest : ArtifactsTestCase() {
     LeakHunter.checkLeak(project, ArtifactBridge::class.java) { it === artifact }
   }
 
-  fun `test dir with same name`() = runWriteAction {
+  @Test
+  fun `test dir with same name`(): Unit = runWriteActionAndWait {
     val element_0 = DirectoryPackagingElement("Name-15")
     val element_1 = DirectoryPackagingElement("Name-15")
     element_0.addFirstChild(element_1)
     invokeAndWaitIfNeeded {
-      runWriteAction {
+      runWriteActionAndWait {
         ArtifactManager.getInstance(project).addArtifact("Artifact-0", PlainArtifactType.getInstance(), element_0)
       }
     }
@@ -414,7 +453,8 @@ class ArtifactTest : ArtifactsTestCase() {
     }
   }
 
-  fun `test another remove`() = runWriteAction {
+  @Test
+  fun `test another remove`(): Unit = runWriteActionAndWait {
     val element_0 = DirectoryPackagingElement("Name-19")
     val element_1 = DirectoryPackagingElement("Name-11")
     val element_2 = FileCopyPackagingElement("/Name-20", "Name-7")
@@ -474,8 +514,9 @@ class ArtifactTest : ArtifactsTestCase() {
     }
   }
 
-  fun `test custom element`() = runWriteAction {
-    PackagingElementType.EP_NAME.point.registerExtension(MyWorkspacePackagingElementType, this.testRootDisposable)
+  @Test
+  fun `test custom element`(): Unit = runWriteActionAndWait {
+    PackagingElementType.EP_NAME.point.registerExtension(MyWorkspacePackagingElementType, fixture.testRootDisposable)
 
     val workspaceModel = WorkspaceModel.getInstance(project)
     workspaceModel.updateProjectModel {
@@ -491,11 +532,12 @@ class ArtifactTest : ArtifactsTestCase() {
 
     val newArtifact = ArtifactManager.getInstance(project).artifacts.single()
     val packagingElement = newArtifact.rootElement.children.single() as MyWorkspacePackagingElement
-    TestCase.assertEquals("Name-2", packagingElement.state.data)
+    assertEquals("Name-2", packagingElement.state.data)
   }
 
-  fun `test unknown custom element`() = runWriteAction {
-    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testRootDisposable, {})
+  @Test
+  fun `test unknown custom element`(): Unit = runWriteActionAndWait {
+    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(fixture.testRootDisposable, {})
     val workspaceModel = WorkspaceModel.getInstance(project)
     workspaceModel.updateProjectModel {
       val customElement = CustomPackagingElementEntity("Custom-element", "<CustomPackagingElementState>\n" +
@@ -513,7 +555,8 @@ class ArtifactTest : ArtifactsTestCase() {
     assertTrue(newArtifact is InvalidArtifact)
   }
 
-  fun `test add root via model and get via bridge`() = runWriteAction {
+  @Test
+  fun `test add root via model and get via bridge`(): Unit = runWriteActionAndWait {
     val workspaceModel = WorkspaceModel.getInstance(project)
     workspaceModel.updateProjectModel {
       val rootElement = ArtifactRootElementEntity(MySource) {
@@ -527,12 +570,13 @@ class ArtifactTest : ArtifactsTestCase() {
     val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
     val modifiableArtifact = modifiableModel.artifacts.single()
     val element = modifiableArtifact.rootElement
-    TestCase.assertEquals(0, element.children.size)
+    assertEquals(0, element.children.size)
     modifiableModel.commit()
   }
 
-  fun `test custom composite package element`() = runWriteAction {
-    PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, this.testRootDisposable)
+  @Test
+  fun `test custom composite package element`(): Unit = runWriteActionAndWait {
+    PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, fixture.testRootDisposable)
 
     val artifactRoot = ArtifactRootElementImpl()
     val element_0 = MyCompositeWorkspacePackagingElement("Name-14", "Name-13")
@@ -544,36 +588,37 @@ class ArtifactTest : ArtifactsTestCase() {
     element_0.addFirstChild(element_1)
     artifactRoot.addFirstChild(element_0)
     invokeAndWaitIfNeeded {
-      runWriteAction {
+      runWriteActionAndWait {
         ArtifactManager.getInstance(project).addArtifact("Artifact-0", PlainArtifactType.getInstance(), artifactRoot)
       }
     }
 
     val artifact = ArtifactManager.getInstance(project).artifacts.single()
     val rootChildren = artifact.rootElement.children
-    TestCase.assertEquals(1, rootChildren.size)
+    assertEquals(1, rootChildren.size)
     val customElement = rootChildren.single() as MyCompositeWorkspacePackagingElement
-    TestCase.assertEquals("Name-14", customElement.state.data)
-    TestCase.assertEquals("Name-13", customElement.state.name)
+    assertEquals("Name-14", customElement.state.data)
+    assertEquals("Name-13", customElement.state.name)
 
     val directoryElement = customElement.children.single() as DirectoryPackagingElement
-    TestCase.assertEquals("Name-17", directoryElement.directoryName)
+    assertEquals("Name-17", directoryElement.directoryName)
   }
 
-  fun `test custom composite package element with adding new child`() = runWriteAction {
-    PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, this.testRootDisposable)
+  @Test
+  fun `test custom composite package element with adding new child`(): Unit = runWriteActionAndWait {
+    PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, fixture.testRootDisposable)
 
     val artifactRoot = ArtifactRootElementImpl()
     val element_0 = MyCompositeWorkspacePackagingElement("Name-14", "Name-13")
     artifactRoot.addFirstChild(element_0)
     invokeAndWaitIfNeeded {
-      runWriteAction {
+      runWriteActionAndWait {
         ArtifactManager.getInstance(project).addArtifact("Artifact-0", PlainArtifactType.getInstance(), artifactRoot)
       }
     }
 
     invokeAndWaitIfNeeded {
-      runWriteAction {
+      runWriteActionAndWait {
         val artifactManager = ArtifactManager.getInstance(project)
         val artifact = artifactManager.artifacts.single()
         val modifiableModel = artifactManager.createModifiableModel()
@@ -586,17 +631,18 @@ class ArtifactTest : ArtifactsTestCase() {
 
     val artifact = ArtifactManager.getInstance(project).artifacts.single()
     val rootChildren = artifact.rootElement.children
-    TestCase.assertEquals(1, rootChildren.size)
+    assertEquals(1, rootChildren.size)
     val customElement = rootChildren.single() as MyCompositeWorkspacePackagingElement
-    TestCase.assertEquals("Name-14", customElement.state.data)
-    TestCase.assertEquals("Name-13", customElement.state.name)
+    assertEquals("Name-14", customElement.state.data)
+    assertEquals("Name-13", customElement.state.name)
 
     val directoryElement = customElement.children.single() as DirectoryPackagingElement
-    TestCase.assertEquals("Name-1", directoryElement.directoryName)
+    assertEquals("Name-1", directoryElement.directoryName)
   }
 
-  fun `test complicated packaging elements structure`() = runWriteAction {
-    PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, this.testRootDisposable)
+  @Test
+  fun `test complicated packaging elements structure`(): Unit = runWriteActionAndWait {
+    PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, fixture.testRootDisposable)
 
     val artifactRoot = ArtifactRootElementImpl()
     val element_0 = MyCompositeWorkspacePackagingElement("Name-3", "Name-11")
@@ -610,7 +656,7 @@ class ArtifactTest : ArtifactsTestCase() {
     element_0.addFirstChild(element_1_4)
     artifactRoot.addFirstChild(element_0)
     invokeAndWaitIfNeeded {
-      runWriteAction {
+      runWriteActionAndWait {
         ArtifactManager.getInstance(project).addArtifact("Artifact-0", PlainArtifactType.getInstance(), artifactRoot)
       }
     }
@@ -620,10 +666,11 @@ class ArtifactTest : ArtifactsTestCase() {
     assertTreesEquals(project, bridgeArtifact.rootElement, artifactEntity.rootElement!!)
   }
 
+  @Test
   fun `test async artifact initializing`() {
     repeat(1_000) {
       var rootEntity: ArtifactRootElementEntity? = null
-      runWriteAction {
+      runWriteActionAndWait {
         WorkspaceModel.getInstance(project).updateProjectModel {
           rootEntity = it addEntity ArtifactRootElementEntity(MySource) {
             children = emptyList()
@@ -638,15 +685,16 @@ class ArtifactTest : ArtifactsTestCase() {
 
       val service = AppExecutorUtil.createBoundedApplicationPoolExecutor("Test executor", JobSchedulerImpl.getCPUCoresCount())
       val res = ConcurrencyUtil.invokeAll(threads, service).map { it.get() }.toSet()
-      assertOneElement(res)
+      assertThat(res).hasSize(1)
     }
   }
 
+  @Test
   fun `test artifacts with exceptions during initialization`() {
     var exceptionsThrown: List<Int> = emptyList()
     repeat(4) {
       var rootEntity: ArtifactRootElementEntity? = null
-      runWriteAction {
+      runWriteActionAndWait {
         WorkspaceModel.getInstance(project).updateProjectModel {
           rootEntity = it addEntity ArtifactRootElementEntity(MySource) {
             children = emptyList()
@@ -664,9 +712,10 @@ class ArtifactTest : ArtifactsTestCase() {
 
       exceptionsThrown = ArtifactsTestingState.exceptionsThrows
     }
-    TestCase.assertEquals(listOf(1, 2, 3, 4), exceptionsThrown)
+    assertEquals(listOf(1, 2, 3, 4), exceptionsThrown)
   }
 
+  @Test
   fun `test async artifacts requesting`() {
     // This test checks that simultaneous requesting of artifacts from different threads won't lead to a multiple instances
     //   of the same artifact.
@@ -674,7 +723,7 @@ class ArtifactTest : ArtifactsTestCase() {
     repeat(1000) {
       val workspaceModel = WorkspaceModel.getInstance(project)
       val artifacts = workspaceModel.currentSnapshot.entities(ArtifactEntity::class.java).toList()
-      runWriteAction {
+      runWriteActionAndWait {
         workspaceModel.updateProjectModel {
           artifacts.forEach { artifact ->
             it.removeEntity(artifact)
@@ -683,7 +732,7 @@ class ArtifactTest : ArtifactsTestCase() {
       }
 
       repeat(10) { counter ->
-        runWriteAction {
+        runWriteActionAndWait {
           workspaceModel.updateProjectModel {
             it addEntity ArtifactEntity("Artifact-$counter", PlainArtifactType.ID, false, MySource) {
               rootElement = ArtifactRootElementEntity(MySource)
@@ -705,13 +754,14 @@ class ArtifactTest : ArtifactsTestCase() {
       for (i in res[0].indices) {
         val mainArtifact = res[0][i]
         for (j in 1..res.lastIndex) {
-          TestCase.assertSame(mainArtifact, res[j][i])
+          assertSame(mainArtifact, res[j][i])
         }
       }
     }
   }
 
-  fun `test commit and dispose modifiable model`() = runWriteAction {
+  @Test
+  fun `test commit and dispose modifiable model`(): Unit = runWriteActionAndWait {
     val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
     val artifact = modifiableModel.addArtifact("MyArtifact", PlainArtifactType.getInstance())
     modifiableModel.commit()
@@ -723,7 +773,8 @@ class ArtifactTest : ArtifactsTestCase() {
     modifiableModel2.dispose()
   }
 
-  fun `test replace root element`() = runWriteAction {
+  @Test
+  fun `test replace root element`(): Unit = runWriteActionAndWait {
     val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
     val artifact = modifiableModel.addArtifact("MyArtifact", PlainArtifactType.getInstance())
     val rootElement = ArtifactRootElementImpl()
@@ -737,11 +788,12 @@ class ArtifactTest : ArtifactsTestCase() {
     anotherModifiableModel.commit()
 
     val rootElements = WorkspaceModel.getInstance(project).currentSnapshot.entities(ArtifactRootElementEntity::class.java).toList()
-    assertOneElement(rootElements)
+    assertThat(rootElements).hasSize(1)
     Unit
   }
 
-  fun `test set property`() = runWriteAction {
+  @Test
+  fun `test set property`(): Unit = runWriteActionAndWait {
     runWithRegisteredExtension(MockArtifactPropertiesProvider(), ArtifactPropertiesProvider.EP_NAME) {
       val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
       val artifact = modifiableModel.addArtifact("MyArtifact", PlainArtifactType.getInstance())
@@ -758,29 +810,31 @@ class ArtifactTest : ArtifactsTestCase() {
         .entities(ArtifactPropertiesEntity::class.java)
         .filter { it.providerType == MockArtifactPropertiesProvider.getInstance().id }
         .toList()
-      assertEmpty(properties)
+      assertThat(properties).isEmpty()
     }
   }
 
-  fun `test default properties are added`() = runWriteAction {
+  @Test
+  fun `test default properties are added`(): Unit = runWriteActionAndWait {
     runWithRegisteredExtension(MockArtifactPropertiesProvider(), ArtifactPropertiesProvider.EP_NAME) {
       val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
       val artifact = modifiableModel.addArtifact("MyArtifact", PlainArtifactType.getInstance())
       modifiableModel.commit()
 
       val defaultProperties = artifact.getProperties(MockArtifactPropertiesProvider.getInstance())
-      TestCase.assertNotNull(defaultProperties)
+      assertNotNull(defaultProperties)
     }
   }
 
-  fun `test default properties are added with modification`() = runWriteAction {
+  @Test
+  fun `test default properties are added with modification`(): Unit = runWriteActionAndWait {
     runWithRegisteredExtension(MockArtifactPropertiesProvider(), ArtifactPropertiesProvider.EP_NAME) {
       val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
       val artifact = modifiableModel.addArtifact("MyArtifact", PlainArtifactType.getInstance())
       modifiableModel.commit()
 
       val defaultProperties = artifact.getProperties(MockArtifactPropertiesProvider.getInstance())
-      TestCase.assertNotNull(defaultProperties)
+      assertNotNull(defaultProperties)
 
       val modifiableModel1 = ArtifactManager.getInstance(project).createModifiableModel()
       val modifiableArtifact = modifiableModel1.getOrCreateModifiableArtifact(artifact)
@@ -788,12 +842,13 @@ class ArtifactTest : ArtifactsTestCase() {
       modifiableModel1.commit()
 
       val defaultProperties2 = artifact.getProperties(MockArtifactPropertiesProvider.getInstance())
-      TestCase.assertNotNull(defaultProperties2)
+      assertNotNull(defaultProperties2)
       assertEquals("123", (defaultProperties2 as MockArtifactProperties).data)
     }
   }
 
-  fun `test work with removed artifact via bridge`() = runWriteAction {
+  @Test
+  fun `test work with removed artifact via bridge`(): Unit = runWriteActionAndWait {
     WorkspaceModel.getInstance(project).updateProjectModel {
       it addEntity ArtifactEntity("MyArtifact", PlainArtifactType.getInstance().id, true, MySource) {
         rootElement = ArtifactRootElementEntity(MySource)
@@ -810,8 +865,9 @@ class ArtifactTest : ArtifactsTestCase() {
     Unit
   }
 
-  fun `test invalid artifact`() = runWriteAction {
-    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testRootDisposable, {})
+  @Test
+  fun `test invalid artifact`(): Unit = runWriteActionAndWait {
+    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(fixture.testRootDisposable, {})
     val workspaceModel = WorkspaceModel.getInstance(project)
     workspaceModel.updateProjectModel {
       val customElement = CustomPackagingElementEntity("Custom-element", "<CustomPackagingElementState>\n" +
@@ -829,8 +885,10 @@ class ArtifactTest : ArtifactsTestCase() {
 
     // Assert empty and assert no exceptions
     // Invalid artifact always has only one root element without children
-    assertEmpty(newArtifact.rootElement.children)
+    assertThat(newArtifact.rootElement.children).isEmpty()
   }
+
+  private fun createTempFile(name: String): File = tempDir.resolve(name).createFile().toFile()
 
   private inline fun <T : Any> runWithRegisteredExtension(extension: T, extensionPoint: ExtensionPointName<T>, action: () -> Unit) {
     val disposable = Disposer.newDisposable()
@@ -846,7 +904,7 @@ class ArtifactTest : ArtifactsTestCase() {
   private fun <T : Any> registerExtension(type: T, extensionPointName: ExtensionPointName<T>, disposable: Disposable) {
     val artifactTypeDisposable = Disposer.newDisposable()
     Disposer.register(disposable, Disposable {
-      runWriteAction {
+      runWriteActionAndWait {
         Disposer.dispose(artifactTypeDisposable)
       }
     })

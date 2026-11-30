@@ -3,8 +3,15 @@ package com.intellij.compiler.artifacts;
 import com.intellij.packaging.elements.CompositePackagingElement;
 import com.intellij.packaging.elements.PackagingElement;
 import com.intellij.packaging.elements.PackagingElementFactory;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class PackagingElementFactoryTest extends PackagingElementsTestCase {
+import static com.intellij.compiler.artifacts.ArtifactsTestFixture.assertLayout;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+@TestApplication
+public class PackagingElementFactoryTest {
+  @Test
   public void testDirectory() {
     final CompositePackagingElement<?> root = createRoot();
 
@@ -35,6 +42,7 @@ public class PackagingElementFactoryTest extends PackagingElementsTestCase {
       """);
   }
 
+  @Test
   public void testArchive() {
     final CompositePackagingElement<?> root = createRoot();
     final CompositePackagingElement<?> archive = archive(root, "/a/out.jar");
@@ -46,6 +54,7 @@ public class PackagingElementFactoryTest extends PackagingElementsTestCase {
       """);
   }
   
+  @Test
   public void testFileCopy() {
     assertLayout(file("/", "/temp/file.txt"), "file:/temp/file.txt\n");
     assertLayout(file("/xxx/yyy/", "/temp/file.txt"), """
@@ -55,6 +64,7 @@ public class PackagingElementFactoryTest extends PackagingElementsTestCase {
       """);
   }
 
+  @Test
   public void testDirectoryCopy() {
     assertLayout(dir("/", "/temp/dir"), "dir:/temp/dir");
     assertLayout(dir("/aaa/bbb", "/temp/dir"), """
