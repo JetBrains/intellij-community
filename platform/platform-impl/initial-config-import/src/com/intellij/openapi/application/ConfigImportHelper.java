@@ -1174,6 +1174,7 @@ public final class ConfigImportHelper {
     new com.intellij.openapi.application.migrations.CwmMigration261().migratePlugins(options);
     new com.intellij.openapi.application.migrations.RustMigration262().migratePlugins(options);
     new com.intellij.openapi.application.migrations.AIAssistantMigration263().migratePlugins(options);
+    new com.intellij.openapi.application.migrations.NativeBuildToolsMigration271().migratePlugins(options);
   }
 
   private static void migrateGlobalPlugins(

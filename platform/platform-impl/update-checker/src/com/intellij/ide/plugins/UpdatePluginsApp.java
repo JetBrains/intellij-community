@@ -93,6 +93,7 @@ final class UpdatePluginsApp implements ApplicationStarter {
     hotfixInstallDependency(pluginsToUpdate, "com.intellij.bigdatatools.rfs", "intellij.bigdatatools.gcloud");
     hotfixInstallDependency(pluginsToUpdate, "com.intellij.bigdatatools.rfs", "intellij.bigdatatools.azure");
     hotfixInstallDependency(pluginsToUpdate, "com.jetbrains.rust", "com.intellij.nativeDebug");
+    hotfixInstallDependency(pluginsToUpdate, "com.intellij.clion", "com.intellij.nativeProfiling");
 
     logInfo(
       "** Plugins to update: " +
