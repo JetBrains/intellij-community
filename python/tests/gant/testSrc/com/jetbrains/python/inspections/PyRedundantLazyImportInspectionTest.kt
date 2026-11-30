@@ -127,6 +127,11 @@ class PyRedundantLazyImportInspectionTest : PyCodeInsightTestCase() {
     if len(sys.argv) > 2:
         sys.exit(2)
     decimal.Decimal(1)
+
+    match len(sys.argv):
+        case 0:
+            lazy import shutil  # WEAK_WARNING 'lazy' is redundant: 'shutil' is used while the module is being imported
+            shutil.which("python")
     """.trimIndent())
 
   @Test

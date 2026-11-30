@@ -9,14 +9,11 @@ import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.psi.PyClass;
-import com.jetbrains.python.psi.PyExceptPart;
-import com.jetbrains.python.psi.PyFinallyPart;
 import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyImportStatement;
-import com.jetbrains.python.psi.PyMatchStatement;
 import com.jetbrains.python.psi.PyStatement;
-import com.jetbrains.python.psi.PyTryPart;
+import com.jetbrains.python.psi.PyTryExceptStatement;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -25,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Reports invalid placement of {@code lazy} imports (PEP 810):
  * <ul>
- *   <li>inside a function, class, {@code try}/{@code except}/{@code finally} body, or {@code match}/{@code case} body</li>
+ *   <li>inside a function, class, or any part of a {@code try} statement</li>
  *   <li>{@code lazy from ... import *}</li>
  *   <li>{@code lazy from __future__ import ...}</li>
  * </ul>
@@ -38,7 +35,7 @@ public final class PyLazyImportInspection extends PyInspection {
    */
   @SuppressWarnings("unchecked")
   public static final Class<? extends PsiElement>[] FORBIDDEN_LAZY_IMPORT_CONTAINERS = new Class[] {
-    PyFunction.class, PyClass.class, PyTryPart.class, PyExceptPart.class, PyFinallyPart.class, PyMatchStatement.class
+    PyFunction.class, PyClass.class, PyTryExceptStatement.class
   };
 
   @Override

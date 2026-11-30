@@ -611,15 +611,44 @@ public class PythonKeywordCompletionTest {
                                          """)).doesNotContain(PyNames.LAZY));
   }
 
-  // PY-88664
+  @TestFor(issues = "PY-94600")
   @Test
-  public void testNoLazyInsideMatch() {
+  public void testLazyInsideMatch() {
     py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () ->
       assertThat(doTestByText("""
                                          x = 1
                                          match x:
                                              case 1:
                                                  <caret>
+                                         """)).contains(PyNames.LAZY));
+  }
+
+  @TestFor(issues = "PY-94600")
+  @Test
+  public void testNoLazyInTryWithinCase() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () ->
+      assertThat(doTestByText("""
+                                         x = 1
+                                         match x:
+                                             case 1:
+                                                 try:
+                                                     <caret>
+                                                 except ImportError:
+                                                     pass
+                                         """)).doesNotContain(PyNames.LAZY));
+  }
+
+  @TestFor(issues = "PY-94600")
+  @Test
+  public void testNoLazyInsideTryElse() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () ->
+      assertThat(doTestByText("""
+                                         try:
+                                             pass
+                                         except ImportError:
+                                             pass
+                                         else:
+                                             <caret>
                                          """)).doesNotContain(PyNames.LAZY));
   }
 

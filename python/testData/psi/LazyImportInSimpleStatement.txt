@@ -1,0 +1,67 @@
+PyFile:LazyImportInSimpleStatement.py
+  PyIfStatement
+    PyIfPartIf
+      PsiElement(Py:IF_KEYWORD)('if')
+      PsiWhiteSpace(' ')
+      PyBoolLiteralExpression
+        PsiElement(Py:TRUE_KEYWORD)('True')
+      PsiElement(Py:COLON)(':')
+      PsiWhiteSpace(' ')
+      PyStatementList
+        PyImportStatement
+          PsiElement(Py:LAZY_KEYWORD)('lazy')
+          PsiWhiteSpace(' ')
+          PsiElement(Py:IMPORT_KEYWORD)('import')
+          PsiWhiteSpace(' ')
+          PyImportElement:os
+            PyReferenceExpression: os
+              PsiElement(Py:IDENTIFIER)('os')
+  PsiWhiteSpace('\n')
+  PyAssignmentStatement
+    PyTargetExpression: x
+      PsiElement(Py:IDENTIFIER)('x')
+    PsiWhiteSpace(' ')
+    PsiElement(Py:EQ)('=')
+    PsiWhiteSpace(' ')
+    PyNumericLiteralExpression
+      PsiElement(Py:INTEGER_LITERAL)('1')
+    PsiElement(Py:SEMICOLON)(';')
+  PsiWhiteSpace(' ')
+  PyFromImportStatement
+    PsiElement(Py:LAZY_KEYWORD)('lazy')
+    PsiWhiteSpace(' ')
+    PsiElement(Py:FROM_KEYWORD)('from')
+    PsiWhiteSpace(' ')
+    PyReferenceExpression: os
+      PsiElement(Py:IDENTIFIER)('os')
+    PsiWhiteSpace(' ')
+    PsiElement(Py:IMPORT_KEYWORD)('import')
+    PsiWhiteSpace(' ')
+    PyImportElement:path
+      PyReferenceExpression: path
+        PsiElement(Py:IDENTIFIER)('path')
+  PsiWhiteSpace('\n')
+  PyMatchStatement
+    PsiElement(Py:MATCH_KEYWORD)('match')
+    PsiWhiteSpace(' ')
+    PyReferenceExpression: x
+      PsiElement(Py:IDENTIFIER)('x')
+    PsiElement(Py:COLON)(':')
+    PsiWhiteSpace('\n    ')
+    PyCaseClause
+      PsiElement(Py:CASE_KEYWORD)('case')
+      PsiWhiteSpace(' ')
+      PyLiteralPattern
+        PyNumericLiteralExpression
+          PsiElement(Py:INTEGER_LITERAL)('1')
+      PsiElement(Py:COLON)(':')
+      PsiWhiteSpace(' ')
+      PyStatementList
+        PyImportStatement
+          PsiElement(Py:LAZY_KEYWORD)('lazy')
+          PsiWhiteSpace(' ')
+          PsiElement(Py:IMPORT_KEYWORD)('import')
+          PsiWhiteSpace(' ')
+          PyImportElement:sys
+            PyReferenceExpression: sys
+              PsiElement(Py:IDENTIFIER)('sys')
