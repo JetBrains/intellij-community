@@ -2,8 +2,10 @@
 
 package com.intellij.patterns.compiler;
 
+import com.intellij.diagnostic.ControlFlowExceptionsKt;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringHash;
@@ -595,6 +597,11 @@ public final class PatternCompilerImpl<T> implements PatternCompiler<T> {
       return getCompiledPattern().getCondition();
     }
 
+    /**
+     * Compiled form of this pattern, built once on first use.
+     * When the compilation throws, the failure is logged, and the returned pattern accepts nothing and is not
+     * compiled again. A {@link ControlFlowException} passes through, and the next call compiles again.
+     */
     public ElementPattern<T> getCompiledPattern() {
       if (myCompiledPattern == null) {
         ElementPattern<?> result;
@@ -602,6 +609,7 @@ public final class PatternCompilerImpl<T> implements PatternCompiler<T> {
           result = compile();
         }
         catch (Throwable throwable) {
+          ControlFlowExceptionsKt.rethrowControlFlowException(throwable);
           onCompilationFailed(null, toString(), throwable);
           result = ALWAYS_FALSE;
         }

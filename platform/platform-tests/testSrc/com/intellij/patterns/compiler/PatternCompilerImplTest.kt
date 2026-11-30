@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.patterns.compiler
 
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.patterns.ElementPattern
 import com.intellij.patterns.ObjectPattern
 import com.intellij.patterns.PatternCondition
 import com.intellij.patterns.StandardPatterns
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class PatternCompilerImplTest {
   @Test
@@ -45,6 +48,26 @@ class PatternCompilerImplTest {
     @Suppress("UNCHECKED_CAST")
     return PatternCompilerImpl<Any>(listOf(patternClass)).compileElementPattern(text)
       as PatternCompilerImpl.LazyPresentablePattern<Any>
+  }
+
+  @Test
+  fun cancelledCompilationIsNotCached() {
+    @Suppress("UNCHECKED_CAST")
+    val pattern = PatternCompilerImpl<Any>(listOf(CancelOncePatterns::class.java)).compileElementPattern("cancelOnce()")
+      as PatternCompilerImpl.LazyPresentablePattern<Any>
+
+    assertThrows(ProcessCanceledException::class.java) { pattern.compiledPattern }
+    assertTrue(pattern.compiledPattern.accepts("any"))
+  }
+
+  object CancelOncePatterns {
+    private val calls = AtomicInteger()
+
+    @JvmStatic
+    fun cancelOnce(): ElementPattern<Any> {
+      if (calls.getAndIncrement() == 0) throw ProcessCanceledException()
+      return StandardPatterns.`object`()
+    }
   }
 
   class SubclassPattern : ObjectPattern<String, SubclassPattern>(String::class.java) {
