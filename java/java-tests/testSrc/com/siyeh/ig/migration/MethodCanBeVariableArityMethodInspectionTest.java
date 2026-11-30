@@ -3,8 +3,8 @@ package com.siyeh.ig.migration;
 
 import com.intellij.codeInspection.InspectionProfileEntry;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.JavaTestProject;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
 import com.intellij.testFramework.junit5.AnalysisHostTest;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.siyeh.ig.JavaInspectionFixture;
@@ -17,12 +17,13 @@ import static com.siyeh.ig.InspectionTestFixtures.javaInspectionFixture;
 @AnalysisHostTest
 public class MethodCanBeVariableArityMethodInspectionTest {
 
-  private static final ProjectDescriptor JAVA_HIGHEST_WITH_OLD_ANNOTATIONS = new ProjectDescriptor(LanguageLevel.HIGHEST) {
-    @Override
-    public @NotNull String getJetBrainsAnnotationsCoordinates() {
-      return "org.jetbrains:annotations-java5:24.0.0";
-    }
-  };
+  private static final JavaLightProjectDescriptor JAVA_HIGHEST_WITH_OLD_ANNOTATIONS =
+    new JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
+      @Override
+      public @NotNull String getJetBrainsAnnotationsCoordinates() {
+        return "org.jetbrains:annotations-java5:24.0.0";
+      }
+    };
 
   private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(JAVA_HIGHEST_WITH_OLD_ANNOTATIONS);
   private final TestFixture<? extends JavaInspectionFixture> inspectionFixture =

@@ -1,8 +1,8 @@
 package com.siyeh.ig.controlflow;
 
 import com.intellij.codeInspection.InspectionProfileEntry;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.JavaTestProject;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.testFramework.junit5.AnalysisHostTest;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.siyeh.ig.JavaInspectionFixture;
@@ -14,7 +14,7 @@ import static com.siyeh.ig.InspectionTestFixtures.javaInspectionFixtureByTestNam
 
 @AnalysisHostTest
 public class ExpressionComparedToItselfInspectionTest {
-  private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_21_ANNOTATED);
+  private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(JavaLightProjectDescriptors.JAVA_21_ANNOTATED);
   private final TestFixture<? extends JavaInspectionFixture> inspectionFixture =
     javaInspectionFixtureByTestName(projectFixture, testName -> getInspection(testName));
 

@@ -24,7 +24,7 @@ import com.intellij.psi.javadoc.PsiDocTag;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.NeedsIndex;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -54,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestApplication
 @IndexingModeTemplate
 public class JavadocCompletionTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightCompletionProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_LATEST);
+  private static final TestFixture<LightJavaProject> projectFixture = lightCompletionProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST);
   private final TestFixture<LightCompletionFixture> completion =
     lightCompletionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/javadoc/");
 

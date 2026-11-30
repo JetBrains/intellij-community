@@ -5,7 +5,7 @@ import com.intellij.JavaTestUtil;
 import com.intellij.codeInspection.IncorrectLazyConstantUsageInspection;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -19,8 +19,8 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 
 @TestApplication
 public class IncorrectLazyCollectionUsageInspectionTest {
-  private static final LightJavaCodeInsightFixtureTestCase.ProjectDescriptor DESCRIPTOR =
-    new LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.JDK_26_PREVIEW) {
+  private static final JavaLightProjectDescriptor DESCRIPTOR =
+    new JavaLightProjectDescriptor(LanguageLevel.JDK_26_PREVIEW) {
       //otherwise it is impossible to override List, Map
       @Override
       public Sdk getSdk() {

@@ -8,7 +8,7 @@ import com.intellij.codeInsight.daemon.HighlightDisplayKey
 import com.intellij.codeInspection.DeprecationUtil
 import com.intellij.codeInspection.deprecation.MarkedForRemovalInspection
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_9
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_9
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

@@ -13,7 +13,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiClass
 import com.intellij.refactoring.introduce.PsiIntroduceTarget
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_21
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_21
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

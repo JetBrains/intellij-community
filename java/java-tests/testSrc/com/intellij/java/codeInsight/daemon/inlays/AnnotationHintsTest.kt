@@ -7,7 +7,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_21
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_21
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

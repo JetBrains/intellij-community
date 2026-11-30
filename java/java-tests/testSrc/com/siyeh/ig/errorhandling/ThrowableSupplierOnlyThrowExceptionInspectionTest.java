@@ -1,8 +1,8 @@
 // Copyright 2000-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.siyeh.ig.errorhandling;
 
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.JavaTestProject;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.testFramework.junit5.AnalysisHostTest;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtilRt;
@@ -16,7 +16,7 @@ import static com.siyeh.ig.LightJavaInspectionFixture.INSPECTION_GADGETS_TEST_DA
 
 @AnalysisHostTest
 public class ThrowableSupplierOnlyThrowExceptionInspectionTest {
-  private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8);
+  private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(JavaLightProjectDescriptors.JAVA_8);
   private final TestFixture<? extends JavaInspectionFixture> inspectionFixture =
     javaInspectionFixture(projectFixture, () -> new ThrowableSupplierOnlyThrowExceptionInspection(), ArrayUtilRt.EMPTY_STRING_ARRAY,
       INSPECTION_GADGETS_TEST_DATA_PATH + "com/siyeh/igtest/errorhandling/throwable_supplier_only_throw_exception");

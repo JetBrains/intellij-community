@@ -6,7 +6,7 @@ import com.intellij.codeInsight.daemon.quickFix.LightQuickFixFixture;
 import com.intellij.codeInspection.classCanBeRecord.ClassCanBeRecordInspection;
 import com.intellij.codeInspection.classCanBeRecord.ClassCanBeRecordInspection.ConversionStrategy;
 import com.intellij.refactoring.BaseRefactoringProcessor;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -27,9 +27,9 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 @TestApplication
 public class ClassCanBeRecordInspectionTest {
   private static final String TEST_DATA_PATH = JavaTestUtil.getJavaTestDataPath() + "/inspection/classCanBeRecord";
-  private static final TestFixture<LightJavaProject> java21ProjectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_21);
-  private static final TestFixture<LightJavaProject> java23ProjectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_23);
-  private static final TestFixture<LightJavaProject> javaXProjectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_X);
+  private static final TestFixture<LightJavaProject> java21ProjectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_21);
+  private static final TestFixture<LightJavaProject> java23ProjectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_23);
+  private static final TestFixture<LightJavaProject> javaXProjectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_X);
   private final TestFixture<LightQuickFixFixture> java21QuickFixFixture =
     lightQuickFixFixture(java21ProjectFixture, TEST_DATA_PATH, ClassCanBeRecordInspectionTest::createInspections);
   private final TestFixture<LightQuickFixFixture> java23QuickFixFixture =

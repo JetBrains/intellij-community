@@ -6,7 +6,7 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiJavaModule
 import com.intellij.psi.impl.PsiJavaModuleModificationTracker
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.RunInEdt
@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 @RunInEdt(writeIntent = true)
 class PsiJavaModuleModificationTrackerTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK)
   }
 
   private val fixture by lightJavaCodeInsightFixture(projectFixture)

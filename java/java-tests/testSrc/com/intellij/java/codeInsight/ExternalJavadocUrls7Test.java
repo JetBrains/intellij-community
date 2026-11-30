@@ -24,7 +24,7 @@ import com.intellij.openapi.roots.JavadocOrderRootType;
 import com.intellij.openapi.roots.ModifiableRootModel;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +34,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 
 public class ExternalJavadocUrls7Test extends ExternalJavadocUrlsTest {
   private static final String DOC_URL = "https://docs.oracle.com/javase/7/docs/api/";
-  private static final ProjectDescriptor DESCRIPTOR = new ProjectDescriptor(LanguageLevel.JDK_1_7) {
+  private static final JavaLightProjectDescriptor DESCRIPTOR = new JavaLightProjectDescriptor(LanguageLevel.JDK_1_7) {
 
     @Override
     public Sdk getSdk() {

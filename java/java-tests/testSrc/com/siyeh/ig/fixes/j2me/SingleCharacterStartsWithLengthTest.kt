@@ -5,7 +5,7 @@ import com.intellij.JavaTestUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class SingleCharacterStartsWithLengthTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_1_4)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_1_4)
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture)
@@ -34,7 +34,7 @@ class SingleCharacterStartsWithLengthTest {
 @TestApplication
 class SingleCharacterStartsWithIsEmptyTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_1_6)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_1_6)
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture)

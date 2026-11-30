@@ -4,7 +4,7 @@ package com.siyeh.ig.style;
 import com.intellij.codeInspection.InspectionProfileEntry;
 import com.intellij.java.codeInsight.JSpecifyTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -20,7 +20,7 @@ import static com.siyeh.ig.LightJavaInspectionFixtureKt.lightJavaInspectionFixtu
  */
 @TestApplication
 public class TypeParameterExtendsObjectInspectionTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_8);
   private final TestFixture<LightJavaInspectionFixture> inspectionFixture =
     lightJavaInspectionFixture(projectFixture, () -> getInspection());
 

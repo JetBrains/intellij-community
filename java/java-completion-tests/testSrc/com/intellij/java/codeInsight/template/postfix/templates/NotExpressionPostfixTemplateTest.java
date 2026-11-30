@@ -4,7 +4,7 @@ package com.intellij.java.codeInsight.template.postfix.templates;
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.NeedsIndex;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -19,7 +19,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 @TestApplication
 @IndexingModeTemplate
 public class NotExpressionPostfixTemplateTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_11);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_11);
   private final TestFixture<PostfixTemplateFixture> postfix = postfixTemplateFixture(projectFixture, "not");
 
   @Test

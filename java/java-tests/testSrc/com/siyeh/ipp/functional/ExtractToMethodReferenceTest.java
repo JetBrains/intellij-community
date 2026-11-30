@@ -17,7 +17,7 @@ package com.siyeh.ipp.functional;
 
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -31,7 +31,7 @@ import static com.siyeh.ipp.IPPFixtureKt.ippFixture;
 
 @TestApplication
 public class ExtractToMethodReferenceTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_11);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_11);
   private final TestFixture<IPPFixture> ipp =
     ippFixture(projectFixture, "functional/extractToMethodReference", IntentionPowerPackBundle.message("extract.to.method.reference.intention.name"));
 

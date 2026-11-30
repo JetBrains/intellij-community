@@ -15,8 +15,8 @@
  */
 package com.siyeh.ig.controlflow;
 
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.JavaTestProject;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.testFramework.junit5.AnalysisHostTest;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtilRt;
@@ -32,7 +32,7 @@ import static com.siyeh.ig.LightJavaInspectionFixture.INSPECTION_GADGETS_TEST_DA
  */
 @AnalysisHostTest
 public class LoopConditionNotUpdatedInsideLoopInspectionTest {
-  private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9_ANNOTATED);
+  private static final TestFixture<? extends JavaTestProject> projectFixture = javaTestProjectFixture(JavaLightProjectDescriptors.JAVA_9_ANNOTATED);
   private final TestFixture<? extends JavaInspectionFixture> inspectionFixture =
     javaInspectionFixture(projectFixture, () -> new LoopConditionNotUpdatedInsideLoopInspection(), ArrayUtilRt.EMPTY_STRING_ARRAY,
       INSPECTION_GADGETS_TEST_DATA_PATH + "com/siyeh/igtest/controlflow/loop_condition_not_updated");

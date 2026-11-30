@@ -13,7 +13,7 @@ import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingM
 import com.intellij.psi.PsiMethod
 import com.intellij.testFramework.NeedsIndex
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.indexing.DumbModeAccessType
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +26,7 @@ import kotlin.math.min
 @IndexingModeTemplate
 class JavaReflectionParametersCompletionTest {
   companion object {
-    private val projectFixture = lightCompletionProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8)
+    private val projectFixture = lightCompletionProjectFixture(JavaLightProjectDescriptors.JAVA_8)
   }
 
   private val completion by lightCompletionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/reflectionParameters/")

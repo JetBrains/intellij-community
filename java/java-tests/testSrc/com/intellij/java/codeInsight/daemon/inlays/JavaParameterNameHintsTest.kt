@@ -3,6 +3,7 @@ package com.intellij.java.codeInsight.daemon.inlays
 
 import com.intellij.codeInsight.daemon.impl.ParameterHintsPresentationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_8_ANNOTATED
 import kotlin.time.Duration.Companion.minutes
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.codeInsight.hints.JavaInlayParameterHintsProvider
@@ -12,7 +13,6 @@ import com.intellij.lang.java.JavaLanguage
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.editor.Inlay
 import com.intellij.testFramework.EditorTestUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_8_ANNOTATED
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

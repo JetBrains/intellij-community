@@ -166,7 +166,6 @@ jvm_library(
         "//plugins/java-i18n",
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/statistics",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//plugins/grazie/src/test/testFramework",

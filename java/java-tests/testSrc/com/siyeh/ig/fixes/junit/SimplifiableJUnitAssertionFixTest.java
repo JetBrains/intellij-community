@@ -4,7 +4,7 @@ package com.siyeh.ig.fixes.junit;
 import com.intellij.JavaTestUtil;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.fixtures.MavenDependencyUtil;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -22,7 +22,7 @@ import static com.siyeh.ig.LightJavaInspectionFixtureKt.lightJavaInspectionFixtu
  */
 @TestApplication
 public class SimplifiableJUnitAssertionFixTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_18);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_18);
   private final TestFixture<LightJavaInspectionFixture> inspectionFixture =
     lightJavaInspectionFixture(projectFixture, () -> new SimplifiableAssertionInspection());
 

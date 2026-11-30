@@ -13,7 +13,7 @@ import com.intellij.psi.PsiModifierList;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -134,7 +134,7 @@ public final class MissingPackageInfoInspectionMixModeTest {
    * When {@code singleFileRootPrefix} is not {@code null}, it also adds each of {@code singleFileRootPaths} as a single-file source
    * root next to the light source root, with that package prefix.
    */
-  private static final class LayoutDescriptor extends ProjectDescriptor {
+  private static final class LayoutDescriptor extends JavaLightProjectDescriptor {
     private final boolean myPackageMatchesDirectory;
     private final @Nullable String mySingleFileRootPrefix;
     private final @NotNull List<String> mySingleFileRootPaths;

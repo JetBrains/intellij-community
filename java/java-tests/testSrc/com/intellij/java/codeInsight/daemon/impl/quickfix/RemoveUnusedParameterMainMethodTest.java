@@ -4,7 +4,7 @@ package com.intellij.java.codeInsight.daemon.impl.quickfix;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.deadCode.UnusedDeclarationInspection;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -20,7 +20,7 @@ import static com.siyeh.ig.LightJavaInspectionFixtureKt.lightJavaInspectionFixtu
 
 @TestApplication
 public class RemoveUnusedParameterMainMethodTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_25);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_25);
   private final TestFixture<LightJavaInspectionFixture> inspectionFixture =
     lightJavaInspectionFixture(projectFixture, () -> new UnusedDeclarationInspection(true));
 

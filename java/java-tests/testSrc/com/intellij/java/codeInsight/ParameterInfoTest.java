@@ -46,7 +46,7 @@ import com.intellij.testFramework.NeedsIndex;
 import com.intellij.testFramework.TestIndexingModeSupporter.IndexingMode;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.JavaIndexingModeCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
@@ -74,7 +74,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
 public class ParameterInfoTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_8);
   private final TestFixture<ParameterInfoFixture> parameterInfo =
     parameterInfoFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/codeInsight/parameterInfo/");
   private ParameterInfoFixture info;

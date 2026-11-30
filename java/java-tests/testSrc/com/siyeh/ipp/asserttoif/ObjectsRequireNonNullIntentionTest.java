@@ -17,7 +17,7 @@ package com.siyeh.ipp.asserttoif;
 
 import com.intellij.java.codeInspection.DataFlowInspectionTest;
 import com.intellij.java.codeInspection.DataFlowInspectionTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -36,7 +36,7 @@ import static com.siyeh.ipp.IPPFixtureKt.ippFixture;
  */
 @TestApplication
 public class ObjectsRequireNonNullIntentionTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_8);
   private final TestFixture<IPPFixture> ipp =
     ippFixture(projectFixture, "asserttoif/objects_require_non_null", IntentionPowerPackBundle.message("objects.require.non.null.intention.name"));
 

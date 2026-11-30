@@ -6,7 +6,7 @@ import com.intellij.codeInsight.daemon.impl.quickfix.InsertMissingTokenFix
 import com.intellij.codeInspection.redundantCast.RedundantCastInspection
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_15
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_15
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

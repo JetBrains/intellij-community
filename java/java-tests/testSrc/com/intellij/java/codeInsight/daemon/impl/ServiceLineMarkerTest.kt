@@ -14,7 +14,7 @@ import com.intellij.psi.PsiProvidesStatement
 import com.intellij.psi.PsiUsesStatement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.minutes
 @TestApplication
 class ServiceLineMarkerTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9)
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture)

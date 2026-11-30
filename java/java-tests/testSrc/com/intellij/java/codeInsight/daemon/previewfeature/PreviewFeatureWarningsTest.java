@@ -5,7 +5,7 @@ import com.intellij.JavaTestUtil;
 import com.intellij.codeInspection.preview.PreviewFeatureInspection;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -19,7 +19,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 
 @TestApplication
 public final class PreviewFeatureWarningsTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(new ProjectDescriptor(LanguageLevel.JDK_25_PREVIEW));
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(new JavaLightProjectDescriptor(LanguageLevel.JDK_25_PREVIEW));
   private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
 
   @NonNls static final String BASE_PATH = "/codeInsight/daemonCodeAnalyzer/previewfeature/warnings";

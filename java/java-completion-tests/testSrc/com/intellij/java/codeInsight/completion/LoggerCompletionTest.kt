@@ -12,7 +12,7 @@ import com.intellij.openapi.components.service
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate
 import com.intellij.testFramework.NeedsIndex
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_17
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_17
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.logging.JvmLoggingSettingsStorage
 import kotlinx.coroutines.Dispatchers

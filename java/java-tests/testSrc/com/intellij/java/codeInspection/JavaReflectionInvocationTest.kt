@@ -19,7 +19,7 @@ import com.intellij.JavaTestUtil
 import com.intellij.codeInspection.reflectiveAccess.JavaReflectionInvocationInspection
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class JavaReflectionInvocationTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_8)
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture)

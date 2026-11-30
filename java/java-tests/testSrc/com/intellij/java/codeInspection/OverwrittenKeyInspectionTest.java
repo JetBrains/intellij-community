@@ -6,7 +6,7 @@ package com.intellij.java.codeInspection;
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInspection.OverwrittenKeyInspection;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -19,7 +19,7 @@ import static com.siyeh.ig.LightJavaInspectionFixtureKt.lightJavaInspectionFixtu
 
 @TestApplication
 public class OverwrittenKeyInspectionTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9);
   private final TestFixture<LightJavaInspectionFixture> inspectionFixture =
     lightJavaInspectionFixture(projectFixture, () -> new OverwrittenKeyInspection());
 

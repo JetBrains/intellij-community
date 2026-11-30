@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.security.SecureRandom;
 import java.util.List;
 
-import static com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_LATEST;
+import static com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_LATEST;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

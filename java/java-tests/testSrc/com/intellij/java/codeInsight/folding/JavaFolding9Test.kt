@@ -17,7 +17,7 @@ package com.intellij.java.codeInsight.folding
 
 import com.intellij.openapi.application.readAction
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class JavaFolding9Test {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9)
   }
 
   private val folding by javaFoldingFixture(projectFixture)

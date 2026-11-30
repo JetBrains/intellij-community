@@ -5,7 +5,7 @@ import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.daemon.quickFix.LightQuickFixFixture;
 import com.intellij.codeInspection.BulkFileAttributesReadInspection;
 import com.intellij.refactoring.JavaRefactoringSettings;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -25,7 +25,7 @@ public class BulkFileAttributesReadFixJava9Test {
   private static final String TEST_DATA_PATH =
     JavaTestUtil.getJavaTestDataPath() + "/codeInsight/daemonCodeAnalyzer/quickFix/bulkFileAttributesRead";
   private static final TestFixture<LightJavaProject> projectFixture =
-    lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9);
+    lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9);
   private final TestFixture<LightQuickFixFixture> quickFixFixture =
     lightQuickFixFixture(projectFixture, TEST_DATA_PATH, () -> List.of(new BulkFileAttributesReadInspection()));
 

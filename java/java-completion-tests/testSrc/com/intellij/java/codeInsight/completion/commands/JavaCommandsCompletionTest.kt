@@ -58,7 +58,7 @@ import com.intellij.psi.PsiLocalVariable
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.NeedsIndex
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_21
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_21
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.replaceService
 import com.siyeh.ig.style.SizeReplaceableByIsEmptyInspection

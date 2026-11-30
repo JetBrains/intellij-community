@@ -18,7 +18,7 @@ package com.intellij.java.codeInspection;
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.daemon.quickFix.LightQuickFixFixture;
 import com.intellij.codeInspection.ObviousNullCheckInspection;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -37,7 +37,7 @@ import static com.siyeh.ig.LightJavaInspectionFixtureKt.lightJavaInspectionFixtu
 
 @TestApplication
 public class ObviousNullCheckInspectionTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_8_ANNOTATED);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_8_ANNOTATED);
   private final TestFixture<LightJavaInspectionFixture> inspectionFixture =
     lightJavaInspectionFixture(projectFixture, () -> new ObviousNullCheckInspection());
 
@@ -56,7 +56,7 @@ public class ObviousNullCheckInspectionTest {
   @TestApplication
   public static class ObviousNullCheckInspectionFixTest {
     private static final String FIX_TEST_DATA_PATH = JavaTestUtil.getJavaTestDataPath() + TEST_DATA_DIR;
-    private static final TestFixture<LightJavaProject> fixProjectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_11_ANNOTATED);
+    private static final TestFixture<LightJavaProject> fixProjectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_11_ANNOTATED);
     private final TestFixture<LightQuickFixFixture> fixQuickFixFixture =
       lightQuickFixFixture(fixProjectFixture, FIX_TEST_DATA_PATH, () -> List.of(new ObviousNullCheckInspection()));
 

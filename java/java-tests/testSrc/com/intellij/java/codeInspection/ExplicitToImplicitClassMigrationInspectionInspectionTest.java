@@ -22,7 +22,7 @@ import org.junit.jupiter.api.TestInfo;
 
 import java.io.IOException;
 
-import static com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK;
+import static com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;

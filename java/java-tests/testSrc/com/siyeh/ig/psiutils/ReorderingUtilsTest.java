@@ -9,7 +9,7 @@ import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiReturnStatement;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestApplication
 public class ReorderingUtilsTest {
   private static final TestFixture<LightJavaProject> projectFixture =
-    lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9_ANNOTATED);
+    lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9_ANNOTATED);
   private static final String PREFIX = """
     import java.util.Optional;
     import java.util.List;

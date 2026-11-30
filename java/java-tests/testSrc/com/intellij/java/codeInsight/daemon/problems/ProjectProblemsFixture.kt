@@ -9,7 +9,7 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.TestModeFlags
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
@@ -63,7 +63,7 @@ internal class ProjectProblemsFixture(
 }
 
 /**
- * Creates the project of the project problems tests, with the [LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK] descriptor.
+ * Creates the project of the project problems tests, with the [JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK] descriptor.
  * Declare it in a companion object.
  *
  * The fixture turns on the code vision and the project problems in the test mode before it opens the project.
@@ -74,7 +74,7 @@ internal fun projectProblemsProjectFixture(): TestFixture<LightJavaProject> = te
   TestModeFlags.set(CodeVisionHost.isCodeVisionTestKey, true, flagsDisposable)
   TestModeFlags.set(ProjectProblemUtils.ourTestingProjectProblems, true, flagsDisposable)
   val lightProject = try {
-    lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK).init()
+    lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK).init()
   }
   catch (e: Throwable) {
     Disposer.dispose(flagsDisposable)

@@ -12,7 +12,7 @@ import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -88,7 +88,7 @@ public class MoveAnnotationToPackageInfoFileFixTest {
   }
 
   /** Adds a library whose source root has a `package-info.java` of the package `com.example`. */
-  private static final class LibraryPackageInfoDescriptor extends ProjectDescriptor {
+  private static final class LibraryPackageInfoDescriptor extends JavaLightProjectDescriptor {
     LibraryPackageInfoDescriptor() {
       super(LanguageLevel.HIGHEST);
     }

@@ -12,7 +12,7 @@ import com.intellij.pom.java.LanguageLevel;
 import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 @TestApplication
 public class RawTypeCanBeGenericFixTest {
-  private static final ProjectDescriptor JDK_8_WITH_LEVEL_6 = new ProjectDescriptor(LanguageLevel.JDK_1_6) {
+  private static final JavaLightProjectDescriptor JDK_8_WITH_LEVEL_6 = new JavaLightProjectDescriptor(LanguageLevel.JDK_1_6) {
     @Override
     public Sdk getSdk() {
       return IdeaTestUtil.getMockJdk18();

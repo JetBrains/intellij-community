@@ -8,7 +8,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate
 import com.intellij.testFramework.NeedsIndex
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Assertions.assertIterableEquals
@@ -21,7 +21,7 @@ import kotlin.math.min
 @IndexingModeTemplate
 class JavaLangInvokeHandleCompletionTest {
   companion object {
-    private val projectFixture = lightCompletionProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9)
+    private val projectFixture = lightCompletionProjectFixture(JavaLightProjectDescriptors.JAVA_9)
   }
 
   private val completion by lightCompletionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/invokeHandle/")

@@ -11,9 +11,9 @@ import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_11
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_8
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_11
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_8
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -72,7 +72,7 @@ class LightJavaFixturesTest {
     val module = myFixture.module
     assertThat(module).isNotSameAs(firstModule)
     assertThat(readAction { moduleLevel(module) }).isEqualTo(LanguageLevel.JDK_1_8)
-    assertThat(readAction { moduleSdkName(module) }).isEqualTo((JAVA_8 as ProjectDescriptor).sdkName)
+    assertThat(readAction { moduleSdkName(module) }).isEqualTo((JAVA_8 as JavaLightProjectDescriptor).sdkName)
     assertThat(ProjectRootManager.getInstance(myFixture.project).projectSdk).isNull()
   }
 
@@ -80,7 +80,7 @@ class LightJavaFixturesTest {
   fun test4ClassDescriptorAgain(): Unit = timeoutRunBlocking {
     val module = myFixture.module
     assertThat(readAction { moduleLevel(module) }).isEqualTo(LanguageLevel.JDK_11)
-    assertThat(readAction { moduleSdkName(module) }).isEqualTo((JAVA_11 as ProjectDescriptor).sdkName)
+    assertThat(readAction { moduleSdkName(module) }).isEqualTo((JAVA_11 as JavaLightProjectDescriptor).sdkName)
   }
 
   private fun moduleLevel(module: Module): LanguageLevel? =

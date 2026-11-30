@@ -3,7 +3,7 @@ package com.intellij.java.codeInsight.highlighting
 
 import com.intellij.JavaTestUtil
 import com.intellij.codeInspection.deadCode.UnusedDeclarationInspection
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_8
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_8
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

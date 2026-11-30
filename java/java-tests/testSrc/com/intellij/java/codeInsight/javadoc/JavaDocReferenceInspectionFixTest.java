@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-import static com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_20;
+import static com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_20;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertTrue;

@@ -8,7 +8,7 @@ import com.intellij.openapi.roots.ModifiableRootModel;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.LightProjectDescriptor;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.fixtures.MavenDependencyUtil;
@@ -24,7 +24,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 @TestApplication
 public class OverrideImplementNullabilityTest {
   private static final String BASE_DIR = "/codeInsight/overrideImplement/nullability/";
-  private static final LightProjectDescriptor DESCRIPTOR = new LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.HIGHEST) {
+  private static final LightProjectDescriptor DESCRIPTOR = new JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
     @Override
     public Sdk getSdk() {
       return IdeaTestUtil.getMockJdk18();

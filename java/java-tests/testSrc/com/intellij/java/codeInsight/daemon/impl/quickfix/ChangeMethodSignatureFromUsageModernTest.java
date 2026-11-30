@@ -7,7 +7,7 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.roots.ContentEntry;
 import com.intellij.openapi.roots.ModifiableRootModel;
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.fixtures.MavenDependencyUtil;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -26,8 +26,8 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 public class ChangeMethodSignatureFromUsageModernTest {
   private static final String TEST_DATA_PATH =
     JavaTestUtil.getJavaTestDataPath() + "/codeInsight/daemonCodeAnalyzer/quickFix/changeMethodSignatureFromUsageModern";
-  private static final LightJavaCodeInsightFixtureTestCase.ProjectDescriptor DESCRIPTOR = 
-    new LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.JDK_25) {
+  private static final JavaLightProjectDescriptor DESCRIPTOR = 
+    new JavaLightProjectDescriptor(LanguageLevel.JDK_25) {
     @Override
     public void configureModule(@NotNull Module module, @NotNull ModifiableRootModel model, @NotNull ContentEntry contentEntry) {
       super.configureModule(module, model, contentEntry);

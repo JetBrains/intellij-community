@@ -18,7 +18,7 @@ package com.intellij.java.codeInsight.navigation
 import com.intellij.openapi.application.readAction
 import com.intellij.psi.PsiClass
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
@@ -88,7 +88,7 @@ class JavaReflectionClassNavigationTest {
 @TestApplication
 class Java9ReflectionClassNavigationTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9)
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture)

@@ -5,7 +5,7 @@ import com.intellij.JavaTestUtil
 import com.intellij.codeInsight.daemon.quickFix.lightQuickFixFixture
 import com.intellij.codeInsight.daemon.quickFix.lightQuickFixTestFiles
 import com.intellij.codeInspection.DuplicateBranchesInSwitchInspection
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_21
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_21
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.params.ParameterizedTest

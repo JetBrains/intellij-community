@@ -11,7 +11,7 @@ import com.intellij.openapi.roots.ModifiableRootModel;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.LightProjectDescriptor;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.fixtures.MavenDependencyUtil;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -30,7 +30,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 public class AnnotateAsNullMarkedFixTest {
   private static final String TEST_DATA_PATH =
     JavaTestUtil.getJavaTestDataPath() + "/codeInsight/daemonCodeAnalyzer/quickFix/annotateAsNullMarkedFix";
-  private static final LightProjectDescriptor DESCRIPTOR = new LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.HIGHEST) {
+  private static final LightProjectDescriptor DESCRIPTOR = new JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
     @Override
     public Sdk getSdk() {
       return IdeaTestUtil.getMockJdk18();

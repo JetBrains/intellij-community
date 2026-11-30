@@ -3,7 +3,7 @@ package com.siyeh.ig.internationalization;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.daemon.quickFix.LightQuickFixFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -24,8 +24,8 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 public class ImplicitDefaultCharsetUsageInspectionFixTest {
   private static final String TEST_DATA_PATH =
     JavaTestUtil.getJavaTestDataPath() + "/ig/com/siyeh/igtest/internationalization/implicit_default_charset_usage";
-  private static final TestFixture<LightJavaProject> java9ProjectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_9);
-  private static final TestFixture<LightJavaProject> java11ProjectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_11);
+  private static final TestFixture<LightJavaProject> java9ProjectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_9);
+  private static final TestFixture<LightJavaProject> java11ProjectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_11);
   private final TestFixture<LightQuickFixFixture> java9QuickFixFixture =
     lightQuickFixFixture(java9ProjectFixture, TEST_DATA_PATH, () -> List.of(new ImplicitDefaultCharsetUsageInspection()));
   private final TestFixture<LightQuickFixFixture> java11QuickFixFixture =

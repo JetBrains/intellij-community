@@ -5,7 +5,7 @@ import com.intellij.JavaTestUtil
 import com.intellij.codeInspection.ImplicitToExplicitClassBackwardMigrationInspection
 import com.intellij.codeInspection.MigrateFromJavaLangIoInspection
 import com.intellij.openapi.diagnostic.ReportingClassSubstitutor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_11
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_11
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

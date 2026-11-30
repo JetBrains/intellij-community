@@ -16,7 +16,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 @TestApplication
 public class ExternalJavadocUrlsTest {
   private static final String DOC_URL = "https://docs.oracle.com/en/java/javase/14/docs/api/";
-  private static final ProjectDescriptor DESCRIPTOR = new ProjectDescriptor(LanguageLevel.JDK_14) {
+  private static final JavaLightProjectDescriptor DESCRIPTOR = new JavaLightProjectDescriptor(LanguageLevel.JDK_14) {
     @Override
     public Sdk getSdk() {
        Sdk sdk = IdeaTestUtil.getMockJdk21();
