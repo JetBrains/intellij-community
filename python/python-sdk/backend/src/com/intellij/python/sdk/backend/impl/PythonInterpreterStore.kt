@@ -39,6 +39,7 @@ import com.intellij.python.sdk.backend.pathEnvRef
 import com.intellij.python.sdk.backend.projectDirOf
 import com.intellij.python.sdk.backend.pythonInterpreterOfKey
 import com.intellij.python.sdk.backend.pythonInterpreterResultAsync
+import com.intellij.python.sdk.backend.registerTarget
 import com.intellij.python.sdk.backend.recordOf
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
@@ -529,9 +530,15 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
       importRecord(key, tableSdk)
     }
 
-  /** Stores the record of [tableSdk] for [key], unless an earlier import of the same SDK already stored it. */
+  /**
+   * Stores the record of [tableSdk] for [key], unless an earlier import of the same SDK already stored it. A target SDK
+   * of an older build keeps its target in its data and in no project, so the import registers that target in the
+   * project, and the ref of [key] can name it. The project saves the id of the target, which an older build can leave
+   * unsaved, so the id that the ref names stays valid after the next start.
+   */
   private fun importRecord(key: PythonInterpreterKey, tableSdk: Sdk): PythonInterpreterKey? {
     val projectDir = project.interpreterOwnerProjectDir ?: return null
+    (tableSdk.sdkAdditionalData as? PyTargetAwareAdditionalData)?.targetEnvironmentConfiguration?.let { registerTarget(project, it) }
     val records = PythonInterpreterRecords.getInstance(project)
     if (records.recordOf(key) == null) records.put(key, recordOf(projectDir, key, tableSdk))
     return key
