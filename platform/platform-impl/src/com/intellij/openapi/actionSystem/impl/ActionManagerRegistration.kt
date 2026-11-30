@@ -610,6 +610,18 @@ internal fun replaceAction(actionId: String, newAction: AnAction, pluginId: Plug
   return oldAction
 }
 
+/**
+ * Maps each child of [group] to [groupId].
+ * [replaceAction] removes the child mappings of the replaced group, so the group that gets the children needs them again.
+ * Call it after [replaceAction], because the state does not skip a duplicate mapping.
+ */
+internal fun addChildGroupMappings(group: DefaultActionGroup, groupId: String, state: ActionManagerState) {
+  for (child in group.childActionsOrStubs) {
+    val childId = if (child is ActionStubBase) child.id else state.getActionId(child)
+    childId?.let { state.addGroupMapping(actionId = it, groupId = groupId) }
+  }
+}
+
 internal fun registerOrReplaceActionInner(
   element: XmlElement,
   id: String,
@@ -654,11 +666,8 @@ internal fun registerOrReplaceActionInner(
             action.popupDefinedInXml = true
           }
           action.mergeFrom(prev)
-          // replaceAction removed the replaced group's child mappings; the transplanted children stay members under the same id
-          prev.childActionsOrStubs.forEach { child ->
-            val childId = if (child is ActionStubBase) child.id else actionRegistrar.state.getActionId(child)
-            childId?.let { actionRegistrar.state.addGroupMapping(actionId = it, groupId = id) }
-          }
+          // the transplanted children stay members under the same id
+          addChildGroupMappings(group = prev, groupId = id, state = actionRegistrar.state)
         }
         else {
           reportActionManagerError(plugin, "'$id': \"$KEEP_CONTENT_ATTR_NAME\" cannot transplant content from ${prev.javaClass.name};" +
