@@ -1416,6 +1416,7 @@ f:com.intellij.codeInsight.navigation.actions.GotoDeclarationOnlyAction
 - <init>():V
 c:com.intellij.codeInsight.navigation.actions.GotoImplementationAction
 - com.intellij.codeInsight.actions.BaseCodeInsightAction
+- com.intellij.openapi.project.DumbAware
 - <init>():V
 - p:getHandler(com.intellij.openapi.actionSystem.DataContext):com.intellij.codeInsight.CodeInsightActionHandler
 - update(com.intellij.openapi.actionSystem.AnActionEvent):V

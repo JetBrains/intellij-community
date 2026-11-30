@@ -13,6 +13,7 @@ import com.intellij.ide.util.EditSourceUtil;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.platform.ide.navigation.NavigationOptions;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiElement;
@@ -29,7 +30,7 @@ import static com.intellij.codeInsight.navigation.CtrlMouseDataKt.getReferenceRa
 import static com.intellij.codeInsight.navigation.CtrlMouseDataKt.multipleTargetsCtrlMouseData;
 import static com.intellij.codeInsight.navigation.CtrlMouseDataKt.psiCtrlMouseData;
 
-public class GotoImplementationAction extends BaseCodeInsightAction implements CtrlMouseAction {
+public class GotoImplementationAction extends BaseCodeInsightAction implements CtrlMouseAction, DumbAware {
 
   @Override
   protected @NotNull CodeInsightActionHandler getHandler() {

@@ -8,6 +8,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.TextRange
 import com.intellij.platform.lsp.api.customization.LspGoToImplementationSupport
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
@@ -150,8 +151,11 @@ private fun wordAt(psiFile: PsiFile, offsetInFile: Int): String? {
  * Sends the
  * [textDocument/implementation](https://microsoft.github.io/language-server-protocol/specification/#textDocument_implementation)
  * request and converts the response to PSI elements in the target files.
+ *
+ * [DumbAware] because the server needs no index. Without the mark, [QueryExecutorBase.execute] waits for the smart
+ * mode, which never comes in JetBrains Light.
  */
-internal class LspDefinitionsScopedSearcher : QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>(true) {
+internal class LspDefinitionsScopedSearcher : QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>(true), DumbAware {
   override fun processQuery(queryParameters: DefinitionsScopedSearch.SearchParameters, consumer: Processor<in PsiElement>) {
     val sourceElement = queryParameters.element as? PomTargetPsiElement ?: return
     val target = sourceElement.target as? LspGotoImplementationTarget ?: return

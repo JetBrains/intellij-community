@@ -3,6 +3,7 @@ package com.intellij.platform.lsp
 
 import com.intellij.codeInsight.navigation.GotoImplementationHandler
 import com.intellij.codeInsight.navigation.GotoTargetHandler
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
@@ -14,6 +15,7 @@ import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.common.withPerformedAction
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiNamedElement
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -29,6 +31,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
@@ -155,6 +158,38 @@ internal class LspGoToImplementationTest {
       val target = gotoData.targets[0]
       assertEquals(implFile, target.containingFile.virtualFile)
       assertEquals(6, target.textOffset, "Navigation should go to the start of the target selection range")
+      serverSession.awaitExpected()
+    }
+
+    /**
+     * JetBrains Light holds every project in the dumb mode, see `IjLightDumbModeService`. The action is [com.intellij.openapi.project.DumbAware],
+     * so the action system keeps it enabled there, and the index-free LSP search still answers.
+     */
+    @Test
+    fun `the action works in the dumb mode`() = timeoutRunBlocking {
+      assertTrue(ActionManager.getInstance().getAction(IdeActions.ACTION_GOTO_IMPLEMENTATION).isDumbAware,
+                 "The action system disables an action that is not dumb aware for the whole dumb mode")
+
+      val implFile = codeInsightFixture.addFileToProject("dumbImpl.txt", "class FooImpl : Foo").virtualFile
+      val virtualFile = codeInsightFixture.configureByText("dumb.txt", "interface F<caret>oo").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val implUri = serverSession.fileUri(implFile)
+
+      serverSession.expectRequest(serverSession.IMPLEMENTATION) {
+        Either.forLeft(listOf(Location(implUri, Range(Position(0, 6), Position(0, 13)))))
+      }
+
+      val token = DumbModeTestUtils.startEternalDumbModeTask(project)
+      try {
+        val gotoData = gotoImplementationData()
+
+        assertNotNull(gotoData, "The action should get a source element in the dumb mode")
+        assertEquals(1, gotoData.targets.size, "Actual targets: ${gotoData.targets.contentToString()}")
+        assertEquals(implFile, gotoData.targets[0].containingFile.virtualFile)
+      }
+      finally {
+        DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(project, token)
+      }
       serverSession.awaitExpected()
     }
   }
