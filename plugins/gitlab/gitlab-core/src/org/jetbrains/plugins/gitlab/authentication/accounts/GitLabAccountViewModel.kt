@@ -12,6 +12,15 @@ import javax.swing.Action
 @ApiStatus.Internal
 interface GitLabAccountViewModel {
   fun loginAction(loginSource: GitLabLoginSource): Action
+
+  companion object {
+    fun create(
+      project: Project,
+      parentCs: CoroutineScope,
+      account: GitLabAccount,
+      accountManager: GitLabAccountManager,
+    ): GitLabAccountViewModel = GitLabAccountViewModelImpl(project, parentCs, account, accountManager)
+  }
 }
 
 internal class GitLabAccountViewModelImpl(

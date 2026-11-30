@@ -43,7 +43,6 @@ import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModel
-import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModelImpl
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestDetails
@@ -123,7 +122,7 @@ abstract class GitLabConnectedProjectViewModelBase(
   override val connectionId: String = connection.id
   override val projectCoordinates: GitLabProjectCoordinates = connection.repo.repository
 
-  override val accountVm: GitLabAccountViewModel = GitLabAccountViewModelImpl(project, cs, connection.account, accountManager)
+  override val accountVm: GitLabAccountViewModel = GitLabAccountViewModel.create(project, cs, connection.account, accountManager)
 
   override val avatarIconProvider: IconsProvider<GitLabUserDTO> = CachingIconsProvider(AsyncImageIconsProvider(cs, connection.imageLoader))
 
