@@ -8,6 +8,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.LspIntegrationProvider
@@ -43,17 +44,21 @@ private val logger = logger<LspNodeRuntimeDownloads>()
  * }
  * ```
  *
- * A descriptor started this way reads the runtime with [LspNodeRuntimeManager.getRuntime], which
- * cannot be null on the path that runs [startClient].
+ * A descriptor started this way reads the runtime with [LspNodeRuntimeManager.getRuntime] for the
+ * descriptor of the project, which cannot be null on the path that runs [startClient].
  *
- * @param project the project the download progress belongs to, and the project whose clients restart
+ * The runtime is for the environment of [project]. For a project on WSL, in Docker or on SSH, it is
+ * installed on that machine.
+ *
+ * @param project the project the download progress belongs to, the project whose clients restart, and
+ * the project whose environment gets the runtime
  * @param startClient starts the client. It runs at most once per `fileOpened` call, and only with the
  * runtime present.
  */
 @ApiStatus.Internal
 @ApiStatus.Experimental
 fun LspIntegrationProvider.withNodeRuntimeEnsured(project: Project, startClient: () -> Unit) {
-  if (LspNodeRuntimeManager.getInstance().getRuntime() != null) {
+  if (LspNodeRuntimeManager.getInstance().getRuntime(project.getEelDescriptor()) != null) {
     startClient()
     return
   }
@@ -64,7 +69,8 @@ fun LspIntegrationProvider.withNodeRuntimeEnsured(project: Project, startClient:
 /**
  * Downloads the Node.js runtime once, and restarts the clients of every provider that waits for it.
  *
- * There is one pinned runtime, so there is one download. Only the restart is per provider, because
+ * There is one pinned runtime per environment, and a project has one environment, so there is one
+ * download. Only the restart is per provider, because
  * [LspClientManager.startClientsIfNeeded] takes one provider class.
  */
 @Service(Service.Level.PROJECT)
@@ -108,7 +114,7 @@ internal class LspNodeRuntimeDownloads(private val project: Project) {
       true,
     ) {
       override fun run(indicator: ProgressIndicator) {
-        val runtime = LspNodeRuntimeManager.getInstance().ensureRuntime(indicator)
+        val runtime = LspNodeRuntimeManager.getInstance().ensureRuntime(project.getEelDescriptor(), indicator)
         if (runtime == null) {
           logger.warn("No Node.js runtime. The LSP clients of $providersToRestart stay down.")
           return

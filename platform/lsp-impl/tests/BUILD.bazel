@@ -84,6 +84,7 @@ jvm_library(
         "//platform/navbar/shared:navbar",
         "//platform/usageView",
         "//platform/usageView-impl",
+        "//platform/eel",
     ],
 )
 ### auto-generated section `build intellij.platform.lsp.impl.tests` end
