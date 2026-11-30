@@ -4,6 +4,7 @@ import com.intellij.ide.hierarchy.CallHierarchyBrowserBase
 import com.intellij.ide.hierarchy.HierarchyBrowser
 import com.intellij.ide.hierarchy.HierarchyProvider
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCallHierarchySupport
@@ -15,7 +16,11 @@ import com.intellij.psi.PsiElement
 
 private val LSP_CALL_HIERARCHY_CLIENT_KEY = Key.create<LspClientImpl>("lsp.call.hierarchy.client")
 
-internal class LspCallHierarchyProvider : HierarchyProvider {
+/**
+ * [DumbAware] because the server needs no index. The hierarchy actions use only the dumb-aware providers
+ * in the dumb mode, which in JetBrains Light never ends.
+ */
+internal class LspCallHierarchyProvider : HierarchyProvider, DumbAware {
   override fun getTarget(dataContext: DataContext): PsiElement? =
     getTargetFromEditor(dataContext, LSP_CALL_HIERARCHY_CLIENT_KEY, ::shouldProceedWithClient)
 

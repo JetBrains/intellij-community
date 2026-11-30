@@ -11,6 +11,7 @@ import com.intellij.ide.util.treeView.NodeDescriptor
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.features.hierarchy.LspFakePsiElement
@@ -20,8 +21,12 @@ import org.jetbrains.annotations.Nls
 import javax.swing.JPanel
 import javax.swing.JTree
 
+/**
+ * [DumbAware] because the server needs no index. Without the mark, `BrowseHierarchyActionBase` wraps
+ * the browser in `DumbService.wrapGently`, which hides the tree for the whole dumb mode.
+ */
 internal class LspTypeHierarchyBrowser(project: Project, element: PsiElement, private val client: LspClientImpl) :
-  TypeHierarchyBrowserBase(project, element) {
+  TypeHierarchyBrowserBase(project, element), DumbAware {
 
   override fun getElementFromDescriptor(descriptor: HierarchyNodeDescriptor): PsiElement? {
     if (descriptor is LspHierarchyNodeDescriptor) {

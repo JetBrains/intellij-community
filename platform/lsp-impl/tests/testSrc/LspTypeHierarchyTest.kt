@@ -5,6 +5,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.hierarchy.HierarchyBrowserBaseEx
 import com.intellij.ide.hierarchy.TypeHierarchyBrowserBase
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspTypeHierarchyCustomizer
@@ -17,6 +18,7 @@ import com.intellij.platform.lsp.common.openHierarchy
 import com.intellij.platform.lsp.common.showView
 import com.intellij.platform.lsp.common.shownTree
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -163,6 +165,30 @@ internal class LspTypeHierarchyTest {
       assertEmptyTree("types6.txt") {
         throw ResponseErrorException(ResponseError(ResponseErrorCode.InternalError, "cannot prepare", null))
       }
+    }
+
+    /**
+     * JetBrains Light holds every project in the dumb mode, see `IjLightDumbModeService`.
+     * The provider and the browser are dumb aware, so the action finds its target and the tree stays visible there.
+     */
+    @Test
+    fun `the action works in the dumb mode`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("typesDumb.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY) { listOf(baseItem(fileUri)) }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) { listOf(implItem(fileUri)) }
+
+      val token = DumbModeTestUtils.startEternalDumbModeTask(project)
+      try {
+        val browser = requireTypeHierarchy()
+        assertTrue(DumbService.isDumbAware(browser), "DumbService.wrapGently hides a browser that is not dumb aware")
+        assertEquals("Base\n  Impl", browser.shownTree().text)
+      }
+      finally {
+        DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(project, token)
+      }
+      serverSession.awaitExpected()
     }
 
     private suspend fun assertEmptyTree(fileName: String, prepareAnswer: suspend () -> List<TypeHierarchyItem>) {

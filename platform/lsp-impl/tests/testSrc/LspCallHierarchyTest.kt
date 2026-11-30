@@ -7,6 +7,7 @@ import com.intellij.ide.hierarchy.HierarchyBrowserBaseEx
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCallHierarchyCustomizer
 import com.intellij.platform.lsp.api.customization.LspCallHierarchyDisabled
@@ -22,6 +23,7 @@ import com.intellij.platform.lsp.common.selectedHierarchyBrowser
 import com.intellij.platform.lsp.common.showView
 import com.intellij.platform.lsp.common.shownTree
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -132,6 +134,32 @@ internal class LspCallHierarchyTest {
       val tree = browser.shownTree()
 
       assertEquals("bar\n  foo", tree.text)
+      serverSession.awaitExpected()
+    }
+
+    /**
+     * JetBrains Light holds every project in the dumb mode, see `IjLightDumbModeService`.
+     * The provider and the browser are dumb aware, so the action finds its target and the tree stays visible there.
+     */
+    @Test
+    fun `the action works in the dumb mode`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("callsDumb.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.PREPARE_CALL_HIERARCHY) { listOf(fooItem(fileUri)) }
+      serverSession.expectRequest(serverSession.CALL_HIERARCHY_INCOMING_CALLS) {
+        listOf(CallHierarchyIncomingCall(barItem(fileUri), listOf(range(1, 12, 1, 15))))
+      }
+
+      val token = DumbModeTestUtils.startEternalDumbModeTask(project)
+      try {
+        val browser = requireCallHierarchy()
+        assertTrue(DumbService.isDumbAware(browser), "DumbService.wrapGently hides a browser that is not dumb aware")
+        assertEquals("foo\n  bar", browser.shownTree().text)
+      }
+      finally {
+        DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(project, token)
+      }
       serverSession.awaitExpected()
     }
 
