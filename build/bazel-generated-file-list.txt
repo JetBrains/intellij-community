@@ -1152,6 +1152,7 @@ platform/structure-view-impl/backend intellij.platform.structureView.backend
 platform/structure-view-impl/frontend intellij.platform.structureView.frontend
 platform/structure-view-impl/intellij.platform.structureView.impl intellij.platform.structureView.impl
 platform/structure-view-impl/plugin intellij.platform.structureView.plugin
+platform/structure-view-impl/rpc.backend intellij.platform.structureView.rpc.backend
 platform/syntax/syntax-api intellij.platform.syntax intellij.platform.syntax.tests
 platform/syntax/syntax-extensions intellij.platform.syntax.extensions intellij.platform.syntax.extensions.tests
 platform/syntax/syntax-i18n intellij.platform.syntax.i18n intellij.platform.syntax.i18n.tests

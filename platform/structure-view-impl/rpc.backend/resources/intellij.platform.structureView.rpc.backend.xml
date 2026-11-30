@@ -1,0 +1,16 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="fleet.rpc"/>
+    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.rpc.backend"/>
+    <module name="intellij.platform.structureView"/>
+    <module name="intellij.platform.structureView.backend"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.platform.structureView.rpc.backend.StructureTreeRemoteApiProvider"
+                                            apiInterfaces="com.intellij.platform.structureView.impl.StructureTreeApi"/>
+  </extensions>
+</idea-plugin>

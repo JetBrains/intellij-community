@@ -33,7 +33,7 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//platform/editor-ui-api:editor-ui",
         "//platform/util",
         "//platform/extensions",

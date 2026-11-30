@@ -2,9 +2,11 @@
 package com.intellij.platform.structureView.impl
 
 import com.intellij.ide.rpc.FileEditorId
+import com.intellij.ide.rpc.awaitWithOptionalLocalFallback
 import com.intellij.ide.vfs.VirtualFileId
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.platform.project.ProjectId
-import com.intellij.platform.rpc.RemoteApiProviderService
+import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
 import com.intellij.platform.structureView.impl.dto.StructureViewDtoId
 import com.intellij.platform.structureView.impl.dto.StructureViewModelDto
 import fleet.rpc.RemoteApi
@@ -33,7 +35,7 @@ interface StructureTreeApi : RemoteApi<Unit> {
 
   companion object {
     suspend fun getInstance(): StructureTreeApi {
-      return RemoteApiProviderService.resolve(remoteApiDescriptor<StructureTreeApi>())
+      return LiteRemoteApiProviderService.awaitWithOptionalLocalFallback(remoteApiDescriptor<StructureTreeApi>()) { serviceOrNull<StructureTreeApi>() }
     }
 
     suspend fun callDisposeModel(projectId: ProjectId, id: StructureViewDtoId) {

@@ -26,6 +26,7 @@ ij_plugin(
         # do not sort,
         "//platform/structure-view-impl:structureView",
         "//platform/structure-view-impl/backend",
+        "//platform/structure-view-impl/rpc.backend",
         "//platform/structure-view-impl/frontend",
         "//platform/structure-view-impl/intellij.platform.structureView.impl:structureView-impl",
     ],

@@ -25,7 +25,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//platform/backend",
+        "//platform/backend/baseline",
         "//platform/remote-topics/shared:rpc-topics",
     ],
     deps = [
@@ -34,7 +34,6 @@ jvm_library(
         "//platform/structure-view-impl:structureView",
         "//platform/platform-impl:ide-impl",
         "//platform/platform-impl/rpc",
-        "//platform/kernel/rpc.backend",
         "//platform/editor-ui-api:editor-ui",
         "//platform/platform-api:ide",
         "//platform/core-api:core",
@@ -49,6 +48,7 @@ jvm_library(
         "//platform/statistics",
         "//platform/lang-api:lang",
         "//platform/util:util-ui",
+        "//fleet/rpc",
     ],
 )
 ### auto-generated section `build intellij.platform.structureView.backend` end

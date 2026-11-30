@@ -26,7 +26,6 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.findProjectOrNull
-import com.intellij.platform.rpc.backend.RemoteApiProvider
 import com.intellij.platform.structureView.backend.BackendStructureTreeService.Companion.processStateToGetSelectedKey
 import com.intellij.platform.structureView.backend.BackendStructureTreeService.Companion.visit
 import com.intellij.platform.structureView.backend.BackendStructureTreeService.StructureViewEvent
@@ -36,11 +35,9 @@ import com.intellij.platform.structureView.impl.StructureTreeApi
 import com.intellij.platform.structureView.impl.dto.StructureViewDtoId
 import com.intellij.platform.structureView.impl.dto.StructureViewModelDto
 import com.intellij.util.application
-import fleet.rpc.remoteApiDescriptor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.concurrency.asDeferred
 import javax.swing.tree.TreePath
@@ -185,14 +182,5 @@ internal class StructureTreeApiImpl : StructureTreeApi {
 
   companion object {
     private val logger = logger<StructureTreeApiImpl>()
-  }
-}
-
-@ApiStatus.Internal
-class StructureTreeApiProvider : RemoteApiProvider {
-  override fun RemoteApiProvider.Sink.remoteApis() {
-    remoteApi(remoteApiDescriptor<StructureTreeApi>()) {
-      StructureTreeApiImpl()
-    }
   }
 }

@@ -1,8 +1,9 @@
 <idea-plugin visibility="internal">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
+    <module name="fleet.rpc"/>
     <module name="intellij.platform.analysis"/>
-    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.concurrency"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.ui"/>
@@ -15,7 +16,6 @@
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.project"/>
-    <module name="intellij.platform.rpc.backend"/>
     <module name="intellij.platform.rpc.topics"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.structureView"/>
@@ -24,8 +24,8 @@
   <!-- endregion -->
 
   <extensions defaultExtensionNs="com.intellij">
-    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.platform.structureView.backend.StructureTreeApiProvider"
-                                            apiInterfaces="com.intellij.platform.structureView.impl.StructureTreeApi"/>
+    <applicationService serviceInterface="com.intellij.platform.structureView.impl.StructureTreeApi"
+                        serviceImplementation="com.intellij.platform.structureView.backend.StructureTreeApiImpl"/>
     <applicationService serviceImplementation="com.intellij.platform.structureView.backend.BackendInitiatedStructurePopupService" client="all"/>
     <projectService serviceImplementation="com.intellij.platform.structureView.backend.BackendStructureTreeService" client="all"/>
     <codeInsight.completion.command.provider language="JAVA" implementationClass="com.intellij.platform.structureView.backend.completion.commands.ViewStructureCompletionCommandProvider" order="last"/>
