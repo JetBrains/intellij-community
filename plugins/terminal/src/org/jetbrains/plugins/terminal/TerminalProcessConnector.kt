@@ -47,7 +47,7 @@ sealed interface TerminalProcessOutput {
 
   /**
    * Replaces the whole terminal state. The [bytes] come from `TerminalEmulator.encodeSnapshot`, and [shellIntegration] is the shell
-   * integration state at the same point. Only a connector with a stateful process emits it (see [TerminalProcessInfo.isStateful]).
+   * integration state at the same point. Only a connector with a persistent process emits it (see [TerminalProcessInfo.isPersistent]).
    */
   class Snapshot(val bytes: ByteArray, val shellIntegration: TerminalShellIntegrationState) : TerminalProcessOutput
 }
@@ -66,7 +66,7 @@ interface TerminalProcessInfo {
    * Then it can emit a [TerminalProcessOutput.Snapshot] on a new [TerminalProcessConnector.output] collection,
    * and the close of the client project does not end it.
    */
-  val isStateful: Boolean
+  val isPersistent: Boolean
 
   suspend fun hasRunningCommands(): Boolean
 

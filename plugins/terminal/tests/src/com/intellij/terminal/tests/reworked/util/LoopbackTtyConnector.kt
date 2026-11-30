@@ -90,7 +90,7 @@ class LoopbackProcessInfo(private val connector: LoopbackTtyConnector) : Termina
   override val isWinConPty: Boolean
     get() = false
 
-  override val isStateful: Boolean
+  override val isPersistent: Boolean
     get() = false
 
   override suspend fun hasRunningCommands(): Boolean = connector.isConnected

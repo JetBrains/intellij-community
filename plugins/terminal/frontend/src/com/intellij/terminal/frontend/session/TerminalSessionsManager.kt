@@ -61,7 +61,7 @@ class TerminalSessionsManager(private val project: Project) {
    * And if the process is terminated on its own, for example, if user executes `exit` or press Ctrl+D,
    * then the [scope] will be canceled as well.
    *
-   * With [ShellStartupOptions.persistentSessionId], the backend runs a stateful process (see [TerminalProcessInfo.isStateful]).
+   * With [ShellStartupOptions.persistentSessionId], the backend runs a persistent process (see [TerminalProcessInfo.isPersistent]).
    * Then a cancellation of the [scope] at the project close does not end the process. The backend project ends it.
    * Set the id only when [TerminalPersistentSessionsPolicy] allows it. Otherwise, the start logs an error and ignores the id.
    */
@@ -104,9 +104,9 @@ class TerminalSessionsManager(private val project: Project) {
     return sessionsMap[id]
   }
 
-  /** True when the process of [session] is stateful, so the process can outlive the client. */
+  /** True when the process of [session] is persistent, so the process can outlive the client. */
   fun isPersistentSession(session: TerminalSession): Boolean {
-    return connectors[session]?.processInfo?.isStateful == true
+    return connectors[session]?.processInfo?.isPersistent == true
   }
 
   private fun storeSession(session: TerminalSession, scope: CoroutineScope): TerminalSessionId {
@@ -120,13 +120,13 @@ class TerminalSessionsManager(private val project: Project) {
 
   /**
    * Only the manager ends the processes of the connectors that it starts.
-   * At the project close, [closeTerminalProcesses] ends the processes that are not stateful first. The backend project ends the stateful ones.
+   * At the project close, [closeTerminalProcesses] ends the processes that are not persistent first. The backend project ends the persistent ones.
    */
   private fun storeConnector(connector: TerminalProcessConnector, session: TerminalSession, scope: CoroutineScope) {
     connectors[session] = connector
     scope.awaitCancellationAndInvoke {
       connectors.remove(session)
-      if (!connector.processInfo.isStateful || !isProjectClosing(project)) {
+      if (!connector.processInfo.isPersistent || !isProjectClosing(project)) {
         connector.close()
       }
       else {
@@ -136,7 +136,7 @@ class TerminalSessionsManager(private val project: Project) {
   }
 
   private suspend fun closeTerminalProcesses() = coroutineScope {
-    val toClose = connectors.values.filter { !it.processInfo.isStateful }
+    val toClose = connectors.values.filter { !it.processInfo.isPersistent }
     toClose.forEach { it.close() }
     // Perform closing activities asynchronously for every process
     // because closing sequentially may take much more time
