@@ -93,10 +93,13 @@ not list, and records each migration that ends with success.
   requirement wins over the other requirements of this section that run a migration. See
   [ADR 00MG3C](../adr/00MG3C-settings-v2-runs-no-migration-and-writes-no-application-config-file-while-the-config-import-is-pending.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsMigrationTest.kt
-- The config import must be pending in a process when all of these are true at its start: the process is headless,
-  it skipped the config import of its own config directory, and the marker file of the import exists in that
-  directory. It must stay so until the process ends. It must never be pending in a remote development host, and a
-  marker file that appears later must not make it pending.
+- The config import must be pending in a headless process that skipped the config import, when the marker file
+  in its config directory asks to merge the config of the previous version at the end of the bootstrap. This
+  includes a marker that the bootstrap of a headless command writes itself. A marker file that the platform cannot
+  read counts as a request to merge. A marker file that asks for something else must not make it pending. It must
+  stay pending until the process ends. It must never be pending in a remote development host.
+  [@test] ../../../../tests/remote-driver-tests/settingsSmoke/testSrc/com/intellij/driver/tests/idea/platform/settings/PendingConfigImportTest.kt
+  [@test] ../../../../remote-dev/settings/v2/lambdaTests/src/com/intellij/platform/settings/v2/lambdaTests/SettingsMigrationStartTest.kt
 - A check must wait until its scope context is ready.
 - A reload of the application scope must also run the project migrations of each open project.
 - The migrations of a project must stop when the project closes.
