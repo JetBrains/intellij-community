@@ -6,6 +6,7 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.intellij.idea.TestFor
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.psi.LanguageLevel
 import org.junit.jupiter.api.Test
 
 /**
@@ -262,4 +263,101 @@ class PyiTypeTest : PyCodeInsightTestCase() {
           attr: int
       """.trimIndent(),
   )
+
+  @Test
+  @TestFor(issues = ["PY-46104"])
+  fun `from import of a name that a partial stub does not define`() = test("""
+    from pkg import sub1, sub2
+    from pkg import sub3 as alias
+
+    defined = sub1.f()
+    #\ TYPE int
+    missing = sub2
+    #\ TYPE Any
+    aliased = alias
+    #\ TYPE Any
+
+    def f():
+        local = sub2
+    #   └ TYPE Any
+    """.trimIndent(),
+    PARTIAL_STUB,
+    PARTIAL_STUB_SUBMODULE,
+  )
+
+  @Test
+  @TestFor(issues = ["PY-46104"])
+  fun `attribute that a partial stub does not define`() = test("""
+    import pkg as plain
+    import pkg.sub1
+
+    defined = pkg.sub1.f()
+    #\ TYPE int
+    missing = pkg.sub2
+    #\ TYPE Any
+    missing_from_alias = plain.sub2
+    #\ TYPE Any
+    """.trimIndent(),
+    PARTIAL_STUB,
+    PARTIAL_STUB_SUBMODULE,
+  )
+
+  @Test
+  @TestFor(issues = ["PY-46104"])
+  fun `name from a module __getattr__ has its return type`() = test("""
+    import typedstub
+    import dynamic
+    from typedstub import imported_from_stub
+    from dynamic import imported_from_module
+
+    stub_import = imported_from_stub
+    #\ TYPE int
+    stub_attribute = typedstub.attr
+    #\ TYPE int
+    module_import = imported_from_module
+    #\ TYPE int
+    module_attribute = dynamic.attr
+    #\ TYPE int
+    module_type_attribute = dynamic.__spec__
+    #\ TYPE Unknown FIXME ModuleSpec | None # PY-38382
+    """.trimIndent(),
+    "typedstub/__init__.pyi" to "def __getattr__(name: str) -> int: ...",
+    DYNAMIC_MODULE,
+  )
+
+  @Test
+  @TestFor(issues = ["PY-46104"])
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON36)
+  fun `module __getattr__ before Python 3_7 has an effect only in a stub`() = test("""
+    import dynamic
+    import pkg
+    from pkg import imported_from_stub
+
+    stub_import = imported_from_stub
+    #\ TYPE Any
+    stub_attribute = pkg.attr
+    #\ TYPE Any
+    module_attribute = dynamic.attr
+    #│                         ^^^^ WARNING Cannot find reference 'attr' in 'dynamic'
+    #\ TYPE Unknown
+    """.trimIndent(),
+    PARTIAL_STUB,
+    DYNAMIC_MODULE,
+  )
+
+  private companion object {
+    val PARTIAL_STUB = "pkg/__init__.pyi" to """
+      from typing import Any
+      
+      
+      def __getattr__(name: str) -> Any: ...
+      """.trimIndent()
+
+    val PARTIAL_STUB_SUBMODULE = "pkg/sub1/__init__.pyi" to "def f() -> int: ..."
+
+    val DYNAMIC_MODULE = "dynamic/__init__.py" to """
+      def __getattr__(name: str) -> int:
+          return 1
+      """.trimIndent()
+  }
 }

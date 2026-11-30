@@ -22,6 +22,7 @@ import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider
 import com.jetbrains.python.codeInsight.typing.isProtocol
 import com.jetbrains.python.inspections.PyInspectionMessages.ProblemMessage
 import com.jetbrains.python.psi.AccessDirection
+import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyAugAssignmentStatement
 import com.jetbrains.python.psi.PyBinaryExpression
 import com.jetbrains.python.psi.PyCallExpression
@@ -65,7 +66,9 @@ import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyCompositeType
 import com.jetbrains.python.psi.types.PyConcatenateType
+import com.jetbrains.python.psi.types.PyImportedModuleType
 import com.jetbrains.python.psi.types.PyIntersectionType
+import com.jetbrains.python.psi.types.PyLiteralType
 import com.jetbrains.python.psi.types.PyModuleType
 import com.jetbrains.python.psi.types.PyNeverType
 import com.jetbrains.python.psi.types.PyNeverType.Companion.convertNoReturnToNever
@@ -600,6 +603,56 @@ object PyCallExpressionHelper {
   @JvmStatic
   fun getCallType(type: PyType?, arguments: List<PyCallableArgument>, context: TypeEvalContext): PyType? {
     return call(type, null, arguments, context).getType()
+  }
+
+  /**
+   * Tells if a module-level `__getattr__` of [module] has an effect.
+   * In a stub, it has an effect at each language level, and it marks the stub as partial.
+   * In other files, it has an effect from Python 3.7.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun isModuleGetAttrSupported(module: PyFile): Boolean {
+    return PyiUtil.isInsideStub(module) || module.languageLevel.isAtLeast(LanguageLevel.PYTHON37)
+  }
+
+  /** Returns the files of the module that [type] stands for: the file of [PyModuleType], or each import candidate of [PyImportedModuleType]. */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun getModuleFiles(type: PyType?): List<PyFile> {
+    return when (type) {
+      is PyModuleType -> listOf(type.module)
+      is PyImportedModuleType -> type.importedModule.multiResolve().mapNotNull { PyUtil.turnDirIntoInit(it.element) as? PyFile }
+      else -> emptyList()
+    }
+  }
+
+  /** Returns the type that the module-level `__getattr__` of the first of [getModuleFiles] for [moduleType] gives to the attribute [name]. */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun getModuleGetAttrType(moduleType: PyType?, name: String, context: TypeEvalContext): Ref<PyType?>? {
+    return getModuleFiles(moduleType).firstNotNullOfOrNull { getModuleGetAttrType(it, name, context) }
+  }
+
+  /**
+   * Returns the type that the module-level `__getattr__` of [module] gives to the attribute [name].
+   * Returns `null` when [module] defines no `__getattr__`, or when [isModuleGetAttrSupported] is false.
+   * Also returns `null` for an attribute of `types.ModuleType`, because Python does not call `__getattr__` for it.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun getModuleGetAttrType(module: PyFile, name: String, context: TypeEvalContext): Ref<PyType?>? {
+    if (!isModuleGetAttrSupported(module)) return null
+    val resolveResults = module.multiResolveName(PyNames.GETATTR)
+    if (resolveResults.isEmpty()) return null
+    val moduleClassType = PyModuleType(module).moduleClassType
+    if (moduleClassType != null &&
+        !moduleClassType.resolveMember(name, null, AccessDirection.READ, PyResolveContext.defaultContext(context)).isNullOrEmpty()) {
+      return null
+    }
+    val getAttrType = PyTypeUtil.getTypeOfMember(resolveResults, context, module)
+    val nameArgument = PyLiteralType.stringLiteral(module, name) ?: PyAnyType.unknown
+    return Ref(getCallType(getAttrType, listOf(PyCallableArgument(nameArgument)), context))
   }
 
   private fun call(
