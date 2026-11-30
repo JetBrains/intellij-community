@@ -650,8 +650,9 @@ abstract class JavaDocInfoGeneratorTest {
   @Test
   public void testDumbMode() {
     if (!Registry.is("ide.dumb.mode.check.awareness")) return;
+    configureByFile();
     DumbModeTestUtils.runInDumbModeSynchronously(heavyFixture.get().getProject(), () -> {
-      doTestAtCaret();
+      doTestAtCaretNoConfigure();
     });
   }
 
@@ -816,6 +817,10 @@ abstract class JavaDocInfoGeneratorTest {
 
   private void doTestAtCaret() {
     configureByFile();
+    doTestAtCaretNoConfigure();
+  }
+
+  private void doTestAtCaretNoConfigure() {
     HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
     ReadAction.runBlocking(() -> {
       Editor editor = fixture.getEditor();
