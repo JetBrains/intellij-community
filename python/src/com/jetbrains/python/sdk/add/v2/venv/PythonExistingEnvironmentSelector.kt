@@ -21,6 +21,7 @@ import com.jetbrains.python.sdk.add.v2.PythonExistingEnvironmentConfigurator
 import com.jetbrains.python.sdk.add.v2.PythonInterpreterComboBox
 import com.jetbrains.python.sdk.add.v2.PythonInterpreterCreationTargets
 import com.jetbrains.python.sdk.add.v2.ValidatedPath
+import com.jetbrains.python.sdk.add.v2.getBasePath
 import com.jetbrains.python.sdk.add.v2.mapDistinctSortedForExistingEnvironment
 import com.jetbrains.python.sdk.add.v2.pythonInterpreterComboBox
 import com.jetbrains.python.sdk.add.v2.setupSdk
@@ -28,6 +29,7 @@ import com.jetbrains.python.sdk.add.v2.toStatisticsField
 import com.jetbrains.python.statistics.InterpreterCreationMode
 import com.jetbrains.python.statistics.InterpreterType
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 internal class PythonExistingEnvironmentSelector<P : PathHolder>(model: PythonAddInterpreterModel<P>, private val module: Module?) :
   PythonExistingEnvironmentConfigurator<P>(model) {
@@ -50,6 +52,7 @@ internal class PythonExistingEnvironmentSelector<P : PathHolder>(model: PythonAd
   }
 
   override fun onShown(scope: CoroutineScope) {
+    scope.launch { comboBox.browseStartDir = model.getBasePath(module) }
     comboBox.initialize(scope, model.allInterpreters.mapDistinctSortedForExistingEnvironment(module))
   }
 

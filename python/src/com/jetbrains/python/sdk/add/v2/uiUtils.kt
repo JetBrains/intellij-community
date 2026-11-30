@@ -68,6 +68,7 @@ import org.jetbrains.annotations.NonNls
 import java.awt.Component
 import java.awt.Dimension
 import java.nio.file.InvalidPathException
+import java.nio.file.Path
 import javax.swing.JList
 import javax.swing.JTextField
 import javax.swing.plaf.basic.BasicComboBoxEditor
@@ -412,6 +413,10 @@ internal class PythonInterpreterComboBox<P : PathHolder>(
 ) : ComboBox<PythonSelectableInterpreter<P>?>() {
   val isLoading: ObservableMutableProperty<Boolean> = AtomicBooleanProperty(true)
 
+  /** The directory where the chooser of the browse button opens. Without it, the chooser opens in the home directory of the user. */
+  @Volatile
+  var browseStartDir: Path? = null
+
   init {
     renderer = PythonSdkComboBoxListCellRenderer({ isLoading.get() }, interpreterValidator)
     preferredSize = preferredSize.withAdjustedWidth
@@ -434,7 +439,8 @@ internal class PythonInterpreterComboBox<P : PathHolder>(
         }
       }
     }
-    editor = ComboBoxWithBrowseButtonEditor(this, fileSystem, message("sdk.select.path"), interpreterValidator, newOnPathSelected)
+    editor = ComboBoxWithBrowseButtonEditor(this, fileSystem, message("sdk.select.path"), interpreterValidator, { browseStartDir },
+                                            newOnPathSelected)
   }
 
   fun initialize(scope: CoroutineScope, flow: Flow<List<PythonSelectableInterpreter<P>>?>) {

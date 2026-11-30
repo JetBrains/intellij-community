@@ -23,6 +23,7 @@ import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
@@ -206,24 +207,37 @@ data class EelFileSystem(
     comboBox: ComboBox<T>,
     browseTitle: @Nls String,
     parentComponent: JComponent,
+    initialDir: Path?,
   ) {
-    val [home, descriptor] = runWithModalProgressBlocking(
+    val [startDir, descriptor] = runWithModalProgressBlocking(
       owner = ModalTaskOwner.component(parentComponent),
       title = message("sdk.create.custom.browse.roots.progress")
     ) {
       withContext(Dispatchers.IO) {
-        val home = LocalFileSystem.getInstance().findFileByNioFile(eelApi.userInfo.home.asNioPath())
+        val startDir = findBrowseStartDir(initialDir)
         val descriptor = PythonSdkType.getInstance().homeChooserDescriptor.withTitle(browseTitle).withEelRoots()
-        home to descriptor
+        startDir to descriptor
       }
     }
 
-    FileChooser.chooseFile(descriptor, null, parentComponent, home) { file ->
+    FileChooser.chooseFile(descriptor, null, parentComponent, startDir) { file ->
       val path = file?.toNioPath()
       path?.toString()?.let {
         fieldAccessor.setText(comboBox, it)
       }
     }
+  }
+
+  /**
+   * The directory where the chooser of [configureFileBrowseEditor] opens: [initialDir] when it exists on this eel,
+   * else the home directory of the user. A directory of another eel is not used.
+   */
+  @RequiresBackgroundThread
+  internal fun findBrowseStartDir(initialDir: Path?): VirtualFile? {
+    val vfs = LocalFileSystem.getInstance()
+    val dirOnThisEel = initialDir?.takeIf { it.getEelDescriptor().equalsMayBeUsingMachine(eelApi.descriptor) }
+    return dirOnThisEel?.let { vfs.refreshAndFindFileByNioFile(it) }?.takeIf { it.isDirectory }
+           ?: vfs.findFileByNioFile(eelApi.userInfo.home.asNioPath())
   }
 
   override suspend fun setupSdk(
@@ -571,6 +585,7 @@ internal data class TargetFileSystem(
     comboBox: ComboBox<T>,
     browseTitle: @Nls String,
     parentComponent: JComponent,
+    initialDir: Path?,
   ) {
     val targetType = targetEnvironmentConfiguration.getTargetType()
     if (targetType is BrowsableTargetEnvironmentType) {

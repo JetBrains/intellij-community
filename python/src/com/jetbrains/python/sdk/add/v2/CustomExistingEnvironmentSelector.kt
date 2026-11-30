@@ -70,6 +70,7 @@ internal abstract class CustomExistingEnvironmentSelector<P : PathHolder>(
     scope.launch(Dispatchers.IO) {
       try {
         val basePath = model.getBasePath(module)
+        comboBox.browseStartDir = basePath
         val environments = detectEnvironments(basePath)
 
         withContext(Dispatchers.EDT) {

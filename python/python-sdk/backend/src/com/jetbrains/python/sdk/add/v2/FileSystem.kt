@@ -87,6 +87,10 @@ interface FileSystem<P : PathHolder> {
     @Nls title: String,
   ): ActionListener?
 
+  /**
+   * Shows the chooser of a Python path. The chooser opens in [initialDir] when it is a directory of this file system,
+   * else in the home directory of the user.
+   */
   // TODO: Almost same as createBrowseFolderListener, unify
   @RequiresEdt
   fun <T> configureFileBrowseEditor(
@@ -94,6 +98,7 @@ interface FileSystem<P : PathHolder> {
     comboBox: ComboBox<T>,
     browseTitle: @Nls String,
     parentComponent: JComponent,
+    initialDir: Path?,
   )
 
   /**

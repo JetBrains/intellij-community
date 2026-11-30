@@ -32,6 +32,7 @@ import java.awt.Dimension
 import java.awt.event.ActionListener
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.nio.file.Path
 import javax.swing.BorderFactory
 import javax.swing.ComboBoxEditor
 import javax.swing.JComponent
@@ -42,6 +43,8 @@ internal class ComboBoxWithBrowseButtonEditor<P : PathHolder>(
   val fileSystem: FileSystem<P>,
   val browseTitle: @NlsContexts.DialogTitle String,
   private val interpreterValidator: ((PythonSelectableInterpreter<*>) -> ValidationInfo?)? = null,
+  /** The directory where the chooser opens, see [FileSystem.configureFileBrowseEditor]. */
+  private val browseStartDir: () -> Path? = { null },
   onPathSelected: (String) -> Unit,
 ) : ComboBoxEditor {
   private val component = SimpleColoredComponent()
@@ -108,7 +111,7 @@ internal class ComboBoxWithBrowseButtonEditor<P : PathHolder>(
             addMouseListener(object : MouseAdapter() {
               override fun mouseClicked(e: MouseEvent?) {
                 if (isBusy) return
-                fileSystem.configureFileBrowseEditor(fieldAccessor, comboBox, browseTitle, panel)
+                fileSystem.configureFileBrowseEditor(fieldAccessor, comboBox, browseTitle, panel, browseStartDir())
               }
             })
           }
