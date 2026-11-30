@@ -10,6 +10,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.cache.CacheManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.gist.GistManager
 import com.intellij.util.io.DataExternalizer
 import com.intellij.util.io.DataInputOutputUtil
@@ -23,15 +24,20 @@ import org.jetbrains.yaml.psi.YamlRecursivePsiElementVisitor
 import java.io.DataInput
 import java.io.DataOutput
 
-internal fun findYamlKeysByPattern(searchedKeyParts: List<String>, searchScope: GlobalSearchScope, project: Project): Sequence<YamlKeyWithFile> {
+/**
+ * The YAML files of [searchScope] that contain a part of [searchedKeyParts] as a word, each file once, in the order of the word index.
+ */
+@RequiresReadLock
+internal fun findYamlFilesWithKeyParts(searchedKeyParts: List<String>, searchScope: GlobalSearchScope, project: Project): List<VirtualFile> {
   val fileTypeRestrictedScope = GlobalSearchScope.getScopeRestrictedByFileTypes(searchScope, YAMLFileType.YML)
 
   return searchedKeyParts
     .asSequence()
     .flatMap { searchedKeyPart -> findYamlFilesWithWord(searchedKeyPart, fileTypeRestrictedScope, project) }
     .onEach { ProgressManager.checkCanceled() }
+    .mapNotNull { it.virtualFile }
     .distinct()
-    .flatMap(::mapGistData)
+    .toList()
 }
 
 private fun findYamlFilesWithWord(keyPart: String, searchScope: GlobalSearchScope, project: Project): Sequence<YAMLFile> {
@@ -41,13 +47,9 @@ private fun findYamlFilesWithWord(keyPart: String, searchScope: GlobalSearchScop
     .filterIsInstance<YAMLFile>()
 }
 
-internal class YamlKeyWithFile(val key: String, val offset: Int, val file: VirtualFile)
-
-private fun mapGistData(file: PsiFile): Sequence<YamlKeyWithFile> {
-  return YamlGistHolder.getInstance().concatenatedKeysGist.getFileData(file)
-    .asSequence()
-    .map { keyAndOffset -> YamlKeyWithFile(keyAndOffset.key, keyAndOffset.offset, file.virtualFile) }
-}
+/** The keys of [file] with the offset of each key, from the gist of the file. */
+@RequiresReadLock
+internal fun findYamlKeys(file: YAMLFile): YamlConcatenatedKeys = YamlGistHolder.getInstance().concatenatedKeysGist.getFileData(file)
 
 internal typealias YamlConcatenatedKeys = List<YamlConcatenatedKey>
 

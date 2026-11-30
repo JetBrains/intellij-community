@@ -8,13 +8,19 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.Navigatable;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiManager;
+import com.intellij.psi.util.PsiAwareObject;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.yaml.psi.YAMLKeyValue;
 import org.jetbrains.yaml.psi.impl.YAMLKeyValueImpl;
 
 import javax.swing.Icon;
 import java.util.Objects;
 
-public class YAMLKeyNavigationItem implements NavigationItem {
+public class YAMLKeyNavigationItem implements NavigationItem, PsiAwareObject {
   private final @NotNull Navigatable myNavigatable;
   private final @NotNull Project myProject;
   private final @NotNull String myName;
@@ -48,6 +54,15 @@ public class YAMLKeyNavigationItem implements NavigationItem {
   @Override
   public boolean canNavigateToSource() {
     return true;
+  }
+
+  /** The key element at the position of this item, or null when the file has no key-value pair there. */
+  @Override
+  public @Nullable PsiElement findElement(@NotNull Project project) {
+    var file = PsiManager.getInstance(project).findFile(myFile);
+    if (file == null) return null;
+    var keyValue = PsiTreeUtil.getParentOfType(file.findElementAt(myPosition), YAMLKeyValue.class, false);
+    return keyValue == null ? null : keyValue.getKey();
   }
 
   public @NotNull Project getProject() {
