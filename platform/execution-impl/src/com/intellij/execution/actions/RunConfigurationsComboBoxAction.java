@@ -141,12 +141,15 @@ public class RunConfigurationsComboBoxAction extends ComboBoxAction implements D
 
   protected @Nullable ExecutionTarget getSelectedExecutionTarget(AnActionEvent e) {
     Project project = e.getProject();
-    return project == null ? null : ExecutionTargetManager.getActiveTarget(project);
+    if (project == null) return null;
+    RunnerAndConfigurationSettings settings = FrameRunConfigurations.currentConfigurationOf(project);
+    return ExecutionTargetManager.getActiveTarget(settings == null ? project : FrameRunConfigurations.projectOf(settings, project));
   }
 
+  /** The current run configuration of the frame, the same as Run, Debug and Stop use, see {@link FrameRunConfigurations}. */
   protected @Nullable RunnerAndConfigurationSettings getSelectedConfiguration(AnActionEvent e) {
     Project project = e.getProject();
-    return project == null ? null : RunManager.getInstance(project).getSelectedConfiguration();
+    return project == null ? null : FrameRunConfigurations.currentConfigurationOf(project);
   }
 
   protected static void updatePresentation(@Nullable ExecutionTarget target,

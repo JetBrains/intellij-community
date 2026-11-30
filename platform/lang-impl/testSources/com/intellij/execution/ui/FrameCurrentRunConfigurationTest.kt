@@ -153,6 +153,23 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   @Test
+  fun `the classic selector shows the current run configuration of the frame, not of the active project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addConfiguration(owner, "owner-app", select = true)
+    val guestApp = addConfiguration(guest, "guest-app", select = false)
+    activate(owner)
+    select(guestApp)
+
+    val selector = ActionManager.getInstance().getAction("RunConfiguration")
+    val event = eventOf(selector, owner, place = ActionPlaces.MAIN_TOOLBAR)
+    Utils.initUpdateSession(event)
+    withContext(Dispatchers.EDT) { selector.update(event) }
+
+    assertThat(event.presentation.text).contains("guest-app").doesNotContain("owner-app")
+  }
+
+  @Test
   fun `a selection that the user did not make keeps the current run project`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val first = openGuest("first", owner)
