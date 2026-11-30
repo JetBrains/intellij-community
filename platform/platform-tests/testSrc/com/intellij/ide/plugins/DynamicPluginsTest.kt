@@ -43,6 +43,7 @@ import com.intellij.ide.ui.UISettingsListener
 import com.intellij.idea.TestFor
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -453,6 +454,35 @@ class DynamicPluginsTest {
         }
         assertThat(actionManager.getActionOrStub("foo.keep.group")).isSameAs(baseGroup)
         assertThat(actionManager.getParentGroupIds("foo.keep.child")).containsExactly("foo.keep.group")
+      }
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-260787", "LLM-31048"])
+  fun loadKeepContentGroupOverrideOfConvertedBase() {
+    val actionManager = ActionManager.getInstance()
+    loadPluginWithText(plugin {
+      dependsIntellijModulesLang()
+      actions = """<group id="foo.plain.group" class="${MyPlainGroup::class.java.name}" text="Plain" popup="true"/>"""
+    }).use {
+      val overrideSpec = {
+        plugin {
+          dependsIntellijModulesLang()
+          actions = """<group id="foo.plain.group" overrides="true" keep-content="true"/>"""
+        }
+      }
+      // the first override replaces the stub of the base group
+      loadPluginWithText(overrideSpec()).use {
+        assertThat(actionManager.getActionOrStub("foo.plain.group")!!.templatePresentation.text).isEqualTo("Plain")
+      }
+      // a use of the restored base group converts its stub, so the next override replaces a group that is not a DefaultActionGroup
+      assertThat(actionManager.getAction("foo.plain.group")).isInstanceOf(MyPlainGroup::class.java)
+      loadPluginWithText(overrideSpec()).use {
+        val override = actionManager.getActionOrStub("foo.plain.group") as ActionGroup
+        assertThat(override).isInstanceOf(DefaultActionGroup::class.java)
+        assertThat(override.templatePresentation.text).isEqualTo("Plain")
+        assertThat(override.isPopup).isTrue()
       }
     }
   }
@@ -1815,6 +1845,10 @@ private class MyAction2 : AnAction() {
 }
 
 private class MyGroup : DefaultActionGroup()
+
+private class MyPlainGroup : ActionGroup() {
+  override fun getChildren(e: AnActionEvent?): Array<AnAction> = EMPTY_ARRAY
+}
 
 @Suppress("DialogTitleCapitalization")
 private class MyIntentionAction : IntentionAction {

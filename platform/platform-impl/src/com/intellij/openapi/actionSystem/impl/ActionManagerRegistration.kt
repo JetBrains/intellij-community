@@ -657,21 +657,24 @@ internal fun registerOrReplaceActionInner(
       if (prev == null) {
         return@withLock false
       }
-      if (keepContent) {
-        if (action is DefaultActionGroup && prev is DefaultActionGroup) {
-          action.copyFrom(prev)
-          action.isPopup = prev.isPopup
-          if (action is ActionGroupStub) {
-            // the inherited popup flag must survive the stub-to-class conversion in ActionGroupStub.initGroup
-            action.popupDefinedInXml = true
-          }
-          action.mergeFrom(prev)
-          // the transplanted children stay members under the same id
-          addChildGroupMappings(group = prev, groupId = id, state = actionRegistrar.state)
+      if (keepContent && action is ActionGroup && prev is ActionGroup) {
+        action.copyFrom(prev)
+        action.isPopup = prev.isPopup
+        if (action is ActionGroupStub) {
+          // the inherited popup flag must survive the stub-to-class conversion in ActionGroupStub.initGroup
+          action.popupDefinedInXml = true
         }
-        else {
-          reportActionManagerError(plugin, "'$id': \"$KEEP_CONTENT_ATTR_NAME\" cannot transplant content from ${prev.javaClass.name};" +
-                                           " ${DefaultActionGroup::class.java.name} required")
+        // a group that is not a DefaultActionGroup has no content to transplant, for example the converted stub of such a class
+        if (prev is DefaultActionGroup) {
+          if (action is DefaultActionGroup) {
+            action.mergeFrom(prev)
+            // the transplanted children stay members under the same id
+            addChildGroupMappings(group = prev, groupId = id, state = actionRegistrar.state)
+          }
+          else if (prev.childActionsOrStubs.isNotEmpty()) {
+            reportActionManagerError(plugin, "'$id': \"$KEEP_CONTENT_ATTR_NAME\" cannot transplant content into ${action.javaClass.name};" +
+                                             " ${DefaultActionGroup::class.java.name} required")
+          }
         }
       }
     }
