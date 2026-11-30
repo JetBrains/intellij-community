@@ -15,37 +15,52 @@
  */
 package org.jetbrains.lang.manifest;
 
-import com.intellij.codeInsight.completion.LightCompletionTestCase;
+import com.intellij.codeInsight.completion.LightCompletionTestFixture;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
-public class ManifestCompletionTest extends LightCompletionTestCase {
+import static com.intellij.codeInsight.completion.LightCompletionTestFixtureKt.lightCompletionTestFixture;
+import static com.intellij.codeInsight.completion.LightCompletionTestFixtureKt.lightCompletionTestProjectFixture;
+
+@TestApplication
+public class ManifestCompletionTest {
+  private static final TestFixture<LightJavaProject> projectFixture = lightCompletionTestProjectFixture();
+  private final TestFixture<LightCompletionTestFixture> completion = lightCompletionTestFixture(projectFixture);
+
+  @Test
   public void testHeaderNameCompletionVariants() {
-    configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
-    complete();
-    assertContainsItems("Specification-Vendor", "Specification-Version");
-    assertNotContainItems("Specification-Title");
+    completion.get().configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
+    completion.get().complete();
+    completion.get().assertContainsItems("Specification-Vendor", "Specification-Version");
+    completion.get().assertNotContainItems("Specification-Title");
   }
 
+  @Test
   public void testHeaderNameEnterCompletion() {
-    configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
-    complete();
-    assertContainsItems("Specification-Vendor");
-    selectItem(myItems[0], '\n');
-    checkResultByText("Specification-Vendor: <caret>\n");
+    completion.get().configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
+    completion.get().complete();
+    completion.get().assertContainsItems("Specification-Vendor");
+    completion.get().selectItem(completion.get().getItems()[0], '\n');
+    completion.get().checkResultByText("Specification-Vendor: <caret>\n");
   }
 
+  @Test
   public void testHeaderNameColonCompletion() {
-    configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
-    complete();
-    assertContainsItems("Specification-Vendor");
-    selectItem(myItems[0], ':');
-    checkResultByText("Specification-Vendor: <caret>\n");
+    completion.get().configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
+    completion.get().complete();
+    completion.get().assertContainsItems("Specification-Vendor");
+    completion.get().selectItem(completion.get().getItems()[0], ':');
+    completion.get().checkResultByText("Specification-Vendor: <caret>\n");
   }
 
+  @Test
   public void testHeaderNameSpaceCompletion() {
-    configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
-    complete();
-    assertContainsItems("Specification-Vendor");
-    selectItem(myItems[0], ' ');
-    checkResultByText("Specification-Vendor: <caret>\n");
+    completion.get().configureFromFileText("MANIFEST.MF", "Specification-V<caret>\n");
+    completion.get().complete();
+    completion.get().assertContainsItems("Specification-Vendor");
+    completion.get().selectItem(completion.get().getItems()[0], ' ');
+    completion.get().checkResultByText("Specification-Vendor: <caret>\n");
   }
 }

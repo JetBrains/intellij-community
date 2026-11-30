@@ -2,7 +2,8 @@
 package com.intellij.java.codeInsight.completion.ml
 
 import com.intellij.codeInsight.completion.CompletionLocation
-import com.intellij.codeInsight.completion.LightCompletionTestCase
+import com.intellij.codeInsight.completion.lightCompletionTestFixture
+import com.intellij.codeInsight.completion.lightCompletionTestProjectFixture
 import com.intellij.codeInsight.completion.ml.ContextFeatures
 import com.intellij.codeInsight.completion.ml.ElementFeatureProvider
 import com.intellij.codeInsight.completion.ml.JavaElementFeaturesProvider
@@ -12,8 +13,20 @@ import com.intellij.lang.java.JavaLanguage
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiKeyword
 import com.intellij.psi.PsiType
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class JavaIncorrectElementsTest : LightCompletionTestCase() {
+@TestApplication
+class JavaIncorrectElementsTest {
+  companion object {
+    private val projectFixture = lightCompletionTestProjectFixture()
+  }
+
+  private val completion by lightCompletionTestFixture(projectFixture)
+
+  @Test
   fun `test class extends position`() {
     doTest("""
         final class FinalClass {}
@@ -26,6 +39,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
     ))
   }
 
+  @Test
   fun `test interface extends position`() {
     doTest("""interface Test extends <caret> {}""".trimIndent(), mapOf(
       "java.lang.Runnable" to false,
@@ -34,6 +48,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
     ))
   }
 
+  @Test
   fun `test class implements position`() {
     doTest("""class Test implements <caret> {}""".trimIndent(), mapOf(
       "java.lang.Runnable" to false,
@@ -42,6 +57,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
     ))
   }
 
+  @Test
   fun `test catch clause position`() {
     doTest("""
       import java.io.IOException;
@@ -65,6 +81,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test catch clause with checked exception position`() {
     doTest("""
       import java.io.IOException;
@@ -80,6 +97,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test catch clause with unchecked exception position`() {
     doTest("""
       class Test {
@@ -95,6 +113,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test multi catch type position`() {
     doTest("""
       class Test {
@@ -115,6 +134,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test throws method list position`() {
     doTest("""
       class Test {
@@ -132,6 +152,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test multi throws method list position`() {
     doTest("""
       import java.io.IOException;
@@ -151,6 +172,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test javadoc @throws tag position`() {
     doTest("""
       /**
@@ -171,6 +193,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
     ))
   }
 
+  @Test
   fun `test try-in-resources position`() {
     doTest("""
       import java.io.FileInputStream;
@@ -189,6 +212,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test multi try-with-resources position`() {
     doTest("""
       import java.util.zip.ZipFile;
@@ -210,6 +234,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test annotation position`() {
     doTest("""
       class Test {
@@ -222,6 +247,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
       ))
   }
 
+  @Test
   fun `test type parameter position`() {
     doTest("""
       import java.io.Serializable;
@@ -257,7 +283,7 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
         }
 
         val expected = assertedNames[keyName] ?: return elementFeatures
-        assertEquals(keyName, expected, actual)
+        assertEquals(expected, actual, keyName)
         assertedNames.remove(keyName)
         return elementFeatures
       }
@@ -265,9 +291,9 @@ class JavaIncorrectElementsTest : LightCompletionTestCase() {
 
     try {
       ElementFeatureProvider.EP_NAME.addExplicitExtension(JavaLanguage.INSTANCE, overrideProvider)
-      configureFromFileText("test.java", text)
-      complete()
-      assertTrue("Lookup doesn't contain next elements: ${assertedNames.keys.joinToString()}", assertedNames.isEmpty())
+      completion.configureFromFileText("test.java", text)
+      completion.complete()
+      assertTrue(assertedNames.isEmpty(), "Lookup doesn't contain next elements: ${assertedNames.keys.joinToString()}")
     }
     finally {
       ElementFeatureProvider.EP_NAME.removeExplicitExtension(JavaLanguage.INSTANCE, overrideProvider)

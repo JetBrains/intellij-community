@@ -3,24 +3,38 @@ package com.intellij.java.codeInsight.completion;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.application.options.CodeStyle;
-import com.intellij.codeInsight.completion.LightCompletionTestCase;
+import com.intellij.codeInsight.completion.LightCompletionTestFixture;
 import com.intellij.codeInsight.lookup.Lookup;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.NeedsIndex;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
 
-public class KeywordCompletionTest extends LightCompletionTestCase {
+import static com.intellij.codeInsight.completion.LightCompletionTestFixtureKt.lightCompletionTestFixture;
+import static com.intellij.codeInsight.completion.LightCompletionTestFixtureKt.lightCompletionTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@IndexingModeTemplate
+public class KeywordCompletionTest {
   private static final String BASE_PATH = "/codeInsight/completion/keywords/";
 
   private static final String[] CLASS_SCOPE_KEYWORDS = {
@@ -30,115 +44,169 @@ public class KeywordCompletionTest extends LightCompletionTestCase {
   private static final String[] INTERFACE_SCOPE_KEYWORDS = {
     "package", "public", "private", "protected", "transient", "volatile", "static", "import", "final", "class", "interface", "abstract", "default"};
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath();
-  }
+  private static final TestFixture<LightJavaProject> projectFixture = lightCompletionTestProjectFixture();
+  private final TestFixture<LightCompletionTestFixture> completion =
+    lightCompletionTestFixture(projectFixture, JavaTestUtil.getJavaTestDataPath());
 
+  @Test
   public void testFileScopeWithoutPackage() {
-    setLanguageLevel(JavaFeature.IMPLICIT_CLASSES.getStandardLevel());
+    completion.get().setLanguageLevel(JavaFeature.IMPLICIT_CLASSES.getStandardLevel());
     doTest(16, "package", "public", "import", "final", "class", "interface", "abstract", "enum",
            "transient", "static", "private", "protected", "volatile", "synchronized", "sealed", "non-sealed");
-    assertNotContainItems("default", "strictfp");
+    completion.get().assertNotContainItems("default", "strictfp");
   }
 
+  @Test
   public void testFileScopeWithoutPackage2() {
-    setLanguageLevel(LanguageLevel.JDK_1_8);
+    completion.get().setLanguageLevel(LanguageLevel.JDK_1_8);
     doTest(9, "package", "public", "import", "final", "class", "interface", "abstract", "enum", "strictfp");
-    assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized", "sealed", "non-sealed");
+    completion.get().assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized", "sealed", "non-sealed");
   }
 
+  @Test
   public void testFileScopeAfterComment() { doTest(4, "package", "class", "import", "public"); }
+  @Test
   public void testFileScopeAfterJavaDoc() { doTest(4, "package", "class", "import", "public"); }
+  @Test
   public void testFileScopeAfterJavaDocInsideModifierList() { doTest(2, "class", "public"); }
+  @Test
   public void testFileScopeWithPackage() {
-    setLanguageLevel(LanguageLevel.JDK_1_8);
+    completion.get().setLanguageLevel(LanguageLevel.JDK_1_8);
     doTest(7, "public", "import", "final", "class", "interface", "abstract", "enum", "record");
-    assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized", "sealed", "non-sealed");
+    completion.get().assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized", "sealed", "non-sealed");
   }
+  @Test
   public void testFileScopeWithPackage2() {
-    setLanguageLevel(JavaFeature.IMPLICIT_CLASSES.getStandardLevel());
+    completion.get().setLanguageLevel(JavaFeature.IMPLICIT_CLASSES.getStandardLevel());
     doTest(10, "public", "import", "final", "class", "interface", "abstract", "enum", "record", "sealed", "non-sealed");
-    assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized");
+    completion.get().assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized");
   }
+  @Test
   public void testClassScope1() { doTestContains("final", "class", "interface", "abstract", "enum", "record", "sealed", "non-sealed"); }
+  @Test
   public void testClassScope2() {
-    setLanguageLevel(JavaFeature.SEALED_CLASSES.getMinimumLevel());
+    completion.get().setLanguageLevel(JavaFeature.SEALED_CLASSES.getMinimumLevel());
     doTestContains("public", "class", "interface", "enum", "record", "sealed", "non-sealed");
-    assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized");
+    completion.get().assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized");
   }
+  @Test
   public void testClassScope3() { doTest(0, CLASS_SCOPE_KEYWORDS); }
+  @Test
   public void testClassScope4() { doTest(11, CLASS_SCOPE_KEYWORDS_2); }
+  @Test
   public void testClassScope5() {
-    setLanguageLevel(JavaFeature.ALWAYS_STRICTFP.getMinimumLevel());
+    completion.get().setLanguageLevel(JavaFeature.ALWAYS_STRICTFP.getMinimumLevel());
     doTestContains("class", "interface", "enum", "record", "sealed", "non-sealed");
-    assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized", "strictfp");
+    completion.get().assertNotContainItems("default", "transient", "static", "private", "protected", "volatile", "synchronized", "strictfp");
   }
+  @Test
   public void testClassScope5WithStrictfp() {
-    setLanguageLevel(LanguageLevel.JDK_1_8);
+    completion.get().setLanguageLevel(LanguageLevel.JDK_1_8);
     doTestContains("class", "interface", "enum", "strictfp");
   }
+  @Test
   public void testInnerClassScope() {
     doTest(11, CLASS_SCOPE_KEYWORDS_2); 
   }
-  public void testInterfaceScope() { setLanguageLevel(LanguageLevel.JDK_1_8); doTest(8, INTERFACE_SCOPE_KEYWORDS); }
+  @Test
+  public void testInterfaceScope() { completion.get().setLanguageLevel(LanguageLevel.JDK_1_8); doTest(8, INTERFACE_SCOPE_KEYWORDS); }
+  @Test
   public void testAfterAnnotations() { doTest(9, "public", "final", "class", "interface", "abstract", "enum", "record", "non-sealed", "sealed"); }
+  @Test
   public void testAfterAnnotationsWithParams() { doTest(9, "public", "final", "class", "interface", "abstract", "enum", "record", "non-sealed", "sealed"); }
+  @Test
   public void testAfterAnnotationsWithParamsInClass() { doTest(7, "public", "private", "final", "class", "interface", "abstract", "enum"); }
+  @Test
   public void testExtends1() { doTest(3, "extends", "implements", "permits", null); }
+  @Test
   public void testExtends2() { doTest(1, "extends", "implements", "AAA", "BBB", "instanceof"); }
+  @Test
   public void testExtends3() { doTest(2, "extends", "implements", "AAA", "BBB", "CCC", "instanceof"); }
+  @Test
   public void testExtends4() { doTest(2, "extends", "implements", "AAA", "BBB", "CCC", "instanceof"); }
+  @Test
   public void testExtends5() { doTest(1, "extends", "implements", "AAA", "BBB", "CCC", "instanceof"); }
+  @Test
   public void testExtends6() { doTest(1, "extends", "implements", "AAA", "BBB", "CCC", "instanceof"); }
+  @Test
   public void testExtends7() { doTest(); }
+  @Test
   public void testExtends8() { doTest(); }
+  @Test
   public void testExtends9() { doTest(); }
+  @Test
   public void testExtends10() { doTest(); }
+  @Test
   public void testExtends11() { doTest(); }
+  @Test
   public void testExtends12() { doTest(); }
+  @Test
   public void testExtends13() { doTest(); }
+  @Test
   public void testExtendsAfterClassGenerics() { doTest(2, "extends", "implements"); }
+  @Test
   public void testSynchronized1() { doTest(); }
 
+  @Test
   public void testSynchronized2() {
-    CodeStyle.getSettings(getProject()).getCommonSettings(JavaLanguage.INSTANCE).SPACE_BEFORE_SYNCHRONIZED_PARENTHESES = false;
+    CodeStyle.getSettings(completion.get().getProject()).getCommonSettings(JavaLanguage.INSTANCE).SPACE_BEFORE_SYNCHRONIZED_PARENTHESES = false;
     doTest();
   }
 
+  @Test
   public void testMethodScope1() { doTest(1, "throws"); }
+  @Test
   public void testMethodScope2() { doTest(1, "final", "public", "static", "volatile", "abstract"); }
+  @Test
   public void testMethodScope3() { doTest(1, "final", "public", "static", "volatile", "abstract", "throws", "instanceof"); }
+  @Test
   public void testMethodScope4() { doTest(6, "final", "try", "for", "while", "return", "throw"); }
+  @Test
   public void testMethodScope5() { doTest(); }
+  @Test
   public void testElseAfterSemicolon() { doTest(1, "else"); }
+  @Test
   public void testElseAfterRBrace() { doTest(); }
+  @Test
   public void testExtraBracketAfterFinally1() { doTest(); }
+  @Test
   public void testExtraBracketAfterFinally2() { doTest(); }
+  @Test
   public void testExtendsInCastTypeParameters() { doTest(); }
+  @Test
   public void testExtendsInCastTypeParameters2() { doTest(2, "extends", "super"); }
+  @Test
   public void testExtendsWithRightContextInClassTypeParameters() { doTest(); }
+  @Test
   public void testTrueInVariableDeclaration() { doTest(); }
+  @Test
   public void testNullInIf() { doTest(); }
+  @Test
   public void testNullInReturn() { doTest(); }
+  @Test
   public void testExtendsInMethodParameters() { doTest(); }
+  @Test
   public void testInstanceOf1() { doTest(); }
+  @Test
   public void testInstanceOf2() { doTest(); }
+  @Test
   public void testInstanceOf3() { doTest(); }
+  @Test
   public void testCatchFinally() { doTest(2, "catch", "finally"); }
+  @Test
   public void testSecondCatch() { doTest(2, "catch", "finally"); }
+  @Test
   public void testSuperParen() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       class X {
         X() {
           s<caret>
         }
       }
       """);
-    complete();
-    type('(');
-    checkResultByText("""
+    completion.get().complete();
+    completion.get().type('(');
+    completion.get().checkResultByText("""
       class X {
         X() {
           super();
@@ -146,32 +214,35 @@ public class KeywordCompletionTest extends LightCompletionTestCase {
       }
       """);
   }
+  @Test
   public void testIfParen() {
     doTestKeywordWithParen("if", "if (<caret>)");
   }
 
+  @Test
   public void testForParen() {
     doTestKeywordWithParen("for", "for (<caret>)");
   }
 
+  @Test
   public void testIfParenNoSpace() {
-    CodeStyle.getSettings(getProject()).getCommonSettings(JavaLanguage.INSTANCE).SPACE_BEFORE_IF_PARENTHESES = false;
+    CodeStyle.getSettings(completion.get().getProject()).getCommonSettings(JavaLanguage.INSTANCE).SPACE_BEFORE_IF_PARENTHESES = false;
     doTestKeywordWithParen("if", "if(<caret>)");
   }
 
   private void doTestKeywordWithParen(String keyword, String expected) {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       class X {
         void test() {
           %s<caret>
         }
       }
       """.formatted(keyword.charAt(0)));
-    complete();
-    LookupElement item = ContainerUtil.find(myItems, e -> e.getLookupString().equals(keyword));
+    completion.get().complete();
+    LookupElement item = ContainerUtil.find(completion.get().getItems(), e -> e.getLookupString().equals(keyword));
     assertNotNull(item);
-    selectItem(item, '(');
-    checkResultByText("""
+    completion.get().selectItem(item, '(');
+    completion.get().checkResultByText("""
       class X {
         void test() {
           %s
@@ -180,193 +251,281 @@ public class KeywordCompletionTest extends LightCompletionTestCase {
       """.formatted(expected));
   }
 
+  @Test
   public void testSuper1() { doTest(1, "super"); }
+  @Test
   public void testSuper2() { doTest(0, "super"); }
+  @Test
   public void testSuper3() { doTest(); }
+  @Test
   public void testSuper4() { doTest(0, "class"); }
+  @Test
   public void testContinue() { doTest(); }
+  @Test
   public void testThrowsOnSeparateLine() { doTest(); }
+  @Test
   public void testDefaultInAnno() { doTest(); }
+  @Test
   public void testNullInMethodCall() { doTest(); }
+  @Test
   public void testNullInMethodCall2() { doTest(); }
 
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testNewInMethodRefs() {
     doTest(1, "new", "null", "true", "false");
-    LookupElementPresentation presentation = NormalCompletionFixture.renderElement(myItems[0]);
+    LookupElementPresentation presentation = NormalCompletionFixture.renderElement(completion.get().getItems()[0]);
     assertEquals("new", presentation.getItemText());
-    assertEmpty(presentation.getTailText());
-    selectItem(myItems[0]);
+    assertTrue(StringUtil.isEmpty(presentation.getTailText()), presentation.getTailText());
+    completion.get().selectItem(completion.get().getItems()[0]);
     checkResultByTestName();
   }
 
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testNewInMethodRefsArray() {
     doTest(1, "new", "null", "true", "false");
-    assertEquals("Object", assertInstanceOf(myItems[0].getPsiElement(), PsiMethod.class).getName());
-    selectItem(myItems[0]);
+    assertEquals("Object", assertInstanceOf(PsiMethod.class, completion.get().getItems()[0].getPsiElement()).getName());
+    completion.get().selectItem(completion.get().getItems()[0]);
     checkResultByTestName();
   }
 
+  @Test
   public void testNewInCast() { doTest(2, "new", "null", "true", "false"); }
 
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testNewInNegation() {
     doTest(1, "new", "null", "true", "false");
   }
 
+  @Test
   public void testSpaceAfterInstanceof() { doTest(); }
+  @Test
   public void testInstanceofAfterUnresolved() { doTest(1, "instanceof"); }
+  @Test
   public void testInstanceofAfterStatementStart() { doTest(1, "instanceof"); }
+  @Test
   public void testNoInstanceofInAnnotation() { doTest(0, "instanceof"); }
 
+  @Test
   public void testInstanceofNegated() { doTest(); }
+  @Test
   public void testInstanceofNegation() {
     configureByTestName();
-    selectItem(myItems[0], '!');
+    completion.get().selectItem(completion.get().getItems()[0], '!');
     checkResultByTestName();
   }
 
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testNoExtraArrowMultiCaret() { doTest(); }
 
+  @Test
   public void testNoPrimitivesInBooleanAnnotationAttribute() { doTest(1, "true", "int", "boolean"); }
+  @Test
   public void testNoPrimitivesInIntAnnotationValueAttribute() { doTest(0, "true", "int", "boolean"); }
+  @Test
   public void testNoPrimitivesInEnumAnnotationAttribute() { doTest(0, "true", "int", "boolean"); }
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testPrimitivesInClassAnnotationValueAttribute() { doTest(2, "true", "int", "boolean"); }
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testPrimitivesInClassAnnotationAttribute() { doTest(3, "true", "int", "boolean"); }
+  @Test
   public void testPrimitivesInMethodReturningArray() { doTest(2, "true", "byte", "boolean"); }
+  @Test
   public void testPrimitivesInMethodReturningClass() { doTest(3, "byte", "boolean", "void"); }
-  public void testPrimitivesInRecordHeader() {setLanguageLevel(LanguageLevel.JDK_16); doTest(2, "byte", "boolean"); }
+  @Test
+  public void testPrimitivesInRecordHeader() {completion.get().setLanguageLevel(LanguageLevel.JDK_16); doTest(2, "byte", "boolean"); }
 
+  @Test
   public void testNoClassKeywordsInLocalArrayInitializer() { doTest(0, "class", "interface", "enum"); }
+  @Test
   public void testNoClassKeywordsInFieldArrayInitializer() { doTest(0, "class", "interface", "enum"); }
 
+  @Test
   public void testImportStatic() { doTest(1, "static"); }
 
+  @Test
   public void testImportModule() {
-    setLanguageLevel(JavaFeature.MODULE_IMPORT_DECLARATIONS.getStandardLevel());
+    completion.get().setLanguageLevel(JavaFeature.MODULE_IMPORT_DECLARATIONS.getStandardLevel());
     doTest(2, "static", "module");
   }
+  @Test
   public void testAbstractInInterface() { doTest(1, "abstract"); }
+  @Test
   public void testCharInAnnotatedParameter() { doTest(1, "char"); }
+  @Test
   public void testReturnInTernary() { doTest(1, "return"); }
+  @Test
   public void testReturnInRussian() { doTest(1, "return"); }
+  @Test
   public void testReturnWithTypo() { doTest(1, "return"); }
+  @Test
   public void testFinalAfterParameterAnno() { doTest(2, "final", "float", "class"); }
+  @Test
   public void testFinalAfterParameterAnno2() { doTest(2, "final", "float", "class"); }
+  @Test
   public void testFinalAfterCase() { doTest(3, "final", "float", "class"); }
+  @Test
   public void testNoCaseInsideWhileInSwitch() { doTest(0, "case", "default"); }
+  @Test
   public void testIndentDefaultInSwitch() { doTest(); }
+  @Test
   public void testFinalInCatch() { doTest(1, "final"); }
+  @Test
   public void testFinalInIncompleteCatch() { doTest(1, "final"); }
+  @Test
   public void testFinalInCompleteCatch() { doTest(1, "final"); }
+  @Test
   public void testFinalInTryWithResources() { doTest(1, "final", "class"); }
+  @Test
   public void testFinalInCompleteTryWithResources() { doTest(1, "final", "float", "class"); }
+  @Test
   public void testFinalInLambda() { doTest(2, "final", "float"); }
+  @Test
   public void testNoFinalAfterTryBody() { doTest(1, "final", "finally"); }
+  @Test
   public void testClassInMethod() { doTest(2, "class", "char"); }
+  @Test
   public void testClassInMethodOvertype() { doTest(2, "class", "char"); }
+  @Test
   public void testIntInClassArray() { doTest(2, "int", "char", "final"); }
+  @Test
   public void testIntInClassArray2() { doTest(2, "int", "char", "final"); }
+  @Test
   public void testIntInClassArray3() { doTest(2, "int", "char", "final"); }
+  @Test
   public void testArrayClass() { doTest(1, "class", "interface"); }
+  @Test
   public void testIntInGenerics() { doTest(2, "int", "char", "final"); }
+  @Test
   public void testIntInGenerics2() { doTest(2, "int", "char", "final"); }
+  @Test
   public void testBreakInLabeledBlock() { doTest(1, "break label", "continue"); }
+  @Test
   public void testPrimitiveInForLoop() { doTest(1, "int"); }
+  @Test
   public void testPrimitiveInEnumConstructorCast() { doTest(1, "int"); }
+  @Test
   public void testNoStatementInForLoopCondition() { doTest(0, "synchronized", "if"); }
+  @Test
   public void testNoStatementInForLoopUpdate() { doTest(0, "synchronized", "if"); }
+  @Test
   public void testSuggestModifiersAfterUnfinishedMethod() { doTest(1, "public"); }
-  public void testPrivateInJava9Interface() { setLanguageLevel(LanguageLevel.JDK_1_9); doTest(); }
+  @Test
+  public void testPrivateInJava9Interface() { completion.get().setLanguageLevel(LanguageLevel.JDK_1_9); doTest(); }
+  @Test
   public void testQualifiedNew() { doTest(1, "new"); }
-  public void testRecord() {setLanguageLevel(LanguageLevel.JDK_16);  doTest(); }
-  public void testRecordInFileScope() {setLanguageLevel(LanguageLevel.JDK_16);  doTest(1, "record"); }
+  @Test
+  public void testRecord() {completion.get().setLanguageLevel(LanguageLevel.JDK_16);  doTest(); }
+  @Test
+  public void testRecordInFileScope() {completion.get().setLanguageLevel(LanguageLevel.JDK_16);  doTest(1, "record"); }
+  @Test
   public void testNoLocalInterfaceAt15() {
-    setLanguageLevel(LanguageLevel.JDK_15);  doTest(0);
+    completion.get().setLanguageLevel(LanguageLevel.JDK_15);  doTest(0);
   }
+  @Test
   public void testLocalInterface() {
-    setLanguageLevel(LanguageLevel.JDK_16);  doTest();
+    completion.get().setLanguageLevel(LanguageLevel.JDK_16);  doTest();
   }
+  @Test
   public void testLocalEnum() {
-    setLanguageLevel(LanguageLevel.JDK_16);  doTest();
+    completion.get().setLanguageLevel(LanguageLevel.JDK_16);  doTest();
   }
-  public void testSealedModifier() {setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "sealed"); }
-  public void testNoSealedModifier() {setLanguageLevel(LanguageLevel.JDK_16);  doTest(1, "final"); }
-  public void testPermitsList() {setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "permits"); }
+  @Test
+  public void testSealedModifier() {completion.get().setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "sealed"); }
+  @Test
+  public void testNoSealedModifier() {completion.get().setLanguageLevel(LanguageLevel.JDK_16);  doTest(1, "final"); }
+  @Test
+  public void testPermitsList() {completion.get().setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "permits"); }
+  @Test
   public void testPermitsListFinal() {
-    setLanguageLevel(LanguageLevel.JDK_17);
+    completion.get().setLanguageLevel(LanguageLevel.JDK_17);
     configureByTestName();
-    testByCount(0, "permits");
-    complete(2);
-    testByCount(1, "permits");
+    completion.get().testByCount(0, "permits");
+    completion.get().complete(2);
+    completion.get().testByCount(1, "permits");
   }
-  public void testPermitsListNoSealed() { setLanguageLevel(LanguageLevel.JDK_17); doTest(); }
-  public void testEnumPermitsList() {setLanguageLevel(LanguageLevel.JDK_17);  doTest(0, "permits"); }
-  public void testInnerClassSealedModifier() {setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "sealed");}
-  public void testInterfaceInnerClassSealedModifier() {setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "sealed");}
+  @Test
+  public void testPermitsListNoSealed() { completion.get().setLanguageLevel(LanguageLevel.JDK_17); doTest(); }
+  @Test
+  public void testEnumPermitsList() {completion.get().setLanguageLevel(LanguageLevel.JDK_17);  doTest(0, "permits"); }
+  @Test
+  public void testInnerClassSealedModifier() {completion.get().setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "sealed");}
+  @Test
+  public void testInterfaceInnerClassSealedModifier() {completion.get().setLanguageLevel(LanguageLevel.JDK_17);  doTest(1, "sealed");}
   
+  @Test
   public void testModuleKeyword() {
-    configureFromFileText("module-info.java", "m<caret>odule hello;");
-    complete();
-    assertContainsItems("module");
+    completion.get().configureFromFileText("module-info.java", "m<caret>odule hello;");
+    completion.get().complete();
+    completion.get().assertContainsItems("module");
   }
 
+  @Test
   public void testImportKeywordModuleFile() {
-    configureFromFileText("module-info.java", "im<caret>port something");
-    complete();
-    assertContainsItems("import");
+    completion.get().configureFromFileText("module-info.java", "im<caret>port something");
+    completion.get().complete();
+    completion.get().assertContainsItems("import");
   }
 
+  @Test
   public void testOverwriteCatch() {
     configureByTestName();
-    selectItem(myItems[0], Lookup.REPLACE_SELECT_CHAR);
+    completion.get().selectItem(completion.get().getItems()[0], Lookup.REPLACE_SELECT_CHAR);
     checkResultByTestName();
   }
 
+  @Test
   public void testFinalAfterAnnotationAttributes() { doTest(); }
   
+  @Test
   public void testAbstractLocalClass() { doTest(); }
 
   @NeedsIndex.ForStandardLibrary
+  @Test
   public void testTryInExpression() {
     configureByTestName();
-    assertEquals(Set.of("toString", "this"), Set.of(myItems[0].getLookupString(), myItems[1].getLookupString()));
+    assertEquals(Set.of("toString", "this"), Set.of(completion.get().getItems()[0].getLookupString(), completion.get().getItems()[1].getLookupString()));
   }
 
+  @Test
   public void testAfterPackageAnnotation() {
-    configureFromFileText("package-info.java", "@Anno <caret>");
-    complete();
-    testByCount(1, "package");
+    completion.get().configureFromFileText("package-info.java", "@Anno <caret>");
+    completion.get().complete();
+    completion.get().testByCount(1, "package");
   }
 
+  @Test
   public void testAfterWildcard() {
     configureByTestName();
-    assertStringItems("extends", "super");
+    completion.get().assertStringItems("extends", "super");
   }
 
+  @Test
   public void testImportKeyword() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       import java.util.*;
       <caret>import java.util.stream.Stream;
       
       class Main {}""");
-    complete();
-    assertContainsItems("import");
+    completion.get().complete();
+    completion.get().assertContainsItems("import");
   }
 
+  @Test
   public void testNoInstanceOfAfterUnknownVariable() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       class Main {
         void test() {
           FooBar ins<caret>
         }
       }""");
-    complete();
-    checkResultByText("""
+    completion.get().complete();
+    completion.get().checkResultByText("""
       class Main {
         void test() {
           FooBar ins
@@ -374,15 +533,16 @@ public class KeywordCompletionTest extends LightCompletionTestCase {
       }""");
   }
 
+  @Test
   public void testInstanceOfAfterKnownVariable() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       class Main {
         void test(Object fooBar) {
           fooBar ins<caret>
         }
       }""");
-    complete();
-    checkResultByText("""
+    completion.get().complete();
+    completion.get().checkResultByText("""
       class Main {
         void test(Object fooBar) {
           fooBar instanceof <caret>
@@ -390,67 +550,77 @@ public class KeywordCompletionTest extends LightCompletionTestCase {
       }""");
   }
 
+  @Test
   public void testNoSecondSpaceAfterKeyword() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       class X {
         void test(f<caret>)
       }
       """);
-    complete();
-    assertNotNull(getLookup());
-    type(' ');
-    checkResultByText("""
+    completion.get().complete();
+    assertNotNull(completion.get().getLookup());
+    completion.get().type(' ');
+    completion.get().checkResultByText("""
       class X {
         void test(final <caret>)
       }
       """);
   }
 
+  @Test
   public void testPackageKeyword() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       pa<caret>ckage hello.world;
       """);
-    complete();
-    assertContainsItems("package");
+    completion.get().complete();
+    completion.get().assertContainsItems("package");
   }
 
+  @Test
   public void testPackageKeywordNotInClass() {
-    configureFromFileText("Test.java", """
+    completion.get().configureFromFileText("Test.java", """
       class Test {
         <caret>
       }
       """);
-    complete();
-    assertNotContainItems("package");
+    completion.get().complete();
+    completion.get().assertNotContainItems("package");
   }
 
+  @Test
   public void testVoidAtBeginningImplicitClass() {
-    IdeaTestUtil.withLevel(getModule(), JavaFeature.IMPLICIT_CLASSES.getStandardLevel(), ()->{
-      configureFromFileText("Test.java", """
+    IdeaTestUtil.withLevel(completion.get().getFixture().getModule(), JavaFeature.IMPLICIT_CLASSES.getStandardLevel(), ()->{
+      completion.get().configureFromFileText("Test.java", """
       vo<caret>""");
-      complete();
-      assertContainsItems("void");
+      completion.get().complete();
+      completion.get().assertContainsItems("void");
     });
   }
 
+  @Test
   public void testNoVoidWithPackageStatement() {
-    IdeaTestUtil.withLevel(getModule(), JavaFeature.IMPLICIT_CLASSES.getStandardLevel(), ()->{
-      configureFromFileText("Test.java", """
+    IdeaTestUtil.withLevel(completion.get().getFixture().getModule(), JavaFeature.IMPLICIT_CLASSES.getStandardLevel(), ()->{
+      completion.get().configureFromFileText("Test.java", """
       package a;
       vo<caret>""");
-      complete();
-      assertNotContainItems("void");
+      completion.get().complete();
+      completion.get().assertNotContainItems("void");
     });
   }
+  @Test
   public void testNoPrimitivesAfterExpressions() { doTest(); }
 
+  @Test
   public void testNoPrimitivesAfterExpressions2() { doTest(); }
 
+  @Test
   public void testNoPrimitivesAfterExpressions3() { doTest(); }
 
+  @Test
   public void testNoPrimitivesAfterExpressions4() { doTest(); }
   
   @NeedsIndex.SmartMode(reason = "Smart is necessary for injection")
+  @Test
   public void testInInjection() {
     doTest();
   }
@@ -461,21 +631,21 @@ public class KeywordCompletionTest extends LightCompletionTestCase {
   }
 
   void configureByTestName() {
-    configureByFile(BASE_PATH + getTestName(true) + ".java");
+    completion.get().configureByFile(BASE_PATH + completion.get().getTestName(true) + ".java");
   }
 
   void checkResultByTestName() {
-    checkResultByFile(BASE_PATH + getTestName(true) + "_after.java");
+    completion.get().checkResultByFile(BASE_PATH + completion.get().getTestName(true) + "_after.java");
   }
 
   // todo: check included/excluded variants separately
   protected void doTest(int finalCount, String... values) {
     configureByTestName();
-    testByCount(finalCount, values);
+    completion.get().testByCount(finalCount, values);
   }
 
   protected void doTestContains(String... values) {
     configureByTestName();
-    assertContainsItems(Arrays.stream(values).filter(Objects::nonNull).toArray(String[]::new));
+    completion.get().assertContainsItems(Arrays.stream(values).filter(Objects::nonNull).toArray(String[]::new));
   }
 }

@@ -12,6 +12,10 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * @deprecated Use {@link LightCompletionTestFixture} from {@code lightCompletionTestFixture()} in a JUnit 5 test.
+ */
+@Deprecated
 public abstract class LightCompletionTestCase extends LightJavaCodeInsightTestCase {
   protected String myPrefix;
   protected LookupElement[] myItems;

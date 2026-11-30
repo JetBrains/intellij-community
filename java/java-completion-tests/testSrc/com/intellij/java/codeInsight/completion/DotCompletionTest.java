@@ -2,88 +2,109 @@
 package com.intellij.java.codeInsight.completion;
 
 import com.intellij.JavaTestUtil;
-import com.intellij.codeInsight.completion.LightCompletionTestCase;
+import com.intellij.codeInsight.completion.LightCompletionTestFixture;
+import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.testFramework.NeedsIndex;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
-public class DotCompletionTest extends LightCompletionTestCase {
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/dot/";
-  }
+import static com.intellij.codeInsight.completion.LightCompletionTestFixtureKt.lightCompletionTestFixture;
+import static com.intellij.codeInsight.completion.LightCompletionTestFixtureKt.lightCompletionTestProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@TestApplication
+@IndexingModeTemplate
+public class DotCompletionTest {
+  private static final TestFixture<LightJavaProject> projectFixture = lightCompletionTestProjectFixture();
+  private final TestFixture<LightCompletionTestFixture> completion =
+    lightCompletionTestFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/dot/");
+
+  @Test
   public void testInstance() {
-    configureByFile("Dot1.java");
-    assertEquals("", myPrefix);
-    assertContainsItems("a", "foo");
+    completion.get().configureByFile("Dot1.java");
+    assertEquals("", completion.get().getPrefix());
+    completion.get().assertContainsItems("a", "foo");
   }
 
+  @Test
   public void testClass() {
-    configureByFile("Dot2.java");
-    assertEquals("", myPrefix);
-    assertContainsItems("a", "foo");
+    completion.get().configureByFile("Dot2.java");
+    assertEquals("", completion.get().getPrefix());
+    completion.get().assertContainsItems("a", "foo");
   }
 
+  @Test
   public void testAnonymous() {
-    configureByFile("Dot3.java");
-    assertEquals("", myPrefix);
-    assertContainsItems("a", "foo");
+    completion.get().configureByFile("Dot3.java");
+    assertEquals("", completion.get().getPrefix());
+    completion.get().assertContainsItems("a", "foo");
   }
 
+  @Test
   public void testShowStatic() {
-    configureByFile("Dot4.java");
-    assertEquals("", myPrefix);
-    assertContainsItems("foo");
-    assertNotContainItems("a");
+    completion.get().configureByFile("Dot4.java");
+    assertEquals("", completion.get().getPrefix());
+    completion.get().assertContainsItems("foo");
+    completion.get().assertNotContainItems("a");
   }
 
+  @Test
   public void testImports() {
-    configureByFile("Dot5.java");
-    assertContainsItems("util", "lang");
+    completion.get().configureByFile("Dot5.java");
+    completion.get().assertContainsItems("util", "lang");
   }
 
+  @Test
   @NeedsIndex.ForStandardLibrary
   public void testArrayElement() {
-    configureByFile("Dot6.java");
-    assertContainsItems("toString", "substring");
+    completion.get().configureByFile("Dot6.java");
+    completion.get().assertContainsItems("toString", "substring");
   }
 
+  @Test
   public void testArray() {
-    configureByFile("Dot7.java");
-    assertContainsItems("clone", "length");
+    completion.get().configureByFile("Dot7.java");
+    completion.get().assertContainsItems("clone", "length");
   }
 
+  @Test
   public void testDuplicatesFromInheritance() {
-    configureByFile("Dot8.java");
-    assertContainsItems("toString");
+    completion.get().configureByFile("Dot8.java");
+    completion.get().assertContainsItems("toString");
   }
 
+  @Test
   public void testConstructorExclusion() {
-    configureByFile("Dot9.java");
-    assertContainsItems("foo");
-    assertNotContainItems("A");
+    completion.get().configureByFile("Dot9.java");
+    completion.get().assertContainsItems("foo");
+    completion.get().assertNotContainItems("A");
   }
 
+  @Test
   public void testPrimitiveArray() {
-    configureByFile("Dot10.java");
-    assertContainsItems("clone", "length");
+    completion.get().configureByFile("Dot10.java");
+    completion.get().assertContainsItems("clone", "length");
   }
 
+  @Test
   public void testThisExpression() {
-    configureByFile("Dot11.java");
-    assertContainsItems("foo", "foo1");
+    completion.get().configureByFile("Dot11.java");
+    completion.get().assertContainsItems("foo", "foo1");
   }
 
+  @Test
   public void testSuperExpression() {
-    configureByFile("Dot12.java");
-    assertContainsItems("foo");
-    assertNotContainItems("foo1");
+    completion.get().configureByFile("Dot12.java");
+    completion.get().assertContainsItems("foo");
+    completion.get().assertNotContainItems("foo1");
   }
 
+  @Test
   @NeedsIndex.ForStandardLibrary
   public void testMultiCatch() {
-    configureByFile("MultiCatch.java");
-    assertContainsItems("i", "addSuppressed", "getMessage", "printStackTrace");
+    completion.get().configureByFile("MultiCatch.java");
+    completion.get().assertContainsItems("i", "addSuppressed", "getMessage", "printStackTrace");
   }
 }

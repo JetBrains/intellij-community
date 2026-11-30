@@ -2,7 +2,8 @@
 package com.intellij.completion.ml.common
 
 import com.intellij.codeInsight.completion.CompletionLocation
-import com.intellij.codeInsight.completion.LightCompletionTestCase
+import com.intellij.codeInsight.completion.lightCompletionTestFixture
+import com.intellij.codeInsight.completion.lightCompletionTestProjectFixture
 import com.intellij.codeInsight.completion.ml.ContextFeatures
 import com.intellij.codeInsight.completion.ml.ElementFeatureProvider
 import com.intellij.codeInsight.completion.ml.MLFeatureValue
@@ -13,10 +14,20 @@ import com.intellij.psi.impl.source.PsiFieldImpl
 import com.intellij.psi.impl.source.PsiMethodImpl
 import com.intellij.psi.impl.source.PsiParameterImpl
 import com.intellij.psi.impl.source.tree.java.PsiLocalVariableImpl
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 
-class CommonElementLocationFeaturesTest: LightCompletionTestCase() {
+@TestApplication
+class CommonElementLocationFeaturesTest {
+  companion object {
+    private val projectFixture = lightCompletionTestProjectFixture()
+  }
 
+  private val completion by lightCompletionTestFixture(projectFixture)
+
+  @Test
   fun `test lines diff`() {
     val features = calculateFeature("lines_diff", "Test.java") {
       """|class Test {
@@ -50,6 +61,7 @@ class CommonElementLocationFeaturesTest: LightCompletionTestCase() {
     assertFalse(features.containsKey("Exception"))
   }
 
+  @Test
   fun `test lookup element psi class name`() {
     val features = calculateFeature("item_class", "Test.java") {
       """|class Test {
@@ -96,8 +108,8 @@ class CommonElementLocationFeaturesTest: LightCompletionTestCase() {
 
     try {
       ElementFeatureProvider.EP_NAME.addExplicitExtension(Language.ANY, provider)
-      configureFromFileText(fileName, text())
-      complete()
+      completion.configureFromFileText(fileName, text())
+      completion.complete()
       return result
     }
     finally {
@@ -106,6 +118,6 @@ class CommonElementLocationFeaturesTest: LightCompletionTestCase() {
   }
 
   private fun assertFeaturesEquals(expected: MLFeatureValue, actual: MLFeatureValue) {
-    TestCase.assertEquals(expected.toString(), actual.toString())
+    assertEquals(expected.toString(), actual.toString())
   }
 }
