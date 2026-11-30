@@ -99,7 +99,7 @@ class UnshelvedChangelistsCleaningTest {
     val projectFile = tempDir.resolve(methodName + ProjectFileType.DOT_DEFAULT_EXTENSION)
     project = ProjectManagerEx.getInstanceEx().openProject(projectFile, OpenProjectTaskBuilder().projectName(methodName).build())!!
     val shelveChangesManager = ShelveChangesManager.getInstance(project)
-    timeoutRunBlocking { shelveChangesManager.scheduleShelvesLoading().await() }
+    timeoutRunBlocking { shelveChangesManager.awaitShelvesLoading() }
     shelfDir!!.refresh(false, true)
 
     assertFalse(shelveChangesManager.recycledShelvedChangeLists.isEmpty())

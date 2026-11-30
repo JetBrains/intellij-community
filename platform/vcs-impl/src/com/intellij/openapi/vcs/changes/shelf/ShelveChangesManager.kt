@@ -227,10 +227,8 @@ class ShelveChangesManager @Internal constructor(
   }
 
   @Internal
-  @VisibleForTesting
-  fun scheduleShelvesLoading(): Deferred<Unit?> {
-    deferredInit.start()
-    return deferredInit
+  suspend fun awaitShelvesLoading() {
+    deferredInit.await()
   }
 
   private fun filterNonValidShelvedChangeLists() {

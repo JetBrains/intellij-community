@@ -168,7 +168,7 @@ class ShelveChangesManagerUnsafePathTest {
     val project = ProjectManagerEx.getInstanceEx().openProject(projectFile, createTestOpenProjectOptions())!!
     this.project = project
     timeoutRunBlocking {
-      ShelveChangesManager.getInstance(project).scheduleShelvesLoading().await()
+      ShelveChangesManager.getInstance(project).awaitShelvesLoading()
     }
   }
 }
