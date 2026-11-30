@@ -1,11 +1,11 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions.searcheverywhere
 
 import com.intellij.testFramework.RunAll
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class CalculatorSEContributorTest {
+class CalculatorEvaluatorTest {
 
   private fun doTest(data: Map<String, String>) {
     RunAll.runAll(data) { input, result ->

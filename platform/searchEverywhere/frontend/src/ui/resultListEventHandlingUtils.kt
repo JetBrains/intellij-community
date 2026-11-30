@@ -7,6 +7,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.searchEverywhere.SeComposedWeight
 import com.intellij.platform.searchEverywhere.SeItemData
 import com.intellij.platform.searchEverywhere.SeProviderId
+import com.intellij.platform.searchEverywhere.SeProviderIdUtils
 import com.intellij.platform.searchEverywhere.SeResultAddedEvent
 import com.intellij.platform.searchEverywhere.SeResultEndEvent
 import com.intellij.platform.searchEverywhere.SeResultEvent
@@ -34,7 +35,7 @@ interface SeResultList {
 
   companion object {
     private val prioritizedProviders: List<SeProviderId> = listOfNotNull(
-      "CalculatorSEContributor",
+      SeProviderIdUtils.CALCULATOR_ID,
       "AutocompletionContributor",
       "CommandsContributor",
       if (AdvancedSettings.getBoolean("search.everywhere.recent.at.top")) RecentFilesSEContributor::class.java.getSimpleName() else null,
