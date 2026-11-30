@@ -111,6 +111,13 @@ public final class DirectoryLock {
   private static final long WAIT_TIMEOUT_MS = Integer.getInteger("ij.dir.lock.wait", 1_000);
   private static final List<String> ACK_PACKET = List.of("<<ACK>>");
 
+  /**
+   * When {@code true}, the socket goes into the temp directory for a system path of any length, as for a long one.
+   * An IDE in Docker on macOS needs it: a socket on a bind mount of Docker Desktop takes no permission change.
+   */
+  @VisibleForTesting
+  public static final String REDIRECT_PROPERTY = "ij.dir.lock.redirect";
+
   private final long myPid = ProcessHandle.current().pid();
   private final Path myPortFile;
   private final Path myLockFile;
@@ -128,7 +135,7 @@ public final class DirectoryLock {
 
     LOG.debug("portFile=" + myPortFile + " lockFile=" + myLockFile + " fallback=" + myFallbackMode + " PID=" + myPid);
 
-    if (!myFallbackMode && myPortFile.toString().length() > UDS_PATH_LENGTH_LIMIT) {
+    if (!myFallbackMode && (myPortFile.toString().length() > UDS_PATH_LENGTH_LIMIT || Boolean.getBoolean(REDIRECT_PROPERTY))) {
       var baseDir = OS.CURRENT == OS.Windows ? Path.of(System.getenv("SystemRoot"), "Temp") : Path.of("/tmp");
       myRedirectedPortFile = baseDir.resolve(".ij_redirected_port_" + myPid + "_" + COUNT.incrementAndGet());
       LOG.debug("redirectedPortFile=" + myRedirectedPortFile);

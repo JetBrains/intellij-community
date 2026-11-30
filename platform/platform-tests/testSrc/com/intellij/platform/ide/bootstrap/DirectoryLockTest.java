@@ -133,6 +133,24 @@ abstract sealed class DirectoryLockTest {
       .isEqualTo(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
   }
 
+  @Test void redirectingShortPathByProperty() throws Exception {
+    assumeTrue(this instanceof StandardModeTest);
+
+    var systemDir = testDir.resolve("s");
+    System.setProperty(DirectoryLock.REDIRECT_PROPERTY, "true");
+    try {
+      var lock = createLock(testDir.resolve("c"), systemDir);
+      assertNull(lock.lockOrActivate(currentDir, List.of()));
+
+      var redirectedPortFile = lock.getRedirectedPortFile();
+      assertNotNull(redirectedPortFile);
+      assertThat(systemDir.resolve(SpecialConfigFiles.PORT_FILE)).hasContent(redirectedPortFile.toString());
+    }
+    finally {
+      System.clearProperty(DirectoryLock.REDIRECT_PROPERTY);
+    }
+  }
+
   @Test void lockingVacantDirectories() throws Exception {
     var lock = createLock(Files.createDirectories(testDir.resolve("c")), Files.createDirectories(testDir.resolve("s")));
     assertNull(lock.lockOrActivate(currentDir, List.of()));
