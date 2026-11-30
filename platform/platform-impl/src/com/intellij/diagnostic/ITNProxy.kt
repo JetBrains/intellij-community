@@ -71,6 +71,9 @@ object ITNProxy {
   private val DEFAULT_ENDPOINT = URI.create("https://ea-report.jetbrains.com/trackerRpc/idea/createScr")
   private val LOG = logger<ITNProxy>()
 
+  @VisibleForTesting
+  internal const val MAX_TEXT_FIELD_LENGTH = 1024 * 1024
+
   private typealias Endpoint = Pair<URI, ByteArray?>
 
   private val endpoint: Endpoint by lazy {
@@ -301,6 +304,13 @@ object ITNProxy {
     append(builder, "app.product.mode", PluginManagerCore.getPluginSet().initContext.productMode.id)
   }
 
+  /** Keeps the first [MAX_TEXT_FIELD_LENGTH] chars of [text], and cuts at a line end. */
+  private fun truncate(text: String): String {
+    if (text.length <= MAX_TEXT_FIELD_LENGTH) return text
+    val end = text.lastIndexOf('\n', MAX_TEXT_FIELD_LENGTH).takeIf { it > 0 } ?: MAX_TEXT_FIELD_LENGTH
+    return text.substring(0, end) + "\n\t... ${text.length - end} chars truncated before sending"
+  }
+
   @Throws(Exception::class)
   @VisibleForTesting
   internal fun createRequest(event: IdeaLoggingEvent, errorBean: ErrorBean?): BufferExposingByteArrayOutputStream {
@@ -322,8 +332,8 @@ object ITNProxy {
         appendEarlyAppData(builder)
       }
 
-      append(builder, "error.message", event.message?.trim { it <= ' ' } ?: "")
-      append(builder, "error.stacktrace", event.throwableText)
+      append(builder, "error.message", truncate(event.message?.trim { it <= ' ' } ?: ""))
+      append(builder, "error.stacktrace", truncate(event.throwableText))
       // The event carries the kind, because an entry hands over the cause and drops the wrapper. See IJPL-254578.
       val interactiveKey = when (event.unhandledExceptionKind) {
         UnhandledExceptionKind.INTERACTIVE -> true
