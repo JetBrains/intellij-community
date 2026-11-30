@@ -31,7 +31,10 @@ suspend fun Project.waitForSmartMode() {
         continuation.cancel(CancellationException("Smart mode cannot be awaited because the project is closing"))
       }
     }
-    Disposer.register(this, cancellationDisposable)
+    if (!Disposer.tryRegister(this, cancellationDisposable)) {
+      Disposer.dispose(cancellationDisposable)
+      return@suspendCancellableCoroutine
+    }
 
     DumbService.getInstance(this).runWhenSmart(ContextAwareRunnable {
       continuation.resume(Unit)
