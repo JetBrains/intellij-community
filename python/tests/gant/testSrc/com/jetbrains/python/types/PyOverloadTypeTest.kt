@@ -522,6 +522,167 @@ class PyOverloadTypeTest : PyCodeInsightTestCase() {
   }
 
   @Nested
+  inner class OverloadImplementationConsistency {
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a class type parameter matches the implementation`() = test("""
+      from typing import overload
+
+      class Model: ...
+
+      class Items[ITEM: Model, KEY: str | int]:
+          @overload
+          def __getitem__(self, key: KEY) -> ITEM: ...
+          @overload
+          def __getitem__(self, key: slice) -> dict[KEY, ITEM]: ...
+          def __getitem__(self, key: KEY | slice) -> ITEM | dict[KEY, ITEM]: ...
+
+      items: Items[Model, str] = Items()
+      item = items["a"]
+      #└ TYPE Model
+      all_items = items[:]
+      #└ TYPE dict[str, Model]
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a function type parameter matches the implementation`() = test("""
+      from typing import overload
+
+      @overload
+      def f[T: str | int](x: T) -> T: ...
+      @overload
+      def f(x: slice) -> slice: ...
+      def f[T: str | int](x: T | slice) -> T | slice: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a type parameter matches an implementation that accepts its bound`() = test("""
+      from typing import overload
+
+      @overload
+      def f[T: str | int](x: T) -> T: ...
+      @overload
+      def f(x: slice) -> slice: ...
+      def f(x: str | int | slice) -> str | int | slice: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a type parameter does not match an implementation that accepts only a part of its bound`() = test("""
+      from typing import overload
+
+      @overload
+      def f[T: str | int](x: T) -> T: ...
+      #   └ WARNING Signature of this @overload-decorated function is not compatible with the implementation
+      @overload
+      def f(x: slice) -> slice: ...
+      def f(x: str | slice) -> str | int | slice: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with an unbounded type parameter matches only an implementation that accepts object`() = test("""
+      from typing import overload
+
+      @overload
+      def f[T](x: T) -> T: ...
+      @overload
+      def f(x: int, y: int) -> int: ...
+      def f(x: object, y: int = 0) -> object: ...
+
+      @overload
+      def g[T](x: T) -> T: ...
+      #   └ WARNING Signature of this @overload-decorated function is not compatible with the implementation
+      @overload
+      def g(x: int, y: int) -> int: ...
+      def g(x: int, y: int = 0) -> object: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a class type parameter does not match an implementation that accepts another class type parameter`() = test("""
+      from typing import overload
+
+      class Items[ITEM: int, KEY: str]:
+          @overload
+          def get(self, key: KEY) -> ITEM: ...
+      #       ^^^ WARNING Signature of this @overload-decorated method is not compatible with the implementation
+          @overload
+          def get(self, key: slice) -> list[ITEM]: ...
+          def get(self, key: ITEM | slice) -> ITEM | list[ITEM]: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a type parameter in a type argument does not match an implementation with a fixed type argument`() = test("""
+      from typing import overload
+
+      @overload
+      def f[T](x: list[T]) -> T: ...
+      #   └ WARNING Signature of this @overload-decorated function is not compatible with the implementation
+      @overload
+      def f(x: int) -> int: ...
+      def f(x: list[int] | int) -> object: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a concrete type does not match an implementation with a class type parameter`() = test("""
+      from typing import overload
+
+      class Items[KEY: str]:
+          @overload
+          def get(self, key: str) -> None: ...
+      #       ^^^ WARNING Signature of this @overload-decorated method is not compatible with the implementation
+          @overload
+          def get(self, key: int) -> None: ...
+          def get(self, key: KEY | int) -> None: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a type parameter in the receiver type argument matches the implementation`() = test("""
+      from typing import overload
+
+      class Box[V]:
+          @overload
+          def put[T](self: Box[T], x: T, y: int) -> None: ...
+          @overload
+          def put(self, x: None) -> None: ...
+          def put(self, x: V | None = None, y: int = 0) -> None: ...
+
+          @overload
+          def take[T](self: Box[T], x: T, y: int) -> None: ...
+          @overload
+          def take(self, x: None) -> None: ...
+          def take(self: Box[V], x: V | None = None, y: int = 0) -> None: ...
+      """)
+
+    @Test
+    @TestFor(issues = ["PY-92232"])
+    fun `overload with a type parameter in the receiver matches the implementation`() = test("""
+      from typing import Literal, TypeVar, overload
+
+      T = TypeVar("T", bound="Base")
+
+      class Base:
+          @overload
+          def copy(self: T, deep: Literal[True]) -> T: ...
+          @overload
+          def copy(self: T, deep: Literal[False]) -> T: ...
+          def copy(self: T, deep: bool) -> T: ...
+
+          @overload
+          def clone(self: T, deep: Literal[True]) -> T: ...
+          @overload
+          def clone(self, deep: Literal[False]) -> "Base": ...
+          def clone(self, deep: bool) -> "Base": ...
+      """)
+  }
+
+  @Nested
   inner class OverloadedReturnTypes {
     @Test
     @TestFor(issues = ["PY-40838"])
@@ -734,11 +895,9 @@ class PyOverloadTypeTest : PyCodeInsightTestCase() {
       class Array(Generic[*Shape]):
          @overload
          def transpose(self: Array[Axis1, Axis2]) -> Array[Axis2, Axis1]: ...
-      #      ^^^^^^^^^ WARNING Signature of this @overload-decorated method is not compatible with the implementation
 
          @overload
          def transpose(self: Array[Axis1, Axis2, Axis3]) -> Array[Axis3, Axis2, Axis1]: ...
-      #      ^^^^^^^^^ WARNING Signature of this @overload-decorated method is not compatible with the implementation
 
          def transpose(self): ...
 
@@ -767,11 +926,9 @@ class PyOverloadTypeTest : PyCodeInsightTestCase() {
       class Array[*Shape]:
          @overload
          def transpose(self: Array[Axis1, Axis2]) -> Array[Axis2, Axis1]: ...
-      #      ^^^^^^^^^ WARNING Signature of this @overload-decorated method is not compatible with the implementation
 
          @overload
          def transpose(self: Array[Axis1, Axis2, Axis3]) -> Array[Axis3, Axis2, Axis1]: ...
-      #      ^^^^^^^^^ WARNING Signature of this @overload-decorated method is not compatible with the implementation
 
          def transpose(self): ...
 

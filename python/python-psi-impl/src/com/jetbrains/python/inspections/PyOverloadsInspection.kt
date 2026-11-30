@@ -28,10 +28,16 @@ import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyKnownDecorator
 import com.jetbrains.python.psi.PyKnownDecoratorUtil
 import com.jetbrains.python.psi.impl.PyClassImpl
+import com.jetbrains.python.psi.types.PyCallableParameter
 import com.jetbrains.python.psi.types.PyCallableParameterListTypeImpl
+import com.jetbrains.python.psi.types.PyCallableParameterMapping
 import com.jetbrains.python.psi.types.PyCallableType
+import com.jetbrains.python.psi.types.PyClassType
+import com.jetbrains.python.psi.types.PySelfType
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeChecker
+import com.jetbrains.python.psi.types.PyTypeChecker.collectGenerics
+import com.jetbrains.python.psi.types.PyTypeMismatchExplanation
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.pyi.PyiFile
 import com.jetbrains.python.pyi.PyiUtil
@@ -109,34 +115,128 @@ class PyOverloadsInspection : PyInspection() {
       }
 
       if (implementation != null) {
-        val implementationInputSignature = PyCallableParameterListTypeImpl(implementation.getParameters(myTypeEvalContext))
         for (overload in overloads) {
-          val overloadInputSignature = PyCallableParameterListTypeImpl(overload.getParameters(myTypeEvalContext))
-          if (!PyTypeChecker.match(overloadInputSignature, implementationInputSignature, myTypeEvalContext)) {
-            val message = PyPsiBundle.message("INSP.overloads.this.overload.signature.not.compatible.with.implementation",
-                                              if (owner is PyClass) 1 else 0)
-            val diff = PyTypeDiff.paramsDiffTooltip(overload.getParameters(myTypeEvalContext),
-                                                    implementation.getParameters(myTypeEvalContext),
-                                                    HtmlChunk.text(message), myTypeEvalContext)
-            registerSignatureMismatch(overload.nameIdentifier, overloadInputSignature, implementationInputSignature,
-                                      PyInspectionMessages.ProblemMessage(message, diff))
-          }
+          checkImplementationConsistency(owner, overload, implementation)
         }
       }
     }
 
     /**
+     * Checks that [implementation] accepts all arguments that [overload] accepts: the type of each parameter of [overload]
+     * must match the type of the parameter of [implementation] that takes the same argument.
+     * A type variable of [overload] or of the class is rigid: [implementation] must accept each type that it can take.
+     * An explicit receiver type of [overload], such as `self: Box[T]`, gives the class type parameters in [implementation] their values.
+     */
+    private fun checkImplementationConsistency(owner: ScopeOwner, overload: PyFunction, implementation: PyFunction) {
+      val overloadParameters = overload.getParameters(myTypeEvalContext)
+      val implementationParameters = implementation.getParameters(myTypeEvalContext)
+      val element = overload.nameIdentifier ?: return
+
+      fun reportMismatch(explanation: () -> PyTypeMismatchExplanation?) {
+        val message = PyPsiBundle.message("INSP.overloads.this.overload.signature.not.compatible.with.implementation",
+                                          if (owner is PyClass) 1 else 0)
+        val diff = PyTypeDiff.paramsDiffTooltip(overloadParameters, implementationParameters, HtmlChunk.text(message), myTypeEvalContext)
+        registerSignatureMismatch(element, PyInspectionMessages.ProblemMessage(message, diff), explanation)
+      }
+
+      val pairs = mapParameterTypes(overloadParameters, implementationParameters)
+      if (pairs == null) {
+        reportMismatch {
+          PyTypeChecker.explainMismatch(PyCallableParameterListTypeImpl(overloadParameters),
+                                        PyCallableParameterListTypeImpl(implementationParameters), myTypeEvalContext, element)
+        }
+        return
+      }
+
+      val rigidTypeVars = pairs.flatMapTo(LinkedHashSet()) { pair ->
+        pair.overloadType.collectGenerics(myTypeEvalContext).typeVars +
+        pair.implementationType.collectGenerics(myTypeEvalContext).typeVars.filter { it.scopeOwner != implementation }
+      }
+      fun firstMismatch(pairs: List<ParameterPair>, substitutions: PyTypeChecker.GenericSubstitutions): Int =
+        pairs.indexOfFirst { pair ->
+          !PyTypeChecker.match(pair.implementationType, pair.overloadType, myTypeEvalContext, substitutions)
+        }
+
+      val mismatch = firstMismatch(pairs, PyTypeChecker.rigidSubstitutions(rigidTypeVars))
+      if (mismatch < 0) return
+
+      reportMismatch {
+        // The failed match changed its substitutions, so the explanation starts again from the pairs before the mismatch.
+        val substitutions = PyTypeChecker.rigidSubstitutions(rigidTypeVars)
+        firstMismatch(pairs.subList(0, mismatch), substitutions)
+        val pair = pairs[mismatch]
+        PyTypeChecker.explainParameterMismatch(pair.name, pair.oneBasedIndex, pair.implementationType, pair.overloadType,
+                                               myTypeEvalContext, element, substitutions)
+      }
+    }
+
+    /**
+     * The type of a parameter of an overload and the type of the parameter of the implementation that takes the same argument.
+     * [name] and [oneBasedIndex] identify the parameter in a breakdown. A receiver has no [oneBasedIndex].
+     */
+    private class ParameterPair(val name: String?, val oneBasedIndex: Int?, val overloadType: PyType?, val implementationType: PyType?)
+
+    /**
+     * Pairs the parameters of an overload with the parameters of the implementation that take the same arguments,
+     * or returns null when the implementation cannot take all arguments of the overload.
+     * The receivers make the first pair.
+     */
+    private fun mapParameterTypes(
+      overloadParameters: List<PyCallableParameter>,
+      implementationParameters: List<PyCallableParameter>,
+    ): List<ParameterPair>? {
+      val overloadReceiver = overloadParameters.firstOrNull()?.takeIf { it.isSelf }
+      val implementationReceiver = implementationParameters.firstOrNull()?.takeIf { it.isSelf }
+      if (overloadReceiver == null || implementationReceiver == null) {
+        return mapArgumentTypes(overloadParameters, implementationParameters)
+      }
+      val overloadReceiverType = overloadReceiver.getType(myTypeEvalContext)
+      val classSubstitutions = (overloadReceiverType as? PyClassType)
+        ?.takeIf { it !is PySelfType }
+        ?.let { PyTypeChecker.collectTypeSubstitutions(it.toInstance(), myTypeEvalContext) }
+      val receiverPair = ParameterPair(implementationReceiver.name ?: overloadReceiver.name, null,
+                                       receiverType(overloadReceiverType),
+                                       receiverType(implementationReceiver.getType(myTypeEvalContext)))
+      val pairs = listOf(receiverPair) + (mapArgumentTypes(overloadParameters.drop(1), implementationParameters.drop(1)) ?: return null)
+      if (classSubstitutions == null) return pairs
+      return pairs.map { pair ->
+        ParameterPair(pair.name, pair.oneBasedIndex, pair.overloadType,
+                      PyTypeChecker.substitute(pair.implementationType, classSubstitutions, myTypeEvalContext))
+      }
+    }
+
+    /**
+     * Maps the parameters with [PyCallableParameterMapping]. The mapping gives the names only for plain parameters, so with
+     * `*args`, `**kwargs` or a variadic type each pair has no name.
+     */
+    private fun mapArgumentTypes(
+      overloadParameters: List<PyCallableParameter>,
+      implementationParameters: List<PyCallableParameter>,
+    ): List<ParameterPair>? {
+      val names = mutableListOf<String?>()
+      val mappedTypes = PyCallableParameterMapping.mapCallableParameters(overloadParameters, implementationParameters,
+                                                                         myTypeEvalContext, null, names)
+                          ?.mappedTypes ?: return null
+      val alignedNames = names.takeIf { it.size == mappedTypes.size }
+      return mappedTypes.mapIndexed { index, types ->
+        ParameterPair(alignedNames?.get(index), index + 1, types.first, types.second)
+      }
+    }
+
+    /** A receiver without an annotation has the type `Self`, but it accepts each instance of its class, or each class object for `cls`. */
+    private fun receiverType(type: PyType?): PyType? = if (type is PySelfType) type.scopeClassType else type
+
+    /**
      * Registers an overload-incompatibility problem: the aligned parameter diff ([message]'s tooltip) with the
-     * breakdown ([PyTypeChecker.explainMismatch]) appended below it as a separate on-the-fly HTML tooltip, while
+     * breakdown ([explanation]) appended below it as a separate on-the-fly HTML tooltip, while
      * keeping the one-line description flat.
      */
-    private fun registerSignatureMismatch(element: PsiElement?,
-                                          expected: PyType?,
-                                          actual: PyType?,
-                                          message: PyInspectionMessages.ProblemMessage) {
-      if (element == null) return
-      registerProblemWithTooltip(element, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING)
-                                  { PyTypeCheckerInspectionProblemRegistrar.breakdownTooltip(message, expected, actual, myTypeEvalContext, element) }
+    private fun registerSignatureMismatch(element: PsiElement,
+                                          message: PyInspectionMessages.ProblemMessage,
+                                          explanation: () -> PyTypeMismatchExplanation?) {
+      registerProblemWithTooltip(element, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING) {
+        explanation()?.let { PyTypeCheckerInspectionProblemRegistrar.breakdownTooltip(message, it) }
+      }
     }
 
     private fun checkClassMethodAndStaticMethodConsistency(overloads: List<PyFunction>, implementation: PyFunction?) {

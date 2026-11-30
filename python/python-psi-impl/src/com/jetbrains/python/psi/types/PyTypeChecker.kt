@@ -187,11 +187,7 @@ object PyTypeChecker {
     anchor: PsiElement? = null,
     substitutions: GenericSubstitutions? = null,
   ): PyTypeMismatchExplanation? {
-    val baseSubstitutions = substitutions?.addToCopy(null, null, null) ?: GenericSubstitutions()
-    val matchContext = MatchContext(context, baseSubstitutions, false)
-    val collector = DiagnosticsCollector()
-    matchContext.diagnostics = collector
-    matchContext.anchor = anchor
+    val (matchContext, collector) = explanationContext(context, anchor, substitutions)
     val matched = match(expected, actual, matchContext).getOrDefault(true)
     if (matched) return null
     val roots = collector.current
@@ -206,6 +202,52 @@ object PyTypeChecker {
       )
     }
   }
+
+  /**
+   * Explains why the type [parameterType] of a parameter does not accept [argumentType], a type that a caller can pass to it.
+   * The breakdown names the parameter as the match of two parameter lists does: by [parameterName], or by [oneBasedIndex]
+   * when the parameter has no name.
+   *
+   * Returns `null` when the types match. [substitutions] is copied, as in [explainMismatch].
+   */
+  @ApiStatus.Internal
+  fun explainParameterMismatch(
+    parameterName: String?,
+    oneBasedIndex: Int?,
+    parameterType: PyType?,
+    argumentType: PyType?,
+    context: TypeEvalContext,
+    anchor: PsiElement?,
+    substitutions: GenericSubstitutions?,
+  ): PyTypeMismatchExplanation? {
+    val (matchContext, collector) = explanationContext(context, anchor, substitutions)
+    val matched = recordFrame(matchContext, { parameterTypeIncompatible(parameterName) }, {
+      PyMismatchStep.ContravariantParameter(parameterName, oneBasedIndex,
+                                            codifiedContravariantType(matchContext, argumentType),
+                                            codifiedContravariantType(matchContext, parameterType))
+    }) {
+      match(parameterType, argumentType, matchContext)
+    }
+    if (matched.getOrDefault(true)) return null
+    return collector.current.singleOrNull()
+  }
+
+  private fun explanationContext(
+    context: TypeEvalContext,
+    anchor: PsiElement?,
+    substitutions: GenericSubstitutions?,
+  ): Pair<MatchContext, DiagnosticsCollector> {
+    val baseSubstitutions = substitutions?.addToCopy(null, null, null) ?: GenericSubstitutions()
+    val collector = DiagnosticsCollector()
+    val matchContext = MatchContext(context, baseSubstitutions, false)
+    matchContext.diagnostics = collector
+    matchContext.anchor = anchor
+    return matchContext to collector
+  }
+
+  private fun parameterTypeIncompatible(parameterName: String?): ProblemMessage =
+    if (parameterName != null) PyPsiBundle.problemMessage("INSP.type.checker.breakdown.parameter.type.incompatible.named", parameterName)
+    else PyPsiBundle.problemMessage("INSP.type.checker.breakdown.parameter.type.incompatible")
 
   /**
    * Runs [body] and, only while a breakdown is being collected, records a node carrying [message]
@@ -482,6 +524,10 @@ object PyTypeChecker {
       return match(expected, actual, context)
     }
 
+    if (actual is PyTypeVarType && actual in context.mySubstitutions.getRigidTypeVars(KeyImpl)) {
+      return Optional.of(matchRigidTypeVar(expected, actual, context))
+    }
+
     if (actual is PyTypeVarTupleType && context.reversedSubstitutions) {
       return Optional.of(match(actual, expected, context))
     }
@@ -492,6 +538,10 @@ object PyTypeChecker {
 
     if (actual is PyTypeVarType && context.reversedSubstitutions) {
       return Optional.of(match(actual, expected, context))
+    }
+
+    if (expected is PyTypeVarType && expected in context.mySubstitutions.getRigidTypeVars(KeyImpl)) {
+      return Optional.of(matchRigidExpectedTypeVar(expected, actual, context))
     }
 
     if (expected is PyTypeVarType) {
@@ -769,6 +819,51 @@ object PyTypeChecker {
       }
     }
     return Optional.empty()
+  }
+
+  /**
+   * Matches [actual], a rigid type variable (see [rigidSubstitutions]).
+   * A type variable that the match solves takes [actual] as its substitution, and a union matches when one of its members matches.
+   * Otherwise, the bound or the constraints of [actual] must match [expected].
+   */
+  private fun matchRigidTypeVar(expected: PyType?, actual: PyTypeVarType, context: MatchContext): Boolean {
+    if (expected.isAnyOrUnknown) return true
+    if (expected is PyTypeVarType) {
+      return expected !in context.mySubstitutions.getRigidTypeVars(KeyImpl) && match(expected, actual, context)
+    }
+    if (expected is PyUnionType &&
+        withoutDiagnostics(context) { matchOnCopy(context) { Optional.of(match(expected, actual, it)) } }.get()) {
+      return true
+    }
+    val upperBound = upperBound(actual) ?: return true
+    return match(expected, upperBound, context).getOrDefault(true)
+  }
+
+  /**
+   * Matches [actual] with [expected], a rigid type variable (see [rigidSubstitutions]) other than [actual].
+   * Only an unknown type, `Never`, a union of matching members, and a type parameter that the match does not fix match it.
+   * A rigid type variable in [actual] went to [matchRigidTypeVar] before.
+   */
+  private fun matchRigidExpectedTypeVar(expected: PyType, actual: PyType?, context: MatchContext): Boolean {
+    return when {
+      actual.isAnyOrUnknown || actual is PyNeverType || actual is PyTypeParameterType -> true
+      actual is PyUnionType -> match(expected, actual, context)
+      else -> false
+    }
+  }
+
+  /**
+   * The bound or the constraints of [typeVar], or `object` when it has neither.
+   * It is the class object of that type when [typeVar] is a definition.
+   */
+  private fun upperBound(typeVar: PyTypeVarType): PyType? {
+    val bound = typeVar.effectiveBound
+    val upperBound = if (bound.isUnknown) {
+      val anchor = typeVar.scopeOwner ?: typeVar.declarationElement ?: return null
+      PyBuiltinCache.getInstance(anchor).objectType ?: return null
+    }
+    else bound
+    return if (typeVar.isDefinition) convertToClass(upperBound) else upperBound
   }
 
   /**
@@ -2089,10 +2184,7 @@ object PyTypeChecker {
     // actual callable type could accept more general parameter type
     for ((index, pair) in mapping.mappedTypes.withIndex()) {
       val parameterName = alignedNames?.get(index)
-      val matched = recordFrame(matchContext, {
-        if (parameterName != null) PyPsiBundle.problemMessage("INSP.type.checker.breakdown.parameter.type.incompatible.named", parameterName)
-        else PyPsiBundle.problemMessage("INSP.type.checker.breakdown.parameter.type.incompatible")
-      }, {
+      val matched = recordFrame(matchContext, { parameterTypeIncompatible(parameterName) }, {
         // A callable parameter is contravariant: the actual callable must accept everything the expected one
         // may be called with, so the required type is the expected callable's parameter (`first`) and the
         // narrower provided type is the actual callable's parameter (`second`). Name it, or fall back to its
@@ -3376,6 +3468,19 @@ object PyTypeChecker {
     return match(expectedArgumentType, PyUnionType.unionOrUnknown(actualArgumentTypes), context, substitutions)
   }
 
+  /**
+   * Returns substitutions that make each of [typeVars] rigid in a match.
+   * A rigid type variable is one fixed type of its bound, as in the body of its generic function. The match does not solve it.
+   * In the actual type, it matches itself, a type variable that the match solves, and a supertype of its bound.
+   * In the expected type, it accepts itself, but no other known type.
+   * A reversed match swaps the sides of type arguments, so use a rigid type variable only in a match that is not reversed.
+   * A `TypeVarTuple` or a `ParamSpec` cannot be rigid.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun rigidSubstitutions(typeVars: Set<PyTypeVarType>): GenericSubstitutions =
+    GenericSubstitutions().also { it.setRigidTypeVars(typeVars, KeyImpl) }
+
   @Deprecated(message = "Use PyTypeChecker.unifyReceiver(PyType, TypeEvalContext)")
   @JvmStatic
   fun unifyReceiver(receiver: PyExpression?, context: TypeEvalContext): GenericSubstitutions {
@@ -3784,6 +3889,8 @@ object PyTypeChecker {
 
     private var frozenTypeVars: Set<PyTypeVarType> = emptySet()
 
+    private var rigidTypeVars: Set<PyTypeVarType> = emptySet()
+
     private val myTypeVarBoundSides: MutableMap<PyTypeVarType, TypeVarBoundSide> = HashMap()
 
     constructor(typeParameters: Map<PyTypeParameterType, PyType?>) : this() {
@@ -3842,6 +3949,7 @@ object PyTypeChecker {
         newParamSpecs.putAll(paramSpecs)
       }
       val result = GenericSubstitutions(newTypeVars, newTypeVarTuples, newParamSpecs, selfType)
+      result.rigidTypeVars = rigidTypeVars
       for ((typeVar, boundSide) in myTypeVarBoundSides) {
         if (typeVars == null || typeVar !in typeVars) {
           result.myTypeVarBoundSides[typeVar] = boundSide
@@ -3874,6 +3982,7 @@ object PyTypeChecker {
       myParamSpecs.putAll(other.myParamSpecs)
       selfType = other.selfType
       frozenTypeVars = other.frozenTypeVars
+      rigidTypeVars = other.rigidTypeVars
       myTypeVarBoundSides.clear()
       myTypeVarBoundSides.putAll(other.myTypeVarBoundSides)
     }
@@ -3881,6 +3990,15 @@ object PyTypeChecker {
     @ApiStatus.Internal
     fun setFrozenTypeVars(value: Set<PyTypeVarType>, @Suppress("unused") key: Key) {
       frozenTypeVars = value
+    }
+
+    /** The type variables that a match does not solve. See [rigidSubstitutions]. */
+    @ApiStatus.Internal
+    fun getRigidTypeVars(@Suppress("unused") key: Key): Set<PyTypeVarType> = rigidTypeVars
+
+    @ApiStatus.Internal
+    fun setRigidTypeVars(value: Set<PyTypeVarType>, @Suppress("unused") key: Key) {
+      rigidTypeVars = value
     }
 
     /**
