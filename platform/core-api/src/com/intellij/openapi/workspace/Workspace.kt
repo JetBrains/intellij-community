@@ -33,6 +33,7 @@ interface Workspace : ComponentManager {
    *
    * This property is an adapter for a legacy consumer: workspace code that calls an API that takes a `Project`.
    * New code must not use it. Use the project of the element that the code handles, or a workspace service.
+   * A legacy consumer opts in on each declaration that uses it, see [LegacyWorkspaceHostApi].
    */
   @LegacyWorkspaceHostApi
   @get:ApiStatus.Internal

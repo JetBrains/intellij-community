@@ -8,6 +8,10 @@ import org.jetbrains.annotations.ApiStatus
  *
  * A legacy consumer is workspace code that calls an API that takes a `Project`, such as a tree node of a tool window.
  * New code must not opt in. It uses the project of the element that it handles, or a workspace service.
+ *
+ * Opt in with `@OptIn(LegacyWorkspaceHostApi::class)` on each declaration that uses the host project.
+ * Do not opt in for a whole file with `@file:OptIn` or for a whole module with the `-opt-in` compiler argument.
+ * Each opt-in then marks one legacy consumer that a later change can remove.
  */
 @ApiStatus.Internal
 @RequiresOptIn(
