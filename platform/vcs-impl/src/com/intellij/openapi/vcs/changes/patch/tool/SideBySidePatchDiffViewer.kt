@@ -54,10 +54,15 @@ import com.intellij.openapi.progress.DumbProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.PatchSideChange
+import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.DirtyUI
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import it.unimi.dsi.fastutil.ints.IntConsumer
 import it.unimi.dsi.fastutil.ints.IntList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.cancel
 import java.awt.Graphics
 import javax.swing.JComponent
 
@@ -83,6 +88,9 @@ internal class SideBySidePatchDiffViewer(
   private var patchChanges: List<PatchSideChange> = mutableListOf()
   private var separatorLines1: IntList = IntList.of()
   private var separatorLines2: IntList = IntList.of()
+
+  @OptIn(DelicateCoroutinesApi::class)
+  private val cs: CoroutineScope = GlobalScope.childScope("SideBySidePatchDiffViewer")
 
   init {
     val document1 = EditorFactory.getInstance().createDocument("")
@@ -172,6 +180,7 @@ internal class SideBySidePatchDiffViewer(
   }
 
   override fun dispose() {
+    cs.cancel()
     for (holder in editorHolders) {
       Disposer.dispose(holder)
     }
@@ -188,6 +197,8 @@ internal class SideBySidePatchDiffViewer(
     val document2 = editor2.document
     runWriteAction { document1.setText(state.patchContent1.toString()) }
     runWriteAction { document2.setText(state.patchContent2.toString()) }
+    editor1.highlighter = PatchViewerHighlighter.createSideBySideViewerHighlighter(project, editor1.colorsScheme, diffRequest.patch, state, Side.LEFT, cs)
+    editor2.highlighter = PatchViewerHighlighter.createSideBySideViewerHighlighter(project, editor2.colorsScheme, diffRequest.patch, state, Side.RIGHT, cs)
 
     editor1.getGutter().setLineNumberConverter(
       LineNumberConverterAdapter(state.lineConvertor1.createConvertor())
