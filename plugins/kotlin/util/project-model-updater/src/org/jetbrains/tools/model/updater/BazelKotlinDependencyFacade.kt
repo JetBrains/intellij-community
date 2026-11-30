@@ -97,8 +97,8 @@ class BazelKotlinDependencyFacade(val communityRoot: Path) {
      * All 'download_file' dependencies declared in the [FILE].
      */
     val dependencies: List<Dependency> by lazy {
-        fun parseFileBlocks(): List<String> {
-            val blocks = mutableListOf<String>()
+        fun parseFileBlocks(): List<IndexedValue<String>> {
+            val blocks = mutableListOf<IndexedValue<String>>()
             val regex = Regex("""download_file\s*\(""")
 
             for (match in regex.findAll(content)) {
@@ -115,20 +115,22 @@ class BazelKotlinDependencyFacade(val communityRoot: Path) {
                 }
 
                 if (depth == 0) {
-                    blocks.add(content.substring(startPos, pos - 1))
+                    blocks.add(IndexedValue(startPos, content.substring(startPos, pos - 1)))
                 }
             }
 
-            return blocks.filter { it.contains("=") }
+            return blocks.filter { it.value.contains("=") }
         }
 
         buildList {
-            for (block in parseFileBlocks()) {
+            for ((blockOffset, block) in parseFileBlocks()) {
                 val name = NAME_REGEX.find(block)?.groupValues?.get(1)
                     ?: error("Cannot find the 'name' attribute in content:\n$content")
 
-                val sha256 = SHA256_REGEX.find(block)?.groupValues?.get(1)
+                val sha256Group = SHA256_REGEX.find(block)?.groups?.get(1)
                     ?: error("Cannot find the 'sha256' attribute in content:\n$content")
+                val sha256 = sha256Group.value
+                val sha256Range = sha256Group.range.first + blockOffset..sha256Group.range.last + blockOffset
 
                 val parametrizedMatchResult = PARAMETRIZED_URL_REGEX.find(block)
 
@@ -144,12 +146,12 @@ class BazelKotlinDependencyFacade(val communityRoot: Path) {
                         .replace("{0}", repository)
                         .replace("{1}", version)
 
-                    Dependency(name, url, sha256, version)
+                    Dependency(name, url, sha256, sha256Range, version)
                 } else {
                     val simpleMatchResult = SIMPLE_URL_REGEX.find(block)
                         ?: error("cannot find url in '$block'")
                     val url = simpleMatchResult.groupValues[1]
-                    Dependency(name, url, sha256, substitutedVersion = null)
+                    Dependency(name, url, sha256, sha256Range, substitutedVersion = null)
                 }
 
                 add(dependency)
@@ -163,12 +165,14 @@ class BazelKotlinDependencyFacade(val communityRoot: Path) {
      * @property name The artifact name.
      * @property url The artifact URL with all variables substituted.
      * @property sha256 SHA-256 checksum of the artifact.
+     * @property sha256Range The position of [sha256] in [content]. Other entries can have the same checksum.
      * @property substitutedVersion Artifact version is specified as a 'format' argument.
      */
     class Dependency(
         val name: String,
         val url: String,
         val sha256: String,
+        val sha256Range: IntRange,
         val substitutedVersion: String? = null,
     )
 }

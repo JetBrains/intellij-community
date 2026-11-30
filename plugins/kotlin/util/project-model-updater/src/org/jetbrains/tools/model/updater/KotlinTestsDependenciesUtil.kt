@@ -109,7 +109,7 @@ object KotlinTestsDependenciesUtil {
 
         val dependencyFacade = BazelKotlinDependencyFacade(communityRoot)
 
-        var result: String? = null
+        val newChecksums = mutableListOf<Pair<IntRange, String>>()
         val errors = mutableListOf<String>()
 
         for (dependency in dependencyFacade.dependencies) {
@@ -121,15 +121,14 @@ object KotlinTestsDependenciesUtil {
 
             val oldChecksum = dependency.sha256
             val newChecksum = sha256SumForUrl(dependency.url)
-            if (isUpToDateCheck) {
-                if (newChecksum != oldChecksum) {
+            when {
+                isUpToDateCheck -> if (newChecksum != oldChecksum) {
                     errors.add("sha256 mismatch for '${dependency.url}' expected '$oldChecksum' but got '$newChecksum'")
                 }
-            } else {
-                if (result == null) {
-                    result = dependencyFacade.content
+
+                newChecksum != oldChecksum -> {
+                    newChecksums.add(dependency.sha256Range to newChecksum)
                 }
-                result = result.replace(oldChecksum, newChecksum)
             }
         }
 
@@ -138,7 +137,11 @@ object KotlinTestsDependenciesUtil {
                 error("Found ${errors.size} errors:\n${errors.joinToString("\n")}")
             }
         }
-        if (result != null) {
+        if (newChecksums.isNotEmpty()) {
+            val result = StringBuilder(dependencyFacade.content)
+            for ((range, newChecksum) in newChecksums.sortedByDescending { it.first.first }) {
+                result.setRange(range.first, range.last + 1, newChecksum)
+            }
             kotlinDependenciesBazelFile.writeText(result)
         }
     }
