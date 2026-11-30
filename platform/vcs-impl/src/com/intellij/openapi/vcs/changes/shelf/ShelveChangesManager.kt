@@ -428,7 +428,7 @@ class ShelveChangesManager @Internal constructor(
 
     try {
       return tracer.spanBuilder(Shelve.TotalShelving.getName()).setAttribute("changesSize", changes.size.toLong()).use {
-        val schemePatchDir: Path = generateUniqueSchemePatchDir(commitMessage, true)
+        val schemePatchDir: Path = generateUniqueSchemePatchDir(commitMessage)
         val textChanges: MutableList<Change> = ArrayList()
         val binaryFiles: MutableList<ShelvedBinaryFile> = ArrayList()
         for (change in changes) {
@@ -629,7 +629,7 @@ class ShelveChangesManager @Internal constructor(
     patchTransitExtensions: MutableList<out PatchEP>?,
   ): ShelvedChangeList {
     try {
-      val schemePatchDir = generateUniqueSchemePatchDir(fileName, true)
+      val schemePatchDir = generateUniqueSchemePatchDir(fileName)
       val patchFile = getPatchFileInConfigDir(schemePatchDir)
       savePatchFile(project, patchFile, patches, patchTransitExtensions, CommitContext())
       val changeList = ShelvedChangeList(
@@ -676,7 +676,7 @@ class ShelveChangesManager @Internal constructor(
         filesProgress.updateIndicator(file)
         val description = file.nameWithoutExtension.replace('_', ' ')
         try {
-          val schemeNameDir = generateUniqueSchemePatchDir(description, true)
+          val schemeNameDir = generateUniqueSchemePatchDir(description)
           val patchFile = getPatchFileInConfigDir(schemeNameDir)
           val filePatches =
             loadPatchesWithoutContent(project, file.toNioPath(), CommitContext())
@@ -736,11 +736,9 @@ class ShelveChangesManager @Internal constructor(
   }
 
   @Throws(IOException::class)
-  private fun generateUniqueSchemePatchDir(defaultName: String?, createResourceDirectory: Boolean): Path {
+  private fun generateUniqueSchemePatchDir(defaultName: String?): Path {
     val dir = suggestPatchNamePath(project, defaultName, shelfResourcesPath, "")
-    if (createResourceDirectory) {
-      Files.createDirectories(dir)
-    }
+    Files.createDirectories(dir)
     return dir
   }
 
@@ -1213,7 +1211,7 @@ class ShelveChangesManager @Internal constructor(
     try {
       val listCopy = createChangelistCopyWithChanges(
         changeList,
-        generateUniqueSchemePatchDir(changeList.description, true)
+        generateUniqueSchemePatchDir(changeList.description)
       )
       listCopy.updateDate()
       //changes should be loaded
