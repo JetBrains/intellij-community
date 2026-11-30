@@ -133,12 +133,16 @@ object KotlinPluginLayout {
     init {
         val standaloneCompilerVersionDefaultProvider = lazy {
             val buildTxtPath = kotlincPath.resolve("build.txt")
-            if (!buildTxtPath.exists()) {
+            val version = if (!buildTxtPath.exists()) {
                 ideCompilerVersion
             } else {
                 val rawVersion = buildTxtPath.readText().trim()
                 IdeKotlinVersion.get(rawVersion)
             }
+            check(version.kotlinVersion <= ideCompilerVersion.kotlinVersion) {
+                "standaloneCompilerVersion: $version, ideCompilerVersion: $ideCompilerVersion"
+            }
+            version
         }
         when (KotlinPluginLayoutModeProvider.kotlinPluginLayoutMode) {
             KotlinPluginLayoutMode.SOURCES -> {
@@ -207,10 +211,6 @@ object KotlinPluginLayout {
                 kotlinMainKtsProvider = lazy { error("LSP doesn't not include kotlin-main-kts") }
                 standaloneCompilerVersionProvider = lazy { ideCompilerVersion /*there is no standalone compiler in LSP */}
             }
-        }
-
-        check(standaloneCompilerVersion.kotlinVersion <= ideCompilerVersion.kotlinVersion) {
-            "standaloneCompilerVersion: $standaloneCompilerVersion, ideCompilerVersion: $ideCompilerVersion"
         }
     }
 }
