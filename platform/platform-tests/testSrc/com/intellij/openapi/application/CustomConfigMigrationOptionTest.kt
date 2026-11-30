@@ -73,6 +73,17 @@ class CustomConfigMigrationOptionTest : ConfigImportHelperBaseTest() {
     assertThat(option).isInstanceOf(CustomConfigMigrationOption.MergeConfigs::class.java)
   }
 
+  @Test
+  fun `the read keeps the marker file and the read with the removal removes it`() {
+    val configDir = createMarkerFile("merge-configs")
+
+    assertThat(CustomConfigMigrationOption.readCustomConfigMigrationOption(configDir)).isSameAs(CustomConfigMigrationOption.MergeConfigs)
+    assertThat(CustomConfigMigrationOption.doesCustomConfigMarkerExist(configDir)).isTrue()
+
+    assertThat(readOption(configDir)).isSameAs(CustomConfigMigrationOption.MergeConfigs)
+    assertThat(CustomConfigMigrationOption.doesCustomConfigMarkerExist(configDir)).isFalse()
+  }
+
   private fun readOption(configDir: Path) = CustomConfigMigrationOption.readCustomConfigMigrationOptionAndRemoveMarkerFile(configDir)
 
   private fun createMarkerFile(content: String): Path {

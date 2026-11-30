@@ -75,8 +75,33 @@ sealed class CustomConfigMigrationOption {
     private const val SET_PROPERTIES_PREFIX = "set-properties "
     private const val MERGE_CONFIGS_COMMAND = "merge-configs"
 
+    /**
+     * Reads the option of the marker file in [configDir], and then removes the file, also when the read fails.
+     *
+     * @return the option, or `null` when the file is absent, unreadable, or has no valid option
+     */
     @JvmStatic
     fun readCustomConfigMigrationOptionAndRemoveMarkerFile(configDir: Path): CustomConfigMigrationOption? {
+      try {
+        return readCustomConfigMigrationOption(configDir)
+      }
+      finally {
+        val markerFile = getCustomConfigMarkerFilePath(configDir)
+        try {
+          Files.deleteIfExists(markerFile)
+        }
+        catch (e: Exception) {
+          log.warn("Couldn't delete the custom config migration file $markerFile", e)
+        }
+      }
+    }
+
+    /**
+     * Reads the option of the marker file in [configDir] and keeps the file.
+     *
+     * @return the option, or `null` when the file is absent, unreadable, or has no valid option
+     */
+    fun readCustomConfigMigrationOption(configDir: Path): CustomConfigMigrationOption? {
       val markerFile = getCustomConfigMarkerFilePath(configDir)
 
       try {
@@ -126,14 +151,6 @@ sealed class CustomConfigMigrationOption {
       catch (_: Exception) {
         log.warn("Couldn't load content of $markerFile")
         return null
-      }
-      finally {
-        try {
-          Files.deleteIfExists(markerFile)
-        }
-        catch (e: Exception) {
-          log.warn("Couldn't delete the custom config migration file $markerFile", e)
-        }
       }
     }
 

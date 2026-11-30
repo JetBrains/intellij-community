@@ -63,6 +63,11 @@ internal suspend fun importConfigIfNeeded(
       }
     }
     log.info("config importing skipped in headless mode")
+    // No start with a UI follows a remote development host, so the marker would stay there forever.
+    if (!AppMode.isRemoteDevHost() && asksToMergePreviousConfig(PathManager.getConfigDir())) {
+      log.info("the config import is pending until the next start with a UI")
+      AppMode.setConfigImportPending(true)
+    }
     return null
   }
 
@@ -91,6 +96,21 @@ internal suspend fun importConfigIfNeeded(
 
   return null
 }
+
+/**
+ * Tells whether the marker in [configDir] asks to merge the config of the previous version. Only this option keeps the
+ * entries that the directory already holds, so only then a file of this process stops the import of an entry.
+ * A marker that the parser rejects counts too: the next start with a UI then merges by default.
+ */
+private fun asksToMergePreviousConfig(configDir: Path): Boolean =
+  when (CustomConfigMigrationOption.readCustomConfigMigrationOption(configDir)) {
+    CustomConfigMigrationOption.MergeConfigs -> true
+    CustomConfigMigrationOption.StartWithCleanConfig,
+    is CustomConfigMigrationOption.MigrateFromCustomPlace,
+    is CustomConfigMigrationOption.MigratePluginsFromCustomPlace,
+    is CustomConfigMigrationOption.SetProperties -> false
+    null -> CustomConfigMigrationOption.doesCustomConfigMarkerExist(configDir)
+  }
 
 private fun shouldMigrateConfigOnNextRun(args: List<String>): Boolean {
   val command = args.firstOrNull()
