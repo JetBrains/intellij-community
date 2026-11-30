@@ -5,6 +5,7 @@ import com.intellij.CommonBundle
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.MultiPanel
+import com.intellij.openapi.actionSystem.CommonShortcuts
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.IdeUrlTrackingParametersProvider
 import com.intellij.openapi.components.service
@@ -16,6 +17,7 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider.ResourceHandler.Resource
 import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider.ResourceHandler.ResourceRequest
 import com.intellij.openapi.fileEditor.impl.HTMLEditorProvider.ResourceHandler.ResourceResponse
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
@@ -25,6 +27,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBar
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
+import com.intellij.platform.ide.impl.jcef.JcefSearchSession
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.components.JBLoadingPanel
@@ -36,8 +39,10 @@ import com.intellij.util.ui.EdtInvocationManager
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -71,6 +76,7 @@ import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
+import javax.swing.JPanel
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val LOADING_KEY = 1
@@ -84,6 +90,8 @@ internal class HTMLFileEditorImpl(
 ) : UserDataHolderBase(), HTMLEditorProvider.HTMLFileEditor {
   private val loadingPanel = JBLoadingPanel(BorderLayout(), this)
   private val contentPanel = JCEFHtmlPanel(true, null, null)
+  private val contentWithSearchBar = JPanel(BorderLayout()).apply { add(contentPanel.component, BorderLayout.CENTER) }
+  private var searchSession: Deferred<JcefSearchSession>? = null
   private val timeoutJob = AtomicReference<Job>()
   private val initial = AtomicBoolean(true)
   private val navigating = AtomicBoolean(false)
@@ -95,7 +103,7 @@ internal class HTMLFileEditorImpl(
     override fun create(key: Int): JComponent {
       return when (key) {
         LOADING_KEY -> loadingPanel
-        CONTENT_KEY -> contentPanel.component
+        CONTENT_KEY -> contentWithSearchBar
         else -> throw IllegalArgumentException("Unknown key: ${key}")
       }
     }
@@ -229,6 +237,9 @@ internal class HTMLFileEditorImpl(
       }
     }
 
+    DumbAwareAction.create { showSearchBar() }
+      .registerCustomShortcutSet(CommonShortcuts.getFind(), contentWithSearchBar, this)
+
     multiPanel.select(CONTENT_KEY, true)
 
     val html = request.html
@@ -242,6 +253,18 @@ internal class HTMLFileEditorImpl(
         withContext(Dispatchers.EDT) { contentPanel.loadHTML(timeoutText) }
       })
       contentPanel.loadURL(request.url!!)
+    }
+  }
+
+  private fun showSearchBar() {
+    val session = searchSession ?: htmlTabScope.async(Dispatchers.EDT) {
+      val created = JcefSearchSession.create(project, contentPanel.cefBrowser, contentPanel.component)
+      contentWithSearchBar.add(created.component, BorderLayout.NORTH)
+      contentWithSearchBar.revalidate()
+      created
+    }.also { searchSession = it }
+    htmlTabScope.launch(Dispatchers.EDT) {
+      session.await().showSearchBar()
     }
   }
 
