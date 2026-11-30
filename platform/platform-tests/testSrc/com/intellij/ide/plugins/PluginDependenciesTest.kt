@@ -1394,6 +1394,62 @@ internal class PluginDependenciesTest {
       dependencies { plugin("com.intellij.javascript.basic") }
     }.installAt(pluginDirPath)
 
+    @Test
+    fun `external descriptor that depends on a css basic module gets soft dependency on css plugin`() {
+      `css basic plugin`()
+      `css plugin`()
+      plugin("external.consumer") {
+        dependencies { module("intellij.css.common.psi") }
+        content {
+          module("external.consumer.module", ModuleLoadingRuleValue.REQUIRED) {
+            packagePrefix = "external.consumer.module"
+            dependencies { module("intellij.css") }
+          }
+        }
+      }.installAt(pluginDirPath)
+      plugin("jetbrains.consumer") {
+        vendor = "JetBrains"
+        dependencies { module("intellij.css.common.psi") }
+      }.installAt(pluginDirPath)
+
+      val pluginSet = buildPluginSet()
+      val css = pluginSet.getEnabledPlugin("com.intellij.css")
+      val cssPsi = pluginSet.getEnabledModule("intellij.css.common.psi")
+
+      assertThat(pluginSet.getEnabledPlugin("external.consumer")).hasExactDirectParentClassloaders(cssPsi, css)
+      assertThat(pluginSet.getEnabledModule("external.consumer.module"))
+        .hasExactDirectParentClassloaders(pluginSet.getEnabledModule("intellij.css"), css)
+      assertThat(pluginSet.getEnabledPlugin("jetbrains.consumer")).hasExactDirectParentClassloaders(cssPsi)
+    }
+
+    @Test
+    fun `external descriptor that depends on a css basic module loads without css plugin`() {
+      `css basic plugin`()
+      plugin("external.consumer") {
+        dependencies { module("intellij.css.common.psi") }
+      }.installAt(pluginDirPath)
+
+      val pluginSet = buildPluginSet()
+
+      assertThat(pluginSet).hasExactlyEnabledPlugins("com.intellij.css.basic", "external.consumer")
+      assertThat(pluginSet.getEnabledPlugin("external.consumer"))
+        .hasExactDirectParentClassloaders(pluginSet.getEnabledModule("intellij.css.common.psi"))
+    }
+
+    private fun `css basic plugin`() = plugin("com.intellij.css.basic") {
+      vendor = "JetBrains"
+      content(namespace = "jetbrains") {
+        for (moduleName in listOf("intellij.css", "intellij.css.common.psi")) {
+          module(moduleName, ModuleLoadingRuleValue.REQUIRED) { packagePrefix = moduleName; moduleVisibility = ModuleVisibilityValue.PUBLIC }
+        }
+      }
+    }.installAt(pluginDirPath)
+
+    private fun `css plugin`() = plugin("com.intellij.css") {
+      vendor = "JetBrains"
+      dependencies { plugin("com.intellij.css.basic") }
+    }.installAt(pluginDirPath)
+
     /**
      * With [isBackendAvailable] `null`, the plugin has no module `intellij.php.backend`.
      * With `false`, the module does not load, as in the light mode, where `intellij.platform.backend` is not available.
