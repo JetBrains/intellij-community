@@ -165,6 +165,18 @@ part from it. All paths are under `community/platform/platform-impl/presentation
 | The registration of the promoter and of the migration | `resources/intellij.platform.ide.presentationAssistant.xml` |
 | The tests of the page, of the reactions to a change, and of the import | `tests/src/com/intellij/platform/ide/impl/presentationAssistant/` |
 
+The UI settings are a second migration, of another shape: the old API stays as a facade over the keys. Take it as
+the model when much code reads and writes the settings through the old class. The sources are in
+`community/platform/editor-ui-api/src/com/intellij/ide/ui/`.
+
+| Part | Where |
+| --- | --- |
+| The keys, with a default that reads the old component | `UISettingsKeys.kt` |
+| The old class as a facade: each property reads and writes its key | `UISettings.kt` |
+| The migration that stores only a value that differs from the default | `NotRoamableUiSettingsImport.kt` |
+| The registration of the promoter and of the migration | `community/platform/editor-ui-api/resources/intellij.platform.editor.ui.xml` |
+| The tests of the keys, of the facade, of the page, of the listeners, and of the import | `community/platform/platform-tests/testSrc/com/intellij/ide/ui/` |
+
 ## Report
 
 At the end, tell the user:
