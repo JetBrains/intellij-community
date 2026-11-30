@@ -50,7 +50,6 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
   private val mouseListener = StickyMouseListener()
 
   init {
-    border = null
     addMouseListener(mouseListener)
     addMouseMotionListener(mouseListener)
     addMouseWheelListener(mouseListener)
@@ -191,7 +190,7 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
       imageGraphics.translate(-gutterWidth, editorStartY - editorY)
       val textGraphics = JBSwingUtilities.runGlobalCGTransform(this, imageGraphics)
       textGraphics.translate(gutterWidth, -editorStartY)
-      textGraphics.setClip(0, editorY, textWidth, lineHeight)
+      textGraphics.clipRect(0, editorY, textWidth, lineHeight)
       doPaintText(textGraphics)
     }
     return textImage
