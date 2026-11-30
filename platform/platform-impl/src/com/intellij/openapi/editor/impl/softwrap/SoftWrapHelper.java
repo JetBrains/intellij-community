@@ -116,14 +116,14 @@ public final class SoftWrapHelper {
 
   /**
    * Returns the range of {@code region} in the text after {@code event}.
-   * Call it when the change disposes the region, see {@link FoldingModelImpl#reportsRangeBeforeDocumentChange}.
+   * Call it when the change disposes the region, see {@link FoldingModelImpl#canReportRangeBeforeDocumentChange}.
    */
   public static @NotNull TextRange getRangeAfterDocumentChange(
     @NotNull FoldingModelImpl foldingModel,
     @NotNull FoldRegion region,
     @NotNull DocumentEvent event
   ) {
-    if (!foldingModel.reportsRangeBeforeDocumentChange(region)) {
+    if (!foldingModel.canReportRangeBeforeDocumentChange(region)) {
       return region.getTextRange();
     }
     return new TextRange(

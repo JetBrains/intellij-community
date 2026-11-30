@@ -397,9 +397,11 @@ class SnapshotFoldingModelTest {
       val listenerDisposable = Disposer.newDisposable()
       try {
         var disposalCount = 0
+        var canReportRangeBeforeChange = false
         editor.foldingModel.addListener(object : FoldingListener {
           override fun beforeFoldRegionDisposed(region: FoldRegion) {
             disposalCount++
+            canReportRangeBeforeChange = editor.foldingModel.canReportRangeBeforeDocumentChange(region)
           }
         }, listenerDisposable)
         lateinit var region: CustomFoldRegion
@@ -409,7 +411,7 @@ class SnapshotFoldingModelTest {
 
         editor.document.insertString(region.endOffset, "x")
 
-        CustomRegionState(region.isValid, disposalCount, editor.foldingModel.allFoldRegions.size)
+        CustomRegionState(region.isValid, disposalCount, canReportRangeBeforeChange, editor.foldingModel.allFoldRegions.size)
       }
       finally {
         Disposer.dispose(listenerDisposable)
@@ -418,7 +420,40 @@ class SnapshotFoldingModelTest {
 
     assertThat(state.isValid).isFalse()
     assertThat(state.disposalCount).isEqualTo(1)
+    assertThat(state.canReportRangeBeforeChange).isTrue()
     assertThat(state.regionCount).isZero()
+  }
+
+  @Test
+  fun `a removed duplicate region reports its range after the edit`(): Unit = timeoutRunBlocking {
+    val state = withEditor("0123456789abcdef") { editor ->
+      val collapsed = addFoldRegion(editor, 0, 10)
+      editor.foldingModel.runBatchFoldingOperation { collapsed.isExpanded = false }
+      val expanded = addFoldRegion(editor, 1, 10)
+      editor.document.insertString(0, "ab")
+      val listenerDisposable = Disposer.newDisposable()
+      try {
+        val disposals = ArrayList<DuplicateDisposal>()
+        editor.foldingModel.addListener(object : FoldingListener {
+          override fun beforeFoldRegionDisposed(region: FoldRegion) {
+            disposals.add(DuplicateDisposal(region, region.textRange, editor.foldingModel.canReportRangeBeforeDocumentChange(region)))
+          }
+        }, listenerDisposable)
+
+        // Both regions become (2,11). The collapsed region stays, because it hid more text before the edit.
+        editor.document.deleteString(2, 3)
+
+        DuplicateRemovalState(expanded, disposals.toList(), expanded.textRange)
+      }
+      finally {
+        Disposer.dispose(listenerDisposable)
+      }
+    }
+
+    assertThat(state.disposals).containsExactly(
+      DuplicateDisposal(state.expanded, TextRange(2, 11), canReportRangeBeforeChange = false)
+    )
+    assertThat(state.rangeAfterRemoval).isEqualTo(TextRange(2, 11))
   }
 
   @Test
@@ -517,7 +552,20 @@ class SnapshotFoldingModelTest {
   private data class CustomRegionState(
     val isValid: Boolean,
     val disposalCount: Int,
+    val canReportRangeBeforeChange: Boolean,
     val regionCount: Int,
+  )
+
+  private data class DuplicateDisposal(
+    val region: FoldRegion,
+    val range: TextRange,
+    val canReportRangeBeforeChange: Boolean,
+  )
+
+  private data class DuplicateRemovalState(
+    val expanded: FoldRegion,
+    val disposals: List<DuplicateDisposal>,
+    val rangeAfterRemoval: TextRange,
   )
 
   private data class ComplexLineBreakState(

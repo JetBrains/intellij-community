@@ -297,10 +297,14 @@ internal class SnapshotFoldingRegionStorage(
     }
   }
 
+  /** Removes a duplicate [region] from the root and notifies the folding model. The region keeps its range after the edit. */
   private fun invalidateDuplicate(region: SnapshotFoldRegion) {
-    rootStore.updateRoot(currentSnapshot()) { it.remove(region.markerHandle) }
-    if (registeredRegions.remove(region.markerHandle)) {
+    val registered = registeredRegions.remove(region.markerHandle)
+    if (registered) {
       region.markDisposed()
+    }
+    rootStore.updateRoot(currentSnapshot()) { it.remove(region.markerHandle) }
+    if (registered) {
       model.snapshotFoldRegionInvalidated(region)
     }
   }
@@ -314,6 +318,7 @@ internal class SnapshotFoldingRegionStorage(
       val handle = handles[index]
       if (registeredRegions.remove(handle)) {
         val region = checkNotNull(handle.get())
+        region.markRejectedByMarkerPolicy()
         region.markDisposed()
         model.snapshotFoldRegionInvalidated(region)
       }
@@ -352,6 +357,13 @@ internal open class SnapshotFoldRegion(
   private var expanded: Boolean = true
   private var documentRegionChanged: Boolean = false
 
+  /**
+   * Says that the marker policy of this region invalidated it in an edit.
+   * The region then keeps the input range of the policy, see [MarkerPolicy].
+   */
+  var isRejectedByMarkerPolicy: Boolean = false
+    private set
+
   override fun getFlavorFlags(): Byte = FOLD_REGION_FLAVOR.toByte()
 
   override fun isExpanded(): Boolean = expanded
@@ -383,6 +395,10 @@ internal open class SnapshotFoldRegion(
 
   override fun setExpandedInternal(expanded: Boolean) {
     this.expanded = expanded
+  }
+
+  internal fun markRejectedByMarkerPolicy() {
+    isRejectedByMarkerPolicy = true
   }
 
   override fun isValidInRoot(root: PMarkerRoot): Boolean {
