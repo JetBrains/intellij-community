@@ -30,21 +30,20 @@
   <!-- Per-product tips content, contributed by product-specific tips-<product> library JARs
        (tips-goland, tips-clion, tips-appcode, tips-phpstorm, tips-webstorm, tips-datagrip,
        tips-database-plugin, tips-big-data-tools, tips-idea, tips-pycharm-community, tips-pycharm-pro,
-       tips-rubymine). Missing product library on a given product's classpath falls back to
-       no-op so the plugin still loads. -->
-  <xi:include href="/META-INF/tips-goland.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-clion.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-appcode.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-phpstorm.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-webstorm.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-datagrip.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-database-plugin.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-big-data-tools.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-intellij-idea.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-intellij-idea-community.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-pycharm.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-pycharm-community.xml"><xi:fallback/></xi:include>
-  <xi:include href="/META-INF/tips-rubymine.xml"><xi:fallback/></xi:include>
+       tips-rubymine). -->
+  <xi:include href="/META-INF/tips-goland.xml"/>
+  <xi:include href="/META-INF/tips-clion.xml"/>
+  <xi:include href="/META-INF/tips-appcode.xml"/>
+  <xi:include href="/META-INF/tips-phpstorm.xml"/>
+  <xi:include href="/META-INF/tips-webstorm.xml"/>
+  <xi:include href="/META-INF/tips-datagrip.xml"/>
+  <xi:include href="/META-INF/tips-database-plugin.xml"/>
+  <xi:include href="/META-INF/tips-big-data-tools.xml"/>
+  <xi:include href="/META-INF/tips-intellij-idea.xml"/>
+  <xi:include href="/META-INF/tips-intellij-idea-community.xml"/>
+  <xi:include href="/META-INF/tips-pycharm.xml"/>
+  <xi:include href="/META-INF/tips-pycharm-community.xml"/>
+  <xi:include href="/META-INF/tips-rubymine.xml"/>
 
   <extensionPoints>
     <extensionPoint qualifiedName="com.intellij.tipAndTrickPromotionFactory" interface="com.intellij.ide.util.TipAndTrickPromotionFactory" dynamic="true"/>
