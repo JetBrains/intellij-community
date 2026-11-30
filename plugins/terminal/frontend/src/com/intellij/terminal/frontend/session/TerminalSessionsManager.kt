@@ -10,7 +10,6 @@ import com.intellij.openapi.project.ProjectManagerListener
 import com.intellij.openapi.util.Key
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.project.projectId
-import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
 import com.intellij.terminal.frontend.session.persistentSessions.terminatePersistentSession
@@ -18,33 +17,28 @@ import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.awaitCancellationAndInvoke
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.job
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalBundle
-import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
+import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.block.reworked.session.rpc.TerminalSessionId
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.util.CONNECTOR_CLOSING_TIMEOUT
-import org.jetbrains.plugins.terminal.util.closeAndWaitFor
-import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.toKotlinDuration
 
 @ApiStatus.Internal
 @OptIn(AwaitCancellationAndInvoke::class)
 @Service(Service.Level.PROJECT)
 class TerminalSessionsManager(private val project: Project) {
   private val sessionsMap = ConcurrentHashMap<TerminalSessionId, TerminalSession>()
-  private val connectors = Collections.synchronizedList<TerminalEelProcessConnector>(ArrayList())
-  private val persistentSessions: MutableSet<TerminalSession> = ConcurrentHashMap.newKeySet()
+  private val connectors = ConcurrentHashMap<TerminalSession, TerminalProcessConnector>()
 
   init {
     project.messageBus.connect().subscribe(ProjectManager.TOPIC, object : ProjectManagerListener {
@@ -63,11 +57,11 @@ class TerminalSessionsManager(private val project: Project) {
    * Starts the terminal process using provided [options] and wraps it into [TerminalSession].
    * Also, it installs the port forwarding feature.
    *
-   * The created session lifecycle is bound to the [scope]. If it cancels, then the process will be terminated.
+   * The manager owns the process connector of the result. The cancellation of [scope] ends the process.
    * And if the process is terminated on its own, for example, if user executes `exit` or press Ctrl+D,
    * then the [scope] will be canceled as well.
    *
-   * With [ShellStartupOptions.persistentSessionId], the backend owns the process.
+   * With [ShellStartupOptions.persistentSessionId], the backend runs a stateful process (see [TerminalProcessInfo.isStateful]).
    * Then a cancellation of the [scope] at the project close does not end the process. The backend project ends it.
    * Set the id only when [TerminalPersistentSessionsPolicy] allows it. Otherwise, the start logs an error and ignores the id.
    */
@@ -101,8 +95,7 @@ class TerminalSessionsManager(private val project: Project) {
     }
     catch (e: CancellationException) {
       // The tab closed during the start, so no connector of the tab ends the session.
-      // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
-      withContext(NonCancellable) { terminatePersistentSessionOfClosedTab(project, checkNotNull(options.persistentSessionId)) }
+      terminatePersistentSessionOfClosedTab(project, checkNotNull(options.persistentSessionId))
       throw e
     }
   }
@@ -111,9 +104,9 @@ class TerminalSessionsManager(private val project: Project) {
     return sessionsMap[id]
   }
 
-  /** True when the backend owns the process of [session], so the process can outlive the client. */
+  /** True when the process of [session] is stateful, so the process can outlive the client. */
   fun isPersistentSession(session: TerminalSession): Boolean {
-    return session in persistentSessions
+    return connectors[session]?.processInfo?.isStateful == true
   }
 
   private fun storeSession(session: TerminalSession, scope: CoroutineScope): TerminalSessionId {
@@ -125,33 +118,29 @@ class TerminalSessionsManager(private val project: Project) {
     return sessionId
   }
 
+  /**
+   * Only the manager ends the processes of the connectors that it starts.
+   * At the project close, [closeTerminalProcesses] ends the processes that are not stateful first. The backend project ends the stateful ones.
+   */
   private fun storeConnector(connector: TerminalProcessConnector, session: TerminalSession, scope: CoroutineScope) {
-    when (connector) {
-      // At the project close, the frontend ends only the processes that it started through Eel.
-      is TerminalEelProcessConnector -> {
-        connectors.add(connector)
-        scope.coroutineContext.job.invokeOnCompletion {
-          connectors.remove(connector)
-        }
+    connectors[session] = connector
+    scope.awaitCancellationAndInvoke {
+      connectors.remove(session)
+      if (!connector.processInfo.isStateful || !isProjectClosing(project)) {
+        connector.close()
       }
-      // The process outlives the scope, and the backend project ends it at the project close. Any other cancellation is a close of the tab.
-      is TerminalPersistentProcessConnector -> {
-        persistentSessions.add(session)
-        scope.awaitCancellationAndInvoke {
-          persistentSessions.remove(session)
-          if (!isProjectClosing(project)) connector.close()
-        }
+      else {
+        LOG.info("The project closes, so the process ${connector.processInfo.processId} of $connector continues to run")
       }
     }
   }
 
   private suspend fun closeTerminalProcesses() = coroutineScope {
+    val toClose = connectors.values.filter { !it.processInfo.isStateful }
+    toClose.forEach { it.close() }
     // Perform closing activities asynchronously for every process
     // because closing sequentially may take much more time
-    val tasks = connectors.map {
-      async { it.ttyConnector.closeAndWaitFor(CONNECTOR_CLOSING_TIMEOUT) }
-    }
-    tasks.awaitAll()
+    toClose.map { async { it.awaitClosed(CONNECTOR_CLOSING_TIMEOUT.toKotlinDuration()) } }.awaitAll()
   }
 
   companion object {

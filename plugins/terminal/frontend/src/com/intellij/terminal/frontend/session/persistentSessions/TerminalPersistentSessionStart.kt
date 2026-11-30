@@ -20,9 +20,7 @@ import com.intellij.util.execution.ParametersListUtil
 import fleet.rpc.client.durable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
@@ -38,7 +36,7 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
  * Starts a terminal session whose process the backend owns: the persistent session with [ShellStartupOptions.persistentSessionId].
  * When that session runs, the new terminal session attaches to it. Otherwise, the backend starts the process.
  *
- * The end of [scope] does not end the process. [TerminalProcessConnector.close] of the result ends it.
+ * The caller owns the connector of the result, and its [TerminalProcessConnector.close] ends the process. The end of [scope] does not.
  * A cancellation of the start does not end the process either, because only the caller knows whether the project closes.
  */
 internal suspend fun startPersistentTerminalSession(
@@ -76,8 +74,7 @@ internal suspend fun startPersistentTerminalSession(
     catch (e: Throwable) {
       LOG.warn("The start of the persistent session $id failed, so the frontend ends the session")
       // The backend can continue the start after a failure of the call. Nothing else ends that session.
-      // NonCancellable: the first call of `terminalApplicationScope` creates its service, and that fails in a cancelled context.
-      withContext(NonCancellable) { terminatePersistentSession(projectId, id) }
+      terminatePersistentSession(projectId, id)
       throw e
     }
   }
@@ -98,7 +95,7 @@ internal suspend fun startPersistentTerminalSession(
       LOG.warn("The terminal session of the persistent session $id failed to start")
       // Nothing else ends a process that this start created. A process that was running before stays for the next attach.
       if (runningInfo == null) {
-        runCatching { withContext(NonCancellable) { connector.close() } }.onFailure(e::addSuppressed)
+        runCatching { connector.close() }.onFailure(e::addSuppressed)
       }
     }
     originalSessionScope.cancel()

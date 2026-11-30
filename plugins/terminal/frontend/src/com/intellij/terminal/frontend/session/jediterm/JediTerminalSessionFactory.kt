@@ -26,7 +26,6 @@ import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalEelProcessConnector
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
-import org.jetbrains.plugins.terminal.util.closeConnectorAndStopEmulation
 
 @OptIn(AwaitCancellationAndInvoke::class)
 internal fun createJediTerminalSession(
@@ -71,9 +70,8 @@ internal fun createJediTerminalSession(
     }
   }
 
-  // For the case when coroutine scope is canceled externally
   coroutineScope.awaitCancellationAndInvoke {
-    services.terminalStarter.closeConnectorAndStopEmulation()
+    services.terminalStarter.requestEmulatorStop()
   }
 
   return JediTerminalSession(
@@ -119,14 +117,6 @@ private fun startTerminalEmulation(terminalStarter: TerminalStarter) {
   }
   catch (t: Throwable) {
     LOG.error(t)
-  }
-  finally {
-    try {
-      terminalStarter.ttyConnector.close()
-    }
-    catch (t: Throwable) {
-      LOG.error("Error closing TtyConnector", t)
-    }
   }
 }
 
