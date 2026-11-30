@@ -3,12 +3,27 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
 jps_test(
+    name = "kotlin-gradle-gradle-java-tests-shared-tests_test",
+    data = [
+        "@community//plugins/gradle:jvmCompatibilityData",
+        "@community//plugins/kotlin/idea/tests:testData",
+        "@kotlin_test_deps//:kotlin-dist-for-ide.jar",
+        "@kotlin_test_deps//:kotlin-dist-for-ide-analyzer.jar",
+        "@kotlin_test_deps//:kotlin-jps-plugin-classpath.jar",
+    ],
+    tags = ["kotlin-gradle-tests"],
+    runtime_deps = [":kotlin-gradle-gradle-java-tests-shared-tests_test_lib"],
+)
+
+jps_test(
     name = "tests.shared_test",
     timeout = "short",
     tags = ["community-aggregator"],
     runtime_deps = [":tests.shared_test_lib"],
 )
 ### skip generation section `test kotlin.gradle.gradle-java.tests.shared`
+
+### skip generation section `test kotlin.gradle.gradle-java.tests.shared.tests`
 
 ### auto-generated section `build kotlin.gradle.gradle-java.tests.shared` start
 jvm_library(
@@ -232,10 +247,3 @@ jps_module(
     target = "kotlin-gradle-gradle-java-tests-shared-tests_test_lib",
 )
 ### auto-generated section `iml kotlin.gradle.gradle-java.tests.shared.tests` end
-
-### auto-generated section `test kotlin.gradle.gradle-java.tests.shared.tests` start
-jps_test(
-    name = "kotlin-gradle-gradle-java-tests-shared-tests_test",
-    runtime_deps = [":kotlin-gradle-gradle-java-tests-shared-tests_test_lib"],
-)
-### auto-generated section `test kotlin.gradle.gradle-java.tests.shared.tests` end

@@ -56,8 +56,9 @@ import org.jetbrains.kotlin.idea.formatter.KotlinOfficialStyleGuide
 import org.jetbrains.kotlin.idea.formatter.ProjectCodeStyleImporter
 import org.jetbrains.kotlin.idea.formatter.kotlinCodeStyleDefaults
 import org.jetbrains.kotlin.idea.framework.KotlinSdkType
-import org.jetbrains.kotlin.idea.test.TestMetadataUtil.getTestRoot
+import org.jetbrains.kotlin.idea.test.TestMetadataUtil.getTestData
 import org.jetbrains.kotlin.idea.test.addDependency
+import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tools.projectWizard.IntelliJKotlinNewProjectWizardData.Companion.kotlinData
 import org.jetbrains.kotlin.tools.projectWizard.Versions
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.StdlibVersionChooserDialog
@@ -70,6 +71,7 @@ import java.net.URL
 import kotlin.time.Duration.Companion.minutes
 
 @TestRoot("project-wizard/tests")
+@TestMetadata("testData")
 class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
     companion object {
         private const val ONBOARDING_TIPS_SEARCH_STR = "with your caret at the highlighted text"
@@ -145,8 +147,8 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
     }
 
     private fun getTestDataFolder(): File {
-        val testRoot = getTestRoot(IntelliJKotlinNewProjectWizardTest::class.java)
-        return File(testRoot, "testData/jpsNewProjectWizard/${getTestFolderName()}")
+        val testData = getTestData(IntelliJKotlinNewProjectWizardTest::class.java)
+        return File(testData, "jpsNewProjectWizard/${getTestFolderName()}")
     }
 
     private fun resolvePathInProject(path: String): File {

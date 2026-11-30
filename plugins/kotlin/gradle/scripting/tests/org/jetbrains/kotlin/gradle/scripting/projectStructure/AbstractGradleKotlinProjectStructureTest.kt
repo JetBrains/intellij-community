@@ -143,6 +143,7 @@ internal abstract class AbstractGradleKotlinProjectStructureTest : AbstractGradl
     private fun getGradleLocalRepoPath(project: Project): Path {
         return GradleInstallationManager.getInstance()
             .getGradleHomePath(project, project.stateStore.projectBasePath.invariantSeparatorsPathString)
+            ?.toRealPath()
             ?.subPaths()
             ?.first { it.last() == Path("gradle") || it.last() == Path(".gradle") } ?: Path(".gradle")
     }

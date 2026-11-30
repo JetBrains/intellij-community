@@ -463,3 +463,11 @@ intellij.kotlin.gradle.codeInsight.groovy.tests
 intellij.tasks.tests.integration
 intellij.junit.rt.tests.integration
 intellij.javaee.appServers.tomcat.tests
+intellij.kotlin.compilerReferenceIndex.tests.gradle
+intellij.kotlin.gradle.java.tests
+intellij.kotlin.gradle.scripting.tests
+intellij.kotlin.lombok.tests.gradle
+intellij.kotlin.maven.tests
+kotlin.fir.tests.gradle
+kotlin.gradle.gradle-java.tests.shared.tests
+kotlin.project-wizard.tests.gradle

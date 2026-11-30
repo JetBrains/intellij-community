@@ -21,6 +21,7 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
+import com.intellij.testFramework.common.BazelTestUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -51,8 +52,13 @@ abstract class AbstractKotlinMavenInspectionTest(
      * (mirroring the legacy `KotlinTestUtils.runTest`, which is unusable here because it requires a `junit.framework.TestCase`).
      */
     protected fun runTest(testDataFilePath: String) {
-        val testRoot = TestMetadataUtil.getTestRoot(javaClass) ?: error("@TestRoot annotation was not found on ${javaClass.name}")
-        runBlocking { doTest(File(testRoot, testDataFilePath).path) }
+        val testDataFile = if (BazelTestUtil.isUnderBazelTest) {
+            TestMetadataUtil.resolvePathInBazelProvidedTestData(javaClass, testDataFilePath)
+        } else {
+            val testRoot = TestMetadataUtil.getTestRoot(javaClass) ?: error("@TestRoot annotation was not found on ${javaClass.name}")
+            File(testRoot, testDataFilePath)
+        }
+        runBlocking { doTest(testDataFile.path) }
     }
 
     suspend fun doTest(fileName: String) {

@@ -63,6 +63,8 @@ jvm_library(
         "//plugins/gradle/java",
         "//libraries/kotlin/reflect",
         "//libraries/junit6-params",
+        "//platform/eel",
+        "//platform/eel-provider",
     ],
 )
 ### auto-generated section `build kotlin.project-wizard.tests.shared` end

@@ -13,17 +13,21 @@ import com.intellij.openapi.externalSystem.model.project.ProjectData
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.toCanonicalPath
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
+import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.testFramework.common.runAll
 import org.jetbrains.kotlin.idea.framework.KotlinSdkType
 import org.jetbrains.kotlin.tools.projectWizard.BuildSystemKotlinNewProjectWizardData.Companion.kotlinBuildSystemData
 import org.jetbrains.kotlin.tools.projectWizard.gradle.GradleKotlinNewProjectWizardData.Companion.kotlinGradleData
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.GradleSettingScriptBuilder
+import org.jetbrains.plugins.gradle.service.execution.gradleUserHomeDir
 import org.jetbrains.plugins.gradle.setup.GradleNewProjectWizardTestCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -34,6 +38,8 @@ abstract class GradleKotlinNewProjectWizardTestCase : GradleNewProjectWizardTest
     @BeforeEach
     open fun setUp() {
         parentDisposable = Disposer.newDisposable()
+        val gradleUserHome = gradleUserHomeDir(testPath.getEelDescriptor()).createDirectories()
+        VfsRootAccess.allowRootAccess(parentDisposable, gradleUserHome.toString(), gradleUserHome.toRealPath().toString())
     }
 
     @AfterEach

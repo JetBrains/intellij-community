@@ -24,6 +24,7 @@ import org.jetbrains.idea.maven.project.MavenProjectsManager
 import org.jetbrains.idea.maven.wizards.MavenJavaNewProjectWizardData.Companion.javaMavenData
 import org.jetbrains.kotlin.idea.base.test.TestRoot
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil
+import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tools.projectWizard.BuildSystemKotlinNewProjectWizardData.Companion.kotlinBuildSystemData
 import org.jetbrains.kotlin.tools.projectWizard.maven.MavenKotlinNewProjectWizardData.Companion.kotlinMavenData
 import org.junit.jupiter.api.Assertions
@@ -31,11 +32,12 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 @TestRoot("project-wizard/tests")
+@TestMetadata("testData")
 class MavenKotlinNewModuleWizardTest : MavenKotlinNewProjectWizardTestCase() {
     override val testDirectory: String
-        get() = "testData/mavenNewModuleWizard"
+        get() = "mavenNewModuleWizard"
     private val newModuleName = "module"
-    override val testRoot: File? = TestMetadataUtil.getTestRoot(MavenKotlinNewModuleWizardTest::class.java)
+    override val testRoot: File? = TestMetadataUtil.getTestData(MavenKotlinNewModuleWizardTest::class.java)
 
     @Test
     fun `test when module is created then its pom is unignored`() = runBlocking {

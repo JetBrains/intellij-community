@@ -4,9 +4,31 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+filegroup(
+    name = "testData",
+    srcs = glob(["testData/**"]),
+    visibility = ["//visibility:public"],
+)
+
+jps_test(
+    name = "kotlin-gradle-scripting-tests_test",
+    data = [
+        ":testData",
+        "@community//plugins/gradle:jvmCompatibilityData",
+        "@community//plugins/kotlin/idea/tests:testData",
+        "@kotlin_test_deps//:kotlin-dist-for-ide.jar",
+        "@kotlin_test_deps//:kotlin-dist-for-ide-analyzer.jar",
+        "@kotlin_test_deps//:kotlin-jps-plugin-classpath.jar",
+    ],
+    tags = ["kotlin-gradle-tests"],
+    runtime_deps = [":kotlin-gradle-scripting-tests_test_lib"],
+)
+
 ### auto-generated section `dev intellij.kotlin.gradle.scripting` start
 content_module_jar(module = ":scripting")
 ### auto-generated section `dev intellij.kotlin.gradle.scripting` end
+
+### skip generation section `test intellij.kotlin.gradle.scripting.tests`
 
 ### auto-generated section `build intellij.kotlin.gradle.scripting` start
 create_kotlinc_options(
@@ -234,10 +256,3 @@ jps_module(
     target = "kotlin-gradle-scripting-tests_test_lib",
 )
 ### auto-generated section `iml intellij.kotlin.gradle.scripting.tests` end
-
-### auto-generated section `test intellij.kotlin.gradle.scripting.tests` start
-jps_test(
-    name = "kotlin-gradle-scripting-tests_test",
-    runtime_deps = [":kotlin-gradle-scripting-tests_test_lib"],
-)
-### auto-generated section `test intellij.kotlin.gradle.scripting.tests` end

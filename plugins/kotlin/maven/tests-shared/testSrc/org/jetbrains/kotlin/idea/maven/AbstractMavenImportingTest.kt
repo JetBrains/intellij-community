@@ -23,6 +23,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualDirectory
@@ -116,12 +117,19 @@ abstract class AbstractMavenImportingTest(
 
   protected abstract val testRoot: String
 
+  private fun getTestDataRoot() =
+    if (BazelTestUtil.isUnderBazelTest) {
+      BazelTestUtil.getFileFromBazelRuntime("@community//plugins/kotlin:$testRoot").toFile()
+    } else {
+      KotlinRoot.DIR.resolve(testRoot)
+    }
+
   protected fun getTestDataPath(): String =
-    KotlinRoot.DIR.resolve(testRoot).resolve(getTestName()).path.substringBefore('_')
+    getTestDataRoot().resolve(getTestName().substringBefore('_')).path
 
   protected suspend fun doMultiFileTest(customAction: (suspend () -> Unit)? = null) {
     val testName = getTestName()
-    val file = KotlinRoot.DIR.resolve(testRoot).resolve(testName).path + ".test"
+    val file = getTestDataRoot().resolve(testName).path + ".test"
     val parts = KotlinTestUtils.loadBeforeAfterAndDependenciesText(file)
 
     val [virtualFilesByName, mainFile] = configureBeforeDirectory(parts)
