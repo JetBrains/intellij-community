@@ -38,6 +38,7 @@ import com.intellij.openapi.wm.WindowManager
 import com.intellij.openapi.wm.ex.findNoProjectStateHandler
 import com.intellij.openapi.wm.impl.IdeGlassPaneImpl
 import com.intellij.openapi.wm.impl.WindowManagerImpl
+import com.intellij.openapi.wm.impl.opensWelcomeScreenProject
 import com.intellij.openapi.wm.impl.status.IdeStatusBarImpl
 import com.intellij.openapi.wm.impl.welcomeScreen.cloneableProjects.CloneableProjectsService
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
@@ -250,6 +251,10 @@ class WelcomeFrame : JFrame(), IdeFrame, AccessibleContextAccessor, DisposableWi
             }
           }
         }
+        return
+      }
+      if (opensWelcomeScreenProject()) {
+        // A project is still open. The close of the last project opens the welcome screen project.
         return
       }
 
