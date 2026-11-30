@@ -34,7 +34,6 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -307,9 +306,19 @@ public final class PatternCompilerImpl<T> implements PatternCompiler<T> {
     return s;
   }
 
-  private static Object invokeMethod(final @Nullable Object target, final String methodName, final Object[] arguments, final Collection<Method> staticMethods) throws Throwable {
+  /**
+   * Gives the public instance methods of {@code type} that return an {@link ElementPattern}.
+   * The compiler resolves a call after the first one only among these methods.
+   * So each step of a chain is a pattern, and a place cannot leave the pattern types, for example through {@code getClass()}.
+   */
+  private static @NotNull List<Method> getPatternMethods(@NotNull Class<?> type) {
+    return ContainerUtil.filter(type.getMethods(), method -> !Modifier.isStatic(method.getModifiers()) &&
+                                                             ElementPattern.class.isAssignableFrom(method.getReturnType()));
+  }
+
+  private static Object invokeMethod(final @Nullable Object target, final @NotNull String methodName, final Object @NotNull [] arguments, final @NotNull Collection<Method> staticMethods) throws Throwable {
     final Ref<Boolean> convertVarArgs = Ref.create(Boolean.FALSE);
-    final Collection<Method> methods = target == null ? staticMethods : Arrays.asList(target.getClass().getMethods());
+    final Collection<Method> methods = target == null ? staticMethods : getPatternMethods(target.getClass());
     final Method method = findMethod(methodName, arguments, methods, convertVarArgs);
     if (method != null) {
       try {
