@@ -20,13 +20,19 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.FileTime
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.Locale
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.exists
+import kotlin.io.path.getPosixFilePermissions
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
 import kotlin.io.path.readBytes
+import kotlin.io.path.setPosixFilePermissions
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 
@@ -234,7 +240,7 @@ class MigrationInstallerTest {
     val before = snapshot(target)
     var checked: Path? = null
     val error = assertThrows(MigrationInstallException::class.java) {
-      installMountedApp(mountedApp(), applications, "JB", indicator()) {
+      installMountedApp(mountedApp(), applications, "JB", indicator(), copy = { _, _ -> error("no copy") }) {
         checked = it
         false
       }
@@ -251,7 +257,7 @@ class MigrationInstallerTest {
     val target = existingApp(applications)
     val before = snapshot(target)
     val error = assertThrows(MigrationInstallException::class.java) {
-      installMountedApp(mountedApp(), applications, "JB", indicator()) {
+      installMountedApp(mountedApp(), applications, "JB", indicator(), copy = { _, _ -> error("no copy") }) {
         throw MigrationInstallException(IdeBundle.message("updates.migration.error.install"), "the running IDE has no team ID")
       }
     }
@@ -266,7 +272,7 @@ class MigrationInstallerTest {
     val before = snapshot(target)
     var checked = false
     val error = assertThrows(MigrationInstallException::class.java) {
-      installMountedApp(mountedApp(), applications, "JB", indicator()) {
+      installMountedApp(mountedApp(), applications, "JB", indicator(), copy = { _, _ -> error("no copy") }) {
         checked = true
         true
       }
@@ -359,7 +365,143 @@ class MigrationInstallerTest {
     assertNull(findInstalledMacApp(applications, "JB") { true })
   }
 
+  @Test
+  fun `copy goes into a partial folder of the call with no application name`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    var copied: Path? = null
+    var checked: Path? = null
+    val result = installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to -> copied = to; copyTree(from, to) }) {
+      checked = it
+      true
+    }
+    assertEquals(applications.resolve(APP_NAME), result)
+    val copy = copied!!
+    assertEquals(applications, copy.parent.parent)
+    assertTrue(copy.parent.name.startsWith(".migration-partial-"))
+    assertFalse(copy.name.endsWith(".app"))
+    assertEquals(copy, checked)
+    assertEquals(listOf(result), applications.listDirectoryEntries())
+  }
+
+  @Test
+  fun `second install during the copy of the first one gives one complete application`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val source = fullApp()
+    val target = applications.resolve(APP_NAME)
+    var second: Path? = null
+    val first = installMountedApp(source, applications, "JB", indicator(), copy = { from, to ->
+      val half = to.resolve("Contents/half").also { it.parent.createDirectories(); it.writeText("the first copy") }
+      second = installMountedApp(source, applications, "JB", indicator(), copy = { from2, to2 -> copyTree(from2, to2) }) { true }
+      assertTrue(half.exists())
+      copyTree(from, to)
+    }) { true }
+    assertEquals(target, first)
+    assertEquals(target, second)
+    assertEquals(snapshot(source), snapshot(target))
+    assertEquals(listOf(target), applications.listDirectoryEntries())
+  }
+
+  @Test
+  fun `application that appears during the copy is used after the check`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val target = applications.resolve(APP_NAME)
+    val checked = mutableListOf<Path>()
+    val result = installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to ->
+      copyTree(from, to)
+      existingApp(applications)
+    }) {
+      checked.add(it)
+      true
+    }
+    assertEquals(target, result)
+    assertEquals(target, checked.last())
+    assertEquals(listOf(target), applications.listDirectoryEntries())
+  }
+
+  @Test
+  fun `other application that appears during the copy gives the exists error and stays unchanged`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val target = applications.resolve(APP_NAME)
+    var before: Map<String, String?>? = null
+    val error = assertThrows(MigrationInstallException::class.java) {
+      installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to ->
+        copyTree(from, to)
+        before = snapshot(existingApp(applications, productCode = "GO"))
+      }) { true }
+    }
+    assertEquals(IdeBundle.message("updates.migration.error.exists", target.toString()), error.userMessage)
+    assertEquals(before, snapshot(target))
+    assertEquals(listOf(target), applications.listDirectoryEntries())
+  }
+
+  @Test
+  fun `failure and cancel of the copy leave no partial folder`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val failure = MigrationInstallException(IdeBundle.message("updates.migration.error.install"), "ditto failed")
+    val error = assertThrows(MigrationInstallException::class.java) {
+      installMountedApp(fullApp(), applications, "JB", indicator(), copy = { _, to -> to.createDirectories(); throw failure }) { true }
+    }
+    assertEquals(failure, error)
+    assertEquals(emptyList<Path>(), applications.listDirectoryEntries())
+    assertThrows(ProcessCanceledException::class.java) {
+      installMountedApp(fullApp("mount2"), applications, "JB", indicator(), copy = { _, to -> to.createDirectories(); throw ProcessCanceledException() }) { true }
+    }
+    assertEquals(emptyList<Path>(), applications.listDirectoryEntries())
+  }
+
+  @Test
+  fun `copy that fails the signature check leaves no partial folder`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val error = assertThrows(MigrationInstallException::class.java) {
+      installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to -> copyTree(from, to) }) { false }
+    }
+    assertEquals(IdeBundle.message("updates.migration.error.install"), error.userMessage)
+    assertEquals(emptyList<Path>(), applications.listDirectoryEntries())
+  }
+
+  @Test
+  fun `partial folder older than a day is deleted and a new one stays`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val twoDaysAgo = FileTime.fromMillis(System.currentTimeMillis() - 2 * 24 * 60 * 60 * 1000L)
+    val old = applications.resolve(".migration-partial-old").also { it.resolve("Unified IDE.app.partial").createDirectories() }
+    val oldFixedName = applications.resolve(".Unified IDE.app.partial").createDirectories()
+    Files.setLastModifiedTime(old, twoDaysAgo)
+    Files.setLastModifiedTime(oldFixedName, twoDaysAgo)
+    val live = applications.resolve(".migration-partial-live").createDirectories()
+    installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to -> copyTree(from, to) }) { true }
+    assertFalse(old.exists())
+    assertTrue(live.exists())
+    assertTrue(oldFixedName.exists())
+  }
+
+  @Test
+  fun `installed application keeps the mode of the copy`() {
+    IoTestUtil.assumeUnix()
+    val applications = tempDir.newFolder("Applications").toPath()
+    val mode = PosixFilePermissions.fromString("rwxr-x---")
+    val result = installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to ->
+      copyTree(from, to)
+      to.setPosixFilePermissions(mode)
+    }) { true }
+    assertEquals(mode, result.getPosixFilePermissions())
+  }
+
   private fun mountedApp(): Path = tempDir.newFolder("mount").toPath().resolve(APP_NAME).also { writeProductInfo(it) }
+
+  private fun fullApp(mount: String = "mount"): Path =
+    tempDir.newFolder(mount).toPath().resolve(APP_NAME).also {
+      writeProductInfo(it)
+      it.resolve("Contents/MacOS").createDirectories().resolve("light").writeText("the launcher")
+    }
+
+  private fun copyTree(source: Path, target: Path) {
+    Files.walk(source).use { paths ->
+      for (path in paths.toList()) {
+        val copy = target.resolve(source.relativize(path).toString())
+        if (Files.isDirectory(path)) copy.createDirectories() else Files.copy(path, copy, StandardCopyOption.REPLACE_EXISTING)
+      }
+    }
+  }
 
   private fun existingApp(applications: Path, productCode: String = "JB", name: String = APP_NAME): Path {
     val app = applications.resolve(name)
