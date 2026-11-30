@@ -712,17 +712,20 @@ public final class PostprocessReformattingAspectImpl extends PostprocessReformat
       ((TreeElement) fileElement).acceptTree(new RecursiveTreeElementWalkingVisitor(fileElement, false) {
         @Override
         protected void visitNode(TreeElement element) {
-          if (CodeEditUtil.isMarkedToReformatBefore(element)) {
-            CodeEditUtil.markToReformatBefore(element, false);
-            rangesToProcess.add(new ReformatWithHeadingWhitespaceTask(
-              document.createRangeMarker(element.getStartOffset(), element.getStartOffset()))
-            );
-          }
-          else if (CodeEditUtil.isMarkedToReformat(element)) {
-            CodeEditUtil.markToReformat(element, false);
-            rangesToProcess.add(new ReformatWithHeadingWhitespaceTask(
-              document.createRangeMarker(element.getStartOffset(), element.getStartOffset() + element.getTextLength()))
-            );
+          // A mark is user data. Most of the nodes have no user data, and this check is one read for them.
+          if (!element.isUserDataEmpty()) {
+            if (CodeEditUtil.isMarkedToReformatBefore(element)) {
+              CodeEditUtil.markToReformatBefore(element, false);
+              rangesToProcess.add(new ReformatWithHeadingWhitespaceTask(
+                document.createRangeMarker(element.getStartOffset(), element.getStartOffset()))
+              );
+            }
+            else if (CodeEditUtil.isMarkedToReformat(element)) {
+              CodeEditUtil.markToReformat(element, false);
+              rangesToProcess.add(new ReformatWithHeadingWhitespaceTask(
+                document.createRangeMarker(element.getStartOffset(), element.getStartOffset() + element.getTextLength()))
+              );
+            }
           }
           super.visitNode(element);
         }
