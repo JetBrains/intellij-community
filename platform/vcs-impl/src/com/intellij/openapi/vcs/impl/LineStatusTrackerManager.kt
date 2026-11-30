@@ -1,6 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:Suppress("ReplacePutWithAssignment")
-
 package com.intellij.openapi.vcs.impl
 
 import com.google.common.collect.ConcurrentHashMultiset
@@ -216,7 +214,7 @@ class LineStatusTrackerManager(
     isDisposed = true
     Disposer.dispose(loader)
 
-    for ((document, multiset) in forcedDocuments) {
+    for ([document, multiset] in forcedDocuments) {
       for (requester in multiset.elementSet()) {
         warn("Tracker is being held on dispose by $requester", document)
       }
@@ -720,7 +718,7 @@ class LineStatusTrackerManager(
   }
 
   /**
-   * We can speedup initial content loading if it was already loaded by someone.
+   * We can speed up initial content loading if it was already loaded by someone.
    * We do not set 'contentInfo' here to ensure, that following refresh will fix potential inconsistency.
    *
    * A partial tracker takes the read lock to apply the content.
@@ -1178,7 +1176,7 @@ class LineStatusTrackerManager(
 
       val isLoading = loader.hasRequestFor(document)
       if (isLoading) {
-        fileStatesAwaitingRefresh.put(state.virtualFile, state)
+        fileStatesAwaitingRefresh[state.virtualFile] = state
         log("State restoration scheduled", virtualFile)
       }
       else {
@@ -1294,7 +1292,7 @@ class LineStatusTrackerManager(
  * - Allows to check whether request is scheduled or is waiting for completion.
  * - Notifies callbacks when queue is exhausted.
  */
-private abstract class SingleThreadLoader<Request, T> : Disposable {
+private abstract class SingleThreadLoader<Request: Any, T> : Disposable {
   companion object {
     private val LOG = logger<SingleThreadLoader<*, *>>()
   }
@@ -1584,7 +1582,7 @@ abstract class BaseRevisionStatusTrackerContentLoader : LineStatusTrackerContent
 }
 
 /**
- * Allows overriding created trackers for partucular files.
+ * Allows overriding created trackers for particular files.
  *
  * Trackers are created on EDT on request (ex: when [Editor] is opened).
  * Providers may implement [LineStatusTrackerContentLoader] to use [LineStatusTrackerManager] mechanism for loading necessary
