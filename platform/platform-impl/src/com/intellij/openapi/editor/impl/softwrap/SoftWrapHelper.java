@@ -12,6 +12,7 @@ import com.intellij.openapi.editor.VisualPosition;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.ex.DocumentText;
+import com.intellij.openapi.editor.ex.FoldingListener;
 import com.intellij.openapi.editor.ex.FoldingModelEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
 import com.intellij.openapi.editor.impl.FoldingModelImpl;
@@ -115,36 +116,46 @@ public final class SoftWrapHelper {
   }
 
   /**
-   * Returns the range of {@code region} in the text after {@code event}.
-   * Call it when the change disposes the region, see {@link FoldingModelImpl#canReportRangeBeforeDocumentChange}.
+   * The offset, the old length and the new length of a document change.
+   */
+  public record DocumentChange(int offset, int oldLength, int newLength) {
+    public DocumentChange(@NotNull DocumentEvent event) {
+      this(event.getOffset(), event.getOldLength(), event.getNewLength());
+    }
+  }
+
+  /**
+   * Returns a range of the text after {@code change} that covers {@code region} and the new text of the change.
+   * Call it from {@link FoldingListener#beforeFoldRegionDisposed} during the change.
    */
   public static @NotNull TextRange getRangeAfterDocumentChange(
     @NotNull FoldingModelImpl foldingModel,
     @NotNull FoldRegion region,
-    @NotNull DocumentEvent event
+    @NotNull DocumentChange change
   ) {
-    if (!foldingModel.canReportRangeBeforeDocumentChange(region)) {
-      return region.getTextRange();
+    int startOffset = region.getStartOffset();
+    int endOffset = region.getEndOffset();
+    if (foldingModel.canReportRangeBeforeDocumentChange(region)) {
+      startOffset = moveOffsetThroughDocumentChange(startOffset, change);
+      endOffset = moveOffsetThroughDocumentChange(endOffset, change);
     }
-    return new TextRange(
-      getOffsetAfterDocumentChange(region.getStartOffset(), event),
-      getOffsetAfterDocumentChange(region.getEndOffset(), event)
-    );
+    int newTextEndOffset = change.offset() + change.newLength();
+    return new TextRange(Math.min(startOffset, change.offset()), Math.max(endOffset, newTextEndOffset));
   }
 
   /**
-   * Returns the offset in the text after {@code event} of {@code offset} in the text before it.
-   * An offset inside the replaced text gives the end of the new text.
+   * Moves {@code offset} of the text before {@code change} to the text after it.
+   * An offset inside the replaced text moves to the end of the new text.
    */
-  private static int getOffsetAfterDocumentChange(int offset, @NotNull DocumentEvent event) {
-    int changeStart = event.getOffset();
+  private static int moveOffsetThroughDocumentChange(int offset, @NotNull DocumentChange change) {
+    int changeStart = change.offset();
     if (offset <= changeStart) {
       return offset;
     }
-    if (offset >= changeStart + event.getOldLength()) {
-      return offset + event.getNewLength() - event.getOldLength();
+    if (offset >= changeStart + change.oldLength()) {
+      return offset + change.newLength() - change.oldLength();
     }
-    return changeStart + event.getNewLength();
+    return changeStart + change.newLength();
   }
 
   public static int coerceToValidOffset(int offset, Document document) {
