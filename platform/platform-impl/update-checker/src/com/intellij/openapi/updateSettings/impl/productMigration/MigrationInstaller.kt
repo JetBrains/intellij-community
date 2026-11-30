@@ -49,6 +49,9 @@ internal const val ALLOW_UNSIGNED_PROPERTY: String = "ide.update.migration.allow
 private const val TEAM_ID_PREFIX = "TeamIdentifier="
 private val TEAM_ID = Regex("[A-Z0-9]{10}")
 
+internal const val PARTIAL_DIR_PREFIX: String = ".migration-partial-"
+private const val STALE_PARTIAL_DIR_MS = 24 * 60 * 60 * 1000L
+
 private val SHA256_LINE = Regex("([0-9a-fA-F]{64})(?:\\s+\\*?\\S.*)?")
 
 /**
@@ -422,8 +425,37 @@ internal fun deleteLogged(path: Path) {
   }
 }
 
+/**
+ * A live install changes its partial folder only at the start, so the age limit is much longer than an unpack.
+ * A failure is logged, because the install does not need the cleanup.
+ */
+internal fun deleteStalePartialDirs(parent: Path) {
+  val limit = System.currentTimeMillis() - STALE_PARTIAL_DIR_MS
+  val dirs = try {
+    parent.listDirectoryEntries("${PARTIAL_DIR_PREFIX}*")
+  }
+  catch (e: IOException) {
+    LOG.info("cannot list ${parent}: ${e.message}")
+    return
+  }
+  for (dir in dirs) {
+    try {
+      if (dir.isDirectory(LinkOption.NOFOLLOW_LINKS) && Files.getLastModifiedTime(dir, LinkOption.NOFOLLOW_LINKS).toMillis() < limit) {
+        LOG.info("deleting the old partial folder ${dir}")
+        deleteLogged(dir)
+      }
+    }
+    catch (e: IOException) {
+      LOG.info("cannot read ${dir}: ${e.message}")
+    }
+  }
+}
+
 private fun checksumError(logMessage: String, cause: Throwable?): MigrationInstallException =
   MigrationInstallException(IdeBundle.message("updates.migration.error.checksum"), logMessage, cause)
 
 internal fun installError(reason: String, cause: Throwable? = null): MigrationInstallException =
   MigrationInstallException(IdeBundle.message("updates.migration.error.install"), reason, cause)
+
+internal fun existsError(target: Path, logMessage: String): MigrationInstallException =
+  MigrationInstallException(IdeBundle.message("updates.migration.error.exists", target.toString()), logMessage)

@@ -259,6 +259,3 @@ private fun isEmptyDirectory(path: Path): Boolean {
     false
   }
 }
-
-internal fun existsError(target: Path, logMessage: String): MigrationInstallException =
-  MigrationInstallException(IdeBundle.message("updates.migration.error.exists", target.toString()), logMessage)
