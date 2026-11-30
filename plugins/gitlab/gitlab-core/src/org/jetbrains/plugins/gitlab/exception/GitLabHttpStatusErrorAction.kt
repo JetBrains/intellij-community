@@ -12,7 +12,6 @@ import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
 import org.jetbrains.plugins.gitlab.authentication.LoginResult
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
-import org.jetbrains.plugins.gitlab.authentication.save
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
 import javax.swing.JComponent
@@ -32,7 +31,7 @@ internal sealed class GitLabHttpStatusErrorAction(@Nls name: String) : AbstractA
                           .asSafely<LoginResult.Success>()
                         ?: return
       parentScope.launch {
-        accountManager.save(loginResult)
+        GitLabLoginUtil.saveAccount(accountManager, loginResult)
         resetAction()
       }
     }

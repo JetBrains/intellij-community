@@ -23,7 +23,6 @@ import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
 import org.jetbrains.plugins.gitlab.authentication.LoginResult
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
-import org.jetbrains.plugins.gitlab.authentication.save
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 
 class GitLabHttpAuthDataProvider : GitHttpAuthDataProvider {
@@ -75,7 +74,7 @@ private suspend fun GitLabAccountManager.tryCreateAccount(
   return withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
     GitLabLoginUtil.loginWithOAuthOrToken(project, null, server, login, GitLabLoginSource.GIT, ::isAccountUnique).also {
       if (it is LoginResult.Success) {
-        save(it)
+        GitLabLoginUtil.saveAccount(this@tryCreateAccount, it)
       }
     }
   }
@@ -89,7 +88,7 @@ private suspend fun GitLabAccountManager.reLogInWithAccount(
 ): LoginResult = withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
   GitLabLoginUtil.reLogIn(project, null, account, login, loginSource = GitLabLoginSource.GIT, ::isAccountUnique).also {
     if (it is LoginResult.Success) {
-      save(it)
+      GitLabLoginUtil.saveAccount(this@reLogInWithAccount, it)
     }
   }
 }
@@ -112,7 +111,7 @@ private suspend fun GitLabAccountManager.selectAccountAndLogIn(
     rethrowControlFlowException(e)
     GitLabLoginUtil.reLogIn(project, null, account, login, loginSource = GitLabLoginSource.GIT, ::isAccountUnique).also {
       if (it is LoginResult.Success) {
-        save(it)
+        GitLabLoginUtil.saveAccount(this@selectAccountAndLogIn, it)
       }
     }
   }

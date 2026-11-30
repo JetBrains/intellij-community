@@ -460,14 +460,14 @@ object GitLabLoginUtil {
   internal fun getStoredRootNamespaceId(project: Project, normalizedServerUri: String): Int? {
     return GitLabOAuthSettings.getInstance(project).state.customServers.find { it.serverUri == normalizedServerUri }?.rootNamespaceId
   }
+
+  internal suspend fun saveAccount(accountManager: GitLabAccountManager, loginResult: LoginResult.Success) {
+    accountManager.updateAccount(loginResult.account, loginResult.credentials)
+  }
 }
 
 sealed interface LoginResult {
   data class Success(val account: GitLabAccount, val credentials: GitLabCredentials) : LoginResult
   data object Failure : LoginResult
   data object OtherMethod : LoginResult
-}
-
-internal suspend fun GitLabAccountManager.save(loginResult: LoginResult.Success) {
-  updateAccount(loginResult.account, loginResult.credentials)
 }

@@ -41,7 +41,6 @@ import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
 import org.jetbrains.plugins.gitlab.authentication.LoginResult
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
-import org.jetbrains.plugins.gitlab.authentication.save
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabThrowableUtil
 import org.jetbrains.plugins.gitlab.util.GitLabBundle.message
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics.SnippetAction.CREATE_CANCEL
@@ -120,7 +119,7 @@ internal class GitLabSnippetService(private val project: Project, private val se
         GitLabLoginUtil.loginWithOAuthOrToken(project, null, loginSource = GitLabLoginSource.SNIPPET) { server, name ->
           GitLabLoginUtil.isAccountUnique(accountManager.accountsState.value, server, name)
         }.asSafely<LoginResult.Success>()?.also {
-          accountManager.save(it)
+          GitLabLoginUtil.saveAccount(accountManager, it)
         } != null
       }.await()
     }
@@ -135,7 +134,7 @@ internal class GitLabSnippetService(private val project: Project, private val se
         GitLabLoginUtil.reLogIn(project, null, account, loginSource = GitLabLoginSource.SNIPPET) { server, name ->
           GitLabLoginUtil.isAccountUnique(accountManager.accountsState.value, server, name)
         }.asSafely<LoginResult.Success>()?.also {
-          accountManager.save(it)
+          GitLabLoginUtil.saveAccount(accountManager, it)
         } != null
       }.await()
     }
