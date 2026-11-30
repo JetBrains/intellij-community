@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalShellIntegrationState
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+import kotlin.time.Duration
 
 /**
  * The connection of a terminal session to its process: the output, the input and the process facts.
@@ -29,8 +30,14 @@ interface TerminalProcessConnector {
   /** Tells the process side that the user cleared the history. */
   fun clearBuffer()
 
-  /** Ends the process. Does not wait for the exit of the process. */
+  /**
+   * Terminates the process in the background, and does not wait for the termination. Only the first call terminates it.
+   * A cancellation of the caller does not stop the termination. See [TerminalProcessTerminator].
+   */
   fun close()
+
+  /** Waits up to [timeout] for the termination of [close]. Returns false at the timeout. Then the termination continues. */
+  suspend fun awaitClosed(timeout: Duration): Boolean
 }
 
 /** An item of [TerminalProcessConnector.output]. */

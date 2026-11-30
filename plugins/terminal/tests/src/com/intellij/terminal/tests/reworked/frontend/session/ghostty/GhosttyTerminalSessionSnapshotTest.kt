@@ -59,6 +59,7 @@ import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalRgbColorDto
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -394,6 +395,8 @@ private class ScriptedConnector : TerminalProcessConnector {
   override fun close() {
     items.close()
   }
+
+  override suspend fun awaitClosed(timeout: Duration): Boolean = true
 }
 
 /** A call of the session on [ScriptedConnector]. */
