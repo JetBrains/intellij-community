@@ -49,6 +49,9 @@ abstract class PyInspectionVisitor(
   val isOnTheFly: Boolean
     get() = holder?.isOnTheFly == true
 
+  private fun canRegisterHighlight(type: ProblemHighlightType): Boolean =
+    type != ProblemHighlightType.INFORMATION || isOnTheFly
+
   protected fun registerProblem(
     element: PsiElement?,
     @InspectionMessage message: @InspectionMessage String,
@@ -76,7 +79,7 @@ abstract class PyInspectionVisitor(
     @InspectionMessage message: @InspectionMessage String,
     type: ProblemHighlightType,
   ) {
-    if (!element.canRegisterProblem) {
+    if (!canRegisterHighlight(type) || !element.canRegisterProblem) {
       return
     }
     holder?.let { holder ->
@@ -123,7 +126,7 @@ abstract class PyInspectionVisitor(
     type: ProblemHighlightType,
     fix: ModCommandAction,
   ) {
-    if (holder == null || element == null || !element.canRegisterProblem) {
+    if (!canRegisterHighlight(type) || holder == null || element == null || !element.canRegisterProblem) {
       return
     }
     holder!!.problem(element, message.description).highlight(type).tooltip(message.tooltip).fix(fix).register()
@@ -179,7 +182,7 @@ abstract class PyInspectionVisitor(
     rangeInElement: TextRange?,
     vararg fixes: LocalQuickFix,
   ) {
-    if (psiElement is PsiErrorElement) {
+    if (!canRegisterHighlight(highlightType) || psiElement is PsiErrorElement) {
       return
     }
     holder?.let { holder ->
@@ -199,7 +202,7 @@ abstract class PyInspectionVisitor(
     rangeInElement: TextRange?,
     vararg fixes: LocalQuickFix?,
   ) {
-    if (holder == null || element == null || !element.canRegisterProblem) {
+    if (!canRegisterHighlight(type) || holder == null || element == null || !element.canRegisterProblem) {
       return
     }
     val builder = holder!!.problem(element, message.description).highlight(type).tooltip(message.tooltip)
@@ -225,7 +228,7 @@ abstract class PyInspectionVisitor(
     @NlsContexts.Tooltip tooltip: String,
     vararg fixes: LocalQuickFix?,
   ) {
-    if (holder == null || element == null || !element.canRegisterProblem) {
+    if (!canRegisterHighlight(type) || holder == null || element == null || !element.canRegisterProblem) {
       return
     }
     val builder = holder!!.problem(element, message).highlight(type).tooltip(tooltip)
