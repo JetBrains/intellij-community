@@ -27,7 +27,6 @@ import org.jetbrains.plugins.terminal.block.completion.powershell.PowerShellComp
 import org.jetbrains.plugins.terminal.block.reworked.TerminalSessionModelImpl
 import org.jetbrains.plugins.terminal.session.TerminalStartupOptions
 import org.jetbrains.plugins.terminal.session.impl.TerminalBeepEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCompletionFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalInitialStateEvent
@@ -94,9 +93,6 @@ internal class EchoingTerminalSession(
 
   private fun handleInputEvent(event: TerminalInputEvent) {
     when (event) {
-      is TerminalCloseEvent -> {
-        isClosed = true
-      }
       is TerminalWriteBytesEvent -> {
         if (String(event.bytes) == PowerShellCompletionContributor.CALL_COMPLETION_SEQUENCE) {
           handleCompletionRequest()
@@ -269,8 +265,7 @@ internal class EchoingTerminalSession(
     return false
   }
 
-  @Volatile
-  override var isClosed: Boolean = false
+  override val isClosed: Boolean = false
 
   private class ScreenState {
     private val document: Document = DocumentImpl("", true)

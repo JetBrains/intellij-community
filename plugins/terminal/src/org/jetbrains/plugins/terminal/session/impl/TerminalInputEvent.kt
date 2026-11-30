@@ -70,10 +70,6 @@ data class TerminalWriteBytesEvent(val bytes: ByteArray) : TerminalInputEventBas
 
 @ApiStatus.Internal
 @Serializable
-class TerminalCloseEvent : TerminalInputEventBase()
-
-@ApiStatus.Internal
-@Serializable
 class TerminalClearBufferEvent : TerminalInputEventBase()
 
 /** Sets the default colors of the session. See [TerminalColorSchemeDto]. */

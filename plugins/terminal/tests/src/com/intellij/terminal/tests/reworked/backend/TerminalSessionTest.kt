@@ -13,7 +13,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
@@ -53,19 +52,6 @@ internal class TerminalSessionTest(private val shellPath: Path) {
     }
 
     session.getInputChannel().send(TerminalWriteBytesEvent("exit".toByteArray() + ENTER_BYTES))
-  }
-
-  @Test
-  fun `session emit TerminalSessionTerminatedEvent on after we send TerminalCloseEvent`() = timeoutRunBlocking(10.seconds) {
-    val session = startTerminalSession(childScope("TerminalSession"))
-
-    launch(start = CoroutineStart.UNDISPATCHED) {
-      // The test will be finished once we receive the event and continue execution here
-      // Otherwise, it will be failed by timeout.
-      session.awaitOutputEvent(TerminalSessionTerminatedEvent)
-    }
-
-    session.getInputChannel().send(TerminalCloseEvent())
   }
 
   @Test

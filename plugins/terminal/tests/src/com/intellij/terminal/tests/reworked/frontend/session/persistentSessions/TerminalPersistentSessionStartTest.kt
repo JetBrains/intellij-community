@@ -64,7 +64,6 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
@@ -341,18 +340,6 @@ internal class TerminalPersistentSessionStartTest {
 
     running.assertExited()
     assertThat(managerApi().getSession(project.projectId(), running.id)).isNull()
-  }
-
-  @Test
-  fun `TerminalCloseEvent ends the session, the persistent session and its process`() = runTest {
-    val started = startLoopback()
-    started.awaitReady()
-
-    started.session.getInputChannel().send(TerminalCloseEvent())
-
-    started.collector.awaitEvent<TerminalSessionTerminatedEvent>()
-    started.assertExited()
-    assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
   }
 
   @Test
