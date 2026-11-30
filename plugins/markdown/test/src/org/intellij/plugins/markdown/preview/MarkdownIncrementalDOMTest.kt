@@ -1,8 +1,10 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.intellij.plugins.markdown.preview
 
+import com.intellij.idea.TestFor
 import com.intellij.markdown.jcef.preview.impl.IncrementalDOMBuilder
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
@@ -17,6 +19,7 @@ import kotlinx.coroutines.plus
 import org.intellij.plugins.markdown.ui.preview.MarkdownImageResourceProvider
 import org.intellij.plugins.markdown.ui.preview.MarkdownImageWatcher
 import org.intellij.plugins.markdown.ui.preview.ResourceProvider
+import org.intellij.plugins.markdown.ui.preview.html.MarkdownUtil
 import org.intellij.plugins.markdown.ui.preview.html.PreviewEncodingUtil
 import org.intellij.plugins.markdown.util.MarkdownPluginScope
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -144,6 +147,23 @@ class MarkdownIncrementalDOMTest {
     assertGeneratedContains(js, encodedName("changed.png") + "%3Fv%3D${changed.modificationStamp}'")
     assertGeneratedContains(js, encodedName("same.png") + "'")
     assertEquals(setOf("changed.png", "same.png"), builder.imageSources)
+  }
+
+  @TestFor(issues = ["IJPL-263357"])
+  @Test
+  fun testImageWithEscapedParenthesesLoads() {
+    myFixture.addFileToProject("image(1).png", "pixels")
+    val markdown = myFixture.addFileToProject("document.md", "![alt](image\\(1\\).png)")
+    val document = markdown.virtualFile
+    val html = ReadAction.computeBlocking<String, Throwable> {
+      MarkdownUtil.generateMarkdownHtml(document, markdown.text, myFixture.project)
+    }
+    val provider = MarkdownImageResourceProvider(myFixture.project, document)
+    val builder = IncrementalDOMBuilder(html, document, provider)
+    builder.generateDomBuildCalls()
+
+    val resource = provider.loadResource(MarkdownImageResourceProvider.resourceName(builder.imageSources.single()))
+    assertEquals("pixels", resource?.content?.toString(Charsets.UTF_8))
   }
 
   private fun encodedName(source: String): String {

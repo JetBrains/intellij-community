@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.markdown.preview
 
+import com.intellij.idea.TestFor
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -135,6 +138,21 @@ class MarkdownPreviewPathResolverTest {
     assertFound(image, "img/a+b.png")
   }
 
+  @TestFor(issues = ["IJPL-263357"])
+  @Test
+  fun `test a backslash escape names the file`() {
+    val image = createFile("subdir/img/near(1).png")
+    assertFound(image, "img/near\\(1\\).png")
+  }
+
+  @TestFor(issues = ["IJPL-263357"])
+  @EnabledOnOs(OS.WINDOWS)
+  @Test
+  fun `test a Windows separator stays when the escapes name no file`() {
+    val image = createFile("subdir/img/_old/a.png")
+    assertFound(image, "img\\_old\\a.png")
+  }
+
   @Test
   fun `test a data URI belongs to the browser`() {
     val source = "data:image/png;base64,iVBORw0KGgo="
@@ -224,6 +242,7 @@ class MarkdownPreviewPathResolverTest {
   fun `test the path names of a source`() {
     assertEquals(setOf("img", "near.png"), MarkdownPreviewPathResolver.pathNames("./img/../img/near.png"))
     assertEquals(setOf("img", "spaced name.png"), MarkdownPreviewPathResolver.pathNames("img/spaced%20name.png?v=1#anchor"))
+    assertThat(MarkdownPreviewPathResolver.pathNames("img/near\\(1\\).png")).contains("img", "near(1).png")
     assertThat(MarkdownPreviewPathResolver.pathNames("https://example.com/a.png")).isEmpty()
   }
 
