@@ -5,7 +5,6 @@ import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.daemon.impl.analysis.JavaModuleGraphUtil;
 import com.intellij.codeInsight.daemon.quickFix.ActionHint;
-import com.intellij.codeInsight.daemon.quickFix.LightQuickFixTestCase;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.java.codeInsight.daemon.JdkDaemonAnalyzerFixture;
@@ -32,8 +31,10 @@ import com.intellij.psi.SyntaxTraverser;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -98,13 +99,13 @@ public class OrderEntryTest {
 
   private IntentionAction findActionWithText(final String actionText) {
     JdkDaemonAnalyzerFixture fixture = daemonFixture.get();
-    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> LightQuickFixTestCase.getAvailableActions(fixture.getEditor(), fixture.getFile()));
-    return LightQuickFixTestCase.findActionWithText(actions, actionText);
+    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> CodeInsightTestFixtureImpl.getAvailableIntentions(fixture.getEditor(), fixture.getFile()));
+    return ContainerUtil.find(actions, action -> actionText.equals(action.getText()));
   }
 
   private IntentionAction findActionAndCheck(final ActionHint actionHint, Collection<HighlightInfo> infosBefore) {
     JdkDaemonAnalyzerFixture fixture = daemonFixture.get();
-    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> LightQuickFixTestCase.getAvailableActions(fixture.getEditor(), fixture.getFile()));
+    List<IntentionAction> actions = EdtTestUtil.runInEdtAndGet(() -> CodeInsightTestFixtureImpl.getAvailableIntentions(fixture.getEditor(), fixture.getFile()));
     return actionHint.findAndCheck(actions, () -> "Infos: " + infosBefore);
   }
 

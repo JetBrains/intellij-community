@@ -77,7 +77,6 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.workspaceModel.updateProjectModel
-import junit.framework.AssertionFailedError
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
@@ -749,7 +748,7 @@ class ModuleHighlightingTest {
       module java.base { exports exports java.lang.annotation; }
     """.trimIndent())
 
-    val altSourceRoot = edtWriteAction { M2.createSourceRoot("alt") } ?: throw AssertionFailedError("No alt-source root")
+    val altSourceRoot = edtWriteAction { M2.createSourceRoot("alt") } ?: throw AssertionError("No alt-source root")
     VfsTestUtil.createFile(altSourceRoot, "module-info.java", """
       module java.base { exports exports java.lang.annotation; }
     """.trimIndent())

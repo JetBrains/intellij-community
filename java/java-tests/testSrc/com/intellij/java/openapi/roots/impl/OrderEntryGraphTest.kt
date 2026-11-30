@@ -16,12 +16,10 @@ import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -80,7 +78,7 @@ class OrderEntryGraphTest {
     ModuleRootModificationUtil.addDependency(ext2Module, app2Module)
     
     val orderEntries = assertIncludesModuleSourceEntry(utilSrcDir, utilModule)
-    assertEmpty(orderEntries.filterNot { it is ModuleOrderEntry })
+    assertThat(orderEntries.filterNot { it is ModuleOrderEntry }).isEmpty()
     assertFromModules(orderEntries, app1Module, app2Module, testModule, runtimeModule, ext2Module)
   }
 
@@ -178,7 +176,7 @@ class OrderEntryGraphTest {
     assertEquals("runtime-lib", (entriesForRuntime.single() as LibraryOrderEntry).libraryName)
     
     val entriesForExported = fileIndex.getOrderEntriesForFile(exportedLibraryRoot).sortedBy(OrderEntry::toString)
-    UsefulTestCase.assertSize(2, entriesForExported)
+    assertThat(entriesForExported).hasSize(2)
     val (libraryEntry, moduleEntry) = entriesForExported
     assertEquals(depModule, (moduleEntry as ModuleOrderEntry).ownerModule)
     assertEquals("exported-lib", (libraryEntry as LibraryOrderEntry).libraryName)
@@ -204,7 +202,7 @@ class OrderEntryGraphTest {
     assertNoOrderEntries(docDir)
     val entriesForClasses = fileIndex.getOrderEntriesForFile(classesDir)
     assertEquals(entriesForClasses, fileIndex.getOrderEntriesForFile(sourceDir))
-    assertEmpty(entriesForClasses.filterNot { it is JdkOrderEntry })
+    assertThat(entriesForClasses.filterNot { it is JdkOrderEntry }).isEmpty()
     assertFromModules(entriesForClasses, module1, module2)
   }
   
@@ -221,7 +219,7 @@ class OrderEntryGraphTest {
     val module = projectModel.createModule("module")
     ModuleRootModificationUtil.setSdkInherited(module)
     val entriesForClasses = fileIndex.getOrderEntriesForFile(classesDir)
-    assertEmpty(entriesForClasses.filterNot { it is JdkOrderEntry })
+    assertThat(entriesForClasses.filterNot { it is JdkOrderEntry }).isEmpty()
     assertFromModules(entriesForClasses, module)
   }
 
@@ -282,20 +280,22 @@ class OrderEntryGraphTest {
 
   private fun assertModuleSourceEntryOnly(file: VirtualFile, module: Module) {
     val otherEntries = assertIncludesModuleSourceEntry(file, module)
-    assertEmpty(otherEntries)
+    assertThat(otherEntries).isEmpty()
   }
   
   private fun assertIncludesModuleSourceEntry(file: VirtualFile, module: Module): List<OrderEntry> {
     val orderEntries = fileIndex.getOrderEntriesForFile(file)
-    assertEquals(module, assertOneElement(orderEntries.filterIsInstance<ModuleSourceOrderEntry>()).rootModel.module)
+    val sourceEntries = orderEntries.filterIsInstance<ModuleSourceOrderEntry>()
+    assertThat(sourceEntries).hasSize(1)
+    assertEquals(module, sourceEntries[0].rootModel.module)
     return orderEntries.filterNot { it is ModuleSourceOrderEntry }
   }
 
   private fun assertNoOrderEntries(file: VirtualFile) {
-    assertEmpty(fileIndex.getOrderEntriesForFile(file))
+    assertThat(fileIndex.getOrderEntriesForFile(file)).isEmpty()
   }
 
   private fun assertFromModules(entries: List<OrderEntry>, vararg modules: Module) {
-    UsefulTestCase.assertSameElements(entries.map { it.ownerModule }, *modules)
+    assertThat(entries.map { it.ownerModule }).containsExactlyInAnyOrder(*modules)
   }
 }

@@ -18,7 +18,6 @@ import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.changeSignature.inplace.InplaceChangeSignature;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -30,7 +29,6 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaC
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@HeavyPlatformTestCase.WrapInCommand
 @TestApplication
 public class ChangeSignatureGestureTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();

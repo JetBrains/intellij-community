@@ -19,7 +19,7 @@ import com.intellij.util.io.KeyDescriptor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -109,7 +109,7 @@ public class StringIndex {
       public void requestRebuild(@NotNull Throwable ex) {
         if (failOnRebuildRequest) {
           ex.printStackTrace();
-          Assert.fail("Rebuild is not expected in this test");
+          Assertions.fail("Rebuild is not expected in this test");
         }
         else {
           myRebuildThrowable = ex;

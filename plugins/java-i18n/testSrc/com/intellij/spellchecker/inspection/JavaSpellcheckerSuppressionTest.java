@@ -17,7 +17,7 @@ package com.intellij.spellchecker.inspection;
 
 import com.intellij.codeInsight.daemon.LightDaemonAnalyzerFixture;
 import com.intellij.codeInsight.daemon.LightDaemonAnalyzerOptions;
-import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestCase;
+import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -33,7 +33,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaT
 public class JavaSpellcheckerSuppressionTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(lightJavaTestDescriptor());
   private final TestFixture<LightDaemonAnalyzerFixture> daemonFixture = lightDaemonAnalyzerFixture(
-    projectFixture, () -> List.of(SpellcheckerInspectionTestCase.getInspectionTools()),
+    projectFixture, () -> List.of(new GrazieSpellCheckingInspection()),
     LightDaemonAnalyzerOptions.DEFAULT.withBasePath("/plugins/java-i18n/testData/suppression"));
 
   @Test public void testClassName() { doTest(); }

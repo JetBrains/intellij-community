@@ -12,11 +12,10 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.NOT_IN_PROJECT
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInUnloadedModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertScope
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -61,13 +60,13 @@ class UnloadedModulesInProjectFileIndexTest {
 
     projectModel.setUnloadedModules("unloaded")
 
-    assertSameElements(getDependentUnloadedModules(main), "unloaded")
-    assertEmpty(getDependentUnloadedModules(util))
-    assertSameElements(getDependentUnloadedModules(common), "unloaded")
+    assertThat(getDependentUnloadedModules(main)).containsExactlyInAnyOrder("unloaded")
+    assertThat(getDependentUnloadedModules(util)).isEmpty()
+    assertThat(getDependentUnloadedModules(common)).containsExactlyInAnyOrder("unloaded")
 
     projectModel.setUnloadedModules()
-    assertEmpty(getDependentUnloadedModules(main))
-    assertEmpty(getDependentUnloadedModules(common))
+    assertThat(getDependentUnloadedModules(main)).isEmpty()
+    assertThat(getDependentUnloadedModules(common)).isEmpty()
   }
 
   private fun getDependentUnloadedModules(main: Module): Set<String> {

@@ -19,11 +19,11 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertScope
 import com.intellij.openapi.util.Condition
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.util.indexing.FileBasedIndex
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -77,8 +77,8 @@ class ExcludePatternsInProjectFileIndexTest {
         }
         true
       }, projectModel.project, null)
-    if (mustContain != null) UsefulTestCase.assertContainsElements(collected, mustContain)
-    if (mustNotContain != null) UsefulTestCase.assertDoesntContain(collected, mustNotContain)
+    if (mustContain != null) assertThat(collected).containsAll(mustContain)
+    if (mustNotContain != null) assertThat(collected).doesNotContainAnyElementsOf(mustNotContain)
   }
 
   @Test

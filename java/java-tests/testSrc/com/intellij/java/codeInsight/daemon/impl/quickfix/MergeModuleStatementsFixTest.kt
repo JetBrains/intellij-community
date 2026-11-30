@@ -3,7 +3,6 @@ package com.intellij.java.codeInsight.daemon.impl.quickfix
 
 import com.intellij.JavaTestUtil.getJavaTestDataPath
 import com.intellij.codeInsight.daemon.QuickFixBundle
-import com.intellij.codeInsight.daemon.quickFix.LightQuickFixTestCase
 import com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDescriptor.ModuleDescriptor.M2
 import com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDescriptor.ModuleDescriptor.M4
 import com.intellij.java.testFramework.fixtures.MultiModuleJava9ProjectDescriptor.ModuleDescriptor.M6
@@ -12,6 +11,7 @@ import com.intellij.java.testFramework.fixtures.lightJava9ModulesProjectFixture
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -69,9 +69,9 @@ class MergeModuleStatementsFixTest {
 
     myFixture.doHighlighting()
     withContext(Dispatchers.EDT) {
-      val actions = LightQuickFixTestCase.getAvailableActions(myFixture.editor, myFixture.file)
+      val actions = CodeInsightTestFixtureImpl.getAvailableIntentions(myFixture.editor, myFixture.file)
       val actionText = QuickFixBundle.message("java.9.merge.module.statements.fix.name", type, name)
-      val action = LightQuickFixTestCase.findActionWithText(actions, actionText)
+      val action = actions.find { it.text == actionText }
 
       if (!expected) {
         assertNull(action, "Action \"$actionText\" is not expected")
@@ -79,7 +79,7 @@ class MergeModuleStatementsFixTest {
       }
 
       assertNotNull(action, "No action \"$actionText\" in ${actions.map { it.text }}")
-      myFixture.launchAction(action)
+      myFixture.launchAction(action!!)
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
       myFixture.checkResultByFile("${testName}_after.java")
     }

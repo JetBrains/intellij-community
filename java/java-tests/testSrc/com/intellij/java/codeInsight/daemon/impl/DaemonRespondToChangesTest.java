@@ -33,7 +33,6 @@ import com.intellij.codeInsight.daemon.impl.TextEditorBackgroundHighlighter;
 import com.intellij.codeInsight.daemon.impl.VisibleHighlightingPassFactory;
 import com.intellij.codeInsight.daemon.impl.analysis.FileHighlightingSetting;
 import com.intellij.codeInsight.daemon.impl.analysis.HighlightingSettingsPerFile;
-import com.intellij.codeInsight.daemon.quickFix.LightQuickFixTestCase;
 import com.intellij.codeInsight.folding.JavaCodeFoldingSettings;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInsight.multiverse.CodeInsightContext;
@@ -1034,7 +1033,7 @@ public class DaemonRespondToChangesTest {
     EdtTestUtil.runInEdtAndWait(() -> {
       new GotoNextErrorHandler(true).invoke(project, editor, psiFile);
 
-      List<IntentionAction> fixes = LightQuickFixTestCase.getAvailableActions(editor, psiFile);
+      List<IntentionAction> fixes = CodeInsightTestFixtureImpl.getAvailableIntentions(editor, psiFile);
       IntentionAction fix = assertContainsOneOf(fixes, text);
 
       WriteCommandAction.runWriteCommandAction(project, () -> fix.invoke(project, editor, psiFile));
@@ -2528,7 +2527,7 @@ public class DaemonRespondToChangesTest {
       Editor editor = fixture.getEditor();
       PsiFile psiFile = fixture.getFile();
       EdtTestUtil.runInEdtAndWait(() -> {
-        List<IntentionAction> fixes = LightQuickFixTestCase.getAvailableActions(editor, psiFile);
+        List<IntentionAction> fixes = CodeInsightTestFixtureImpl.getAvailableIntentions(editor, psiFile);
         IntentionAction intention = assertContainsOneOf(fixes, "Put arguments on separate lines");
         assertNotNull(intention);
 

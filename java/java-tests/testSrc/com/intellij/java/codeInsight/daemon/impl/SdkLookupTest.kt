@@ -17,7 +17,6 @@ import com.intellij.openapi.roots.ui.configuration.SdkLookupBuilder
 import com.intellij.openapi.roots.ui.configuration.SdkLookupDecision
 import com.intellij.openapi.roots.ui.configuration.SdkLookupDownloadDecision
 import com.intellij.openapi.roots.ui.configuration.SdkLookupParameters
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase
 import com.intellij.openapi.roots.ui.configuration.UnknownSdk
 import com.intellij.openapi.roots.ui.configuration.UnknownSdkDownloadableSdkFix
 import com.intellij.openapi.roots.ui.configuration.UnknownSdkLocalSdkFix
@@ -646,7 +645,7 @@ class SdkLookupTest {
     val jdkTable = ProjectJdkTable.getInstance()
     names.forEach { name ->
       val sdk = jdkTable.findJdk(name) ?: error("SDK '$name' doesn't exist")
-      SdkTestCase.removeSdk(sdk)
+      WriteAction.runAndWait<Throwable> { jdkTable.removeJdk(sdk) }
     }
   }
 

@@ -2,7 +2,7 @@
 package com.intellij.java.codeInsight.daemon.inlays
 
 import com.intellij.codeInsight.hints.settings.ParameterNameHintsSettings
-import com.intellij.java.codeInsight.AbstractParameterInfoTestCase
+import com.intellij.java.codeInsight.ParameterInfoFixture
 import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
@@ -73,7 +73,7 @@ class ParamHintsTest {
       val intention = myFixture.getAvailableIntention("Do not show hints for current method")
       myFixture.launchAction(intention!!)
       myFixture.doHighlighting()
-      AbstractParameterInfoTestCase.waitTillAnimationCompletes(myFixture.editor)
+      ParameterInfoFixture.waitTillAnimationCompletes(myFixture.editor)
 
       val after = myFixture.editor.inlayModel.getInlineElementsInRange(caretOffset, caretOffset)
       assertThat(after).isEmpty()

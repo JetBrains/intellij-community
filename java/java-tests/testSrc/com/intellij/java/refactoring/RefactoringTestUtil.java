@@ -8,7 +8,7 @@ import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiReferenceList;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
-import junit.framework.Assert;
+import org.junit.jupiter.api.Assertions;
 
 public class RefactoringTestUtil {
   public static MemberInfo[] findMembers(final PsiClass sourceClass, final MemberDescriptor... membersToFind) {
@@ -35,13 +35,13 @@ public class RefactoringTestUtil {
 
       } else if (PsiMethod.class.isAssignableFrom(clazz)) {
         final PsiMethod[] methods = sourceClass.findMethodsByName(name, false);
-        Assert.assertEquals(1, methods.length);
+        Assertions.assertEquals(1, methods.length);
         member = methods[0];
       } else if (PsiField.class.isAssignableFrom(clazz)) {
         member = sourceClass.findFieldByName(name, false);
       }
 
-      Assert.assertNotNull(member);
+      Assertions.assertNotNull(member);
       infos[i] = new MemberInfo(member, overrides, refList);
       infos[i].setToAbstract(membersToFind[i].myAbstract);
     }

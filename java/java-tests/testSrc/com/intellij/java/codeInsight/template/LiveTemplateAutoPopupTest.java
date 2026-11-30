@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 import static com.intellij.codeInsight.completion.JavaCompletionAutoPopupFixtureKt.javaCompletionAutoPopupFixture;
-import static com.intellij.testFramework.UsefulTestCase.assertOrderedEquals;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,15 +63,15 @@ public class LiveTemplateAutoPopupTest {
     myFixture.configureByText("a.java", "class C { int aaaA; { <caret> }}");
     createTemplate("aaa-bbb");
     type("aaa");
-    assertOrderedEquals(myFixture.getLookupElementStrings(), "aaaA", "aaa-bbb");
+    assertThat(myFixture.getLookupElementStrings()).containsExactly("aaaA", "aaa-bbb");
     type("-");
-    assertOrderedEquals(myFixture.getLookupElementStrings(), "aaa-bbb");
+    assertThat(myFixture.getLookupElementStrings()).containsExactly("aaa-bbb");
 
     myFixture.configureByText("a.java", "class C { { <caret> }}");
     type("aaa");
-    assertOrderedEquals(myFixture.getLookupElementStrings(), "aaa-bbb");
+    assertThat(myFixture.getLookupElementStrings()).containsExactly("aaa-bbb");
     type("-");
-    assertOrderedEquals(myFixture.getLookupElementStrings(), "aaa-bbb");
+    assertThat(myFixture.getLookupElementStrings()).containsExactly("aaa-bbb");
   }
 
   @Test

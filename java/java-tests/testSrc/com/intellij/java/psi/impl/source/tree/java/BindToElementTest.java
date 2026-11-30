@@ -32,7 +32,6 @@ import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiTypeElement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -45,7 +44,6 @@ import java.io.File;
 import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@HeavyPlatformTestCase.WrapInCommand
 @TestApplication
 public class BindToElementTest {
   private static final Logger LOG = Logger.getInstance(BindToElementTest.class);

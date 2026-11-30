@@ -1,7 +1,7 @@
 // Copyright 2000-2017 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.spellchecker.inspection;
 
-import com.intellij.grazie.spellchecker.inspection.SpellcheckerInspectionTestCase;
+import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection;
 import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.testFramework.DumbModeTestUtils;
@@ -86,7 +86,7 @@ public class JavaSpellcheckerInspectionTest {
 
   private void doTest(boolean inDumbMode) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    myFixture.enableInspections(SpellcheckerInspectionTestCase.getInspectionTools());
+    myFixture.enableInspections(new GrazieSpellCheckingInspection());
     if (inDumbMode) {
       CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, myFixture.getTestRootDisposable());
       DumbModeTestUtils.runInDumbModeSynchronously(myFixture.getProject(),

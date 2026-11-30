@@ -25,7 +25,6 @@ import com.intellij.psi.PsiJavaReference;
 import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiReference;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.LightResolveFixture;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -41,7 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@HeavyPlatformTestCase.WrapInCommand
 @TestApplication
 public class ResolveVariableTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
