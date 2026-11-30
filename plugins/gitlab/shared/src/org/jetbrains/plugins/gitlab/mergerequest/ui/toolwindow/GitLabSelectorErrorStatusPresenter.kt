@@ -7,6 +7,8 @@ import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
 import com.intellij.openapi.project.Project
 import git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gitlab.api.GitLabApiUtil
 import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
@@ -16,7 +18,9 @@ import org.jetbrains.plugins.gitlab.exception.GitLabHttpStatusErrorAction
 import org.jetbrains.plugins.gitlab.exception.GitLabRateLimitErrorUtil
 import javax.swing.Action
 
-internal class GitLabSelectorErrorStatusPresenter(
+@ApiStatus.Internal
+@VisibleForTesting
+class GitLabSelectorErrorStatusPresenter(
   private val project: Project,
   private val parentScope: CoroutineScope,
   private val accountManager: GitLabAccountManager,

@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabApi
 import org.jetbrains.plugins.gitlab.api.GitLabApiManager
 import org.jetbrains.plugins.gitlab.api.GitLabApiUtil
@@ -56,7 +57,8 @@ import java.awt.datatransfer.StringSelection
  * Service required to get a [CoroutineScope] when performing [GitLabCreateSnippetAction].
  */
 @Service(Service.Level.PROJECT)
-internal class GitLabSnippetService(private val project: Project, private val serviceScope: CoroutineScope) {
+@ApiStatus.Internal
+class GitLabSnippetService(private val project: Project, private val serviceScope: CoroutineScope) {
   private companion object {
     const val GL_SNIPPET_FILES_LIMIT = 10
 
