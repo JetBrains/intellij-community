@@ -32,6 +32,7 @@ import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider.Companion.is
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider.Companion.isInsideTypeHint
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider.GeneratorTypeDescriptor
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider.GeneratorTypeDescriptor.Companion.fromGeneratorOrProtocol
+import com.jetbrains.python.codeInsight.typing.getReturnTypeFromSupertype
 import com.jetbrains.python.codeInsight.typing.isProtocol
 import com.jetbrains.python.codeInsight.typing.matchingProtocolDefinitions
 import com.jetbrains.python.documentation.PythonDocumentationProvider
@@ -205,6 +206,8 @@ open class PyTypeCheckerInspection : PyInspection() {
     override val holder = super.holder!!
 
     private val typedDictProblemReporter = TypedDictProblemReporter()
+
+    private val inheritedReturnStatementTypes = HashMap<PyFunction, Ref<PyType?>>()
 
     // TODO: Visit decorators with arguments
     override fun visitPyCallExpression(node: PyCallExpression) {
@@ -382,37 +385,53 @@ open class PyTypeCheckerInspection : PyInspection() {
     }
 
     override fun visitPyReturnStatement(node: PyReturnStatement) {
-      val owner = getScopeOwner(node)
-      if (owner is PyFunction) {
-        if (hasExplicitType(owner)) {
-          val expected: PyType? = getExpectedReturnStatementType(owner, myTypeEvalContext)
-          if (expected == null) return
+      val owner = getScopeOwner(node) as? PyFunction ?: return
+      val annotated = hasExplicitType(owner)
+      val expected: PyType = (if (annotated) getExpectedReturnStatementType(owner, myTypeEvalContext)
+                              else inheritedReturnStatementType(owner)) ?: return
 
-          // We cannot just match annotated and inferred types, as we cannot promote inferred to Literal
-          val returnExpr = node.expression
-          if (expected is PyTypedDictType) {
-            if (returnExpr != null && isDictExpression(returnExpr, myTypeEvalContext)) {
-              reportTypedDictProblems(expected, returnExpr)
-              return
-            }
-          }
-
-          val actual =
-            if (returnExpr == null) PyBuiltinCache.getInstance(node).noneTypeOrUnknown
-            else returnExpr.getType(myTypeEvalContext)
-          if (!matchesExpectedType(expected, actual, returnExpr, null)) {
-            if (returnExpr != null) {
-              val actualViaPromotion = tryPromotingType(returnExpr, expected)
-              if (matchesExpectedType(expected, actualViaPromotion, returnExpr, null)) return
-            }
-
-            PyTypeCheckerProblemReporter.report(holder, PyTypeCheckerSuppressionCode.BAD_RETURN, returnExpr ?: node,
-                                                typeMismatchMessage(expected, actual, returnExpr ?: node),
-                                                ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
-                                                PyMakeFunctionReturnTypeQuickFix(owner, myTypeEvalContext))
-          }
+      // We cannot just match annotated and inferred types, as we cannot promote inferred to Literal
+      val returnExpr = node.expression
+      if (expected is PyTypedDictType) {
+        if (returnExpr != null && isDictExpression(returnExpr, myTypeEvalContext)) {
+          reportTypedDictProblems(expected, returnExpr)
+          return
         }
       }
+
+      val actual =
+        if (returnExpr == null) PyBuiltinCache.getInstance(node).noneTypeOrUnknown
+        else returnExpr.getType(myTypeEvalContext)
+      if (!matchesExpectedType(expected, actual, returnExpr, null)) {
+        if (returnExpr != null) {
+          val actualViaPromotion = tryPromotingType(returnExpr, expected)
+          if (matchesExpectedType(expected, actualViaPromotion, returnExpr, null)) return
+        }
+
+        // Annotating an override with the type of its return value would only move the problem to the override.
+        val fixes = listOfNotNull(if (annotated) LocalQuickFix.from(PyMakeFunctionReturnTypeQuickFix(owner, myTypeEvalContext)) else null)
+        PyTypeCheckerProblemReporter.report(holder, PyTypeCheckerSuppressionCode.BAD_RETURN, returnExpr ?: node,
+                                            typeMismatchMessage(expected, actual, returnExpr ?: node),
+                                            ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
+                                            *fixes.toTypedArray())
+      }
+    }
+
+    /**
+     * The type that a return statement of an unannotated method must match, when the method takes its return type from the
+     * annotated method that it overrides.
+     */
+    private fun inheritedReturnStatementType(function: PyFunction): PyType? =
+      inheritedReturnStatementTypes.getOrPut(function) {
+        Ref(computeInheritedReturnStatementType(function))
+      }.get()
+
+    private fun computeInheritedReturnStatementType(function: PyFunction): PyType? {
+      val ownerClass = function.containingClass ?: return null
+      val inherited = getReturnTypeFromSupertype(function, myTypeEvalContext)?.get() ?: return null
+      // Another type provider can give the method a different return type.
+      if (myTypeEvalContext.getReturnType(function) != inherited) return null
+      return getExpectedReturnStatementType(function, specializeForClass(ownerClass, inherited), myTypeEvalContext)
     }
 
     override fun visitPyYieldExpression(node: PyYieldExpression) {
@@ -2318,8 +2337,10 @@ open class PyTypeCheckerInspection : PyInspection() {
     }
 
     companion object {
-      fun getExpectedReturnStatementType(function: PyFunction, typeEvalContext: TypeEvalContext): PyType? {
-        val returnType = typeEvalContext.getReturnType(function)
+      fun getExpectedReturnStatementType(function: PyFunction, typeEvalContext: TypeEvalContext): PyType? =
+        getExpectedReturnStatementType(function, typeEvalContext.getReturnType(function), typeEvalContext)
+
+      private fun getExpectedReturnStatementType(function: PyFunction, returnType: PyType?, typeEvalContext: TypeEvalContext): PyType? {
         if (function.isGenerator) {
           val generatorDesc = fromGeneratorOrProtocol(returnType, typeEvalContext)
           if (generatorDesc != null) {
