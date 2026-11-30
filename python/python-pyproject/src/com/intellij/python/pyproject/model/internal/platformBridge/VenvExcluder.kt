@@ -22,7 +22,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Excludes [DEFAULT_VIRTUALENV_DIRNAME] from [project] as soon as it appears in index, should only be called once
+ * Excludes each virtual environment from [project] as soon as it appears in the index: a [DEFAULT_VIRTUALENV_DIRNAME]
+ * directory at any depth, and a direct child of a content root that has a [PYVENV_CFG] file. A content root itself stays
+ * included. Call it only once.
  */
 internal suspend fun startVenvExclusion(project: Project) {
   VirtualFileManager.getInstance().addAsyncFileListener(project.service<PyProjectScopeService>().scope) { events ->
@@ -44,15 +46,21 @@ internal suspend fun startVenvExclusion(project: Project) {
 private fun excludeEnvs(project: Project): Job =
   project.service<PyProjectScopeService>().scope.launch(Dispatchers.Default) {
     mutex.withLock {
-      val dirs = readAction { FilenameIndex.getVirtualFilesByName(DEFAULT_VIRTUALENV_DIRNAME, GlobalSearchScope.allScope(project)) }
-      for (venvToExclude in dirs) {
+      val (namedVenvs, markedVenvs) = readAction {
+        val scope = GlobalSearchScope.allScope(project)
+        val named = FilenameIndex.getVirtualFilesByName(DEFAULT_VIRTUALENV_DIRNAME, scope).toSet()
+        val marked = FilenameIndex.getVirtualFilesByName(PYVENV_CFG, scope).filter { !it.isDirectory }.mapNotNull { it.parent }.toSet()
+        named to marked - named
+      }
+      for (venvToExclude in namedVenvs + markedVenvs) {
         val module = readAction { FileIndexFacade.getInstance(project).getModuleForFile(venvToExclude) } ?: continue
         val rootManager = ModuleRootManager.getInstance(module)
         if (venvToExclude !in rootManager.excludeRoots) {
           edtWriteAction {
             val model = rootManager.modifiableModel
-            val currentRoot = model.contentEntries.firstOrNull { root ->
-              root.file?.let { VfsUtilCore.isAncestor(it, venvToExclude, false) } == true
+            val currentRoot = model.contentEntries.firstOrNull { entry ->
+              val root = entry.file ?: return@firstOrNull false
+              if (venvToExclude in namedVenvs) VfsUtilCore.isAncestor(root, venvToExclude, true) else venvToExclude.parent == root
             }
             if (currentRoot != null) {
               currentRoot.addExcludeFolder(venvToExclude)
@@ -67,3 +75,6 @@ private fun excludeEnvs(project: Project): Job =
   }
 
 private val mutex = Mutex()
+
+/** The marker file of a virtual environment, see PEP 405. */
+private const val PYVENV_CFG = "pyvenv.cfg"
