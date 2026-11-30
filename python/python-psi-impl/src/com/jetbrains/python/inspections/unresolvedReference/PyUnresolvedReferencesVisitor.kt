@@ -64,6 +64,8 @@ import com.jetbrains.python.psi.PyTryExceptStatement
 import com.jetbrains.python.psi.PyTryPart
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyBuiltinCache
+import com.jetbrains.python.psi.impl.PyCallExpressionHelper.getModuleFiles
+import com.jetbrains.python.psi.impl.PyCallExpressionHelper.isModuleGetAttrSupported
 import com.jetbrains.python.psi.impl.PyImportStatementNavigator
 import com.jetbrains.python.psi.impl.references.PyFromImportNameReference
 import com.jetbrains.python.psi.impl.references.PyImportReference
@@ -513,13 +515,17 @@ class PyUnresolvedReferencesVisitor(
       type is PyFunctionTypeImpl && hasUnknownAttrsDecorator(type.callable) -> true
       type is PyOverloadType && hasUnknownAttrsDecorator(type) -> true
 
-      type is PyModuleType &&
-      type.module.languageLevel.isAtLeast(LanguageLevel.PYTHON37) ->
+      type is PyModuleType && isModuleGetAttrSupported(type.module) ->
         definesGetAttr(type.module, myTypeEvalContext)
+
+      type is PyImportedModuleType && importedModuleDefinesGetAttr(type) -> true
 
       else -> isIgnoredByExtension(type, name)
     }
   }
+
+  private fun importedModuleDefinesGetAttr(type: PyImportedModuleType): Boolean =
+    getModuleFiles(type).any { isModuleGetAttrSupported(it) && definesGetAttr(it, myTypeEvalContext) }
 
   private fun isUnboundedTypeVar(type: PyTypeVarType): Boolean =
     type.bound.isAnyOrUnknown && type.defaultType == null && type.constraints.isEmpty()
