@@ -4,11 +4,12 @@
 - pa:getHistory():java.util.List
 - pf:updateHistoryAndEmit(kotlin.jvm.functions.Function0):V
 a:com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
-- *p:runTask(com.intellij.openapi.vfs.VirtualFile,java.lang.String,java.lang.String,Z,java.lang.Runnable):V
-- *psf:runUnderDefaultWriteCommandAction(com.intellij.openapi.project.Project,java.lang.String,java.lang.String,Z,java.lang.Runnable):V
+- *p:isRunTaskInWriteAction(com.intellij.openapi.vfs.VirtualFile):Z
+- *f:processFiles(kotlin.coroutines.Continuation):java.lang.Object
+- *f:runSuspend(Z,kotlin.coroutines.Continuation):java.lang.Object
 c:com.intellij.codeInsight.actions.OptimizeImportsProcessor
 - com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
-- *p:runTask(com.intellij.openapi.vfs.VirtualFile,java.lang.String,java.lang.String,Z,java.lang.Runnable):V
+- *pf:isRunTaskInWriteAction(com.intellij.openapi.vfs.VirtualFile):Z
 c:com.intellij.codeInsight.actions.VcsFacade
 - *:createPatchPreviewComponent(com.intellij.openapi.project.Project,java.util.Map):javax.swing.JComponent
 - *:getLinesWithRemovedRangesAfter(com.intellij.psi.PsiFile):java.util.List

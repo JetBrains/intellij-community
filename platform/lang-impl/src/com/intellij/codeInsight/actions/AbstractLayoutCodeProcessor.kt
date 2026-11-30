@@ -3,6 +3,7 @@ package com.intellij.codeInsight.actions
 
 import com.intellij.application.options.CodeStyle
 import com.intellij.application.options.codeStyle.cache.CodeStyleCachingService
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.formatting.service.CoreFormattingService
 import com.intellij.formatting.service.FormattingServiceUtil
 import com.intellij.formatting.service.structuredAsyncDocumentFormattingScope
@@ -11,22 +12,28 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationBundle
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.application.invokeAndWaitIfNeeded
-import com.intellij.openapi.application.runReadActionBlocking
-import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.command.CommandProcessor
+import com.intellij.openapi.command.UndoConfirmationPolicy
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.SelectionModel
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.openapi.progress.ProgressIndicatorProvider
 import com.intellij.openapi.progress.ProgressManager
-import com.intellij.openapi.progress.Task
+import com.intellij.openapi.progress.blockingContextToIndicator
 import com.intellij.openapi.progress.coroutineToIndicator
+import com.intellij.openapi.progress.impl.CoreProgressManager
+import com.intellij.openapi.progress.impl.updateFromFlow
+import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
-import com.intellij.openapi.progress.util.checkCancelledEvenWithPCEDisabled
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
@@ -36,37 +43,56 @@ import com.intellij.openapi.roots.GeneratedSourcesFilter.Companion.isGeneratedSo
 import com.intellij.openapi.util.EmptyRunnable
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.Predicates
 import com.intellij.openapi.util.TextRange
-import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.vfs.ReadonlyStatusHandler
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileFilter
+import com.intellij.openapi.vfs.findPsiFile
+import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.ide.progress.withBackgroundProgress
+import com.intellij.platform.ide.progress.withModalProgress
+import com.intellij.platform.util.progress.RawProgressReporter
+import com.intellij.platform.util.progress.createProgressPipe
+import com.intellij.platform.util.progress.reportRawProgress
+import com.intellij.platform.util.progress.withProgressText
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.psi.util.PsiUtilCore
-import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.application
-import com.intellij.util.concurrency.Semaphore
+import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.concurrency.annotations.RequiresBlockingContext
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresReadLock
+import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.util.diff.FilesTooBigForDiffException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
+import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicReference
-import java.util.function.Consumer
+import java.util.function.Predicate
+import kotlin.time.Duration.Companion.seconds
 
-abstract class AbstractLayoutCodeProcessor private constructor(
+abstract class AbstractLayoutCodeProcessor internal constructor(
   project: Project,
-  private val target: Target,
+  private val target: LayoutCodeTarget,
   private val progressText: @NlsContexts.ProgressText String,
-  private val commandName: @NlsContexts.Command String,
+  final override val writeCommandName: @NlsContexts.Command String,
   private var processChangedTextOnly: Boolean,
-  private val fileFilters: MutableList<VirtualFileFilter> = ArrayList(),
-) {
+  private val fileFilters: MutableList<VirtualFileFilter>,
+) : LayoutCodeProcessor {
   private var postRunnable: Runnable? = null
   private var processAllFilesAsSingleUndoStep = true
 
@@ -79,37 +105,23 @@ abstract class AbstractLayoutCodeProcessor private constructor(
   var infoCollector: LayoutCodeInfoCollector? = null
     private set
 
-  @ApiStatus.Internal
-  protected sealed interface Target
-  @ApiStatus.Internal
-  protected object ProjectTarget : Target
-  @ApiStatus.Internal
-  protected class ModuleTarget(val module: Module) : Target
-  // todo: BUG! includeSubdirs is unused
-  @ApiStatus.Internal
-  protected class DirectoryTarget(val directory: PsiDirectory, val includeSubdirs: Boolean) : Target
-  @ApiStatus.Internal
-  protected class FilesTarget(val files: List<PsiFile>) : Target
-  @ApiStatus.Internal
-  protected class SingleFileTarget(val psiFile: PsiFile) : Target
+  private fun getCoroutineScope() = myProject.service<AbstractLayoutCodeProcessorScope>().cs
 
-  @ApiStatus.Internal
-  protected constructor(
+  // region Constructors
+  internal constructor(
     project: Project,
-    target: Target,
+    target: LayoutCodeTarget,
     progressText: @NlsContexts.ProgressText String,
     commandName: @NlsContexts.Command String,
-    postRunnable: Runnable?,
     processChangedTextOnly: Boolean,
   ) : this(
     project,
     target,
     progressText,
     commandName,
-    processChangedTextOnly
-  ) {
-    this.postRunnable = postRunnable
-  }
+    processChangedTextOnly,
+    fileFilters = ArrayList()
+  )
 
   protected constructor(
     project: Project,
@@ -177,7 +189,7 @@ abstract class AbstractLayoutCodeProcessor private constructor(
     processChangedTextOnly: Boolean,
   ) : this(
     project,
-    SingleFileTarget(psiFile),
+    SinglePsiFileTarget(psiFile),
     progressText,
     commandName,
     processChangedTextOnly
@@ -185,21 +197,23 @@ abstract class AbstractLayoutCodeProcessor private constructor(
 
   protected constructor(
     project: Project,
-    files: Array<PsiFile>,
+    files: Array<out PsiFile>,
     progressText: @NlsContexts.ProgressText String,
     commandName: @NlsContexts.Command String,
     postRunnable: Runnable?,
     processChangedTextOnly: Boolean,
   ) : this(
     project,
-    FilesTarget(files.toList()),
+    PsiFilesTarget(files.toList()),
     progressText,
     commandName,
     processChangedTextOnly
   ) {
     this.postRunnable = postRunnable
   }
+  // endregion
 
+  // region Configuration
   fun setPostRunnable(postRunnable: Runnable?) {
     this.postRunnable = postRunnable
   }
@@ -227,194 +241,466 @@ abstract class AbstractLayoutCodeProcessor private constructor(
    * after the action. The advantage is that the Undo chain for each file won't be broken, and it will be
    * possible to undo this action and previous changes in each file regardless of the state of other processed files.
    *
+   * NB: a single undo step cannot be guaranteed if processing does not run under a modal progress.
+   * `singleUndoStep == true` assigns the same groupId for all commands of the processing,
+   * however, without a modal progress, other commands may interfere, thus breaking up the grouping.
    */
   fun setProcessAllFilesAsSingleUndoStep(singleUndoStep: Boolean) {
     processAllFilesAsSingleUndoStep = singleUndoStep
   }
+  // endregion
+
+  // region Processing Template Methods
 
   /**
    * Ensures that a given file is ready to reformatting and prepares it if necessary.
+   * The returned `Callable` will be called at most once.
    *
    * Beware: it is not guaranteed to run on a BGT.
    *
-   * @param psiFile                    file to process
+   * @param psiFile                 file to process
    * @param processChangedTextOnly  flag that defines is only the changed text (in terms of VCS change) should be processed
-   * @return          task that triggers formatting of the given file. Returns value of that task indicates whether formatting
+   * @return task that triggers formatting of the given file. Returns value of that task indicates whether formatting
    * is finished correctly or not (exception occurred, user canceled formatting etc.)
    * @throws IncorrectOperationException    if unexpected exception occurred during formatting
    */
   @Throws(IncorrectOperationException::class)
-  protected abstract fun prepareTask(psiFile: PsiFile, processChangedTextOnly: Boolean): FutureTask<Boolean>
+  @ApiStatus.OverrideOnly
+  protected open fun prepareWriteTask(psiFile: PsiFile, processChangedTextOnly: Boolean): Callable<Boolean> = throw AbstractMethodError()
 
+  // assumes the FutureTask is in the new state.
+  private fun FutureTask<Boolean>.runAndUnwrap(): Boolean {
+    return try {
+      run()
+      get()
+    }
+    catch (e: ExecutionException) {
+      throw checkNotNull(e.cause)
+    }
+  }
+
+  /** Deprecated: The returned `FutureTask` is expected to be in a particular (i.e. new) state, so this shape invites potential misuse.
+   *  Override [prepareWriteTask] and return a [Callable] instead. */
+  @Throws(IncorrectOperationException::class)
+  @Deprecated("This shape invites misuse, implement prepareWriteTask() instead",
+              replaceWith = ReplaceWith("prepareWriteTask(psiFile, processChangedTextOnly)"))
+  protected open fun prepareTask(psiFile: PsiFile, processChangedTextOnly: Boolean): FutureTask<Boolean> {
+    return FutureTask(prepareWriteTask(psiFile, processChangedTextOnly))
+  }
+
+  /** Warning: Avoid overriding this function if possible, it invites incorrect use.
+   *  Overriding to false:
+   *  - does not always guarantee lock absence
+   *  - means platform cannot guarantee [PsiFile] provided to [prepareWriteTask] is valid
+   *  */
+  @ApiStatus.Obsolete
+  @ApiStatus.NonExtendable
   protected open fun needsReadActionToPrepareTask(): Boolean {
     return true
   }
 
   /**
-   * Runs `writeTask` under a [WriteCommandAction] as part of file processing.
+   * Decides whether the write task returned by [prepareWriteTask] will be run under a write action.
+   * The write task is executed on EDT under a Command and under WIL or WL.
    *
    * Subclasses can override this method to delegate write wrapping to a language plugin
-   * (see [OptimizeImportsProcessor.runTask], which honours
+   * (see [OptimizeImportsProcessor.isRunTaskInWriteAction], which honours
    * [com.intellij.lang.ImportOptimizer.getActionMode]).
-   *
-   * @param file                            virtual file
-   * @param commandName                     undo-able command name
-   * @param groupId                         undo group id
-   * @param processAllFilesAsSingleUndoStep see [setProcessAllFilesAsSingleUndoStep]
-   * @param modifyTask                      task to modify the file
    */
   @ApiStatus.Experimental
   @ApiStatus.OverrideOnly
-  protected open fun runTask(
+  protected open fun isRunTaskInWriteAction(file: VirtualFile): Boolean = true
+
+  @ApiStatus.Internal
+  override suspend fun processFile(
+    project: Project,
     file: VirtualFile,
-    commandName: @NlsContexts.Command String,
-    groupId: String,
-    processAllFilesAsSingleUndoStep: Boolean,
-    modifyTask: Runnable,
-  ) {
-    runUnderDefaultWriteCommandAction(myProject, commandName, groupId, processAllFilesAsSingleUndoStep, modifyTask)
+    isProcessChangedTextOnly: Boolean,
+    isAlternativeResolveAllowed: Boolean,
+    commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
+  ): Boolean {
+    @Suppress("DEPRECATION")
+    val writeTask = when (needsReadActionToPrepareTask()) {
+      true -> readAction {
+        val psiFile = file.takeIf { file.isValid }?.findPsiFile(project) ?: return@readAction null
+        blockingContextToIndicator {
+          withAlternativeResolveIfAllowed(isAlternativeResolveAllowed) {
+            prepareTask(psiFile, isProcessChangedTextOnly)
+          }
+        }
+      }
+      false -> run {
+        val psiFile = readAction { file.takeIf { file.isValid }?.findPsiFile(project) } ?: return@run null
+        coroutineToIndicator {
+          withAlternativeResolveIfAllowed(isAlternativeResolveAllowed) {
+            prepareTask(psiFile, isProcessChangedTextOnly)
+          }
+        }
+      }
+    }
+    if (writeTask == null) return true // skip file but continue processing
+
+    val isRunInWriteAction = isRunTaskInWriteAction(file)
+    return withStructuredAsyncDocumentFormatting {
+      withContext(Dispatchers.EDT) {
+        runPreparedWriteTaskInsideCommand(project, file, commandRunner, isRunInWriteAction) {
+          writeTask.runAndUnwrap()
+        }
+      }
+    }
+  }
+
+  @ApiStatus.Internal
+  override fun processFileInEdtWa(
+    project: Project,
+    file: VirtualFile,
+    isProcessChangedTextOnly: Boolean,
+    commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
+  ): Boolean {
+    val psiFile = file.takeIf { file.isValid }?.findPsiFile(project) ?: return true
+
+    @Suppress("DEPRECATION")
+    val writeTask = prepareTask(psiFile, isProcessChangedTextOnly)
+    return runPreparedWriteTaskInsideCommand(project, file, commandRunner, isRunTaskInWriteAction(file)) {
+      writeTask.runAndUnwrap()
+    }
+  }
+
+  // endregion
+
+  // region Runners
+
+  /**
+   * Runs file processing.
+   *
+   *  - if [target] is [SinglePsiFileTarget], the processing is started and runs **asynchronously** on a background thread
+   *  and shows a **background progress.**
+   *    [postRunnable] is called on the EDT after the processing has completed.
+   *  - if [target] is [BulkTarget], the processing runs **synchronously** blocking the calling thread, and if possible **modal progress** is shown.
+   *    [postRunnable] is called on the calling thread after the processing has completed.
+   *
+   * @see runSuspend
+   */
+  open fun run() {
+    if (target is SinglePsiFileTarget) {
+      runProcessSingleFile(
+        blocking = !CoreProgressManager.shouldKeepTasksAsynchronous(),
+        schedulePostRunnableToEdt = true
+      )
+      return
+    }
+    buildProcessingTask(
+      fileFilter = ::shouldBulkProcessFile,
+      ensureFilesAreWritable = true,
+      alternativeResolveAllowed = true
+    ).start(
+      blocking = true,
+      handleException = { if (it !is ProcessCanceledException) throw it },
+      shouldRunPostRunnable = ::isProcessingSuccess,
+      schedulePostRunnableToEdt = false
+    )
   }
 
   /**
-   * Called after [runTask] returns and the awaited [com.intellij.formatting.service.AsyncDocumentFormattingService] tasks finish.
-   * Override it to inspect the document state that an async formatting service produced.
+   * Starts **asynchronous** processing and shows a **background progress**.
+   *
+   * [postRunnable] is called on a background thread after the processing has completed.
+   *
+   * @see runSuspend
    */
-  @ApiStatus.Internal
-  @ApiStatus.OverrideOnly
-  protected open fun afterTaskCompleted() {
-  }
-
-  open fun run() {
-    if (target is SingleFileTarget) {
-      PsiUtilCore.ensureValid(target.psiFile)
-      val virtualFile = PsiUtilCore.getVirtualFile(target.psiFile)
-      if (virtualFile != null) {
-        runProcessFile(virtualFile)
-      }
+  fun runBackground() {
+    if (target is SinglePsiFileTarget) {
+      runProcessSingleFile(
+        blocking = false,
+        schedulePostRunnableToEdt = false
+      )
       return
     }
+    buildProcessingTask(
+      fileFilter = ::shouldBulkProcessFile,
+      ensureFilesAreWritable = true,
+      alternativeResolveAllowed = true
+    ).start(
+      blocking = false,
+      handleException = { throw it },
+      shouldRunPostRunnable = { true },
+      schedulePostRunnableToEdt = false
+    )
+  }
 
-    val isSuccess = try {
-      ProgressManager.getInstance().runProcessWithProgressSynchronously(ThrowableComputable {
-        val indicator = ProgressManager.getInstance().getProgressIndicator()
-        processFilesUnderProgress(indicator)
-      }, getProgressTitle(), true, myProject)
+  /**
+   * Runs file processing and shows a background or modal progress.
+   *
+   * [postRunnable] is **not** called after the processing has completed.
+   */
+  @ApiStatus.Experimental
+  suspend fun runSuspend(withModalProgress: Boolean): Boolean {
+    return if (withModalProgress) withModalProgress(myProject, getProgressTitle()) {
+      processFiles()
     }
-    catch (e: ProcessCanceledException) {
+    else withBackgroundProgress(myProject, getProgressTitle()) {
+      processFiles()
+    }
+  }
+
+  /**
+   * If [target] is [SinglePsiFileTarget], runs processing **synchronously** blocking the calling thread.
+   * No progress window is shown by this call.
+   *
+   * [postRunnable] is **not** called after the processing has completed.
+   */
+  @Throws(IncorrectOperationException::class)
+  fun runWithoutProgress() {
+    if (target !is SinglePsiFileTarget) {
+      return
+    }
+    buildProcessingTask(
+      fileFilter = Predicates.alwaysTrue(),
+      ensureFilesAreWritable = false,
+      alternativeResolveAllowed = false
+    ).processBlocking(EmptyProgressIndicator())
+  }
+
+  /**
+   * Runs file processing **synchronously** blocking the calling thread.
+   * No progress is shown by this call; progress is reported to [indicator].
+   *
+   * [postRunnable] is **not** called after the processing has completed.
+   */
+  fun processFilesUnderProgress(indicator: ProgressIndicator): Boolean {
+    val result = defaultProcessingTask().processBlocking(indicator)
+    return isProcessingSuccess(result)
+  }
+
+  /**
+   * Runs file processing.
+   *
+   * No progress is shown by this call;
+   * progress is reported to [current step][com.intellij.platform.util.progress.currentProgressStep] if fresh.
+   *
+   * [postRunnable] is **not** called after the processing has completed.
+   */
+  @ApiStatus.Experimental
+  suspend fun processFiles(): Boolean {
+    val result = defaultProcessingTask().process()
+    return isProcessingSuccess(result)
+  }
+
+  // endregion
+
+  private fun defaultProcessingTask(): ProcessingTask {
+    return when (target) {
+      is SinglePsiFileTarget ->
+        buildProcessingTask(
+          fileFilter = Predicates.alwaysTrue(),
+          ensureFilesAreWritable = true,
+          alternativeResolveAllowed = true
+        )
+      is BulkTarget ->
+        buildProcessingTask(
+          fileFilter = ::shouldBulkProcessFile,
+          ensureFilesAreWritable = true,
+          alternativeResolveAllowed = true
+        )
+    }
+  }
+
+  private fun runProcessSingleFile(blocking: Boolean, schedulePostRunnableToEdt: Boolean) {
+    require(target is SinglePsiFileTarget)
+
+    PsiUtilCore.ensureValid(target.psiFile)
+
+    buildProcessingTask(
+      fileFilter = Predicates.alwaysTrue(),
+      ensureFilesAreWritable = true,
+      alternativeResolveAllowed = false
+    ).start(
+      blocking = blocking,
+      handleException = { if (it is IndexNotReadyException) LOG.warn(it) else throw it },
+      shouldRunPostRunnable = { it == ProcessingTask.Result.OK || it == ProcessingTask.Result.STOPPED },
+      schedulePostRunnableToEdt = schedulePostRunnableToEdt,
+    )
+  }
+
+  private fun isProcessingSuccess(result: ProcessingTask.Result): Boolean {
+    return result == ProcessingTask.Result.OK ||
+           result == ProcessingTask.Result.NO_VIRTUAL_FILES
+  }
+
+  @RequiresEdt
+  internal fun runPreparedWriteTaskInsideCommand(
+    project: Project,
+    file: VirtualFile,
+    commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
+    startWriteAction: Boolean,
+    write: () -> Boolean,
+  ): Boolean {
+    var result: Boolean? = null
+    val capturingResult = Runnable {
+      result = handleWriteTaskExceptions(file, write)
+    }
+    val interceptedAndWrappedInWa = Runnable {
+      val interceptor = AbstractLayoutCodeProcessorWriteInterceptor.getInstance()
+      if (!startWriteAction) {
+        interceptor.runFileWrite(capturingResult, project, writeCommandName)
+      }
+      else runWriteAction {
+        interceptor.runFileWrite(capturingResult, project, writeCommandName)
+      }
+    }
+    commandRunner.runCommand(interceptedAndWrappedInWa)
+    return result ?: run {
+      LOG.error("Write task was never executed and returned normally")
       false
     }
+  }
 
-    if (isSuccess) {
-      postRunnable?.run()
+  internal fun handleWriteTaskExceptions(file: VirtualFile, write: () -> Boolean): Boolean {
+    try {
+      return write()
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      if (e is IndexNotReadyException) {
+        LOG.warn(e)
+        return true
+      }
+      LOG.error("Got unexpected exception during formatting $file", e)
+      return true
     }
   }
 
-  fun runBackground() {
-    if (target is SingleFileTarget) {
-      PsiUtilCore.ensureValid(target.psiFile)
-      val virtualFile = PsiUtilCore.getVirtualFile(target.psiFile)
-      if (virtualFile != null) {
-        runProcessFile(virtualFile)
-      }
-      return
+  internal fun <T> withAlternativeResolveIfAllowed(isAllowed: Boolean, action: () -> T): T {
+    if (!isAllowed) return action()
+    return DumbService.getInstance(myProject).withAlternativeResolveEnabled {
+      action()
     }
+  }
 
-    object : Task.Backgroundable(myProject, getProgressTitle(), true) {
-      override fun run(indicator: ProgressIndicator) {
-        processFilesUnderProgress(indicator)
+  private fun buildProcessingTask(
+    fileFilter: Predicate<VirtualFile>,
+    ensureFilesAreWritable: Boolean,
+    alternativeResolveAllowed: Boolean,
+  ) = ProcessingTask(
+    myProject,
+    target,
+    processChangedTextOnly,
+    getAllProcessors(),
+    fileFilter,
+    processAllFilesAsSingleUndoStep,
+    ensureFilesAreWritable,
+    alternativeResolveAllowed,
+  )
 
-        if (postRunnable != null) {
-          postRunnable?.run()
+  /** Runs the processing task blocking the calling thread
+   *
+   * @param indicator Progress indicator to report progress to.
+   * If `null`, a modal progress window is shown and progress is reported to it.
+   */
+  private fun ProcessingTask.processBlocking(indicator: ProgressIndicator?): ProcessingTask.Result {
+    val app = application
+    val task = this
+    return when {
+      !app.isDispatchThread -> {
+        check(!app.isWriteAccessAllowed) { "Must not execute in a background write action." }
+        runBlockingMaybeCancellable {
+          when (indicator) {
+            null -> withModalProgress(myProject, getProgressTitle()) {
+              task.process()
+            }
+            else -> reportProgressToIndicator(indicator) {
+              task.process()
+            }
+          }
         }
       }
-    }.queue()
-  }
-
-  private fun buildFilesIterator(): FileRecursiveIterator {
-    if (target is FilesTarget) {
-      return FileRecursiveIterator(myProject, target.files)
-    }
-    if (processChangedTextOnly) {
-      return buildChangedFilesIterator()
-    }
-    if (target is DirectoryTarget) {
-      return FileRecursiveIterator(target.directory)
-    }
-    if (target is ModuleTarget) {
-      return FileRecursiveIterator(target.module)
-    }
-    return FileRecursiveIterator(myProject)
-  }
-
-  private fun buildChangedFilesIterator(): FileRecursiveIterator {
-    val files = getChangedFilesFromContext()
-    return FileRecursiveIterator(myProject, files)
-  }
-
-  private fun getChangedFilesFromContext(): List<PsiFile> {
-    val dirs = getAllSearchableDirsFromContext()
-    return VcsFacade.getInstance().getChangedFilesFromDirs(myProject, dirs)
-  }
-
-  private fun getAllSearchableDirsFromContext(): List<PsiDirectory> = when (target) {
-    is DirectoryTarget -> listOf(target.directory)
-    is ModuleTarget -> FileRecursiveIterator.collectModuleDirectories(target.module)
-    else -> FileRecursiveIterator.collectProjectDirectories(myProject)
-  }
-
-
-  private fun runProcessFile(file: VirtualFile) {
-    val status = ReadonlyStatusHandler.getInstance(myProject).ensureFilesWritable(listOf(file))
-    if (status.hasReadonlyFiles()) {
-      return
-    }
-    val runnable = Consumer { indicator: ProgressIndicator ->
-      indicator.setText(progressText)
-      try {
-        ProcessingTask(indicator).performFileProcessing(file)
+      app.isWriteAccessAllowed -> {
+        // cannot run modal progress inside a WA
+        val indicator = indicator ?: EmptyProgressIndicator()
+        task.processInEdtWa(indicator.toRawProgressReporter())
       }
-      catch (e: IndexNotReadyException) {
-        LOG.warn(e)
-        return@Consumer
-      }
-      val postRunnable = postRunnable
-      if (postRunnable != null) {
-        ApplicationManager.getApplication().invokeLater(postRunnable)
+      else -> {
+        ThreadingAssertions.assertWriteIntentReadAccess()
+        // Here, we are blocking EDT but have the opportunity to enter modal progress.
+        // Modal progress over the synchronous runInEdtWa lets us avoid freezes.
+        // However, we avoid freezes at the cost of ignoring the possible request to report to given indicator
+        // (we instead report to the modal progress).
+        runWithModalProgressBlocking(myProject, getProgressTitle()) {
+          task.process()
+        }
       }
     }
-
-    val isModal = ApplicationManager.getApplication().isHeadlessEnvironment()
-    val task = object : Task.Backgroundable(myProject, getProgressTitle(), true) {
-      override fun run(indicator: ProgressIndicator) {
-        runnable.accept(indicator)
-      }
-    }
-    ProgressManager.getInstance().run(task.toModalIfNeeded(isModal))
   }
 
-  private fun getProgressTitle(): @NlsContexts.ProgressTitle String = getInitialProcessor().commandName
+  /**
+   * @param blocking
+   *   If `true`, the processing runs synchronously and under a modal progress, blocking the caller until processing is finished.
+   *   If `false`, processing runs asynchronously and under a background progress, returning control to the caller immediately.
+   */
+  private fun ProcessingTask.doStart(blocking: Boolean, handleResult: (Result<ProcessingTask.Result>) -> Unit) {
+    if (blocking) {
+      val result = runCatching {
+        processBlocking(null)
+      }
+      handleResult(result)
+    }
+    else getCoroutineScope().launch(ModalityState.defaultModalityState().asContextElement()) {
+      val result = runCatching {
+        withBackgroundProgress(project, getProgressTitle()) {
+          if (target !is SinglePsiFileTarget) {
+            process()
+          }
+          // for a background progress, progress text is shown in the status bar
+          else withProgressText(getProgressTitle()) {
+            process()
+          }
+        }
+      }
+      handleResult(result)
+    }
+  }
+
+  /**
+   * Runs the task with progress and then the post-runnable.
+   * The post-runnable runs after every normal completion when [shouldRunPostRunnable] returns `true`.
+   * It does not run when the processing throws; [handleException] gets the exception instead.
+   *
+   * @param blocking
+   *   If `true`, the task runs blocking the calling thread and modal progress is shown if possible.
+   *   If `false`, the task runs asynchronously and progress is shown in the status bar.
+   * @param schedulePostRunnableToEdt
+   *   If `true`, the [postRunnable] is scheduled to run on EDT after the task completes.
+   *   If `false`, the [postRunnable] is run on that same thread/dispatcher.
+   */
+  private fun ProcessingTask.start(
+    blocking: Boolean,
+    handleException: (Throwable) -> Unit,
+    shouldRunPostRunnable: (ProcessingTask.Result) -> Boolean,
+    schedulePostRunnableToEdt: Boolean,
+  ) {
+    doStart(blocking) { result ->
+      result.onFailure(handleException).onSuccess { result ->
+        val postRunnable = postRunnable
+        if (postRunnable == null || !shouldRunPostRunnable(result)) {
+          return@onSuccess
+        }
+
+        if (!schedulePostRunnableToEdt) {
+          postRunnable.run()
+        }
+        else getCoroutineScope().launch(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
+          postRunnable.run()
+        }
+      }
+    }
+  }
+
+  /** Used by run and runBackground */
+  private fun getProgressTitle(): @NlsContexts.ProgressTitle String = getInitialProcessor().progressText
 
   private fun getProcessorsSequence() = generateSequence(this) { it.myPreviousCodeProcessor }
   private fun getInitialProcessor() = getProcessorsSequence().last()
   private fun getAllProcessors(): List<AbstractLayoutCodeProcessor> = getProcessorsSequence().toMutableList().also { it.reverse() }
-
-
-  @Throws(IncorrectOperationException::class)
-  fun runWithoutProgress() {
-    if (target !is SingleFileTarget) {
-      return
-    }
-    val virtualFile = PsiUtilCore.getVirtualFile(target.psiFile)
-    if (virtualFile != null) {
-      ProcessingTask(EmptyProgressIndicator()).performFileProcessing(virtualFile)
-    }
-  }
-
-  fun processFilesUnderProgress(indicator: ProgressIndicator): Boolean {
-    indicator.setIndeterminate(false)
-    val task = ProcessingTask(indicator)
-    return task.process()
-  }
 
   /** Must be called in [prepareTask], outside the prepared write task. E.g.:
    * ```
@@ -426,9 +712,21 @@ abstract class AbstractLayoutCodeProcessor private constructor(
    *     }
    *   }
    * }
-   * ```*/
+   * ```
+   */
   @ApiStatus.Internal
-  protected fun awaitFileCodeStyleSettings(psiFile: PsiFile): CodeStyleSettings {
+  @RequiresBlockingContext
+  protected fun awaitFileCodeStyleSettingsBlocking(psiFile: PsiFile): CodeStyleSettings {
+    return if (application.isDispatchThread) {
+      CodeStyle.getSettings(psiFile)
+    }
+    else runBlockingCancellable {
+      awaitFileCodeStyleSettings(psiFile)
+    }
+  }
+
+  @ApiStatus.Internal
+  protected suspend fun awaitFileCodeStyleSettings(psiFile: PsiFile): CodeStyleSettings {
     // Resolve file settings outside the WriteCommandAction. CodeStyleCachedValueProvider
     // computes settings asynchronously when first requested from EDT/under a write
     // action, so a cold lookup inside the FutureTask body would return stale defaults
@@ -437,158 +735,33 @@ abstract class AbstractLayoutCodeProcessor private constructor(
 
     // If settings are already being computed asynchronously for `fileToProcess`, returned settings may be stale,
     // so wait for possible concurrent computation to finish.
-    if (!ApplicationManager.getApplication().isDispatchThread()) {
-      val latch = Semaphore()
-      latch.down()
-      CodeStyleCachingService.getInstance(myProject).scheduleWhenSettingsComputed(psiFile) {
-        fileSettings.set(CodeStyle.getSettings(psiFile))
-        latch.up()
-      }
-      // With the current implementation of CodeStyleCachingService,
-      // there is a possible race where a scheduled callback is never called.
-      if (!awaitWithCheckCancelled(latch, 5000)) {
-        LOG.warn("Reformat code style settings computation timed out.")
-      }
+    val settingsComputed = CompletableDeferred<Unit>()
+    CodeStyleCachingService.getInstance(myProject).scheduleWhenSettingsComputed(psiFile) {
+      fileSettings.set(CodeStyle.getSettings(psiFile))
+      settingsComputed.complete(Unit)
     }
+
+    // With the current implementation of CodeStyleCachingService,
+    // there is a possible race where a scheduled callback is never called.
+    withTimeoutOrNull(5.seconds) {
+      settingsComputed.await()
+    } ?: run {
+      LOG.warn("Reformat code style settings computation timed out.")
+    }
+
     return fileSettings.get()
   }
 
-  private inner class ProcessingTask(val progressIndicator: ProgressIndicator) {
-    private val processors = getAllProcessors()
+  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  private fun shouldBulkProcessFile(file: VirtualFile): Boolean {
+    val psiFile = file.findPsiFileSafely()
 
-    /**
-     * The undo group id of this run. The undo manager holds a group id only weakly,
-     * so this field keeps the same string alive until the last file is processed.
-     */
-    private val undoGroupId: String = this@AbstractLayoutCodeProcessor.toString()
-
-    /** @return Presentable file path or `null` if the processing of this file should be skipped */
-    @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
-    private fun shouldProcessFile(file: VirtualFile): @NlsSafe String? {
-      val psiFile = file.findPsiFileSafely()
-
-      val shouldProcess = psiFile != null &&
-                          psiFile.isWritable() &&
-                          isFormattable(psiFile) &&
-                          !isProjectOrWorkspaceFile(file) &&
-                          !isGeneratedSourceByAnyFilter(file, myProject) &&
-                          isAcceptedByFileFilters(file)
-
-      return if (shouldProcess) {
-        calcRelativeToProjectPath(file, myProject)
-      } else {
-        null
-      }
-    }
-
-    /** @return `true` if file processing succeeded and processing should continue;
-     *          `false` is processing should stop. */
-    fun performFileProcessing(file: VirtualFile): Boolean {
-      // Using the same groupId for several file-processing actions allows undoing [format + optimize imports + rearrange code + cleanup code] in one shot.
-      // Using the same groupId for *all* processed files makes this a single undoable action for all processed files.
-      // See docs for #setProcessAllFilesAsSingleUndoRedoCommand(boolean)
-      val groupId: String = if (processAllFilesAsSingleUndoStep)
-        undoGroupId
-      else
-        undoGroupId + file.hashCode()
-      for (processor in processors) {
-        val writeTask: FutureTask<Boolean>?
-        if (processor.needsReadActionToPrepareTask()) {
-          writeTask = ReadAction.nonBlocking<FutureTask<Boolean>> {
-            val psiFile = PsiManager.getInstance(myProject).findFile(file)
-            if (psiFile != null) processor.prepareTask(psiFile, processChangedTextOnly) else null
-          }
-            .executeSynchronously()
-        }
-        else {
-          val psiFile = runReadActionBlocking {
-            PsiManager.getInstance(myProject).findFile(file)
-          }
-          writeTask = if (psiFile != null) processor.prepareTask(psiFile, processChangedTextOnly) else null
-        }
-        if (writeTask == null) continue
-
-        ProgressIndicatorProvider.checkCanceled()
-
-        val stageCommandName = processor.commandName
-        withStructuredAsyncDocumentFormattingIfNotEdt {
-          processor.runTask(file, stageCommandName, groupId, processAllFilesAsSingleUndoStep) {
-            AbstractLayoutCodeProcessorWriteInterceptor.getInstance().runFileWrite(writeTask, myProject, stageCommandName)
-          }
-        }
-        processor.afterTaskCompleted()
-
-        if (!shouldContinue(writeTask, file)) {
-          return false
-        }
-      }
-      return true
-    }
-
-    private fun shouldContinue(task: FutureTask<Boolean>, file: VirtualFile): Boolean {
-      try {
-        if (!task.get() || task.isCancelled) {
-          return false
-        }
-      }
-      catch (e: Exception) {
-        when (e) {
-          is InterruptedException, is ExecutionException -> {
-            val cause = e.cause
-            if (cause is IndexNotReadyException) {
-              LOG.warn(cause)
-              return true
-            }
-            LOG.error("Got unexpected exception during formatting $file", e)
-          }
-          else -> throw e
-        }
-      }
-      return true
-    }
-
-    /** @return `true` if file processing succeeded;
-     *          `false` if processing failed and was stopped early. */
-    fun process(): Boolean {
-      progressIndicator.apply {
-        isIndeterminate = true
-        text = ApplicationBundle.message("bulk.reformat.prepare.progress.text")
-        text2 = ""
-      }
-      val files = runReadActionBlocking { buildFilesIterator() }.collectAll()
-      if (files.isEmpty()) return true
-      val totalFiles = files.size
-      if (!application.isUnitTestMode()) {
-        val shouldContinue = invokeAndWaitIfNeeded<Boolean?> {
-          val status = ReadonlyStatusHandler.getInstance(myProject).ensureFilesWritable(files)
-          !status.hasReadonlyFiles()
-        } ?: run {
-          // If on BGT, invokeAndWaitIfNeeded can swallow PCEs that happen on EDT and return null here on BGT.
-          ProgressManager.checkCanceled()
-          LOG.error("invokeAndWaitIfNeeded returned null, but processing is not canceled.")
-          false
-        }
-        if (!shouldContinue) return false
-      }
-
-      progressIndicator.apply {
-        isIndeterminate = false
-        fraction = 0.0
-        text = ApplicationBundle.message("bulk.reformat.process.progress.text")
-      }
-      for ((index, file) in files.withIndex()) {
-        progressIndicator.fraction = index.toDouble() / totalFiles
-
-        val presentableFilePath = runReadActionBlocking { shouldProcessFile(file) } ?: continue
-        progressIndicator.text2 = presentableFilePath
-
-        val shouldContinue = DumbService.getInstance(myProject).withAlternativeResolveEnabled {
-          performFileProcessing(file)
-        }
-        if (!shouldContinue) return false
-      }
-      return true
-    }
+    return psiFile != null &&
+           psiFile.isWritable() &&
+           isFormattable(psiFile) &&
+           !isProjectOrWorkspaceFile(file) &&
+           !isGeneratedSourceByAnyFilter(file, myProject) &&
+           isAcceptedByFileFilters(file)
   }
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
@@ -618,28 +791,26 @@ abstract class AbstractLayoutCodeProcessor private constructor(
   companion object {
     private val LOG = Logger.getInstance(AbstractLayoutCodeProcessor::class.java)
 
+    @ApiStatus.Obsolete
     @JvmStatic
     protected fun emptyTask(): FutureTask<Boolean> {
       return FutureTask<Boolean>(EmptyRunnable.INSTANCE, true)
     }
+
+    @JvmStatic
+    protected fun emptyCallable(): Callable<Boolean> = Callable { true }
 
     private fun isFormattable(psiFile: PsiFile): Boolean {
       val formattingService = FormattingServiceUtil.findService(psiFile, true, true)
       return !(formattingService is CoreFormattingService && LanguageFormatting.INSTANCE.forContext(psiFile) == null)
     }
 
-    @JvmStatic
-    @ApiStatus.Internal
-    protected fun withStructuredAsyncDocumentFormattingIfNotEdt(block: Runnable) {
-      if (!application.isDispatchThread && isWaitForAsyncDocumentFormattingTasks()) {
-        runBlockingMaybeCancellable {
-          structuredAsyncDocumentFormattingScope {
-            coroutineToIndicator { block.run() }
-          }
-        }
+    internal suspend fun <R> withStructuredAsyncDocumentFormatting(block: suspend () -> R): R {
+      return if (!isWaitForAsyncDocumentFormattingTasks()) {
+        block()
       }
-      else {
-        block.run()
+      else structuredAsyncDocumentFormattingScope {
+        block()
       }
     }
 
@@ -659,42 +830,273 @@ abstract class AbstractLayoutCodeProcessor private constructor(
       }
     }
 
-    /**
-     * Default platform wrapping: a plain [WriteCommandAction]. Exposed so subclasses that want a different
-     * behaviour in some cases (e.g. [OptimizeImportsProcessor]) can still fall back to this exact wrapping.
-     */
-    @JvmStatic
-    @ApiStatus.Experimental
-    protected fun runUnderDefaultWriteCommandAction(
-      project: Project,
-      commandName: @NlsContexts.Command String,
-      groupId: String,
-      processAllFilesAsSingleUndoStep: Boolean,
-      writeTask: Runnable,
-    ) {
-      WriteCommandAction.writeCommandAction(project)
-        .withName(commandName)
-        .withGroupId(groupId)
-        .shouldRecordActionForActiveDocument(processAllFilesAsSingleUndoStep)
-        .run<Throwable> { writeTask.run() }
-    }
-
     private fun isWaitForAsyncDocumentFormattingTasks(): Boolean =
       RegistryManager.getInstance().get("code.processor.wait.for.async.formatting.tasks").asBoolean()
   }
 }
 
-private fun awaitWithCheckCancelled(semaphore: Semaphore, timeoutMs: Long): Boolean {
-  val indicator = ProgressManager.getInstance().getProgressIndicator()
-  var waitTimeLeft = timeoutMs
-  while (true) {
-    if (semaphore.waitFor(ConcurrencyUtil.DEFAULT_TIMEOUT_MS)) {
-      return true
+
+// @formatter:off
+internal sealed interface LayoutCodeTarget
+
+internal class            SinglePsiFileTarget(val psiFile: PsiFile) : LayoutCodeTarget
+
+// Bulk targets skip non-content files
+internal sealed interface BulkTarget : LayoutCodeTarget
+internal object           ProjectTarget : BulkTarget
+internal class            ModuleTarget(val module: Module) : BulkTarget
+// todo: BUG! includeSubdirs is unused
+internal class            DirectoryTarget(val directory: PsiDirectory, val includeSubdirs: Boolean) : BulkTarget
+internal class            PsiFilesTarget(val psiFiles: List<PsiFile>) : BulkTarget
+// @formatter:on
+
+
+@Service(Service.Level.PROJECT)
+private class AbstractLayoutCodeProcessorScope(val cs: CoroutineScope)
+
+@ApiStatus.Internal
+interface LayoutCodeProcessor {
+  suspend fun processFile(
+    project: Project,
+    file: VirtualFile,
+    isProcessChangedTextOnly: Boolean,
+    isAlternativeResolveAllowed: Boolean,
+    commandRunner: LayoutCodeCommandRunner,
+  ): Boolean
+
+  /**
+   * A variant of [processFile] that supports the case where synchronous processing on EDT inside a write action is requested,
+   * and we cannot safely enter the suspending world.
+   *
+   * No new implementations of this function should be introduced, it only exists for compatibility with old code.
+   * New code must not start synchronous processing inside a write action.
+   */
+  @RequiresEdt
+  @RequiresWriteLock
+  fun processFileInEdtWa(
+    project: Project,
+    file: VirtualFile,
+    isProcessChangedTextOnly: Boolean,
+    commandRunner: LayoutCodeCommandRunner,
+  ): Boolean = error("${this.javaClass.name} cannot be called from EDT while holding the write lock")
+
+  val writeCommandName: @NlsContexts.Command String
+
+  interface LayoutCodeCommandRunner {
+    @RequiresEdt
+    fun runCommand(runnable: Runnable)
+  }
+}
+
+private class ProcessingTask(
+  val project: Project,
+  val target: LayoutCodeTarget,
+  val isProcessChangedTextOnly: Boolean,
+  val processors: List<LayoutCodeProcessor>,
+  @RequiresReadLock
+  val shouldProcessFile: Predicate<VirtualFile>,
+  val isProcessAllFilesAsSingleUndoStep: Boolean,
+  val isEnsureFilesWritable: Boolean,
+  val isAlternativeResolveAllowed: Boolean,
+) {
+  private val undoGroupId: String = toString()
+
+  enum class Result {
+    OK,
+    STOPPED,
+    NO_VIRTUAL_FILES,
+    NOT_WRITABLE,
+  }
+
+  suspend fun process(): Result = withContext(Dispatchers.Default) {
+    reportRawProgress {
+      doProcess(it)
     }
-    checkCancelledEvenWithPCEDisabled(indicator)
-    waitTimeLeft -= ConcurrencyUtil.DEFAULT_TIMEOUT_MS
-    if (waitTimeLeft <= 0) {
-      return false
+  }
+
+  private suspend fun doProcess(reporter: RawProgressReporter): Result {
+    reporter.reportPreparing()
+
+    val files = readAction { target.collectFiles(project, isProcessChangedTextOnly) }
+    if (files.isEmpty()) return Result.NO_VIRTUAL_FILES
+    val totalFiles = files.size
+
+    if (isEnsureFilesWritable &&
+        withContext(Dispatchers.EDT) { !ensureFilesWritable(files) }) {
+      return Result.NOT_WRITABLE
+    }
+
+    reporter.reportProcessingStart()
+
+    for ([index, file] in files.withIndex()) {
+      reporter.reportProcessingProgress(index, totalFiles)
+
+      val presentableFilePath = readAction { shouldProcessFile(file) } ?: continue
+      reporter.details(presentableFilePath)
+
+      val groupId = getGroupId(file)
+      for (processor in processors) {
+        val commandRunner = getCommandRunner(processor, groupId)
+        val shouldContinue = processor.processFile(project, file, isProcessChangedTextOnly, isAlternativeResolveAllowed, commandRunner)
+        if (!shouldContinue) return Result.STOPPED
+      }
+    }
+    return Result.OK
+  }
+
+  @RequiresEdt
+  @RequiresWriteLock
+  fun processInEdtWa(reporter: RawProgressReporter): Result {
+    reporter.reportPreparing()
+
+    val files = target.collectFiles(project, isProcessChangedTextOnly)
+    if (files.isEmpty()) return Result.NO_VIRTUAL_FILES
+    val totalFiles = files.size
+
+    if (isEnsureFilesWritable &&
+        !ensureFilesWritable(files)) {
+      return Result.NOT_WRITABLE
+    }
+
+    reporter.reportProcessingStart()
+    ProgressManager.checkCanceled()
+
+    for ([index, file] in files.withIndex()) {
+      reporter.reportProcessingProgress(index, totalFiles)
+
+      val presentableFilePath = shouldProcessFile(file) ?: continue
+      reporter.details(presentableFilePath)
+
+      val groupId = getGroupId(file)
+      for (processor in processors) {
+        val commandRunner = getCommandRunner(processor, groupId)
+        val shouldContinue = processor.processFileInEdtWa(project, file, isProcessChangedTextOnly, commandRunner)
+        if (!shouldContinue) return Result.STOPPED
+      }
+    }
+    return Result.OK
+  }
+
+  /** @return Presentable file path or `null` if the processing of this file should be skipped */
+  @RequiresReadLock
+  private fun shouldProcessFile(file: VirtualFile): @NlsSafe String? {
+    if (project.isDisposed || !file.isValid) return null
+    return if (shouldProcessFile.test(file)) {
+      if (target is SinglePsiFileTarget) {
+        ""
+      }
+      else {
+        calcRelativeToProjectPath(file, project)
+      }
+    }
+    else {
+      null
+    }
+  }
+
+  private fun getGroupId(file: VirtualFile): String {
+    // Using the same groupId for several file-processing actions allows undoing [format + optimize imports + rearrange code + cleanup code] in one shot.
+    // Using the same groupId for *all* processed files makes this a single undoable action for all processed files.
+    // see docs for #setProcessAllFilesAsSingleUndoStep(boolean)
+    return if (isProcessAllFilesAsSingleUndoStep)
+      undoGroupId
+    else
+      undoGroupId + file.hashCode()
+  }
+
+  private fun getCommandRunner(processor: LayoutCodeProcessor, groupId: String): LayoutCodeProcessor.LayoutCodeCommandRunner {
+    return object : LayoutCodeProcessor.LayoutCodeCommandRunner {
+      @RequiresEdt
+      override fun runCommand(runnable: Runnable) {
+        CommandProcessor.getInstance().executeCommand(
+          project, runnable, processor.writeCommandName, groupId,
+          UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION,
+          isProcessAllFilesAsSingleUndoStep
+        )
+      }
+    }
+  }
+
+  @RequiresEdt
+  private fun ensureFilesWritable(files: Collection<VirtualFile>): Boolean {
+    val status = ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(files)
+    return !status.hasReadonlyFiles()
+  }
+
+  private fun RawProgressReporter.reportPreparing() {
+    fraction(null)
+    text(ApplicationBundle.message("bulk.reformat.prepare.progress.text"))
+    details("")
+  }
+
+  private fun RawProgressReporter.reportProcessingStart() {
+    fraction(if (target is SinglePsiFileTarget) null else 0.0)
+    text(ApplicationBundle.message("bulk.reformat.process.progress.text"))
+  }
+
+  private fun RawProgressReporter.reportProcessingProgress(current: Int, total: Int) {
+    fraction(if (target is SinglePsiFileTarget) null else current.toDouble() / total)
+  }
+}
+
+@RequiresReadLock
+private fun LayoutCodeTarget.collectFiles(project: Project, isChangedFilesOnly: Boolean): Set<VirtualFile> = when (this) {
+  is SinglePsiFileTarget ->
+    // FileRecursiveIterator skips non-content files, which is unexpected for SingleFileTarget, so create the set directly
+    setOf(psiFile.virtualFile ?: return emptySet())
+  is BulkTarget -> buildFilesIterator(project, isChangedFilesOnly).collectAll()
+}
+
+@RequiresReadLock
+private fun BulkTarget.buildFilesIterator(
+  project: Project,
+  isChangedFilesOnly: Boolean,
+): FileRecursiveIterator = when (this) {
+  is PsiFilesTarget -> FileRecursiveIterator(project, this.psiFiles)
+  else if isChangedFilesOnly -> {
+    val dirs = when (this) {
+      is DirectoryTarget -> listOf(this.directory)
+      is ModuleTarget -> FileRecursiveIterator.collectModuleDirectories(this.module)
+      ProjectTarget -> FileRecursiveIterator.collectProjectDirectories(project)
+    }
+    val files = VcsFacade.getInstance().getChangedFilesFromDirs(project, dirs)
+    return FileRecursiveIterator(project, files)
+  }
+  else -> {
+    when (this) {
+      is DirectoryTarget -> FileRecursiveIterator(this.directory)
+      is ModuleTarget -> FileRecursiveIterator(this.module)
+      ProjectTarget -> FileRecursiveIterator(project)
+    }
+  }
+}
+
+private fun ProgressIndicator.toRawProgressReporter(): RawProgressReporter {
+  val indicator = this
+  return object : RawProgressReporter {
+    override fun text(text: @NlsContexts.ProgressText String?) = indicator.setText(text)
+    override fun details(details: @NlsContexts.ProgressDetails String?) = indicator.setText2(details)
+    override fun fraction(fraction: Double?) {
+      if (fraction == null) {
+        indicator.isIndeterminate = true
+      }
+      else {
+        indicator.isIndeterminate = false
+        indicator.fraction = fraction
+      }
+    }
+  }
+}
+
+private suspend fun <T> reportProgressToIndicator(indicator: ProgressIndicator, action: suspend CoroutineScope.() -> T): T {
+  return coroutineScope {
+    val pipe = createProgressPipe()
+    val indicatorUpdater = launch { indicator.updateFromFlow(pipe.progressUpdates()) }
+    try {
+      pipe.collectProgressUpdates { action() }
+    }
+    finally {
+      indicatorUpdater.cancel()
     }
   }
 }

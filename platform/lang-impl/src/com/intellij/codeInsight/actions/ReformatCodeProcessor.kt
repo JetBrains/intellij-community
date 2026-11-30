@@ -1,333 +1,353 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.codeInsight.actions
 
-package com.intellij.codeInsight.actions;
+import com.intellij.CodeStyleBundle
+import com.intellij.application.options.CodeStyle
+import com.intellij.codeInsight.CodeInsightBundle
+import com.intellij.codeInsight.CodeInsightSettings
+import com.intellij.formatting.KeptLineFeedsCollector
+import com.intellij.ide.util.PropertiesComponent
+import com.intellij.openapi.application.invokeAndWaitIfNeeded
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.SelectionModel
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.ui.DoNotAskOption
+import com.intellij.openapi.ui.MessageDialogBuilder
+import com.intellij.openapi.util.Computable
+import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.Ref
+import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiDirectory
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiFile
+import com.intellij.psi.codeStyle.CodeStyleManager
+import com.intellij.psi.impl.source.codeStyle.CodeFormatterFacade
+import com.intellij.psi.impl.source.codeStyle.CodeFormattingData
+import com.intellij.util.IncorrectOperationException
+import com.intellij.util.concurrency.annotations.RequiresEdt
+import com.intellij.util.concurrency.annotations.RequiresReadLock
+import org.jetbrains.annotations.ApiStatus
+import java.util.Date
+import java.util.concurrent.Callable
 
-import com.intellij.CodeStyleBundle;
-import com.intellij.application.options.CodeStyle;
-import com.intellij.codeInsight.CodeInsightBundle;
-import com.intellij.codeInsight.CodeInsightSettings;
-import com.intellij.formatting.KeptLineFeedsCollector;
-import com.intellij.ide.util.PropertiesComponent;
-import com.intellij.lang.Language;
-import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.editor.Document;
-import com.intellij.openapi.editor.SelectionModel;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.progress.ProcessCanceledException;
-import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.DialogWrapper;
-import com.intellij.openapi.ui.DoNotAskOption;
-import com.intellij.openapi.ui.MessageDialogBuilder;
-import com.intellij.openapi.util.Computable;
-import com.intellij.openapi.util.Key;
-import com.intellij.openapi.util.NlsContexts;
-import com.intellij.openapi.util.Pair;
-import com.intellij.openapi.util.Ref;
-import com.intellij.openapi.util.Segment;
-import com.intellij.openapi.util.TextRange;
-import com.intellij.openapi.util.Trinity;
-import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.psi.FileViewProvider;
-import com.intellij.psi.PsiDirectory;
-import com.intellij.psi.PsiDocumentManager;
-import com.intellij.psi.PsiFile;
-import com.intellij.psi.codeStyle.ChangedRangesInfo;
-import com.intellij.psi.codeStyle.CodeStyleManager;
-import com.intellij.psi.codeStyle.CodeStyleSettings;
-import com.intellij.psi.impl.source.codeStyle.CodeFormatterFacade;
-import com.intellij.psi.impl.source.codeStyle.CodeFormattingData;
-import com.intellij.util.IncorrectOperationException;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
-import java.util.concurrent.FutureTask;
-
-public class ReformatCodeProcessor extends AbstractLayoutCodeProcessor {
-  private static final Logger LOG = CodeStyle.LOG;
-  private static final Key<Trinity<Long, Date, List<TextRange>>> SECOND_FORMAT_KEY = Key.create("second.format");
-  private static final String SECOND_REFORMAT_CONFIRMED = "second.reformat.confirmed.2";
-
-  private final List<TextRange> myRanges = new ArrayList<>();
-  private SelectionModel mySelectionModel;
+open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
+  private val ranges: MutableList<TextRange> = ArrayList()
+  private val selectionModel: SelectionModel?
   // An async formatting service changes the document after doReformat returns, so the line count waits for afterTaskCompleted.
-  private @Nullable Pair<Document, CharSequence> myTextBeforeFormatting;
+  private var docAndTextBeforeFormatting: Pair<Document, CharSequence>? = null
 
-  public ReformatCodeProcessor(Project project, boolean processChangedTextOnly) {
-    super(project, getCommandName(), getProgressText(), processChangedTextOnly);
+  constructor(project: Project, processChangedTextOnly: Boolean) :
+    super(project, getCommandName(), getProgressText(), processChangedTextOnly) {
+    this.selectionModel = null
   }
 
-  public ReformatCodeProcessor(@NotNull PsiFile file, @NotNull SelectionModel selectionModel) {
-    super(file.getProject(), file, getProgressText(), getCommandName(), false);
-    mySelectionModel = selectionModel;
+  constructor(file: PsiFile, selectionModel: SelectionModel) :
+    super(file.getProject(), file, getProgressText(), getCommandName(), false) {
+    this.selectionModel = selectionModel
   }
 
-  public ReformatCodeProcessor(AbstractLayoutCodeProcessor processor, @NotNull SelectionModel selectionModel) {
-    super(processor, getCommandName(), getProgressText());
-    mySelectionModel = selectionModel;
+  constructor(processor: AbstractLayoutCodeProcessor, selectionModel: SelectionModel) :
+    super(processor, getCommandName(), getProgressText()) {
+    this.selectionModel = selectionModel
   }
 
-  public ReformatCodeProcessor(AbstractLayoutCodeProcessor processor, boolean processChangedTextOnly) {
-    super(processor, getCommandName(), getProgressText());
-    setProcessChangedTextOnly(processChangedTextOnly);
+  constructor(processor: AbstractLayoutCodeProcessor, processChangedTextOnly: Boolean) :
+    super(processor, getCommandName(), getProgressText()) {
+    this.selectionModel = null
+    setProcessChangedTextOnly(processChangedTextOnly)
   }
 
-  public ReformatCodeProcessor(Project project, Module module, boolean processChangedTextOnly) {
-    super(project, module, getCommandName(), getProgressText(), processChangedTextOnly);
+  constructor(project: Project, module: Module?, processChangedTextOnly: Boolean) :
+    super(project, module, getCommandName(), getProgressText(), processChangedTextOnly) {
+    this.selectionModel = null
   }
 
-  public ReformatCodeProcessor(Project project, PsiDirectory directory, boolean includeSubdirs, boolean processChangedTextOnly) {
-    super(project, directory, includeSubdirs, getProgressText(), getCommandName(), processChangedTextOnly);
+  constructor(project: Project, directory: PsiDirectory, includeSubdirs: Boolean, processChangedTextOnly: Boolean) :
+    super(project, directory, includeSubdirs, getProgressText(), getCommandName(), processChangedTextOnly) {
+    this.selectionModel = null
   }
 
-  public ReformatCodeProcessor(Project project, PsiFile file, @Nullable TextRange range, boolean processChangedTextOnly) {
-    super(project, file, getProgressText(), getCommandName(), processChangedTextOnly);
+  constructor(project: Project, file: PsiFile, range: TextRange?, processChangedTextOnly: Boolean) :
+    super(project, file, getProgressText(), getCommandName(), processChangedTextOnly) {
+    this.selectionModel = null
     if (range != null) {
-      myRanges.add(range);
+      ranges.add(range)
     }
   }
 
-  @SuppressWarnings("unused") // Used in Rider
-  public ReformatCodeProcessor(@NotNull PsiFile file, TextRange[] ranges) {
-    super(file.getProject(), file, getProgressText(), getCommandName(), false);
-    for (TextRange range : ranges) {
+  @Suppress("unused") // Used in Rider
+  constructor(file: PsiFile, ranges: Array<out TextRange?>) :
+    super(file.getProject(), file, getProgressText(), getCommandName(), false) {
+    this.selectionModel = null
+    for (range in ranges) {
       if (range != null) {
-        myRanges.add(range);
+        this.ranges.add(range)
       }
     }
   }
 
-  public ReformatCodeProcessor(@NotNull PsiFile file, boolean processChangedTextOnly) {
-    super(file.getProject(), file, getProgressText(), getCommandName(), processChangedTextOnly);
+  constructor(file: PsiFile, processChangedTextOnly: Boolean) :
+    super(file.getProject(), file, getProgressText(), getCommandName(), processChangedTextOnly) {
+    this.selectionModel = null
   }
 
-  public ReformatCodeProcessor(Project project, PsiFile[] files, @Nullable Runnable postRunnable, boolean processChangedTextOnly) {
-    this(project, files, getCommandName(), postRunnable, processChangedTextOnly);
+  constructor(project: Project, files: Array<out PsiFile>, postRunnable: Runnable?, processChangedTextOnly: Boolean) :
+    this(project, files, getCommandName(), postRunnable, processChangedTextOnly)
+
+  constructor(
+    project: Project,
+    files: Array<out PsiFile>,
+    @NlsContexts.Command commandName: String,
+    postRunnable: Runnable?,
+    processChangedTextOnly: Boolean,
+  ) : super(project, files, getProgressText(), commandName, postRunnable, processChangedTextOnly) {
+    this.selectionModel = null
   }
 
-  public ReformatCodeProcessor(Project project,
-                               PsiFile[] files,
-                               @NlsContexts.Command String commandName,
-                               @Nullable Runnable postRunnable,
-                               boolean processChangedTextOnly)
-  {
-    super(project, files, getProgressText(), commandName, postRunnable, processChangedTextOnly);
+  @ApiStatus.NonExtendable
+  open fun setDoNotKeepLineBreaks(file: PsiFile) {
+    file.putUserData(SECOND_FORMAT_KEY, Triple(file.getModificationStamp(), Date(), ranges))
   }
 
-  public void setDoNotKeepLineBreaks(PsiFile file) {
-    file.putUserData(SECOND_FORMAT_KEY, Trinity.create(file.getModificationStamp(), new Date(), myRanges));
+  @Suppress("UsagesOfObsoleteApi")
+  override fun needsReadActionToPrepareTask(): Boolean {
+    return false
   }
 
-  @Override
-  protected boolean needsReadActionToPrepareTask() {
-    return false;
+  @ApiStatus.Internal
+  override suspend fun processFile(
+    project: Project,
+    file: VirtualFile,
+    isProcessChangedTextOnly: Boolean,
+    isAlternativeResolveAllowed: Boolean,
+    commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
+  ): Boolean {
+    val success = super.processFile(project, file, isProcessChangedTextOnly, isAlternativeResolveAllowed, commandRunner)
+    readAction { afterTaskCompleted() }
+    return success
   }
 
-  @Override
-  protected @NotNull FutureTask<Boolean> prepareTask(final @NotNull PsiFile psiFile, final boolean processChangedTextOnly)
-    throws IncorrectOperationException
-  {
-    Pair<PsiFile, Runnable> fileToFormatAndCommitActionIfNeed = ReadAction.computeBlocking(() -> {
-      PsiFile psiFileValid = ensureValid(psiFile);
+  @ApiStatus.Internal
+  override fun processFileInEdtWa(
+    project: Project,
+    file: VirtualFile,
+    isProcessChangedTextOnly: Boolean,
+    commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
+  ): Boolean {
+    val success = super.processFileInEdtWa(project, file, isProcessChangedTextOnly, commandRunner)
+    afterTaskCompleted()
+    return success
+  }
+
+  @Throws(IncorrectOperationException::class)
+  final override fun prepareWriteTask(psiFile: PsiFile, processChangedTextOnly: Boolean): Callable<Boolean> {
+    val [fileToProcess, commitAction] = runReadActionBlocking {
+      val psiFileValid = psiFile.ensureValid()
       if (psiFileValid != null) {
-        PsiDocumentManager instance = PsiDocumentManager.getInstance(myProject);
-        Document document = instance.getDocument(psiFileValid);
+        val instance = PsiDocumentManager.getInstance(myProject)
+        val document = instance.getDocument(psiFileValid)
         if (document != null) {
-          return Pair.create(psiFileValid, () -> instance.commitDocument(document));
+          return@runReadActionBlocking Pair(
+            psiFileValid,
+            Runnable { instance.commitDocument(document) }
+          )
         }
       }
-      return Pair.create(psiFileValid, null);
-    });
+      Pair(psiFileValid, null)
+    }
 
-    PsiFile fileToProcess = fileToFormatAndCommitActionIfNeed.first;
     if (fileToProcess == null) {
-      return new FutureTask<>(() -> false);
+      return Callable { false }
     }
 
-    List<TextRange> changedRangesToFormate = processChangedTextOnly ? getChangedRangesToFormat(psiFile) : null;
-    Computable<List<TextRange>> prepareRangesForFormat = () -> {
-      List<TextRange> formattingRanges = changedRangesToFormate == null ? getRangesToFormat(psiFile) : changedRangesToFormate;
-      CodeFormattingData.prepare(fileToProcess, formattingRanges);
-      return formattingRanges;
-    };
+    val changedRangesToFormate = when {
+      processChangedTextOnly -> runReadActionBlocking { getChangedRangesToFormat(psiFile) }
+      else -> null
+    }
 
-    Ref<List<TextRange>> rangesForFormat = Ref.create();
-    final Runnable commitAction = fileToFormatAndCommitActionIfNeed.second;
+    val prepareRangesForFormat = Computable {
+      val formattingRanges = changedRangesToFormate ?: getRangesToFormat(psiFile)
+      CodeFormattingData.prepare(fileToProcess, formattingRanges)
+      formattingRanges
+    }
+
+    val rangesForFormat = Ref.create<List<TextRange>>()
     if (commitAction == null) {
-      rangesForFormat.set(ReadAction.computeBlocking(() -> prepareRangesForFormat.compute()));
+      rangesForFormat.set(runReadActionBlocking { prepareRangesForFormat.compute() })
     }
 
-    boolean doNotKeepLineBreaks = confirmSecondReformat(psiFile);
+    val doNotKeepLineBreaks = confirmSecondReformatBlocking(psiFile)
 
-    CodeStyleSettings fileSettings = awaitFileCodeStyleSettings(fileToProcess);
-    return new FutureTask<>(() -> {
-      Ref<Boolean> result = new Ref<>();
+    val fileSettings = awaitFileCodeStyleSettingsBlocking(fileToProcess)
+    return Callable {
       if (LOG.isDebugEnabled()) {
-        //noinspection ObjectToString
-        LOG.debug("reformat " + fileToProcess.getName() + " uses " + fileSettings);
+        LOG.debug("reformat " + fileToProcess.getName() + " uses " + fileSettings)
       }
-      CodeStyle.runWithLocalSettings(myProject, fileSettings, (localSettings) -> {
+      CodeStyle.computeWithLocalSettings(myProject, fileSettings) { localSettings ->
         if (doNotKeepLineBreaks) {
-          localSettings.getCommonSettings(fileToProcess.getLanguage()).KEEP_LINE_BREAKS = false;
+          localSettings.getCommonSettings(fileToProcess.getLanguage()).KEEP_LINE_BREAKS = false
         }
         if (commitAction != null) {
-          commitAction.run();
-          rangesForFormat.set(prepareRangesForFormat.compute());
+          commitAction.run()
+          rangesForFormat.set(prepareRangesForFormat.compute())
         }
-        result.set(doReformat(psiFile, rangesForFormat.get(), processChangedTextOnly));
-      });
-      return result.get();
-    });
-  }
-
-  private static @NotNull List<TextRange> getChangedRangesToFormat(@NotNull PsiFile psiFile) {
-    ChangedRangesInfo ranges = ReadAction.computeBlocking(() -> VcsFacade.getInstance().getChangedRangesInfo(psiFile));
-    return ranges != null ? ranges.allChangedRanges : Collections.emptyList();
-  }
-
-  private static boolean isSecondReformatDisabled() {
-    return !CodeInsightSettings.getInstance().ENABLE_SECOND_REFORMAT && PropertiesComponent.getInstance().isValueSet(SECOND_REFORMAT_CONFIRMED);
-  }
-
-  private boolean confirmSecondReformat(@NotNull PsiFile file) {
-    boolean doNotKeepLineBreaks = ReadAction.computeBlocking(() -> isDoNotKeepLineBreaks(file));
-    if (!doNotKeepLineBreaks || isSecondReformatDisabled()) return false;
-
-    CodeInsightSettings settings = CodeInsightSettings.getInstance();
-    if (!settings.ENABLE_SECOND_REFORMAT) {
-      Ref<Boolean> ref = Ref.create(true);
-      ApplicationManager.getApplication().invokeAndWait(() -> {
-        ref.set(
-          MessageDialogBuilder.yesNo(CodeInsightBundle.message("second.reformat"),
-                                     CodeInsightBundle.message("do.you.want.to.remove.custom.line.breaks"))
-            .doNotAsk(new DoNotAskOption.Adapter() {
-              @Override
-              public void rememberChoice(boolean isSelected, int exitCode) {
-                if (isSelected) {
-                  settings.ENABLE_SECOND_REFORMAT = exitCode == DialogWrapper.OK_EXIT_CODE;
-                  PropertiesComponent.getInstance().setValue(SECOND_REFORMAT_CONFIRMED, true);
-                }
-              }
-            }).ask(myProject));
-      });
-      return ref.get();
+        doReformat(psiFile, rangesForFormat.get()!!, processChangedTextOnly)
+      }
     }
-    return true;
   }
 
-  private boolean doReformat(@NotNull PsiFile file, List<TextRange> ranges, boolean processChangedTextOnly) {
-    PsiFile fileToProcess = ensureValid(file);
+  @RequiresReadLock
+  private fun afterTaskCompleted() {
+    val [document, textBeforeFormatting] = docAndTextBeforeFormatting ?: return
+    infoCollector?.prepareUserNotificationMessage(document, textBeforeFormatting)
+    docAndTextBeforeFormatting = null
+  }
+
+  private fun confirmSecondReformatBlocking(file: PsiFile): Boolean {
+    val doNotKeepLineBreaks: Boolean = runReadActionBlocking {
+      isDoNotKeepLineBreaks(file)
+    }
+    if (!doNotKeepLineBreaks || isSecondReformatDisabled()) return false
+
+    if (!CodeInsightSettings.getInstance().ENABLE_SECOND_REFORMAT) {
+      return invokeAndWaitIfNeeded { askSecondReformat() }
+    }
+    return true
+  }
+
+  @RequiresEdt
+  private fun askSecondReformat(): Boolean {
+    val settings = CodeInsightSettings.getInstance()
+    return MessageDialogBuilder.yesNo(
+      title = CodeInsightBundle.message("second.reformat"),
+      message = CodeInsightBundle.message("do.you.want.to.remove.custom.line.breaks")
+    )
+      .doNotAsk(object : DoNotAskOption.Adapter() {
+        override fun rememberChoice(isSelected: Boolean, exitCode: Int) {
+          if (isSelected) {
+            settings.ENABLE_SECOND_REFORMAT = exitCode == DialogWrapper.OK_EXIT_CODE
+            PropertiesComponent.getInstance().setValue(SECOND_REFORMAT_CONFIRMED, true)
+          }
+        }
+      }).ask(myProject)
+  }
+
+  private fun doReformat(file: PsiFile, ranges: List<TextRange>, processChangedTextOnly: Boolean): Boolean {
+    val fileToProcess = file.ensureValid()
     if (fileToProcess == null) {
-      LOG.warn("Invalid file " + file.getName() + ", skipping reformat");
-      return false;
+      LOG.warn("Invalid file " + file.getName() + ", skipping reformat")
+      return false
     }
-    CodeFormatterFacade.FORMATTING_CANCELLED_FLAG.set(false);
+    CodeFormatterFacade.FORMATTING_CANCELLED_FLAG.set(false)
     try {
-      Document document = PsiDocumentManager.getInstance(myProject).getDocument(fileToProcess);
-      final LayoutCodeInfoCollector infoCollector = getInfoCollector();
-      LOG.assertTrue(infoCollector == null || document != null);
+      val document = PsiDocumentManager.getInstance(myProject).getDocument(fileToProcess)
+      val infoCollector = infoCollector
+      if (infoCollector != null && document == null) {
+        LOG.error("document is null")
+      }
 
-      CharSequence before = document == null ? null : document.getImmutableCharSequence();
+      val before = document?.getImmutableCharSequence()
       if (!isSecondReformatDisabled()) {
-        KeptLineFeedsCollector.setup(fileToProcess);
+        KeptLineFeedsCollector.setup(fileToProcess)
       }
       try {
-        if (LOG.isDebugEnabled()) {
-          LOG.debug("explicit reformat for " + file.getName());
-        }
-        CodeStyleManager.getInstance(myProject).reformatText(fileToProcess, ranges, processChangedTextOnly);
+        LOG.debug { "explicit reformat for ${file.getName()}" }
+        CodeStyleManager.getInstance(myProject).reformatText(fileToProcess, ranges, processChangedTextOnly)
       }
-      catch (ProcessCanceledException pce) {
+      catch (pce: ProcessCanceledException) {
         if (before != null) {
-          document.setText(before);
+          document.setText(before)
         }
-        if (infoCollector != null) {
-          infoCollector.setReformatCodeNotification(CodeInsightBundle.message("hint.text.formatting.canceled"));
-        }
-         return false;
+        infoCollector?.reformatCodeNotification = CodeInsightBundle.message("hint.text.formatting.canceled")
+        return false
       }
       finally {
-        List<Segment> segments = KeptLineFeedsCollector.getLineFeedsAndCleanup();
+        val segments = KeptLineFeedsCollector.getLineFeedsAndCleanup()
         if (!segments.isEmpty() && infoCollector != null) {
-          infoCollector.setSecondFormatNotification(CodeInsightBundle.message("hint.text.custom.line.breaks.are.preserved"));
-          setDoNotKeepLineBreaks(fileToProcess);
+          infoCollector.secondFormatNotification = CodeInsightBundle.message("hint.text.custom.line.breaks.are.preserved")
+          setDoNotKeepLineBreaks(fileToProcess)
         }
         else {
-          fileToProcess.putUserData(SECOND_FORMAT_KEY, null);
+          fileToProcess.putUserData(SECOND_FORMAT_KEY, null)
         }
       }
 
-      if (infoCollector != null) {
-        myTextBeforeFormatting = Pair.create(document, before);
+      if (infoCollector != null && document != null && before != null) {
+        docAndTextBeforeFormatting = document to before
       }
 
-      return !CodeFormatterFacade.FORMATTING_CANCELLED_FLAG.get();
+      return !CodeFormatterFacade.FORMATTING_CANCELLED_FLAG.get()
     }
-    catch (IncorrectOperationException e) {
-      LOG.error(e);
-      return false;
+    catch (e: IncorrectOperationException) {
+      LOG.error(e)
+      return false
     }
     finally {
-      myRanges.clear();
+      this.ranges.clear()
     }
   }
 
-  private boolean isDoNotKeepLineBreaks(PsiFile file) {
-    Trinity<Long, Date, List<TextRange>> previous = SECOND_FORMAT_KEY.get(file);
-    return previous != null && previous.first == file.getModificationStamp() &&
-           (new Date().getTime() - previous.second.getTime() < 5000) &&
-           myRanges.equals(previous.third);
+  private fun isDoNotKeepLineBreaks(file: PsiFile?): Boolean {
+    val previous = SECOND_FORMAT_KEY.get(file)
+    return previous != null && previous.first == file!!.getModificationStamp() &&
+           (Date().time - previous.second.time < 5000) &&
+           ranges == previous.third
   }
 
-  private static @Nullable PsiFile ensureValid(@NotNull PsiFile file) {
-    if (file.isValid()) return file;
-
-    VirtualFile virtualFile = file.getVirtualFile();
-    if (!virtualFile.isValid()) return null;
-
-    FileViewProvider provider = file.getManager().findViewProvider(virtualFile);
-    if (provider == null) return null;
-
-    Language language = file.getLanguage();
-    return provider.hasLanguage(language) ? provider.getPsi(language) : provider.getPsi(provider.getBaseLanguage());
-  }
-
-  @Override
-  protected void afterTaskCompleted() {
-    Pair<Document, CharSequence> textBeforeFormatting = myTextBeforeFormatting;
-    myTextBeforeFormatting = null;
-    if (textBeforeFormatting != null) {
-      prepareUserNotificationMessage(textBeforeFormatting.first, textBeforeFormatting.second);
-    }
-  }
-
-  private void prepareUserNotificationMessage(@NotNull Document document, @NotNull CharSequence before) {
-    LOG.assertTrue(getInfoCollector() != null);
-    int number = ReadAction.computeBlocking(() -> VcsFacade.getInstance().calculateChangedLinesNumber(document, before));
+  @RequiresReadLock
+  private fun LayoutCodeInfoCollector.prepareUserNotificationMessage(document: Document, before: CharSequence) {
+    val number = VcsFacade.getInstance().calculateChangedLinesNumber(document, before)
     if (number > 0) {
-      String message = CodeInsightBundle.message("hint.text.formatted.line", number);
-      getInfoCollector().setReformatCodeNotification(message);
+      val message = CodeInsightBundle.message("hint.text.formatted.line", number)
+      reformatCodeNotification = message
     }
   }
 
-  private @NotNull List<TextRange> getRangesToFormat(@NotNull PsiFile file) {
-    if (mySelectionModel != null) {
-      return getSelectedRanges(mySelectionModel);
+  @RequiresReadLock
+  private fun getRangesToFormat(psiFile: PsiFile): List<TextRange> = when {
+    selectionModel != null -> getSelectedRanges(selectionModel)
+    ranges.isNotEmpty() -> ranges
+    else -> listOf(psiFile.textRange)
+  }
+
+  companion object {
+    private val LOG: Logger = CodeStyle.LOG
+    private val SECOND_FORMAT_KEY = Key.create<Triple<Long, Date, List<TextRange>>>("second.format")
+    private const val SECOND_REFORMAT_CONFIRMED = "second.reformat.confirmed.2"
+
+    @RequiresReadLock
+    private fun getChangedRangesToFormat(psiFile: PsiFile): List<TextRange> =
+      VcsFacade.getInstance().getChangedRangesInfo(psiFile)?.allChangedRanges ?: listOf()
+
+    private fun isSecondReformatDisabled(): Boolean =
+      !CodeInsightSettings.getInstance().ENABLE_SECOND_REFORMAT &&
+      PropertiesComponent.getInstance().isValueSet(SECOND_REFORMAT_CONFIRMED)
+
+    private fun PsiFile.ensureValid(): PsiFile? {
+      if (isValid()) return this
+
+      val virtualFile = getVirtualFile()
+      if (!virtualFile.isValid()) return null
+
+      val provider = getManager().findViewProvider(virtualFile)
+      if (provider == null) return null
+
+      val language = getLanguage()
+      return if (provider.hasLanguage(language)) provider.getPsi(language) else provider.getPsi(provider.getBaseLanguage())
     }
 
-    return !myRanges.isEmpty() ? myRanges : List.of(file.getTextRange());
-  }
+    private fun getProgressText(): @NlsContexts.ProgressText String = CodeStyleBundle.message("reformat.progress.common.text")
 
-  private static @NlsContexts.ProgressText String getProgressText() {
-    return CodeStyleBundle.message("reformat.progress.common.text");
-  }
-
-  public static @NlsContexts.Command String getCommandName() {
-    return CodeStyleBundle.message("process.reformat.code");
+    @JvmStatic
+    fun getCommandName(): @NlsContexts.Command String = CodeStyleBundle.message("process.reformat.code")
   }
 }

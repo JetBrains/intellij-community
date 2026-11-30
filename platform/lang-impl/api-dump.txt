@@ -226,11 +226,16 @@ c:com.intellij.codeInsight.TargetElementUtil
 a:com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
 - sf:Companion:com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor$Companion
 - f:addFileFilter(com.intellij.openapi.vfs.VirtualFileFilter):V
+- psf:emptyCallable():java.util.concurrent.Callable
 - psf:emptyTask():java.util.concurrent.FutureTask
 - f:getInfoCollector():com.intellij.codeInsight.actions.LayoutCodeInfoCollector
 - sf:getPresentablePath(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile):java.lang.String
 - psf:getSelectedRanges(com.intellij.openapi.editor.SelectionModel):java.util.List
+- f:getWriteCommandName():java.lang.String
 - pf:handleFileTooBigException(com.intellij.openapi.diagnostic.Logger,com.intellij.util.diff.FilesTooBigForDiffException,com.intellij.psi.PsiFile):V
+- pF:needsReadActionToPrepareTask():Z
+- p:prepareTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.FutureTask
+- p:prepareWriteTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.Callable
 - f:processFilesUnderProgress(com.intellij.openapi.progress.ProgressIndicator):Z
 - run():V
 - f:runBackground():V
@@ -298,9 +303,12 @@ c:com.intellij.codeInsight.actions.ReformatCodeAction
 - update(com.intellij.openapi.actionSystem.AnActionEvent):V
 c:com.intellij.codeInsight.actions.ReformatCodeProcessor
 - com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
-- p:afterTaskCompleted():V
-- s:getCommandName():java.lang.String
-- setDoNotKeepLineBreaks(com.intellij.psi.PsiFile):V
+- sf:Companion:com.intellij.codeInsight.actions.ReformatCodeProcessor$Companion
+- sf:getCommandName():java.lang.String
+- pf:prepareWriteTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.Callable
+- F:setDoNotKeepLineBreaks(com.intellij.psi.PsiFile):V
+f:com.intellij.codeInsight.actions.ReformatCodeProcessor$Companion
+- f:getCommandName():java.lang.String
 f:com.intellij.codeInsight.actions.ReformatCodeRunOptions
 - com.intellij.codeInsight.actions.LayoutCodeOptions
 - <init>(com.intellij.codeInsight.actions.TextRangeType):V

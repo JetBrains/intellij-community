@@ -440,8 +440,6 @@ a:com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
 - p:<init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile,java.lang.String,java.lang.String,Z):V
 - p:<init>(com.intellij.openapi.project.Project,java.lang.String,java.lang.String,Z):V
 - p:<init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.String,java.lang.String,java.lang.Runnable,Z):V
-- p:needsReadActionToPrepareTask():Z
-- pa:prepareTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.FutureTask
 f:com.intellij.codeInsight.actions.CodeCleanupCodeProcessor
 - <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,com.intellij.openapi.editor.SelectionModel):V
 - <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.Runnable,Z):V
@@ -526,7 +524,6 @@ c:com.intellij.codeInsight.actions.ReformatCodeProcessor
 - <init>(com.intellij.psi.PsiFile,Z):V
 - <init>(com.intellij.psi.PsiFile,com.intellij.openapi.util.TextRange[]):V
 - p:needsReadActionToPrepareTask():Z
-- p:prepareTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.FutureTask
 f:com.intellij.codeInsight.actions.ReformatCodeRunOptions
 - isOptimizeImports():Z
 - isRearrangeCode():Z
