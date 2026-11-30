@@ -9,7 +9,7 @@ use super::*;
 use crate::test_support::{build_number_file, descriptor_jar, lines, mode_request, path_string, require_refused_request, run_request};
 
 /// The request of the vagrant plugin: one content module with `packed_deps`, two without.
-const REQUEST: [&str; 11] = [
+const REQUEST: [&str; 10] = [
     "--bound-modules",
     "--out=out/vagrant.plugin.xml",
     "--layout=out/vagrant.layout.json",
@@ -18,7 +18,6 @@ const REQUEST: [&str; 11] = [
     "--content-module=intellij.vagrant.legacy=bazel-out/legacy.jar",
     "--content-module=intellij.vagrant.core=bazel-out/core.jar",
     "--content-module-with-packed-deps=intellij.vagrant.remoteRun",
-    "--skip-unbound-optional-modules",
     "--build-number-file=build.txt",
     "--compatible-build-range=NEWER_WITH_SAME_BASELINE",
 ];
@@ -60,7 +59,6 @@ fn the_whole_request_is_read() {
                 module("intellij.vagrant.legacy", "bazel-out/legacy.jar", false),
                 module("intellij.vagrant.core", "bazel-out/core.jar", false),
             ],
-            skip_unbound_optional_modules: true,
             build_number_file: PathBuf::from("build.txt"),
             compatible_build_range: CompatibleBuildRange::NewerWithSameBaseline,
         }
@@ -81,7 +79,6 @@ fn a_request_without_content_modules_is_read() {
     assert_eq!(request.content_modules, Vec::new());
     assert_eq!(request.reserialized_output, Some(PathBuf::from("c.xml")));
     assert_eq!(request.compatible_build_range, CompatibleBuildRange::Exact);
-    assert!(!request.skip_unbound_optional_modules);
 }
 
 #[test]
@@ -98,7 +95,7 @@ fn a_request_the_bridge_cannot_state_is_refused() {
     let slash = changed("--descriptor-module", &["--descriptor-module=intellij/vagrant=v.jar"]);
     let unknown = changed("", &["--embed-content-modules=true"]);
     let no_layout = changed("--layout", &[]);
-    let valued_flag = changed("--skip-unbound-optional-modules", &["--skip-unbound-optional-modules=true"]);
+    let removed_flag = changed("", &["--skip-unbound-optional-modules"]);
     for (name, request, want) in [
         (
             "a module bound twice",
@@ -128,7 +125,7 @@ fn a_request_the_bridge_cannot_state_is_refused() {
         ("a module name with a slash", &slash, "is not a module name"),
         ("an option of the plugin mode", &unknown, "unknown option: --embed-content-modules"),
         ("no layout", &no_layout, "--layout is required"),
-        ("a valued flag", &valued_flag, "--skip-unbound-optional-modules takes no value"),
+        ("the removed skip flag", &removed_flag, "unknown option: --skip-unbound-optional-modules"),
     ] {
         let values: Vec<&str> = request.iter().map(String::as_str).collect();
         require_refused_request(name, &values, parse, want);
@@ -172,13 +169,11 @@ fn the_layout_follows_the_conventions_of_ij_plugin() {
     let content = [
         element("intellij.vagrant.core", Loading::Embedded),
         element("intellij.vagrant.legacy", Loading::Required),
-        element("intellij.vagrant.ultimate", Loading::OnDemand),
         element("intellij.vagrant.remoteRun", Loading::Optional),
     ];
     // Every bound module states `package`. The embedded one and the one with packed deps keep their own jar.
     let layout = plan_layout(&request, &content, |_| Ok(true)).expect("the layout");
     assert_eq!(layout.descriptor_module, "intellij.vagrant");
-    assert_eq!(layout.skipped_modules, ["intellij.vagrant.ultimate"]);
     let placements: Vec<(&str, &Placement, bool)> = layout
         .content_modules
         .iter()
@@ -211,8 +206,6 @@ fn the_layout_follows_the_conventions_of_ij_plugin() {
 #[test]
 fn the_binding_is_strict_in_both_directions() {
     let request = parsed(&REQUEST);
-    let mut strict = parsed(&REQUEST);
-    strict.skip_unbound_optional_modules = false;
     let all = [
         element("intellij.vagrant.core", Loading::Embedded),
         element("intellij.vagrant.legacy", Loading::Required),
@@ -237,10 +230,16 @@ fn the_binding_is_strict_in_both_directions() {
             "the embedded content module 'intellij.vagrant.x'",
         ),
         (
-            "an unbound optional module without the skip",
-            &strict,
+            "an unbound optional module",
+            &request,
             with(element("intellij.vagrant.x", Loading::Optional)),
             "the optional content module 'intellij.vagrant.x'",
+        ),
+        (
+            "an unbound on-demand module",
+            &request,
+            with(element("intellij.vagrant.x", Loading::OnDemand)),
+            "the on-demand content module 'intellij.vagrant.x'",
         ),
         (
             "a bound module that the descriptor does not name",
@@ -261,8 +260,7 @@ fn the_binding_is_strict_in_both_directions() {
 }
 
 /// The plugin of the end-to-end cases. `extra.xml` of the descriptor module states the content, and an include of its
-/// own module resolves in it. `core` is embedded, `remoteRun` has packed deps, `legacy` merges into the main jar, and
-/// `ultimate` is unbound.
+/// own module resolves in it. `core` is embedded, `remoteRun` has packed deps, and `legacy` merges into the main jar.
 const PLUGIN_XML: &str = r#"<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
   <id>intellij.vagrant</id>
   <name>Vagrant</name>
@@ -275,7 +273,6 @@ const EXTRA_XML: &str = r#"<idea-plugin>
   <content>
     <module name="intellij.vagrant.core" loading="embedded"/>
     <module name="intellij.vagrant.legacy" loading="required"/>
-    <module name="intellij.vagrant.ultimate" loading="on-demand"/>
     <module name="intellij.vagrant.remoteRun"/>
   </content>
 </idea-plugin>"#;
@@ -338,7 +335,6 @@ impl Fixture {
             format!("--content-module=intellij.vagrant.legacy={}", path("legacy.jar")),
             format!("--content-module=intellij.vagrant.core={}", path("core.jar")),
             "--content-module-with-packed-deps=intellij.vagrant.remoteRun".to_owned(),
-            "--skip-unbound-optional-modules".to_owned(),
             format!("--build-number-file={}", path("build.txt")),
             "--compatible-build-range=NEWER_WITH_SAME_BASELINE".to_owned(),
         ]
@@ -353,7 +349,6 @@ impl Fixture {
             format!("--source-in-jar=META-INF/plugin.xml={}", path("vagrant.jar")),
             format!("--build-number-file={}", path("build.txt")),
             "--compatible-build-range=NEWER_WITH_SAME_BASELINE".to_owned(),
-            "--refused-content-module=intellij.vagrant.ultimate".to_owned(),
             "--separate-jar=intellij.vagrant.core".to_owned(),
             "--separate-jar=intellij.vagrant.remoteRun".to_owned(),
             format!("--plugin-descriptor-in-jar=META-INF/extra.xml={}", path("vagrant.jar")),
@@ -383,7 +378,6 @@ fn the_descriptor_has_the_bytes_of_the_plugin_mode() {
     assert!(descriptor.contains("<version>263.100.5</version>"), "{descriptor}");
     assert!(descriptor.contains(r#"since-build="263.100" until-build="263.*""#), "{descriptor}");
     assert!(!descriptor.contains("product-descriptor"), "{descriptor}");
-    assert!(!descriptor.contains("intellij.vagrant.ultimate"), "{descriptor}");
     assert!(
         descriptor.contains(r#"package="com.vagrant.remote" separate-jar="true""#),
         "{descriptor}"
@@ -418,7 +412,6 @@ fn the_descriptor_has_the_bytes_of_the_plugin_mode() {
             ),
         ]
     );
-    assert_eq!(layout.skipped_modules, ["intellij.vagrant.ultimate"]);
 }
 
 /// A load path that two bound jars hold fails when a lookup asks for it, and changes nothing when none does.
@@ -475,18 +468,25 @@ fn a_failed_run_writes_no_output() {
             "META-INF/plugin.xml is not in",
         ),
         (
-            "an unbound required module",
+            "an unbound on-demand module",
             |dir| {
                 descriptor_jar(
                     dir,
                     "vagrant.jar",
                     &[
                         ("META-INF/plugin.xml", PLUGIN_XML),
-                        ("META-INF/extra.xml", &EXTRA_XML.replace("on-demand", "required")),
+                        (
+                            "META-INF/extra.xml",
+                            &EXTRA_XML.replace(
+                                "<content>",
+                                r#"<content>
+    <module name="intellij.vagrant.ultimate" loading="on-demand"/>"#,
+                            ),
+                        ),
                     ],
                 );
             },
-            "the descriptor names the required content module 'intellij.vagrant.ultimate'",
+            "the descriptor names the on-demand content module 'intellij.vagrant.ultimate', and the plugin binds no target to it",
         ),
         (
             "no module descriptor",
@@ -503,7 +503,7 @@ fn a_failed_run_writes_no_output() {
                     "vagrant.jar",
                     &[
                         ("META-INF/plugin.xml", PLUGIN_XML),
-                        ("META-INF/extra.xml", &EXTRA_XML.replace("on-demand", "lazy")),
+                        ("META-INF/extra.xml", &EXTRA_XML.replace(r#"loading="required""#, r#"loading="lazy""#)),
                     ],
                 );
             },

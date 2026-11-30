@@ -489,12 +489,12 @@ impl PluginComponentSpec {
 }
 
 /// The refused modules that the component drops: the `optional` and `on-demand` content modules of the layout. Every
-/// refused module must be a content module or a skipped module of the layout, so a stale refusal fails.
+/// refused module must be a content module of the layout, so a stale refusal fails.
 fn dropped_modules(refused: HashSet<String>, layout: &Layout) -> anyhow::Result<HashSet<String>> {
     let mut stale: Vec<&str> = refused
         .iter()
         .map(String::as_str)
-        .filter(|module| layout.module(module).is_none() && !layout.skipped_modules.iter().any(|skipped| skipped == module))
+        .filter(|module| layout.module(module).is_none())
         .collect();
     if !stale.is_empty() {
         stale.sort_unstable();

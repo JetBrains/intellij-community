@@ -274,10 +274,6 @@ def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     for module in content_modules:
         if module.libraries:
             args.add(module.name, format = "--content-module-with-packed-deps=%s")
-
-    # The standalone community repository has no ultimate modules, so a community plugin packs without them.
-    if not ctx.attr._inside_ultimate[BuildSettingInfo].value:
-        args.add("--skip-unbound-optional-modules")
     args.add(ctx.file._build_number_file, format = "--build-number-file=%s")
     args.add(_compatible_build_range(ctx), format = "--compatible-build-range=%s")
     inputs = [descriptor_module.jar] + [module.jar for module in content_modules] + [ctx.file._build_number_file]
@@ -550,7 +546,6 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
             providers = [BuildSettingInfo],
         ),
         "_collector": attr.label(default = "//platform/build-scripts/bazel-rules:dist_collector", executable = True, cfg = "exec"),
-        "_inside_ultimate": attr.label(default = Label("@community//build:inside_ultimate"), providers = [BuildSettingInfo]),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = "//platform/build-scripts/bazel-rules:trace_spans", providers = [BuildSettingInfo]),
         "_writer": attr.label(default = "//platform/build-scripts/bazel-rules:plugin_descriptor_writer", executable = True, cfg = "exec"),

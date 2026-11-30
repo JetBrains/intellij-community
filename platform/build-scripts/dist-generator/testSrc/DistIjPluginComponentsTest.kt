@@ -282,10 +282,10 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `a refused content module that the half does not place conforms, because the bridge skips an unbound optional module`() {
+  fun `a refused content module that the half does not place does not conform, because the bridge binds every content module`() {
     val conformance = check(packaging(), baseline = descriptorEntry(refusedContentModules = listOf("intellij.c.other.half")))
 
-    assertThat(conformance.conforming).isTrue()
+    assertThat(conformance.deviations.map { it.deviation }).containsExactly(IjPluginDeviation.OTHER_HALF_CONTENT_MODULE)
   }
 
   @Test

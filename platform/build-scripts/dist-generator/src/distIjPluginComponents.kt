@@ -706,15 +706,16 @@ private fun checkJars(
 }
 
 /**
- * The deviations of the product facts of [entry]. A refused content module that the half does not place is no deviation:
- * the bridge skips an unbound optional module, as `ij_plugin` does outside the monorepo.
+ * The deviations of the product facts of [entry]. A refused content module that the half does not place is a content
+ * module of the other half. The bridge binds every module of `<content>`, so such a plugin does not conform.
  */
 private fun checkEntry(entry: PluginDescriptorEntry, boundPackages: Set<Path>, index: DistBazelIndex, add: (IjPluginDeviation, String) -> Unit) {
   if (entry.variant.isNotEmpty()) add(IjPluginDeviation.VARIANTS, entry.variant)
   statedMarkers(entry).takeIf { it.isNotEmpty() }?.let { add(IjPluginDeviation.MARKERS, it.joinToString()) }
   statedVersionSuffix(entry).takeIf { it.isNotEmpty() }?.let { add(IjPluginDeviation.VERSION_SUFFIX, it) }
-  val refused = entry.refusedContentModules.filter { index.location(it) != null }
+  val [refused, otherHalf] = entry.refusedContentModules.partition { index.location(it) != null }
   if (refused.isNotEmpty()) add(IjPluginDeviation.REFUSED_CONTENT_MODULES, refused.joinToString())
+  if (otherHalf.isNotEmpty()) add(IjPluginDeviation.OTHER_HALF_CONTENT_MODULE, otherHalf.joinToString())
   if (entry.retainProductDescriptor) add(IjPluginDeviation.RETAIN_PRODUCT_DESCRIPTOR, "")
   if (entry.exactVersion) add(IjPluginDeviation.EXACT_VERSION, "")
   entry.compatibleBuildRange?.let { add(IjPluginDeviation.COMPATIBLE_BUILD_RANGE, it) }

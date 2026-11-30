@@ -4,7 +4,7 @@ use testkit::{TempDir, require_error, write_file};
 
 use super::*;
 
-/// The layout of a plugin with one module of each placement and one skipped module.
+/// The layout of a plugin with one module of each placement.
 fn sample() -> Layout {
     Layout {
         version: VERSION,
@@ -29,7 +29,6 @@ fn sample() -> Layout {
                 separate_jar: false,
             },
         ],
-        skipped_modules: vec!["intellij.vagrant.ultimate".to_owned()],
     }
 }
 
@@ -57,9 +56,6 @@ const SAMPLE_TEXT: &str = r#"{
       "loading": "required",
       "placement": "mainJar"
     }
-  ],
-  "skippedModules": [
-    "intellij.vagrant.ultimate"
   ]
 }
 "#;
@@ -75,15 +71,6 @@ fn a_layout_round_trips_through_its_file() {
     let path = dir.path().join("layout.json");
     write_file(&path, SAMPLE_TEXT);
     assert_eq!(Layout::read(&path).expect("the file reads"), sample());
-}
-
-#[test]
-fn a_layout_without_skipped_modules_states_no_key() {
-    let mut layout = sample();
-    layout.skipped_modules.clear();
-    let text = layout.to_text().expect("valid");
-    assert!(!text.contains("skippedModules"), "{text}");
-    assert_eq!(Layout::from_slice(text.as_bytes()).expect("reads"), layout);
 }
 
 #[test]
@@ -139,7 +126,7 @@ fn the_loading_attribute_reads_as_the_plugin_loader_reads_it() {
 #[test]
 fn an_invalid_layout_is_refused() {
     type Change = fn(&mut Layout);
-    let cases: [(&str, Change, &str); 9] = [
+    let cases: [(&str, Change, &str); 8] = [
         ("version", |layout| layout.version = 2, "unsupported layout version 2"),
         (
             "descriptor module",
@@ -167,18 +154,13 @@ fn an_invalid_layout_is_refused() {
             "merges into the main jar, so it has no separate jar",
         ),
         (
-            "skipped twice",
-            |layout| layout.skipped_modules.push("intellij.vagrant.legacy".to_owned()),
-            "the skipped content module 'intellij.vagrant.legacy' is stated twice",
-        ),
-        (
             "empty name",
             |layout| layout.content_modules[0].name = String::new(),
             "\"\" is not a module name",
         ),
         (
             "dot name",
-            |layout| layout.skipped_modules[0] = "..".to_owned(),
+            |layout| layout.content_modules[1].name = "..".to_owned(),
             "\"..\" is not a module name",
         ),
     ];

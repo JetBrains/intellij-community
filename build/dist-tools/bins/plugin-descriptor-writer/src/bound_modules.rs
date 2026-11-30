@@ -8,9 +8,7 @@
 //! same jars.
 //!
 //! The binding is strict in both directions. Each `<module>` of `<content>` must be bound, and each bound content
-//! module must be a `<module>` of `<content>`. One exception keeps the standalone community repository buildable:
-//! with `--skip-unbound-optional-modules`, an unbound `optional` or `on-demand` module leaves the descriptor and goes
-//! to `skippedModules` of the layout. An unbound `required` or `embedded` module always fails.
+//! module must be a `<module>` of `<content>`.
 //!
 //! The version stamps are those of the plugin mode, so the descriptor has the bytes that `dist_plugin` gives. The
 //! version comes from `--build-number-file`, and `--compatible-build-range` gives `since-build` and `until-build`. The
@@ -47,7 +45,6 @@ pub(crate) struct BoundRequest {
     pub(crate) descriptor_module: BoundModule,
     /// The bound content modules, in the order of the request.
     pub(crate) content_modules: Vec<BoundModule>,
-    pub(crate) skip_unbound_optional_modules: bool,
     pub(crate) build_number_file: PathBuf,
     pub(crate) compatible_build_range: CompatibleBuildRange,
 }
@@ -102,7 +99,6 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         }
     }
 
-    let skip_unbound_optional_modules = options.flag("--skip-unbound-optional-modules")?;
     let build_number_file = options.require("--build-number-file")?.into();
     let compatible_build_range = crate::parse_compatible_build_range(&options.require("--compatible-build-range")?)?;
     options.finish()?;
@@ -112,7 +108,6 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         layout,
         descriptor_module,
         content_modules,
-        skip_unbound_optional_modules,
         build_number_file,
         compatible_build_range,
     })
@@ -152,8 +147,7 @@ pub(crate) struct ContentElement {
 /// Decides the layout of the content modules, and checks the binding in both directions.
 ///
 /// `states_package` answers whether the descriptor of a bound module states `package`. The writer asks it once for each
-/// bound module of `content`. An unbound optional module goes to `skippedModules` with
-/// `--skip-unbound-optional-modules`, and every other unbound module fails.
+/// bound module of `content`. An unbound module fails.
 pub(crate) fn plan_layout(
     request: &BoundRequest,
     content: &[ContentElement],
@@ -166,16 +160,11 @@ pub(crate) fn plan_layout(
         .collect();
     let mut seen = BTreeSet::new();
     let mut content_modules = Vec::with_capacity(content.len());
-    let mut skipped_modules = Vec::new();
     for element in content {
         if !seen.insert(element.name.as_str()) {
             bail!("the descriptor names the content module '{}' twice", element.name);
         }
         let Some(module) = bound.get(element.name.as_str()) else {
-            if request.skip_unbound_optional_modules && element.loading.is_optional() {
-                skipped_modules.push(element.name.clone());
-                continue;
-            }
             bail!(
                 "the descriptor names the {} content module '{}', and the plugin binds no target to it",
                 element.loading.as_str(),
@@ -206,7 +195,6 @@ pub(crate) fn plan_layout(
         version: pluginlayout::VERSION,
         descriptor_module: request.descriptor_module.name.clone(),
         content_modules,
-        skipped_modules,
     };
     layout.validate()?;
     Ok(layout)
@@ -255,7 +243,7 @@ fn patch(request: &BoundRequest) -> Result<(String, Layout)> {
         &mut element,
         &ContentRequest {
             main_module: request.descriptor_module.name.clone(),
-            refused: layout.skipped_modules.clone(),
+            refused: Vec::new(),
             separate_jar: layout
                 .content_modules
                 .iter()

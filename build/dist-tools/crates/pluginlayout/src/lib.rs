@@ -59,8 +59,7 @@ impl Loading {
         }
     }
 
-    /// Whether the plugin can load without the module. Only such a module can stay unbound in the standalone community
-    /// repository.
+    /// Whether the plugin can load without the module.
     pub const fn is_optional(self) -> bool {
         matches!(self, Self::Optional | Self::OnDemand)
     }
@@ -100,10 +99,6 @@ pub struct Layout {
     pub descriptor_module: String,
     /// Every content module of the descriptor that the plugin ships, in the order of `<content>`.
     pub content_modules: Vec<ContentModule>,
-    /// The optional content modules that the plugin binds no target to, in the order of `<content>`. The writer removed
-    /// their `<module>` from the descriptor. Only the standalone community repository skips a module.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub skipped_modules: Vec<String>,
 }
 
 impl Layout {
@@ -135,7 +130,7 @@ impl Layout {
             bail!("unsupported layout version {}, expected {VERSION}", self.version);
         }
         check_module_name(&self.descriptor_module)?;
-        let mut names = HashSet::with_capacity(self.content_modules.len() + self.skipped_modules.len());
+        let mut names = HashSet::with_capacity(self.content_modules.len());
         for module in &self.content_modules {
             check_module_name(&module.name)?;
             if !names.insert(module.name.as_str()) {
@@ -163,12 +158,6 @@ impl Layout {
                         );
                     }
                 }
-            }
-        }
-        for name in &self.skipped_modules {
-            check_module_name(name)?;
-            if !names.insert(name.as_str()) {
-                bail!("the skipped content module '{name}' is stated twice");
             }
         }
         Ok(())
