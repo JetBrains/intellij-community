@@ -20,6 +20,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.ui.IconDeferrer
 import com.intellij.util.PsiIconUtil
 import com.intellij.util.ui.EmptyIcon
 import org.assertj.core.api.Assertions.assertThat
@@ -70,6 +71,18 @@ internal class IconProviderTechnologiesTest {
 
     filter.changeApplicable(true)
     assertThat(FileIconUtil.getIconFromProviders(file, 0, project)).isSameAs(MARKED_ICON)
+  }
+
+  @Test
+  fun `a change of the technology filter clears the deferred icons`(@TestDisposable disposable: Disposable) {
+    val filter = installFilter(disposable)
+    val deferrer = IconDeferrer.getInstance()
+    val key = Any()
+    val deferred = deferrer.defer(EmptyIcon.ICON_16, key) { MARKED_ICON }
+    assertThat(deferrer.defer(EmptyIcon.ICON_16, key) { MARKED_ICON }).isSameAs(deferred)
+
+    filter.changeApplicable(false)
+    assertThat(deferrer.defer(EmptyIcon.ICON_16, key) { MARKED_ICON }).isNotSameAs(deferred)
   }
 
   private fun psiIcon(element: PsiElement): Icon? = runReadAction { PsiIconUtil.getIconFromProviders(element, 0) }

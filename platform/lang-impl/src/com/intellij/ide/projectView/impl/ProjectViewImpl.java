@@ -56,6 +56,7 @@ import com.intellij.openapi.editor.ex.FocusChangeListener;
 import com.intellij.openapi.extensions.ExtensionPointListener;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.TechnologyAwareProjectExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyFilter;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
@@ -684,6 +685,13 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
     }, project);
     // the attached panes follow the techs of the project and the loaded plugins alike: one reload for both causes
     TECH_AWARE_PANES.addChangeListener(project, project, _ -> reloadPanes());
+
+    // the icon providers that apply to the project follow its techs
+    ApplicationManager.getApplication().getMessageBus().connect(project).subscribe(TechnologyFilter.TOPIC, changed -> {
+      if (project.equals(changed)) {
+        ApplicationManager.getApplication().invokeLater(this::refresh, project.getDisposed());
+      }
+    });
   }
 
   static final class MyToolWindowManagerListener implements ToolWindowManagerListener {

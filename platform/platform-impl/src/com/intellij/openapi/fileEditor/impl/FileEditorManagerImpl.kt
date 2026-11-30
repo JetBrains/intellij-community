@@ -59,6 +59,8 @@ import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
+import com.intellij.openapi.extensions.TechnologyFilter
+import com.intellij.openapi.extensions.TechnologyFilterListener
 import com.intellij.openapi.fileEditor.ClientFileEditorManager
 import com.intellij.openapi.fileEditor.CompositeTabIconHolderCreator
 import com.intellij.openapi.fileEditor.EditorOpenFuture
@@ -453,8 +455,14 @@ open class FileEditorManagerImpl(
 
   private fun postInit() {
     val connection = project.messageBus.connect(coroutineScope)
+    val appConnection = ApplicationManager.getApplication().messageBus.connect(coroutineScope)
+
     connection.subscribe(FileStatusListener.TOPIC, MyFileStatusListener())
-    connection.subscribe(FileTypeManager.TOPIC, MyFileTypeListener())
+
+    val fileTypeListener = MyFileTypeListener()
+    connection.subscribe(FileTypeManager.TOPIC, fileTypeListener)
+    appConnection.subscribe(TechnologyFilter.TOPIC, fileTypeListener)
+
     if (!LightEdit.owns(project)) {
       val rootListener = MyRootListener(this)
       connection.subscribe(ModuleRootListener.TOPIC, rootListener)
@@ -2469,10 +2477,21 @@ open class FileEditorManagerImpl(
   /**
    * Gets events from FileTypeManager and updates icons on tabs
    */
-  private inner class MyFileTypeListener : FileTypeListener {
+  private inner class MyFileTypeListener : FileTypeListener, TechnologyFilterListener {
     private val updateIconsScheduled: AtomicBoolean = AtomicBoolean()
 
     override fun fileTypesChanged(event: FileTypeEvent) {
+      scheduleIconsUpdate()
+    }
+
+    override fun applicabilityChanged(changed: Project) {
+      if (project == changed) {
+        scheduleIconsUpdate()
+      }
+    }
+
+    /** Updates the icons of all tabs on the EDT. Several calls before the update give one update. */
+    private fun scheduleIconsUpdate() {
       if (updateIconsScheduled.compareAndSet(false, true)) {
         coroutineScope.launch(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
           updateIconsScheduled.set(false)
