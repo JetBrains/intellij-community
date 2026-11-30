@@ -1,4 +1,4 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 @file:JvmName("GradleBuildScriptManipulatorUtils")
 
@@ -6,19 +6,27 @@ package org.jetbrains.kotlin.idea.gradleCodeInsightCommon
 
 import com.intellij.modcommand.ModCommand
 import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.ExternalLibraryDescriptor
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.SyntaxTraverser
 import org.gradle.util.GradleVersion
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.config.LanguageFeature
+import org.jetbrains.kotlin.idea.base.facet.isMultiPlatformModule
+import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.configuration.ChangedConfiguratorFiles
 import org.jetbrains.kotlin.idea.configuration.getJvmTargetNumber
 import org.jetbrains.kotlin.idea.configuration.getRepositoryForVersion
+import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.projectConfiguration.RepositoryDescription
 import org.jetbrains.kotlin.tools.projectWizard.compatibility.GradleToPluginsCompatibilityStore
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.isFoojayPluginSupported
@@ -291,9 +299,36 @@ interface GradleBuildScriptManipulator<out Psi : PsiFile> {
     fun addFoojayPlugin(settingsFile: PsiFile, foojayVersion: String)
 }
 
-fun GradleBuildScriptManipulator<*>.usesNewMultiplatform(): Boolean {
-    val fileText = runReadAction { scriptFile.text }
-    return fileText.contains("multiplatform")
+/**
+ * Whether the Gradle project of this build script applies the Kotlin Multiplatform plugin.
+ *
+ * The Kotlin facets of the imported modules give the answer.
+ * Before the import, the script code outside the comments must name the plugin.
+ */
+fun GradleBuildScriptManipulator<*>.usesNewMultiplatform(): Boolean = runReadAction {
+    scriptFile.module?.usesKotlinMultiplatformByFacets() ?: scriptFile.codeTextWithoutComments().contains("multiplatform")
+}
+
+/**
+ * Returns `null` when no module of this Gradle project has a Kotlin facet.
+ */
+private fun Module.usesKotlinMultiplatformByFacets(): Boolean? {
+    val externalProjectPath = ExternalSystemApiUtil.getExternalProjectPath(this) ?: return null
+    val kotlinModules = ModuleManager.getInstance(project).modules.filter { module ->
+        KotlinFacet.get(module) != null &&
+                FileUtil.pathsEqual(ExternalSystemApiUtil.getExternalProjectPath(module), externalProjectPath)
+    }
+    if (kotlinModules.isEmpty()) return null
+    return kotlinModules.any { it.isMultiPlatformModule }
+}
+
+private fun PsiFile.codeTextWithoutComments(): String {
+    val text = StringBuilder()
+    SyntaxTraverser.psiTraverser(this)
+        .expand { it !is PsiComment }
+        .filter { it.firstChild == null && it !is PsiComment }
+        .forEach { text.append(it.text) }
+    return text.toString()
 }
 
 val MIN_GRADLE_VERSION_FOR_NEW_PLUGIN_SYNTAX: GradleVersion = GradleVersion.version("4.4")
