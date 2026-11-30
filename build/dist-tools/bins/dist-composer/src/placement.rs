@@ -42,7 +42,10 @@ pub(crate) struct Placement {
 /// runfiles tree has no empty directory.
 pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Placement) -> Result<()> {
     let executables: HashSet<&str> = placement.executables.iter().map(String::as_str).collect();
-    let mut sources: BTreeMap<&str, usize> = placement.sources.iter().map(|source| (source.as_str(), 0)).collect();
+    let mut sources: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for source in &placement.sources {
+        sources.entry(source.as_str()).or_default().0 += 1;
+    }
     // The destinations of the files that a source places, for the check of the directories.
     let mut sourced_destinations: Vec<&str> = Vec::new();
     let mut problems = Vec::new();
@@ -66,7 +69,7 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
                 ComponentEntry::ComponentFile {
                     source, executable, mode, ..
                 } if !placement.files.contains_key(path) && sources.contains_key(source.as_str()) => {
-                    *sources.get_mut(source.as_str()).expect("the key is present") += 1;
+                    sources.get_mut(source.as_str()).expect("the key is present").1 += 1;
                     sourced_destinations.push(path);
                     if *executable || mode.is_some() {
                         problems.push(format!("'{path}' comes from the placed source {source}, and it states a mode"));
@@ -113,11 +116,17 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
             ));
         }
     }
-    for (source, count) in &sources {
-        if *count > 1 {
-            problems.push(format!(
-                "the placement names the source {source}, and {count} manifest entries come from it"
-            ));
+    for (source, (allowed, used)) in &sources {
+        if used > allowed {
+            if *allowed == 1 {
+                problems.push(format!(
+                    "the placement names the source {source}, and {used} manifest entries come from it"
+                ));
+            } else {
+                problems.push(format!(
+                    "the placement names the source {source} {allowed} times, and {used} manifest entries come from it"
+                ));
+            }
         }
     }
     for path in &placement.executables {
