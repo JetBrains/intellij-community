@@ -277,10 +277,13 @@ Untested: No focused test verifies state isolation across two page sessions.
 - The details pane must not show an executable action while it changes to a prepared operation.
 - A prepared operation without restart must show disabled Installed.
 - A prepared operation that needs restart must show enabled Restart IDE.
+- A pending restart must keep Restart IDE as the only action after a repeated completion.
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/LegacyPluginRowFactoryTest.kt (
     `prepared dynamic update shows Installed and Reset restores Update`;
     `prepared update that needs restart shows Restart IDE in the row and details`;
     `prepared restart remains the only details action after progress ends`;
+    `prepared Marketplace install shows Installed in the row until Apply`;
+    `Marketplace completion keeps a pending Restart IDE action`;
     `completed Marketplace install has one details action after progress ends`
   )
 

@@ -1112,28 +1112,34 @@ class ListPluginComponent private constructor(
         enableRestart()
       }
       else {
-        if (myInstallButton != null) {
-          myInstallButton!!.setEnabled(false, IdeBundle.message("plugin.status.installed"))
-          if (myInstallButton!!.isVisible) {
+        val installButton = myInstallButton
+        val unifiedMarketplace = myMarketplace && myUseUnifiedRowLayout
+        if (installButton != null) {
+          installButton.setEnabled(false, IdeBundle.message("plugin.status.installed"))
+          if (installButton.isVisible && (installedPlugin != null || !unifiedMarketplace)) {
             myInstalledDescriptorForMarketplace = installedPlugin
-            if (myInstalledDescriptorForMarketplace != null) {
+            if (installedPlugin != null) {
               if (myMarketplace) {
-                myInstallButton!!.isVisible = false
-                myEnableDisableButton!!.isVisible = true
-                setVersionLabelState(myVersion!!,
-                                     myInstalledDescriptorForMarketplace!!.version,
-                                     myInstalledDescriptorForMarketplace!!.isBundledUpdate)
+                setVersionLabelState(myVersion!!, installedPlugin.version, installedPlugin.isBundledUpdate)
                 myVersion!!.isVisible = true
-                updateEnabledStateUI()
-                fullRepaint()
+                if (!unifiedMarketplace) {
+                  installButton.isVisible = false
+                  myEnableDisableButton!!.isVisible = true
+                  updateEnabledStateUI()
+                  fullRepaint()
+                  return
+                }
               }
               else {
-                myPlugin = myInstalledDescriptorForMarketplace!!
+                myPlugin = installedPlugin
                 myInstalledDescriptorForMarketplace = null
                 updateButtons(installedPlugin, PluginInstallationState(true, PluginStatus.INSTALLED_WITHOUT_RESTART))
+                return
               }
-              return
             }
+          }
+          if (unifiedMarketplace) {
+            installButton.isVisible = myUpdateButton?.isVisible != true && !isRestartEnabled()
           }
         }
         if (myUpdateButton != null) {
