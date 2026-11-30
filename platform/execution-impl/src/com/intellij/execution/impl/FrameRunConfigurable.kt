@@ -3,7 +3,12 @@ package com.intellij.execution.impl
 
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.ui.FrameRunConfigurations
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import com.intellij.util.ui.tree.TreeUtil
 import javax.swing.JComponent
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreeNode
@@ -15,7 +20,7 @@ import javax.swing.tree.TreePath
  *
  * The tree has one directory for each of [runProjects], in their order, also for a run project with no configuration.
  * The type nodes of a run project are below its directory, and the directory works with the run manager of its project.
- * A node never moves to another directory.
+ * A node never moves to another directory. The directory of a run project that closes leaves the tree with its nodes.
  */
 internal class FrameRunConfigurable(
   project: Project,
@@ -32,7 +37,30 @@ internal class FrameRunConfigurable(
     for (projectNode in projectNodes) {
       tree.expandPath(TreePath(projectNode.path))
     }
+    for (runProject in runProjects) {
+      runProject.whenDisposed(this) {
+        ApplicationManager.getApplication().invokeLater({ removeProjectNode(runProject) }, ModalityState.any()) { Disposer.isDisposed(this@FrameRunConfigurable) }
+      }
+    }
     return panel
+  }
+
+  private fun removeProjectNode(closedProject: Project) {
+    val projectNode = projectNodes.firstOrNull { (it.userObject as RunConfigurableProjectNode).project === closedProject } ?: return
+    val selectionLost = tree.selectionPaths.orEmpty().any { projectNode.isNodeDescendant(it.lastPathComponent as? DefaultMutableTreeNode) }
+    for (node in projectNode.preorderEnumeration()) {
+      ((node as? DefaultMutableTreeNode)?.userObject as? SingleConfigurationConfigurable<*>)?.disposeUIResources()
+    }
+    treeModel.removeNodeFromParent(projectNode)
+    if (selectionLost) {
+      val nodeToSelect = typeParentOf(root)
+      if (nodeToSelect !== root) {
+        TreeUtil.selectInTree(nodeToSelect, true, tree)
+      }
+      else {
+        tree.clearSelection()
+      }
+    }
   }
 
   override fun addRunConfigurationsToModel(model: DefaultMutableTreeNode) {
@@ -48,7 +76,7 @@ internal class FrameRunConfigurable(
     return initialSelection ?: FrameRunConfigurations.currentConfigurationOf(project) ?: super.getInitialSelectedConfiguration()
   }
 
-  /** A run project that closed while the dialog is open keeps its directory, but the dialog reads and changes its run manager no more. */
+  /** A run project that closed keeps its directory until the dialog removes it, but the dialog reads and changes its run manager no more. */
   override fun typeParents(): List<DefaultMutableTreeNode> {
     return projectNodes.filter { !(it.userObject as RunConfigurableProjectNode).project.isDisposed }
   }

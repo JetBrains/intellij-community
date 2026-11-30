@@ -179,6 +179,34 @@ internal class FrameRunConfigurableTest {
   }
 
   @Test
+  fun `the directory of a run project that closes leaves the tree, and a new configuration goes to another run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addEditableConfiguration(owner, "owner-app")
+    addEditableConfiguration(guest, "guest-app")
+
+    withConfigurable(owner) { configurable ->
+      edt { select(configurable, configurationNode(configurable, "guest", "guest-app")) }
+      PlatformTestUtil.forceCloseProjectWithoutSaving(guest)
+      val (directories, selectedDirectory) = edt {
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+        childrenOf(configurable.root).map { it.userObject.toString() } to configurable.tree.selectionPath?.getPathComponent(1).toString()
+      }
+      val directoryOfNew = edt {
+        configurable.createNewConfiguration(EditableConfigurationType.factory)
+        val created = checkNotNull(configurable.tree.selectionPath)
+        configurable.apply()
+        created.getPathComponent(1).toString()
+      }
+
+      assertThat(directories).containsExactly("owner")
+      assertThat(selectedDirectory).isEqualTo("owner")
+      assertThat(directoryOfNew).isEqualTo("owner")
+      assertThat(RunManager.getInstance(owner).allSettings.map { it.name }).containsExactlyInAnyOrder(ownerApp.name, "Unnamed")
+    }
+  }
+
+  @Test
   fun `a configuration does not move to another run project`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
