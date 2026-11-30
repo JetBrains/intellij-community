@@ -137,7 +137,3 @@ COMMUNITY_DEV_LAUNCH_REPOS = merge_repo_sets(
 # because `MavenDistributionsCache` resolves the bundled Maven through `BundledMavenDownloader` and would
 # otherwise download it. Deliberately not the whole dev-launch set - a test has no use for JCEF.
 MAVEN_DEV_LAUNCH_REPOS = shared_repo_set(_label, ["bundled_maven", "bundled_maven3_libraries", "bundled_maven_telemetry_libraries"])
-
-# What IDE Starter downloads to launch an IDE under test. Deliberately apart from the dev-launch set: a
-# `bazel run` dev launch runs on the JVM Bazel gave it and never touches these 400 MB.
-COMMUNITY_IDE_STARTER_REPOS = per_platform_repo_set(_label, lambda platform: "jbr_%s" % platform)
