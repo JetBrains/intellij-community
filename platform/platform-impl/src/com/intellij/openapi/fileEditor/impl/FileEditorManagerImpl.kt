@@ -2879,20 +2879,19 @@ fun <T> EditorOpenTracker.launchEditorOpenFuture(
   block: suspend CoroutineScope.() -> T,
 ): CompletableFuture<T> {
   val future = EditorOpenFuture<T>()
-  val job = launchTracked(context) {
+  val job = launchTracked(context, onCompletion = { cause ->
+    when (cause) {
+      null -> Unit
+      is CancellationException -> future.cancel(false)
+      else -> future.completeExceptionally(cause)
+    }
+  }) {
     val result = block()
     withContext(Dispatchers.EDT) {
       if (result is EditorComposite && result.isDisposed() || result is Editor && result.isDisposed) {
         throw CancellationException("The editor closed before publication")
       }
       future.complete(result)
-    }
-  }
-  job.invokeOnCompletion { cause ->
-    when (cause) {
-      null -> Unit
-      is CancellationException -> future.cancel(false)
-      else -> future.completeExceptionally(cause)
     }
   }
   future.whenComplete { _, _ ->

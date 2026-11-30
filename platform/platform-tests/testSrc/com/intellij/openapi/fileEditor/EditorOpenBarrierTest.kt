@@ -170,11 +170,16 @@ class EditorOpenBarrierTest {
       val future = requestOpen(file, api)
       creationStarted.await()
       assertThat(future.isDone).isFalse()
+      val tracker = EditorOpenTracker.getInstance(project)
+      val cancellationCallback = future.handle { _, _ ->
+        assertThat(tracker.pendingEditorOpen().isCompleted).isFalse()
+      }
 
       manager.closeFile(file)
       project.awaitPendingEditorOpen()
 
       assertThat(future.isCancelled).isTrue()
+      cancellationCallback.await()
       assertThat(manager.isFileOpen(file)).isFalse()
     }
 

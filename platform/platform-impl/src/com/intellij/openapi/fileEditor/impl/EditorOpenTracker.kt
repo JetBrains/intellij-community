@@ -6,7 +6,9 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.AsyncTaskTracker
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.TestOnly
 import kotlin.coroutines.CoroutineContext
@@ -41,6 +43,29 @@ class EditorOpenTracker(private val coroutineScope: CoroutineScope) : AsyncTaskT
     block: suspend CoroutineScope.() -> Unit,
   ): Job {
     return createTracked(scope, context, shouldStartImmediately = true, block)
+  }
+
+  /**
+   * Tracks the editor open until [onCompletion] returns.
+   */
+  internal fun launchTracked(
+    context: CoroutineContext,
+    onCompletion: (Throwable?) -> Unit,
+    block: suspend CoroutineScope.() -> Unit,
+  ): Job {
+    val job = coroutineScope.launch(context, start = CoroutineStart.LAZY, block = block)
+    val completion = Job()
+    register(completion)
+    job.invokeOnCompletion { cause ->
+      try {
+        onCompletion(cause)
+      }
+      finally {
+        completion.complete()
+      }
+    }
+    job.start()
+    return job
   }
 
   /**
