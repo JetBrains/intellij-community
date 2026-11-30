@@ -13,17 +13,29 @@ import org.jetbrains.kotlin.analysis.api.components.KaScopeKind
 import org.jetbrains.kotlin.analysis.api.signatures.KaCallableSignature
 import org.jetbrains.kotlin.analysis.api.signatures.KaFunctionSignature
 import org.jetbrains.kotlin.analysis.api.signatures.KaVariableSignature
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaVariableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
+import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaIntersectionType
+import org.jetbrains.kotlin.analysis.api.types.KaStarTypeProjection
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.KaTypeArgumentWithVariance
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.abbreviationOrSelf
+import org.jetbrains.kotlin.analysis.api.types.allSupertypes
+import org.jetbrains.kotlin.analysis.api.types.defaultType
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
+import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
+import org.jetbrains.kotlin.analysis.api.types.lowerBoundIfFlexible
 import org.jetbrains.kotlin.analysis.api.types.symbol
+import org.jetbrains.kotlin.analysis.api.types.typeCreation.typeCreator
 import org.jetbrains.kotlin.idea.base.analysis.KotlinK2CodeFragmentUtils
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.buildClassTypeWithStarProjections
 import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames
@@ -55,6 +67,7 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.resolve.constants.evaluate.CompileTimeType
+import org.jetbrains.kotlin.types.Variance
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 context(_: KaSession, context: K2CompletionSectionContext<*>)
@@ -227,11 +240,76 @@ internal fun KtExpression.evaluateRuntimeKaType(): KaType? {
     return runtimeTypeEvaluator?.invoke(expr)?.restore(kaSession)
 }
 
-// See KTIJ-35541
+/**
+ * Returns [this] type adapted for casting in a code fragment.
+ * Type arguments that cannot be used in code fragment casts (see [canBeNamedInCodeFragmentCast]) are replaced
+ * with star projections.
+ * The function keeps all other type arguments.
+ */
 context(_: KaSession)
-internal fun KaType.replaceTypeParametersWithStarProjections(): KaType? =
-    abbreviationOrSelf.symbol?.let { buildClassTypeWithStarProjections(it) }
+internal fun KaType.toCodeFragmentCastType(): KaType? {
+    val type = abbreviationOrSelf
+    val symbol = type.symbol ?: return null
+    val typeArguments = (type as? KaClassType)?.typeArguments.orEmpty()
+    if (typeArguments.size != symbol.typeParameters.size) return buildClassTypeWithStarProjections(symbol)
+    return typeCreator.classType(symbol) {
+        for (typeArgument in typeArguments) {
+            if (typeArgument is KaTypeArgumentWithVariance && typeArgument.type.canBeNamedInCodeFragmentCast()) {
+                typeArgument(typeArgument.variance, typeArgument.type)
+            } else {
+                typeArgument(starTypeProjection())
+            }
+        }
+    }
+}
 
+/**
+ * Returns whether [this] type can be used as is in a cast in a code fragment.
+ * This is the case if the type and all nested type arguments
+ * - are a class type or a star projection (no flexible types allowed)
+ * - do not mention any type parameters (only star projections or concrete types)
+ * - are not an anonymous object type
+ */
+private fun KaType.canBeNamedInCodeFragmentCast(): Boolean =
+    this is KaClassType &&
+            (symbol as? KaClassSymbol)?.classKind != KaClassKind.ANONYMOUS_OBJECT &&
+            typeArguments.all { it is KaStarTypeProjection || it.type?.canBeNamedInCodeFragmentCast() == true }
+
+/**
+ * Based on the [runtimeType] of an expression, checks which type parameters the [declaredType] of the expression forces,
+ * to be some type and substitutes the type parameters in the [runtimeType] with the forced types.
+ * For example: For `val b: Base<String> = Derived()` and `class Derived<T> : Base<T>()`, the result is `Derived<String>`.
+ * A type parameter of the runtime class that the [declaredType] does not force stays a type parameter.
+ * The [declaredType] does not force a type parameter if its class declares the matching parameter as `in` or `out`,
+ * or if the supertype uses the type parameter as `T?`.
+ */
+context(_: KaSession)
+internal fun inferRuntimeTypeArguments(runtimeType: KaType, declaredType: KaType): KaType {
+    val runtimeClass = (runtimeType as? KaClassType)?.symbol as? KaClassSymbol ?: return runtimeType
+    val declaredClassType = declaredType.lowerBoundIfFlexible() as? KaClassType ?: return runtimeType
+    val declaredClass = declaredClassType.expandedSymbol ?: return runtimeType
+    val superType = (sequenceOf(runtimeClass.defaultType) + runtimeClass.defaultType.allSupertypes)
+        .map { it.lowerBoundIfFlexible() }
+        .firstOrNull { it.expandedSymbol == declaredClass } as? KaClassType ?: return runtimeType
+
+    val inferredTypes = superType.typeArguments.zip(declaredClassType.typeArguments)
+        .mapIndexedNotNull { index, (superTypeArgument, declaredTypeArgument) ->
+            if (declaredClass.typeParameters.getOrNull(index)?.variance != Variance.INVARIANT) return@mapIndexedNotNull null
+            val parameterType = superTypeArgument.type?.lowerBoundIfFlexible() as? KaTypeParameterType
+            if (parameterType == null || parameterType.isMarkedNullable) return@mapIndexedNotNull null
+            val declaredArgumentType = (declaredTypeArgument as? KaTypeArgumentWithVariance)
+                ?.takeIf { it.variance == Variance.INVARIANT }
+                ?.type ?: return@mapIndexedNotNull null
+            parameterType.name to declaredArgumentType
+        }.toMap()
+    if (inferredTypes.isEmpty()) return runtimeType
+
+    return typeCreator.classType(runtimeClass) {
+        for (typeParameter in runtimeClass.typeParameters) {
+            invariantTypeArgument(inferredTypes[typeParameter.name] ?: typeParameterType(typeParameter))
+        }
+    }
+}
 
 /**
  * Represents a [callableId] that has a variable number of generic parameters (variadic).

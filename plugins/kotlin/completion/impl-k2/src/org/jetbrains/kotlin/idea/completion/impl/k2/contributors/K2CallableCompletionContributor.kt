@@ -261,12 +261,12 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
                         ?.resolveDenotableConjunct(callableWithMetadata.signature.symbol)
                         ?: return@map builder
 
-                    val typeWithStarProjections = explicitReceiverTypeHint.replaceTypeParametersWithStarProjections()
+                    val castType = explicitReceiverTypeHint.toCodeFragmentCastType()
                         ?: return@map builder
 
                     builder.adaptToExplicitReceiver(
                         receiver = receiver,
-                        typeText = KaRenderer.withQualifiedNames.renderToString(typeWithStarProjections),
+                        typeText = KaRenderer.withQualifiedNames.renderToString(castType),
                     )
                 }
             }

@@ -11,7 +11,6 @@ fun processFuture(f: Future<String>) {
 
 fun CompletableFuture<*>.extensionStar() {}
 
-// should be included KTIJ-35532
 fun CompletableFuture<String>.extensionString() {}
 
 // should be included KTIJ-35532
@@ -22,7 +21,7 @@ fun CompletableFuture<List<String>>.extensionList() {}
 fun String.extensionNonApplicable() {}
 
 // INVOCATION_COUNT: 1
-// EXIST: extensionStar
+// EXIST: extensionStar, extensionString
 // NOTHING_ELSE
 
 

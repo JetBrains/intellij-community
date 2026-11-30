@@ -12,12 +12,14 @@ import com.intellij.openapi.util.UserDataHolderBase
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaCompletionExtensionCandidateChecker
+import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.lifetime.withValidityAssertion
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.KtSymbolFromIndexProvider
 import org.jetbrains.kotlin.idea.base.codeInsight.contributorClass
 import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.CompletionVisibilityChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.evaluateRuntimeKaType
+import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.inferRuntimeTypeArguments
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.KEEP_OLD_ARGUMENT_LIST_ON_TAB_KEY
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.SmartCompletionReplaceExistingArgumentHandler
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.WrapSingleStringTemplateEntryWithBracesInsertHandler
@@ -106,7 +108,9 @@ internal class K2CompletionSectionContext<out P : KotlinRawPositionContext>(
     val runtimeType: KaType? by LazyCompletionSessionProperty(RUNTIME_TYPE_KEY) {
         val positionContext = contextOf<K2CompletionSectionContext<P>>().positionContext
         val receiver = (positionContext as? KotlinSimpleNameReferencePositionContext)?.explicitReceiver
-        receiver?.evaluateRuntimeKaType()
+        val runtimeType = receiver?.evaluateRuntimeKaType() ?: return@LazyCompletionSessionProperty null
+        val declaredType = receiver.expressionType ?: return@LazyCompletionSessionProperty runtimeType
+        inferRuntimeTypeArguments(runtimeType, declaredType)
     }
 
     /**

@@ -62,6 +62,11 @@ public abstract class K2CodeFragmentCompletionTestGenerated extends AbstractK2Co
                 runTest("../../completion/testData/basic/codeFragments/runtimeType/k2/argumentType.kt");
             }
 
+            @TestMetadata("inferredTypeArgument.kt")
+            public void testInferredTypeArgument() throws Exception {
+                runTest("../../completion/testData/basic/codeFragments/runtimeType/k2/inferredTypeArgument.kt");
+            }
+
             @TestMetadata("notImportedExtension.kt")
             public void testNotImportedExtension() throws Exception {
                 runTest("../../completion/testData/basic/codeFragments/runtimeType/k2/notImportedExtension.kt");

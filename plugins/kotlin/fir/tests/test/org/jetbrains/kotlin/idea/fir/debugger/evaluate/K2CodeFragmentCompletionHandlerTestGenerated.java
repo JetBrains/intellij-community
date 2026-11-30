@@ -28,6 +28,11 @@ public class K2CodeFragmentCompletionHandlerTestGenerated extends AbstractK2Code
         runTest("../../completion/testData/handlers/runtimeCast/CastFunctionWithParams.kt");
     }
 
+    @TestMetadata("CastJavaClassWithInferredTypeArgument.kt")
+    public void testCastJavaClassWithInferredTypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastJavaClassWithInferredTypeArgument.kt");
+    }
+
     @TestMetadata("CastPrivateFun.kt")
     public void testCastPrivateFun() throws Exception {
         runTest("../../completion/testData/handlers/runtimeCast/CastPrivateFun.kt");
@@ -51,6 +56,31 @@ public class K2CodeFragmentCompletionHandlerTestGenerated extends AbstractK2Code
     @TestMetadata("CastToIntersectionConjunct.kt")
     public void testCastToIntersectionConjunct() throws Exception {
         runTest("../../completion/testData/handlers/runtimeCast/CastToIntersectionConjunct.kt");
+    }
+
+    @TestMetadata("CastWithAnonymousTypeArgument.kt")
+    public void testCastWithAnonymousTypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithAnonymousTypeArgument.kt");
+    }
+
+    @TestMetadata("CastWithCovariantBaseClass.kt")
+    public void testCastWithCovariantBaseClass() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithCovariantBaseClass.kt");
+    }
+
+    @TestMetadata("CastWithInferredTypeArgument.kt")
+    public void testCastWithInferredTypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithInferredTypeArgument.kt");
+    }
+
+    @TestMetadata("CastWithNullableSupertypeArgument.kt")
+    public void testCastWithNullableSupertypeArgument() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithNullableSupertypeArgument.kt");
+    }
+
+    @TestMetadata("CastWithPartlyInferredTypeArguments.kt")
+    public void testCastWithPartlyInferredTypeArguments() throws Exception {
+        runTest("../../completion/testData/handlers/runtimeCast/CastWithPartlyInferredTypeArguments.kt");
     }
 
     @TestMetadata("InsertExtFunction.kt")

@@ -30,7 +30,7 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.ParallelCompletionRunner.Com
 import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.CompletionVisibilityChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.KtCompletionExtensionCandidateChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2ChainCompletionContributor
-import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.replaceTypeParametersWithStarProjections
+import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.toCodeFragmentCastType
 import org.jetbrains.kotlin.idea.completion.impl.k2.jfr.CompletionCollectResultsEvent
 import org.jetbrains.kotlin.idea.completion.impl.k2.jfr.CompletionCommonSectionDataSetupEvent
 import org.jetbrains.kotlin.idea.completion.impl.k2.jfr.CompletionSectionEvent
@@ -242,10 +242,10 @@ internal fun createExtensionChecker(
 ): KaCompletionExtensionCandidateChecker? {
     val positionContext = positionContext as? KotlinSimpleNameReferencePositionContext ?: return null
     val receiver = positionContext.explicitReceiver
-    val runtimeTypeWithErasedTypeParameters = KaRenderer.withQualifiedNames
-        .renderToStringIfPresent(runtimeType?.replaceTypeParametersWithStarProjections())
+    val runtimeCastTypeText = KaRenderer.withQualifiedNames
+        .renderToStringIfPresent(runtimeType?.toCodeFragmentCastType())
     val runtimeTypeClassId = runtimeType?.symbol?.classId
-    val castedReceiver = if (runtimeTypeWithErasedTypeParameters == null || runtimeTypeClassId == receiver?.expressionType?.symbol?.classId) {
+    val castedReceiver = if (runtimeCastTypeText == null || runtimeTypeClassId == receiver?.expressionType?.symbol?.classId) {
         receiver
     } else if (receiver != null) {
         // A local or an anonymous class has no `ClassId`, so it is rendered by its short name, and that name cannot be
@@ -253,7 +253,7 @@ internal fun createExtensionChecker(
         // extension look applicable (KTIJ-39555), so it is better not to check extensions of such a runtime type at all.
         if (runtimeTypeClassId == null) return null
         // FIXME: check extensions applicable to the runtime type properly KTIJ-35532
-        val codeFragment = "(${receiver.text} as $runtimeTypeWithErasedTypeParameters)"
+        val codeFragment = "(${receiver.text} as $runtimeCastTypeText)"
         KtPsiFactory.contextual(receiver).createExpression(codeFragment)
     } else {
         null
