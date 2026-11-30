@@ -5,7 +5,6 @@ import com.google.common.collect.Sets;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.highlighter.ArchiveFileType;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.DumbAwareAction;
@@ -15,7 +14,6 @@ import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.JarFileSystem;
-import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.ListUtil;
 import com.intellij.ui.ToolbarDecorator;
@@ -23,9 +21,6 @@ import com.intellij.ui.components.JBList;
 import com.intellij.ui.dsl.listCellRenderer.BuilderKt;
 import com.intellij.util.ArrayUtil;
 import com.jetbrains.python.PyBundle;
-import com.jetbrains.python.codeInsight.typing.PyBundledStubs;
-import com.jetbrains.python.codeInsight.typing.PyTypeShed;
-import com.jetbrains.python.sdk.legacy.PythonSdkUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
@@ -236,28 +231,11 @@ class PythonPathEditor extends SdkPathEditor {
     private static @NotNull List<VirtualFile> filterOutStubs(@NotNull List<VirtualFile> list) {
       List<VirtualFile> result = new ArrayList<>();
       for (VirtualFile file : list) {
-        if (!isStubPath(file)) {
+        if (!PyStubPathDetector.Companion.isStubPath(file)) {
           result.add(file);
         }
       }
       return result;
-    }
-
-    private static boolean isStubPath(@NotNull VirtualFile file) {
-      final String path = PythonSdkUtil.getSkeletonsRootPath(PathManager.getSystemPath());
-      final VirtualFile skeletonRoot = StandardFileSystems.local().findFileByPath(path);
-      if (skeletonRoot != null && file.getPath().startsWith(skeletonRoot.getPath())) {
-        return true;
-      }
-      else if (PyTypeShed.INSTANCE.isInside(file)) {
-        return true;
-      }
-      else if (PyBundledStubs.INSTANCE.isInside(file)) {
-        return true;
-      }
-      else {
-        return false;
-      }
     }
   }
 }

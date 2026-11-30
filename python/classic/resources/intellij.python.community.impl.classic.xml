@@ -334,6 +334,7 @@
       implementation="com.jetbrains.python.sdk.poetry.LegacyPoetryDependenciesPsiProvider"/>
     <python.inspections.dependencies.dependenciesInspectionProvider
       implementation="com.jetbrains.python.packaging.setupPy.SetupPyDependenciesPsiProvider"/>
+    <python.configuration.pyStubPathDetector implementation="com.jetbrains.python.configuration.PyStubPathDetectorImpl"/>
   </extensions>
 
 </idea-plugin>
