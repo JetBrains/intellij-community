@@ -288,6 +288,35 @@ internal class MultipleFileMergePanelTest {
     assertFalse(resolveManually.isEnabled)
   }
 
+  /**
+   * A contributed action can close the dialog, so it is disabled while an operation runs. It stays visible, so the row keeps its layout.
+   */
+  @Test
+  @RunMethodInEdt
+  fun resolveActionsAreDisabledWhileAnOperationRuns(@TestDisposable disposable: Disposable) {
+    ExtensionTestUtil.maskExtensions(MergeResolveActionProvider.EP_NAME,
+                                     listOf(TestProvider(TestResolveAction("Resolve with Agent")),
+                                            TestProvider(TestCustomComponentResolveAction("Resolve Custom"), order = 1)),
+                                     disposable)
+    val file = LightVirtualFile("conflicts/sample.txt", "text")
+    val idle = createState(file)
+    val state = MutableStateFlow(idle)
+    val panel = createPanel(state)
+    val buttons = UIUtil.findComponentsOfType(panel.centerComponent, JButton::class.java)
+      .filter { it.text == "Resolve with Agent" || it.text == "Resolve Custom" }
+    assertEquals(2, buttons.size)
+    panel.onSelectionChanged(listOf(file))
+    assertTrue(buttons.all { it.isVisible && it.isEnabled })
+
+    state.value = idle.copy(isOperationRunning = true)
+    panel.onSelectionChanged(listOf(file))
+    assertTrue(buttons.all { it.isVisible && !it.isEnabled })
+
+    state.value = idle
+    panel.onSelectionChanged(listOf(file))
+    assertTrue(buttons.all { it.isVisible && it.isEnabled })
+  }
+
   @Test
   @RunMethodInEdt
   fun inlineAcceptButtonShowsOnlyForFileWhoseRevisionCanBeAccepted() {

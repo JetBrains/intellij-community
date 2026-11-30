@@ -156,7 +156,9 @@ internal class MultipleFileMergePanel(
       selectionHintFilesProvider = { selectedFiles },
       closeSourceUiHandler = closeSourceUi,
     )
-    resolveActionControllers = createMergeResolveActionComponentControllers(mergeContext, ITERATIVE_MERGE_DIALOG_ACTION_PLACE)
+    resolveActionControllers = createMergeResolveActionComponentControllers(mergeContext,
+                                                                            ITERATIVE_MERGE_DIALOG_ACTION_PLACE,
+                                                                            isEnabled = { !state.value.isOperationRunning })
     return panel {
       row {
         descriptionLabel = label(currentDescription).component.apply {

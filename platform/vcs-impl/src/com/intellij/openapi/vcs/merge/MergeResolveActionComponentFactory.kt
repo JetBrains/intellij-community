@@ -24,28 +24,33 @@ internal class MergeResolveActionComponentController(
   }
 }
 
+/**
+ * @param isEnabled false disables each component, whatever its action says. The component stays visible, so the layout does not change.
+ */
 internal fun createMergeResolveActionComponentControllers(
   mergeContext: MergeResolveActionContext,
   place: String,
+  isEnabled: () -> Boolean,
 ): List<MergeResolveActionComponentController> {
   // Merge dialogs build their UI before the tree applies initial selection. Keep every
   // contributed component and let delegates refresh it when merge selection changes.
   return MergeResolveActionProvider.EP_NAME.extensionList
     .sortedBy(MergeResolveActionProvider::order)
-    .map { provider -> createResolveActionComponentController(provider, mergeContext, place) }
+    .map { provider -> createResolveActionComponentController(provider, mergeContext, place, isEnabled) }
 }
 
 private fun createResolveActionComponentController(
   provider: MergeResolveActionProvider,
   mergeContext: MergeResolveActionContext,
   place: String,
+  isEnabled: () -> Boolean,
 ): MergeResolveActionComponentController {
   val action = provider.action
   return if (action is CustomComponentAction) {
-    createResolveActionCustomComponentController(action, action, mergeContext, place)
+    createResolveActionCustomComponentController(action, action, mergeContext, place, isEnabled)
   }
   else {
-    createResolveActionButtonController(provider, mergeContext, place)
+    createResolveActionButtonController(provider, mergeContext, place, isEnabled)
   }
 }
 
@@ -53,10 +58,11 @@ private fun createResolveActionButtonController(
   provider: MergeResolveActionProvider,
   mergeContext: MergeResolveActionContext,
   place: String,
+  isEnabled: () -> Boolean,
 ): MergeResolveActionComponentController {
   val button = JButton()
   val controller = MergeResolveActionComponentController(button) {
-    updateResolveActionButton(provider, mergeContext, place, button)
+    updateResolveActionButton(provider, mergeContext, place, button, isEnabled())
   }
   button.addActionListener {
     MergeResolveActionSupport.performAction(provider, mergeContext, button, place)
@@ -71,6 +77,7 @@ private fun createResolveActionCustomComponentController(
   action: AnAction,
   mergeContext: MergeResolveActionContext,
   place: String,
+  isEnabled: () -> Boolean,
 ): MergeResolveActionComponentController {
   val presentation = MergeResolveActionSupport.getUpdatedPresentation(action, mergeContext, null, place)
                      ?: action.templatePresentation.clone().apply { isVisible = false }
@@ -78,7 +85,7 @@ private fun createResolveActionCustomComponentController(
   customComponentAction.updateCustomComponent(component, presentation)
   val wrappedComponent = wrapResolveActionComponent(component, mergeContext)
   return MergeResolveActionComponentController(wrappedComponent) {
-    updateResolveActionCustomComponent(customComponentAction, action, component, wrappedComponent, mergeContext, place)
+    updateResolveActionCustomComponent(customComponentAction, action, component, wrappedComponent, mergeContext, place, isEnabled())
   }.also { it.update() }
 }
 
@@ -89,6 +96,7 @@ private fun updateResolveActionCustomComponent(
   wrappedComponent: JComponent,
   mergeContext: MergeResolveActionContext,
   place: String,
+  isEnabled: Boolean,
 ) {
   val presentation = MergeResolveActionSupport.getUpdatedPresentation(anAction, mergeContext, component, place)
   if (presentation == null) {
@@ -97,6 +105,7 @@ private fun updateResolveActionCustomComponent(
     return
   }
 
+  presentation.isEnabled = presentation.isEnabled && isEnabled
   component.isVisible = true
   action.updateCustomComponent(component, presentation)
   wrappedComponent.isVisible = component.isVisible
@@ -107,21 +116,23 @@ private fun updateResolveActionButton(
   mergeContext: MergeResolveActionContext,
   place: String,
   button: JButton,
+  isEnabled: Boolean,
 ) {
-  syncResolveActionButton(button, MergeResolveActionSupport.createActionPresentation(provider, mergeContext, button, place))
+  syncResolveActionButton(button, MergeResolveActionSupport.createActionPresentation(provider, mergeContext, button, place), isEnabled)
 }
 
-private fun syncResolveActionButton(button: JButton, presentation: MergeResolveActionPresentation?) {
+private fun syncResolveActionButton(button: JButton, presentation: MergeResolveActionPresentation?, isEnabled: Boolean) {
   if (presentation == null) {
     button.isVisible = false
     return
   }
 
+  val isButtonEnabled = presentation.isEnabled && isEnabled
   button.apply {
     text = presentation.text
     icon = presentation.icon
     setToolTipText(presentation.description?.let(HtmlChunk::text))
-    isEnabled = presentation.isEnabled
+    this.isEnabled = isButtonEnabled
     isVisible = true
   }
 }
