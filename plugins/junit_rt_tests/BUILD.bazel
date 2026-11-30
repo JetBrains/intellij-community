@@ -2,6 +2,12 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+filegroup(
+    name = "testData",
+    srcs = glob(["testData/**"]),
+    visibility = ["//plugins/junit_rt_tests/integration:__pkg__"],
+)
+
 ### auto-generated section `build intellij.junit.rt.tests` start
 jvm_library(
     name = "junit-rt-tests_test_lib",

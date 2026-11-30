@@ -2,6 +2,14 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+### skip generation section `test intellij.junit.rt.tests.integration`
+jps_test(
+    name = "integration_test",
+    data = ["//plugins/junit_rt_tests:testData"],
+    tags = ["junit-integration-tests"],
+    runtime_deps = [":integration_test_lib"],
+)
+
 ### auto-generated section `build intellij.junit.rt.tests.integration` start
 jvm_library(
     name = "integration_test_lib",
@@ -28,6 +36,7 @@ jvm_library(
         "//aether-dependency-resolver/plugin",
         "//platform/structure-view-impl/plugin",
         "//xml/plugin",
+        "//plugins/junit5_rt:junit-v5-rt",
     ],
     deps = [
         # do not sort,
@@ -66,6 +75,7 @@ jvm_library(
         "//platform/statistics",
         "//plugins/junit/testFramework",
         "//libraries/junit6-params",
+        "//platform/bazel-runfiles",
     ],
 )
 ### auto-generated section `build intellij.junit.rt.tests.integration` end
@@ -76,10 +86,3 @@ jps_module(
     target = "integration_test_lib",
 )
 ### auto-generated section `iml intellij.junit.rt.tests.integration` end
-
-### auto-generated section `test intellij.junit.rt.tests.integration` start
-jps_test(
-    name = "integration_test",
-    runtime_deps = [":integration_test_lib"],
-)
-### auto-generated section `test intellij.junit.rt.tests.integration` end

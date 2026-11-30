@@ -19,6 +19,7 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
@@ -33,7 +34,7 @@ import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -80,10 +81,11 @@ public class JUnit4IntegrationTest {
   void before(TestInfo testInfo) throws Exception {
     myFixture = fixture.get();
     Module module = myFixture.createEmptyModule();
-    String communityPath = PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/');
     String methodName = testInfo.getTestMethod().orElseThrow().getName();
-    String testDataPath = communityPath + File.separator + "plugins" + File.separator + "junit_rt_tests" +
-                          File.separator + "testData" + File.separator + "integration" + File.separator + methodName;
+    var testDataRoot = BazelTestUtil.isUnderBazelTest()
+                       ? BazelTestUtil.getFileFromBazelRuntime("@community//plugins/junit_rt_tests:testData/integration")
+                       : Path.of(PlatformTestUtil.getCommunityPath(), "plugins/junit_rt_tests/testData/integration");
+    String testDataUrl = VfsUtilCore.pathToUrl(testDataRoot.resolve(methodName).toString());
 
     addMavenLibs(module, new JpsMavenRepositoryLibraryDescriptor("junit", "junit", myJUnitVersion), getRepoManager());
 
@@ -91,11 +93,11 @@ public class JUnit4IntegrationTest {
     WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(jdk, myFixture.getTestRootDisposable()));
     ModuleRootModificationUtil.setModuleSdk(module, jdk);
     ModuleRootModificationUtil.updateModel(module, model -> {
-      ContentEntry contentEntry = model.addContentEntry(VfsUtilCore.pathToUrl(testDataPath));
-      contentEntry.addSourceFolder(VfsUtilCore.pathToUrl(testDataPath + File.separator + "test"), true);
+      ContentEntry contentEntry = model.addContentEntry(testDataUrl);
+      contentEntry.addSourceFolder(testDataUrl + "/test", true);
       CompilerModuleExtension moduleExtension = model.getModuleExtension(CompilerModuleExtension.class);
       moduleExtension.inheritCompilerOutputPath(false);
-      moduleExtension.setCompilerOutputPathForTests(VfsUtilCore.pathToUrl(testDataPath + File.separator + "out"));
+      moduleExtension.setCompilerOutputPathForTests(testDataUrl + "/out");
     });
     IndexingTestUtil.waitUntilIndexesAreReady(myFixture.getProject());
   }
