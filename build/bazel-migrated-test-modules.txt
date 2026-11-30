@@ -459,3 +459,4 @@ intellij.kotlin.codeInsight.structuralSearch.tests
 intellij.kotlin.gradle.codeInsight.groovy.tests
 intellij.tasks.tests.integration
 intellij.junit.rt.tests.integration
+intellij.javaee.appServers.tomcat.tests
