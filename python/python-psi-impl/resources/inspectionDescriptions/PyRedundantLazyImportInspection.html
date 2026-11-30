@@ -1,0 +1,17 @@
+<html>
+<body>
+<p>Reports a <code>lazy</code> import (<a href="https://peps.python.org/pep-0810/">PEP 810</a>) that defers nothing:
+  on every path that completes the import of the module, the deferred module is loaded anyway, because</p>
+<ul>
+  <li>the module-level code uses the imported name, or</li>
+  <li>the module-level code imports the same module eagerly.</li>
+</ul>
+<p>The quick-fixes remove the <code>lazy</code> keyword or navigate to the eager import.</p>
+<p><b>Example:</b></p>
+<pre><code>
+lazy import json  # 'lazy' is redundant: 'json' is used while the module is being imported
+
+DEFAULT = json.dumps({})
+</code></pre>
+</body>
+</html>

@@ -316,7 +316,6 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - getRightParen():com.intellij.psi.PsiElement
 - getStarImportElement():com.jetbrains.python.ast.PyAstStarImportElement
 - isFromFuture():Z
-- isLazy():Z
 - isStarImport():Z
 *:com.jetbrains.python.ast.PyAstFunction
 - com.intellij.psi.PsiNameIdentifierOwner
@@ -407,11 +406,11 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - acceptPyVisitor(com.jetbrains.python.ast.PyAstElementVisitor):V
 - getFullyQualifiedObjectNames():java.util.List
 - s:getImportElementNames(com.jetbrains.python.ast.PyAstImportElement[]):java.util.List
-- isLazy():Z
 *:com.jetbrains.python.ast.PyAstImportStatementBase
 - com.jetbrains.python.ast.PyAstStatement
 - a:getFullyQualifiedObjectNames():java.util.List
 - getImportElements():com.jetbrains.python.ast.PyAstImportElement[]
+- isLazy():Z
 *:com.jetbrains.python.ast.PyAstImportedNameDefiner
 - com.jetbrains.python.ast.PyAstElement
 *:com.jetbrains.python.ast.PyAstKeyValueExpression

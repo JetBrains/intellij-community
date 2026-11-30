@@ -2,6 +2,7 @@
 package com.jetbrains.python.ast;
 
 import com.jetbrains.python.PyElementTypes;
+import com.jetbrains.python.PyTokenTypes;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,4 +24,11 @@ public interface PyAstImportStatementBase extends PyAstStatement {
    */
   @NotNull
   List<String> getFullyQualifiedObjectNames();
+
+  /**
+   * @return {@code true} iff this is a {@code lazy import ...} or {@code lazy from ... import ...} statement (PEP 810, Python 3.15+).
+   */
+  default boolean isLazy() {
+    return getNode().findChildByType(PyTokenTypes.LAZY_KEYWORD) != null;
+  }
 }
