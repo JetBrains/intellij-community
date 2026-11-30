@@ -19,6 +19,7 @@ import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkTypeId
+import com.intellij.openapi.projectRoots.SimpleJavaSdkType
 import com.intellij.openapi.projectRoots.impl.JavaAwareProjectJdkTableImpl
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.LanguageLevelProjectExtensionImpl
@@ -33,14 +34,17 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestObservation
 import com.intellij.testFramework.common.runAllSuspend
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.util.SystemProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.function.Consumer
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -89,7 +93,59 @@ interface ProjectWizardTestFixture {
 
   /** Creates an SDK of [sdkType] and registers it in the JDK table until the end of the test. */
   fun createSdk(name: String, sdkType: SdkTypeId): Sdk
+
+  /**
+   * Registers the JDKs [DEFAULT_SDK] and `_other` of the running Java home until the end of the test,
+   * as `ProjectWizardTestCase.configureJdk` does.
+   */
+  fun configureJdk()
+
+  /**
+   * Removes all SDKs from the JDK table, except the SDK of [project], as `ProjectWizardTestCase.setUp` does.
+   * The removal stays after the test, as in the JUnit 3 base, because [ProjectJdkTable.removeJdk] disposes an SDK.
+   */
+  fun removeOtherSdks()
+
+  /**
+   * Makes [wizard] the current wizard, for a test that creates a wizard itself.
+   * The fixture disposes the previous wizard now, and the new one after the test. Call it on the EDT.
+   */
+  fun setWizard(wizard: AbstractProjectWizard?)
+
+  companion object {
+    /** The name of the JDK that [configureJdk] registers. */
+    const val DEFAULT_SDK: String = "default"
+  }
 }
+
+/** Runs [ProjectWizardTestFixture.createProjectFromTemplate] for a Java test. Call it off the EDT. */
+@TestOnly
+fun ProjectWizardTestFixture.createProjectFromTemplateBlocking(group: String, adjuster: Consumer<in NewProjectWizardStep>): Project =
+  timeoutRunBlocking(BLOCKING_TIMEOUT) { createProjectFromTemplate(group) { adjuster.accept(it) } }
+
+/** Runs [ProjectWizardTestFixture.createModuleFromTemplate] for a Java test. Call it off the EDT. */
+@TestOnly
+fun ProjectWizardTestFixture.createModuleFromTemplateBlocking(
+  project: Project,
+  group: String,
+  adjuster: Consumer<in NewProjectWizardStep>,
+): Module = timeoutRunBlocking(BLOCKING_TIMEOUT) { createModuleFromTemplate(project, group) { adjuster.accept(it) } }
+
+/** Runs [ProjectWizardTestFixture.importProjectFrom] for a Java test. Call it off the EDT. */
+@TestOnly
+fun ProjectWizardTestFixture.importProjectFromBlocking(
+  path: String,
+  adjuster: Consumer<in Step>?,
+  vararg providers: ProjectImportProvider,
+): Module = timeoutRunBlocking(BLOCKING_TIMEOUT) { importProjectFrom(path, adjuster?.let { { step: Step -> it.accept(step) } }, *providers) }
+
+/** Runs [ProjectWizardTestFixture.importModuleFrom] for a Java test. Call it off the EDT. */
+@TestOnly
+fun ProjectWizardTestFixture.importModuleFromBlocking(provider: ProjectImportProvider, path: String): Module =
+  timeoutRunBlocking(BLOCKING_TIMEOUT) { importModuleFrom(provider, path) }
+
+// the wizard operations wait up to 10 minutes for the configuration of the project
+private val BLOCKING_TIMEOUT = 15.minutes
 
 /**
  * Creates a [ProjectWizardTestFixture] over the project of [projectFixture].
@@ -97,6 +153,7 @@ interface ProjectWizardTestFixture {
  * The default factory creates a [NewProjectWizard].
  */
 @TestOnly
+@JvmOverloads
 fun projectWizardFixture(
   projectFixture: TestFixture<Project>,
   contentRootFixture: TestFixture<Path> = tempPathFixture(),
@@ -123,8 +180,10 @@ private class ProjectWizardTestFixtureImpl(
 ) : ProjectWizardTestFixture {
   override val testDisposable: Disposable = Disposer.newDisposable("ProjectWizardTestFixture")
 
-  override var wizard: AbstractProjectWizard? = null
-    private set
+  private var currentWizard: AbstractProjectWizard? = null
+
+  override val wizard: AbstractProjectWizard?
+    get() = currentWizard
 
   private val createdProjects = ArrayList<Project>()
   private val defaultProject: Project get() = ProjectManager.getInstance().defaultProject
@@ -167,9 +226,9 @@ private class ProjectWizardTestFixtureImpl(
     }
   }
 
-  private fun setWizard(wizard: AbstractProjectWizard?) {
-    this.wizard?.let { Disposer.dispose(it.disposable) }
-    this.wizard = wizard
+  override fun setWizard(wizard: AbstractProjectWizard?) {
+    currentWizard?.let { Disposer.dispose(it.disposable) }
+    currentWizard = wizard
   }
 
   private fun createWizard(project: Project?) {
@@ -304,6 +363,23 @@ private class ProjectWizardTestFixtureImpl(
     val sdk = ProjectJdkTable.getInstance().createSdk(name, sdkType)
     addSdk(sdk)
     return sdk
+  }
+
+  override fun configureJdk() {
+    addSdk(SimpleJavaSdkType().createJdk(ProjectWizardTestFixture.DEFAULT_SDK, SystemProperties.getJavaHome()))
+    addSdk(SimpleJavaSdkType().createJdk("_other", SystemProperties.getJavaHome()))
+  }
+
+  override fun removeOtherSdks() {
+    val projectSdk = ProjectRootManager.getInstance(project).projectSdk
+    WriteAction.runAndWait<RuntimeException> {
+      val sdkTable = ProjectJdkTable.getInstance()
+      for (sdk in sdkTable.allJdks) {
+        if (sdk !== projectSdk) {
+          sdkTable.removeJdk(sdk)
+        }
+      }
+    }
   }
 }
 
