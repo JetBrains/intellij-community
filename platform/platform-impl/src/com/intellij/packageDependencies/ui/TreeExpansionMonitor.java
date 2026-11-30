@@ -68,7 +68,7 @@ public abstract class TreeExpansionMonitor<T> {
     myTree.getSelectionModel().addTreeSelectionListener(new TreeSelectionListener() {
       @Override
       public void valueChanged(TreeSelectionEvent e) {
-        if (myFrozen && !tree.hasFocus()) return;
+        if (myFrozen) return;
         rememberSelection();
       }
     });
