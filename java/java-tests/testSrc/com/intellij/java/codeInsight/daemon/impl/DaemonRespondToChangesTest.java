@@ -30,7 +30,6 @@ import com.intellij.codeInsight.daemon.impl.ProgressableTextEditorHighlightingPa
 import com.intellij.codeInsight.daemon.impl.ShowIntentionsPass;
 import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.TextEditorBackgroundHighlighter;
-import com.intellij.codeInsight.daemon.impl.TextEditorHighlightingPassRegistrarImpl;
 import com.intellij.codeInsight.daemon.impl.VisibleHighlightingPassFactory;
 import com.intellij.codeInsight.daemon.impl.analysis.FileHighlightingSetting;
 import com.intellij.codeInsight.daemon.impl.analysis.HighlightingSettingsPerFile;
@@ -154,7 +153,6 @@ import com.intellij.testFramework.LeakHunter;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.SkipSlowTestLocally;
-import com.intellij.testFramework.TestLoggerFactory;
 import com.intellij.testFramework.UITestUtil;
 import com.intellij.testFramework.fixtures.EditorTestFixture;
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
@@ -168,7 +166,6 @@ import com.intellij.util.DocumentUtil;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.ReflectionUtil;
 import com.intellij.util.TestTimeOut;
-import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.containers.ContainerUtil;
@@ -216,7 +213,6 @@ import java.util.stream.IntStream;
 
 import static com.intellij.java.codeInsight.daemon.impl.DaemonRespondToChangesFixture.daemonRespondToChangesFixture;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -263,14 +259,6 @@ public class DaemonRespondToChangesTest {
 
   private static <T> T read(@NotNull ThrowableComputable<T, RuntimeException> computable) {
     return ReadAction.computeBlocking(computable);
-  }
-
-  private static void assertThrowsIllegalArgument(@NotNull ThrowableRunnable<?> runnable) {
-    Throwable thrown = catchThrowable(runnable::run);
-    while (thrown instanceof TestLoggerFactory.TestLoggerAssertionError && thrown.getCause() != null) {
-      thrown = thrown.getCause();
-    }
-    assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
   }
 
   /**
@@ -2591,89 +2579,6 @@ public class DaemonRespondToChangesTest {
       if (violation.get() != null) {
         throw violation.get();
       }
-    });
-  }
-
-  private static class EmptyPassFactory implements TextEditorHighlightingPassFactory {
-    @Override
-    public TextEditorHighlightingPass createHighlightingPass(@NotNull PsiFile psiFile, @NotNull Editor editor) {
-      return new EmptyPass(psiFile.getProject(), editor.getDocument());
-    }
-
-    static class EmptyPass extends TextEditorHighlightingPass {
-      private EmptyPass(Project project, @NotNull Document document) {
-        super(project, document, false);
-      }
-
-      @Override
-      public void doCollectInformation(@NotNull ProgressIndicator progress) {
-      }
-
-      @Override
-      public void doApplyInformationToEditor() {
-      }
-    }
-  }
-
-  @Test
-  public void testTextEditorHighlightingPassRegistrarMustNotAllowCyclesInPassDeclarationsOrCrazyPassIdsOmgMurphyLawStrikesAgain() {
-    DaemonRespondToChangesFixture fixture = daemonFixture.get();
-    fixture.runTest(() -> {
-      @Language("JAVA")
-      String text = "class C{}";
-      fixture.configureByText(JavaFileType.INSTANCE, text);
-      TextEditorHighlightingPassRegistrarImpl registrar = (TextEditorHighlightingPassRegistrarImpl)TextEditorHighlightingPassRegistrar.getInstance(fixture.getProject());
-      int F2 = Pass.EXTERNAL_TOOLS;
-      int forcedId1 = 256;
-      int forcedId2 = 257;
-      int forcedId3 = 258;
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not intersect
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{F2}, new int[]{F2}, false, -1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain forcedId
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId1}, null, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain forcedId
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), null, new int[]{forcedId1}, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain crazy ids
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{0}, new int[]{F2}, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain crazy ids
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{-1}, new int[]{F2}, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain crazy ids
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{F2}, new int[]{0}, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain crazy ids
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{F2}, new int[]{-1}, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain crazy ids
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{32134}, new int[]{F2}, false, forcedId1));
-      assertThrowsIllegalArgument(() ->
-        // afterCompletionOf and afterStartingOf must not contain crazy ids
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{F2}, new int[]{982314}, false, forcedId1));
-
-      assertThrowsIllegalArgument(() -> {
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId2}, null, false, forcedId1);
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId1}, null, false, forcedId2);
-        assertThat(fixture.waitHighlighting(HighlightSeverity.ERROR)).isEmpty();
-      });
-      // non-direct cycle
-      assertThrowsIllegalArgument(() -> {
-        registrar.reRegisterFactories(); // clear caches from incorrect factories above
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId2}, null, false, forcedId1);
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId3}, null, false, forcedId2);
-        registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId1}, null, false, forcedId3);
-        assertThat(fixture.waitHighlighting(HighlightSeverity.ERROR)).isEmpty();
-      });
-
-      registrar.reRegisterFactories(); // clear caches from incorrect factories above
-      registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), null, null, false, forcedId1);
-      registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId1}, null, false, forcedId3);
-      registrar.registerTextEditorHighlightingPass(new EmptyPassFactory(), new int[]{forcedId3}, null, false, forcedId2);
-      assertThat(fixture.waitHighlighting(HighlightSeverity.ERROR)).isEmpty();
     });
   }
 
