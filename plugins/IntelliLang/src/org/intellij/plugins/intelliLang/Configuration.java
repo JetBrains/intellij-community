@@ -59,6 +59,7 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.JBIterable;
 import com.intellij.util.containers.MultiMap;
 import kotlin.Unit;
+import kotlinx.coroutines.CoroutineScope;
 import one.util.streamex.StreamEx;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils;
 import org.intellij.plugins.intelliLang.inject.LanguageInjectionSupport;
@@ -107,9 +108,9 @@ public class Configuration extends SimpleModificationTracker implements Persiste
   private static final Condition<BaseInjection> LANGUAGE_INJECTION_CONDITION =
     o -> Language.findLanguageByID(o.getInjectedLanguageId()) != null;
 
-  {
-    CONFIG_EP_NAME.addChangeListener(this::reloadInjections, null);
-    LanguageInjectionSupport.EP_NAME.addChangeListener(this::reloadInjections, null);
+  private static void reloadOnExtensionChange(@NotNull Configuration configuration, @NotNull CoroutineScope coroutineScope) {
+    CONFIG_EP_NAME.addChangeListener(coroutineScope, configuration::reloadInjections);
+    LanguageInjectionSupport.EP_NAME.addChangeListener(coroutineScope, configuration::reloadInjections);
   }
 
   protected void reloadInjections() {
@@ -130,9 +131,10 @@ public class Configuration extends SimpleModificationTracker implements Persiste
 
     private final AdvancedConfiguration myAdvancedConfiguration;
 
-    App() {
+    App(@NotNull CoroutineScope coroutineScope) {
       myDefaultInjections = loadDefaultInjections();
       myAdvancedConfiguration = new AdvancedConfiguration();
+      reloadOnExtensionChange(this, coroutineScope);
       ApplicationManager.getApplication().getMessageBus().connect(this).subscribe(DynamicPluginListener.TOPIC, new DynamicPluginListener() {
         @Override
         public void beforePluginUnload(@NotNull IdeaPluginDescriptor pluginDescriptor, boolean isUpdate) {
@@ -205,8 +207,9 @@ public class Configuration extends SimpleModificationTracker implements Persiste
 
     private final Configuration myParentConfiguration;
 
-    Prj() {
+    Prj(@NotNull CoroutineScope coroutineScope) {
       myParentConfiguration = Configuration.getInstance();
+      reloadOnExtensionChange(this, coroutineScope);
     }
 
     @Override
