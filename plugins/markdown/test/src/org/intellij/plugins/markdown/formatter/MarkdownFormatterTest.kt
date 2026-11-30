@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @TestApplication
 @TestDataPath($$"$PROJECT_ROOT/community/plugins/markdown/test/data/formatter")
@@ -115,6 +117,30 @@ class MarkdownFormatterTest {
 
   @Test
   fun `test tables`(): Unit = doTest()
+
+  @ParameterizedTest
+  @CsvSource("2, 1", "1, 2")
+  fun `test minimum blank lines between a table and a heading`(minAroundHeader: Int, minAroundBlock: Int): Unit = timeoutRunBlocking {
+    val table = """
+      | Name | Item |
+      |------|------|
+      | Desk | Lamp |
+    """.trimIndent()
+    val firstHeading = "# Before the table"
+    val lastHeading = "# After the table"
+    withContext(Dispatchers.EDT) {
+      runWithTemporaryStyleSettings(myFixture.project) { settings ->
+        settings.getCustomSettings(MarkdownCustomCodeStyleSettings::class.java).apply {
+          MAX_LINES_AROUND_HEADER = minAroundHeader
+          MAX_LINES_AROUND_BLOCK_ELEMENTS = minAroundBlock
+          FORMAT_TABLES = false
+        }
+        myFixture.configureByText("table.md", "$firstHeading\n\n$table\n\n$lastHeading")
+        performReformatting(myFixture.project, myFixture.file)
+        myFixture.checkResult("$firstHeading\n\n\n$table\n\n\n$lastHeading")
+      }
+    }
+  }
 
   @Test
   fun `test reflow`(): Unit = doTest()
