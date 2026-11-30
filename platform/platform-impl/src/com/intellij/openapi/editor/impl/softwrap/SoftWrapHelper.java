@@ -14,9 +14,11 @@ import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.FoldingModelEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.impl.FoldingModelImpl;
 import com.intellij.openapi.editor.impl.softwrap.mapping.IncrementalCacheUpdateEvent;
 import com.intellij.openapi.editor.impl.softwrap.mapping.SoftWrapParsingListener;
 import com.intellij.openapi.util.Segment;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.DocumentEventUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -110,6 +112,39 @@ public final class SoftWrapHelper {
     VisualPosition afterWrapPosition = editor.offsetToVisualPosition(offset, false, false);
     VisualPosition caretPosition = caret.getVisualPosition();
     return caretPosition.line == afterWrapPosition.line && caretPosition.column <= afterWrapPosition.column;
+  }
+
+  /**
+   * Returns the range of {@code region} in the text after {@code event}.
+   * Call it when the change disposes the region, see {@link FoldingModelImpl#reportsRangeBeforeDocumentChange}.
+   */
+  public static @NotNull TextRange getRangeAfterDocumentChange(
+    @NotNull FoldingModelImpl foldingModel,
+    @NotNull FoldRegion region,
+    @NotNull DocumentEvent event
+  ) {
+    if (!foldingModel.reportsRangeBeforeDocumentChange(region)) {
+      return region.getTextRange();
+    }
+    return new TextRange(
+      getOffsetAfterDocumentChange(region.getStartOffset(), event),
+      getOffsetAfterDocumentChange(region.getEndOffset(), event)
+    );
+  }
+
+  /**
+   * Returns the offset in the text after {@code event} of {@code offset} in the text before it.
+   * An offset inside the replaced text gives the end of the new text.
+   */
+  private static int getOffsetAfterDocumentChange(int offset, @NotNull DocumentEvent event) {
+    int changeStart = event.getOffset();
+    if (offset <= changeStart) {
+      return offset;
+    }
+    if (offset >= changeStart + event.getOldLength()) {
+      return offset + event.getNewLength() - event.getOldLength();
+    }
+    return changeStart + event.getNewLength();
   }
 
   public static int coerceToValidOffset(int offset, Document document) {

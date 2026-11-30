@@ -740,6 +740,16 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
     }
   }
 
+  /**
+   * Says whether {@code region} reports its range in the text before the current document change.
+   * The snapshot storage keeps that range for a region that the change invalidated.
+   * Every other region reports its range in the text after the change.
+   */
+  @ApiStatus.Internal
+  public boolean reportsRangeBeforeDocumentChange(@NotNull FoldRegion region) {
+    return myRegionStorage instanceof SnapshotFoldingRegionStorage && !region.isValid();
+  }
+
   @TestOnly
   boolean isUsingSnapshotFoldingStorage() {
     return myRegionStorage instanceof SnapshotFoldingRegionStorage;

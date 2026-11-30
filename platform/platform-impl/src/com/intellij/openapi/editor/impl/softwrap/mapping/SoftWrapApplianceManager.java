@@ -97,6 +97,7 @@ public final class SoftWrapApplianceManager implements Dumpable {
   private boolean                        myIsDirty = true;
   private int                            myDocumentChangeStartOffset = -1;
   private int                            myDocumentChangeEndOffset = -1;
+  private @Nullable DocumentEvent        myDocumentChange;
   private int                            myAvailableWidth = QUICK_DUMMY_WRAPPING;
   private @Nullable LineWrapPositionStrategy myLineWrapPositionStrategy;
 
@@ -391,7 +392,11 @@ public final class SoftWrapApplianceManager implements Dumpable {
 
   @ApiStatus.Internal
   public void beforeFoldRegionDisposed(FoldRegion region) {
-    myDocumentChangeEndOffset = Math.max(region.getEndOffset(), myDocumentChangeEndOffset);
+    DocumentEvent change = myDocumentChange;
+    int endOffset = change == null
+                    ? region.getEndOffset()
+                    : SoftWrapHelper.getRangeAfterDocumentChange(myEditor.getFoldingModel(), region, change).getEndOffset();
+    myDocumentChangeEndOffset = Math.max(endOffset, myDocumentChangeEndOffset);
   }
 
   /**
@@ -409,6 +414,7 @@ public final class SoftWrapApplianceManager implements Dumpable {
     // and the expanded range would not be covered by soft-wrap recalculation.
     myDocumentChangeStartOffset = getIncrementalUpdateStartOffset(event.getOffset());
     myDocumentChangeEndOffset = event.getOffset() + event.getNewLength();
+    myDocumentChange = event;
   }
 
   @ApiStatus.Internal
@@ -428,6 +434,7 @@ public final class SoftWrapApplianceManager implements Dumpable {
     }
     myDocumentChangeStartOffset = -1;
     myDocumentChangeEndOffset = -1;
+    myDocumentChange = null;
   }
 
   //@ApiStatus.Internal

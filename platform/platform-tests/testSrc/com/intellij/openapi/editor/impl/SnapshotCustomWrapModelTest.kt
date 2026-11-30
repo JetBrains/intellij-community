@@ -3,13 +3,17 @@ package com.intellij.openapi.editor.impl
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.editor.CustomFoldRegion
+import com.intellij.openapi.editor.CustomFoldRegionRenderer
 import com.intellij.openapi.editor.CustomWrap
 import com.intellij.openapi.editor.CustomWrapModel
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.ex.DocumentPatch
 import com.intellij.openapi.editor.impl.marker.PMarkerResolution
 import com.intellij.openapi.editor.impl.marker.SnapshotRangeMarkerImpl
+import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
@@ -20,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.awt.Graphics2D
+import java.awt.geom.Rectangle2D
 import java.lang.ref.WeakReference
 import kotlin.time.Duration.Companion.minutes
 
@@ -132,6 +138,25 @@ class SnapshotCustomWrapModelTest {
     assertThat(state.removedOffsets).containsExactly(5)
     assertThat(state.secondRemoval).isFalse()
   }
+
+  @Test
+  fun `a custom wrap gets its soft wrap when an edit invalidates the custom fold region that hid it`(): Unit = timeoutRunBlocking {
+    val state = invalidateCustomFoldRegionOverCustomWrap(useSoftWraps = false)
+
+    assertThat(state.softWrapsBefore).isEmpty()
+    assertThat(state.regionIsValid).isFalse()
+    assertThat(state.softWrapsAfter).containsExactly(13)
+  }
+
+  @Test
+  fun `with soft wrapping, a custom wrap gets its soft wrap when an edit invalidates the custom fold region that hid it`(): Unit =
+    timeoutRunBlocking {
+      val state = invalidateCustomFoldRegionOverCustomWrap(useSoftWraps = true)
+
+      assertThat(state.softWrapsBefore).isEmpty()
+      assertThat(state.regionIsValid).isFalse()
+      assertThat(state.softWrapsAfter).containsExactly(13)
+    }
 
   @Test
   fun `move removes a custom wrap that reaches a line start`(): Unit = timeoutRunBlocking {
@@ -267,6 +292,49 @@ class SnapshotCustomWrapModelTest {
     val wrap: CustomWrap?,
     val currentWraps: List<CustomWrap>,
   )
+
+  private data class CustomFoldInvalidationState(
+    val softWrapsBefore: List<Int>,
+    val regionIsValid: Boolean,
+    val softWrapsAfter: List<Int>,
+  )
+
+  private val customRenderer: CustomFoldRegionRenderer = object : CustomFoldRegionRenderer {
+    override fun calcWidthInPixels(region: CustomFoldRegion): Int = 10
+
+    override fun calcHeightInPixels(region: CustomFoldRegion): Int = 10
+
+    override fun paint(region: CustomFoldRegion, graphics: Graphics2D, targetRegion: Rectangle2D, textAttributes: TextAttributes) {
+    }
+  }
+
+  /**
+   * Hides the custom wrap at 8 under a collapsed custom fold region of lines 1 and 2.
+   * An insertion of line breaks at the start of line 1 then moves the region off the line boundaries, so the edit invalidates the region.
+   * The custom wrap moves to 13, on a line after the inserted text.
+   */
+  private suspend fun invalidateCustomFoldRegionOverCustomWrap(useSoftWraps: Boolean): CustomFoldInvalidationState {
+    return withEditor("a\nbcd\nefg\nh") { editor ->
+      if (useSoftWraps) {
+        EditorTestUtil.configureSoftWraps(editor, 100)
+      }
+      editor.customWrapModel.runBatchMutation { addWrap(8) }
+      lateinit var region: CustomFoldRegion
+      editor.foldingModel.runBatchFoldingOperation {
+        region = editor.foldingModel.addCustomLinesFolding(1, 2, customRenderer)!!
+      }
+      editor.softWrapModel.prepareToMapping()
+      val softWrapsBefore = editor.softWrapModel.registeredSoftWraps.map { it.start }
+
+      editor.document.insertString(2, "x\ny\nz")
+
+      CustomFoldInvalidationState(
+        softWrapsBefore = softWrapsBefore,
+        regionIsValid = region.isValid,
+        softWrapsAfter = editor.softWrapModel.registeredSoftWraps.map { it.start },
+      )
+    }
+  }
 
   private fun createWeakWrap(editor: EditorImpl): WeakReference<CustomWrap> {
     return WeakReference(editor.customWrapModel.runBatchMutation { addWrap(2) }!!)

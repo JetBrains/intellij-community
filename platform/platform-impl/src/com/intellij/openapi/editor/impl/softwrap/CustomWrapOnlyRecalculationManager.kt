@@ -25,6 +25,7 @@ internal class CustomWrapOnlyRecalculationManager(
   private var isDocumentUpdateInProgress: Boolean = false
   private var documentUpdateStartOffset: Int = -1
   private var documentUpdateEndOffset: Int = -1
+  private var documentUpdateEvent: DocumentEvent? = null
 
   private var isFoldingUpdateInProgress: Boolean = false
   private val deferredFoldRegions: MutableList<Segment> = ArrayList()
@@ -92,6 +93,7 @@ internal class CustomWrapOnlyRecalculationManager(
     SoftWrapHelper.removeCustomWrapsFromMoveInsertionSource(editor.customWrapModel, storage, event)
     documentUpdateStartOffset = event.offset
     documentUpdateEndOffset = event.offset + event.newLength
+    documentUpdateEvent = event
   }
 
   override fun documentChanged(event: DocumentEvent) {
@@ -99,6 +101,7 @@ internal class CustomWrapOnlyRecalculationManager(
       return
     }
     isDocumentUpdateInProgress = false
+    documentUpdateEvent = null
     val cacheUpdateEvent = IncrementalCacheUpdateEvent(
       coerceToValidOffset(documentUpdateStartOffset, event.document),
       coerceToValidOffset(documentUpdateEndOffset, event.document),
@@ -127,9 +130,11 @@ internal class CustomWrapOnlyRecalculationManager(
   }
 
   override fun beforeFoldRegionDisposed(region: FoldRegion) {
-    if (isDocumentUpdateInProgress && !isBulkDocumentUpdateInProgress.getAsBoolean()) {
-      documentUpdateStartOffset = minOf(documentUpdateStartOffset, region.startOffset)
-      documentUpdateEndOffset = maxOf(documentUpdateEndOffset, region.endOffset)
+    val event = documentUpdateEvent
+    if (event != null && !isBulkDocumentUpdateInProgress.getAsBoolean()) {
+      val range = SoftWrapHelper.getRangeAfterDocumentChange(editor.foldingModel, region, event)
+      documentUpdateStartOffset = minOf(documentUpdateStartOffset, range.startOffset)
+      documentUpdateEndOffset = maxOf(documentUpdateEndOffset, range.endOffset)
     }
   }
 
