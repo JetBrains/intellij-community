@@ -91,6 +91,43 @@ class PlatformUpdateDecisionTest {
     assertFalse(decide(migrationBuild, status = null).migrationReady)
   }
 
+  @Test
+  fun `migration build during the install gives no offer`() {
+    for (userInitiated in listOf(true, false)) {
+      val decision = decide(migrationBuild, userInitiated, installRunning = true)
+      assertNull(decision.announced)
+      assertNull(decision.migration)
+      assertFalse(decision.migrationReady)
+    }
+  }
+
+  @Test
+  fun `manual check during the install does not say no updates`() {
+    assertTrue(decide(migrationBuild, installRunning = true).migrationInstalling)
+    assertTrue(decide(PlatformUpdates.Empty, installRunning = true).migrationInstalling)
+    assertFalse(decide(migrationBuild, userInitiated = false, installRunning = true).migrationInstalling)
+    assertFalse(decide(connectionError, installRunning = true).migrationInstalling)
+    assertFalse(decide(migrationBuild).migrationInstalling)
+  }
+
+  @Test
+  fun `usual build during the install is announced`() {
+    for (userInitiated in listOf(true, false)) {
+      val decision = decide(usualBuild, userInitiated, installRunning = true)
+      assertSame(usualBuild, decision.announced)
+      assertNull(decision.migration)
+      assertFalse(decision.migrationInstalling)
+    }
+  }
+
+  @Test
+  fun `offer comes back after the install ends with no state`() {
+    assertNull(decide(migrationBuild, installRunning = true).migration)
+    for (userInitiated in listOf(true, false)) {
+      assertSame(migrationBuild, decide(migrationBuild, userInitiated, status = null, installRunning = false).migration)
+    }
+  }
+
   private fun assertNothing(decision: PlatformUpdateDecision) {
     assertNull(decision.announced)
     assertNull(decision.migration)
@@ -102,7 +139,8 @@ class PlatformUpdateDecisionTest {
     userInitiated: Boolean = true,
     remindLaterActive: Boolean = false,
     status: MigrationStatus? = null,
-  ): PlatformUpdateDecision = decidePlatformUpdate(updates, userInitiated, remindLaterActive, status)
+    installRunning: Boolean = false,
+  ): PlatformUpdateDecision = decidePlatformUpdate(updates, userInitiated, remindLaterActive, status, installRunning)
 
   private fun loaded(buildXml: String): PlatformUpdates.Loaded {
     // the test gives the OS, because only some systems read the <distribution> element
