@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.java.decompiler.manual;
 
-import org.jetbrains.java.decompiler.manual.fixtures.SingleClassesTestBase;
 import org.jetbrains.java.decompiler.main.extern.IFernflowerPreferences;
+import org.jetbrains.java.decompiler.manual.fixtures.SingleClassesTestBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -37,4 +37,5 @@ public class LVTTest extends SingleClassesTestBase {
   @Test public void testLoopMerging() { doTest("pkg/TestLoopMerging"); }
   @Test public void testPPMM() { doTest("pkg/TestPPMM"); }
   @Test public void testBoxedPPMM() { doTest("pkg/TestBoxedPPMM"); }
+  @Test public void testAnonymousClassWithLegacySignature() { doTest("pkg/TestAnonymousClassWithLegacySignature"); }
 }

@@ -124,6 +124,9 @@ public class ImportCollector {
         fullName = fullName.replace('/', '.');
       }
       else {
+        if (nestedName == null && node.type == ClassNode.CLASS_ANONYMOUS) {
+            return fullName.replace('/', '.');
+        }
         return nestedName;
       }
     }

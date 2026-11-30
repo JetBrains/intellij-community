@@ -1,0 +1,18 @@
+public class TestAnonymousClassWithLegacySignature {
+   public static void main(String[] args) {
+   }
+
+   static class Target<T> {
+      Predicate<T> create() {
+         return new Predicate<T>() {
+            public boolean apply(T value) {
+               return value != null;
+            }
+         };
+      }
+   }
+
+   interface Predicate<T> {
+      boolean apply(T var1);
+   }
+}
