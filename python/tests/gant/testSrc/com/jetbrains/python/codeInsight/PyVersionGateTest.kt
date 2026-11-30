@@ -6,6 +6,7 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.codeInsight.typing.PyTypeShed
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.inspections.PyUnusedImportsInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.impl.PyFileImpl
 import org.junit.jupiter.api.Test
@@ -74,7 +75,7 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `copy replace is not available on 3_12 in a from import`() = test("""
-    from copy import replace # ERROR FIXME Cannot find reference 'replace' in 'copy.pyi'
+    from copy import replace # ERROR Cannot find reference 'replace' in 'copy'
     """)
 
   @TestFor(issues = ["PY-91446"])
@@ -83,21 +84,21 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   fun `copy replace is not available on 3_12 as an attribute`() = test("""
     import copy
 
-    copy.replace # WARNING FIXME Cannot find reference 'replace' in 'copy.pyi'
+    copy.replace # WARNING Cannot find reference 'replace' in 'copy'
     """)
 
   @TestFor(issues = ["PY-91446"])
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `typing ReadOnly is not available on 3_12`() = test("""
-    from typing import ReadOnly # ERROR FIXME Cannot find reference 'ReadOnly' in 'typing.pyi'
+    from typing import ReadOnly # ERROR Cannot find reference 'ReadOnly' in 'typing'
     """)
 
   @TestFor(issues = ["PY-91446"])
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `warnings deprecated is not available on 3_12`() = test("""
-    from warnings import deprecated # ERROR FIXME Cannot find reference 'deprecated' in 'warnings.pyi'
+    from warnings import deprecated # ERROR Cannot find reference 'deprecated' in 'warnings'
     """)
 
   @Test
@@ -120,7 +121,7 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   @Test
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
   fun `version gated name of a user stub with __all__ is not available on 3_12`() = test("""
-    from gated import new_func # ERROR FIXME Cannot find reference 'new_func' in 'gated'
+    from gated import new_func # ERROR Cannot find reference 'new_func' in 'gated'
     """,
     "gated.pyi" to """
     import sys
@@ -133,6 +134,80 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
         __all__ += ["new_func"]
 
         def new_func() -> None: ...
+    """)
+
+  @TestFor(issues = ["PY-91446"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON313)
+  fun `version gated name of a user stub with __all__ is available on 3_13`() = test("""
+    from gated import new_func
+    """,
+    "gated.pyi" to """
+    import sys
+
+    __all__ = ["old_func"]
+
+    def old_func() -> None: ...
+
+    if sys.version_info >= (3, 13):
+        __all__ += ["new_func"]
+
+        def new_func() -> None: ...
+    """)
+
+  @TestFor(issues = ["PY-91446"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
+  fun `name that __all__ append adds under a version check is not available on 3_12`() = test("""
+    from gated import new_func # ERROR Cannot find reference 'new_func' in 'gated'
+    """,
+    "gated.pyi" to """
+    import sys
+
+    __all__ = ["old_func"]
+
+    def old_func() -> None: ...
+
+    if sys.version_info >= (3, 13):
+        __all__.append("new_func")
+
+        def new_func() -> None: ...
+    """)
+
+  @TestFor(issues = ["PY-91446"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
+  fun `star import takes the names of the if branch of a version check`() = test("""
+    from gated import *
+
+    a()
+    b()
+    """,
+    "gated.pyi" to GATED_HELPER_LIST)
+
+  @TestFor(issues = ["PY-91446"])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON310)
+  fun `star import takes the names of the else branch of a version check`() = test("""
+    from gated import *
+
+    a()
+    b() # ISSUES *
+    """,
+    "gated.pyi" to GATED_HELPER_LIST)
+
+  @TestFor(issues = ["PY-91446"], classes = [PyUnusedImportsInspection::class])
+  @Test
+  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON312)
+  @TestInspections(enableInspections = [PyUnusedImportsInspection::class])
+  fun `import that __all__ exports only on another level is used`() = test("""
+    import sys
+    from os import path
+
+    __all__ = []
+
+    if sys.version_info >= (3, 13):
+        __all__ += ["path"]
     """)
 
   @TestFor(issues = ["PY-91446"])
@@ -188,4 +263,20 @@ class PyVersionGateTest : PyCodeInsightTestCase() {
   fun `stub of the python 2 stdlib typing is available on 2_7`() = test("""
     import typing
     """)
+
+  private companion object {
+    val GATED_HELPER_LIST = """
+      import sys
+
+      if sys.version_info >= (3, 11):
+          _names = ["a", "b"]
+      else:
+          _names = ["a"]
+
+      __all__ = _names
+
+      def a() -> None: ...
+      def b() -> None: ...
+      """
+  }
 }

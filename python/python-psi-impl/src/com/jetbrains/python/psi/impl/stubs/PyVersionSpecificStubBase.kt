@@ -71,7 +71,11 @@ private val EVAL_VERSIONS_PROVIDER = StubBuildCachedValueProvider<ImmutableRange
   CachedValueProvider.Result.create(result, element)
 }
 
-private fun evaluateVersionRangeForIfStatementPart(ifStatement: PyIfStatement, ifStatementPart: PsiElement): RangeSet<Version>? {
+/**
+ * Returns the versions on which the statements of [ifStatementPart] run, or null when a condition of [ifStatement] up to that part
+ * is not a version check.
+ */
+internal fun evaluateVersionRangeForIfStatementPart(ifStatement: PyIfStatement, ifStatementPart: PsiElement): RangeSet<Version>? {
   assert(ifStatementPart is PyIfPart || ifStatementPart is PyElsePart)
   val result = if (ifStatementPart is PyIfPart) {
     val versionRanges = convertToVersionRanges(ifStatementPart) ?: return null

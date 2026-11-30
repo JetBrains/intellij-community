@@ -21,6 +21,6 @@ class PyLanguageStubDefinition : LanguageStubDefinition {
      *
      * must also bump the version in PyStubVersionTest
      */
-    const val STUB_VERSION: Int = 129
+    const val STUB_VERSION: Int = 130
   }
 }

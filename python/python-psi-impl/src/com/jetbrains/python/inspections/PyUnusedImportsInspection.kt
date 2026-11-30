@@ -349,7 +349,7 @@ class PyUnusedImportsInspection : PyInspection() {
         if (packageQName == null) {
           val file = unusedImport.getContainingFile()
           if (file is PyFile) {
-            dunderAll = file.getDunderAll()
+            dunderAll = file.dunderAllOnAllLevels
           }
           if (file != null && PyUtil.isPackage(file)) {
             packageQName = QualifiedNameFinder.findShortestImportableQName(file)

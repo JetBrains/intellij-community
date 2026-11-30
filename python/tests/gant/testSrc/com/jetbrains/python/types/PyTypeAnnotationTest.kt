@@ -5831,13 +5831,16 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
-  @TestFor(issues = ["PY-93514"])
+  @TestFor(issues = ["PY-93514", "PY-91446"])
   @TestCaseOptions(languageLevel = LanguageLevel.PYTHON310)
   fun `typing names in __all__ before the Python version that declares them`() = test(
     """
     import typing
     from typing import TypedDict, Unpack, Self
+    #                             │       ^^^^ ERROR Cannot find reference 'Self' in 'typing'
+    #                             ^^^^^^ ERROR Cannot find reference 'Unpack' in 'typing'
     from typing import Unpack as U
+    #                  ^^^^^^ ERROR Cannot find reference 'Unpack' in 'typing'
 
     class C(TypedDict): ...
 
@@ -5846,6 +5849,7 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
     def g(**kwargs: U[C]) -> None: ...
 
     def h(**kwargs: typing.Unpack[C]) -> None: ...
+    #                      ^^^^^^ WARNING Cannot find reference 'Unpack' in 'typing'
 
     class D:
         def m(self) -> Self: ...

@@ -65,7 +65,7 @@ public class PyDunderAllReference extends PsiPolyVariantReferenceBase<PyStringLi
 
     final PyFile containingFile = (PyFile)getElement().getContainingFile().getOriginalFile();
 
-    final List<String> dunderAll = containingFile.getDunderAll();
+    final List<String> dunderAll = containingFile.getDunderAllOnAllLevels();
     final Set<String> seenNames = new HashSet<>();
     if (dunderAll != null) {
       seenNames.addAll(dunderAll);

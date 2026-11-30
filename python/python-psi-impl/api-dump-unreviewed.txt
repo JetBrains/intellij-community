@@ -1466,7 +1466,6 @@ c:com.jetbrains.python.psi.impl.PyFileImpl
 - <init>(com.intellij.psi.FileViewProvider):V
 - <init>(com.intellij.psi.FileViewProvider,com.intellij.lang.Language):V
 - accept(com.intellij.psi.PsiElementVisitor):V
-- calculateDunderAll():java.util.List
 - calculateImportFromFuture(com.jetbrains.python.psi.FutureFeature):Z
 - clearCaches():V
 - delete():V

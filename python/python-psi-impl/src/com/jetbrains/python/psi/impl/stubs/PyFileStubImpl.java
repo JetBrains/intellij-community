@@ -10,9 +10,11 @@ import com.intellij.util.io.StringRef;
 import com.jetbrains.python.psi.FutureFeature;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.impl.PyFileImpl;
+import com.jetbrains.python.psi.stubs.PyDunderAll;
 import com.jetbrains.python.psi.stubs.PyFileStub;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
 import java.util.List;
@@ -20,7 +22,7 @@ import java.util.List;
 
 @ApiStatus.Internal
 public class PyFileStubImpl extends PsiFileStubImpl<PyFile> implements PyFileStub {
-  private final List<String> myDunderAll;
+  private final @Nullable PyDunderAll myDunderAll;
   private final BitSet myFutureFeatures; // stores IDs of features
   private final StringRef myDeprecationMessage;
   private final @NotNull IFileElementType myFileElementType;
@@ -40,7 +42,7 @@ public class PyFileStubImpl extends PsiFileStubImpl<PyFile> implements PyFileStu
     myFileElementType = fileElementTypeOf(file);
   }
 
-  public PyFileStubImpl(List<String> dunderAll,
+  public PyFileStubImpl(@Nullable PyDunderAll dunderAll,
                         final BitSet future_features,
                         final StringRef deprecationMessage,
                         @NotNull IFileElementType fileElementType) {
@@ -53,6 +55,11 @@ public class PyFileStubImpl extends PsiFileStubImpl<PyFile> implements PyFileStu
 
   @Override
   public List<String> getDunderAll() {
+    return myDunderAll == null ? null : myDunderAll.getNames();
+  }
+
+  @Override
+  public @Nullable PyDunderAll getVersionedDunderAll() {
     return myDunderAll;
   }
 

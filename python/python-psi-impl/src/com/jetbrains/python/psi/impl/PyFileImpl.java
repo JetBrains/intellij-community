@@ -1,7 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.psi.impl;
 
+import com.google.common.collect.ImmutableRangeSet;
 import com.google.common.collect.Maps;
+import com.google.common.collect.Range;
+import com.google.common.collect.RangeSet;
 import com.intellij.extapi.psi.PsiFileBase;
 import com.intellij.icons.AllIcons;
 import com.intellij.lang.Language;
@@ -10,6 +13,7 @@ import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.RecursionManager;
+import com.intellij.openapi.util.Version;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -51,6 +55,8 @@ import com.jetbrains.python.psi.PyExpression;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyFunction;
+import com.jetbrains.python.psi.PyIfPart;
+import com.jetbrains.python.psi.PyIfStatement;
 import com.jetbrains.python.psi.PyImportElement;
 import com.jetbrains.python.psi.PyImportStatement;
 import com.jetbrains.python.psi.PyImportedNameDefiner;
@@ -59,6 +65,7 @@ import com.jetbrains.python.psi.PyQualifiedExpression;
 import com.jetbrains.python.psi.PyRecursiveElementVisitor;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyStarImportElement;
+import com.jetbrains.python.psi.PyStatementPart;
 import com.jetbrains.python.psi.PyStringLiteralExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyTypeAliasStatement;
@@ -73,6 +80,7 @@ import com.jetbrains.python.psi.resolve.PyResolveProcessor;
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder;
 import com.jetbrains.python.psi.resolve.RatedResolveResult;
 import com.jetbrains.python.psi.resolve.VariantsProcessor;
+import com.jetbrains.python.psi.stubs.PyDunderAll;
 import com.jetbrains.python.psi.stubs.PyFileStub;
 import com.jetbrains.python.psi.types.PyModuleType;
 import com.jetbrains.python.psi.types.PyType;
@@ -90,6 +98,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -100,7 +109,7 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   //private volatile Boolean myAbsoluteImportEnabled;
   private final Map<FutureFeature, Boolean> myFutureFeatures;
-  private volatile @Nullable List<String> myDunderAll;
+  private volatile @Nullable PyDunderAll myDunderAll;
   private volatile boolean myDunderAllCalculated;
   private volatile @NotNull SoftReference<ExportedNameCache> myExportedNameCache = new SoftReference<>(null);
   private volatile @NotNull SoftReference<TopLevelChildren> myTopLevelChildren = new SoftReference<>(null);
@@ -533,13 +542,24 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   @Override
   public @Nullable List<String> getDunderAll() {
+    final PyDunderAll dunderAll = getVersionedDunderAll();
+    return dunderAll == null ? null : dunderAll.namesOn(getEffectiveLanguageLevel());
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public @Nullable List<String> getDunderAllOnAllLevels() {
+    final PyDunderAll dunderAll = getVersionedDunderAll();
+    return dunderAll == null ? null : dunderAll.getNames();
+  }
+
+  private @Nullable PyDunderAll getVersionedDunderAll() {
     return withGreenStubOrAst(
       PyFileStub.class,
-      stub -> stub.getDunderAll(),
+      stub -> stub.getVersionedDunderAll(),
       ast -> {
         if (!myDunderAllCalculated) {
-          final List<String> dunderAll = calculateDunderAll();
-          myDunderAll = dunderAll == null ? null : Collections.unmodifiableList(dunderAll);
+          myDunderAll = calculateDunderAll();
           myDunderAllCalculated = true;
         }
         return myDunderAll;
@@ -547,25 +567,53 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
     );
   }
 
-  public @Nullable List<String> calculateDunderAll() {
+  @ApiStatus.Internal
+  public @Nullable PyDunderAll calculateDunderAll() {
     final DunderAllBuilder builder = new DunderAllBuilder();
     accept(builder);
     return builder.result();
   }
 
   private static class DunderAllBuilder extends PyRecursiveElementVisitor {
+    private static final ImmutableRangeSet<Version> ALL_VERSIONS = ImmutableRangeSet.of(Range.all());
 
-    private final @NotNull List<String> myResult = new ArrayList<>();
+    /** A name of a list of strings, and the versions of the statements that give it. */
+    private record Entry(@NotNull String name, @NotNull ImmutableRangeSet<Version> versions) {
+    }
+
+    private final @NotNull List<Entry> myResult = new ArrayList<>();
+    /** The versions of the statement that the visitor is in. */
+    private @NotNull ImmutableRangeSet<Version> myVersions = ALL_VERSIONS;
     private boolean myDynamic = false;
     private boolean myFoundDunderAll = false;
 
     // hashlib builds __all__ by concatenating multiple lists of strings, and we want to understand this
-    private final @NotNull Map<String, List<String>> myDunderLike = new HashMap<>();
+    private final @NotNull Map<String, List<Entry>> myDunderLike = new HashMap<>();
 
     @Override
     public void visitPyFile(@NotNull PyFile node) {
       if (node.getText().contains(PyNames.ALL)) {
         super.visitPyFile(node);
+      }
+    }
+
+    @Override
+    public void visitPyIfStatement(@NotNull PyIfStatement node) {
+      final List<PyStatementPart> parts = new ArrayList<>();
+      parts.add(node.getIfPart());
+      Collections.addAll(parts, node.getElifParts());
+      ContainerUtil.addIfNotNull(parts, node.getElsePart());
+      for (PyStatementPart part : parts) {
+        if (part instanceof PyIfPart ifPart && ifPart.getCondition() != null) {
+          ifPart.getCondition().accept(this);
+        }
+        final ImmutableRangeSet<Version> outerVersions = myVersions;
+        final RangeSet<Version> partVersions = PyVersionSpecificStubBaseKt.evaluateVersionRangeForIfStatementPart(node, part);
+        if (partVersions != null) {
+          myVersions = myVersions.intersection(partVersions);
+        }
+        part.getStatementList().accept(this);
+        myVersions = outerVersions;
       }
     }
 
@@ -591,11 +639,32 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
       }
 
       if (!myFoundDunderAll) {
-        final List<String> names = getStringListFromValue(node.findAssignedValue());
-        if (names != null) {
-          myDunderLike.put(node.getName(), names);
+        final List<Entry> entries = getStringListFromValue(node.findAssignedValue());
+        if (entries != null) {
+          myDunderLike.put(node.getName(), assignDunderLike(myDunderLike.get(node.getName()), entries));
         }
       }
+    }
+
+    /**
+     * Returns the entries of a list after an assignment of {@code entries} to it.
+     * The assignment replaces the earlier entries only on the versions of the assignment.
+     * So the assignments in the branches of a version check keep the entries of each branch.
+     */
+    private @NotNull List<Entry> assignDunderLike(@Nullable List<Entry> earlierEntries, @NotNull List<Entry> entries) {
+      final List<Entry> result = new ArrayList<>();
+      if (earlierEntries != null) {
+        for (Entry entry : earlierEntries) {
+          final ImmutableRangeSet<Version> versions = entry.versions().difference(myVersions);
+          if (!versions.isEmpty()) {
+            result.add(new Entry(entry.name(), versions));
+          }
+        }
+      }
+      for (Entry entry : entries) {
+        result.add(new Entry(entry.name(), entry.versions().intersection(myVersions)));
+      }
+      return result;
     }
 
     @Override
@@ -619,7 +688,7 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
           if (PyNames.APPEND.equals(calleeName)) {
             final PyStringLiteralExpression argument = node.getArgument(0, PyStringLiteralExpression.class);
             if (argument != null) {
-              myResult.add(argument.getStringValue());
+              myResult.add(new Entry(argument.getStringValue(), myVersions));
               return;
             }
           }
@@ -639,24 +708,36 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
     }
 
     @Nullable
-    List<String> result() {
-      return myDynamic || !myFoundDunderAll ? null : myResult;
+    PyDunderAll result() {
+      if (myDynamic || !myFoundDunderAll) return null;
+      final List<String> names = new ArrayList<>(myResult.size());
+      final Map<Integer, RangeSet<Version>> gatedVersions = new LinkedHashMap<>();
+      for (Entry entry : myResult) {
+        if (!entry.versions().encloses(Range.all())) {
+          gatedVersions.put(names.size(), entry.versions());
+        }
+        names.add(entry.name());
+      }
+      return new PyDunderAll(Collections.unmodifiableList(names), Collections.unmodifiableMap(gatedVersions));
     }
 
-    private void processSubList(@Nullable List<String> list) {
-      if (list == null) {
+    private void processSubList(@Nullable List<Entry> entries) {
+      if (entries == null) {
         myDynamic = true;
       }
       else {
-        myResult.addAll(list);
+        for (Entry entry : entries) {
+          myResult.add(new Entry(entry.name(), entry.versions().intersection(myVersions)));
+        }
       }
     }
 
-    private @Nullable List<String> getStringListFromValue(@Nullable PyExpression expression) {
+    private @Nullable List<Entry> getStringListFromValue(@Nullable PyExpression expression) {
       if (expression instanceof PyReferenceExpression && !((PyReferenceExpression)expression).isQualified()) {
         return myDunderLike.get(((PyReferenceExpression)expression).getReferencedName());
       }
-      return PyUtil.strListValue(expression);
+      final List<String> names = PyUtil.strListValue(expression);
+      return names == null ? null : ContainerUtil.map(names, name -> new Entry(name, ALL_VERSIONS));
     }
   }
 
