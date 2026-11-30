@@ -64,6 +64,9 @@ internal object KDocHtmlSanitizer {
 
     private val TAG_END_PATTERN = Regex("""\s*/?>""")
 
+    private const val COMMENT_START = "<!--"
+    private const val COMMENT_END = "-->"
+
     /**
      * Appends the sanitized tag that starts at [start] and returns the offset after it.
      * When no complete tag starts at [start], appends an escaped `<` and returns the next offset.
@@ -142,16 +145,33 @@ internal object KDocHtmlSanitizer {
     /**
      * Sanitizes each HTML tag in [html].
      * Tags not within [ACCEPTABLE_TAGS] and [TAG_REPLACEMENTS] are escaped.
+     * Each complete HTML comment is removed.
      * The content of the tags is never affected.
      * Resolves image sources against [baseUrl] when supplied.
      */
     fun sanitize(html: CharSequence, baseUrl: URL? = null): String {
         val result = StringBuilder(html.length)
         var index = 0
+        // If we reach a point where no comment end tags are left, there is no point checking for comments anymore.
+        // This is done to avoid quadratic blow-up.
+        var commentEndMissing = false
         while (true) {
             val lessThan = html.indexOf('<', index)
             if (lessThan < 0) break
             result.append(html, index, lessThan)
+
+            // We do not sanitize HTML comments in `appendSanitizedTag`.
+            // Instead, we remove each complete comment, so the renderer never sees it.
+            // Unclosed comments are escaped by `appendSanitizedTag` and are rendered as text.
+            if (!commentEndMissing && html.startsWith(COMMENT_START, lessThan)) {
+                val commentEnd = html.indexOf(COMMENT_END, lessThan + 2)
+                if (commentEnd >= 0) {
+                    index = commentEnd + COMMENT_END.length
+                    continue
+                }
+                commentEndMissing = true
+            }
+
             index = result.appendSanitizedTag(html, lessThan, baseUrl)
         }
         return result.append(html, index, html.length).toString()

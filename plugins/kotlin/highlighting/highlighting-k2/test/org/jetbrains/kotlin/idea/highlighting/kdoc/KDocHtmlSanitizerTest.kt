@@ -119,7 +119,42 @@ class KDocHtmlSanitizerTest {
     }
 
     @Test
-    fun `a comment is escaped`() {
-        assertEquals("&lt;!-- <b>note</b> -->", KDocHtmlSanitizer.sanitize("<!-- <b>note</b> -->"))
+    fun `a comment is removed`() {
+        assertEquals("Text before  text after.", KDocHtmlSanitizer.sanitize("Text before <!-- an HTML comment --> text after."))
+    }
+
+    @Test
+    fun `a comment with tags is removed`() {
+        assertEquals("<b>a</b>  b", KDocHtmlSanitizer.sanitize("<b>a</b> <!-- <b>note</b> <script> --> b"))
+    }
+
+    @Test
+    fun `a multiline comment is removed`() {
+        assertEquals("<p>\ntext", KDocHtmlSanitizer.sanitize("<p>\n<!--- KNIT example-01.kt\n-->text"))
+    }
+
+    @Test
+    fun `a comment between table rows is removed`() {
+        assertEquals("<tr><td>a</td></tr><tr><td>b</td></tr>", KDocHtmlSanitizer.sanitize("<tr><td>a</td></tr><!-- note --><tr><td>b</td></tr>"))
+    }
+
+    @Test
+    fun `short comments end at their own delimiter`() {
+        assertEquals("abcd", KDocHtmlSanitizer.sanitize("a<!-->b<!--->c<!-- note -->d"))
+    }
+
+    @Test
+    fun `the text around a removed comment can form a character reference`() {
+        assertEquals("&copy;", KDocHtmlSanitizer.sanitize("&cop<!-- note -->y;"))
+    }
+
+    @Test
+    fun `an unclosed comment is escaped`() {
+        assertEquals("&lt;!-- <b>note</b>", KDocHtmlSanitizer.sanitize("<!-- <b>note</b>"))
+    }
+
+    @Test
+    fun `each unclosed comment is escaped`() {
+        assertEquals("&lt;!-- a &lt;!-- <b>b</b> &lt;!--", KDocHtmlSanitizer.sanitize("<!-- a <!-- <b>b</b> <!--"))
     }
 }

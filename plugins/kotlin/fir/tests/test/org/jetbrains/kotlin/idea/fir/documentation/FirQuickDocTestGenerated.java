@@ -425,6 +425,11 @@ public abstract class FirQuickDocTestGenerated extends AbstractFirQuickDocTest {
             runTest("../../idea/tests/testData/editor/quickDoc/OnFunctionDeclarationWithHtmlBlock.kt");
         }
 
+        @TestMetadata("OnFunctionDeclarationWithHtmlComment.kt")
+        public void testOnFunctionDeclarationWithHtmlComment() throws Exception {
+            runTest("../../idea/tests/testData/editor/quickDoc/OnFunctionDeclarationWithHtmlComment.kt");
+        }
+
         @TestMetadata("OnFunctionDeclarationWithInlineHtml.kt")
         public void testOnFunctionDeclarationWithInlineHtml() throws Exception {
             runTest("../../idea/tests/testData/editor/quickDoc/OnFunctionDeclarationWithInlineHtml.kt");
