@@ -7,9 +7,11 @@ import com.intellij.codeInsight.completion.CompletionParameters;
 import com.intellij.codeInsight.completion.CompletionResultSet;
 import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.generation.OverrideImplementExploreUtil;
+import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.extensions.LoadingOrder;
 import com.intellij.openapi.module.JavaModuleType;
 import com.intellij.openapi.module.Module;
@@ -22,6 +24,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.roots.SourceFolder;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
@@ -32,42 +35,66 @@ import com.intellij.psi.statistics.StatisticsManager;
 import com.intellij.psi.statistics.impl.StatisticsManagerImpl;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.NeedsIndex;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.JBColor;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.IOException;
 import java.util.List;
 
-public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath();
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@IndexingModeTemplate
+public class HeavyCompletionTest {
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture = javaModuleCodeInsightFixture(JavaTestUtil.getJavaTestDataPath());
+  private JavaCodeInsightTestFixture myFixture;
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    myFixture = codeInsightFixture.get();
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
   }
 
+  @Test
   public void testPackagePrefix() {
-    myFixture.configureByFile("/codeInsight/completion/normal/" + getTestName(false) + ".java");
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    myFixture.configureByFile("/codeInsight/completion/normal/" + testName + ".java");
+    WriteAction.runAndWait(() -> {
       final ModifiableRootModel model = ModuleRootManager.getInstance(myFixture.getModule()).getModifiableModel();
       model.getContentEntries()[0].getSourceFolders()[0].setPackagePrefix("foo.bar.goo");
       model.commit();
     });
 
     myFixture.completeBasic();
-    myFixture.checkResultByFile("/codeInsight/completion/normal/" + getTestName(false) + "_after.java");
-    assertTrue(JavaPsiFacade.getInstance(getProject()).findPackage("foo").isValid());
-    assertTrue(JavaPsiFacade.getInstance(getProject()).findPackage("foo.bar").isValid());
-    assertTrue(JavaPsiFacade.getInstance(getProject()).findPackage("foo.bar.goo").isValid());
+    myFixture.checkResultByFile("/codeInsight/completion/normal/" + testName + "_after.java");
+    ReadAction.runBlocking(() -> {
+      assertTrue(JavaPsiFacade.getInstance(myFixture.getProject()).findPackage("foo").isValid());
+      assertTrue(JavaPsiFacade.getInstance(myFixture.getProject()).findPackage("foo.bar").isValid());
+      assertTrue(JavaPsiFacade.getInstance(myFixture.getProject()).findPackage("foo.bar.goo").isValid());
+    });
   }
 
   @NeedsIndex.Full
+  @Test
   public void testPreferTestCases() {
-    myFixture.configureByFile("/codeInsight/completion/normal/" + getTestName(false) + ".java");
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    myFixture.configureByFile("/codeInsight/completion/normal/" + testName + ".java");
+    WriteAction.runAndWait(() -> {
       final ModifiableRootModel model = ModuleRootManager.getInstance(myFixture.getModule()).getModifiableModel();
       ContentEntry contentEntry = model.getContentEntries()[0];
       SourceFolder sourceFolder = contentEntry.getSourceFolders()[0];
@@ -86,38 +113,43 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
   }
 
   @NeedsIndex.Full
+  @Test
   public void testAllClassesWhenNothingIsFound() {
     myFixture.addClass("package foo.bar; public class AxBxCxDxEx {}");
 
-    myFixture.configureByFile("/codeInsight/completion/normal/" + getTestName(false) + ".java");
+    myFixture.configureByFile("/codeInsight/completion/normal/" + testName + ".java");
     myFixture.completeBasic();
     myFixture.type("\n");
-    myFixture.checkResultByFile("/codeInsight/completion/normal/" + getTestName(false) + "_after.java");
+    myFixture.checkResultByFile("/codeInsight/completion/normal/" + testName + "_after.java");
   }
 
   @NeedsIndex.Full
+  @Test
   public void testAllClassesOnSecondBasicCompletion() {
     myFixture.addClass("package foo.bar; public class AxBxCxDxEx {}");
 
-    myFixture.configureByFile("/codeInsight/completion/normal/" + getTestName(false) + ".java");
+    myFixture.configureByFile("/codeInsight/completion/normal/" + testName + ".java");
     myFixture.complete(CompletionType.BASIC, 2);
     assertEquals(List.of("AyByCyDyEy", "AxBxCxDxEx"), myFixture.getLookupElementStrings());
   }
 
+  @Test
   public void testMapsInvalidation() {
     JavaAutoPopupTest.registerCompletionContributor(CacheVerifyingContributor.class, myFixture.getTestRootDisposable(), LoadingOrder.FIRST);
-    myFixture.configureByFile("/codeInsight/completion/normal/" + getTestName(false) + ".java");
-    assertInstanceOf(myFixture.getFile().getVirtualFile().getFileSystem(),
-                     LocalFileSystem.class);// otherwise, the completion copy won't be preserved which is critical here
+    myFixture.configureByFile("/codeInsight/completion/normal/" + testName + ".java");
+    assertInstanceOf(LocalFileSystem.class,
+                     myFixture.getFile().getVirtualFile().getFileSystem());// otherwise, the completion copy won't be preserved which is critical here
     myFixture.completeBasic();
-    assertOrderedEquals(myFixture.getLookupElementStrings(), "getAaa", "getBbb");
-    myFixture.getEditor().getCaretModel().moveToOffset(myFixture.getEditor().getCaretModel().getOffset() + 2);
+    assertEquals(List.of("getAaa", "getBbb"), myFixture.getLookupElementStrings());
+    EdtTestUtil.runInEdtAndWait(
+      () -> myFixture.getEditor().getCaretModel().moveToOffset(myFixture.getEditor().getCaretModel().getOffset() + 2));
     assertNull(myFixture.completeBasic());
   }
 
   @NeedsIndex.Full
+  @Test
   public void testQualifyInaccessibleClassName() throws Exception {
-    PsiTestUtil.addModule(getProject(), JavaModuleType.getModuleType(), "second", myFixture.getTempDirFixture().findOrCreateDir("second"));
+    PsiTestUtil.addModule(myFixture.getProject(), JavaModuleType.getModuleType(), "second", myFixture.getTempDirFixture().findOrCreateDir("second"));
     myFixture.addFileToProject("second/foo/bar/AxBxCxDxEx.java", "package foo.bar; class AxBxCxDxEx {}");
 
     myFixture.configureByText("a.java", "class Main { ABCDE<caret> }");
@@ -125,24 +157,26 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
     myFixture.checkResult("class Main { foo.bar.AxBxCxDxEx<caret> }");
   }
 
+  @Test
   public void testNoJavaStructureModificationOnSecondInvocation() {
     myFixture.configureByText("a.java", "class Foo { Xxxxx<caret> }");
-    long oldCount = PsiManager.getInstance(getProject()).getModificationTracker().getModificationCount();
+    long oldCount = PsiManager.getInstance(myFixture.getProject()).getModificationTracker().getModificationCount();
     assertEquals(0, myFixture.completeBasic().length);
     assertEquals(0, myFixture.completeBasic().length);
-    assertEquals(oldCount, PsiManager.getInstance(getProject()).getModificationTracker().getModificationCount());
+    assertEquals(oldCount, PsiManager.getInstance(myFixture.getProject()).getModificationTracker().getModificationCount());
   }
 
+  @Test
   public void testNoJavaStructureModificationOnSecondInvocationAfterTyping() {
     myFixture.configureByText("a.java", "class Foo { Xxxxx<caret> }");
 
-    PsiModificationTracker tracker = PsiManager.getInstance(getProject()).getModificationTracker();
+    PsiModificationTracker tracker = PsiManager.getInstance(myFixture.getProject()).getModificationTracker();
     long oldCount = tracker.getModificationCount();
     assertEquals(0, myFixture.completeBasic().length);
     assertEquals(oldCount, tracker.getModificationCount());
 
     myFixture.type("x");
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments());
     assertTrue(oldCount != tracker.getModificationCount());
     oldCount = tracker.getModificationCount();
 
@@ -152,8 +186,9 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
   }
 
   @NeedsIndex.Full
+  @Test
   public void testForbiddenApiVariants() {
-    IdeaTestUtil.setModuleLanguageLevel(getModule(), LanguageLevel.JDK_1_4);
+    IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), LanguageLevel.JDK_1_4);
     myFixture.addClass("""
                          package java.nio.channels;
                          public class SocketChannel {
@@ -164,22 +199,24 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
 
     myFixture.configureByText("a.java", "class Foo {{ new SocketChanne<caret>x }}");
     myFixture.completeBasic();
-    LookupElementPresentation p = NormalCompletionFixture.renderElement(myFixture.getLookup().getItems().get(0));
+    List<LookupElement> items = EdtTestUtil.runInEdtAndGet(() -> myFixture.getLookup().getItems());
+    LookupElementPresentation p = NormalCompletionFixture.renderElement(items.get(0));
     assertEquals("SocketChannel", p.getItemText());
     assertEquals(JBColor.foreground(), p.getItemTextForeground());
 
     p = NormalCompletionFixture.renderElement(
-      ContainerUtil.find(myFixture.getLookup().getItems(), item -> item.getLookupString().equals("AsynchronousServerSocketChannel")));
+      ContainerUtil.find(items, item -> item.getLookupString().equals("AsynchronousServerSocketChannel")));
     assertEquals(JBColor.RED, p.getItemTextForeground());
 
     myFixture.type("\n.s");
     myFixture.completeBasic();
-    p = NormalCompletionFixture.renderElement(myFixture.getLookup().getItems().get(0));
+    items = EdtTestUtil.runInEdtAndGet(() -> myFixture.getLookup().getItems());
+    p = NormalCompletionFixture.renderElement(items.get(0));
     assertEquals("shutdownInput", p.getItemText());
     assertEquals(JBColor.RED, p.getItemTextForeground());
 
     p = NormalCompletionFixture.renderElement(
-      ContainerUtil.find(myFixture.getLookup().getItems(), item -> item.getLookupString().equals("isConnected")));
+      ContainerUtil.find(items, item -> item.getLookupString().equals("isConnected")));
     assertEquals(JBColor.foreground(), p.getItemTextForeground());
   }
 
@@ -188,8 +225,9 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
   //  This is a bug in DUMB_RUNTIME_ONLY_INDEX implementation, not in the test
   // @NeedsIndex.ForStandardLibrary
   @NeedsIndex.Full
+  @Test
   public void testSeeminglyScrambledSubclass() {
-    PsiTestUtil.addLibrary(getModule(), JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/normal/seemsScrambled.jar");
+    PsiTestUtil.addLibrary(myFixture.getModule(), JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/normal/seemsScrambled.jar");
     myFixture.configureByText("a.java", """
       import test.Books;
 
@@ -204,14 +242,15 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
   }
 
   @NeedsIndex.Full
+  @Test
   public void testDifferentJdksInDifferentModules() throws IOException {
     ((StatisticsManagerImpl)StatisticsManager.getInstance()).enableStatistics(myFixture.getTestRootDisposable());
 
     Module anotherModule =
-      PsiTestUtil.addModule(getProject(), JavaModuleType.getModuleType(), "another", myFixture.getTempDirFixture().findOrCreateDir("another"));
+      PsiTestUtil.addModule(myFixture.getProject(), JavaModuleType.getModuleType(), "another", myFixture.getTempDirFixture().findOrCreateDir("another"));
     ModuleRootModificationUtil.setModuleSdk(anotherModule, IdeaTestUtil.getMockJdk17());
     Sdk jdk14 = IdeaTestUtil.getMockJdk14();
-    WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(jdk14, getTestRootDisposable()));
+    WriteAction.runAndWait(() -> ProjectJdkTable.getInstance().addJdk(jdk14, myFixture.getTestRootDisposable()));
     ModuleRootModificationUtil.setModuleSdk(myFixture.getModule(), jdk14);
     ModuleRootModificationUtil.addDependency(myFixture.getModule(), anotherModule);
 
@@ -224,14 +263,19 @@ public class HeavyCompletionTest extends JavaCodeInsightFixtureTestCase {
     myFixture.complete(CompletionType.SMART);
     myFixture.assertPreferredCompletionItems(0, "Runnable", "Thread");
     myFixture.type("\n");
+    // the insert handler of the anonymous class looks for the methods to implement in a non-blocking read action
+    EdtTestUtil.runInEdtAndWait(() -> NonBlockingReadActionImpl.waitForAsyncTaskCompletion());
 
     myFixture.configureByText("b.java", "class Usage {{ Decl.method(new <caret>); }}");
     myFixture.complete(CompletionType.SMART);
     myFixture.assertPreferredCompletionItems(0, "Runnable", "Thread");
     myFixture.type("\n");
+    // the insert handler of the anonymous class looks for the methods to implement in a non-blocking read action
+    EdtTestUtil.runInEdtAndWait(() -> NonBlockingReadActionImpl.waitForAsyncTaskCompletion());
   }
 
   @NeedsIndex.Full
+  @Test
   public void testSealedClassInJavaModule() {
     myFixture.addFileToProject("module-info.java", "module Module1 {}");
     myFixture.addFileToProject("bar/Child.java", "package bar;\nimport foo.*;\npublic final class Child implements Foo {}");
