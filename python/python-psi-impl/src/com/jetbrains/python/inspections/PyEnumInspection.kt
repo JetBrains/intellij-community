@@ -10,6 +10,7 @@ import com.intellij.psi.PsiNameIdentifierOwner
 import com.jetbrains.python.PyElementTypes
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PyPsiBundle
+import com.jetbrains.python.codeInsight.PyAenum
 import com.jetbrains.python.codeInsight.stdlib.PyStdlibTypeProvider
 import com.jetbrains.python.codeInsight.stdlib.PyStdlibTypeProvider.EnumAttributeInfo
 import com.jetbrains.python.codeInsight.stdlib.PyStdlibTypeProvider.EnumAttributeKind
@@ -117,13 +118,15 @@ class PyEnumInspection : PyInspection() {
        * The enum class body rejects a `_sunder_` name that the enum machinery does not use.
        */
       private fun validateSunderNames(pyClass: PyClass) {
-        val allowedNames = allowedSunderNames(LanguageLevel.forElement(pyClass))
+        val level = LanguageLevel.forElement(pyClass)
+        val isAenumEnum = PyAenum.isAenumEnum(pyClass, myTypeEvalContext)
+        val allowedNames = if (isAenumEnum) AENUM_SUNDER_NAMES else allowedSunderNames(level)
         val definitions: List<PyElement> = pyClass.classAttributes.filter { it.hasAssignedValue() } +
                                            pyClass.methods + pyClass.nestedClasses
         for (definition in definitions) {
           val name = definition.name ?: continue
           if (!PyNames.isSunder(name) || name in allowedNames) continue
-          if (name.startsWith("_repr_") && LanguageLevel.forElement(pyClass).isAtLeast(LanguageLevel.PYTHON313)) continue
+          if (!isAenumEnum && name.startsWith("_repr_") && level.isAtLeast(LanguageLevel.PYTHON313)) continue
           registerProblem(definition.nameIdentifierOrSelf(),
                           PyPsiBundle.problemMessage("INSP.enum.sunder.name.is.reserved", name),
                           ProblemHighlightType.GENERIC_ERROR)
@@ -179,6 +182,18 @@ private fun allowedSunderNames(level: LanguageLevel): Set<String> = when {
 
 private val SUNDER_NAMES_311 = setOf(
   "_order_", "_generate_next_value_", "_numeric_repr_", "_missing_", "_ignore_",
+  "_iter_member_", "_iter_member_by_value_", "_iter_member_by_def_",
+)
+
+/**
+ * The `_sunder_` names that the `EnumDict` of the [aenum](https://pypi.org/project/aenum/) package accepts on each Python
+ * version. Every other one is reserved.
+ */
+private val AENUM_SUNDER_NAMES = setOf(
+  "_init_", "_settings_", "_order_", "_ignore_", "_start_",
+  "_create_pseudo_member_", "_create_pseudo_member_values_",
+  "_generate_next_value_", "_boundary_", "_numeric_repr_",
+  "_missing_", "_missing_value_", "_missing_name_",
   "_iter_member_", "_iter_member_by_value_", "_iter_member_by_def_",
 )
 

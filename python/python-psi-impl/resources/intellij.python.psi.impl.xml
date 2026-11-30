@@ -1080,6 +1080,8 @@
     <pyDataclassParametersProvider implementation="com.jetbrains.python.codeInsight.stdlib.PyAttrsDataclassParametersProvider"/>
     <pyDataclassParametersProvider implementation="com.jetbrains.python.codeInsight.stdlib.PyDataclassTransformParametersProvider" id="dataclass_transform"/>
 
+    <pyEnumMemberDeclarationProvider implementation="com.jetbrains.python.codeInsight.PyAenumMemberDeclarationProvider"/>
+
     <!-- typing -->
     <typeProvider id="pyTypingTypeProvider" implementation="com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider"
                   order="after pyDataclassTypeProvider, before pythonDocstringTypeProvider"/>

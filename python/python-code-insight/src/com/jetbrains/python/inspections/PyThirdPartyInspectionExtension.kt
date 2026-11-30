@@ -2,6 +2,7 @@
 package com.jetbrains.python.inspections
 
 import com.intellij.util.containers.ContainerUtil
+import com.jetbrains.python.codeInsight.PyAenum
 import com.jetbrains.python.codeInsight.parseDataclassParameters
 import com.jetbrains.python.codeInsight.stdlib.PyAttrsDataclassType
 import com.jetbrains.python.psi.PyElement
@@ -36,9 +37,9 @@ class PyThirdPartyInspectionExtension : PyInspectionExtension() {
   }
 
   override fun ignoreUnresolvedMember(type: PyType, name: String, context: TypeEvalContext): Boolean {
-    return name == "__attrs_attrs__" &&
-           type is PyClassType &&
-           parseDataclassParameters(type.pyClass, context)?.type == PyAttrsDataclassType
+    if (type !is PyClassType) return false
+    if (name == "__attrs_attrs__") return parseDataclassParameters(type.pyClass, context)?.type == PyAttrsDataclassType
+    return !type.isDefinition && PyAenum.isAenumEnum(type.pyClass, context) && name in PyAenum.getInitNames(type.pyClass, context)
   }
 
   private fun resolvesTo(expression: PyExpression, qualifiedName: String, resolveContext: PyResolveContext): Boolean {
