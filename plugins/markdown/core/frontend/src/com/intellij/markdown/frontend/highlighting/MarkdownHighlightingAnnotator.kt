@@ -165,8 +165,10 @@ internal class MarkdownHighlightingAnnotator : Annotator, DumbAware {
     // Generic inherited styles are pulled only by leaf elements
     if (element.firstChild != null) return null
 
-    // Infer ancestor style only when has no own highlight
-    val ownStyleKey = element.primaryNonTextAttributesKey().takeUnless { element.isHtmlInCodeSpan() }
+    val ownStyleKey = element.primaryNonTextAttributesKey()?.takeUnless { key ->
+      element.isHtmlInCodeSpan() ||
+      (key == MarkdownHighlighterColors.AUTO_LINK && element.parentOfType(MarkdownElementTypes.LINK_DESTINATION) != null)
+    }
     val keys = if (ownStyleKey != null) {
       setOf(ownStyleKey)
     }

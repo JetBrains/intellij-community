@@ -84,6 +84,19 @@ class MarkdownHighlightingAnnotatorTest {
   }
 
   @Test
+  fun testInlineWebLinksUseDestinationHighlighting() {
+    val url = "https://github.com/jonathanlermitage/intellij-extra-icons-plugin/issues/113"
+    val autolink = "https://example.com"
+    myFixture.configureByText("test.md", "* [fix #113]($url)\n\n$autolink")
+    val highlights = myFixture.doHighlighting()
+
+    assertElementHighlightedWithKey(highlights, "fix", MarkdownHighlighterColors.LINK_TEXT)
+    assertElementHighlightedWithKey(highlights, url, MarkdownHighlighterColors.LINK_DESTINATION)
+    assertElementHighlightedWithKey(highlights, url, MarkdownHighlighterColors.AUTO_LINK, HighlightingState.NOT_HIGHLIGHTED)
+    assertElementHighlightedWithKey(highlights, autolink, MarkdownHighlighterColors.AUTO_LINK)
+  }
+
+  @Test
   fun testHighlightCoversTextAndMarkers() {
     val text = "A ==marked **bold**== text"
     myFixture.configureByText("test.md", text)
