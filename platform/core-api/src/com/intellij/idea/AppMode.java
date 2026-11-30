@@ -26,6 +26,7 @@ public final class AppMode {
   private static boolean dontReopenProjects;
   private static boolean isRemoteDevHost;
   private static boolean statisticsAllowedByStarter;
+  private static boolean isConfigImportPending;
 
   public static boolean isDisableNonBundledPlugins() {
     return disableNonBundledPlugins;
@@ -67,6 +68,28 @@ public final class AppMode {
   @ApiStatus.Internal
   public static void setStatisticsAllowedByStarter(boolean value) {
     statisticsAllowedByStarter = value;
+  }
+
+  /// Tells whether the config import is pending: the process is headless, it skipped the config import of its own
+  /// config directory, and at its start the marker file `migrate.config` asks to merge the config of the previous
+  /// version.
+  ///
+  /// The next start with a UI then imports the config into the same directory.
+  /// So such a process must not write the settings that the config import brings.
+  /// The flag does not change while the process runs.
+  /// A remote development host never has this flag, because no start with a UI follows it.
+  @ApiStatus.Internal
+  public static boolean isConfigImportPending() {
+    return isConfigImportPending;
+  }
+
+  /// Sets the flag of [#isConfigImportPending()].
+  ///
+  /// `importConfigIfNeeded` in `com/intellij/platform/ide/bootstrap/config.kt` calls it once at startup.
+  /// The readers are `SettingsMigrationRunner` and `AppLayerService` of settings v2.
+  @ApiStatus.Internal
+  public static void setConfigImportPending(boolean value) {
+    isConfigImportPending = value;
   }
 
   /// Returns `true` if the IDE is running as a remote development host.
