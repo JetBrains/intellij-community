@@ -20,7 +20,6 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.projectRoots.ex.JavaSdkUtil
 import com.intellij.openapi.util.UserDataHolderBase
-import com.intellij.project.IntelliJProjectConfiguration
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
@@ -29,12 +28,18 @@ import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ArrayUtilRt
+import com.intellij.util.PathUtil
 import com.intellij.util.asSafely
 import com.intellij.util.containers.ContainerUtil
+import org.apiguardian.api.API
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.annotations.TestOnly
+import org.jspecify.annotations.NullMarked
+import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.platform.commons.JUnitException
+import org.opentest4j.MultipleFailuresError
 import java.util.function.Consumer
 
 /**
@@ -193,8 +198,13 @@ fun jvmTestDiffUpdateFixture(tune: Consumer<JavaModuleFixtureBuilder<*>> = Consu
     val fixture = javaModuleCodeInsightFixture(PathManager.getHomePath(), true) { moduleBuilder ->
       moduleBuilder.addLibrary("junit4", *ArrayUtilRt.toStringArray(JavaSdkUtil.getJUnit4JarPaths()))
       // The Jupiter assert takes the message as the last argument, so the fixtures need the Jupiter API too.
-      moduleBuilder.addLibrary("junit6", *ArrayUtilRt.toStringArray(
-        IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit6", "JUnit6").classesPaths))
+      moduleBuilder.addLibrary("junit6",
+                               PathUtil.getJarPathForClass(Assertions::class.java), // api
+                               PathUtil.getJarPathForClass(JUnitException::class.java), // common
+                               PathUtil.getJarPathForClass(API::class.java), // apiguardian
+                               PathUtil.getJarPathForClass(NullMarked::class.java), // jspecify
+                               PathUtil.getJarPathForClass(MultipleFailuresError::class.java) // opentest4j
+      )
       tune.accept(moduleBuilder)
     }.init()
     initialized(JvmTestDiffUpdateFixture(fixture)) {}
