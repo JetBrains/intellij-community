@@ -32,7 +32,12 @@ public final class CodeFormattingData {
 
   private final @NotNull PsiFile myPsiFile;
 
-  private CodeFormattingData(@NotNull PsiFile file) { myPsiFile = file; }
+  private long myModificationStamp;
+
+  private CodeFormattingData(@NotNull PsiFile file) {
+    myPsiFile = file;
+    myModificationStamp = file.getModificationStamp();
+  }
 
   public static @NotNull CodeFormattingData getOrCreate(@NotNull PsiFile psiFile) {
     CodeFormattingData formattingData = psiFile.getUserData(CODE_FORMATTING_DATA_KEY);
@@ -67,6 +72,11 @@ public final class CodeFormattingData {
   @NotNull Set<TextRange> getInjectedRanges(@NotNull TextRange range) {
     if (myPsiFile.getProject().isDefault() || range.isEmpty()) return Collections.emptySet();
     if ("Rust".equals(myPsiFile.getLanguage().getID())) return Collections.emptySet();
+    var modificationStamp = myPsiFile.getModificationStamp();
+    if (myModificationStamp != modificationStamp) {
+      injectedFileRangesMap.clear();
+      myModificationStamp = modificationStamp;
+    }
     Set<TextRange> injectedRanges = injectedFileRangesMap.get(range.getStartOffset());
     if (injectedRanges == null) {
       injectedRanges = collectInjectedRanges(range);
