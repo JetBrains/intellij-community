@@ -86,3 +86,21 @@ a:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModelBase
 - f:getSubmitAvailableState():kotlinx.coroutines.flow.StateFlow
 - selectRepoAndAccount(git4idea.remote.hosting.HostedGitRemoteMapping,com.intellij.collaboration.auth.ServerAccount):V
 - submitSelection():V
+f:git4idea.ui.branch.MergeDirectionComponentFactory
+- sf:Companion:git4idea.ui.branch.MergeDirectionComponentFactory$Companion
+- <init>(git4idea.ui.branch.MergeDirectionModel,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function1):V
+- b:<init>(git4idea.ui.branch.MergeDirectionModel,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function1,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:create():javax.swing.JComponent
+f:git4idea.ui.branch.MergeDirectionComponentFactory$Companion
+- f:chooseBaseBranch(javax.swing.JComponent,git4idea.GitRemoteBranch,git4idea.ui.branch.GitRemoteMappingData,kotlin.jvm.functions.Function1):V
+git4idea.ui.branch.MergeDirectionModel
+- a:addAndInvokeDirectionChangesListener(kotlin.jvm.functions.Function0):V
+- a:getBaseBranch():git4idea.GitRemoteBranch
+- a:getBaseRepo():java.lang.Object
+- a:getHeadBranch():git4idea.GitBranch
+- a:getHeadRepo():java.lang.Object
+- a:getHeadSetByUser():Z
+- a:getKnownRepoMappings():java.util.List
+- a:setBaseBranch(git4idea.GitRemoteBranch):V
+- a:setHead(java.lang.Object,git4idea.GitBranch):V
+- a:setHeadSetByUser(Z):V
