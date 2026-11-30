@@ -6726,6 +6726,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/inspectionsLocal/covariantEquals/local.kt");
         }
 
+        @TestMetadata("nullableParameterInValueClass.kt")
+        public void testNullableParameterInValueClass() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/covariantEquals/nullableParameterInValueClass.kt");
+        }
+
         @TestMetadata("override.kt")
         public void testOverride() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/covariantEquals/override.kt");
@@ -6749,6 +6754,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
         @TestMetadata("twoParameters.kt")
         public void testTwoParameters() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/covariantEquals/twoParameters.kt");
+        }
+
+        @TestMetadata("typedEqualsInValueClass.kt")
+        public void testTypedEqualsInValueClass() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/covariantEquals/typedEqualsInValueClass.kt");
+        }
+
+        @TestMetadata("typedEqualsInValueClassWithoutFeature.kt")
+        public void testTypedEqualsInValueClassWithoutFeature() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/covariantEquals/typedEqualsInValueClassWithoutFeature.kt");
         }
     }
 

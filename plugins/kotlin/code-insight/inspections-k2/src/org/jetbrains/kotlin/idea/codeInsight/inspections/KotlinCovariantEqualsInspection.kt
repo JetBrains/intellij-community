@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeInsight.inspections
 
 import com.intellij.codeInspection.ProblemsHolder
@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.inspections.AbstractKotlinInspection
+import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringSymbolUtils.matchesEqualsMethodSignature
 import org.jetbrains.kotlin.idea.codeinsight.utils.isEqualsMethodSymbol
 import org.jetbrains.kotlin.idea.codeinsight.utils.isNullableAnyType
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -30,6 +31,8 @@ class KotlinCovariantEqualsInspection : AbstractKotlinInspection() {
             val parameterSymbol = parameter.symbol
             val parameterType = parameterSymbol.returnType
             if (parameterType.isNullableAnyType()) return
+            val functionSymbol = function.symbol as? KaNamedFunctionSymbol ?: return
+            if (matchesEqualsMethodSignature(functionSymbol)) return
 
             val hasOverrideEquals = classOrObject.declarations.any { declaration ->
                 declaration is KtNamedFunction &&
