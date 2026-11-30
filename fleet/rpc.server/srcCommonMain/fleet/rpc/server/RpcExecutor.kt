@@ -45,6 +45,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -109,7 +111,15 @@ class RpcExecutor private constructor(
               when (message) {
                 is TransportMessage.Envelope -> {
                   runCatching { message.parseMessage() }
-                    .onSuccess { executor.processRpcMessage(message.origin, it) }
+                    .onSuccess { rpcMessage ->
+                      try {
+                        executor.processRpcMessage(message.origin, rpcMessage)
+                      }
+                      catch (ex: Throwable) {
+                        currentCoroutineContext().ensureActive()
+                        logger.error(ex) { "Failed to process $rpcMessage" }
+                      }
+                    }
                     .onFailure { logger.error(it) { "Failed to deserialize envelope" } }
                 }
                 is TransportMessage.RouteClosed -> {
@@ -156,8 +166,16 @@ class RpcExecutor private constructor(
           return
         }
         val serviceScope = impl.serviceScope ?: fallbackCoroutineScope
-        val requestJob = Job(serviceScope.coroutineContext[Job])
-        val signature = impl.remoteApiDescriptor.getSignature(message.method)
+        val signature = try {
+          impl.remoteApiDescriptor.getSignature(message.method)
+        }
+        catch (ex: IllegalStateException) {
+          logger.warn(ex) { "Failed to find rpc method for $message" }
+          send(RpcMessage.CallFailure(message.requestId,
+                                      FailureInfo(requestError = "Unknown method ${message.classMethodDisplayName()}: ${ex.message}"))
+                 .seal(destination = clientId, origin = route))
+          return
+        }
         val args = try {
           signature.parameters.map { p ->
             val parameterName = p.parameterName
@@ -188,6 +206,7 @@ class RpcExecutor private constructor(
           return
         }
 
+        val requestJob = Job(serviceScope.coroutineContext[Job])
         registerRequest(message.requestId, requestJob, clientId)
         val requestContext = requestJob +
                              serviceScope.coroutineContext.coroutineNameAppended(message.displayName) +
