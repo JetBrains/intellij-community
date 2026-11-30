@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.Callable;
 
 public final class CodeCleanupCodeProcessor extends AbstractLayoutCodeProcessor {
 
@@ -39,13 +39,13 @@ public final class CodeCleanupCodeProcessor extends AbstractLayoutCodeProcessor 
   }
 
   @Override
-  protected @NotNull FutureTask<Boolean> prepareTask(final @NotNull PsiFile psiFile, final boolean processChangedTextOnly) {
-    return new FutureTask<>(() -> {
+  protected @NotNull Callable<Boolean> prepareWriteTask(final @NotNull PsiFile psiFile, final boolean processChangedTextOnly) {
+    return () -> {
       if (!psiFile.isValid()) return false;
       Collection<TextRange> ranges = getRanges(psiFile, processChangedTextOnly);
       GlobalInspectionContextBase.cleanupElements(myProject, null, descriptor -> isInRanges(ranges, descriptor), myProfile, psiFile);
       return true;
-    });
+    };
   }
 
   public void setProfile(InspectionProfileImpl profile) {

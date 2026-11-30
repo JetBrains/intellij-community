@@ -39,7 +39,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.Callable;
 import java.util.function.BooleanSupplier;
 
 import static com.intellij.codeInsight.actions.OptimizeImportsProcessor.NotificationInfo.NOTHING_CHANGED_NOTIFICATION;
@@ -118,9 +118,9 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
    * <ul>
    *   <li>if every applicable {@link ImportOptimizer} returns the default
    *   {@link ImportOptimizer.ActionMode#WRITE_COMMAND_ACTION},
-   *   the result of {@link OptimizeImportsProcessor#prepareTask} is run under write action as usual.</li>
+   *   the result of {@link OptimizeImportsProcessor#prepareWriteTask} is run under write action as usual.</li>
    *   <li>if any optimizer requests {@link ImportOptimizer.ActionMode#EDT}, the platform
-   *   opens only the undo command (no write action). The result of {@link OptimizeImportsProcessor#prepareTask}
+   *   opens only the undo command (no write action). The result of {@link OptimizeImportsProcessor#prepareWriteTask}
    *   (i.e. the {@code Runnable} produced by {@link ImportOptimizer#processFile})
    *   is then expected to enter a write action itself, e.g. via
    *   {@link com.intellij.openapi.application.ex.ApplicationEx#runWriteActionWithCancellableProgressInDispatchThread},
@@ -165,36 +165,36 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
   }
 
   @Override
-  protected @NotNull FutureTask<Boolean> prepareTask(@NotNull PsiFile psiFile, boolean processChangedTextOnly) {
+  protected @NotNull Callable<Boolean> prepareWriteTask(@NotNull PsiFile psiFile, boolean processChangedTextOnly) {
     if (ReadAction.computeBlocking(() -> DumbService.isDumb(psiFile.getProject()))) {
-      return emptyTask();
+      return emptyCallable();
     }
 
     awaitFileCodeStyleSettingsBlocking(psiFile);
 
     if (DumbService.isDumb(psiFile.getProject())) {
-      return emptyTask();
+      return emptyCallable();
     }
 
     final List<Runnable> runnablesSuspendOptimizers = OptimizeImportsSuspendHelper.collectSuspendOptimizers(psiFile);
 
     return ReadAction.nonBlocking(() -> {
       if (DumbService.isDumb(psiFile.getProject()) || !psiFile.isValid()) {
-        return emptyTask();
+        return emptyCallable();
       }
 
       List<Runnable> runnables = new SmartList<>();
       runnables.addAll(collectOptimizers(psiFile));
       runnables.addAll(runnablesSuspendOptimizers);
       if (runnables.isEmpty()) {
-        return emptyTask();
+        return emptyCallable();
       }
 
       List<BooleanSupplier> hints = !myAddUnambiguousImports || ApplicationManager.getApplication().isDispatchThread()
                                     ? Collections.emptyList()
                                     : collectAutoImports(psiFile);
 
-      return new FutureTask<>(() -> {
+      Callable<Boolean> writeTask = () -> {
         ThreadingAssertions.assertEventDispatchThread();
         CoreCodeStyleUtil.setSequentialProcessingAllowed(false);
         try {
@@ -208,7 +208,9 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
         finally {
           CoreCodeStyleUtil.setSequentialProcessingAllowed(true);
         }
-      }, true);
+        return true;
+      };
+      return writeTask;
     }).executeSynchronously();
   }
 

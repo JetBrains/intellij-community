@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.Callable;
 
 public class RearrangeCodeProcessor extends AbstractLayoutCodeProcessor {
 
@@ -80,13 +80,13 @@ public class RearrangeCodeProcessor extends AbstractLayoutCodeProcessor {
   }
 
   @Override
-  protected @NotNull FutureTask<Boolean> prepareTask(final @NotNull PsiFile psiFile, final boolean processChangedTextOnly) {
+  protected @NotNull Callable<Boolean> prepareWriteTask(final @NotNull PsiFile psiFile, final boolean processChangedTextOnly) {
     // Task prepared by prepareTask is executed on EDT, but calculation of VCS changes may include operations
     // forbidden on EDT (e.g., git cli invocations).
     // It should not be wrapped in read action, as needsReadActionToPrepareTask returns true.
     Collection<TextRange> preComputedRanges =
       !processChangedTextOnly ? null : VcsFacade.getInstance().getChangedTextRanges(myProject, psiFile);
-    return new FutureTask<>(() -> {
+    return () -> {
       try {
         Collection<TextRange> ranges = preComputedRanges == null ? getRangesToFormat(psiFile, processChangedTextOnly) : preComputedRanges;
         Document document = PsiDocumentManager.getInstance(myProject).getDocument(psiFile);
@@ -109,7 +109,7 @@ public class RearrangeCodeProcessor extends AbstractLayoutCodeProcessor {
         handleFileTooBigException(LOG, e, psiFile);
         return false;
       }
-    });
+    };
   }
 
   private @NotNull Runnable prepareRearrangeCommand(final @NotNull PsiFile psiFile, final @NotNull Collection<TextRange> ranges) {

@@ -282,6 +282,7 @@ c:com.intellij.codeInsight.actions.OptimizeImportsProcessor
 - <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor):V
 - s:getCommandName():java.lang.String
 - p:needsReadActionToPrepareTask():Z
+- p:prepareWriteTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.Callable
 com.intellij.codeInsight.actions.OptionalReformatActions
 - doNotKeepLineBreaks():Z
 - isCodeCleanup():Z
@@ -294,6 +295,7 @@ c:com.intellij.codeInsight.actions.RearrangeCodeProcessor
 - com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
 - <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor):V
 - <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.Runnable,Z):V
+- p:prepareWriteTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.Callable
 c:com.intellij.codeInsight.actions.ReformatCodeAction
 - com.intellij.ide.lightEdit.LightEditCompatible
 - com.intellij.openapi.actionSystem.AnAction
