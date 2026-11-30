@@ -32,6 +32,7 @@ import com.intellij.openapi.startup.StartupManager
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.IdeFrame
 import com.intellij.openapi.wm.WindowManager
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.ui.AppIcon
 import com.intellij.ui.mac.foundation.Foundation
@@ -81,7 +82,8 @@ fun initMacApplication(mainScope: CoroutineScope) {
       val showSettingsUtil = serviceAsync<ShowSettingsUtil>()
       // we should not use RW to get focused frame - pure UI should be enough
       val project = withContext(Dispatchers.ui(CoroutineSupport.UiDispatcherKind.STRICT)) {
-        (ideFocusManager.lastFocusedIdeWindow as? IdeFrame)?.project
+        // a frame that shows frame guests gives its active project, see WindowManagerEx.getActiveProject
+        (ideFocusManager.lastFocusedIdeWindow as? IdeFrame)?.project?.let(IdeFrameGuests::activeProjectOf)
       }
 
       if (project == null || project.isDefault) {

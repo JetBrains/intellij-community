@@ -46,6 +46,7 @@ import com.intellij.openapi.ui.DialogWrapperDialog
 import com.intellij.openapi.ui.MessageDialogBuilder
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.ui.navigation.Place
 import com.intellij.util.asSafely
@@ -490,9 +491,13 @@ private fun showOpenSettings(requester: Project): Boolean {
   return SettingsNonModalDialog.navigateOpenDialog(project, null, toSelect) || SettingsToolWindowManager.showIfCreated(project, toSelect)
 }
 
-/** Makes the Settings window of [groups] show [requester], when the project selector of the window lists it. */
+/**
+ * Makes the Settings window of [groups] show [requester]. A requester that the project selector of the window does not list
+ * stands for the active project of its frame. A frame owner without settings of its own is such a requester.
+ */
 internal fun selectRequester(groups: List<ConfigurableGroup>, requester: Project) {
-  SettingsFrameProjects.of(groups)?.select(requester)
+  val projects = SettingsFrameProjects.of(groups) ?: return
+  projects.select(if (requester in projects.projects) requester else IdeFrameGuests.activeProjectOf(projects.frameOwner))
 }
 
 private fun getDialogWrapperFor(component: Component): DialogWrapper? {

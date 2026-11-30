@@ -44,6 +44,7 @@ import com.intellij.openapi.wm.ex.ProjectFrameProjectOrderListener
 import com.intellij.openapi.wm.ex.ProjectFrameProjectOrderProvider
 import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.openapi.wm.ex.WindowManagerEx
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -670,6 +671,37 @@ internal class SettingsFrameProjectsTest {
       waitFor("the tab of the frame guest") { tabs.selectedInfo?.`object` === guest }
       waitFor("the page of the frame guest") { ConfigurableWrapper.cast(FrameProjectsTestProjectPage::class.java, page) === pagesByProject.get(guest) }
     }
+  }
+
+  @Test
+  fun `a Settings window shows the active project when a frame owner without settings of its own asks`(): Unit = inFrame { disposable ->
+    suppressSettingsOfOwner(disposable)
+    val windowManager = WindowManagerEx.getInstanceEx()
+    windowManager.addFrameGuest(owner, third)
+    // the frame owner stores the tab of `third` as the last selection
+    SettingsFrameProjects.create(owner)!!.select(third)
+    windowManager.setActiveProject(guest)
+    val projects = SettingsFrameProjects.create(owner)!!
+    val group = createGroup(projects, disposable)
+    assertThat(projects.projects).containsExactly(guest, third)
+    assertThat(projects.selected).isSameAs(third)
+
+    selectRequester(listOf(group), owner)
+
+    assertThat(projects.selected).isSameAs(guest)
+  }
+
+  @Test
+  fun `a frame owner in the selector keeps its own tab`(): Unit = inFrame { disposable ->
+    WindowManagerEx.getInstanceEx().setActiveProject(guest)
+    assertThat(IdeFrameGuests.activeProjectOf(owner)).describedAs("The frame guest is the active project of the frame").isSameAs(guest)
+    val projects = SettingsFrameProjects.create(owner)!!
+    val group = createGroup(projects, disposable)
+    projects.select(guest)
+
+    selectRequester(listOf(group), owner)
+
+    assertThat(projects.selected).isSameAs(owner)
   }
 
   @Test
