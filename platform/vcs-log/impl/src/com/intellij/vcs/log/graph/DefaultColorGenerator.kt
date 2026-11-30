@@ -36,6 +36,11 @@ class DefaultColorGenerator(coroutineScope: CoroutineScope) : ColorGenerator {
   }
 
   companion object {
+    /**
+     * The color id of a head with no reference. [getColor] gives black for it.
+     */
+    const val DEFAULT_COLOR: Int = 0
+
     private val saturation get() = namedFloat("VersionControl.Log.Graph.saturation", 0.4f).coerceIn(0f, 1f)
     private val brightness get() = namedFloat("VersionControl.Log.Graph.brightness", 0.65f).coerceIn(0f, 1f)
     private val buffer = FloatArray(3)
@@ -58,7 +63,7 @@ class DefaultColorGenerator(coroutineScope: CoroutineScope) : ColorGenerator {
     private fun rangeFix(n: Int) = abs(n % 100) + 70
 
     private fun putDefaultColor(map: Int2ObjectOpenHashMap<JBColor>) {
-      map.put(GraphColorManagerImpl.DEFAULT_COLOR, JBColor.BLACK)
+      map.put(DEFAULT_COLOR, JBColor.BLACK)
     }
 
     private fun namedFloat(name: String, default: Float): Float {
