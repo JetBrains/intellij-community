@@ -2,7 +2,7 @@
 package git4idea.repo
 
 import com.intellij.testFramework.junit5.TestApplication
-import git4idea.config.GitVersion
+import git4idea.test.EnabledIfGitDefaultsToReftable
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.git
 import git4idea.test.gitSingleRepoContextFixture
@@ -10,28 +10,18 @@ import git4idea.test.makeCommit
 import git4idea.test.setupDefaultUsername
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 
 @TestApplication
+@EnabledIfGitDefaultsToReftable
 internal class GitRecentProjectsBranchesServiceReftableTest {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
 
-  @BeforeEach
-  fun check() {
-    assumeTrue(isVersionSupported(), "Refs command is supported only since Git 2.46")
-  }
-
-  private fun isVersionSupported(): Boolean {
-    return context.vcs.version.isLaterOrEqual(GitVersion(2, 46, 0, 0))
-  }
   @Test
   fun `test branch is resolved in case of reftable format is used`(): Unit = with(context) {
-    git("refs migrate --ref-format=reftable")
     val actual = runBlocking {
       GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
     }
@@ -41,7 +31,6 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
   @Test
   fun `test detached HEAD with reftable format`(): Unit = with(context) {
     makeCommit("1")
-    git("refs migrate --ref-format=reftable")
     git("checkout HEAD^")
     val actual = runBlocking {
       GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
@@ -81,7 +70,6 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
     // Branch names > 255 chars are impossible with loose refs (filesystem NAME_MAX limit)
     // but work fine in reftable format where refs are stored in binary files
     val longName = "feature/" + "a".repeat(300)
-    git("refs migrate --ref-format=reftable")
     git("checkout -b $longName")
     val actual = runBlocking {
       GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
@@ -96,7 +84,6 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
     // The reftable default block size is 4096 bytes. The full ref name (refs/heads/<branch>)
     // plus record overhead must fit in one block. A 3900-char branch name is close to this limit.
     val nearLimitName = "b".repeat(3900)
-    git("refs migrate --ref-format=reftable")
     git("checkout -b $nearLimitName")
     val actual = runBlocking {
       GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
@@ -109,7 +96,6 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
   @Test
   fun `test reftable with branch name containing slashes`(): Unit = with(context) {
     val slashyName = "team/user/feature/JIRA-1234/implement-something"
-    git("refs migrate --ref-format=reftable")
     git("checkout -b $slashyName")
     val actual = runBlocking {
       GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
@@ -122,7 +108,6 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
   @Test
   fun `test reftable with unicode branch name`(): Unit = with(context) {
     val unicodeName = "feature/добавить-функцию"
-    git("refs migrate --ref-format=reftable")
     git("checkout -b $unicodeName")
     val actual = runBlocking {
       GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
@@ -134,7 +119,6 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
 
   @Test
   fun `test project path is in git worktree with reftable format`(): Unit = with(context) {
-    git("refs migrate --ref-format=reftable")
     val worktree = "feature"
     git("worktree add $worktree")
 
@@ -161,7 +145,6 @@ private fun GitSingleRepoContext.initSha256ReftableRepo(): Path {
   touch("initial.txt")
   git(project, "add initial.txt")
   git(project, "commit -m initial")
-  git(project, "refs migrate --ref-format=reftable")
   cd(projectPath) // restore working dir
   return repoDir
 }
