@@ -448,6 +448,7 @@
       <add-to-group group-id="ToolWindowTabContextMenu"/>
     </action>
     <action id="MoveToolWindowTabFromEditorToToolWindowAction" class="com.intellij.openapi.wm.impl.tabInEditor.MoveToolWindowTabFromEditorToToolWindowAction"
+            use-shortcut-of="MoveToolWindowTabToEditorAction"
             icon="AllIcons.General.OpenInToolWindow"/>
     <action id="PinToolwindowTab" class="com.intellij.ui.content.tabs.PinToolwindowTabAction" use-shortcut-of="PinActiveTab"/>
     <action id="JumpToLastWindow" class="com.intellij.ide.actions.JumpToLastWindowAction"/>
