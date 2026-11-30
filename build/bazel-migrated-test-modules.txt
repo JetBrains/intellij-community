@@ -185,7 +185,9 @@ intellij.jvm.analysis.java.tests.console
 intellij.jvm.analysis.java.tests.logging
 intellij.jvm.analysis.java.tests.refactoring
 intellij.kotlin.builder.jps.tests
+intellij.kotlin.gradle.gradle.tests
 intellij.kotlin.gradle.tooling.impl.tests
+intellij.kotlin.gradle.tooling.tests
 intellij.kotlin.jvm.debugger.eval4j.tests
 intellij.kotlin.jvm.debugger.performance.test
 intellij.kotlin.jvm.debugger.test
@@ -416,6 +418,7 @@ intellij.yaml.backend.tests.exploratory
 intellij.yaml.tests
 kotlin.gradle.gradle-java.tests
 kotlin.gradle.gradle-java.tests.shared
+kotlin.gradle.gradle-java.tests.shared.tests.functional
 kotlin.jps.graphImplementationTests
 intellij.kotlin.j2k.tests
 intellij.kotlin.i18n.tests

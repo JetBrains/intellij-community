@@ -3,6 +3,16 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+filegroup(
+    name = "statisticsSources",
+    testonly = True,
+    srcs = [
+        "src/org/jetbrains/kotlin/idea/gradle/statistics/v2/flow/KotlinBuildToolFusMetric.kt",
+        "src/org/jetbrains/kotlin/idea/gradle/statistics/v2/flow/kotlinBuildToolEvents.kt",
+    ],
+    visibility = ["//plugins/kotlin/gradle/gradle/tests:__pkg__"],
+)
+
 ### auto-generated section `dev intellij.kotlin.gradle.gradle` start
 content_module_jar(module = ":gradle")
 ### auto-generated section `dev intellij.kotlin.gradle.gradle` end

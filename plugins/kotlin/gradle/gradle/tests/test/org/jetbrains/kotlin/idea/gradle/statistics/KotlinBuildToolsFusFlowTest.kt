@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.gradle.statistics
 
 import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.gradle.statistics.v2.flow.KotlinBuildToolFusFlowProcessor
 import org.junit.jupiter.api.Named.named
@@ -113,4 +114,8 @@ private data class TestData(
 }
 
 internal fun mapProfileNameToPathInResourcesSrc(name: String): Path =
-    Paths.get(PathManager.getCommunityHomePath(), "plugins/kotlin/gradle/gradle/tests/resources/kotlin-profile/$name")
+    if (BazelTestUtil.isUnderBazelTest) {
+        BazelTestUtil.getFileFromBazelRuntime("@community//plugins/kotlin/gradle/gradle/tests:resources/kotlin-profile/$name")
+    } else {
+        Paths.get(PathManager.getCommunityHomePath(), "plugins/kotlin/gradle/gradle/tests/resources/kotlin-profile/$name")
+    }

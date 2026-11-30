@@ -1,7 +1,7 @@
 package org.jetbrains.kotlin.idea.gradle.statistics
 
-import org.testng.annotations.BeforeMethod
-import org.testng.annotations.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 class ComposeLibraryUsagesCollectorTest {
     private lateinit var collector: ComposeLibraryUsagesCollector
 
-    @BeforeMethod
+    @BeforeEach
     fun setUp() {
         collector = ComposeLibraryUsagesCollector()
     }

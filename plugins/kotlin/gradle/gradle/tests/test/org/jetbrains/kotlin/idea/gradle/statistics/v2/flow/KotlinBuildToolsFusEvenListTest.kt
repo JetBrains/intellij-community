@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.gradle.statistics.v2.flow
 
 import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.common.BazelTestUtil
 import org.jetbrains.kotlin.idea.gradle.statistics.GradleStatisticsEventGroups
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -56,7 +57,13 @@ class KotlinBuildToolsFusEvenListTest {
     }
 
     private fun versionedSourceFile(fileName: String): File =
-        File(PathManager.getCommunityHomePath() + "/plugins/kotlin/gradle/gradle/src/org/jetbrains/kotlin/idea/gradle/statistics/v2/flow/" + fileName).normalize()
+        if (BazelTestUtil.isUnderBazelTest) {
+            BazelTestUtil.getFileFromBazelRuntime(
+                "@community//plugins/kotlin/gradle/gradle:src/org/jetbrains/kotlin/idea/gradle/statistics/v2/flow/$fileName"
+            ).toFile()
+        } else {
+            File(PathManager.getCommunityHomePath() + "/plugins/kotlin/gradle/gradle/src/org/jetbrains/kotlin/idea/gradle/statistics/v2/flow/" + fileName).normalize()
+        }
 
     private fun calculateFilesChecksum(files: List<File>): String {
         val digest = MessageDigest.getInstance("MD5")

@@ -2,6 +2,24 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+filegroup(
+    name = "testData",
+    srcs = glob(["resources/**"]),
+)
+
+jps_test(
+    name = "tests_test",
+    data = [
+        ":testData",
+        "//plugins/kotlin/gradle/gradle:statisticsSources",
+    ],
+    sandbox = True,
+    tags = ["kotlin-gradle-functional-tests"],
+    runtime_deps = [":tests_test_lib"],
+)
+
+### skip generation section `test intellij.kotlin.gradle.gradle.tests`
+
 ### auto-generated section `build intellij.kotlin.gradle.gradle.tests` start
 jvm_library(
     name = "tests_test_lib",
@@ -67,7 +85,6 @@ jvm_library(
         "//plugins/kotlin/run-configurations/jvm",
         "//plugins/groovy",
         "//plugins/kotlin/completion/tests-shared:kotlin-completion-tests-shared_test_lib",
-        "//libraries/testng",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
         "//platform/util-ex",
@@ -83,10 +100,3 @@ jps_module(
     target = "tests_test_lib",
 )
 ### auto-generated section `iml intellij.kotlin.gradle.gradle.tests` end
-
-### auto-generated section `test intellij.kotlin.gradle.gradle.tests` start
-jps_test(
-    name = "tests_test",
-    runtime_deps = [":tests_test_lib"],
-)
-### auto-generated section `test intellij.kotlin.gradle.gradle.tests` end

@@ -1,7 +1,9 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.gradle.diagnostic
 
-import org.testng.annotations.Test
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.common.BazelTestUtil
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -15,7 +17,7 @@ class CompilerInternalErrorTests {
         val expectedMessage = "Daemon compilation failed: null: daemonCompilationFail"
         val causeMessage = "java.lang.Exception"
 
-        readErrorFileAndProcessEvent(File("resources/errors-daemonCompilationFail.log")) { kotlinCompilerCrash, _ ->
+        readErrorFileAndProcessEvent(errorFile("errors-daemonCompilationFail.log")) { kotlinCompilerCrash, _ ->
             wasCalled = true
             assertEquals(
                 expectedMessage,
@@ -39,7 +41,7 @@ class CompilerInternalErrorTests {
                 "java.lang.AssertionError: Recursion detected on input: CityBuilder under LockBasedStorageManager@3c7d6839 (TopDownAnalyzer for JVM)"
         val secondAttachmentMessage = "expression.kt " +
                 "City.builder().record(\"Fontanka\", 76).build()"
-        readErrorFileAndProcessEvent(File("resources/errors-kotlinExceptionWithAttachments.log")) { kotlinCompilerCrash, _ ->
+        readErrorFileAndProcessEvent(errorFile("errors-kotlinExceptionWithAttachments.log")) { kotlinCompilerCrash, _ ->
             wasCalled = true
             assertEquals(
                 expectedMessage,
@@ -55,7 +57,7 @@ class CompilerInternalErrorTests {
     fun `parse file with kotlin version`() {
         var wasCalled = false
         val kotlinVersion = "1.8.255-SNAPSHOT"
-        readErrorFileAndProcessEvent(File("resources/errors-kotlinVersion.log")) { kotlinCompilerCrash, _ ->
+        readErrorFileAndProcessEvent(errorFile("errors-kotlinVersion.log")) { kotlinCompilerCrash, _ ->
             wasCalled = true
             assertEquals(kotlinVersion, kotlinCompilerCrash.version,
                          "expected kotlin version: \n$kotlinVersion but got \n${kotlinCompilerCrash.version}")
@@ -100,5 +102,12 @@ class CompilerInternalErrorTests {
         assertEquals("org.test.Foo.check(Foo.kt:20)", exception.stackTrace.single().toString())
         assertNull(exception.cause, "an empty level must not become an exception")
     }
+
+    private fun errorFile(fileName: String): File =
+        if (BazelTestUtil.isUnderBazelTest) {
+            BazelTestUtil.getFileFromBazelRuntime("@community//plugins/kotlin/gradle/gradle/tests:resources/$fileName").toFile()
+        } else {
+            File(PathManager.getCommunityHomePath(), "plugins/kotlin/gradle/gradle/tests/resources/$fileName")
+        }
 
 }
