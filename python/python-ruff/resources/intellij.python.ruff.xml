@@ -32,10 +32,11 @@
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.platform.vcs"/>
     <module name="intellij.platform.vcs.impl"/>
+    <module name="intellij.python.ast"/>
     <module name="intellij.python.community.execService"/>
     <module name="intellij.python.lsp.core"/>
     <module name="intellij.python.lsp.core.common"/>
-    <module name="intellij.python.psi"/>
+    <module name="intellij.python.parser"/>
     <module name="intellij.python.pytools.backend"/>
     <module name="intellij.python.pytools.backend.runtime"/>
     <module name="intellij.python.pytools.common"/>

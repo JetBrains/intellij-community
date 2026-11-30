@@ -17,7 +17,7 @@ import com.intellij.python.ruff.RuffUtil.RUFF_WEBSITE
 import com.intellij.python.ruff.codeinsight.RuffDocumentationUtil.isRuffCodeElement
 import com.intellij.util.ProcessingContext
 import com.jetbrains.python.PyTokenTypes
-import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.ast.PyAstFile
 import org.toml.lang.psi.TomlFile
 import org.toml.lang.psi.TomlLiteral
 
@@ -43,7 +43,7 @@ internal object RuffErrorCodeReferenceProvider : PsiReferenceProvider() {
 
   override fun getReferencesByElement(element: PsiElement, context: ProcessingContext): Array<out PsiReference> {
     return when (element.containingFile) {
-      is PyFile -> handlePythonFile(element)
+      is PyAstFile -> handlePythonFile(element)
       is TomlFile -> handleTomlFile(element)
       else -> null
     } ?: PsiReference.EMPTY_ARRAY

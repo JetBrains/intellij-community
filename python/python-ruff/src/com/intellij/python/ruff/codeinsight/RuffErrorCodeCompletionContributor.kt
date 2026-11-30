@@ -17,7 +17,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.python.ruff.RuffService
 import com.intellij.python.ruff.codeinsight.RuffDocumentationUtil.isRuffCodeElement
 import com.intellij.util.ProcessingContext
-import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.ast.PyAstFile
 import org.jetbrains.annotations.ApiStatus
 import org.toml.lang.TomlLanguage
 import org.toml.lang.psi.TomlArray
@@ -36,7 +36,7 @@ class RuffErrorCodeCompletionContributor : CompletionContributor() {
     // Python `ruff: noqa:` completion
     extend(
       CompletionType.BASIC,
-      psiComment().withParent<PyFile>().withText(StandardPatterns.string().startsWith("# ruff: noqa:")),
+      psiComment().withParent<PyAstFile>().withText(StandardPatterns.string().startsWith("# ruff: noqa:")),
       provider
     )
     // Python `noqa: ` completion
