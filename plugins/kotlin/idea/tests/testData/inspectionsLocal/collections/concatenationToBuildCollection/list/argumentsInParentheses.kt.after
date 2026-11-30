@@ -1,0 +1,26 @@
+// FIX: Convert to collection builder
+
+fun transform(v: Int) = v + 1
+fun transformIndexed(i: Int, v: Int) = i + v
+fun nullable(v: Int): Int? = v
+fun isOdd(v: Int) = v % 2 == 1
+
+fun main() {
+    val list = listOf(1, 2)
+    val f: (Int) -> Int = { it * 2 }
+    val a = buildList {
+        list.mapNotNullTo(this, ::nullable)
+        list.mapIndexedTo(this, ::transformIndexed)
+        list.filterTo(this, ::isOdd)
+        list.filterNotTo(this, ::isOdd)
+        list.mapTo(this, { it + 1 })
+        list.mapTo(this, f)
+        list.mapTo<Int, Int, _>(this, ::transform)
+        list.mapTo(this, /* comment */ ::transform)
+        list.mapTo(this, ::transform,)
+        list.mapTo(
+            this,
+            ::transform
+        )
+    }
+}

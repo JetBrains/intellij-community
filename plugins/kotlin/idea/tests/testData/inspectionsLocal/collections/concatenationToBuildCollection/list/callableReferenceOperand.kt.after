@@ -9,6 +9,7 @@ fun main() {
     val a = buildList {
         list.mapTo(this, ::transform)
         list.flatMapTo(this, ::digits)
+        list.mapTo(this, transform = ::transform)
         add(42)
     }
 }

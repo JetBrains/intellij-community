@@ -13489,6 +13489,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 KotlinTestUtils.runTest(this::doTest, this, testDataFilePath);
             }
 
+            @TestMetadata("argumentsInParentheses.kt")
+            public void testArgumentsInParentheses() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/argumentsInParentheses.kt");
+            }
+
             @TestMetadata("arrayOperand.kt")
             public void testArrayOperand() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/arrayOperand.kt");
@@ -13590,6 +13595,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             @TestMetadata("arrayOperandMinus.kt")
             public void testArrayOperandMinus() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/set/arrayOperandMinus.kt");
+            }
+
+            @TestMetadata("callableReferenceOperand.kt")
+            public void testCallableReferenceOperand() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/set/callableReferenceOperand.kt");
             }
 
             @TestMetadata("commentsBetweenOperands.kt")
