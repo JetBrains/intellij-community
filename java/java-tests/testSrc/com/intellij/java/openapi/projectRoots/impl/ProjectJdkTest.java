@@ -97,7 +97,9 @@ public class ProjectJdkTest {
     ((SdkType)jdk.getSdkType()).setupSdkPaths(jdk);
 
     try {
-      Runnable fix = ReadAction.computeBlocking(() -> MagicConstantInspection.getAttachAnnotationsJarFix(projectFixture.get()));
+      Runnable fix = ReadAction.nonBlocking(() -> MagicConstantInspection.getAttachAnnotationsJarFix(projectFixture.get()))
+        .inSmartMode(projectFixture.get())
+        .executeSynchronously();
       assertNull(fix);
 
       VirtualFile[] virtualFiles = jdk.getRootProvider().getFiles(AnnotationOrderRootType.getInstance());
