@@ -367,7 +367,7 @@ class MavenShCommandLineState(val environment: ExecutionEnvironment, private val
     }
 
     if (runnerSettings.isSkipTests) {
-      args.addProperty("skipTests", "true")
+      MavenRunnerSettings.SKIP_TESTS_PROPERTIES.forEach { args.addProperty(it, "true") }
     }
     if (generalSettings.isWorkOffline) {
       args.add("--offline")

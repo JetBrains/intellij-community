@@ -492,6 +492,28 @@ class ScriptMavenExecutionTest(mavenVersion: String, modelVersion: String) {
   }
 
   @Test
+  fun testShouldSkipSurefireAndFailsafeTestsWhenSkipTestsIsOn() = runBlocking {
+    maven.importProjectAsync("""
+         <groupId>test</groupId>
+         <artifactId>project</artifactId>
+         <version>1</version>
+         """
+    )
+    createFakeProjectWrapper()
+    maven.mavenGeneralSettings.mavenHomeType = MavenWrapper
+    val executionInfo = maven.execute(params = MavenRunnerParameters(
+      true, maven.projectPath.toCanonicalPath(),
+      null as String?,
+      mutableListOf("verify"), emptyList()),
+                                settings = MavenRunnerSettings().also {
+                                  it.isSkipTests = true
+                                })
+    assertTrue(executionInfo.stdout.contains(wrapperOutput), "Should run wrapper")
+    assertTrue(executionInfo.system.contains(" -DskipTests=true "), "Should skip the Surefire tests: ${executionInfo.system}")
+    assertTrue(executionInfo.system.contains(" -DskipITs=true "), "Should skip the Failsafe tests: ${executionInfo.system}")
+  }
+
+  @Test
   fun testShouldExecuteMavenScriptWithExtension() = runBlocking {
     maven.importProjectAsync("""
          <groupId>test</groupId>

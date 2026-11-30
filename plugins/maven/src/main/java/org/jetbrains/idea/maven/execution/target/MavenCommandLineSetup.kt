@@ -27,10 +27,10 @@ import com.intellij.openapi.util.io.FileUtil.namesEqual
 import com.intellij.openapi.util.io.FileUtil.toSystemDependentName
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VfsUtil
-import com.intellij.platform.util.annotations.paths.OsPath
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
+import com.intellij.platform.util.annotations.paths.OsPath
 import com.intellij.util.text.nullize
 import org.jetbrains.concurrency.AsyncPromise
 import org.jetbrains.concurrency.Promise
@@ -176,7 +176,7 @@ class MavenCommandLineSetup(
     val generalSettings: MavenGeneralSettings = mavenGeneralSettings(settings)
     val runnerSettings = mavenRunnerSettings(settings)
     if (runnerSettings.isSkipTests) {
-      commandLine.addParameter("-DskipTests=true")
+      MavenRunnerSettings.SKIP_TESTS_PROPERTIES.forEach { commandLine.addParameter("-D$it=true") }
     }
     mavenOptsValues.add(TargetValue.fixed("-Didea.version=${MavenUtil.getIdeaVersionToPassToMavenProcess()}"))
     if (runnerSettings.vmOptions.isNotBlank()) {

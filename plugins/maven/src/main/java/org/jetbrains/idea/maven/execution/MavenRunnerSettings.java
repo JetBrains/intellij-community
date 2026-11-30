@@ -5,12 +5,15 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.util.containers.DisposableWrapperList;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -20,6 +23,13 @@ public class MavenRunnerSettings implements Cloneable {
   public static final @NonNls String USE_INTERNAL_JAVA = ExternalSystemJdkUtil.USE_INTERNAL_JAVA;
   public static final @NonNls String USE_PROJECT_JDK = ExternalSystemJdkUtil.USE_PROJECT_JDK;
   public static final @NonNls String USE_JAVA_HOME = ExternalSystemJdkUtil.USE_JAVA_HOME;
+
+  /**
+   * The user properties that a Maven run sets to {@code true} when {@link #isSkipTests()} is {@code true}.
+   * Surefire reads {@code skipTests}, and Failsafe reads {@code skipITs}.
+   */
+  @ApiStatus.Internal
+  public static final @Unmodifiable List<@NonNls String> SKIP_TESTS_PROPERTIES = List.of("skipTests", "skipITs");
 
   private boolean delegateBuildToMaven = false;
   private @NotNull String jreName = USE_PROJECT_JDK;

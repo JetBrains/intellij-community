@@ -415,7 +415,9 @@ public final class MavenExternalParameters {
     encodeCoreAndRunnerSettings(project, coreSettings, mavenHome, parametersList);
 
     if (runnerSettings.isSkipTests()) {
-      parametersList.addProperty("skipTests", "true");
+      for (String property : MavenRunnerSettings.SKIP_TESTS_PROPERTIES) {
+        parametersList.addProperty(property, "true");
+      }
     }
 
     for (Map.Entry<String, String> entry : runnerSettings.getMavenProperties().entrySet()) {

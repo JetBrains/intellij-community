@@ -197,6 +197,7 @@ public class MavenRunConfigurationTest {
 
     assertTrue(parameters.getVMParametersList().hasParameter(runnerSettings.getVmOptions()));
     assertTrue(parameters.getProgramParametersList().hasParameter("-DskipTests=true"));
+    assertTrue(parameters.getProgramParametersList().hasParameter("-DskipITs=true"));
     assertEquals(runnerSettings.getEnvironmentProperties(), parameters.getEnv());
     assertEquals("mp1", parameters.getProgramParametersList().getPropertyValue("mp1"));
   }
