@@ -2,6 +2,29 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+filegroup(
+    name = "testData",
+    srcs = glob(["testData/**"]),
+)
+
+jps_test(
+    name = "envTests_test",
+    data = ["@community//platform/statistics/envTests:testData"],
+    env_inherit = [
+        "DOCKER_CERT_PATH",
+        "DOCKER_CONFIG",
+        "DOCKER_HOST",
+        "DOCKER_TLS_VERIFY",
+        "INTELLIJ_TESTCONTAINERS_REGISTRY_MIRRORS",
+        "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE",
+        "TESTCONTAINERS_HOST_OVERRIDE",
+    ],
+    tags = ["statistics-env-tests"],
+    runtime_deps = [":envTests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.statistics.envTests`
+
 ### auto-generated section `build intellij.platform.statistics.envTests` start
 jvm_library(
     name = "envTests_test_lib",
@@ -49,10 +72,3 @@ jps_module(
     target = "envTests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.statistics.envTests` end
-
-### auto-generated section `test intellij.platform.statistics.envTests` start
-jps_test(
-    name = "envTests_test",
-    runtime_deps = [":envTests_test_lib"],
-)
-### auto-generated section `test intellij.platform.statistics.envTests` end

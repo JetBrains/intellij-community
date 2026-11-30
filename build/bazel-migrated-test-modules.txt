@@ -305,6 +305,7 @@ intellij.platform.settings.v2.test
 intellij.platform.smRunner.tests
 intellij.platform.sqlite.tests
 intellij.platform.statistics.devkit.tests
+intellij.platform.statistics.envTests
 intellij.platform.statistics.tests
 intellij.platform.structuralSearch.tests
 intellij.platform.syntax.extensions.tests

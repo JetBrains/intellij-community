@@ -6,6 +6,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.common.ThreadLeakTracker
 import java.io.File
 
@@ -29,6 +30,9 @@ internal abstract class StatisticsServiceBaseTest : HeavyPlatformTestCase() {
   }
 
   protected fun getTestDataPath(): String {
+    if (BazelTestUtil.isUnderBazelTest) {
+      return BazelTestUtil.getFileFromBazelRuntime("@community//platform/statistics/envTests:testData").toString()
+    }
     return FileUtil.toSystemIndependentName(PlatformTestUtil.getCommunityPath()) + "/platform/statistics/envTests/testData/"
   }
 
