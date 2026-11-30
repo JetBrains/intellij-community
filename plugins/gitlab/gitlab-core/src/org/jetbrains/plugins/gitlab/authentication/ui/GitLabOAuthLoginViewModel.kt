@@ -13,9 +13,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.io.URLUtil
+import com.intellij.vcs.git.repo.GitRepositoriesHolder
+import com.intellij.vcs.git.repo.GitRepositoryModel
 import git4idea.remote.hosting.GitHostingUrlUtil
-import git4idea.remote.hosting.collectRemotes
-import git4idea.repo.GitRepositoryManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,12 +49,11 @@ internal class GitLabOAuthLoginViewModel(
   private val cs = parentCs.childScope(javaClass.name, Dispatchers.Default)
   private val loginLauncher = SingleCoroutineLauncher(cs)
 
-  val servers: List<String> =
-    (GitRepositoryManager.getInstance(project).collectRemotes().mapNotNull { getServerPath(it.url) } +
-     GitLabOAuthSettings.getInstance(project).state.customServers.mapNotNull { getServerPath(it.serverUri) })
-      .filter { !it.isDefault }
-      .map { it.uri }
-      .distinct()
+  /**
+   * The servers of the remotes with a fetched remote branch, and the custom servers, without gitlab.com.
+   * The view model reads the list once. If the git repositories are not known yet, the list holds only the custom servers.
+   */
+  val servers: List<String> = collectServers(getKnownRepositories())
 
   private val _serverUri: MutableStateFlow<String> = MutableStateFlow(requiredServerPath?.uri ?: servers.firstOrNull().orEmpty())
   private val _clientId: MutableStateFlow<String> = MutableStateFlow(getStoredClientId(_serverUri.value).orEmpty())
@@ -154,6 +153,22 @@ internal class GitLabOAuthLoginViewModel(
   private fun getStoredClientId(serverUri: String): String? {
     val uri = runCatching { URIUtil.normalizeAndValidateHttpUri(serverUri) }.getOrElse { return null }
     return GitLabOAuthSettings.getInstance(project).state.customServers.find { it.serverUri == uri }?.clientId
+  }
+
+  private fun getKnownRepositories(): List<GitRepositoryModel> {
+    val repositoriesHolder = GitRepositoriesHolder.getInstance(project)
+    return if (repositoriesHolder.initialized) repositoriesHolder.getAll() else emptyList()
+  }
+
+  private fun collectServers(repositories: List<GitRepositoryModel>): List<String> {
+    val remoteUrls = repositories.flatMap { repository ->
+      repository.state.remoteBranches.map { it.remote }.distinct().flatMap { it.urls + it.pushUrls }
+    }
+    return (remoteUrls.mapNotNull { getServerPath(it) } +
+            GitLabOAuthSettings.getInstance(project).state.customServers.mapNotNull { getServerPath(it.serverUri) })
+      .filter { !it.isDefault }
+      .map { it.uri }
+      .distinct()
   }
 
   private fun getServerPath(remoteUrl: String): GitLabServerPath? {
