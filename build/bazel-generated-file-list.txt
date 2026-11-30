@@ -931,8 +931,8 @@ platform/libraries/cglib intellij.libraries.cglib
 platform/locking-impl intellij.platform.locking.impl
 platform/lsp intellij.platform.lsp
 platform/lsp-impl intellij.platform.lsp.impl
-platform/lsp-impl/integrationTests intellij.platform.lsp.impl.integrationTests
-platform/lsp-impl/integrationTests/idePlugin intellij.platform.lsp.impl.integrationTests.idePlugin
+platform/lsp-impl/functionalTests intellij.platform.lsp.impl.functionalTests
+platform/lsp-impl/functionalTests/idePlugin intellij.platform.lsp.impl.functionalTests.idePlugin
 platform/lsp-impl/problems intellij.platform.lsp.impl.problems
 platform/lsp-impl/problems/tests intellij.platform.lsp.impl.problems.tests
 platform/lsp-impl/structureView intellij.platform.lsp.impl.structureView
