@@ -3,7 +3,7 @@ package com.intellij.java.codeInsight.completion.commands
 
 import com.intellij.codeInsight.completion.command.combineFragments
 import com.intellij.codeInsight.intention.impl.preview.IntentionPreviewDiffResult
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class CommandDocumentationProviderFragmentTest {

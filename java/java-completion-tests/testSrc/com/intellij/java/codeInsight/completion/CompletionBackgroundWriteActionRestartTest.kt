@@ -17,11 +17,11 @@ import com.intellij.openapi.progress.util.AbstractProgressIndicatorExBase
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndGet
 import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -60,7 +60,7 @@ class CompletionBackgroundWriteActionRestartTest {
     assertTrue(writer.done.await(30, TimeUnit.SECONDS), "The background write action did not finish")
     assertTrue(writer.stopQueued, "The cancellation did not wait for the stop event")
     assertNotNull(autoPopup.getLookup(), "The restart did not run")
-    assertContainsElements(myFixture.lookupElementStrings!!, RESTART_ITEM)
+    assertThat(myFixture.lookupElementStrings!!).contains(RESTART_ITEM)
   }
 
   private fun registerContributor(state: RestartState) {

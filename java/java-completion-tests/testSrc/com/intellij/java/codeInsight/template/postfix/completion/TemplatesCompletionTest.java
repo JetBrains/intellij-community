@@ -35,10 +35,10 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 
 import static com.intellij.codeInsight.completion.JavaCompletionAutoPopupFixtureKt.javaCompletionAutoPopupFixture;
-import static com.intellij.testFramework.UsefulTestCase.assertEmpty;
-import static com.intellij.testFramework.UsefulTestCase.assertInstanceOf;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -83,8 +83,8 @@ public class TemplatesCompletionTest {
     assertEquals(1, lookup.getItems().size());
     LookupElement item = lookup.getCurrentItem();
     assertNotNull(item);
-    assertInstanceOf(item, PostfixTemplateLookupElement.class);
-    assertInstanceOf(((PostfixTemplateLookupElement)item).getPostfixTemplate(), InstanceofExpressionPostfixTemplate.class);
+    assertInstanceOf(PostfixTemplateLookupElement.class, item);
+    assertInstanceOf(InstanceofExpressionPostfixTemplate.class, ((PostfixTemplateLookupElement)item).getPostfixTemplate());
   }
 
   @Test
@@ -104,13 +104,13 @@ public class TemplatesCompletionTest {
     type("not");
     LookupElement currentItem = getLookup().getCurrentItem();
     assertNotNull(currentItem);
-    assertInstanceOf(currentItem, PostfixTemplateLookupElement.class);
+    assertInstanceOf(PostfixTemplateLookupElement.class, currentItem);
     assertEquals(".not", currentItem.getLookupString());
 
     type("null");
     currentItem = getLookup().getCurrentItem();
     assertNotNull(currentItem);
-    assertInstanceOf(currentItem, PostfixTemplateLookupElement.class);
+    assertInstanceOf(PostfixTemplateLookupElement.class, currentItem);
     assertEquals(".notnull", currentItem.getLookupString());
   }
 
@@ -162,7 +162,7 @@ public class TemplatesCompletionTest {
   public void testDoNotCompleteTemplateInMultiCaretMode() {
     LiveTemplateCompletionContributor.setShowTemplatesInTests(true, myFixture.getTestRootDisposable());
     configureByFile();
-    assertEmpty(myFixture.complete(CompletionType.BASIC));
+    assertThat(myFixture.complete(CompletionType.BASIC)).isEmpty();
     checkResultByFile();
   }
 
@@ -229,7 +229,7 @@ public class TemplatesCompletionTest {
     LookupImpl lookup = getLookup();
     assertNotNull(lookup);
     LookupElement currentItem = lookup.getCurrentItem();
-    assertInstanceOf(currentItem, CompletionItemLookupElement.class);
+    assertInstanceOf(CompletionItemLookupElement.class, currentItem);
     type("\b");
   }
 
@@ -269,8 +269,8 @@ public class TemplatesCompletionTest {
       assertNotNull(lookup);
       LookupElement item = lookup.getCurrentItem();
       assertNotNull(item);
-      assertInstanceOf(item, PostfixTemplateLookupElement.class);
-      assertInstanceOf(((PostfixTemplateLookupElement)item).getPostfixTemplate(), expectedClass);
+      assertInstanceOf(PostfixTemplateLookupElement.class, item);
+      assertInstanceOf(expectedClass, ((PostfixTemplateLookupElement)item).getPostfixTemplate());
     }
     else {
       assertNull(lookup);

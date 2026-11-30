@@ -30,8 +30,8 @@ import java.util.LinkedHashMap;
 
 import static com.intellij.codeInsight.completion.LightCompletionFixtureKt.lightCompletionProjectFixture;
 import static com.intellij.java.codeInsight.ParameterInfoFixtureKt.parameterInfoFixture;
-import static com.intellij.testFramework.UsefulTestCase.assertInstanceOf;
-import static com.intellij.testFramework.UsefulTestCase.assertSize;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @NeedsIndex.SmartMode(reason = "Hints shouldn't work in dumb mode")
@@ -575,9 +575,9 @@ public class CompletionHintsTest {
       configureJava("class C { new LinkedHashMa<caret>x } }");
       complete();
       PsiMethod[] constructors = myFixture.findClass(LinkedHashMap.class.getName()).getConstructors();
-      assertSize(constructors.length, info.getItems());
+      assertThat(info.getItems()).hasSize(constructors.length);
       for (LookupElement item : info.getItems()) {
-        assertInstanceOf(item.getPsiElement(), PsiMethod.class);
+        assertInstanceOf(PsiMethod.class, item.getPsiElement());
       }
     });
   }

@@ -97,8 +97,8 @@ import java.util.function.BiConsumer;
 
 import static com.intellij.codeInsight.completion.JavaCompletionAutoPopupFixtureKt.javaCompletionAutoPopupFixture;
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
-import static com.intellij.testFramework.UsefulTestCase.assertSize;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -969,7 +969,7 @@ public class JavaAutoPopupTest {
       assertSame(CompletionPhase.NoCompletion, CompletionServiceImpl.getCompletionPhase());
     }));
 
-    assertSize(1, loggedErrors);
+    assertThat(loggedErrors).hasSize(1);
     assertTrue(loggedErrors.getFirst().contains("null!=CompletionProgressIndicator"), loggedErrors.getFirst());
 
     // the completion machinery is still usable afterwards

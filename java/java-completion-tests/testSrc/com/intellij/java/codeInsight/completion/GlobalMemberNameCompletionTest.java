@@ -13,7 +13,6 @@ import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingM
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.NeedsIndex;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -24,6 +23,7 @@ import java.util.List;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -250,7 +250,7 @@ public class GlobalMemberNameCompletionTest {
       assertFalse(tail.get(0).isGrayed());
       assertEquals(" (foo)", tail.get(1).text);
       assertTrue(tail.get(1).isGrayed());
-      UsefulTestCase.assertOrderedEquals(myFixture.getLookupElementStrings(), "abcmethod", "abcmethod1");
+      assertThat(myFixture.getLookupElementStrings()).containsExactly("abcmethod", "abcmethod1");
     });
   }
 
@@ -336,7 +336,9 @@ public class GlobalMemberNameCompletionTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("a.java", input);
 
-    LookupElement item = UsefulTestCase.assertOneElement(complete());
+    LookupElement[] items = complete();
+    assertThat(items).hasSize(1);
+    LookupElement item = items[0];
     if (importStatic) {
       ClassConditionKey<StaticallyImportable> key = ClassConditionKey.create(StaticallyImportable.class);
       item.as(key).setShouldBeImported(true);

@@ -16,7 +16,6 @@ import com.intellij.pom.java.LanguageLevel;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.NeedsIndex;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -29,6 +28,7 @@ import java.util.List;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -53,7 +53,7 @@ public final class LightModCompletionTest {
       int offset = myFixture.getEditor().getCaretModel().getOffset();
       LightModCompletionServiceImpl.getItems(
         myFixture.getFile(), offset, 1, CompletionType.BASIC, result::add);
-      UsefulTestCase.assertNotEmpty(result);
+      assertThat(result).isNotEmpty();
       ModCompletionItem first = result.getFirst();
       assertEquals("switch", first.mainLookupString());
       ActionContext context = ActionContext.from(myFixture.getEditor(), myFixture.getFile())

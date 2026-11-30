@@ -2,7 +2,7 @@
 package com.intellij.java.codeInsight.completion.ml;
 
 import com.intellij.codeInsight.completion.ml.JavaMLRankingProvider;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class JavaModelMetadataTest {
   @Test
