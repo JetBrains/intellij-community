@@ -8,6 +8,21 @@ dev_dist_plugin(
     jars = {
         "lib/tipsOfTheDay-plugin.jar": ["intellij.tipsOfTheDay.plugin"],
     },
+    library_descriptors = {
+        "@lib//:tips-tips-goland": "META-INF/tips-goland.xml",
+        "@lib//:tips-tips-clion": "META-INF/tips-clion.xml",
+        "@lib//:tips-tips-appcode": "META-INF/tips-appcode.xml",
+        "@lib//:tips-tips-phpstorm": "META-INF/tips-phpstorm.xml",
+        "@lib//:tips-tips-webstorm": "META-INF/tips-webstorm.xml",
+        "@lib//:tips-tips-datagrip": "META-INF/tips-datagrip.xml",
+        "@lib//:tips-tips-database-plugin": "META-INF/tips-database-plugin.xml",
+        "@lib//:tips-tips-big-data-tools": "META-INF/tips-big-data-tools.xml",
+        "@lib//:tips-tips-idea": "META-INF/tips-intellij-idea.xml",
+        "@lib//:tips-tips-idea-ce": "META-INF/tips-intellij-idea-community.xml",
+        "@lib//:tips-tips-pycharm-pro": "META-INF/tips-pycharm.xml",
+        "@lib//:tips-tips-pycharm-community": "META-INF/tips-pycharm-community.xml",
+        "@lib//:tips-tips-rubymine": "META-INF/tips-rubymine.xml",
+    },
     main_module = "intellij.tipsOfTheDay.plugin",
 )
 ### auto-generated section `dev intellij.tipsOfTheDay.plugin` end
