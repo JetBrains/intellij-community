@@ -4,6 +4,7 @@ package com.intellij.markdown.jcef.preview
 import com.intellij.find.FindManager
 import com.intellij.markdown.jcef.preview.impl.IncrementalDOMBuilder
 import com.intellij.markdown.jcef.preview.impl.JcefBrowserPipeImpl
+import com.intellij.markdown.jcef.preview.impl.addDisplayHandler
 import com.intellij.markdown.jcef.preview.impl.addRequestHandler
 import com.intellij.markdown.jcef.preview.impl.executeCancellableJavaScript
 import com.intellij.markdown.jcef.preview.impl.waitForPageLoad
@@ -17,9 +18,13 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.UserDataHolder
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.util.text.HtmlBuilder
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.components.JBLoadingPanel
 import com.intellij.ui.components.Magnificator
@@ -30,6 +35,7 @@ import com.intellij.ui.jcef.JCEFHtmlPanel
 import com.intellij.util.application
 import com.intellij.util.io.DigestUtil
 import com.intellij.util.net.NetUtils
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +52,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
+import org.cef.handler.CefDisplayHandlerAdapter
 import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.handler.CefResourceRequestHandler
 import org.cef.handler.CefResourceRequestHandlerAdapter
@@ -175,6 +182,9 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
     Disposer.register(this, PreviewStaticServer.instance.registerResourceProvider(imageResourceProvider))
 
     jbCefClient.addRequestHandler(MyFilteringRequestHandler(), cefBrowser, this)
+    if (isOffScreenRendering) {
+      jbCefClient.addDisplayHandler(PageTooltipHandler(), cefBrowser, this)
+    }
     jbCefClient.setProperty(JBCefClient.Properties.JS_QUERY_POOL_SIZE, 20)
 
     browserPipe.subscribe(SET_SCROLL_EVENT, object : BrowserPipe.Handler {
@@ -547,10 +557,31 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
     }
   }
 
+  private inner class PageTooltipHandler : CefDisplayHandlerAdapter() {
+    override fun onTooltip(browser: CefBrowser?, text: String?): Boolean {
+      setPageTooltip(text?.takeIf { it.isNotBlank() }?.let { toTooltipHtml(it) })
+      return true
+    }
+
+    override fun onAddressChange(browser: CefBrowser?, frame: CefFrame?, url: String?) {
+      if (frame?.isMain == true) {
+        setPageTooltip(null)
+      }
+    }
+
+    private fun setPageTooltip(tooltip: @NlsContexts.Tooltip String?) {
+      UIUtil.invokeLaterIfNeeded {
+        (browserComponent as? JComponent)?.toolTipText = tooltip
+      }
+    }
+  }
+
   companion object {
     private val logger = logger<MarkdownJCEFHtmlPanel>()
 
     private const val SET_SCROLL_EVENT = "setScroll"
+
+    private const val MAX_TOOLTIP_LENGTH = 1000
 
     private data object ImagesChanged
 
@@ -568,6 +599,12 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
     private val baseStyles = emptyList<String>()
 
     private fun isOffScreenRendering(): Boolean = Registry.`is`("ide.browser.jcef.markdownView.osr.enabled")
+
+    private fun toTooltipHtml(text: String): @NlsSafe String =
+      HtmlBuilder()
+        .appendWithSeparators(HtmlChunk.br(), text.take(MAX_TOOLTIP_LENGTH).lines().map { HtmlChunk.text(it) })
+        .wrapWithHtmlBody()
+        .toString()
 
     private object ProhibitingResourceRequestHandler : CefResourceRequestHandlerAdapter() {
       override fun onBeforeResourceLoad(browser: CefBrowser?, frame: CefFrame?, request: CefRequest): Boolean = true

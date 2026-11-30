@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
+import org.cef.handler.CefDisplayHandler
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefRequestHandler
@@ -45,6 +46,11 @@ internal fun JBCefClient.addRequestHandler(handler: CefRequestHandler, browser: 
 internal fun JBCefClient.addLoadHandler(handler: CefLoadHandler, browser: CefBrowser, parentDisposable: Disposable) {
   Disposer.register(parentDisposable) { removeLoadHandler(handler, browser) }
   addLoadHandler(handler, browser)
+}
+
+internal fun JBCefClient.addDisplayHandler(handler: CefDisplayHandler, browser: CefBrowser, parentDisposable: Disposable) {
+  Disposer.register(parentDisposable) { removeDisplayHandler(handler, browser) }
+  addDisplayHandler(handler, browser)
 }
 
 internal class LoadErrorException(
