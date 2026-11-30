@@ -1010,7 +1010,20 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
           def __new__(cls, *args, **kwargs):
               expr = super().__new__(cls, *args, **kwargs)
               return expr
-      #              └ TYPE dict FIXME Self@Subclass
+      #              └ TYPE Self@Subclass
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-86287"])
+    fun `super __new__ result is the class of cls`() = test("""
+      class Name(str):
+          def __new__(cls, value):
+              expr = super().__new__(cls, value)
+              return expr
+      #              └ TYPE Self@Name
+
+      expr = Name("a")
+      #└ TYPE Name
       """.trimIndent())
 
     @Test

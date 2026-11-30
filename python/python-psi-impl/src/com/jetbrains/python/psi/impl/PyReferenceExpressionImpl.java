@@ -596,7 +596,8 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
   }
 
   /**
-   * `__new__` is an implicit static method, so in a call `C.__new__(cls)` its `Self` comes from the `cls` argument.
+   * `__new__` is an implicit static method, so in a call `C.__new__(cls)` or `super().__new__(cls)` its `Self` comes from the `cls`
+   * argument.
    * Returns the type of that argument when it is a class object or a `type[T]` that is assignable to `C`, otherwise `null`.
    * With `null`, `Self` stays `C`, and a wrong argument is reported against `type[C]`.
    * A member type without generics also gives `null`, because `Self` cannot change it.
@@ -606,7 +607,8 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
                                                                       @NotNull List<? extends RatedResolveResult> resolveResults,
                                                                       @NotNull PyQualifiedExpression anchor,
                                                                       @NotNull TypeEvalContext context) {
-    if (!classType.isDefinition() || !(anchor.getParent() instanceof PyCallExpression call) || call.getCallee() != anchor) {
+    if (!(classType.isDefinition() || isSuperCallQualifier(anchor)) ||
+        !(anchor.getParent() instanceof PyCallExpression call) || call.getCallee() != anchor) {
       return null;
     }
     if (!PyTypeChecker.hasGenerics(memberType, context) ||
@@ -631,6 +633,10 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
       return clsType;
     }
     return null;
+  }
+
+  private static boolean isSuperCallQualifier(@NotNull PyQualifiedExpression anchor) {
+    return anchor.getQualifier() instanceof PyCallExpression qualifier && PyUtil.isSuperCall(qualifier);
   }
 
   private static @Nullable Ref<PyType> getTypeFromTarget(@NotNull PsiElement target,
