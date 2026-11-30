@@ -5,6 +5,7 @@ import com.intellij.platform.util.annotations.VisibleToClasses
 import java.io.OutputStream
 
 @VisibleToClasses(
+  "com.intellij.platform.ijent.functional.ConnectionManagerTlsTest",
   "com.intellij.platform.ijent.functional.TcpLocalBootstrapTest",
   "com.intellij.platform.ijent.impl.base.GrpcIjentSessionProviderKt",
   "com.intellij.platform.ijent.impl.base.tcp.MutualTlsCertificatesFactory",

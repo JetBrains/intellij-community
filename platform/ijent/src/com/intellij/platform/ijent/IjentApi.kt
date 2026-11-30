@@ -17,6 +17,33 @@ import org.jetbrains.annotations.ApiStatus
 import java.util.UUID
 
 /**
+ * Client-side mutual TLS credentials returned by [IjentApi.requestTcpSockets].
+ */
+@ApiStatus.Internal
+class IjentClientTlsCredentials(
+  val authority: String,
+  val certificateAuthorityPem: String,
+  val clientCertificatePem: String,
+  val clientPrivateKeyPem: String,
+) {
+  override fun toString(): String =
+    "IjentClientTlsCredentials(authority=$authority, clientPrivateKeyPem=<redacted>)"
+}
+
+/**
+ * Bound TCP listener address and client mutual TLS credentials returned by [IjentApi.requestTcpSockets].
+ */
+@ApiStatus.Internal
+class IjentTransportTcpSocket(
+  val host: String,
+  val port: Int,
+  val tlsCredentials: IjentClientTlsCredentials,
+) {
+  override fun toString(): String =
+    "IjentTransportTcpSocket(host=$host, port=$port, tlsCredentials=$tlsCredentials)"
+}
+
+/**
  * Provides access to an IJent process running on some machine.
  * An instance of this interface gives the ability to run commands on a local or a remote machine. Every instance corresponds to
  * a single machine, i.e., unlike Run Targets, if IJent is launched in a Docker container, every call to execute a process
@@ -65,6 +92,22 @@ sealed interface IjentApi : EelApi, AutoCloseable {
 
   @ApiStatus.Internal
   fun addSpecialChannel(input: EelReceiveChannel, output: EelSendChannel)
+
+  /**
+   * Asks IJent to bind a mutual TLS TCP listener on `127.0.0.1` and on `::1`.
+   * IJent skips a host it cannot bind.
+   * Returns `null` when dynamic TCP transports are unavailable or every listener fails to initialize.
+   */
+  @ApiStatus.Internal
+  suspend fun requestTcpSockets(): Collection<IjentTransportTcpSocket>?
+
+  /**
+   * Asks IJent to bind a mutual TLS TCP listener on each host.
+   * IJent skips a host it cannot bind.
+   * Returns `null` when dynamic TCP transports are unavailable or every listener fails to initialize.
+   */
+  @ApiStatus.Internal
+  suspend fun requestTcpSockets(host: String, vararg moreHosts: String): Collection<IjentTransportTcpSocket>?
 
   /** Docs: [com.intellij.platform.eel.EelExecApi] */
   override val exec: EelExecApi

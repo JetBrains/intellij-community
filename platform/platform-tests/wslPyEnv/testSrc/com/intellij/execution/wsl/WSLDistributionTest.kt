@@ -600,6 +600,10 @@ private class MockIjentApi(private val adapter: GeneralCommandLine, val rootUser
 
   override suspend fun requestUnixSockets(): IjentPosixApi.IjentTransportUnixSockets? = null
 
+  override suspend fun requestTcpSockets(): List<com.intellij.platform.ijent.IjentTransportTcpSocket>? = null
+
+  override suspend fun requestTcpSockets(host: String, vararg moreHosts: String): List<com.intellij.platform.ijent.IjentTransportTcpSocket>? = null
+
   override fun addGrpcChannel(input: EelReceiveChannel, output: EelSendChannel): Unit = Unit
 
   override fun addSpecialChannel(input: EelReceiveChannel, output: EelSendChannel): Unit = Unit
