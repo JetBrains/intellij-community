@@ -9,6 +9,7 @@ import com.intellij.navigation.ItemPresentationProvider
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.colors.CodeInsightColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
 import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.StringUtil
@@ -31,6 +32,8 @@ import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import javax.swing.Icon
+
+private val TECH_AWARE_ICON_PROVIDERS = TechnologyAwareExtensionPointName(IconProvider.EXTENSION_POINT_NAME)
 
 open class KotlinDefaultNamedDeclarationPresentation(private val declaration: KtNamedDeclaration) : ColoredItemPresentation {
 
@@ -85,7 +88,7 @@ open class KotlinDefaultNamedDeclarationPresentation(private val declaration: Kt
     }
 
     override fun getIcon(unused: Boolean): Icon? {
-        for (kotlinIconProvider in IconProvider.EXTENSION_POINT_NAME.getIterable().filterIsInstance<KotlinIconProvider>()) {
+        for (kotlinIconProvider in TECH_AWARE_ICON_PROVIDERS.extensionList(declaration.project).filterIsInstance<KotlinIconProvider>()) {
             kotlinIconProvider.getIcon(declaration, Iconable.ICON_FLAG_VISIBILITY or Iconable.ICON_FLAG_READ_STATUS)?.let { return it }
         }
         return null

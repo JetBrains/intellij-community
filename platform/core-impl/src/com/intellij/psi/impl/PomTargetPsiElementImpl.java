@@ -4,6 +4,7 @@ package com.intellij.psi.impl;
 import com.intellij.ide.IconProvider;
 import com.intellij.ide.TypePresentationService;
 import com.intellij.lang.Language;
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName;
 import com.intellij.openapi.project.Project;
 import com.intellij.pom.PomIconProvider;
 import com.intellij.pom.PomNamedTarget;
@@ -21,6 +22,9 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.Icon;
 
 public class PomTargetPsiElementImpl extends RenameableFakePsiElement implements PomTargetPsiElement {
+  private static final TechnologyAwareExtensionPointName<IconProvider> TECH_AWARE_ICON_PROVIDERS =
+    new TechnologyAwareExtensionPointName<>(IconProvider.EXTENSION_POINT_NAME);
+
   private final PomTarget myTarget;
   private final Project myProject;
 
@@ -70,7 +74,7 @@ public class PomTargetPsiElementImpl extends RenameableFakePsiElement implements
 
   @Override
   public Icon getIcon() {
-    for (IconProvider iconProvider : IconProvider.EXTENSION_POINT_NAME.getIterable()) {
+    for (IconProvider iconProvider : TECH_AWARE_ICON_PROVIDERS.extensionList(myProject)) {
       if (iconProvider instanceof PomIconProvider) {
         Icon icon = ((PomIconProvider)iconProvider).getIcon(myTarget, 0);
         if (icon != null) {

@@ -3,6 +3,7 @@
 package com.intellij.ide;
 
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Iconable;
@@ -19,6 +20,7 @@ import javax.swing.Icon;
  *
  * @see com.intellij.openapi.project.DumbService
  */
+@TechnologyAware
 public interface FileIconProvider {
   ExtensionPointName<FileIconProvider> EP_NAME = new ExtensionPointName<>("com.intellij.fileIconProvider");
 

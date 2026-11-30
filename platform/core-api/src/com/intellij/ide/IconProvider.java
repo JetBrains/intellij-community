@@ -2,6 +2,7 @@
 package com.intellij.ide;
 
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.project.PossiblyDumbAware;
 import com.intellij.openapi.util.Iconable;
 import com.intellij.psi.PsiElement;
@@ -15,6 +16,7 @@ import javax.swing.Icon;
  *
  * @see FileIconProvider
  */
+@TechnologyAware
 public abstract class IconProvider implements PossiblyDumbAware {
   public static final ExtensionPointName<IconProvider> EXTENSION_POINT_NAME = new ExtensionPointName<>("com.intellij.iconProvider");
 
