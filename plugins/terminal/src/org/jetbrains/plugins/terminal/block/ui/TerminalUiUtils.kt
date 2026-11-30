@@ -202,6 +202,7 @@ object TerminalUiUtils {
       isBlockCursor = true
       isWhitespacesShown = false
       isUseCustomSoftWrapIndent = false
+      isDndEnabled = false
     }
 
     // The editor is not shown yet, so there is no size to validate.
