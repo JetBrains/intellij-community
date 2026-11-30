@@ -67,7 +67,6 @@ data class SeRunnableActionItemPresentation(
     return super.contentEquals(other) &&
            toolTip == other.toolTip &&
            actionId == other.actionId &&
-           shortcut == other.shortcut &&
            promo == other.promo
   }
 }

@@ -14,6 +14,10 @@ sealed interface SeItemPresentation {
   val uiInspectorInfo: SeUiInspectorInfo? get() = null
   val isMultiSelectionSupported: Boolean
 
+  /**
+   * Returns `true` when [other] presents the same item.
+   * The comparison ignores a part that can change while the item stays the same, such as a shortcut or the enabled state.
+   */
   @ApiStatus.Internal
   fun contentEquals(other: SeItemPresentation?): Boolean {
     if (other == null) return false
