@@ -1752,7 +1752,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     double width = getFoldingAnchorWidth2D();
 
     Collection<DisplayedFoldingAnchor> anchorsToDisplay =
-      myAnchorDisplayStrategy.getAnchorsToDisplay(firstVisibleOffset, lastVisibleOffset, myActiveFoldRegions);
+      myAnchorDisplayStrategy.getAnchorsToDisplay(firstVisibleOffset, lastVisibleOffset, myActiveFoldRegions, areFoldingEndingsShown());
     for (DisplayedFoldingAnchor anchor : anchorsToDisplay) {
       boolean active = myActiveFoldRegions.contains(anchor.foldRegion);
       if (ExperimentalUI.isNewUI()) {
@@ -1896,10 +1896,6 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     double[] dyPoints = {y + baseHeight, y, y, y + baseHeight, y + height + (height < 0 ? 1 : 0)};
 
     if (ExperimentalUI.isNewUI()) {
-      if (height <= 0 && !settings().isFoldingEndingsShown()) {
-        //do not paint folding endings in the new UI by default
-        return;
-      }
       myAlphaContext.paintWithComposite(g, () -> {
         Icon icon = scaleIcon(height > 0 ? AllIcons.Gutter.Fold : AllIcons.Gutter.FoldBottom);
         icon.paintIcon(this, g, getFoldingAreaOffset(), getFoldingIconY(visualLine, icon));
@@ -2054,6 +2050,14 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
   private @NotNull SettingsSnapshot settings() {
     return myEditor.getSettingsSnapshot();
+  }
+
+  /**
+   * Returns true when the gutter shows the bottom anchor of an expanded fold region.
+   * The old UI ignores the setting and always shows the anchor.
+   */
+  private boolean areFoldingEndingsShown() {
+    return !ExperimentalUI.isNewUI() || settings().isFoldingEndingsShown();
   }
 
   private boolean isFoldingOutlineShown() {
@@ -2227,7 +2231,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
     Collection<DisplayedFoldingAnchor> displayedAnchors = myAnchorDisplayStrategy.getAnchorsToDisplay(neighbourhoodStartOffset,
                                                                                                       neighbourhoodEndOffset,
-                                                                                                      Collections.emptyList());
+                                                                                                      Collections.emptyList(),
+                                                                                                      areFoldingEndingsShown());
     x = convertX(x);
     for (DisplayedFoldingAnchor anchor : displayedAnchors) {
       Rectangle r = rectangleByFoldOffset(anchor.visualLine, anchorWidth, anchorX);

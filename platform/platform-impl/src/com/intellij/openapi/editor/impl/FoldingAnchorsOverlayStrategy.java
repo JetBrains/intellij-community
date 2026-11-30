@@ -23,11 +23,16 @@ public final class FoldingAnchorsOverlayStrategy {
     myDocument = editor.getElfDocument();
   }
 
+  /**
+   * @param foldingEndingsShown when false, the result holds no {@link DisplayedFoldingAnchor.Type#EXPANDED_BOTTOM} anchor,
+   *                            and a different anchor can use the last line of an expanded region
+   */
   @NotNull
   @VisibleForTesting
   public Collection<DisplayedFoldingAnchor> getAnchorsToDisplay(int firstVisibleOffset,
                                                          int lastVisibleOffset,
-                                                         @NotNull List<FoldRegion> activeFoldRegions) {
+                                                         @NotNull List<FoldRegion> activeFoldRegions,
+                                                         boolean foldingEndingsShown) {
     Int2ObjectMap<DisplayedFoldingAnchor> result = new Int2ObjectOpenHashMap<>();
     FoldRegion[] visibleFoldRegions = myEditor.getFoldingModel().fetchVisible();
     if (visibleFoldRegions != null) {
@@ -68,7 +73,9 @@ public final class FoldingAnchorsOverlayStrategy {
           }
           else {
             tryAdding(result, region, foldStart, foldEnd - foldStart, DisplayedFoldingAnchor.Type.EXPANDED_TOP, activeFoldRegions);
-            tryAdding(result, region, foldEnd, foldEnd - foldStart, DisplayedFoldingAnchor.Type.EXPANDED_BOTTOM, activeFoldRegions);
+            if (foldingEndingsShown) {
+              tryAdding(result, region, foldEnd, foldEnd - foldStart, DisplayedFoldingAnchor.Type.EXPANDED_BOTTOM, activeFoldRegions);
+            }
           }
         }
       }

@@ -48,6 +48,20 @@ public class FoldingAnchorsOverlayStrategyTest extends BasePlatformTestCase {
                   6, Type.EXPANDED_BOTTOM);
   }
 
+  public void testExpandedWithoutFoldingEndings() {
+    prepareEditor("""
+                    <body><div>
+                    </div><div>
+                    some text
+                    some text
+                    some text
+                    </div><div>
+                    </div></body>""");
+    verifyAnchorsWithoutFoldingEndings(0, Type.EXPANDED_TOP,
+                                       1, Type.EXPANDED_TOP,
+                                       5, Type.EXPANDED_TOP);
+  }
+
   public void testCollapsed() {
     prepareEditor("""
                     <body><div>
@@ -116,8 +130,17 @@ public class FoldingAnchorsOverlayStrategyTest extends BasePlatformTestCase {
   }
 
   private void verifyAnchors(FoldRegion activeFoldRegion, Object... expectedAnchorParameters) {
+    doVerifyAnchors(activeFoldRegion, true, expectedAnchorParameters);
+  }
+
+  private void verifyAnchorsWithoutFoldingEndings(Object... expectedAnchorParameters) {
+    doVerifyAnchors(null, false, expectedAnchorParameters);
+  }
+
+  private void doVerifyAnchors(FoldRegion activeFoldRegion, boolean foldingEndingsShown, Object[] expectedAnchorParameters) {
     Collection<DisplayedFoldingAnchor> actualAnchors = new FoldingAnchorsOverlayStrategy((EditorImpl)myFixture.getEditor())
-      .getAnchorsToDisplay(0, myFixture.getEditor().getDocument().getTextLength(), Collections.singletonList(activeFoldRegion));
+      .getAnchorsToDisplay(0, myFixture.getEditor().getDocument().getTextLength(), Collections.singletonList(activeFoldRegion),
+                           foldingEndingsShown);
     List<DisplayedFoldingAnchor> sortedActualAnchors = new ArrayList<>(actualAnchors);
     Collections.sort(sortedActualAnchors, Comparator.comparingInt(o -> o.visualLine));
 
