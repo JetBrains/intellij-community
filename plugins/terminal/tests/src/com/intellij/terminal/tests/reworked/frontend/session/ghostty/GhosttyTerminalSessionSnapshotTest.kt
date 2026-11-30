@@ -352,7 +352,7 @@ internal class GhosttyTerminalSessionSnapshotTest {
 }
 
 /**
- * A connector of a stateful process that the test drives. [send] adds an item to [output].
+ * A connector of a persistent process that the test drives. [send] adds an item to [output].
  * [nextCall] gives the writes, the resizes and the clears of the buffer, in the order of the calls.
  *
  * TODO: generalize this approach of mocking [TerminalProcessConnector]
@@ -366,7 +366,7 @@ private class ScriptedConnector : TerminalProcessConnector {
     override val eelDescriptor: EelDescriptor get() = LocalEelDescriptor
     override val processId: Long get() = throw UnsupportedOperationException("The scripted connector has no process")
     override val isWinConPty: Boolean get() = false
-    override val isStateful: Boolean get() = true
+    override val isPersistent: Boolean get() = true
     override suspend fun hasRunningCommands(): Boolean = false
     override suspend fun currentWorkingDirectory(): String? = null
   }

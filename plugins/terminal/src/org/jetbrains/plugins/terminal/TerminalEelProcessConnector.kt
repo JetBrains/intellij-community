@@ -91,7 +91,7 @@ class TerminalEelProcessInfo(private val ttyConnector: LocalTerminalTtyConnector
   override val isWinConPty: Boolean
     get() = ttyConnector.isWinConPty()
 
-  override val isStateful: Boolean
+  override val isPersistent: Boolean
     get() = false
 
   override suspend fun hasRunningCommands(): Boolean {

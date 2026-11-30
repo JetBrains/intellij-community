@@ -240,7 +240,7 @@ private class PersistentProcessInfo(
   override val isWinConPty: Boolean
     get() = info.isWinConPty
 
-  override val isStateful: Boolean = true
+  override val isPersistent: Boolean = true
 
   override suspend fun hasRunningCommands(): Boolean {
     return try {
