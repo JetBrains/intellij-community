@@ -62,15 +62,15 @@ internal class IconProviderTechnologiesTest {
     val filter = installFilter(disposable)
     val file = LightVirtualFile(MARKED_FILE_NAME)
 
-    assertThat(FileIconUtil.getIconFromProviders(file, 0, project)).isSameAs(MARKED_ICON)
+    assertThat(fileIcon(file, project)).isSameAs(MARKED_ICON)
 
     filter.changeApplicable(false)
-    assertThat(FileIconUtil.getIconFromProviders(file, 0, project)).isNotSameAs(MARKED_ICON)
+    assertThat(fileIcon(file, project)).isNotSameAs(MARKED_ICON)
     // without a project, every provider applies
-    assertThat(FileIconUtil.getIconFromProviders(file, 0, null)).isSameAs(MARKED_ICON)
+    assertThat(fileIcon(file, null)).isSameAs(MARKED_ICON)
 
     filter.changeApplicable(true)
-    assertThat(FileIconUtil.getIconFromProviders(file, 0, project)).isSameAs(MARKED_ICON)
+    assertThat(fileIcon(file, project)).isSameAs(MARKED_ICON)
   }
 
   @Test
@@ -80,15 +80,15 @@ internal class IconProviderTechnologiesTest {
     val file = LightVirtualFile(MARKED_FILE_NAME)
     val icon = EmptyIcon.create(5)
 
-    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, project)).isSameAs(MARKED_ICON)
+    assertThat(patchedIcon(icon, file, project)).isSameAs(MARKED_ICON)
 
     filter.changeApplicable(false)
-    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, project)).isSameAs(icon)
+    assertThat(patchedIcon(icon, file, project)).isSameAs(icon)
     // without a project, every patcher applies
-    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, null)).isSameAs(MARKED_ICON)
+    assertThat(patchedIcon(icon, file, null)).isSameAs(MARKED_ICON)
 
     filter.changeApplicable(true)
-    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, project)).isSameAs(MARKED_ICON)
+    assertThat(patchedIcon(icon, file, project)).isSameAs(MARKED_ICON)
   }
 
   @Test
@@ -104,6 +104,12 @@ internal class IconProviderTechnologiesTest {
   }
 
   private fun psiIcon(element: PsiElement): Icon? = runReadAction { PsiIconUtil.getIconFromProviders(element, 0) }
+
+  private fun fileIcon(file: VirtualFile, project: Project?): Icon? = runReadAction { FileIconUtil.getIconFromProviders(file, 0, project) }
+
+  private fun patchedIcon(icon: Icon, file: VirtualFile, project: Project?): Icon {
+    return runReadAction { FileIconUtil.patchIconByIconPatchers(icon, file, 0, project) }
+  }
 
   private fun installFilter(disposable: Disposable): FakeFilter {
     val filter = FakeFilter(project, iconModule)

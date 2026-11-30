@@ -9,11 +9,13 @@ import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.util.Iconable.IconFlags
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiInvalidElementAccessException
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import javax.swing.Icon
 
 object PsiIconUtil {
 
   @JvmStatic
+  @RequiresReadLock(generateAssertion = false)
   fun getIconFromProviders(element: PsiElement, @IconFlags flags: Int): Icon? {
     for (provider in providers(element)) {
       val icon = kotlin.runCatching {

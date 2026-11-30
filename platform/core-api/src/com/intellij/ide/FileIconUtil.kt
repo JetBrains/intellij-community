@@ -11,6 +11,7 @@ import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Iconable.IconFlags
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus.Internal
 import javax.swing.Icon
 
@@ -28,6 +29,7 @@ private fun <T : Any> TechnologyAwareExtensionPointName<T>.applicableTo(project:
 
 @Internal
 object FileIconUtil {
+  @RequiresReadLock(generateAssertion = false)
   fun getIconFromProviders(file: VirtualFile, @IconFlags flags: Int, project: Project?): Icon? {
     for (extension in TECH_AWARE_PROVIDERS.applicableTo(project)) {
       val icon = runCatching {
