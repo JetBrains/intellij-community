@@ -1387,17 +1387,29 @@ class ShelveChangesManager @Internal constructor(
   }
 
   private fun deleteResources(changeList: ShelvedChangeList) {
+    deleteChangeList(changeList)
+    deleteBinaries(changeList)
+    deleteSchema(changeList)
+  }
+
+  private fun deleteChangeList(changeList: ShelvedChangeList) {
     try {
       Files.deleteIfExists(changeList.path!!)
     }
     catch (_: IOException) {
     }
+  }
+
+  private fun deleteBinaries(changeList: ShelvedChangeList) {
     for (binaryFile in changeList.binaryFiles) {
       val path: String? = binaryFile.SHELVED_PATH
       if (path != null) {
         Files.deleteIfExists(Paths.get(path))
       }
     }
+  }
+
+  private fun deleteSchema(changeList: ShelvedChangeList) {
     //schema dir may be related to another list, so check that it's empty first
     val schemaDir = shelfResourcesPath.resolve(changeList.name)
     if (Files.isDirectory(schemaDir) && Files.list(schemaDir).use { it.findAny().isEmpty }) {
