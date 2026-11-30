@@ -313,7 +313,7 @@ fun lightJavaDescriptorOfTestName(classDescriptor: LightProjectDescriptor): Func
 @TestOnly
 @JvmOverloads
 fun lightJavaProjectFixture(
-  descriptor: LightProjectDescriptor = LightJavaCodeInsightFixtureTestCase.JAVA_LATEST,
+  descriptor: LightProjectDescriptor = JavaLightProjectDescriptors.JAVA_LATEST,
 ): TestFixture<LightJavaProject> = testFixture("lightJavaProjectFixture") {
   val pathFixture = tempPathFixture()
   val project = projectFixture(pathFixture, openAfterCreation = true).init()

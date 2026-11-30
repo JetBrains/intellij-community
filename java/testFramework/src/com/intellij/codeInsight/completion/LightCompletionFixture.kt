@@ -12,7 +12,7 @@ import com.intellij.psi.statistics.StatisticsManager
 import com.intellij.psi.statistics.impl.StatisticsManagerImpl
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.common.waitForAllDocumentsCommitted
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
@@ -151,12 +151,12 @@ open class LightCompletionFixture internal constructor(
 
 /**
  * Creates the project fixture of a completion test class: [lightJavaProjectFixture] with [descriptor].
- * The default is [LightJavaCodeInsightFixtureTestCase.JAVA_1_6], the descriptor of the JUnit 3 completion tests.
+ * The default is [JavaLightProjectDescriptors.JAVA_1_6], the descriptor of the JUnit 3 completion tests.
  */
 @TestOnly
 @JvmOverloads
 fun lightCompletionProjectFixture(
-  descriptor: LightProjectDescriptor = LightJavaCodeInsightFixtureTestCase.JAVA_1_6,
+  descriptor: LightProjectDescriptor = JavaLightProjectDescriptors.JAVA_1_6,
 ): TestFixture<LightJavaProject> = lightJavaProjectFixture(descriptor)
 
 /**

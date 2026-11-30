@@ -38,7 +38,7 @@ class DfaAssistFixture internal constructor(private val codeInsight: LightJavaCo
  *
  * Declare [projectFixture] with [com.intellij.testFramework.fixtures.lightJavaProjectFixture] in a static field or a companion object.
  * Its descriptor gives the JDK and the libraries of the tests, for example
- * [com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK].
+ * [com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK].
  */
 @TestOnly
 fun dfaAssistFixture(projectFixture: TestFixture<LightJavaProject>): TestFixture<DfaAssistFixture> = testFixture("dfaAssistFixture") {

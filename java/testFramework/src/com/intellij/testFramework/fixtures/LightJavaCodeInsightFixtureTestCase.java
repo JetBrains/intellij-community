@@ -6,12 +6,6 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.projectRoots.Sdk;
-import com.intellij.openapi.roots.ContentEntry;
-import com.intellij.openapi.roots.LanguageLevelModuleExtension;
-import com.intellij.openapi.roots.ModifiableRootModel;
-import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.pom.java.AcceptedLanguageLevelsSettings;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiElementFactory;
@@ -21,15 +15,11 @@ import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.TestIndexingModeSupporter;
 import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl;
-import com.intellij.util.lang.JavaVersion;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.TestOnly;
 
 import java.io.File;
 
@@ -44,25 +34,8 @@ import java.io.File;
  *   <li>Faster to initialize and run but with some limitations</li>
  * </ul>
  *
- * <h3>Predefined Project Descriptors and Mock JDK Coverage</h3>
- * <table border="1">
- *   <caption>Project Descriptors with Mock JDK Versions and Class Coverage</caption>
- *   <tr><th>Descriptor</th><th>Language Level</th><th>Mock JDK</th><th>java.nio.file.*</th></tr>
- *   <tr><td>{@link #JAVA_1_7}</td><td>JDK_1_7</td><td>1.7</td><td>No</td></tr>
- *   <tr><td>{@link #JAVA_8}</td><td>JDK_1_8</td><td>1.8</td><td>No</td></tr>
- *   <tr><td>{@link #JAVA_11}</td><td>JDK_11</td><td>11</td><td>Yes</td></tr>
- *   <tr><td>{@link #JAVA_17}</td><td>JDK_17</td><td>11 (mapped)</td><td>Yes</td></tr>
- *   <tr><td>{@link #JAVA_21}</td><td>JDK_21</td><td>21</td><td>Yes</td></tr>
- *   <tr><td>{@link #JAVA_LATEST}</td><td>HIGHEST</td><td><b>1.7!</b></td><td>No</td></tr>
- *   <tr><td>{@link #JAVA_LATEST_WITH_LATEST_JDK}</td><td>HIGHEST</td><td>matches level</td><td>Yes</td></tr>
- * </table>
- *
- * <p><b>Warning:</b> {@link #JAVA_LATEST} uses Mock JDK 1.7 despite having the highest
- * language level. If you need modern JDK classes like {@code java.nio.file.Path},
- * use {@link #JAVA_LATEST_WITH_LATEST_JDK} or {@link #JAVA_11} instead.
- *
- * <p>The {@code _ANNOTATED} variants (e.g., {@link #JAVA_11_ANNOTATED}) include JDK annotations
- * for nullability and other contracts.
+ * <p>The {@code JAVA_*} fields are the descriptors of {@link JavaLightProjectDescriptors}.
+ * Its documentation tells which mock JDK each descriptor has.
  *
  * @see IdeaTestUtil#getMockJdk(com.intellij.util.lang.JavaVersion) for mock JDK version mapping details
  * @see LightJavaCodeInsightFixtureTestCase4
@@ -70,142 +43,56 @@ import java.io.File;
  */
 @TestDataPath("$CONTENT_ROOT/testData")
 public abstract class LightJavaCodeInsightFixtureTestCase extends UsefulTestCase implements TestIndexingModeSupporter {
-  public static class ProjectDescriptor extends DefaultLightProjectDescriptor {
-    protected final LanguageLevel myLanguageLevel;
-    private final boolean myWithAnnotations;
-
+  /**
+   * The old name of {@link JavaLightProjectDescriptor}. The {@code JAVA_*} descriptors are instances of this class.
+   */
+  public static class ProjectDescriptor extends JavaLightProjectDescriptor {
     public ProjectDescriptor(@NotNull LanguageLevel languageLevel) {
-      this(languageLevel, false);
+      super(languageLevel);
     }
 
     public ProjectDescriptor(@NotNull LanguageLevel languageLevel, boolean withAnnotations) {
-      myLanguageLevel = languageLevel;
-      myWithAnnotations = withAnnotations;
-    }
-
-    /**
-     * Returns the language level of the module.
-     */
-    public @NotNull LanguageLevel getLanguageLevel() {
-      return myLanguageLevel;
-    }
-
-    @Override
-    public void setUpProject(@NotNull Project project, @NotNull SetupHandler handler) throws Exception {
-      if (myLanguageLevel.isPreview() || myLanguageLevel == LanguageLevel.JDK_X) {
-        AcceptedLanguageLevelsSettings.allowLevel(project, myLanguageLevel);
-      }
-      super.setUpProject(project, handler);
-    }
-
-    @TestOnly
-    @ApiStatus.Internal
-    @Override
-    public void setUpExistingModule(@NotNull Module module, @NotNull VirtualFile sourceRoot) {
-      checkCanSetUpExistingModule(ProjectDescriptor.class);
-      if (myLanguageLevel.isPreview() || myLanguageLevel == LanguageLevel.JDK_X) {
-        AcceptedLanguageLevelsSettings.allowLevel(module.getProject(), myLanguageLevel);
-      }
-      createContentEntry(module, sourceRoot);
-    }
-
-    /**
-     * Returns the Java version of the mock JDK of the module. By default, it is the version of the language level.
-     * {@link IdeaTestUtil#getMockJdk(JavaVersion)} maps the version to a mock JDK.
-     */
-    public @NotNull JavaVersion getMockJdkVersion() {
-      return myLanguageLevel.toJavaVersion();
-    }
-
-    @Override
-    public Sdk getSdk() {
-      Sdk jdk = IdeaTestUtil.getMockJdk(getMockJdkVersion());
-      return myWithAnnotations ? PsiTestUtil.addJdkAnnotations(jdk) : jdk;
-    }
-
-    /**
-     * Calculate the name of SDK without instantiation
-     */
-    public @NotNull String getSdkName() {
-      return IdeaTestUtil.getMockJdkName(myLanguageLevel.toJavaVersion());
-    }
-
-    @Override
-    public void configureModule(@NotNull Module module, @NotNull ModifiableRootModel model, @NotNull ContentEntry contentEntry) {
-      model.getModuleExtension(LanguageLevelModuleExtension.class).setLanguageLevel(myLanguageLevel);
-      MavenDependencyUtil.addFromMaven(model, getJetBrainsAnnotationsCoordinates());
-    }
-
-    /**
-     * Returns the Maven coordinates of the JetBrains annotations of the module.
-     * From Java 8, they are the annotations with type use. Below Java 8, they are the annotations for Java 5.
-     */
-    public @NotNull String getJetBrainsAnnotationsCoordinates() {
-      return myLanguageLevel.isAtLeast(LanguageLevel.JDK_1_8) ? JETBRAINS_ANNOTATIONS_COORDINATES_JAVA_8 : JETBRAINS_ANNOTATIONS_COORDINATES;
+      super(languageLevel, withAnnotations);
     }
   }
 
-  public static final @NotNull LightProjectDescriptor JAVA_1_4 = new ProjectDescriptor(LanguageLevel.JDK_1_4);
-  public static final @NotNull LightProjectDescriptor JAVA_1_4_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_1_4, true);
-  public static final @NotNull LightProjectDescriptor JAVA_1_5 = new ProjectDescriptor(LanguageLevel.JDK_1_5);
-  public static final @NotNull LightProjectDescriptor JAVA_1_6 = new ProjectDescriptor(LanguageLevel.JDK_1_6);
-  public static final @NotNull LightProjectDescriptor JAVA_1_7 = new ProjectDescriptor(LanguageLevel.JDK_1_7);
-  public static final @NotNull LightProjectDescriptor JAVA_1_7_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_1_7, true);
-  public static final @NotNull LightProjectDescriptor JAVA_8 = new ProjectDescriptor(LanguageLevel.JDK_1_8);
-  public static final @NotNull LightProjectDescriptor JAVA_8_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_1_8, true);
-  public static final @NotNull LightProjectDescriptor JAVA_9 = new ProjectDescriptor(LanguageLevel.JDK_1_9);
-  public static final @NotNull LightProjectDescriptor JAVA_9_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_1_9, true);
+  // The same instances as in JavaLightProjectDescriptors, so that the light project reuse sees equal descriptors.
+  public static final @NotNull LightProjectDescriptor JAVA_1_4 = JavaLightProjectDescriptors.JAVA_1_4;
+  public static final @NotNull LightProjectDescriptor JAVA_1_4_ANNOTATED = JavaLightProjectDescriptors.JAVA_1_4_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_1_5 = JavaLightProjectDescriptors.JAVA_1_5;
+  public static final @NotNull LightProjectDescriptor JAVA_1_6 = JavaLightProjectDescriptors.JAVA_1_6;
+  public static final @NotNull LightProjectDescriptor JAVA_1_7 = JavaLightProjectDescriptors.JAVA_1_7;
+  public static final @NotNull LightProjectDescriptor JAVA_1_7_ANNOTATED = JavaLightProjectDescriptors.JAVA_1_7_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_8 = JavaLightProjectDescriptors.JAVA_8;
+  public static final @NotNull LightProjectDescriptor JAVA_8_ANNOTATED = JavaLightProjectDescriptors.JAVA_8_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_9 = JavaLightProjectDescriptors.JAVA_9;
+  public static final @NotNull LightProjectDescriptor JAVA_9_ANNOTATED = JavaLightProjectDescriptors.JAVA_9_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_11 = JavaLightProjectDescriptors.JAVA_11;
+  public static final @NotNull LightProjectDescriptor JAVA_11_ANNOTATED = JavaLightProjectDescriptors.JAVA_11_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_12 = JavaLightProjectDescriptors.JAVA_12;
+  public static final @NotNull LightProjectDescriptor JAVA_13 = JavaLightProjectDescriptors.JAVA_13;
+  public static final @NotNull LightProjectDescriptor JAVA_14 = JavaLightProjectDescriptors.JAVA_14;
+  public static final @NotNull LightProjectDescriptor JAVA_15 = JavaLightProjectDescriptors.JAVA_15;
+  public static final @NotNull LightProjectDescriptor JAVA_16 = JavaLightProjectDescriptors.JAVA_16;
+  public static final @NotNull LightProjectDescriptor JAVA_17 = JavaLightProjectDescriptors.JAVA_17;
+  public static final @NotNull LightProjectDescriptor JAVA_17_ANNOTATED = JavaLightProjectDescriptors.JAVA_17_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_18 = JavaLightProjectDescriptors.JAVA_18;
+  public static final @NotNull LightProjectDescriptor JAVA_19 = JavaLightProjectDescriptors.JAVA_19;
+  public static final @NotNull LightProjectDescriptor JAVA_20 = JavaLightProjectDescriptors.JAVA_20;
+  public static final @NotNull LightProjectDescriptor JAVA_21 = JavaLightProjectDescriptors.JAVA_21;
+  public static final @NotNull LightProjectDescriptor JAVA_21_ANNOTATED = JavaLightProjectDescriptors.JAVA_21_ANNOTATED;
+  public static final @NotNull LightProjectDescriptor JAVA_22 = JavaLightProjectDescriptors.JAVA_22;
+  public static final @NotNull LightProjectDescriptor JAVA_23 = JavaLightProjectDescriptors.JAVA_23;
+  public static final @NotNull LightProjectDescriptor JAVA_24 = JavaLightProjectDescriptors.JAVA_24;
+  public static final @NotNull LightProjectDescriptor JAVA_25 = JavaLightProjectDescriptors.JAVA_25;
+  public static final @NotNull LightProjectDescriptor JAVA_26 = JavaLightProjectDescriptors.JAVA_26;
+  public static final @NotNull LightProjectDescriptor JAVA_27 = JavaLightProjectDescriptors.JAVA_27;
+  public static final @NotNull LightProjectDescriptor JAVA_X = JavaLightProjectDescriptors.JAVA_X;
   /**
-   * Project descriptor with Java 11 language level and Mock JDK 11.
-   * <p>Use this when your test needs {@code java.nio.file.*} classes
-   * ({@code Path}, {@code Paths}, {@code Files}). Mock JDKs 1.7 and 1.8 do NOT contain these classes.
+   * The highest language level with the mock JDK 1.7. See {@link JavaLightProjectDescriptors#JAVA_LATEST}.
    */
-  public static final @NotNull LightProjectDescriptor JAVA_11 = new ProjectDescriptor(LanguageLevel.JDK_11);
-  /** Project descriptor with Java 11 and JDK annotations for nullability contracts. */
-  public static final @NotNull LightProjectDescriptor JAVA_11_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_11, true);
-  public static final @NotNull LightProjectDescriptor JAVA_12 = new ProjectDescriptor(LanguageLevel.JDK_12);
-  public static final @NotNull LightProjectDescriptor JAVA_13 = new ProjectDescriptor(LanguageLevel.JDK_13);
-  public static final @NotNull LightProjectDescriptor JAVA_14 = new ProjectDescriptor(LanguageLevel.JDK_14);
-  public static final @NotNull LightProjectDescriptor JAVA_15 = new ProjectDescriptor(LanguageLevel.JDK_15);
-  public static final @NotNull LightProjectDescriptor JAVA_16 = new ProjectDescriptor(LanguageLevel.JDK_16);
-  public static final @NotNull LightProjectDescriptor JAVA_17 = new ProjectDescriptor(LanguageLevel.JDK_17);
-  public static final @NotNull LightProjectDescriptor JAVA_17_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_17, true);
-  public static final @NotNull LightProjectDescriptor JAVA_18 = new ProjectDescriptor(LanguageLevel.JDK_18);
-  public static final @NotNull LightProjectDescriptor JAVA_19 = new ProjectDescriptor(LanguageLevel.JDK_19);
-  public static final @NotNull LightProjectDescriptor JAVA_20 = new ProjectDescriptor(LanguageLevel.JDK_20);
-  public static final @NotNull LightProjectDescriptor JAVA_21 = new ProjectDescriptor(LanguageLevel.JDK_21_PREVIEW);
-  public static final @NotNull LightProjectDescriptor JAVA_21_ANNOTATED = new ProjectDescriptor(LanguageLevel.JDK_21_PREVIEW, true);
-  public static final @NotNull LightProjectDescriptor JAVA_22 = new ProjectDescriptor(LanguageLevel.JDK_22_PREVIEW);
-  public static final @NotNull LightProjectDescriptor JAVA_23 = new ProjectDescriptor(LanguageLevel.JDK_23_PREVIEW);
-  public static final @NotNull LightProjectDescriptor JAVA_24 = new ProjectDescriptor(LanguageLevel.JDK_24);
-  public static final @NotNull LightProjectDescriptor JAVA_25 = new ProjectDescriptor(LanguageLevel.JDK_25);
-  public static final @NotNull LightProjectDescriptor JAVA_26 = new ProjectDescriptor(LanguageLevel.JDK_26_PREVIEW);
-  public static final @NotNull LightProjectDescriptor JAVA_27 = new ProjectDescriptor(LanguageLevel.JDK_27_PREVIEW);
-  public static final @NotNull LightProjectDescriptor JAVA_X = new ProjectDescriptor(LanguageLevel.JDK_X);
-
-  /**
-   * Project descriptor with highest language level but <b>Mock JDK 1.7 (Java 7)</b>.
-   * <p><b>Warning:</b> Despite the name, this uses Java 7 mock JDK which does NOT
-   * contain {@code java.nio.file.*} classes ({@code Path}, {@code Paths}, {@code Files}).
-   * If you need those classes, use {@link #JAVA_LATEST_WITH_LATEST_JDK} or {@link #JAVA_11} instead.
-   *
-   * @see #JAVA_LATEST_WITH_LATEST_JDK for descriptor with matching mock JDK
-   * @see #JAVA_11 for tests needing java.nio.file.* classes
-   */
-  public static final @NotNull LightProjectDescriptor JAVA_LATEST = new ProjectDescriptor(LanguageLevel.HIGHEST) {
-    @Override
-    public @NotNull JavaVersion getMockJdkVersion() {
-      return JavaVersion.compose(7);
-    }
-  };
-
-  /**
-   * Project descriptor with highest language level AND matching mock JDK.
-   * <p>Unlike {@link #JAVA_LATEST}, this descriptor uses a mock JDK that matches
-   * the language level, so {@code java.nio.file.*} classes ({@code Path}, {@code Paths}, {@code Files})
-   * are available.
-   */
-  public static final @NotNull LightProjectDescriptor JAVA_LATEST_WITH_LATEST_JDK = new ProjectDescriptor(LanguageLevel.HIGHEST);
+  public static final @NotNull LightProjectDescriptor JAVA_LATEST = JavaLightProjectDescriptors.JAVA_LATEST;
+  public static final @NotNull LightProjectDescriptor JAVA_LATEST_WITH_LATEST_JDK = JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK;
 
   protected JavaCodeInsightTestFixture myFixture;
 
