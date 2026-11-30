@@ -43,6 +43,7 @@ import git4idea.log.GitLogProvider
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
 import org.junit.jupiter.api.Assertions.fail
+import java.nio.file.Path
 import java.util.Locale
 
 interface GitPlatformTestContext : VcsPlatformTestContext {
@@ -195,6 +196,15 @@ fun GitPlatformTestContext.gitUsingOrtMergeAlg(): Boolean {
 }
 
 fun VcsPlatformTestContext.git(command: String, ignoreNonZeroExitCode: Boolean = false) = git(project, command, ignoreNonZeroExitCode)
+
+/**
+ * Runs a Git command in the repository with the Git directory [gitDir] and returns its output.
+ *
+ * Use it for a bare repository.
+ * With `safe.bareRepository=explicit`, Git refuses a bare repository that it finds from the working directory.
+ * It accepts the repository that `--git-dir` names.
+ */
+fun VcsPlatformTestContext.gitWithGitDir(gitDir: Path, command: String): String = git("--git-dir '$gitDir' $command")
 
 private fun VcsPlatformTestContext.addSilently() {
   doActionSilently(VcsConfiguration.StandardConfirmation.ADD)

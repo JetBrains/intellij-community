@@ -10,6 +10,7 @@ import git4idea.GitBranch
 import git4idea.repo.GitRepository
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.gitPlatformContextFixture
+import git4idea.test.gitWithGitDir
 import git4idea.test.setupRepositories
 import git4idea.update.GitUpdateResult
 import org.assertj.core.api.Assertions.assertThat
@@ -51,6 +52,11 @@ internal fun gitPushSingleRepoFixture(): TestFixture<GitPushSingleRepoContext> =
     initialized(result) {}
   }
 }
+
+/**
+ * Runs a Git command in [GitPushSingleRepoContext.parentRepo] and returns its output.
+ */
+internal fun GitPushSingleRepoContext.gitInParentRepo(command: String): String = gitWithGitDir(parentRepo, command)
 
 internal fun GitPlatformTestContext.gitPushSupport(): GitPushSupport = getPushSupport(vcs) as GitPushSupport
 

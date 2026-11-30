@@ -159,8 +159,7 @@ internal class GitPushOperationSingleRepoTest {
     }
     assertResult(REJECTED_NO_FF, -1, "master", "origin/master", GitUpdateResult.SUCCESS, listOf("bro.txt"), result)
 
-    cd(parentRepo)
-    val history = git("log --all --pretty=%H ")
+    val history = gitInParentRepo("log --all --pretty=%H")
     assertThat(history).describedAs("The commit shouldn't be pushed").doesNotContain(hash)
   }
 
@@ -212,8 +211,7 @@ internal class GitPushOperationSingleRepoTest {
     val result = push("master", "origin/master", true)
     assertResult(FORCED, -1, "master", "origin/master", result)
 
-    cd(parentRepo)
-    val parentHistory = StringUtil.splitByLines(git("log master --pretty=%H"))
+    val parentHistory = StringUtil.splitByLines(gitInParentRepo("log master --pretty=%H"))
     assertThat(parentHistory).doesNotContain(broHash)
     assertThat(parentHistory[0]).isEqualTo(myHash)
   }
@@ -232,8 +230,7 @@ internal class GitPushOperationSingleRepoTest {
     val result = push("master", "origin/master", true)
     assertResult(FORCED, -1, "master", "origin/master", result)
 
-    cd(parentRepo)
-    val parentHistory = StringUtil.splitByLines(git("log master --pretty=%H"))
+    val parentHistory = StringUtil.splitByLines(gitInParentRepo("log master --pretty=%H"))
     assertThat(parentHistory).doesNotContain(broHash)
     assertThat(parentHistory[0]).isEqualTo(myHash)
   }
@@ -250,8 +247,7 @@ internal class GitPushOperationSingleRepoTest {
     val result = push("master", "origin/master", true)
     assertResult(REJECTED_STALE_INFO, -1, "master", "origin/master", result)
 
-    cd(parentRepo)
-    val parentHistory = StringUtil.splitByLines(git("log master --pretty=%H"))
+    val parentHistory = StringUtil.splitByLines(gitInParentRepo("log master --pretty=%H"))
     assertThat(parentHistory).doesNotContain(myHash)
     assertThat(parentHistory[0]).isEqualTo(broHash)
   }
@@ -268,11 +264,10 @@ internal class GitPushOperationSingleRepoTest {
     val result = push("master", "origin/feature", true)
     assertResult(NEW_BRANCH, -1, "master", "origin/feature", result)
 
-    cd(parentRepo)
-    val parentHistory = StringUtil.splitByLines(git("log master --pretty=%H"))
+    val parentHistory = StringUtil.splitByLines(gitInParentRepo("log master --pretty=%H"))
     assertThat(parentHistory[0]).isEqualTo(broHash)
 
-    val branchHistory = StringUtil.splitByLines(git("log feature --pretty=%H"))
+    val branchHistory = StringUtil.splitByLines(gitInParentRepo("log feature --pretty=%H"))
     assertThat(branchHistory[0]).isEqualTo(myHash)
   }
 
@@ -291,11 +286,10 @@ internal class GitPushOperationSingleRepoTest {
     val result = push("master", "origin/feature", true)
     assertResult(REJECTED_STALE_INFO, -1, "master", "origin/feature", result)
 
-    cd(parentRepo)
-    val parentHistory = StringUtil.splitByLines(git("log master --pretty=%H"))
+    val parentHistory = StringUtil.splitByLines(gitInParentRepo("log master --pretty=%H"))
     assertThat(parentHistory[0]).isEqualTo(broHash)
 
-    val branchHistory = StringUtil.splitByLines(git("log feature --pretty=%H"))
+    val branchHistory = StringUtil.splitByLines(gitInParentRepo("log feature --pretty=%H"))
     assertThat(branchHistory[0]).isEqualTo(broHash)
   }
 
@@ -483,8 +477,7 @@ internal class GitPushOperationSingleRepoTest {
     val [pushedHash, pushResult] = forcePushWithReject(true)
     assertResult(REJECTED_NO_FF, -1, "master", "origin/master", pushResult)
     assertThat(dialogShown).describedAs("Rejected push dialog should not be shown").isFalse()
-    cd(parentRepo)
-    assertThat(last()).describedAs("The commit pushed from bro should be the last one").isEqualTo(pushedHash)
+    assertThat(gitInParentRepo("log -1 --pretty=%H")).describedAs("The commit pushed from bro should be the last one").isEqualTo(pushedHash)
   }
 
   @Test
@@ -495,8 +488,7 @@ internal class GitPushOperationSingleRepoTest {
     val [pushedHash, pushResult] = forcePushWithReject(true)
 
     assertResult(REJECTED_NO_FF, -1, "master", "origin/master", pushResult)
-    cd(parentRepo)
-    assertThat(last()).describedAs("The commit pushed from bro should be the last one").isEqualTo(pushedHash)
+    assertThat(gitInParentRepo("log -1 --pretty=%H")).describedAs("The commit pushed from bro should be the last one").isEqualTo(pushedHash)
   }
 
   @Test
@@ -509,8 +501,7 @@ internal class GitPushOperationSingleRepoTest {
     val [pushedHash, pushResult] = forcePushWithReject(false)
 
     assertResult(REJECTED_STALE_INFO, -1, "master", "origin/master", pushResult)
-    cd(parentRepo)
-    assertThat(last()).describedAs("The commit pushed from bro should be the last one").isEqualTo(pushedHash)
+    assertThat(gitInParentRepo("log -1 --pretty=%H")).describedAs("The commit pushed from bro should be the last one").isEqualTo(pushedHash)
   }
 
   @Test
@@ -690,8 +681,7 @@ internal class GitPushOperationSingleRepoTest {
 
   private fun GitPushSingleRepoContext.forcePushWithReject(fetchFirst: Boolean): Pair<String, GitPushResult> {
     val pushedHash = pushCommitFromBro()
-    cd(parentRepo)
-    git("config receive.denyNonFastForwards true")
+    gitInParentRepo("config receive.denyNonFastForwards true")
     cd(repository)
     makeCommit("anyfile.txt")
 
@@ -819,14 +809,12 @@ internal class GitPushOperationSingleRepoTest {
   }
 
   private fun GitPushSingleRepoContext.assertPushed(expectedHash: String, branch: String) {
-    cd(parentRepo)
-    val actualHash = git("log -1 --pretty=%H $branch")
+    val actualHash = gitInParentRepo("log -1 --pretty=%H $branch")
     assertThat(actualHash).isEqualTo(expectedHash)
   }
 
   private fun GitPushSingleRepoContext.assertBranchExists(branch: String) {
-    cd(parentRepo)
-    assertThat(git("branch")).contains(branch)
+    assertThat(gitInParentRepo("branch")).contains(branch)
   }
 
   private fun GitPushSingleRepoContext.assertUpstream(

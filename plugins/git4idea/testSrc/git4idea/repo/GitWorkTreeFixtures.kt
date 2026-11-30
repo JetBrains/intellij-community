@@ -8,12 +8,13 @@ import git4idea.GitUtil
 import git4idea.branch.GitBranchesCollection
 import git4idea.config.GitVersion
 import git4idea.test.GitPlatformTestContext
-import git4idea.test.git
+import git4idea.test.gitWithGitDir
 import git4idea.test.registerRepo
 import git4idea.test.setupDefaultUsername
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Path
+import kotlin.io.path.exists
 
 private val WORKTREE_SUPPORT_VERSION = GitVersion(2, 5, 0, 0)
 
@@ -40,8 +41,10 @@ internal fun TestFixture<GitPlatformTestContext>.gitWorkTreeFixture(
     cd(testNioRoot)
     val mainRoot = initMainRepo()
 
+    // A bare main repository has no `.git`: the root is the Git directory.
+    val mainGitDir = mainRoot.resolve(GitUtil.DOT_GIT).takeIf { it.exists() } ?: mainRoot
     cd(mainRoot)
-    git("worktree add $projectPath")
+    gitWithGitDir(mainGitDir, "worktree add $projectPath")
     checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(projectNioRoot.resolve(GitUtil.DOT_GIT))) {
       "'git worktree add' didn't create ${GitUtil.DOT_GIT} in $projectPath"
     }

@@ -8,6 +8,7 @@ import com.intellij.vcs.test.vcsTestProjectPathFixture
 import git4idea.config.GitSaveChangesPolicy
 import git4idea.test.git
 import git4idea.test.gitPlatformContextFixture
+import git4idea.test.gitWithGitDir
 import git4idea.test.registerRepo
 import git4idea.update.GitSubmoduleProjectContext
 import git4idea.update.createPlainRepo
@@ -110,7 +111,7 @@ internal class GitWorkingTreeDialogProjectNameTest {
       cd(testNioRoot)
       git("clone --bare ${upstream.remote.invariantSeparatorsPathString} ${bareGitDir.invariantSeparatorsPathString}")
       cd(bareGitDir)
-      git("worktree add ../feature -b feature")
+      gitWithGitDir(bareGitDir, "worktree add ../feature -b feature")
       refresh()
 
       val featureWorktree = registerRepo(project, bareProjectDir.resolve("feature"))

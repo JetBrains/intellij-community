@@ -126,14 +126,15 @@ fun GitPlatformTest.cloneRepo(source: String, destination: String, bare: Boolean
 
 fun cloneRepo(project: Project?, source: String, destination: String, bare: Boolean) {
   cd(source)
+  // `clone -c` writes the user into the configuration of the clone, so no Git command runs in a bare clone.
+  val userConfig = "-c 'user.name=$USER_NAME' -c 'user.email=$USER_EMAIL'"
   if (bare) {
-    git(project, "clone --bare -- . $destination")
+    git(project, "clone --bare $userConfig -- . $destination")
   }
   else {
-    git(project, "clone -- . $destination")
+    git(project, "clone $userConfig -- . $destination")
   }
   cd(destination)
-  setupDefaultUsername(project)
 }
 
 fun setupDefaultUsername(project: Project?) {
