@@ -20,6 +20,10 @@ public interface XBreakpointManager {
   @NotNull
   <T extends XBreakpointProperties> XBreakpoint<T> addBreakpoint(XBreakpointType<XBreakpoint<T>, T> type, @Nullable T properties);
 
+  @ApiStatus.Internal
+  @NotNull
+  <T extends XBreakpointProperties> XBreakpoint<T> addBreakpoint(XBreakpointType<XBreakpoint<T>, T> type, @Nullable T properties, @Nullable SuspendPolicy suspendPolicy);
+
   /**
    * @deprecated Use {@link #addLineBreakpoint(XLineBreakpointType, String, int, XBreakpointProperties, XLineBreakpointAdditionalInfo)}
    */

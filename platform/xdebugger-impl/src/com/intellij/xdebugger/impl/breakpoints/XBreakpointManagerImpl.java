@@ -233,16 +233,23 @@ public final class XBreakpointManagerImpl implements XBreakpointManager {
 
   @Override
   public @NotNull <T extends XBreakpointProperties> XBreakpoint<T> addBreakpoint(final XBreakpointType<XBreakpoint<T>,T> type, final @Nullable T properties) {
-    return doAddBreakpoint(type, properties, false);
+    return doAddBreakpoint(type, properties, false, null);
+  }
+
+  @Override
+  @ApiStatus.Internal
+  public @NotNull <T extends XBreakpointProperties> XBreakpoint<T> addBreakpoint(XBreakpointType<XBreakpoint<T>, T> type, @Nullable T properties, @Nullable SuspendPolicy suspendPolicy) {
+    return doAddBreakpoint(type, properties, false, suspendPolicy);
   }
 
   public @NotNull <T extends XBreakpointProperties> XBreakpoint<T> addDefaultBreakpoint(final XBreakpointType<XBreakpoint<T>,T> type, final @Nullable T properties) {
-    return doAddBreakpoint(type, properties, true);
+    return doAddBreakpoint(type, properties, true, null);
   }
 
-  private @NotNull <T extends XBreakpointProperties> XBreakpoint<T> doAddBreakpoint(XBreakpointType<XBreakpoint<T>, T> type, @Nullable T properties, boolean defaultBreakpoint) {
+  private @NotNull <T extends XBreakpointProperties> XBreakpoint<T> doAddBreakpoint(XBreakpointType<XBreakpoint<T>, T> type, @Nullable T properties, boolean defaultBreakpoint, @Nullable SuspendPolicy suspendPolicy) {
     return withLockMaybeCancellable(myLock, () -> {
       XBreakpointBase<?, T, ?> breakpoint = createBreakpoint(type, properties, true, defaultBreakpoint);
+      if (suspendPolicy != null) breakpoint.setSuspendPolicy(suspendPolicy);
       addBreakpoint(breakpoint, defaultBreakpoint, true);
       return breakpoint;
     });
