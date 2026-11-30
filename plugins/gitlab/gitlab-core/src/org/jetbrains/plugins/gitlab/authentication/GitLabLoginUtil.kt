@@ -346,7 +346,7 @@ object GitLabLoginUtil {
       runWithModalProgressBlocking(project, title) {
         try {
           val rootNamespaceId = getStoredRootNamespaceId(project, GitLabServerPath.DEFAULT_SERVER.uri)
-          val credentials = GitLabOAuthService.instance.authorizeToGitLabDotCom(rootNamespaceId)
+          val credentials = service<GitLabOAuthAuthorizer>().authorizeToGitLabDotCom(rootNamespaceId)
           val username = GitLabSecurityUtil.validateAndResolveUsername(requiredUsername,
                                                                        GitLabServerPath.DEFAULT_SERVER,
                                                                        credentials.accessToken,

@@ -9,6 +9,7 @@ import com.intellij.collaboration.ui.util.validationBinding
 import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.collaboration.util.URIUtil
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.platform.util.coroutines.childScope
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.GitLabGitAuthorizationSignal
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
-import org.jetbrains.plugins.gitlab.authentication.GitLabOAuthService
+import org.jetbrains.plugins.gitlab.authentication.GitLabOAuthAuthorizer
 import org.jetbrains.plugins.gitlab.authentication.GitLabOAuthSettings
 import org.jetbrains.plugins.gitlab.authentication.GitLabSecurityUtil
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
@@ -121,7 +122,7 @@ internal class GitLabOAuthLoginViewModel(
         val clientId = _clientId.value
         val serverPath = GitLabServerPath(URIUtil.normalizeAndValidateHttpUri(serverUri))
         val rootNamespaceId = GitLabLoginUtil.getStoredRootNamespaceId(project, serverPath.uri)
-        val credentials = GitLabOAuthService.instance.authorize(serverPath, clientId, rootNamespaceId)
+        val credentials = service<GitLabOAuthAuthorizer>().authorize(serverPath, clientId, rootNamespaceId)
         val username =
           GitLabSecurityUtil.validateAndResolveUsername(requiredUsername, serverPath, credentials.accessToken, uniqueAccountPredicate)
         _loginState.value = LoginState.Connected(username)
