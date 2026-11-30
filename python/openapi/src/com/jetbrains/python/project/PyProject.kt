@@ -11,6 +11,7 @@ import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
+import com.jetbrains.python.PyInternalExecApi
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.project.impl.PyProjectService
@@ -23,10 +24,13 @@ import org.jetbrains.annotations.ApiStatus
  * `null` means a module is either non-python or already disposed.
  *
  * The recommended approach is to get [PyProject] as fast, as possible, and build the whole logic on top of it.
+ *
+ * Two [PyProject]s are equal when they have the same [baseDir].
+ *
+ * Do not call the constructor: only the Python project model creates a [PyProject].
  */
-@ApiStatus.NonExtendable
-interface PyProject {
-  val baseDir: Directory
+class PyProject @PyInternalExecApi constructor(
+  val baseDir: Directory,
 
   /**
    * Do not use this field unless absolutely necessary.
@@ -36,7 +40,8 @@ interface PyProject {
    * [PyProject.name] returns a module name.
    */
   @Deprecated("Module is deprecated API, do not use it.")
-  val residesOnModule: Module
+  val residesOnModule: Module,
+) {
 
   companion object {
     /**
@@ -56,6 +61,19 @@ interface PyProject {
 
     private val service get() = ApplicationManager.getApplication().service<PyProjectService>()
   }
+
+  override fun equals(other: Any?): Boolean {
+    if (this === other) return true
+    if (javaClass != other?.javaClass) return false
+
+    other as PyProject
+
+    if (baseDir != other.baseDir) return false
+
+    return true
+  }
+
+  override fun hashCode(): Int = baseDir.hashCode()
 }
 
 /**

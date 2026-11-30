@@ -38,7 +38,7 @@ internal sealed interface StoredInterpreterReference {
 /**
  * Whether [module] names an interpreter itself: an interpreter library entry, or in the legacy flow its own Python SDK,
  * see [ownSdkReferenceOf]. An inherited project SDK does not count. A module that names one is a Python project,
- * whatever its type, see [com.intellij.python.pyproject.model.internal.pyProject.PyProjectImpl.baseDirOf].
+ * whatever its type, see [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf].
  */
 internal fun namesInterpreter(module: ModuleEntity): Boolean =
   if (isInterpreterLibraryFlowEnabled()) interpreterLibraryOf(module) != null

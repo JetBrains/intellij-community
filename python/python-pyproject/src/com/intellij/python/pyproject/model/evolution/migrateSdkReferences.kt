@@ -16,8 +16,8 @@ import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.jps.entities.modifyProjectSettingsEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.entities
+import com.intellij.python.pyproject.model.internal.pyProject.baseDirOfRoots
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.python.pyproject.model.internal.pyProject.PyProjectImpl
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.sdk.internal.PYTHON_FACET_ID
@@ -50,7 +50,8 @@ private val logger = fileLogger()
  *
  * The Python facet is a legacy carrier of a Python module. Each module with a content root loses it, see
  * [hasLegacyPythonFacet]. A facet that names an SDK goes with the migration of its module, also when the SDK table has no
- * such SDK. The Python module type stays: it still makes a module a Python project, see [PyProjectImpl.baseDirOf].
+ * such SDK. The Python module type stays: it still makes a module a Python project, see
+ * [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf].
  *
  * [PySdkReferenceMigration] calls this function on each change of the modules, so a module that an older build gives an
  * SDK later is migrated too.
@@ -116,15 +117,16 @@ private fun pythonProjectSdkNameOf(storage: EntityStorage): String? =
  * a Python project SDK that it inherits is its interpreter, and the entry of that SDK makes it a Python project.
  */
 private fun inheritsProjectSdk(module: ModuleEntity): Boolean =
-  module.dependencies.any { it is InheritedSdkDependency } && PyProjectImpl.baseDirOfRoots(module) != null
+  module.dependencies.any { it is InheritedSdkDependency } && baseDirOfRoots(module) != null
 
 /**
  * The entry of the SDK named [sdkName] for [module], or `null` when the SDK table has no such Python SDK. The store of
  * the registry holds no SDK of the table, so the SDK is imported for the PyProject of the module. The module needs no
- * other sign of a Python project: the entry makes it one, see PyProjectImpl.baseDirOf.
+ * other sign of a Python project: the entry makes it one, see
+ * [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf].
  */
 private fun entryOf(module: ModuleEntity, sdkName: String, projectDir: Path, registry: PythonInterpreterRegistry): PyInterpreterLibraryName? {
-  val ownerDir = PyProjectImpl.baseDirOfRoots(module) ?: return null
+  val ownerDir = baseDirOfRoots(module) ?: return null
   val key = registry.importTableSdk(sdkName, ownerDir) ?: return null
   return PyInterpreterLibraryName.of(projectDir, key)
 }

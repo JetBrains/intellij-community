@@ -77,7 +77,7 @@ private val logger = fileLogger()
 private val AWAIT_INTERPRETER_TIMEOUT = 1.minutes
 
 /**
- * The entities [PyProject] is derived from ([com.intellij.python.pyproject.model.internal.pyProject.PyProjectImpl]):
+ * The entities that a [PyProject] comes from, see [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf]:
  * the module (for its type), its facets (for a Python facet on a module of another type) and its content roots (for
  * the base dir). A change to any of them can add, remove or move a `PyProject`, or repoint one at another interpreter,
  * which a module holds among its dependencies. The source roots and the exclusions are the other roots of a

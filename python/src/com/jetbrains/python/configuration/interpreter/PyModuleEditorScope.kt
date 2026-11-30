@@ -18,9 +18,9 @@ import java.util.concurrent.ConcurrentHashMap
  * coroutine launched on it stops silently when the module is disposed, which replaces every
  * `module.isDisposed` fence with coroutine cancellation.
  *
- * [PyProjectImpl][com.intellij.python.pyproject.model.internal.pyProject.PyProjectImpl] is a
- * `data class` keyed by `baseDir + residesOnModule`, so two [PyProject] instances for the same
- * module compare equal and share one scope — exactly what the `computeIfAbsent` map needs.
+ * A [PyProject] is equal to another one with the same [PyProject.baseDir], so two [PyProject]
+ * instances for the same module compare equal and share one scope — exactly what the
+ * `computeIfAbsent` map needs.
  *
  * See `community/python/exec-conventions.md` → "Scope-based lifecycle".
  */

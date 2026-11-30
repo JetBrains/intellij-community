@@ -109,7 +109,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
      * The `PyProject` [module] is, or `null` when it is not a Python module at all.
      *
      * Matched by content root rather than by module name: a `PyProject`'s key *is* one of its module's content roots
-     * (see `PyProjectImpl`), and a path — unlike a name — is not reassigned by a rename. Both sides spell it
+     * (see `PyProject.baseDir`), and a path — unlike a name — is not reassigned by a rename. Both sides spell it
      * system-independently, so this is plain string equality.
      */
     fun of(module: Module): EvoPyProjectDto? =
