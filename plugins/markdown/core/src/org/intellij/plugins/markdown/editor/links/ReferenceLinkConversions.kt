@@ -566,7 +566,7 @@ object ReferenceLinkConversions {
   /**
    * Returns the text of [destination] that a definition can hold, or `null` when no form of it parses.
    *
-   * The definition parser stops at a space, in the bare form and in the `<…>` form alike.
+   * The definition parser accepts spaces inside `<…>` destinations.
    * A percent escape gives the parser a valid address, and [destinationKey] maps both forms to one key.
    */
   private fun definitionDestination(destination: String): String? {

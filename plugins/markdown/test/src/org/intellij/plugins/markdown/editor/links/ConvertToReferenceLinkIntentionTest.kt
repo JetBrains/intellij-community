@@ -198,7 +198,7 @@ class ConvertToReferenceLinkIntentionTest {
     val after = """
     See the [guide][guide] and the [same page][guide].
 
-    [guide]: a%20page.md
+    [guide]: <a page.md>
     """.trimIndent()
     doTest(before, after)
     assertSingleDefinition()
@@ -214,7 +214,7 @@ class ConvertToReferenceLinkIntentionTest {
     val after = """
     See the [guide][guide] for details.
 
-    [guide]: a%20page.md
+    [guide]: <a page.md>
     """.trimIndent()
     doTest(before, after)
     assertSingleDefinition()

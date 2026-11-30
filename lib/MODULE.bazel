@@ -10067,17 +10067,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains-markdown-jvm-0_7_18_3_http",
-    downloaded_file_path = "markdown-jvm-0.7.18.3.jar",
-    sha256 = "bb61cad0790864e00cb368474fb6d8821fec8870409e5c80483041ab9dadbc4c",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/markdown-jvm/0.7.18.3/markdown-jvm-0.7.18.3.jar",
+    name = "org_jetbrains-markdown-jvm-0_7_18_4_http",
+    downloaded_file_path = "markdown-jvm-0.7.18.4.jar",
+    sha256 = "2583649b49c71fe12904d9a5119c48b2c53d642bc8c2be0179540195e39a7ff3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/markdown-jvm/0.7.18.4/markdown-jvm-0.7.18.4.jar",
 )
 
 http_file(
-    name = "org_jetbrains-markdown-jvm-0_7_18_3-sources_http",
-    downloaded_file_path = "markdown-jvm-0.7.18.3-sources.jar",
-    sha256 = "16e133d47b977cb79e6113bd0417bf003e328bd495e2387ae72fd466d2eb8394",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/markdown-jvm/0.7.18.3/markdown-jvm-0.7.18.3-sources.jar",
+    name = "org_jetbrains-markdown-jvm-0_7_18_4-sources_http",
+    downloaded_file_path = "markdown-jvm-0.7.18.4-sources.jar",
+    sha256 = "3ce6f92889ea5839db6fdc40f785d1ee0205c13ca0cf3249c56e05dc632aa0a8",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/markdown-jvm/0.7.18.4/markdown-jvm-0.7.18.4-sources.jar",
 )
 
 http_file(
