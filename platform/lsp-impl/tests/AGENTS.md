@@ -36,7 +36,7 @@ See also the "Tests" section in `../AGENTS.md`. The fake server and its fixture 
 
 ## Other rules
 
-- The test project is shared within a class, so give every test its own file name. A reused name gets the file renamed.
+- The test project is shared within a class, and a reused file name gets the file renamed. When a test checks the file name in the text that the IDE shows, give it a name that no other test in the class uses.
 - Close the tool window content that a test opens (hierarchies, usage views) after the test.
 - A test that fails because of a product bug stays in the file, marked `@Disabled("<what is wrong>")`. Check that it fails for that reason.
 - Don't add `// given / when / then` comments, or comments that repeat the test name.
