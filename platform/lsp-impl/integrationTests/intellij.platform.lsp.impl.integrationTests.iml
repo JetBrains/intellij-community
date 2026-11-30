@@ -19,11 +19,13 @@
     <orderEntry type="module" module-name="intellij.tools.ide.starter.build.server" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.product.idea.community" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.util.common" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.kodein.di.jvm" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.eclipse.lsp4j" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.eclipse.lsp4j.jsonrpc" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6.launcher" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.assertj.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.performanceTesting.remoteDriver" scope="RUNTIME" />
   </component>

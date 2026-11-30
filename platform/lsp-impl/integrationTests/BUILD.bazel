@@ -34,11 +34,13 @@ jvm_library(
         "//tools/intellij.tools.ide.starter.build.server:ide-starter-build-server",
         "//tools/intellij.tools.ide.starter.product.idea.community:ide-starter-product-idea-community",
         "//tools/intellij.tools.ide.util.common:ide-util-common",
+        "//libraries/kodein-di-jvm",
         "//platform/util",
         "//libraries/lsp4j",
         "//libraries/lsp4j/jsonrpc",
         "//libraries/kotlinx/coroutines/core",
         "//libraries/junit6",
+        "//libraries/junit6-launcher",
         "//libraries/assertj-core",
     ],
 )

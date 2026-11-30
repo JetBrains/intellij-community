@@ -6,6 +6,7 @@ import com.intellij.ide.starter.path.GlobalPaths
 import com.intellij.ide.starter.project.ReusableLocalProjectInfo
 import com.intellij.ide.starter.project.TestCaseTemplate
 import com.intellij.ide.starter.testContextCache.CachedProjectConfiguration
+import com.intellij.openapi.diagnostic.LogLevel
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
@@ -53,6 +54,10 @@ internal val lspTestProject: CachedProjectConfiguration by lazy {
         addSystemProperty("idea.trust.all.projects", "true")
         // No "Add File to Git" dialog when a test creates a file. The copy of the project is inside the checkout.
         addSystemProperty("vcs.files.processing.do.nothing", "true")
+        // The messages between the client and each server, in `language-services` of the IDE log directory.
+        configureLoggers(LogLevel.DEBUG, "com.intellij.platform.lsp.impl.logging.LanguageServiceLoggerService")
+        // Each test starts a server of its own, and each server writes a new file. By default the IDE keeps the last 5 files of a server.
+        addSystemProperty("lsp.server.logging.maxLogFiles", 1000)
       }
     },
   )
