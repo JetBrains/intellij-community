@@ -2,6 +2,7 @@
 package com.intellij.execution.impl
 
 import com.intellij.execution.RunnerAndConfigurationSettings
+import com.intellij.execution.configurations.ConfigurationType
 import com.intellij.execution.ui.FrameRunConfigurations
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
@@ -65,10 +66,10 @@ internal class FrameRunConfigurable(
 
   override fun addRunConfigurationsToModel(model: DefaultMutableTreeNode) {
     for (runProject in runProjects) {
-      val directory = RunConfigurableProjectNode(runProject)
+      val directory = RunConfigurableProjectNode(runProject, onlyType)
       val projectNode = DefaultMutableTreeNode(directory)
       model.add(projectNode)
-      addTypeNodes(projectNode, directory.runManager)
+      addConfigurationNodes(projectNode, directory.runManager)
     }
   }
 
@@ -110,8 +111,13 @@ internal class FrameRunConfigurable(
   }
 }
 
-/** The user object of the directory of [project] in the tree of [FrameRunConfigurable]. */
-internal class RunConfigurableProjectNode(val project: Project) {
+/**
+ * The user object of the directory of [project] in the tree of [FrameRunConfigurable].
+ *
+ * With a [type], the directory is the node of the type, and the folders and the configurations of the type are below it.
+ * The [type] is the [RunConfigurable.onlyType] of the tree.
+ */
+internal class RunConfigurableProjectNode(val project: Project, val type: ConfigurationType?) {
   /** The directory keeps the run manager, because a closed project gives none. */
   val runManager: RunManagerImpl = RunManagerImpl.getInstanceImpl(project)
 

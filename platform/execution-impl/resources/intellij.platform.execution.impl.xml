@@ -202,6 +202,9 @@
                     dynamic="true"
                     qualifiedName="com.intellij.execution.displayDescriptorChooser" />
 
+    <extensionPoint qualifiedName="com.intellij.execution.editConfigurationsDialogCustomizer"
+                    interface="com.intellij.execution.impl.EditConfigurationsDialogCustomizer"
+                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.execution.impl.runSessionService"
                     interface="com.intellij.execution.RunSessionService"
                     dynamic="true" />

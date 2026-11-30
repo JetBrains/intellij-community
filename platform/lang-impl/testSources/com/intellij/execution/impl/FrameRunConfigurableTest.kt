@@ -12,6 +12,7 @@ import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.RunConfigurableNodeKind.CONFIGURATION
+import com.intellij.execution.impl.RunConfigurableNodeKind.CONFIGURATION_TYPE
 import com.intellij.execution.impl.RunConfigurableNodeKind.FOLDER
 import com.intellij.execution.impl.RunConfigurableNodeKind.TEMPORARY_CONFIGURATION
 import com.intellij.execution.runners.ExecutionEnvironment
@@ -22,15 +23,20 @@ import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.ui.OptionAction
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
@@ -43,11 +49,14 @@ import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.ui.CommonActionsPanel
+import com.intellij.ui.ComponentUtil
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.ABOVE
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.BELOW
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.INTO
 import com.intellij.ui.components.JBOptionButton
 import com.intellij.util.ui.EmptyIcon
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -311,6 +320,38 @@ internal class FrameRunConfigurableTest {
   }
 
   @Test
+  fun `the Run button shows the icon of its executor and the other executors as options`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    addEditableConfiguration(alone, "alone-app")
+    addOtherExecutor()
+
+    withDialog({ RunButtonDialog(alone) }) { dialog ->
+      val state = edt { runButtonStateForOnlyConfiguration(dialog) }
+
+      val runExecutor = DefaultRunExecutor.getRunExecutorInstance()
+      assertThat(state.text).isEqualTo(runExecutor.actionName)
+      assertThat(state.icon).isSameAs(runExecutor.icon)
+      assertThat(state.options).contains(OtherExecutor.START_ACTION_TEXT)
+    }
+  }
+
+  @Test
+  fun `a Run button for the Run executor only has no icon and no options`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    addEditableConfiguration(alone, "alone-app")
+    addOtherExecutor()
+    makeRunOnly()
+
+    withDialog({ RunButtonDialog(alone) }) { dialog ->
+      val state = edt { runButtonStateForOnlyConfiguration(dialog) }
+
+      assertThat(state.text).isEqualTo(DefaultRunExecutor.getRunExecutorInstance().actionName)
+      assertThat(state.icon).isNull()
+      assertThat(state.options).isEmpty()
+    }
+  }
+
+  @Test
   fun `OK of the dialog for one executor is enabled only for a selected configuration`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
@@ -391,6 +432,120 @@ internal class FrameRunConfigurableTest {
     }
   }
 
+  @Test
+  fun `with the only type, the directory of a run project is the node of the type`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addEditableConfiguration(owner, "owner-app")
+    val ownerOther = addConfiguration(owner, "owner-other")
+    addEditableConfiguration(guest, "guest-tool").folderName = "tools"
+    showOnlyType(EditableConfigurationType)
+
+    withConfigurable(owner) { configurable ->
+      val directories = edt {
+        childrenOf(configurable.root).map { directory ->
+          Triple(directory.toString(), RunConfigurable.getKind(directory), childrenOf(directory).map(RunConfigurable::getKind))
+        }
+      }
+      val (parentOfConfiguration, isFolderEnabled, parentOfFolder) = edt {
+        select(configurable, directory(configurable, "guest"))
+        configurable.createNewConfiguration(EditableConfigurationType.factory)
+        val parentOfConfiguration = parentOfSelected(configurable).toString()
+        select(configurable, directory(configurable, "owner"))
+        val isFolderEnabled = performNewFolder(configurable)
+        val parentOfFolder = parentOfSelected(configurable).toString()
+        configurable.apply()
+        Triple(parentOfConfiguration, isFolderEnabled, parentOfFolder)
+      }
+
+      assertThat(directories).containsExactly(
+        Triple("owner", CONFIGURATION_TYPE, listOf(CONFIGURATION)),
+        Triple("guest", CONFIGURATION_TYPE, listOf(FOLDER)),
+      )
+      assertThat(parentOfConfiguration).describedAs("the parent of the new configuration").isEqualTo("guest")
+      assertThat(isFolderEnabled).describedAs("New Folder for a directory").isTrue()
+      assertThat(parentOfFolder).describedAs("the parent of the new folder").isEqualTo("owner")
+      assertThat(RunManager.getInstance(owner).allSettings).describedAs("the configuration of another type stays")
+        .containsExactlyInAnyOrder(ownerApp, ownerOther)
+      assertThat(RunManager.getInstance(guest).allSettings.map { it.name }).containsExactlyInAnyOrder("guest-tool", "Unnamed")
+    }
+  }
+
+  @Test
+  fun `with the only type and no selected node, a new folder goes to the list`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    addEditableConfiguration(alone, "alone-app")
+    showOnlyType(EditableConfigurationType)
+
+    withConfigurable(alone) { configurable ->
+      val (isEnabled, parentOfFolder) = edt {
+        configurable.tree.clearSelection()
+        val isEnabled = performNewFolder(configurable)
+        isEnabled to parentOfSelected(configurable)
+      }
+
+      assertThat(isEnabled).describedAs("New Folder without a selected node").isTrue()
+      assertThat(parentOfFolder).isSameAs(configurable.root)
+    }
+  }
+
+  /** Makes the dialog show only the configurations of [type], as the Shell Script customizer of JetBrains Light does. */
+  private fun showOnlyType(type: ConfigurationType) {
+    val customizer = object : EditConfigurationsDialogCustomizer {
+      override fun getTitle(): String = "Run Configuration"
+
+      override fun createActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> = actions
+
+      override fun getConfigurationType(): ConfigurationType = type
+    }
+    ExtensionTestUtil.maskExtensions(CUSTOMIZER_EP_NAME, listOf(customizer), disposable)
+  }
+
+  /**
+   * Makes the Run button of the dialog the default button, and makes it start only the Run executor.
+   * The Shell Script customizer of JetBrains Light does the same.
+   */
+  private fun makeRunOnly() {
+    val customizer = object : EditConfigurationsDialogCustomizer {
+      override fun getTitle(): String = "Run Configuration"
+
+      override fun createActions(actions: Array<Action>, okAction: Action, runAction: Action): Array<Action> {
+        runAction.putValue(DialogWrapper.DEFAULT_ACTION, true)
+        return actions + runAction
+      }
+
+      override fun isRunOnly(): Boolean = true
+    }
+    ExtensionTestUtil.maskExtensions(CUSTOMIZER_EP_NAME, listOf(customizer), disposable)
+  }
+
+  /** Adds [OtherExecutor] to the executors. The executor registry does not get an event, so the executor has no actions. */
+  private fun addOtherExecutor() {
+    ExtensionTestUtil.addExtensions(Executor.EXECUTOR_EXTENSION_NAME, listOf(OtherExecutor()), disposable, fireEvents = false)
+  }
+
+  /** Selects the only configuration of the dialog, and gives the state of the Run button for it. */
+  private fun runButtonStateForOnlyConfiguration(dialog: RunButtonDialog): RunButtonState {
+    select(dialog.configurable, configurationNodes(dialog.configurable.root).single())
+    val button = dialog.runButton
+    val options = button.options.orEmpty().map { (it.getValue(OptionAction.AN_ACTION) as AnAction).templateText }
+    return RunButtonState(button.text, button.icon, options)
+  }
+
+  /** Performs New Folder of the toolbar of [configurable] when the action is enabled, and tells if it is enabled. */
+  private fun performNewFolder(configurable: RunConfigurable): Boolean {
+    val panel = ComponentUtil.findUltimateParent(configurable.tree) as JComponent
+    val toolbar = checkNotNull(UIUtil.findComponentOfType(panel, CommonActionsPanel::class.java)) { "No toolbar" }.toolbar
+    val text = ExecutionBundle.message("run.configuration.create.folder.text")
+    val action = (toolbar.actionGroup as DefaultActionGroup).childActionsOrStubs.single { it.templateText == text }
+    val event = AnActionEvent.createEvent(action, DataContext.EMPTY_CONTEXT, null, "", ActionUiKind.NONE, null)
+    action.update(event)
+    if (event.presentation.isEnabled) {
+      action.actionPerformed(event)
+    }
+    return event.presentation.isEnabled
+  }
+
   /** Runs [action] with the dialog that [create] gives, and disposes the dialog after it. */
   private suspend fun <D : EditConfigurationsDialog> withDialog(create: () -> D, action: suspend (D) -> Unit) {
     val dialog = edt { create() }
@@ -459,6 +614,8 @@ internal class FrameRunConfigurableTest {
   private fun select(configurable: RunConfigurable, node: DefaultMutableTreeNode) {
     configurable.tree.selectionPath = TreePath(node.path)
   }
+
+  private fun parentOfSelected(configurable: RunConfigurable): Any? = configurable.tree.selectionPath?.parentPath?.lastPathComponent
 
   private fun rowOf(configurable: RunConfigurable, node: DefaultMutableTreeNode): Int = configurable.tree.getRowForPath(TreePath(node.path))
 
@@ -554,6 +711,27 @@ private class OneExecutorDialog(project: Project) : EditConfigurationsDialog(pro
   fun ok() {
     doOKAction()
   }
+}
+
+private val CUSTOMIZER_EP_NAME: ExtensionPointName<EditConfigurationsDialogCustomizer> =
+  ExtensionPointName("com.intellij.execution.editConfigurationsDialogCustomizer")
+
+/** The text, the icon and the option texts of the Run button. */
+private data class RunButtonState(val text: String, val icon: Icon?, val options: List<String?>)
+
+/** An executor in addition to the Run executor, so that the Run button has an option. */
+private class OtherExecutor : DefaultRunExecutor() {
+  companion object {
+    const val START_ACTION_TEXT: String = "Start Other"
+  }
+
+  override fun getId(): String = "FrameRunConfigurableTestExecutor"
+
+  override fun getContextActionId(): String = "FrameRunConfigurableTestContextAction"
+
+  override fun getActionName(): String = "Other"
+
+  override fun getStartActionText(): String = START_ACTION_TEXT
 }
 
 private object EditableConfigurationType : ConfigurationType {

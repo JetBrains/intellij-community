@@ -67,7 +67,19 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
 
   @Override
   public @NotNull SettingsEditor<? extends RunConfiguration> getConfigurationEditor() {
-    return new ShRunConfigurationEditor(getProject());
+    return ShLightRunConfigurationEditor.isEnabled()
+           ? new ShLightRunConfigurationEditor(getProject())
+           : new ShRunConfigurationEditor(getProject());
+  }
+
+  /**
+   * Sets the Command source for a configuration that the user adds in the UI and edits in {@link ShLightRunConfigurationEditor}.
+   */
+  @Override
+  public void onNewConfigurationCreated() {
+    if (ShLightRunConfigurationEditor.isEnabled()) {
+      myExecuteScriptFile = false;
+    }
   }
 
   /**

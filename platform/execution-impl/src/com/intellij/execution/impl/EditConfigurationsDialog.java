@@ -21,7 +21,7 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.options.ex.SingleConfigurableEditor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.DialogWrapper;
+import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.wm.ToolWindowId;
 import com.intellij.ui.components.JBOptionButton;
 import com.intellij.util.ArrayUtil;
@@ -36,6 +36,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
@@ -71,18 +72,19 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
   }
 
   private EditConfigurationsDialog(@NotNull Project project, @NotNull RunConfigurable runConfigurable, @Nullable ConfigurationFactory factory, @Nullable DataContext dataContext) {
+    // the super constructor calls createActions(), and the buttons depend on the data context
+    myDataContext = dataContext;
     super(project, runConfigurable, "#com.intellij.execution.impl.EditConfigurationsDialog", IdeModalityType.IDE);
 
     myProject = project;
-    myDataContext = dataContext;
 
-    getConfigurable().getTree().registerKeyboardAction((event) -> {
+    getConfigurable().getTree().registerKeyboardAction((_) -> {
       clickDefaultButton();
     }, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), JComponent.WHEN_FOCUSED);
     getConfigurable().setDialogUpdateCallback(() -> updateDialog());
 
     getConfigurable().initTreeSelectionListener(getDisposable());
-    setTitle(ExecutionBundle.message("run.debug.dialog.title"));
+    setTitle(getDialogTitle());
     setHorizontalStretch(1.3F);
     RunnerAndConfigurationSettings initial = null;
     if (factory != null) {
@@ -155,8 +157,26 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
         doOKAction();
       }
     };
-    myRunAction.putValue(DialogWrapper.MAC_ACTION_ORDER, -100);
+
+    EditConfigurationsDialogCustomizer customizer = EditConfigurationsDialogCustomizer.getInstance();
+    if (customizer != null && myDataContext != null) {
+      return customizer.createActions(actions, getOKAction(), myRunAction);
+    }
+    myRunAction.putValue(MAC_ACTION_ORDER, -100);
     return ArrayUtil.prepend(myRunAction, actions);
+  }
+
+  /**
+   * Tells if the Run button starts the selected configuration only with the Run executor.
+   */
+  private static boolean isRunOnly() {
+    EditConfigurationsDialogCustomizer customizer = EditConfigurationsDialogCustomizer.getInstance();
+    return customizer != null && customizer.isRunOnly();
+  }
+
+  private static @NotNull @NlsContexts.DialogTitle String getDialogTitle() {
+    EditConfigurationsDialogCustomizer customizer = EditConfigurationsDialogCustomizer.getInstance();
+    return customizer != null ? customizer.getTitle() : ExecutionBundle.message("run.debug.dialog.title");
   }
 
   @Override
@@ -167,6 +187,11 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
       button.setAddSeparator(false);
       button.setOptionTooltipText(getDefaultTooltip());
       button.setIconTextGap(JBUI.CurrentTheme.ActionsList.elementIconGap());
+      JRootPane rootPane = getRootPane();
+      // a headless dialog has no root pane
+      if (action.getValue(DEFAULT_ACTION) != null && rootPane != null) {
+        rootPane.setDefaultButton(button);
+      }
       return button;
     }
     return super.createJButtonForAction(action);
@@ -174,14 +199,15 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
 
   private void updateSelectedExecutor(@Nullable RunnerAndConfigurationSettings selected) {
     if (myRunAction == null) return;
+    boolean runOnly = isRunOnly();
     Executor executor = null;
-    if (selected != null) {
+    if (selected != null && !runOnly) {
       executor = ExecutionManagerImpl.getInstance(projectOf(selected)).getRecentExecutor(selected);
     }
     if (executor == null) {
       executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
       if (executor != null && selected != null && !canRun(selected, executor)) {
-        executor = ExecutorRegistry.getInstance().getExecutorById(ToolWindowId.DEBUG);
+        executor = runOnly ? null : ExecutorRegistry.getInstance().getExecutorById(ToolWindowId.DEBUG);
         if (executor != null && !canRun(selected, executor)) {
           executor = null;
         }
@@ -206,9 +232,10 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
     // a directory, a folder or a type has no configuration to start
     button.setEnabled(executor != null && myDataContext != null && selected != null);
     if (executor != null) {
+      boolean runOnly = isRunOnly();
       myRunAction.putValue(Action.NAME, executor.getActionName());
       button.setText(executor.getActionName());
-      button.setIcon(executor.getIcon());
+      button.setIcon(runOnly ? null : executor.getIcon());
       myExecutorActions.forEach(action -> action.unregisterCustomShortcutSet(getContentPanel()));
       myExecutorActions.clear();
       if (selected == null) {
@@ -217,11 +244,13 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
         return;
       }
       List<AnAction> actions = new ArrayList<>();
-      RunConfigurationsComboBoxAction.forAllExecutors(o -> {
-        if (o != executor) {
-          actions.add(createAction(selected, o));
-        }
-      });
+      if (!runOnly) {
+        RunConfigurationsComboBoxAction.forAllExecutors(o -> {
+          if (o != executor) {
+            actions.add(createAction(selected, o));
+          }
+        });
+      }
       button.setOptions(actions);
       ExecutorAction action = createAction(selected, executor);
       String tooltip = UIUtil.removeMnemonic(executor.getStartActionText(selected.getName()));

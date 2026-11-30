@@ -98,7 +98,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.sh.tests",
+    associates = ["//plugins/sh/execution"],
     resource_strip_prefix = "testResources",
     resources = glob(
         ["testResources/**/*"],
@@ -146,6 +146,11 @@ jvm_library(
         "//platform/util:util-ui",
         "//libraries/junit4",
         "//platform/bazel-runfiles",
+        "//platform/execution",
+        "//platform/execution-impl",
+        "//platform/platform-api:ide",
+        "//platform/productMode",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.sh.tests` end
