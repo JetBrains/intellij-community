@@ -67,6 +67,14 @@ const CLASS_ENV_VAR: &str = "LIBTEST_JUNIT_CLASS";
 /// The name of the suite when Bazel names no target, such as in a local run of this tool.
 const DEFAULT_SUITE: &str = "test";
 
+/// The most bytes of test names that one run of the test binary gets on its command line. A selection with more names
+/// runs in several batches, one after the other.
+///
+/// Windows ends a command line at 32 767 characters, and `CreateProcess` fails with "The filename or extension is too
+/// long" (os error 206) above that. The names of a large crate fill more. The rest of the line holds the path of the
+/// test binary and the arguments of the target. Other systems take far more, so they run every test at once.
+const MAX_NAMES_BYTES: usize = if cfg!(windows) { 24_000 } else { usize::MAX };
+
 /// The flags which make libtest write the JSON format and the duration of every test.
 const JSON_FORMAT_ARGS: [&str; 5] = [
     "-Z",
@@ -111,7 +119,7 @@ fn run() -> Result<i32, Box<dyn Error>> {
         check_case_names(&list_tests(&test, &[])?, class)?;
     }
 
-    let mut selection = filters(&env::var(FILTER_ENV_VAR).unwrap_or_default(), class.as_deref());
+    let selection = filters(&env::var(FILTER_ENV_VAR).unwrap_or_default(), class.as_deref());
     let shard = shard();
     if shard.is_some() {
         if let Some(status) = env::var_os(SHARD_STATUS_ENV_VAR) {
@@ -132,8 +140,8 @@ fn run() -> Result<i32, Box<dyn Error>> {
     } else {
         None
     };
-    if let Some(mine) = chosen {
-        if mine.is_empty() {
+    let selections = match chosen {
+        Some(mine) if mine.is_empty() => {
             // More shards than tests, or a split that keeps no test: this one has nothing to run, which is
             // a pass with an empty report rather than a test binary that reported nothing.
             if let Some(path) = &report_path {
@@ -142,27 +150,22 @@ fn run() -> Result<i32, Box<dyn Error>> {
             }
             return Ok(0);
         }
-        selection = std::iter::once("--exact".to_owned()).chain(mine).collect();
-    }
+        Some(mine) => batches(mine, MAX_NAMES_BYTES)
+            .into_iter()
+            .map(|names| std::iter::once("--exact".to_owned()).chain(names).collect())
+            .collect(),
+        None => vec![selection],
+    };
 
     let started = Instant::now();
-    let mut child = Command::new(&test)
-        .args(&target_args)
-        .args(JSON_FORMAT_ARGS)
-        .args(&selection)
-        .env(BOOTSTRAP_ENV_VAR, "1")
-        // This tool owns the report, and it gives the filters to libtest as positional arguments.
-        .env_remove(REPORT_ENV_VAR)
-        .env_remove(FILTER_ENV_VAR)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()?;
-
-    let output = child.stdout.take().expect("the piped output of the test");
     let mut report = Report::new(suite);
-    read_events(output, &mut report)?;
-    let code = exit_code(child.wait()?);
+    let mut code = 0;
+    for selection in &selections {
+        let batch_code = run_batch(&test, &target_args, selection, &mut report)?;
+        if code == 0 {
+            code = batch_code;
+        }
+    }
     let seconds = started.elapsed().as_secs_f64();
 
     if !report.started() {
@@ -200,6 +203,31 @@ fn run() -> Result<i32, Box<dyn Error>> {
         file.flush()?;
     }
     Ok(code)
+}
+
+/// Runs the test binary once with the arguments of the target and the tests of `selection`, records its events in
+/// `report`, and returns its exit code.
+fn run_batch(
+    test: &Path,
+    target_args: &[OsString],
+    selection: &[String],
+    report: &mut Report,
+) -> Result<i32, Box<dyn Error>> {
+    let mut child = Command::new(test)
+        .args(target_args)
+        .args(JSON_FORMAT_ARGS)
+        .args(selection)
+        .env(BOOTSTRAP_ENV_VAR, "1")
+        // This tool owns the report, and it gives the filters to libtest as positional arguments.
+        .env_remove(REPORT_ENV_VAR)
+        .env_remove(FILTER_ENV_VAR)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()?;
+    let output = child.stdout.take().expect("the piped output of the test");
+    read_events(output, report)?;
+    Ok(exit_code(child.wait()?))
 }
 
 /// The message of the case which reports a test binary that died before it reported the fault.
@@ -382,6 +410,27 @@ fn select(
         .filter(|name| !libtest.skip.iter().any(|skip| libtest.matches(name, skip)))
         .filter(|name| split.keeps(name))
         .collect()
+}
+
+/// `names` in order, split into batches whose names, each with a separator, take at most `limit` bytes. A name longer
+/// than `limit` gets a batch of its own.
+fn batches(names: Vec<String>, limit: usize) -> Vec<Vec<String>> {
+    let mut batches: Vec<Vec<String>> = Vec::new();
+    let mut size: usize = 0;
+    for name in names {
+        let cost = name.len().saturating_add(1);
+        match batches.last_mut() {
+            Some(batch) if size.saturating_add(cost) <= limit => {
+                batch.push(name);
+                size += cost;
+            }
+            _ => {
+                batches.push(vec![name]);
+                size = cost;
+            }
+        }
+    }
+    batches
 }
 
 /// The names of the tests the filters select, from libtest's own listing.
