@@ -7,6 +7,9 @@ import com.intellij.codeInsight.CodeInsightBundle
 import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.formatting.KeptLineFeedsCollector
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadConstraint
+import com.intellij.openapi.application.constrainedReadAndWriteAction
 import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
@@ -25,7 +28,9 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
@@ -35,15 +40,21 @@ import com.intellij.psi.impl.source.codeStyle.CodeFormattingData
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresReadLock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.util.Date
 import java.util.concurrent.Callable
+import java.util.concurrent.FutureTask
 
+@ApiStatus.NonExtendable
 open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
   private val ranges: MutableList<TextRange> = ArrayList()
   private val selectionModel: SelectionModel?
   // An async formatting service changes the document after doReformat returns, so the line count waits for afterTaskCompleted.
   private var docAndTextBeforeFormatting: Pair<Document, CharSequence>? = null
+  // A subclass can override prepareTask(), so it always takes the legacy path for now.
+  private val isPrepareTaskPossiblyOverridden: Boolean = javaClass != ReformatCodeProcessor::class.java
 
   constructor(project: Project, processChangedTextOnly: Boolean) :
     super(project, getCommandName(), getProgressText(), processChangedTextOnly) {
@@ -119,8 +130,28 @@ open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
   }
 
   @Suppress("UsagesOfObsoleteApi")
+  @Deprecated("Overriding needsReadActionToPrepareTask() in ReformatCodeProcessor is deprecated", ReplaceWith(""))
+  @ApiStatus.ScheduledForRemoval
   override fun needsReadActionToPrepareTask(): Boolean {
     return false
+  }
+
+  final override fun isRunTaskInWriteAction(file: VirtualFile): Boolean = true
+
+  /**
+   * Returns the task that formats [psiFile].
+   *
+   * It is kept for legacy reasons
+   *
+   * The processor calls it only for an instance of a subclass,
+   * or when the registry key `reformat.code.processor.wait.for.async.doc.commit` is `false`.
+   */
+  @Deprecated("Overriding prepareTask() in ReformatCodeProcessor is deprecated")
+  @ApiStatus.ScheduledForRemoval
+  @Throws(IncorrectOperationException::class)
+  override fun prepareTask(psiFile: PsiFile, processChangedTextOnly: Boolean): FutureTask<Boolean> {
+    @Suppress("DEPRECATION")
+    return super.prepareTask(psiFile, processChangedTextOnly)
   }
 
   @ApiStatus.Internal
@@ -131,7 +162,41 @@ open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
     isAlternativeResolveAllowed: Boolean,
     commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
   ): Boolean {
-    val success = super.processFile(project, file, isProcessChangedTextOnly, isAlternativeResolveAllowed, commandRunner)
+    if (isPrepareTaskPossiblyOverridden || !isWaitForBackgroundCommit()) {
+      // calls the legacy prepareTask()
+      val success = super.processFile(project, file, isProcessChangedTextOnly, isAlternativeResolveAllowed, commandRunner)
+      readAction { afterTaskCompleted() }
+      return success
+    }
+
+    val psiFile = readAction { file.takeIf { it.isValid }?.findPsiFile(project) } ?: return true // keep processing other files
+    val doNotKeepLineBreaks = confirmSecondReformat(psiFile)
+    val fileSettings = awaitFileCodeStyleSettings(psiFile)
+    val success = withStructuredAsyncDocumentFormatting {
+      constrainedReadAndWriteAction(ReadConstraint.withDocumentsCommitted(project)) {
+        val psiFile = file.takeIf { it.isValid }?.findPsiFile(project) ?: return@constrainedReadAndWriteAction value(true)
+        val rangesToFormat = when {
+          isProcessChangedTextOnly -> getChangedRangesToFormat(psiFile)
+          else -> getRangesToFormat(psiFile)
+        }
+
+        withAlternativeResolveIfAllowed(isAlternativeResolveAllowed) {
+          CodeFormattingData.prepare(psiFile, rangesToFormat)
+        }
+
+        writeAction {
+          runPreparedWriteTaskInsideCommand(project, file, commandRunner, true) {
+            LOG.debug { "reformat ${psiFile.name} uses $fileSettings" }
+            CodeStyle.computeWithLocalSettings(myProject, fileSettings) { localSettings ->
+              if (doNotKeepLineBreaks) {
+                localSettings.getCommonSettings(psiFile.language).KEEP_LINE_BREAKS = false
+              }
+              doReformat(psiFile, rangesToFormat, isProcessChangedTextOnly)
+            }
+          }
+        }
+      }
+    }
     readAction { afterTaskCompleted() }
     return success
   }
@@ -143,7 +208,34 @@ open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
     isProcessChangedTextOnly: Boolean,
     commandRunner: LayoutCodeProcessor.LayoutCodeCommandRunner,
   ): Boolean {
-    val success = super.processFileInEdtWa(project, file, isProcessChangedTextOnly, commandRunner)
+    if (isPrepareTaskPossiblyOverridden) {
+      // calls the legacy prepareTask()
+      val success = super.processFileInEdtWa(project, file, isProcessChangedTextOnly, commandRunner)
+      afterTaskCompleted()
+      return success
+    }
+
+    val psiFile = file.takeIf { it.isValid }?.findPsiFile(project) ?: return true // keep processing other files
+
+    PsiDocumentManager.getInstance(myProject).let { manager ->
+      val document = manager.getDocument(psiFile)
+      if (document != null) {
+        manager.commitDocument(document)
+      }
+    }
+
+    val rangesToFormat = when {
+      isProcessChangedTextOnly -> getChangedRangesToFormat(psiFile)
+      else -> getRangesToFormat(psiFile)
+    }
+
+    CodeFormattingData.prepare(psiFile, rangesToFormat)
+
+    val fileSettings = CodeStyle.getSettings(psiFile)
+    LOG.debug { "reformat ${psiFile.name} uses $fileSettings" }
+    val success = runPreparedWriteTaskInsideCommand(project, file, commandRunner, true) {
+      doReformat(psiFile, rangesToFormat, isProcessChangedTextOnly)
+    }
     afterTaskCompleted()
     return success
   }
@@ -210,6 +302,18 @@ open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
     val [document, textBeforeFormatting] = docAndTextBeforeFormatting ?: return
     infoCollector?.prepareUserNotificationMessage(document, textBeforeFormatting)
     docAndTextBeforeFormatting = null
+  }
+
+  private suspend fun confirmSecondReformat(file: PsiFile): Boolean {
+    val doNotKeepLineBreaks: Boolean = readAction {
+      isDoNotKeepLineBreaks(file)
+    }
+    if (!doNotKeepLineBreaks || isSecondReformatDisabled()) return false
+
+    if (!CodeInsightSettings.getInstance().ENABLE_SECOND_REFORMAT) {
+      return withContext(Dispatchers.EDT) { askSecondReformat() }
+    }
+    return true
   }
 
   private fun confirmSecondReformatBlocking(file: PsiFile): Boolean {
@@ -344,6 +448,9 @@ open class ReformatCodeProcessor : AbstractLayoutCodeProcessor {
       val language = getLanguage()
       return if (provider.hasLanguage(language)) provider.getPsi(language) else provider.getPsi(provider.getBaseLanguage())
     }
+
+    private fun isWaitForBackgroundCommit() =
+      RegistryManager.getInstance().get("reformat.code.processor.wait.for.async.doc.commit").asBoolean()
 
     private fun getProgressText(): @NlsContexts.ProgressText String = CodeStyleBundle.message("reformat.progress.common.text")
 

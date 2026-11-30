@@ -509,19 +509,6 @@ c:com.intellij.codeInsight.actions.ReformatCodeAction
 - s:registerFileMaskFilter(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,java.lang.String):V
 - s:registerScopeFilter(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,com.intellij.psi.search.SearchScope):V
 - s:setTestOptions(com.intellij.codeInsight.actions.ReformatFilesOptions):V
-c:com.intellij.codeInsight.actions.ReformatCodeProcessor
-- <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,com.intellij.openapi.editor.SelectionModel):V
-- <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,Z):V
-- <init>(com.intellij.openapi.project.Project,com.intellij.openapi.module.Module,Z):V
-- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiDirectory,Z,Z):V
-- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile,com.intellij.openapi.util.TextRange,Z):V
-- <init>(com.intellij.openapi.project.Project,Z):V
-- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.Runnable,Z):V
-- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.String,java.lang.Runnable,Z):V
-- <init>(com.intellij.psi.PsiFile,com.intellij.openapi.editor.SelectionModel):V
-- <init>(com.intellij.psi.PsiFile,Z):V
-- <init>(com.intellij.psi.PsiFile,com.intellij.openapi.util.TextRange[]):V
-- p:needsReadActionToPrepareTask():Z
 f:com.intellij.codeInsight.actions.ReformatCodeRunOptions
 - isOptimizeImports():Z
 - isRearrangeCode():Z

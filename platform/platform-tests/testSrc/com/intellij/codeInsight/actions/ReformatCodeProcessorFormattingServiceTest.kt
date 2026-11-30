@@ -135,6 +135,32 @@ class ReformatCodeProcessorFormattingServiceTest {
     assertEquals(afterFormatText, readAction { document.text })
   }
 
+  @Test
+  fun `subclass override of prepareTask runs and formats the file`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val file = fileFixture.get()
+    val document = readAction { requireNotNull(file.viewProvider.document) }
+    val afterFormatText = "after"
+    registerService(MockFormattingService(file) {
+      writeCommandAction(file.project, "Format code") { document.setText(afterFormatText) }
+    }, disposable)
+
+    var prepareTaskInvoked = false
+    val processor = object : ReformatCodeProcessor(file, false) {
+      @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+      override fun prepareTask(psiFile: PsiFile, processChangedTextOnly: Boolean): FutureTask<Boolean> {
+        prepareTaskInvoked = true
+        return super.prepareTask(psiFile, processChangedTextOnly)
+      }
+    }
+    processor.setCollectInfo(true)
+
+    assertTrue(coroutineToIndicator { processor.processFilesUnderProgress(it) })
+
+    assertTrue(prepareTaskInvoked)
+    assertEquals(afterFormatText, readAction { document.text })
+    assertEquals(CodeInsightBundle.message("hint.text.formatted.line", 1), processor.infoCollector?.reformatCodeNotification)
+  }
+
   @ParameterizedTest(name = "{0}, inWriteAction={1}, forceSync={2}, structured={3}")
   @MethodSource("reformatCalls")
   fun `code style manager keeps async-only services asynchronous`(

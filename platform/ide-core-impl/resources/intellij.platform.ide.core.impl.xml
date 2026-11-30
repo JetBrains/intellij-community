@@ -385,6 +385,9 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
     <registryKey defaultValue="true"
                  description="Wait for async formatting tasks between stages of e.g. reformat + optimize import code processing"
                  key="code.processor.wait.for.async.formatting.tasks" />
+    <registryKey defaultValue="true"
+                 description="Wait for async document commit before reformatting to avoid sync commit and expensive injections processing on EDT (IJPL-163564)"
+                 key="reformat.code.processor.wait.for.async.doc.commit"/>
     <registryKey description="Enable Code Vision performance watcher" key="code.vision.performance.watcher.enabled" defaultValue="true"/>
     <registryKey defaultValue="true" description="Enable declarative inlay hints" key="inlays.declarative.hints" restartRequired="true"/>
     <registryKey defaultValue="true" description="Use subfolders for live template settings" key="live.templates.separated.group"

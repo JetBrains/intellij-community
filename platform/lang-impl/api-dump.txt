@@ -303,11 +303,21 @@ c:com.intellij.codeInsight.actions.ReformatCodeAction
 - <init>():V
 - actionPerformed(com.intellij.openapi.actionSystem.AnActionEvent):V
 - update(com.intellij.openapi.actionSystem.AnActionEvent):V
-c:com.intellij.codeInsight.actions.ReformatCodeProcessor
+Fc:com.intellij.codeInsight.actions.ReformatCodeProcessor
 - com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor
 - sf:Companion:com.intellij.codeInsight.actions.ReformatCodeProcessor$Companion
+- <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,com.intellij.openapi.editor.SelectionModel):V
+- <init>(com.intellij.codeInsight.actions.AbstractLayoutCodeProcessor,Z):V
+- <init>(com.intellij.openapi.project.Project,com.intellij.openapi.module.Module,Z):V
+- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiDirectory,Z,Z):V
+- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile,com.intellij.openapi.util.TextRange,Z):V
+- <init>(com.intellij.openapi.project.Project,Z):V
+- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.Runnable,Z):V
+- <init>(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile[],java.lang.String,java.lang.Runnable,Z):V
+- <init>(com.intellij.psi.PsiFile,com.intellij.openapi.editor.SelectionModel):V
+- <init>(com.intellij.psi.PsiFile,Z):V
+- <init>(com.intellij.psi.PsiFile,com.intellij.openapi.util.TextRange[]):V
 - sf:getCommandName():java.lang.String
-- pf:prepareWriteTask(com.intellij.psi.PsiFile,Z):java.util.concurrent.Callable
 - F:setDoNotKeepLineBreaks(com.intellij.psi.PsiFile):V
 f:com.intellij.codeInsight.actions.ReformatCodeProcessor$Companion
 - f:getCommandName():java.lang.String
