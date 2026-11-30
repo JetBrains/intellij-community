@@ -62,8 +62,9 @@ interface TerminalProcessInfo {
   val isWinConPty: Boolean
 
   /**
-   * True when the process stores the state of the terminal emulation itself
-   * and can emit a [TerminalProcessOutput.Snapshot] on a new [TerminalProcessConnector.output] collection.
+   * True when the process stores the state of the terminal emulation itself, and can run without a client.
+   * Then it can emit a [TerminalProcessOutput.Snapshot] on a new [TerminalProcessConnector.output] collection,
+   * and the close of the client project does not end it.
    */
   val isStateful: Boolean
 

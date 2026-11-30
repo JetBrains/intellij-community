@@ -10,6 +10,8 @@ import com.intellij.testFramework.RuleChain
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
@@ -64,6 +66,18 @@ internal class TerminalSessionTest(private val shellPath: Path) {
     }
 
     session.getInputChannel().send(TerminalCloseEvent())
+  }
+
+  @Test
+  fun `the cancellation of the session scope ends the process`(): Unit = timeoutRunBlocking(10.seconds) {
+    val sessionScope = childScope("TerminalSession")
+    val session = startTerminalSession(sessionScope)
+    val process = ProcessHandle.of(session.processId).orElseThrow()
+
+    sessionScope.cancel()
+
+    // TerminalSessionsManager owns the process, so the end of the scope ends it. The timeout fails the test otherwise.
+    process.onExit().await()
   }
 
   private suspend fun startTerminalSession(scope: CoroutineScope): TerminalSession {

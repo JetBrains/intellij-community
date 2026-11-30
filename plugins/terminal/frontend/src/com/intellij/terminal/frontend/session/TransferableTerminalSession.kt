@@ -15,6 +15,8 @@ import com.intellij.terminal.frontend.view.impl.TerminalViewImpl
 import com.intellij.terminal.frontend.view.impl.awaitLaidOutGridGeometry
 import com.intellij.terminal.frontend.view.impl.initialGridGeometry
 import com.intellij.terminal.frontend.view.portForwarding.installPortForwarding
+import com.intellij.util.AwaitCancellationAndInvoke
+import com.intellij.util.awaitCancellationAndInvoke
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.initOnShow
 import kotlinx.coroutines.CancellationException
@@ -484,6 +486,7 @@ private class TransferableTerminalSessionImpl(
     private val nextRuntimeId = AtomicLong(1)
     private const val SESSION_START_NAME = "Transferable terminal session start"
 
+    @OptIn(AwaitCancellationAndInvoke::class)
     suspend fun create(
       parentScope: CoroutineScope,
       initialProject: Project,
@@ -491,12 +494,15 @@ private class TransferableTerminalSessionImpl(
       startupFusInfo: TerminalStartupFusInfo?,
       deferSessionStartUntilUiShown: Boolean = false,
       sessionStarter: (Project, ShellStartupOptions, CoroutineScope) -> TerminalSession = { project, options, scope ->
-        startStandardTerminalSession(
+        val started = startStandardTerminalSession(
           project = project,
           options = options,
           scope = scope,
           statisticsProject = null,
-        ).session
+        )
+        // The runtime owns the process: the end of the runtime scope ends it.
+        scope.awaitCancellationAndInvoke { started.processConnector.close() }
+        started.session
       },
       stateTransitionObserver: (TerminalViewSessionState) -> Unit = {},
     ): TransferableTerminalSession {

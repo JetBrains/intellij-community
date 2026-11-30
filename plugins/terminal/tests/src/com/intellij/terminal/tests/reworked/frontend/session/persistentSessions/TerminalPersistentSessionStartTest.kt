@@ -220,7 +220,7 @@ internal class TerminalPersistentSessionStartTest {
 
     first.detach()
 
-    // The teardown does not close a stateful connector, so the process runs without a client.
+    // The session does not close its connector, and the start has no manager. So the process runs without a client.
     assertThat(managerApi().getSession(project.projectId(), id)?.processId).isEqualTo(first.processId)
     assertThat(first.process.isAlive).isTrue()
 

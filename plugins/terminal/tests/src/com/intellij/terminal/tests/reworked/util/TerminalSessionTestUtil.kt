@@ -21,8 +21,10 @@ import com.intellij.terminal.frontend.session.startTerminalProcess
 import com.intellij.terminal.frontend.session.toDto
 import com.intellij.terminal.frontend.view.impl.initialGridGeometry
 import com.intellij.testFramework.replaceService
+import com.intellij.util.AwaitCancellationAndInvoke
 import com.intellij.util.PathUtil
 import com.intellij.util.asDisposable
+import com.intellij.util.awaitCancellationAndInvoke
 import com.jediterm.core.util.TermSize
 import com.jediterm.terminal.TtyConnector
 import com.pty4j.windows.conpty.WinConPtyProcess
@@ -65,6 +67,7 @@ import java.nio.file.Path
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
+@OptIn(AwaitCancellationAndInvoke::class)
 object TerminalSessionTestUtil {
   /** Starts the same terminal session used in production */
   suspend fun startTestTerminalSession(
@@ -108,6 +111,8 @@ object TerminalSessionTestUtil {
 
     return if (isLowLevelSession) {
       val (connector, configuredOptions) = startTerminalProcess(project, allOptions)
+      // The test owns the process, as TerminalSessionsManager does in production.
+      coroutineScope.awaitCancellationAndInvoke { connector.close() }
       val session = createTerminalSession(
         project = project,
         connector = connector,
@@ -173,6 +178,8 @@ object TerminalSessionTestUtil {
       .emulatorType(emulatorType)
       .envVariables(envVariables)
       .build()
+    // The test owns the connector. Its close ends the read of the session, so the session scope completes.
+    coroutineScope.awaitCancellationAndInvoke { connector.close() }
     val delegateScope = coroutineScope.childScope("original session")
     val delegate = createTerminalSession(
       project = project,

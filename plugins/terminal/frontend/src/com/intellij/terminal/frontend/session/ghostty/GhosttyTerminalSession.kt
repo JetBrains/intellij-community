@@ -290,8 +290,6 @@ class GhosttyTerminalSession internal constructor(
 
     coroutineScope.awaitCancellationAndInvoke {
       disposed = true
-      // A cancellation does not stop a blocked read. close() makes the process exit, and then the read returns.
-      if (!connector.processInfo.isStateful) runCatching { connector.close() }
       emulatorLock.withLock {
         runCatching { holder.close() }
       }

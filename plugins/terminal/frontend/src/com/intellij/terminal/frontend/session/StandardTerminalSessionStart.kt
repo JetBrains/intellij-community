@@ -21,6 +21,8 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
  *
  * [project] is used synchronously to resolve the startup connector and EEL environment. [statisticsProject]
  * controls optional project-scoped statistics listeners and may be null for application-owned runtimes.
+ *
+ * The caller owns [StandardTerminalSessionStartResult.processConnector] and closes it. The end of [scope] does not end the process.
  */
 @ApiStatus.Internal
 fun startStandardTerminalSession(
