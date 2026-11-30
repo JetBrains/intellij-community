@@ -2,7 +2,6 @@ package com.intellij.ide.starter.dockerized
 
 import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.config.ConfigurationStorage
-import com.intellij.ide.starter.config.additionDockerBinds
 import com.intellij.ide.starter.models.SystemBind
 import com.intellij.ide.starter.runner.IDEHandle
 import com.intellij.ide.starter.screenRecorder.FFMpegScreenRecorder
