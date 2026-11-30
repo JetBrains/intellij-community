@@ -151,7 +151,7 @@ private class ToDirectChildrenMessagePublisher<L>(topic: Topic<L>, bus: Composit
   override fun publish(method: Method, args: Array<Any?>?, queue: MessageQueue?): Boolean {
     var error: Throwable? = null
     var hasHandlers = false
-    var handlers = bus.subscriberCache.computeIfAbsent(topic, bus::computeSubscribers)
+    var handlers = bus.subscriberCache.getOrCompute(topic, bus::computeSubscribers)
     if (handlers.isNotEmpty()) {
       error = executeOrAddToQueue(
         topic = topic,
@@ -171,7 +171,7 @@ private class ToDirectChildrenMessagePublisher<L>(topic: Topic<L>, bus: Composit
         continue
       }
 
-      handlers = childBus.subscriberCache.computeIfAbsent(topic) { topic1 ->
+      handlers = childBus.subscriberCache.getOrCompute(topic) { topic1 ->
         val result = mutableListOf<Any>()
         childBus.doComputeSubscribers(
           topic = topic1,
@@ -208,7 +208,7 @@ private class ToDirectChildrenMessagePublisher<L>(topic: Topic<L>, bus: Composit
 private fun childrenListChanged(changedBus: MessageBusImpl) {
   var bus = changedBus
   while (true) {
-    bus.subscriberCache.keys.removeIf { it.broadcastDirection == BroadcastDirection.TO_CHILDREN }
+    bus.subscriberCache.removeIf { it.broadcastDirection == BroadcastDirection.TO_CHILDREN }
     bus = bus.parentBus ?: break
   }
 }

@@ -45,6 +45,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ConcurrentMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Predicate
@@ -72,7 +73,9 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
 
   // caches subscribers for this bus and its children or parents, depending on the topic's broadcast policy
   @JvmField
-  internal val subscriberCache: ConcurrentMap<Topic<*>, Array<Any?>> = ConcurrentHashMap()
+  internal val subscriberCache: SubscriberCache = SubscriberCache()
+
+  private val lazyListenerCreations = ConcurrentHashMap<String, LazyListenerCreation>()
 
   @JvmField
   internal val parentBus: CompositeMessageBus?
@@ -110,6 +113,15 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
   companion object {
     @JvmField
     internal val LOG: Logger = logger<MessageBusImpl>()
+
+    /**
+     * How long a computation of another thread waits for the creation of the lazy listeners of a topic class.
+     * A creation that takes longer most likely waits for the waiting thread.
+     */
+    @Volatile
+    @JvmStatic
+    var lazyListenerCreationTimeoutMillis: Long = TimeUnit.SECONDS.toMillis(30)
+      @TestOnly set
   }
 
   override val parent: MessageBus?
@@ -316,6 +328,7 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
       subscribeLazyListeners(
         topic = topic,
         topicClassToListenerDescriptor = topicClassToListenerDescriptor,
+        creations = lazyListenerCreations,
         subscribers = subscribers,
         owner = owner,
       )
@@ -376,7 +389,7 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
   internal open fun clearSubscriberCache(topicAndHandlerPairs: Array<Any>) {
     var i = 0
     while (i < topicAndHandlerPairs.size) {
-      subscriberCache.remove(topicAndHandlerPairs[i])
+      subscriberCache.remove(topicAndHandlerPairs[i] as Topic<*>)
       i += 2
     }
   }
@@ -599,7 +612,7 @@ internal open class MessagePublisher<L>(
   }
 
   internal open fun publish(method: Method, args: Array<Any?>?, queue: MessageQueue?): Boolean {
-    val handlers = bus.subscriberCache.computeIfAbsent(topic, bus::computeSubscribers)
+    val handlers = bus.subscriberCache.getOrCompute(topic, bus::computeSubscribers)
     if (handlers.isEmpty()) {
       return false
     }
@@ -671,7 +684,6 @@ internal class ToParentMessagePublisher<L>(topic: Topic<L>, bus: MessageBusImpl)
     var parentBus = bus
     var hasHandlers = false
     while (true) {
-      // computeIfAbsent cannot be used here: https://youtrack.jetbrains.com/issue/IDEA-250464
       val handlers = getOrComputeHandlers(parentBus)
       if (handlers.isNotEmpty()) {
         hasHandlers = true
@@ -693,15 +705,7 @@ internal class ToParentMessagePublisher<L>(topic: Topic<L>, bus: MessageBusImpl)
   }
 
   private fun getOrComputeHandlers(parentBus: MessageBusImpl): Array<Any?> {
-    var handlers = parentBus.subscriberCache.get(topic)
-    if (handlers == null) {
-      handlers = parentBus.computeSubscribers(topic)
-      val existing = parentBus.subscriberCache.putIfAbsent(topic, handlers)
-      if (existing != null) {
-        return existing
-      }
-    }
-    return handlers
+    return parentBus.subscriberCache.getOrCompute(topic, parentBus::computeSubscribers)
   }
 }
 
@@ -738,19 +742,26 @@ private fun clearSubscriberCacheOnConnectionTerminated(topicAndHandlerPairs: Arr
 }
 
 private fun removeDisposedHandlers(topicAndHandlerPairs: Array<Any>, index: Int, topic: Topic<*>, bus: MessageBusImpl) {
-  val cachedHandlers = bus.subscriberCache.remove(topic) ?: return
   val handler = topicAndHandlerPairs[index + 1]
   // during immediate delivery, execution of one handler can lead to dispose of some connection,
   // and as a result, other handlers may become obsolete
-  if (topic.isImmediateDelivery) {
-    var i = 0
-    val length = cachedHandlers.size
-    while (i < length) {
-      if (cachedHandlers[i] === handler) {
-        cachedHandlers[i] = null
+  val isRemoved = if (topic.isImmediateDelivery) {
+    bus.subscriberCache.removeAndForEachDelivered(topic) { handlers ->
+      var i = 0
+      val length = handlers.size
+      while (i < length) {
+        if (handlers[i] === handler) {
+          handlers[i] = null
+        }
+        i++
       }
-      i++
     }
+  }
+  else {
+    bus.subscriberCache.remove(topic)
+  }
+  if (!isRemoved) {
+    return
   }
   bus.rootBus.removeDisposedHandlers(topic, handler)
 }
