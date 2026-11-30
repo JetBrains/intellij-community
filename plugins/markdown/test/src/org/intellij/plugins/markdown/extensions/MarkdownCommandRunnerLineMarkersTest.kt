@@ -209,6 +209,19 @@ class MarkdownCommandRunnerLineMarkersTest {
   }
 
   @Test
+  fun `block run marker preserves a blank line in a quoted argument`(): Unit = timeoutRunBlocking {
+    MarkdownSettings.getInstance().useFileDirectoryForCommands = true
+    val command = "echo \"a\n\nb\""
+    withContext(Dispatchers.EDT) {
+      myFixture.configureByText("README.md", "```bash\n$command\n```")
+
+      fireBlockMarkerAction()
+    }
+
+    assertEquals(command, capturingRunner.capturedCommand)
+  }
+
+  @Test
   fun `block marker runs only the prompt lines of a console block`(): Unit = timeoutRunBlocking {
     MarkdownSettings.getInstance().useFileDirectoryForCommands = true
     val file = myFixture.addFileToProject("foo/console.md", "```console\n$ echo one\none\n# whoami\nroot\n```")

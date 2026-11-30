@@ -9,8 +9,8 @@ fun trimMarkdownCommandPrompt(cmd: String, language: String = ""): String {
   val commands = if (isConsole(language)) consoleCommands(lines) else shellCommands(lines)
   return commands
     .map(::stripTrailingShellComment)
-    .filter { line -> line.isNotEmpty() }
     .joinToString("\n")
+    .trim('\n')
 }
 
 private fun isConsole(language: String): Boolean {
