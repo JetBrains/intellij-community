@@ -48,6 +48,8 @@ internal fun createThemeSample(sample: WelcomeRightTabContentProvider.ThemePrevi
   Disposer.register(parent) { editorFactory.releaseEditor(editor) }
 
   editor.setCaretEnabled(false)
+  // The sample is read-only, so the actions of the editor context menu do nothing.
+  editor.setContextMenuGroupId(null)
   editor.setHorizontalScrollbarVisible(false)
   editor.setVerticalScrollbarVisible(true)
   editor.settings.apply {
