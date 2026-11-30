@@ -4,8 +4,13 @@
 package com.intellij.openapi.editor.impl.view
 
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.ex.PrioritizedDocumentListener
+import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.impl.EditorImpl
+import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.MockFontLayoutService
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -14,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -28,7 +35,8 @@ private const val LINES_OVER_CACHE_LIMIT = 12
 
 /**
  * Checks that [TextLayoutCache] reports a change of a text layout input that comes without a reset of the cache.
- * It also checks that a reader of a line gets the same fragments when the cache drops the layout of a chunk.
+ * It also checks that a reader of a line gets the same fragments when the cache drops the layout of a chunk,
+ * and that the cache drops the layouts of a document change together with the view snapshot update.
  * Each character of [MockFontLayoutService] is [CHAR_WIDTH] pixels wide.
  */
 @TestApplication
@@ -43,6 +51,33 @@ internal class TextLayoutCacheTest {
     }
     editor.reinitSettings()
     assertTrue(error.message!!.contains("tab fragment"), "The message must name the tab fragment, but it was '${error.message}'")
+  }
+
+  @Test
+  fun `the cache drops the layout of a changed line together with the snapshot update`(): Unit = withEditor("abc\ndef") { editor ->
+    val view = editor.view
+    view.textLayoutCache.getLineLayout(view.publishedSnapshot, 0)
+    assertNotNull(view.textLayoutCache.getCachedLineLayout(0), "The cache has the layout of line 0")
+    var listenerRuns = 0
+    var layoutInListener: DocumentLineLayout? = null
+    val listenerDisposable = Disposer.newDisposable()
+    try {
+      editor.document.addDocumentListener(object : PrioritizedDocumentListener {
+        override fun getPriority(): Int = EditorDocumentPriorities.RANGE_MARKER
+
+        override fun documentChanged(event: DocumentEvent) {
+          listenerRuns++
+          layoutInListener = view.textLayoutCache.getCachedLineLayout(0)
+        }
+      }, listenerDisposable)
+
+      WriteCommandAction.runWriteCommandAction(null) { editor.document.insertString(1, "x") }
+    } finally {
+      Disposer.dispose(listenerDisposable)
+    }
+
+    assertEquals(1, listenerRuns)
+    assertNull(layoutInListener, "A listener after the view must not find the layout of the old line")
   }
 
   @Test

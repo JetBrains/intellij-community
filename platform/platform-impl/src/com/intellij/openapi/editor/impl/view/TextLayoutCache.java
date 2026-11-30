@@ -5,10 +5,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.event.DocumentEvent;
-import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.openapi.editor.ex.DocumentText;
-import com.intellij.openapi.editor.ex.PrioritizedDocumentListener;
-import com.intellij.openapi.editor.impl.EditorDocumentPriorities;
 import com.intellij.util.text.CharArrayUtil;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import org.jetbrains.annotations.NotNull;
@@ -23,17 +20,17 @@ import java.util.function.Consumer;
 /**
  * Editor text layout storage. Layout is stored on a per-logical-line basis,
  * it's created lazily (when requested) and invalidated on document changes or when explicitly requested.
+ * The cache describes the document text of the view snapshot. The view gives it each document change, see {@link #applyDocumentChange}.
  *
  * @see DocumentLineLayout
  */
-final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
+final class TextLayoutCache implements Disposable {
   private static final Logger LOG = Logger.getInstance(TextLayoutCache.class);
 
   private static final int MAX_CHUNKS_IN_ACTIVE_EDITOR = 1000;
   private static final int MAX_CHUNKS_IN_INACTIVE_EDITOR = 10;
 
   private final EditorView myView;
-  private final DocumentEx myDocument;
   private final ComponentVisibilityTracker myVisibilityTracker;
   /**
    * What the cache knows about each line, see {@link DocumentLineState}.
@@ -48,27 +45,43 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
   private final ObjectLinkedOpenHashSet<LineChunk> laidOutChunks = new ObjectLinkedOpenHashSet<>(MAX_CHUNKS_IN_ACTIVE_EDITOR);
 
   /**
+   * Says that the cache reported a view snapshot of another document text since the last change of its own text.
+   */
+  private boolean myDocumentMismatchReported;
+
+  /**
    * The text layout inputs of the layouts that the cache holds, or null before the first chunk layout after a reset.
    */
   private @Nullable TextLayoutInputs layoutInputs;
   private final Consumer<LineChunk> removeLaidOutChunk = laidOutChunks::remove;
 
-  TextLayoutCache(EditorView view, ComponentVisibilityTracker visibilityTracker) {
+  /**
+   * Creates an empty cache of {@code document}, the document text of the view snapshot.
+   */
+  TextLayoutCache(
+    EditorView view,
+    @NotNull DocumentText document,
+    ComponentVisibilityTracker visibilityTracker
+  ) {
     myView = view;
-    myDocument = view.getDocument();
     myVisibilityTracker = visibilityTracker;
-    myDocumentText = myDocument.getDocumentText();
-    myLines = new ArrayList<>(Collections.nCopies(myDocumentText.lineCount(), null));
-    myDocument.addDocumentListener(this, this);
+    myDocumentText = document;
+    myLines = new ArrayList<>(Collections.nCopies(document.lineCount(), null));
     myVisibilityTracker.runWhenHidden(this, this::trimChunkCache);
   }
 
   /**
    * Returns the layout of a logical line.
    * A line without a layout gets a new layout of the document text of {@code viewSnapshot}.
+   * The cache must describe that document text. Otherwise the method returns a layout that the cache does not keep for the line.
+   * It reports the first such call after each change of the cache text.
    */
   @NotNull DocumentLineLayout getLineLayout(@NotNull EditorViewSnapshot viewSnapshot, int line) {
     checkDisposed();
+    if (viewSnapshot.document() != myDocumentText) {
+      reportDocumentMismatch();
+      return DocumentLineLayout.create(viewSnapshot, line, false);
+    }
     if (line >= myLines.size()) {
       LOG.error(
         "Unexpected cache state",
@@ -120,7 +133,7 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
 
   /**
    * Checks that a chunk layout reads the same text layout inputs as the layouts that the cache holds.
-   * A change of an input must reset the cache first, see {@link #resetToDocumentSize}.
+   * A change of an input must reset the cache first, see {@link #reset}.
    * The check reports a missed reset, and it changes no layout.
    */
   void checkLayoutInputs(@NotNull TextLayoutInputs inputs) {
@@ -144,16 +157,16 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
 
   /**
    * Drops the layouts of all lines, and what the cache knows about the bidi text of each line.
+   * The cache then describes {@code document}, the document text of the view snapshot.
    * The next layout of a line analyzes its text again.
    */
-  void resetToDocumentSize(boolean documentChangedWithoutNotification) {
+  void reset(@NotNull DocumentText document) {
     checkDisposed();
     layoutInputs = null;
-    if (documentChangedWithoutNotification) {
-      myDocumentText = myDocument.getDocumentText();
-    }
-    invalidateLines(0, myLines.size() - 1, myDocumentText.lineCount() - 1, true);
-    if (myLines.size() != myDocumentText.lineCount()) {
+    myDocumentText = document;
+    myDocumentMismatchReported = false;
+    invalidateLines(0, myLines.size() - 1, document.lineCount() - 1, true);
+    if (myLines.size() != document.lineCount()) {
       LOG.error(
         "Error resetting text layout cache",
         new Attachment("editorState.txt", myView.getEditor().dumpState())
@@ -161,22 +174,25 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
     }
   }
 
-  @Override
-  public int getPriority() {
-    return EditorDocumentPriorities.EDITOR_TEXT_LAYOUT_CACHE;
-  }
-
-  @Override
-  public void documentChanged(@NotNull DocumentEvent event) {
-    DocumentText oldDocument = myDocumentText;
-    DocumentText newDocument = myDocument.getDocumentText();
-    int expectedLength = oldDocument.length() - event.getOldLength() + event.getNewLength();
-    if (expectedLength != newDocument.length()) {
+  /**
+   * Drops the layouts of the lines that {@code event} changes in {@code oldDocument}, which becomes {@code newDocument}.
+   * The cache must describe {@code oldDocument}. Otherwise it logs an error and resets itself to {@code newDocument}.
+   * A disposed cache ignores the change.
+   */
+  void applyDocumentChange(
+    @NotNull DocumentText oldDocument,
+    @NotNull DocumentText newDocument,
+    @NotNull DocumentEvent event
+  ) {
+    if (myLines == null) {
+      return;
+    }
+    if (oldDocument != myDocumentText) {
       LOG.error(
         "Text layout cache missed a document change before " + event,
         new Attachment("editorState.txt", myView.getEditor().dumpState())
       );
-      resetToDocumentSize(true);
+      reset(newDocument);
       return;
     }
     int oldEndLine = getAdjustedLineNumber(oldDocument, event.getOffset() + event.getOldLength());
@@ -186,13 +202,14 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
                            !isLeftToRight(stateOf(oldEndLine)) ||
                            isBidiLayoutRequired(event.getNewFragment());
     myDocumentText = newDocument;
+    myDocumentMismatchReported = false;
     invalidateLines(startLine, oldEndLine, newEndLine, bidiRequired);
     if (myLines.size() != newDocument.lineCount()) {
       LOG.error(
         "Error updating text layout cache after " + event,
         new Attachment("editorState.txt", myView.getEditor().dumpState())
       );
-      resetToDocumentSize(true);
+      reset(newDocument);
     }
   }
 
@@ -279,6 +296,17 @@ final class TextLayoutCache implements PrioritizedDocumentListener, Disposable {
 
   private static int getAdjustedLineNumber(@NotNull DocumentText document, int offset) {
     return document.length() == 0 ? -1 : document.lineNumber(offset);
+  }
+
+  private void reportDocumentMismatch() {
+    if (myDocumentMismatchReported) {
+      return;
+    }
+    myDocumentMismatchReported = true;
+    EditorView.reportContractViolation(
+      "The text layout cache describes another document text than the view snapshot",
+      new Attachment("editorState.txt", myView.getEditor().dumpState())
+    );
   }
 
   private void checkDisposed() {

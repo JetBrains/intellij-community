@@ -130,6 +130,14 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       settings.isCaretInsideTabs(),
       readInsets()
     );
+    myPainter = new EditorPainter(this, new EditorCaretPainter(this), painterCache);
+    myMapper = new EditorCoordinateMapper(this);
+    mySizeManager = new EditorSizeManager(this);
+    myTextLayoutCache = new TextLayoutCache(
+      this,
+      mySnapshot.document(),
+      new ComponentVisibilityTracker(myEditor.getContentComponent())
+    );
     var documentListener = new PrioritizedDocumentListener() {
       @Override
       public int getPriority() {
@@ -142,10 +150,6 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       }
     };
     myDocument.addDocumentListener(documentListener, this);
-    myPainter = new EditorPainter(this, new EditorCaretPainter(this), painterCache);
-    myMapper = new EditorCoordinateMapper(this);
-    mySizeManager = new EditorSizeManager(this);
-    myTextLayoutCache = new TextLayoutCache(this, new ComponentVisibilityTracker(myEditor.getContentComponent()));
 
     myEditor.getContentComponent().addHierarchyListener(this);
     myEditor.getContentComponent().addPropertyChangeListener(BORDER_PROPERTY, myInsetsListener);
@@ -488,7 +492,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
         .withGridSpec(newGridSpec)
         .withHighlighter(newHighlighter);
     });
-    myTextLayoutCache.resetToDocumentSize(false);
+    myTextLayoutCache.reset(mySnapshot.document());
     mySizeManager.reset();
   }
 
@@ -515,25 +519,29 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     invalidateAnimationCaches(null);
     DocumentText document = myDocument.getDocumentText();
     SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(document));
-    myTextLayoutCache.resetToDocumentSize(true);
+    myTextLayoutCache.reset(document);
     mySizeManager.reset();
   }
 
   /**
-   * Gives the snapshot the document text after {@code event}.
-   * A change that does not match the snapshot gives it the logical positions of the current document text.
+   * Gives the snapshot and the text layout cache the document text after {@code event}.
+   * A change that does not match the snapshot gives both the current document text from scratch.
    * Such a change also logs an error.
    */
   @VisibleForTesting
   void applyDocumentChange(@NotNull DocumentEvent event) {
     DocumentText newDocument = myDocument.getDocumentText();
+    EditorViewSnapshot oldSnapshot;
     try {
-      SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocumentChange(newDocument, event));
+      oldSnapshot = SNAPSHOT_UPDATER.getAndUpdate(this, snapshot -> snapshot.withDocumentChange(newDocument, event));
     } catch (RuntimeException e) {
       rethrowControlFlowException(e);
-      SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(newDocument));
       LOG.error("The logical positions of the editor view do not match the document change", e);
+      SNAPSHOT_UPDATER.updateAndGet(this, snapshot -> snapshot.withDocument(newDocument));
+      myTextLayoutCache.reset(newDocument);
+      return;
     }
+    myTextLayoutCache.applyDocumentChange(oldSnapshot.document(), newDocument, event);
   }
 
   public void invalidateFoldRegionLayout(@NotNull FoldRegion region) {
@@ -1252,7 +1260,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
       return;
     }
     invalidateAnimationCaches(null);
-    myTextLayoutCache.resetToDocumentSize(false);
+    myTextLayoutCache.reset(mySnapshot.document());
     getSoftWrapModel().onTextWidthsChanged();
     getFoldingModel().updateCachedOffsets();
     // TODO IJPL-255731: also invalidate the cached visual line widths of mySizeManager.
