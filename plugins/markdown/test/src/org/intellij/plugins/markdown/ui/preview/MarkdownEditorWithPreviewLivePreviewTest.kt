@@ -38,7 +38,10 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.ui.JBSplitter
+import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StartupUiUtil
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.MarkdownBundle
@@ -51,6 +54,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.awt.Dimension
 import java.awt.Insets
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -511,15 +515,77 @@ class MarkdownEditorWithPreviewLivePreviewTest {
     }
   }
 
-  /** The test root disposable restores the last used layout of the Markdown editors. */
-  private fun restoreLastUsedLayoutAfterTest() {
-    val properties = PropertiesComponent.getInstance()
-    val previousLayout = properties.getValue(LAST_USED_LAYOUT_PROPERTY)
-    Disposer.register(disposable) {
-      if (previousLayout == null) properties.unsetValue(LAST_USED_LAYOUT_PROPERTY)
-      else properties.setValue(LAST_USED_LAYOUT_PROPERTY, previousLayout)
+  @Test
+  fun testStoredProportionOfOneKeepsThePreviewAtTheMinimumSize(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      restoreLastUsedLayoutAfterTest()
+      restorePropertyAfterTest(SPLITTER_PROPORTION_PROPERTY)
+      val editorWithPreview = createEditor()
+      editorWithPreview.setLayout(Layout.SHOW_EDITOR_AND_PREVIEW)
+
+      val splitter = editorWithPreview.layOutSplitter(proportion = 1f)
+
+      assertEquals(minimumPanelSize, splitter.sizeAlongSplit(splitter.secondComponent.size), "The layout must keep the preview at the minimum size")
+      assertTrue(splitter.getMinProportion(false) > 0f, "A divider drag must stop at the minimum size of the preview")
     }
   }
+
+  @Test
+  fun testStoredProportionOfZeroKeepsTheEditorAtTheMinimumSize(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      restoreLastUsedLayoutAfterTest()
+      restorePropertyAfterTest(SPLITTER_PROPORTION_PROPERTY)
+      val editorWithPreview = createEditor()
+      editorWithPreview.setLayout(Layout.SHOW_EDITOR_AND_PREVIEW)
+
+      val splitter = editorWithPreview.layOutSplitter(proportion = 0f)
+
+      assertEquals(minimumPanelSize, splitter.sizeAlongSplit(splitter.firstComponent.size), "The layout must keep the editor at the minimum size")
+      assertTrue(splitter.getMinProportion(true) > 0f, "A divider drag must stop at the minimum size of the editor")
+    }
+  }
+
+  @Test
+  fun testSmallPreviewKeepsItsProportion(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      restoreLastUsedLayoutAfterTest()
+      restorePropertyAfterTest(SPLITTER_PROPORTION_PROPERTY)
+      val editorWithPreview = createEditor()
+      editorWithPreview.setLayout(Layout.SHOW_EDITOR_AND_PREVIEW)
+
+      val splitter = editorWithPreview.layOutSplitter(proportion = 0.9f)
+
+      assertEquals(0.9f, splitter.proportion)
+      assertEquals(100.0, splitter.sizeAlongSplit(splitter.secondComponent.size).toDouble(), 2.0, "The layout must keep a small preview small")
+    }
+  }
+
+  /** The test root disposable restores the last used layout of the Markdown editors. */
+  private fun restoreLastUsedLayoutAfterTest() {
+    restorePropertyAfterTest(LAST_USED_LAYOUT_PROPERTY)
+  }
+
+  private fun restorePropertyAfterTest(property: String) {
+    val properties = PropertiesComponent.getInstance()
+    val previousValue = properties.getValue(property)
+    Disposer.register(disposable) {
+      if (previousValue == null) properties.unsetValue(property)
+      else properties.setValue(property, previousValue)
+    }
+  }
+
+  private fun MarkdownEditorWithPreview.layOutSplitter(proportion: Float): JBSplitter {
+    val splitter = UIUtil.findComponentOfType(component, JBSplitter::class.java)!!
+    splitter.setSize(1000, 1000)
+    splitter.proportion = proportion
+    splitter.doLayout()
+    return splitter
+  }
+
+  private fun JBSplitter.sizeAlongSplit(size: Dimension): Int = if (isVertical) size.height else size.width
+
+  private val minimumPanelSize: Int
+    get() = JBUI.scale(MarkdownEditorWithPreview.MINIMUM_PANEL_SIZE)
 
   private fun createEditor(): MarkdownEditorWithPreview {
     val file = myFixture.file.virtualFile
@@ -631,6 +697,7 @@ class MarkdownEditorWithPreviewLivePreviewTest {
     const val EDITOR_AND_PREVIEW_ACTION_ID = "TextEditorWithPreview.Layout.EditorAndPreview"
     const val LIVE_PREVIEW_ACTION_ID = "org.intellij.plugins.markdown.ui.actions.MarkdownLivePreviewLayoutAction"
     const val PREVIEW_ONLY_ACTION_ID = "TextEditorWithPreview.Layout.PreviewOnly"
+    const val SPLITTER_PROPORTION_PROPERTY = "TextEditorWithPreview.SplitterProportionKey"
     const val TIMEOUT_SECONDS = 10
 
     val LAST_USED_LAYOUT_PROPERTY: String

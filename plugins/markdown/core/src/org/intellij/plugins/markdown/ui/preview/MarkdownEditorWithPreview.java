@@ -19,6 +19,7 @@ import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.fileEditor.TextEditorWithPreview;
 import com.intellij.openapi.project.Project;
 import com.intellij.ui.JBSplitter;
+import com.intellij.util.ui.JBUI;
 import org.intellij.plugins.markdown.MarkdownBundle;
 import org.intellij.plugins.markdown.MarkdownUsageCollector;
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpecKt;
@@ -35,6 +36,8 @@ import java.util.Objects;
 public final class MarkdownEditorWithPreview extends TextEditorWithPreview implements MarkdownHeaderNavigationHandler {
   @VisibleForTesting
   public static final String LIVE_PREVIEW_PROPERTY = "markdown.editor.live.preview.layout.v2";
+  @VisibleForTesting
+  public static final int MINIMUM_PANEL_SIZE = 50;
   private static final String EDITOR_ONLY_ACTION_ID = "Markdown.Layout.EditorOnly";
 
   private final MarkdownLivePreviewLayoutAction livePreviewAction = new MarkdownLivePreviewLayoutAction();
@@ -89,6 +92,8 @@ public final class MarkdownEditorWithPreview extends TextEditorWithPreview imple
     // FIXME: better solution IDEA-354102
     editor.getEditor().getContentComponent().putClientProperty(ActionUtil.ALLOW_ACTION_PERFORM_WHEN_HIDDEN, true);
     preview.setMainEditor(editor.getEditor());
+    editor.getComponent().setMinimumSize(JBUI.size(MINIMUM_PANEL_SIZE));
+    preview.getComponent().setMinimumSize(JBUI.size(MINIMUM_PANEL_SIZE));
 
     autoScrollPreview = settings.isAutoScrollEnabled();
 
