@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingContext
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOption
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderingOutput
 import org.jetbrains.kotlin.analysis.api.rendering.KaTextAttribute
+import org.jetbrains.kotlin.analysis.api.rendering.KaTypeApproximation
 import org.jetbrains.kotlin.analysis.api.rendering.append
 import org.jetbrains.kotlin.analysis.api.rendering.identifier
 import org.jetbrains.kotlin.analysis.api.rendering.keyword
@@ -38,6 +39,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.augmentedByWarningLevelAnnotations
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
@@ -85,7 +87,7 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     withAlwaysRenderedReturnType()
     set(KaRenderingOption.LinkSymbols, true)
     set(KaRenderingOption.MultilineValueParameterLists, true)
-    set(KaRenderingOption.TypeTransformation) { it }
+    set(KaRenderingOption.TypeTransformation) { it.augmentedByWarningLevelAnnotations }
     reset(KaRenderingOption.Modifiers) { previous ->
         { symbol, modifiers -> documentationModifiers(symbol, previous(symbol, modifiers)) }
     }

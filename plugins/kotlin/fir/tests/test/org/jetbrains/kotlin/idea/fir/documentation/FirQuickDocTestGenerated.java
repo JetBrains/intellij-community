@@ -95,6 +95,21 @@ public abstract class FirQuickDocTestGenerated extends AbstractFirQuickDocTest {
             runTest("../../idea/tests/testData/editor/quickDoc/AtVariableDeclaration.kt");
         }
 
+        @TestMetadata("AtVariableDeclarationExternalNotNull.kt")
+        public void testAtVariableDeclarationExternalNotNull() throws Exception {
+            runTest("../../idea/tests/testData/editor/quickDoc/AtVariableDeclarationExternalNotNull.kt");
+        }
+
+        @TestMetadata("AtVariableDeclarationFlexibleType.kt")
+        public void testAtVariableDeclarationFlexibleType() throws Exception {
+            runTest("../../idea/tests/testData/editor/quickDoc/AtVariableDeclarationFlexibleType.kt");
+        }
+
+        @TestMetadata("AtVariableDeclarationUnannotatedPlatformType.kt")
+        public void testAtVariableDeclarationUnannotatedPlatformType() throws Exception {
+            runTest("../../idea/tests/testData/editor/quickDoc/AtVariableDeclarationUnannotatedPlatformType.kt");
+        }
+
         @TestMetadata("ClassPropertyWithInitializer.kt")
         public void testClassPropertyWithInitializer() throws Exception {
             runTest("../../idea/tests/testData/editor/quickDoc/ClassPropertyWithInitializer.kt");
