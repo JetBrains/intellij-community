@@ -517,6 +517,14 @@ class SePopupContentPane(
 
           updateExtendedInfoContainer()
         }
+
+        // Refresh the header after a filter change without a user input event, such as the automatic scope reset.
+        // The first emission refreshes the header once more and covers a change that landed before this subscription.
+        filterEditor?.resultFlow?.collect {
+          withContext(Dispatchers.EDT) {
+            headerPane.updateActionsAsync()
+          }
+        }
       }
     }
 
