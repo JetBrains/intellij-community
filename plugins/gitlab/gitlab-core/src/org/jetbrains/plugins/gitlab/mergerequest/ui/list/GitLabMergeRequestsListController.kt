@@ -11,6 +11,7 @@ import com.intellij.util.ui.SingleComponentCenteringLayout
 import com.intellij.util.ui.StatusText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.filters.GitLabMergeRequestsFiltersValue
@@ -19,7 +20,8 @@ import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JComponent
 import javax.swing.JPanel
 
-internal class GitLabMergeRequestsListController(
+@ApiStatus.Internal
+class GitLabMergeRequestsListController(
   scope: CoroutineScope,
   accountVm: GitLabAccountViewModel,
   private val listVm: GitLabMergeRequestsListViewModel,

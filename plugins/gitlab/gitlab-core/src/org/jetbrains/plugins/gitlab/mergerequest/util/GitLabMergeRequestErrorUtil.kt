@@ -4,6 +4,7 @@ package org.jetbrains.plugins.gitlab.mergerequest.util
 import com.intellij.collaboration.api.HttpStatusErrorException
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPresenter
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabHttpStatusError.HttpStatusErrorType
 import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.api.asGitLabStatusError
@@ -15,7 +16,8 @@ import java.net.ConnectException
 import javax.swing.Action
 
 object GitLabMergeRequestErrorUtil {
-  internal fun createErrorStatusPresenter(
+  @ApiStatus.Internal
+  fun createErrorStatusPresenter(
     accountVm: GitLabAccountViewModel,
     reloadAction: Action?,
     loginSource: GitLabLoginSource,

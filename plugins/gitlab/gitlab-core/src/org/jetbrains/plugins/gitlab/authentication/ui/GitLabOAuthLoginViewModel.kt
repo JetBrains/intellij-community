@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.GitLabGitAuthorizationSignal
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
@@ -39,7 +40,8 @@ import org.jetbrains.plugins.gitlab.authentication.ui.GitLabOAuthLoginOutcome.Ot
 import org.jetbrains.plugins.gitlab.authentication.ui.GitLabOAuthLoginOutcome.Success
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 
-internal class GitLabOAuthLoginViewModel(
+@ApiStatus.Internal
+class GitLabOAuthLoginViewModel(
   private val project: Project,
   parentCs: CoroutineScope,
   requiredServerPath: GitLabServerPath?,

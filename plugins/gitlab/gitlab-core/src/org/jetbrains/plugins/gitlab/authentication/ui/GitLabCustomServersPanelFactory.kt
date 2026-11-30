@@ -7,6 +7,7 @@ import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBList
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.CustomServer
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JComponent
@@ -15,7 +16,8 @@ import javax.swing.ListSelectionModel
 
 private const val LIST_VISIBLE_ROW_COUNT = 3
 
-internal object GitLabCustomServersPanelFactory {
+@ApiStatus.Internal
+object GitLabCustomServersPanelFactory {
   fun create(project: Project, cs: CoroutineScope, vm: GitLabCustomServersViewModel): JComponent {
     val list = JBList(vm.servers.toListModelIn(cs)).apply {
       selectionMode = ListSelectionModel.SINGLE_SELECTION

@@ -22,12 +22,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginErrorStatusPresenter
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JLabel
 import javax.swing.JTextField
 
-internal object GitLabOAuthLoginInputPanelFactory {
+@ApiStatus.Internal
+object GitLabOAuthLoginInputPanelFactory {
   fun createIn(
     cs: CoroutineScope,
     vm: GitLabOAuthLoginViewModel,

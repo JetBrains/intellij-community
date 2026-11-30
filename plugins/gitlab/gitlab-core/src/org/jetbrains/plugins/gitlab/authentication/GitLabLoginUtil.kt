@@ -54,9 +54,9 @@ object GitLabLoginUtil {
   val accountsState: StateFlow<Set<GitLabAccount>>
     get() = accountManager.accountsState
 
-
+  @ApiStatus.Internal
   @RequiresEdt
-  internal fun logInViaOAuth(
+  fun logInViaOAuth(
     project: Project,
     requiredUsername: String? = null,
     loginSource: GitLabLoginSource,
@@ -186,8 +186,9 @@ object GitLabLoginUtil {
     )
   }
 
+  @ApiStatus.Internal
   @RequiresEdt
-  internal fun reLogInViaOAuth(
+  fun reLogInViaOAuth(
     project: Project,
     account: GitLabAccount,
     requiredUsername: String? = null,
@@ -434,8 +435,9 @@ object GitLabLoginUtil {
     OAUTH, OAUTH_CUSTOM_SERVER, TOKEN
   }
 
+  @ApiStatus.Internal
   @RequiresEdt
-  internal fun chooseAccount(
+  fun chooseAccount(
     project: Project,
     parentComponent: Component?,
     description: @Nls String?,
@@ -461,7 +463,8 @@ object GitLabLoginUtil {
     return GitLabOAuthSettings.getInstance(project).state.customServers.find { it.serverUri == normalizedServerUri }?.rootNamespaceId
   }
 
-  internal suspend fun saveAccount(accountManager: GitLabAccountManager, loginResult: LoginResult.Success) {
+  @ApiStatus.Internal
+  suspend fun saveAccount(accountManager: GitLabAccountManager, loginResult: LoginResult.Success) {
     accountManager.updateAccount(loginResult.account, loginResult.credentials)
   }
 }
