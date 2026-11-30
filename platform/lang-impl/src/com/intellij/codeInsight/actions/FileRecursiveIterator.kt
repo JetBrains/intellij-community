@@ -1,80 +1,77 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.codeInsight.actions;
+package com.intellij.codeInsight.actions
 
-import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
-import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.vfs.VfsUtilCore;
-import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.openapi.vfs.VirtualFileSet;
-import com.intellij.psi.PsiDirectory;
-import com.intellij.psi.PsiFile;
-import com.intellij.psi.PsiManager;
-import com.intellij.util.Processor;
-import com.intellij.util.containers.ContainerUtil;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ModuleRootManager
+import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileSet
+import com.intellij.psi.PsiDirectory
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiManager
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
+internal class FileRecursiveIterator(
+  private val project: Project,
+  private val roots: Collection<VirtualFile>,
+) {
+  constructor(project: Project, psiFiles: List<PsiFile>) : this(
+    project,
+    psiFiles.mapNotNull { it.virtualFile }
+  )
 
-import static com.intellij.util.containers.ContainerUtil.mapNotNull;
+  constructor(module: Module) : this(
+    module.getProject(),
+    getContentRoots(module).toList()
+  )
 
-final class FileRecursiveIterator {
-  private final @NotNull Project myProject;
-  private final @NotNull Collection<? extends VirtualFile> myRoots;
+  constructor(project: Project) : this(
+    project,
+    collectProjectContentRoots(project)
+  )
 
-  FileRecursiveIterator(@NotNull Project project, @NotNull List<? extends PsiFile> roots) {
-    this(project, ContainerUtil.<PsiFile, VirtualFile>map(roots, psiDir -> psiDir.getVirtualFile()));
-  }
+  constructor(directory: PsiDirectory) : this(
+    directory.getProject(),
+    listOf(directory.virtualFile)
+  )
 
-  FileRecursiveIterator(@NotNull Module module) {
-    this(module.getProject(), ContainerUtil.<PsiDirectory, VirtualFile>map(collectModuleDirectories(module), psiDir -> psiDir.getVirtualFile()));
-  }
-
-  FileRecursiveIterator(@NotNull Project project) {
-    this(project, ContainerUtil.<PsiDirectory, VirtualFile>map(collectProjectDirectories(project), psiDir -> psiDir.getVirtualFile()));
-  }
-
-  FileRecursiveIterator(@NotNull PsiDirectory directory) {
-    this(directory.getProject(), Collections.singletonList(directory.getVirtualFile()));
-  }
-
-  FileRecursiveIterator(@NotNull Project project, @NotNull Collection<? extends VirtualFile> roots) {
-    myProject = project;
-    myRoots = roots;
-  }
-
-  static @NotNull List<PsiDirectory> collectProjectDirectories(@NotNull Project project) {
-    Module[] modules = ModuleManager.getInstance(project).getModules();
-    List<PsiDirectory> directories = new ArrayList<>(modules.length*3);
-    for (Module module : modules) {
-      directories.addAll(collectModuleDirectories(module));
-    }
-
-    return directories;
-  }
-
-  @NotNull VirtualFileSet collectAll() {
-    VirtualFileSet visited = VfsUtilCore.createCompactVirtualFileSet();
-    for (VirtualFile root : myRoots) {
-      ProjectRootManager.getInstance(myProject).getFileIndex().iterateContentUnderDirectory(root, fileOrDir -> {
-        if (!fileOrDir.isDirectory()) {
-          visited.add(fileOrDir);
+  fun collectAll(): VirtualFileSet {
+    val visited = VfsUtilCore.createCompactVirtualFileSet()
+    for (root in roots) {
+      ProjectRootManager.getInstance(project).getFileIndex()
+        .iterateContentUnderDirectory(root) { fileOrDir ->
+          if (!fileOrDir.isDirectory) {
+            visited.add(fileOrDir)
+          }
+          true
         }
-        return true;
-      });
     }
-    return visited;
+    return visited
   }
 
 
-  static @NotNull List<PsiDirectory> collectModuleDirectories(Module module) {
-    VirtualFile[] contentRoots = ModuleRootManager.getInstance(module).getContentRoots();
-    return ReadAction.computeBlocking(() -> mapNotNull(contentRoots, root -> PsiManager.getInstance(module.getProject()).findDirectory(root)));
+  companion object {
+    @JvmStatic
+    fun collectProjectDirectories(project: Project): List<PsiDirectory> {
+      val modules = ModuleManager.getInstance(project).modules
+      return modules.flatMap { collectModuleDirectories(it) }
+    }
+
+    @JvmStatic
+    fun collectModuleDirectories(module: Module): List<PsiDirectory> {
+      val contentRoots = getContentRoots(module)
+      return runReadActionBlocking {
+        val psiManager = PsiManager.getInstance(module.project)
+        contentRoots.mapNotNull { psiManager.findDirectory(it) }
+      }
+    }
+
+    private fun getContentRoots(module: Module) = ModuleRootManager.getInstance(module).getContentRoots().asList()
+
+    private fun collectProjectContentRoots(project: Project): List<VirtualFile> =
+      ModuleManager.getInstance(project).modules.flatMap { getContentRoots(it) }
   }
 }
