@@ -35,6 +35,7 @@ import org.jetbrains.annotations.TestOnly;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx {
   private static final Logger LOG = Logger.getInstance(MarkupModelImpl.class);
@@ -45,7 +46,7 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
 
   private final DocumentEx myDocument;
 
-  private volatile RangeHighlighter[] myCachedHighlighters;
+  private final AtomicReference<CachedHighlighters> myCachedHighlighters = new AtomicReference<>(new CachedHighlighters(null));
   private final List<MarkupModelListener> myListeners = ContainerUtil.createLockFreeCopyOnWriteList();
   /// this tree holds line range highlighters with [RangeHighlighter#getTargetArea()] = [HighlighterTargetArea#EXACT_RANGE]
   private final @Nullable RangeHighlighterTree myHighlighterTree;
@@ -151,11 +152,16 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
   // NB: Can return invalid highlighters
   @Override
   public @NotNull RangeHighlighter @NotNull [] getAllHighlighters() {
-    RangeHighlighter[] cachedHighlighters = myCachedHighlighters;
-    if (cachedHighlighters == null) {
-      myCachedHighlighters = cachedHighlighters = computeAllHighlighters();
+    CachedHighlighters cached = myCachedHighlighters.get();
+    RangeHighlighter[] highlighters = cached.highlighters();
+    if (highlighters == null) {
+      highlighters = computeAllHighlighters();
+      myCachedHighlighters.compareAndSet(cached, new CachedHighlighters(highlighters));
     }
-    return cachedHighlighters;
+    return highlighters;
+  }
+
+  private record CachedHighlighters(@NotNull RangeHighlighter @Nullable [] highlighters) {
   }
 
   private @NotNull RangeHighlighter @NotNull [] computeAllHighlighters() {
@@ -205,7 +211,7 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
 
   private void changeAttributes(@NotNull RangeHighlighterEx highlighter,
                                 @Nullable Consumer<? super RangeHighlighterEx> changeAttributesAction) {
-    myCachedHighlighters = null;
+    invalidateHighlighterCache();
     if (changeAttributesAction != null) {
       changeAttributesNoEvents(highlighter, changeAttributesAction);
     }
@@ -233,7 +239,7 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
   }
 
   void invalidateHighlighterCache() {
-    myCachedHighlighters = null;
+    myCachedHighlighters.set(new CachedHighlighters(null));
   }
 
   @TestOnly
@@ -288,12 +294,11 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
       snapshotHighlighter.dispose();
       return;
     }
-    myCachedHighlighters = null;
     boolean removed = treeFor(highlighter).removeInterval((RangeHighlighterEx)highlighter);
     if (!removed && LOG.isDebugEnabled()) {
       LOG.debug("MMI.removeInterval=false: "+highlighter);
     }
-    myCachedHighlighters = null;
+    invalidateHighlighterCache();
   }
 
   @Override
@@ -301,11 +306,11 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
     for (RangeHighlighter highlighter : getAllHighlighters()) {
       highlighter.dispose();
     }
-    myCachedHighlighters = null;
     if (mySnapshotHighlighterStorage == null) {
       Objects.requireNonNull(myHighlighterTree).clear();
       Objects.requireNonNull(myHighlighterTreeForLines).clear();
     }
+    invalidateHighlighterCache();
   }
 
   @Override
@@ -367,13 +372,14 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
   }
 
   void fireBeforeRemoved(@NotNull RangeHighlighterEx highlighter) {
-    myCachedHighlighters = null;
+    invalidateHighlighterCache();
     for (MarkupModelListener listener : myListeners) {
       listener.beforeRemoved(highlighter);
     }
   }
 
   void fireAfterRemoved(@NotNull RangeHighlighterEx highlighter) {
+    invalidateHighlighterCache();
     for (MarkupModelListener listener : myListeners) {
       listener.afterRemoved(highlighter);
     }
