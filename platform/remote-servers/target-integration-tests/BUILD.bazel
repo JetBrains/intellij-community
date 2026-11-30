@@ -88,6 +88,7 @@ jvm_library(
         "//platform/consoleView",
         "//platform/ide-core",
         "//plugins/junit/testFramework",
+        "//platform/remote-servers/target-integration-tests/testFramework",
         "//platform/testRunner",
     ],
 )

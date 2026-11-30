@@ -942,6 +942,7 @@ platform/lsp-impl/tests intellij.platform.lsp.impl.tests
 platform/lsp/testFramework intellij.platform.lsp.testFramework
 platform/lvcs-api intellij.platform.lvcs
 platform/lvcs-impl intellij.platform.lvcs.impl intellij.platform.lvcs.impl.tests
+platform/lvcs-impl/testFramework intellij.platform.lvcs.impl.testFramework
 platform/macro intellij.platform.macro
 platform/main/intellij.platform.backend.main intellij.platform.backend.main
 platform/main/intellij.platform.frontend.main intellij.platform.frontend.main
@@ -1023,6 +1024,7 @@ platform/platform-tests intellij.platform.tests
 platform/platform-tests/benchmarks intellij.platform.benchmarks
 platform/platform-tests/concurrency intellij.platform.util.concurrency.tests
 platform/platform-tests/concurrency-tests intellij.platform.tests.concurrency
+platform/platform-tests/concurrency-tests/disabled intellij.platform.tests.concurrency.disabled
 platform/platform-tests/debugger intellij.platform.tests.debugger
 platform/platform-tests/durability intellij.platform.durability
 platform/platform-tests/editorStress intellij.platform.tests.editorStress
@@ -1094,6 +1096,7 @@ platform/remote-servers/api intellij.platform.remoteServers
 platform/remote-servers/clouds intellij.platform.clouds
 platform/remote-servers/impl intellij.platform.remoteServers.impl
 platform/remote-servers/target-integration-tests intellij.platform.remoteServers.targetsIntegrationTests
+platform/remote-servers/target-integration-tests/testFramework intellij.platform.remoteServers.targetsIntegrationTests.testFramework
 platform/remote-topics/backend intellij.platform.rpc.topics.backend
 platform/remote-topics/frontend intellij.platform.rpc.topics.frontend
 platform/remote-topics/shared intellij.platform.rpc.topics

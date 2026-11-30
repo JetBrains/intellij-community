@@ -124,6 +124,7 @@ jvm_library(
         "//platform/lang-core",
         "//libraries/junit6",
         "//libraries/junit6-params",
+        "//platform/lvcs-impl/testFramework",
         "//platform/scratch/plugin",
     ],
 )
