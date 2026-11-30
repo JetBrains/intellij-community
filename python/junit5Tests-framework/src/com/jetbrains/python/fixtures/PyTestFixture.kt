@@ -32,18 +32,21 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.VirtualFileVisitor
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.PsiReference
 import com.intellij.psi.codeStyle.CodeStyleManager
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings
 import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.python.community.testFramework.fixme as pyFixme
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterDetails
+import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.intellij.python.sdk.backend.classRoots
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
 import com.intellij.python.sdk.backend.skeletonsPath
@@ -89,9 +92,9 @@ import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher
 import com.jetbrains.python.psi.types.PyAnyType
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
+import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 import com.jetbrains.python.tools.sdkTools.deriveRootsForTests
 import com.jetbrains.python.tools.sdkTools.writeAddedPathsForTests
-import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
@@ -107,6 +110,7 @@ import java.lang.reflect.Method
 import java.nio.file.Path
 import java.util.function.Consumer
 import kotlin.io.path.createDirectories
+import com.intellij.python.community.testFramework.fixme as pyFixme
 
 private val LOG = logger<PyTestFixture>()
 
@@ -143,6 +147,11 @@ fun pyTestProjectFixture(): TestFixture<Project> = testFixture("pyTestProjectFix
  *   [languageLevel].
  * - With `withInterpreter = false`, the module is an empty module with no interpreter, as in
  *   `LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR`.
+ * - [pythonBinary] gives the module a real interpreter of this binary in place of a mock SDK, see
+ *   [addRealPythonInterpreterForTests]. It replaces [languageLevel] and [mockSdkName]. The teardown removes the
+ *   interpreter from the Python project and from the registry.
+ * - [configureModule] runs after the module is created and before it gets its interpreter, as
+ *   `LightProjectDescriptor.configureModule`. For example, it adds a facet.
  *
  * The interpreter is set as in `PyLightProjectDescriptor`. With the interpreter library flow, the registry holds it.
  * With the legacy flow, the SDK table holds the SDK until the project closes, and `associatedModulePath` is set before
@@ -158,6 +167,8 @@ fun TestFixture<Project>.pyTestModuleFixture(
   languageLevel: LanguageLevel = LanguageLevel.getLatest(),
   mockSdkName: String? = null,
   withInterpreter: Boolean = true,
+  pythonBinary: Path? = null,
+  configureModule: suspend (Module) -> Unit = {},
 ): TestFixture<Module> {
   val projectFixture = this
   return testFixture("pyTestModuleFixture") {
@@ -165,7 +176,11 @@ fun TestFixture<Project>.pyTestModuleFixture(
     val moduleTypeId = if (withInterpreter) PYTHON_MODULE_ID else EmptyModuleType.EMPTY_MODULE
     val moduleFixture = projectFixture.pySrcModuleFixture(moduleTypeId)
     val module = moduleFixture.init()
-    if (withInterpreter) {
+    configureModule(module)
+    if (withInterpreter && pythonBinary != null) {
+      projectFixture.pyRealInterpreterFixture(moduleFixture, pythonBinary).init()
+    }
+    else if (withInterpreter) {
       val sdkProvider = {
         if (mockSdkName == null) PythonMockSdk.create(languageLevel)
         else PythonMockSdk.create(PythonTestUtil.getTestDataPath() + "/" + mockSdkName)
@@ -180,6 +195,25 @@ fun TestFixture<Project>.pyTestModuleFixture(
     // Resolve reads the interpreter from the snapshot, so a test starts only when the snapshot holds the fixture SDK.
     awaitPythonInterpretersSuspending(project)
     initialized(module) {}
+  }
+}
+
+/**
+ * Makes an interpreter of the real [pythonBinary] the interpreter of the module of [moduleFixture]. The teardown removes
+ * it from the Python project and from the registry, as `pyInterpreterFixture` does.
+ */
+private fun TestFixture<Project>.pyRealInterpreterFixture(moduleFixture: TestFixture<Module>, pythonBinary: Path): TestFixture<PythonInterpreter> {
+  val projectFixture = this
+  return testFixture("pyRealInterpreterFixture") {
+    val project = projectFixture.init()
+    val module = moduleFixture.init()
+    // On macOS the temp directory is a symlink, and a canonical file of the environment is outside the allowed roots.
+    VfsRootAccess.allowRootAccess(module, pythonBinary.parent.parent.toRealPath().toString())
+    val interpreter = withContext(Dispatchers.IO) { addRealPythonInterpreterForTests(module, pythonBinary) }
+    initialized(interpreter) {
+      withContext(Dispatchers.IO) { setPythonInterpreterForTests(module, null) }
+      PythonInterpreterRegistry.getInstance(project).remove(interpreter)
+    }
   }
 }
 
@@ -509,6 +543,75 @@ open class PyTestFixture(
   fun getPythonInterpreter(): PythonInterpreter? = findPythonInterpreterForTests(module)
 
   fun findReferenceAt(pos: Int): PsiReference? = fixture.file.findReferenceAt(pos)
+
+  /** The reference at the first occurrence of [signature] in the configured file. */
+  fun findReferenceBySignature(signature: String): PsiReference? = findReferenceAt(findPosBySignature(signature))
+
+  /** The offset of the first occurrence of [signature] in the document of the configured file, or -1. */
+  fun findPosBySignature(signature: String): Int =
+    checkNotNull(PsiDocumentManager.getInstance(project).getDocument(fixture.file)).text.indexOf(signature)
+
+  /**
+   * The elements that [element] navigates to, as Ctrl+Click does. With a `null` [element], the fixture uses
+   * [CodeInsightTestFixture.getElementAtCaret].
+   */
+  fun getElementsToNavigate(element: PsiElement?): Set<PsiElement> {
+    val result = HashSet<PsiElement>()
+    val elementToProcess = element ?: fixture.elementAtCaret
+    for (reference in elementToProcess.references) {
+      reference.resolve()?.let { result.add(it) }
+      if (reference is PsiPolyVariantReference) {
+        for (resolveResult in reference.multiResolve(true)) {
+          resolveResult.element?.let { result.add(it) }
+        }
+      }
+    }
+    return result
+  }
+
+  /** Deletes all children of [file] in a command. */
+  fun clearFile(file: PsiFile) {
+    CommandProcessor.getInstance().executeCommand(project, {
+      WriteAction.run<RuntimeException> {
+        for (element in file.children) {
+          element.delete()
+        }
+      }
+    }, null, null)
+  }
+
+  /**
+   * Completes the caret with the first of [desiredVariants] that the lookup shows, when the lookup has more than one
+   * item. The completion inserts a tab, so limit the line, for example with a comment.
+   *
+   * Example: `user.n<caret>.` gives `name` and `nose`. A call with `nose` gives `user.nose  `.
+   */
+  fun completeCaretWithMultipleVariants(vararg desiredVariants: String) {
+    val lookupElements = fixture.completeBasic()
+    val lookup = fixture.lookup
+    if (lookupElements != null && lookupElements.size > 1) {
+      // The lookup has more than one item, so the completion cannot insert one without a choice.
+      for (element in lookupElements) {
+        if (element.lookupString in desiredVariants) {
+          lookup.currentItem = element
+          fixture.completeBasicAllCarets('\t')
+          return
+        }
+      }
+    }
+  }
+
+  /** [completeCaretWithMultipleVariants] for each caret of the editor. */
+  fun completeAllCaretsWithMultipleVariants(vararg desiredVariants: String) {
+    val caretModel = fixture.editor.caretModel
+    val originalOffsets = caretModel.allCarets.map { it.offset }
+    caretModel.removeSecondaryCarets()
+    // In reverse order: a completion moves the offsets of the next carets.
+    for (offset in originalOffsets.asReversed()) {
+      caretModel.moveToOffset(offset)
+      completeCaretWithMultipleVariants(*desiredVariants)
+    }
+  }
 
   fun setLanguageLevel(languageLevel: LanguageLevel?) {
     PythonLanguageLevelPusher.setForcedLanguageLevel(project, languageLevel)
