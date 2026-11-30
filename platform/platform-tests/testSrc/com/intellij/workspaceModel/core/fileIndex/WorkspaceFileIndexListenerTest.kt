@@ -9,8 +9,19 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.toVirtualFileUrl
+import com.intellij.platform.workspace.jps.entities.DependencyScope
+import com.intellij.platform.workspace.jps.entities.LibraryDependency
+import com.intellij.platform.workspace.jps.entities.LibraryEntity
+import com.intellij.platform.workspace.jps.entities.LibraryId
+import com.intellij.platform.workspace.jps.entities.LibraryRoot
+import com.intellij.platform.workspace.jps.entities.LibraryRootTypeId
+import com.intellij.platform.workspace.jps.entities.LibraryTableId
+import com.intellij.platform.workspace.jps.entities.LibraryTypeId
+import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.modifyLibraryEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.rules.ProjectModelExtension
@@ -235,6 +246,46 @@ class WorkspaceFileIndexListenerTest {
     }
 
     assertEquals(0, listener.eventCount.get()) // no event fired because everything was deduplicated
+  }
+
+  @Test
+  fun `library changes only publish new roots for scanning`() = timeoutRunBlocking {
+    val listener = MyWorkspaceFileIndexListener()
+    projectModel.project.messageBus.connect(disposable).subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+
+    val model = WorkspaceModel.getInstance(projectModel.project)
+    val urlManager = model.getVirtualFileUrlManager()
+    val classes = projectModel.baseProjectDir.newVirtualDirectory("libraryClasses")
+    val sources = projectModel.baseProjectDir.newVirtualDirectory("librarySources")
+    val added = projectModel.baseProjectDir.newVirtualDirectory("addedLibraryClasses")
+    val libraryId = LibraryId("testLibrary", LibraryTableId.ProjectLibraryTableId)
+    val libraryRoots = listOf(
+      LibraryRoot(classes.toVirtualFileUrl(urlManager), LibraryRootTypeId.COMPILED),
+      LibraryRoot(sources.toVirtualFileUrl(urlManager), LibraryRootTypeId.SOURCES),
+    )
+
+    model.update("Add library and module dependency") { storage ->
+      storage addEntity LibraryEntity(libraryId.name, libraryId.tableId, libraryRoots, NonPersistentEntitySource)
+      val dependency = LibraryDependency(libraryId, false, DependencyScope.COMPILE)
+      storage addEntity ModuleEntity("libraryConsumer", listOf(dependency), NonPersistentEntitySource)
+    }
+    assertEquals(setOf(classes, sources), listener.registeredFileSets.map { it.root }.toSet())
+    listener.clear()
+
+    model.update("Change library metadata") { storage ->
+      storage.modifyLibraryEntity(storage.resolve(libraryId)!!) {
+        typeId = LibraryTypeId("testLibraryType")
+      }
+    }
+    assertEquals(0, listener.registeredFileSets.size)
+    listener.clear()
+
+    model.update("Add a library root") { storage ->
+      storage.modifyLibraryEntity(storage.resolve(libraryId)!!) {
+        roots.add(LibraryRoot(added.toVirtualFileUrl(urlManager), LibraryRootTypeId.COMPILED))
+      }
+    }
+    assertEquals(listOf(added), listener.registeredFileSets.map { it.root })
   }
 
   @Test

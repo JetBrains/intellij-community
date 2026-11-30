@@ -128,6 +128,12 @@ interface LibraryFileSetData : SkipAddingToWatchedRootsData {
 
 internal open class LibraryRootFileSetData(override val libraryId: LibraryId?): JvmPackageRootDataInternal, LibraryFileSetData {
   override val packagePrefix: String = ""
+
+  final override fun equals(other: Any?): Boolean {
+    return other is LibraryRootFileSetData && javaClass == other.javaClass && libraryId == other.libraryId
+  }
+
+  final override fun hashCode(): Int = libraryId.hashCode()
 }
 
 internal class LibrarySourceRootFileSetData(libraryId: LibraryId?)
