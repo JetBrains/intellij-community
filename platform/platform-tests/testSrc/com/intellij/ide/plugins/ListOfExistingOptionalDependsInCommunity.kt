@@ -11,9 +11,7 @@ val existingOptionalDependsTagInCommunityPlugins = mapOf(
     "com.intellij.modules.androidstudio",
   ),
   "org.jetbrains.android" to setOf( // IDEA-391293
-    "com.android.tools.idea.smali",
     "com.intellij.modules.androidstudio",
     "com.intellij.modules.idea",
-    "intellij.webp",
   ),
 )
