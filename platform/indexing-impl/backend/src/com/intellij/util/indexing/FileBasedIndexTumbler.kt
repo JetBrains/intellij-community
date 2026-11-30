@@ -35,7 +35,10 @@ import java.util.SortedSet
 
 @ApiStatus.Internal
 class FileBasedIndexTumbler(private val reason: @NonNls String) {
-  private val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
+  // A getter, not a field: a lazy plugin listener constructs the tumbler while the message bus computes its subscribers,
+  // and the first creation of the index subscribes to the same bus.
+  private val fileBasedIndex: FileBasedIndexImpl
+    get() = FileBasedIndex.getInstance() as FileBasedIndexImpl
   private val dumbModeSemaphore = Semaphore()
 
   private var nestedLevelCount = 0
