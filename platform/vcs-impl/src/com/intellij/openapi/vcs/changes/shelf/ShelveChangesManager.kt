@@ -194,13 +194,6 @@ class ShelveChangesManager @Internal constructor(
 
   override fun loadState(state: Element) {
     shelfState = XmlSerializer.deserialize(state, State::class.java)
-    try {
-      migrateOldShelfInfo(state, false)
-      migrateOldShelfInfo(state, true)
-    }
-    catch (e: IOException) {
-      LOG.error(e)
-    }
   }
 
   private fun createShelveSchemeManager(
@@ -352,21 +345,6 @@ class ShelveChangesManager @Internal constructor(
   @Throws(InvalidDataException::class)
   private fun readOneShelvedChangeList(element: Element): ShelvedChangeList {
     return ShelvedChangeList.readExternal(element, pathMacroSubstitutor)
-  }
-
-  //load old shelf information from workspace.xml without moving .patch and binary files into new directory
-  @Throws(InvalidDataException::class, IOException::class)
-  private fun migrateOldShelfInfo(element: Element, recycled: Boolean) {
-    for (changeSetElement in element.getChildren(if (recycled) ELEMENT_RECYCLED_CHANGELIST else ELEMENT_CHANGELIST)) {
-      val list: ShelvedChangeList = readOneShelvedChangeList(changeSetElement)
-      if (!list.isValid) {
-        break
-      }
-      val uniqueDir: Path = generateUniqueSchemePatchDir(list.description, false)
-      list.name = uniqueDir.fileName.toString()
-      list.isRecycled = recycled
-      schemeManager.addScheme(list, false)
-    }
   }
 
   val shelvedChangeLists: List<ShelvedChangeList>
@@ -1513,9 +1491,6 @@ class ShelveChangesManager @Internal constructor(
 
     @NonNls
     private const val ELEMENT_CHANGELIST: @NonNls String = "changelist"
-
-    @NonNls
-    private const val ELEMENT_RECYCLED_CHANGELIST: @NonNls String = "recycled_changelist"
 
     private const val SHELVE_MANAGER_DIR_PATH = "shelf" //NON-NLS
     private val EMPTY_ELEMENT: Element = Element("state")

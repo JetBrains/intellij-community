@@ -4,7 +4,6 @@ package com.intellij.openapi.vcs.shelf
 import com.intellij.ide.highlighter.ProjectFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.vcs.Executor.debug
 import com.intellij.openapi.vcs.VcsTestUtil
@@ -26,7 +25,6 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.Calendar
-import kotlin.io.path.exists
 
 @TestApplication
 class UnshelvedChangelistsCleaningTest {
@@ -34,6 +32,7 @@ class UnshelvedChangelistsCleaningTest {
   lateinit var tempDir: Path
 
   private lateinit var project: Project
+  private lateinit var methodName: String
   private lateinit var testName: String
 
   private lateinit var calendar: Calendar
@@ -42,11 +41,8 @@ class UnshelvedChangelistsCleaningTest {
   @BeforeEach
   fun setUp(testInfo: TestInfo) {
     tempDir = tempDir.toRealPath()
-    val methodName = testInfo.testMethod.orElseThrow().name
+    methodName = testInfo.testMethod.orElseThrow().name
     testName = PlatformTestUtil.getTestName(methodName, true)
-    // the test data expects a project that is not directory-based
-    val projectFile = tempDir.resolve(methodName + ProjectFileType.DOT_DEFAULT_EXTENSION)
-    project = ProjectManagerEx.getInstanceEx().openProject(projectFile, OpenProjectTaskBuilder().projectName(methodName).build())!!
     calendar = Calendar.getInstance()
     TEST_YEAR = 2000
     calendar.set(TEST_YEAR, Calendar.JANUARY, 1)
@@ -95,16 +91,15 @@ class UnshelvedChangelistsCleaningTest {
     val afterFile = testDataPath.resolve("after")
     val afterDir = VfsUtil.findFile(afterFile, true)
     assertNotNull(afterDir)
-    val shelfFile = Path.of(project.basePath!!, ".shelf")
+    val shelfFile = tempDir.resolve(".shelf")
     NioFiles.copyRecursively(beforeFile, shelfFile)
     val shelfDir = VfsUtil.findFile(shelfFile, true)
     assertNotNull(shelfDir)
-    val beforeXmlInfo = testDataPath.resolve("before.xml")
-    assert(beforeXmlInfo.exists())
-    val element = JDOMUtil.load(beforeXmlInfo)
+    // the test data expects a project that is not directory-based
+    val projectFile = tempDir.resolve(methodName + ProjectFileType.DOT_DEFAULT_EXTENSION)
+    project = ProjectManagerEx.getInstanceEx().openProject(projectFile, OpenProjectTaskBuilder().projectName(methodName).build())!!
     val shelveChangesManager = ShelveChangesManager.getInstance(project)
     timeoutRunBlocking { shelveChangesManager.scheduleShelvesLoading().await() }
-    shelveChangesManager.loadState(element)
     shelfDir!!.refresh(false, true)
 
     assertFalse(shelveChangesManager.recycledShelvedChangeLists.isEmpty())
