@@ -530,7 +530,7 @@ suspend fun ProgressIndicatorModel.updateFromFlow(updates: Flow<ProgressState>):
  * [text2][ProgressIndicator.setText2], and [fraction][ProgressIndicator.setFraction] from the [updates].
  */
 @Internal
-suspend fun ProgressIndicatorEx.updateFromFlow(updates: Flow<ProgressState>): Nothing {
+suspend fun ProgressIndicator.updateFromFlow(updates: Flow<ProgressState>): Nothing {
   updates.throttle(50).flowOn(Dispatchers.Default).collect { state: ProgressState ->
     text = state.text
     text2 = state.details
