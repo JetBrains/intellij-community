@@ -120,12 +120,19 @@ abstract class PythonAddInterpreterModel<P : PathHolder>(
     }
     else EmptyCoroutineContext
     scope.launch(coroutineContext + Dispatchers.EDT) {
-      installable = fileSystem.getInstallableInterpreters()
-      val projectPathPrefix = projectPathFlows.projectPathWithDefault.first()
-      val existingSelectableInterpreters = fileSystem.getExistingSelectableInterpreters(project, projectPathPrefix)
-      knownInterpreters.value = existingSelectableInterpreters
-      val detectedSelectableInterpreters = withContext(Dispatchers.IO) { fileSystem.detectSelectableVenv(projectPathPrefix) }
-      detectedInterpretersUnfiltered.value = detectedSelectableInterpreters
+      try {
+        installable = fileSystem.getInstallableInterpreters()
+        val projectPathPrefix = projectPathFlows.projectPathWithDefault.first()
+        val existingSelectableInterpreters = fileSystem.getExistingSelectableInterpreters(project, projectPathPrefix)
+        knownInterpreters.value = existingSelectableInterpreters
+        val detectedSelectableInterpreters = withContext(Dispatchers.IO) { fileSystem.detectSelectableVenv(projectPathPrefix) }
+        detectedInterpretersUnfiltered.value = detectedSelectableInterpreters
+      }
+      finally {
+        // A failed step must not leave the lists in the loading state: the user then cannot select or browse an interpreter.
+        knownInterpreters.compareAndSet(null, emptyList())
+        detectedInterpretersUnfiltered.compareAndSet(null, emptyList())
+      }
     }
 
     this.allInterpreters = combine(

@@ -68,11 +68,17 @@ internal abstract class CustomExistingEnvironmentSelector<P : PathHolder>(
 
   override fun onShown(scope: CoroutineScope) {
     scope.launch(Dispatchers.IO) {
-      val basePath = model.getBasePath(module)
-      val environments = detectEnvironments(basePath)
+      try {
+        val basePath = model.getBasePath(module)
+        val environments = detectEnvironments(basePath)
 
-      withContext(Dispatchers.EDT) {
-        existingEnvironments.value = environments
+        withContext(Dispatchers.EDT) {
+          existingEnvironments.value = environments
+        }
+      }
+      finally {
+        // A failed detection must not leave the list in the loading state: the user then cannot browse for an environment.
+        existingEnvironments.compareAndSet(null, emptyList())
       }
     }
 
