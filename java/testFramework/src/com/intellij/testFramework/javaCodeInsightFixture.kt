@@ -12,11 +12,13 @@ import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplateProvider
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.fixtures.JavaIndexingModeCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.JavaTestFixtureFactory
 import com.intellij.testFramework.fixtures.TempDirTestFixture
 import com.intellij.testFramework.fixtures.TestFixtureBuilder
@@ -64,6 +66,7 @@ fun javaCodeInsightFixture(
  * [tune] gets the module builder before the project opens, as `tuneFixture` of the JUnit 3 base.
  * [testDataPath] is the absolute test data path.
  * After the setup, the project language level is 1.6, as in the JUnit 3 base.
+ * In a run of an `@IndexingModeTemplate` class, the fixture runs in the indexing mode of the run.
  */
 @TestOnly
 @JvmOverloads
@@ -93,6 +96,7 @@ fun javaModuleCodeInsightFixture(
  * It adds the modules with [TestFixtureBuilder.addModule] and tunes them.
  * Unlike [javaModuleCodeInsightFixture], the fixture adds no module and keeps the language level of the project.
  * [testDataPath] is the absolute test data path.
+ * In a run of an `@IndexingModeTemplate` class, the fixture runs in the indexing mode of the run.
  */
 @TestOnly
 fun javaProjectBuilderCodeInsightFixture(
@@ -109,7 +113,10 @@ private fun builderCodeInsightFixture(
   afterSetUp: (JavaCodeInsightTestFixture) -> Unit,
 ): TestFixture<JavaCodeInsightTestFixture> = testFixture(debugName) { context ->
   val projectBuilder = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(context.extensionContext.requiredTestMethod.name)
-  val fixture = JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(projectBuilder.fixture)
+  val fixture = JavaIndexingModeCodeInsightTestFixture.wrapFixture(
+    JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(projectBuilder.fixture),
+    IndexingModeTemplateProvider.getIndexingMode(context.extensionContext),
+  )
   configure(projectBuilder, fixture)
   fixture.testDataPath = testDataPath
   try {
