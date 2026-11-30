@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.patterns.compiler
 
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.patterns.ElementPattern
 import com.intellij.patterns.ObjectPattern
 import com.intellij.patterns.PatternCondition
@@ -77,6 +78,26 @@ class PatternCompilerImplTest {
 
     assertEquals(1, SlowPatterns.compilations.get())
     assertSame(firstResult.get(), secondResult.get())
+  }
+
+  @Test
+  fun cancelledCompilationIsNotCached() {
+    @Suppress("UNCHECKED_CAST")
+    val pattern = PatternCompilerImpl<Any>(listOf(CancelOncePatterns::class.java)).compileElementPattern("cancelOnce()")
+      as PatternCompilerImpl.LazyPresentablePattern<Any>
+
+    assertThrows(ProcessCanceledException::class.java) { pattern.compiledPattern }
+    assertTrue(pattern.compiledPattern.accepts("any"))
+  }
+
+  object CancelOncePatterns {
+    private val calls = AtomicInteger()
+
+    @JvmStatic
+    fun cancelOnce(): ElementPattern<Any> {
+      if (calls.getAndIncrement() == 0) throw ProcessCanceledException()
+      return StandardPatterns.`object`()
+    }
   }
 
   object SlowPatterns {
