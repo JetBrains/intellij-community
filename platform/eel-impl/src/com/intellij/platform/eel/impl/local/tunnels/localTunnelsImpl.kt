@@ -296,7 +296,9 @@ class ConnectionAcceptorImpl(private val boundServerSocket: ServerSocketChannel,
   }
 
   private fun closeImpl(err: Throwable? = null) {
-    fileLogger().warn("Closing with exception", err)
+    if (err != null) {
+      fileLogger().warn("Closing with exception", err)
+    }
     listenSocket.cancel()
     boundServerSocket.close()
     _incomingConnections.close(err)
