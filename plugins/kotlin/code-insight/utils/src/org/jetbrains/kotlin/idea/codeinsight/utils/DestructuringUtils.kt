@@ -75,7 +75,7 @@ fun extractVisibleDataClassParameters(type: KaClassType, position: KtElement): L
     val fileSymbol = position.containingKtFile.symbol
     val visibilityChecker = createUseSiteVisibilityChecker(fileSymbol, receiverExpression = null, position)
     return parameters.takeWhile { parameter ->
-        val property = parameter.generatedPrimaryConstructorProperty
+        val property = parameter.primaryConstructorProperty
             ?: classSymbol.declaredMemberScope.callables(parameter.name).filterIsInstance<KaPropertySymbol>().firstOrNull()
             ?: return@takeWhile false
         visibilityChecker.isVisible(property)
