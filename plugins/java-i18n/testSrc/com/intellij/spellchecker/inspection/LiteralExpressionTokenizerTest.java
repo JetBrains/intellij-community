@@ -6,14 +6,16 @@ import com.intellij.psi.PsiElement;
 import com.intellij.spellchecker.LiteralExpressionTokenizer;
 import com.intellij.spellchecker.inspections.Splitter;
 import com.intellij.spellchecker.tokenizer.TokenConsumer;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.Consumer;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class LiteralExpressionTokenizerTest extends BasePlatformTestCase {
+
+public class LiteralExpressionTokenizerTest {
   private static class TokenCollector extends TokenConsumer implements Consumer<TextRange> {
     private final List<String> myTokenTexts = new ArrayList<>();
     private String myText;
@@ -34,10 +36,12 @@ public class LiteralExpressionTokenizerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testEscapeSequences() {
     doTest("hello\\nworld", "hello", "world");
   }
 
+  @Test
   public void testEscapeSequences2() {
     doTest("\\nhello\\nworld\\n", "hello", "world");
   }
@@ -45,6 +49,6 @@ public class LiteralExpressionTokenizerTest extends BasePlatformTestCase {
   private static void doTest(final String text, final String... expected) {
     TokenCollector collector = new TokenCollector();
     LiteralExpressionTokenizer.processTextWithEscapeSequences(null, text, collector);
-    assertOrderedEquals(collector.getTokenTexts(), expected);
+    assertEquals(List.of(expected), collector.getTokenTexts());
   }
 }

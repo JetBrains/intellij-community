@@ -2,27 +2,33 @@
 package com.intellij.codeInspection.i18n
 
 import com.intellij.codeInsight.assertFolded
+import com.intellij.testFramework.javaSourceRootCodeInsightFixture
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.pom.java.LanguageLevel
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.PathUtil
+import org.junit.jupiter.api.Test
+import java.io.File
 
-class PropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
-
-  override fun setUp() {
-    super.setUp()
-    ModuleRootModificationUtil.updateModel(module, DefaultLightProjectDescriptor::addJetBrainsAnnotations)
+@TestApplication
+class PropertyKeyFoldingTest {
+  companion object {
+    private val projectFixture = javaSharedModuleProjectFixture(LanguageLevel.JDK_1_8) { module ->
+      val utilRt = File(PathUtil.getJarPathForClass(com.intellij.BundleBase::class.java))
+      PsiTestUtil.addLibrary(module, "util-rt", utilRt.parent, utilRt.name)
+      ModuleRootModificationUtil.updateModel(module, DefaultLightProjectDescriptor::addJetBrainsAnnotations)
+    }
   }
 
-  override fun tuneFixture(moduleBuilder: JavaModuleFixtureBuilder<*>) {
-    super.tuneFixture(moduleBuilder)
-    moduleBuilder.addJdkVersion(LanguageLevel.JDK_1_8)
-    moduleBuilder.addLibrary("util-rt", PathUtil.getJarPathForClass(com.intellij.BundleBase::class.java))
-  }
+  private val myFixture by javaSourceRootCodeInsightFixture(projectFixture, PathManager.getHomePath())
 
   @Suppress("UnresolvedPropertyKey")
+  @Test
   fun testSingleProperty() {
     myFixture.addFileToProject("i18n.properties", "com.example.localization.welcomeMessage=Welcome to our App!")
     myFixture.addClass("""
@@ -48,14 +54,17 @@ class PropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
 
     myFixture.testHighlighting("MyClass.java")
 
-    with(myFixture.editor) {
-      assertFolded("getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
-      assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
+    runInEdtAndWait {
+      with(myFixture.editor) {
+        assertFolded("getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
+        assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
+      }
     }
 
   }
 
   @Suppress("UnresolvedPropertyKey")
+  @Test
   fun testPropertyWithParameters() {
     myFixture.addFileToProject("i18n.properties", "com.example.localization.welcomeMessage=Welcome {0} to our App!")
     myFixture.addClass("""
@@ -81,9 +90,11 @@ class PropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
 
     myFixture.testHighlighting("MyClass.java")
 
-    with(myFixture.editor) {
-      assertFolded("getMessage(\"com.example.localization.welcomeMessage\", \"My Friend\")", "\"Welcome My Friend to our App!\"")
-      assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\", param)", "\"Welcome {param} to our App!\"")
+    runInEdtAndWait {
+      with(myFixture.editor) {
+        assertFolded("getMessage(\"com.example.localization.welcomeMessage\", \"My Friend\")", "\"Welcome My Friend to our App!\"")
+        assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\", param)", "\"Welcome {param} to our App!\"")
+      }
     }
 
   }

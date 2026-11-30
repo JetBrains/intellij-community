@@ -1,15 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection.i18n;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class MessagePatternLiteTest {
   @Test
@@ -186,7 +186,7 @@ public class MessagePatternLiteTest {
   }
 
   private static void assertMalformed(String pattern) {
-    assertThrows(pattern, IllegalArgumentException.class, () -> parse(pattern));
+    assertThrows(IllegalArgumentException.class, () -> parse(pattern), pattern);
   }
 
   private static MessagePatternLite parse(String pattern) {

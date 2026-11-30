@@ -23,49 +23,55 @@ import com.intellij.codeInspection.i18n.inconsistentResourceBundle.MissingTransl
 import com.intellij.codeInspection.i18n.inconsistentResourceBundle.PropertiesKeysConsistencyInspectionProvider;
 import com.intellij.codeInspection.i18n.inconsistentResourceBundle.PropertiesPlaceholdersInspectionProvider;
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSourceRootCodeInsightFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.testNameFixture;
 
 /**
  * @author Dmitry Batkovich
  */
-public class InconsistentResourceBundleInspectionTest extends JavaCodeInsightFixtureTestCase {
-  private InconsistentResourceBundleInspection myInspection = new InconsistentResourceBundleInspection();
+@TestApplication
+public class InconsistentResourceBundleInspectionTest {
+  private static final TestFixture<Project> projectFixture = javaSharedModuleProjectFixture();
 
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("java-i18n") + "/testData/inspections/inconsistentResourceBundle";
-  }
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture = javaSourceRootCodeInsightFixture(
+    projectFixture, PluginPathManager.getPluginHomePath("java-i18n") + "/testData/inspections/inconsistentResourceBundle");
+  private final TestFixture<String> testName = testNameFixture(false);
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  private final InconsistentResourceBundleInspection myInspection = new InconsistentResourceBundleInspection();
+
+  @BeforeEach
+  void setUp() {
     myInspection.disableAllProviders();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myInspection.clearSettings();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myInspection = null;
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    myInspection.clearSettings();
   }
 
+  @Test
   public void testInconsistentPlaceholders() {
     myInspection.enableProviders(PropertiesPlaceholdersInspectionProvider.class);
     doTest();
   }
 
+  @Test
   public void testInconsistentValuesEnds() {
     myInspection.enableProviders(InconsistentPropertiesEndsInspectionProvider.class);
     doTest();
   }
 
+  @Test
   public void testSimple() {
     myInspection.enableProviders(PropertiesKeysConsistencyInspectionProvider.class,
                                  MissingTranslationsInspectionProvider.class,
@@ -74,6 +80,7 @@ public class InconsistentResourceBundleInspectionTest extends JavaCodeInsightFix
   }
 
   private void doTest() {
-    myFixture.testInspection(getTestName(false), new GlobalInspectionToolWrapper(myInspection));
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    runInEdtAndWait(() -> myFixture.testInspection(testName.get(), new GlobalInspectionToolWrapper(myInspection)));
   }
 }
