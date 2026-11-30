@@ -133,6 +133,8 @@ jvm_library(
         # do not sort,
         "//android/android-plugin/descriptor",
         "//plugins/kotlin:kotlin-plugin-community-main",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
     ],
     deps = [
         # do not sort,
