@@ -125,6 +125,11 @@ A batch applies several writes and slot operations as one atomic change.
 - `flush(scope)` must save every pending store that the scope covers, and return when they are on disk.
   See [ADR 0080](../adr/0080-flush-drains-a-scope-from-the-vault.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFlushTest.kt
+- While the config import is pending, a flush must return with no file of the application layer on disk. The
+  [file layers spec](./file-layers.spec.md) holds the rule. This requirement wins over the other requirements of
+  this section about a save of the application layer. See
+  [ADR 00MG3C](../adr/00MG3C-settings-v2-runs-no-migration-and-writes-no-application-config-file-while-the-config-import-is-pending.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsPendingConfigImportTest.kt
 - A flush of a project must also save the file configs under that project.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFlushTest.kt
 - The platform must flush the application scope before the application closes.

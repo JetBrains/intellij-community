@@ -127,6 +127,12 @@ This table maps each layer and locality to its file. The requirements below defi
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsConfigFileCreationTest.kt
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLayerWriteLocalitiesTest.kt
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFileLocalityTest.kt
+- While the config import is pending, the application layer must write no config file. A value that the process
+  writes must read back until the application layer loads its config file again. A marker file of the import that
+  appears while the process runs must not stop a write. The
+  [settings migrations spec](./settings-migrations.spec.md) says when the config import is pending. See
+  [ADR 00MG3C](../adr/00MG3C-settings-v2-runs-no-migration-and-writes-no-application-config-file-while-the-config-import-is-pending.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsPendingConfigImportTest.kt
 - A missing config file must read as an empty layer.
   See [ADR 0152](../adr/0152-a-config-file-is-created-on-its-first-write.md).
 - The watcher of the application layer and of the project layer must pick up a config file that appears after the

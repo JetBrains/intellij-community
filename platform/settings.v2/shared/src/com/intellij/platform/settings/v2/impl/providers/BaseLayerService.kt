@@ -114,7 +114,8 @@ abstract class BaseLayerService(private val scope: CoroutineScope) : Disposable 
   /**
    * Persists the model the vault holds for [storageContext]: [slices] maps each context that stores here to its
    * whole layer. The default writes the single slice for [storageContext]; a subclass whose store backs several
-   * contexts joins them into one on-disk form first. See [LayerProvider.writeData].
+   * contexts joins them into one on-disk form first. See [LayerProvider.writeData]. While the config import is pending,
+   * the application layer writes no file and still gives [SaveResult.SAVED] (ADR 00MG3C).
    *
    * @return [SaveResult.SAVED] once the slices are written, or [SaveResult.DROPPED] when a subclass cannot store them
    */

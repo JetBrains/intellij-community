@@ -808,7 +808,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * the marker stays, and the buffered save signal of that mutation persists the unit again. A dropped save removes
    * every slice of the store from the model, also a slice that a write changed during the save, because the store has
    * no place for any of them (ADR 0150). On a failure the marker clears, so the pushes of this store are not blocked
-   * forever. A later mutation marks the unit again and retries.
+   * forever. A later mutation marks the unit again and retries. While the config import is pending, the marker of the
+   * application layer clears with no file on the disk (ADR 00MG3C).
    */
   private suspend fun persistNow(storageContext: SettingsContext, coordinate: LayerCoordinate) {
     val unit = storageContext.identity to coordinate
