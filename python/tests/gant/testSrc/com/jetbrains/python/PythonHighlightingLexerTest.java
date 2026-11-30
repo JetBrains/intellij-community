@@ -25,7 +25,7 @@ import com.jetbrains.python.lexer.PythonHighlightingLexer;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.junit.jupiter.api.Test;
 
-import static com.jetbrains.python.fixtures.PyTestCase.fixme;
+import static com.jetbrains.python.fixtures.PyTestFixture.fixme;
 
 /**
  * user : catherine

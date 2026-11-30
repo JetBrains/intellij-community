@@ -95,6 +95,11 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 
 
+/**
+ * @deprecated This JUnit 3 base class is deprecated. Use the JUnit 6 fixture {@code pyTestFixture(...)} and {@link PyTestFixture}.
+ * The fixtures {@code pyTestProjectFixture()} and {@code pyTestModuleFixture(...)} give the shared project and module.
+ */
+@Deprecated
 @TestDataPath("$CONTENT_ROOT/../testData/")
 public abstract class PyTestCase extends UsefulTestCase {
 

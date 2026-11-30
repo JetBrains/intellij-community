@@ -745,7 +745,7 @@ abstract class PyCodeInsightTestCase {
   protected fun assertFileNotParsed(fileName: String) {
     runReadActionBlocking {
       val virtualFile = myFixture.findFileInTempDir(fileName) ?: error("No file $fileName")
-      PyTestCase.assertNotParsed(myFixture.psiManager.findFile(virtualFile))
+      PyTestFixture.assertNotParsed(myFixture.psiManager.findFile(virtualFile) ?: error("No PSI file for $fileName"))
     }
   }
 
@@ -763,7 +763,7 @@ abstract class PyCodeInsightTestCase {
     for (file in VfsUtil.collectChildrenRecursively(root)) {
       val pyFile = myFixture.psiManager.findFile(file) as? PyFile
       if (pyFile != null && pyFile != currentFile) {
-        PyTestCase.assertNotParsed(pyFile)
+        PyTestFixture.assertNotParsed(pyFile)
       }
     }
   }

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * Verifies the default-on / opt-out wiring for the `python.type.any` engine in [PyTestCase]:
+ * Verifies the default-on / opt-out wiring for the `python.type.any` engine in the `pyTestFixture` fixture:
  * it is enabled by default for every test, and [PyAnyTypeDisabled] opts a single test out.
  */
 @TestApplication
@@ -29,7 +29,7 @@ class PyAnyTypeDefaultTest {
   @Test
   fun testEnabledByDefault() {
     assertTrue(Registry.get(PyAnyType.REGISTRY_KEY).asBoolean(),
-               "python.type.any must be enabled by default in PyTestCase tests")
+               "python.type.any must be enabled by default in pyTestFixture tests")
   }
 
   @PyAnyTypeDisabled

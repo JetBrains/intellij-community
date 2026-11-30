@@ -24,7 +24,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Project descriptor (extracted from {@link com.jetbrains.python.fixtures.PyTestCase}) and should be used with it.
+ * Project descriptor of the light project. The deprecated JUnit 3 base class {@code PyTestCase} uses it.
+ * The JUnit 6 fixture {@code pyTestFixture} sets the interpreter in the same way.
  * The project is usually cached and reused, unless {@link #myName} or {@link #myLevel} differ, see parent contract.
  *
  * @author Ilya.Kazakevich

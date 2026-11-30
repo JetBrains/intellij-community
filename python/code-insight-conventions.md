@@ -131,7 +131,7 @@ To run one checker by hand: `uvx ty check test.py`, `uvx pyrefly check test.py`,
   version of the language, or a deprecated feature is no longer supported in a newer version.
 - When selecting a suitable test class for new tests, start with checking newer code 
   insight tests, inheriting from `PyCodeInsightTestCase` (many live in
-  `community/python/testSrc/com/jetbrains/python/types`). Update the legacy tests, inheriting from `PyTestCase`, only if the
+  `community/python/testSrc/com/jetbrains/python/types`). Update the legacy tests, inheriting from the deprecated `PyTestCase`, only if the
   changed functionality is something not covered by `PyCodeInsightTestCase`, e.g. formatting,
   refactorings, editing actions, etc. or there are many related test cases already present in one
   of the legacy tests that is yet to be ported.
