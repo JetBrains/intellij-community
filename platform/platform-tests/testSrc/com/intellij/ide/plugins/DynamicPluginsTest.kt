@@ -47,6 +47,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.impl.ActionManagerImpl
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.useBackgroundWriteAction
@@ -105,6 +106,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.RunsInEdt
 import com.intellij.testFramework.SystemPropertyRule
@@ -361,6 +363,128 @@ class DynamicPluginsTest {
     assertThat(ActionManager.getInstance().getAction("ContextHelp")).isInstanceOf(MyAction::class.java)
     Disposer.dispose(disposable)
     assertThat(ActionManager.getInstance().getAction("ContextHelp")).isInstanceOf(ContextHelpAction::class.java)
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-260787"])
+  fun unloadActionOverrideWithAddToGroup() {
+    val actionManager = ActionManager.getInstance()
+    loadPluginWithText(plugin {
+      dependsIntellijModulesLang()
+      actions = """
+          <group id="foo.action.parent"/>
+          <group id="foo.action.other"/>
+          <action id="foo.action" class="${MyAction::class.java.name}">
+            <add-to-group group-id="foo.action.parent"/>
+          </action>"""
+    }).use {
+      val baseAction = actionManager.getActionOrStub("foo.action")
+      loadPluginWithText(plugin {
+        dependsIntellijModulesLang()
+        actions = """
+            <action id="foo.action" class="${MyAction2::class.java.name}" overrides="true">
+              <add-to-group group-id="foo.action.other"/>
+            </action>"""
+      }).use {
+        // the conversion leaves the stub of the override in the groups
+        assertThat(actionManager.getAction("foo.action")).isInstanceOf(MyAction2::class.java)
+        assertThat(childIds("foo.action.other")).containsExactly("foo.action")
+      }
+      assertThat(actionManager.getActionOrStub("foo.action")).isSameAs(baseAction)
+      assertThat(group("foo.action.parent").childActionsOrStubs).containsExactly(baseAction)
+      assertThat(group("foo.action.other").childActionsOrStubs).isEmpty()
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-260787"])
+  fun unloadGroupOverride() {
+    val actionManager = ActionManager.getInstance() as ActionManagerImpl
+    loadPluginWithText(plugin {
+      dependsIntellijModulesLang()
+      actions = """
+          <group id="foo.parent">
+            <group id="foo.group">
+              <action id="foo.child" class="${MyAction::class.java.name}"/>
+            </group>
+          </group>
+          <group id="foo.other"/>"""
+    }).use {
+      val baseGroup = actionManager.getActionOrStub("foo.group")
+      loadPluginWithText(plugin {
+        dependsIntellijModulesLang()
+        actions = """
+            <group id="foo.group" class="${MyGroup::class.java.name}" overrides="true">
+              <action id="foo.ownChild" class="${MyAction2::class.java.name}"/>
+              <add-to-group group-id="foo.other"/>
+            </group>"""
+      }).use {
+        // the conversion leaves the stub of the override in the groups
+        assertThat(actionManager.getAction("foo.group")).isInstanceOf(MyGroup::class.java)
+        assertThat(childIds("foo.other")).containsExactly("foo.group")
+      }
+      assertThat(actionManager.getActionOrStub("foo.group")).isSameAs(baseGroup)
+      assertThat(group("foo.parent").childActionsOrStubs).containsExactly(baseGroup)
+      assertThat(group("foo.other").childActionsOrStubs).isEmpty()
+      assertThat(actionManager.getParentGroupIds("foo.child")).containsExactly("foo.group")
+      assertThat(actionManager.getActionOrStub("foo.ownChild")).isNull()
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-260787"])
+  fun loadKeepContentGroupOverrideAgainAfterUnload() {
+    val actionManager = ActionManager.getInstance() as ActionManagerImpl
+    loadPluginWithText(plugin {
+      dependsIntellijModulesLang()
+      actions = """
+          <group id="foo.keep.group">
+            <action id="foo.keep.child" class="${MyAction::class.java.name}"/>
+          </group>"""
+    }).use {
+      val baseGroup = actionManager.getActionOrStub("foo.keep.group")
+      repeat(2) {
+        loadPluginWithText(plugin {
+          dependsIntellijModulesLang()
+          actions = """<group id="foo.keep.group" overrides="true" keep-content="true"/>"""
+        }).use {
+          assertThat(actionManager.getActionOrStub("foo.keep.group")).isNotSameAs(baseGroup)
+          assertThat(childIds("foo.keep.group")).containsExactly("foo.keep.child")
+        }
+        assertThat(actionManager.getActionOrStub("foo.keep.group")).isSameAs(baseGroup)
+        assertThat(actionManager.getParentGroupIds("foo.keep.child")).containsExactly("foo.keep.group")
+      }
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-260787"])
+  fun unloadGroupOverrideWithMissingBaseReportsError() {
+    val actionManager = ActionManager.getInstance()
+    loadPluginWithText(plugin {
+      dependsIntellijModulesLang()
+      actions = """<group id="foo.stacked.group"/>"""
+    }).use {
+      val overrideSpec = {
+        plugin {
+          dependsIntellijModulesLang()
+          actions = """<group id="foo.stacked.group" overrides="true"/>"""
+        }
+      }
+      val first = loadPluginWithText(overrideSpec())
+      // the second override takes the base slot of the first one, and its unload restores the first one
+      loadPluginWithText(overrideSpec()).use {}
+      val error = LoggedErrorProcessor.executeAndReturnLoggedError { Disposer.dispose(first) }
+      assertThat(error).hasMessageContaining("cannot restore the base action of 'foo.stacked.group'")
+      assertThat(actionManager.getActionOrStub("foo.stacked.group")).isNull()
+    }
+  }
+
+  private fun group(id: String): DefaultActionGroup = ActionManager.getInstance().getActionOrStub(id) as DefaultActionGroup
+
+  private fun childIds(groupId: String): List<String?> {
+    val actionManager = ActionManager.getInstance()
+    return group(groupId).childActionsOrStubs.map { actionManager.getId(it) }
   }
 
   @Test
@@ -1689,6 +1813,8 @@ private class MyAction2 : AnAction() {
   override fun actionPerformed(e: AnActionEvent) {
   }
 }
+
+private class MyGroup : DefaultActionGroup()
 
 @Suppress("DialogTitleCapitalization")
 private class MyIntentionAction : IntentionAction {

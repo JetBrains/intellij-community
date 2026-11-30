@@ -32,6 +32,7 @@ import com.intellij.platform.pluginSystem.parser.impl.elements.ActionElement.Act
 import com.intellij.platform.pluginSystem.parser.impl.elements.ActionElement.ActionElementGroup
 import com.intellij.platform.pluginSystem.parser.impl.elements.ActionElement.ActionElementName
 import com.intellij.util.xml.dom.XmlElement
+import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.ResourceBundle
 import java.util.concurrent.CancellationException
@@ -73,6 +74,8 @@ private class ActionPluginRegistrarState {
   private var anonymousGroupIdCounter = 0
   // a `<group>` without an id gets a generated id at load; the unload path looks it up by the element
   private val anonymousGroupIds = IdentityHashMap<XmlElement, String>()
+  // an overrides="true" element whose replacement took effect; only the unload of such an element gives the id back to the base action
+  private val appliedOverrides: MutableSet<XmlElement> = Collections.newSetFromMap(IdentityHashMap())
 
   fun rememberNotRegisteredInternalActionId(id: String) {
     notRegisteredInternalActionIds.add(id)
@@ -93,6 +96,12 @@ private class ActionPluginRegistrarState {
   }
 
   fun removeAnonymousGroupId(element: XmlElement): String? = anonymousGroupIds.remove(element)
+
+  fun rememberAppliedOverride(element: XmlElement) {
+    appliedOverrides.add(element)
+  }
+
+  fun removeAppliedOverride(element: XmlElement): Boolean = appliedOverrides.remove(element)
 }
 
 private fun registerActionsImpl(
@@ -387,7 +396,8 @@ private fun processActionElement(
   }
 
   pendingEffects.shortcutOfActionId = element.attributes.get(USE_SHORTCUT_OF_ATTR_NAME)
-  if (!registerOrReplaceActionInner(element = element, id = id, action = stub, plugin = module, actionRegistrar = actionRegistrar)) {
+  if (!registerOrReplaceElementAction(state = state, element = element, id = id, action = stub, module = module,
+                                      actionRegistrar = actionRegistrar)) {
     return null
   }
 
@@ -398,6 +408,27 @@ private fun processActionElement(
   pendingEffects.publishAbbreviations(id)
   pendingEffects.publishAddToGroupNodes(action = stub, module = module, actionRegistrar = actionRegistrar, deferred = deferred)
   return stub
+}
+
+/**
+ * Registers [action] of [element] under [id], or replaces the base action for `overrides="true"`.
+ * The state remembers an override that took effect, so that its unload gives [id] back to the base action.
+ */
+private fun registerOrReplaceElementAction(
+  state: ActionPluginRegistrarState,
+  element: XmlElement,
+  id: String,
+  action: AnAction,
+  module: IdeaPluginDescriptorImpl,
+  actionRegistrar: ActionRegistrar,
+): Boolean {
+  if (!registerOrReplaceActionInner(element = element, id = id, action = action, plugin = module, actionRegistrar = actionRegistrar)) {
+    return false
+  }
+  if (element.attributes.get(OVERRIDES_ATTR_NAME).toBoolean()) {
+    state.rememberAppliedOverride(element)
+  }
+  return true
 }
 
 private class PendingActionRegistrationEffects {
@@ -514,7 +545,8 @@ private fun processGroupElement(
       }
     }
 
-    if (!registerOrReplaceActionInner(element = element, id = id, action = group, plugin = module, actionRegistrar = actionRegistrar)) {
+    if (!registerOrReplaceElementAction(state = state, element = element, id = id, action = group, module = module,
+                                        actionRegistrar = actionRegistrar)) {
       return null
     }
 
@@ -982,8 +1014,8 @@ private fun unloadActionsImpl(
     val descriptor = descriptors[i]
     val element = descriptor.element
     when (descriptor.name) {
-      ActionElementName.action -> unloadActionElement(element, actionRegistrar, unregisterAction, replaceAction)
-      ActionElementName.group -> unloadGroupElement(element, state, actionRegistrar, unregisterAction, replaceAction)
+      ActionElementName.action -> unloadActionElement(element, module, state, actionRegistrar, unregisterAction, replaceAction)
+      ActionElementName.group -> unloadGroupElement(element, module, state, actionRegistrar, unregisterAction, replaceAction)
       ActionElementName.reference -> {
         val actionId = getReferenceActionId(element)
         // the reversed walk unregisters an action of this module, and removes it from its groups, before an earlier reference to it
@@ -1013,6 +1045,7 @@ private fun unloadActionsImpl(
 
 private fun unloadGroupElement(
   element: XmlElement,
+  module: IdeaPluginDescriptorImpl,
   state: ActionPluginRegistrarState,
   actionRegistrar: PostInitActionRegistrar,
   unregisterAction: (String) -> Unit,
@@ -1021,36 +1054,108 @@ private fun unloadGroupElement(
   val id = element.attributes.get(ID_ATTR_NAME) ?: state.removeAnonymousGroupId(element)
   for (groupChild in element.children) {
     if (groupChild.name == ACTION_ELEMENT_NAME) {
-      unloadActionElement(groupChild, actionRegistrar, unregisterAction, replaceAction)
+      unloadActionElement(groupChild, module, state, actionRegistrar, unregisterAction, replaceAction)
     }
     else if (groupChild.name == GROUP_ELEMENT_NAME) {
-      unloadGroupElement(groupChild, state, actionRegistrar, unregisterAction, replaceAction)
+      unloadGroupElement(groupChild, module, state, actionRegistrar, unregisterAction, replaceAction)
     }
   }
   // an internal group that was skipped at load has no id to unregister
   if (id != null) {
-    unregisterAction(id)
+    unregisterOrRestoreBaseAction(id = id,
+                                  element = element,
+                                  module = module,
+                                  state = state,
+                                  actionRegistrar = actionRegistrar,
+                                  unregisterAction = unregisterAction,
+                                  replaceAction = replaceAction)
   }
 }
 
 private fun unloadActionElement(
   element: XmlElement,
+  module: IdeaPluginDescriptorImpl,
+  state: ActionPluginRegistrarState,
   actionRegistrar: PostInitActionRegistrar,
   unregisterAction: (String) -> Unit,
   replaceAction: (String, AnAction) -> Unit,
 ) {
-  val className = element.attributes.get(CLASS_ATTR_NAME)
-  val overrides = element.attributes.get(OVERRIDES_ATTR_NAME).toBoolean()
-  val id = obtainActionId(element = element, className = className)
-  if (overrides) {
-    val baseAction = actionRegistrar.state.getBaseAction(id)
-    if (baseAction != null) {
-      replaceAction(id, baseAction)
-      actionRegistrar.state.removeBaseAction(id)
-      return
-    }
+  unregisterOrRestoreBaseAction(id = obtainActionId(element = element, className = element.attributes.get(CLASS_ATTR_NAME)),
+                                element = element,
+                                module = module,
+                                state = state,
+                                actionRegistrar = actionRegistrar,
+                                unregisterAction = unregisterAction,
+                                replaceAction = replaceAction)
+}
+
+/**
+ * Removes the action that [element] registered under [id].
+ * An `overrides="true"` element gives [id] back to the base action, in each group that holds the override.
+ * The base action does not go into the groups of the `add-to-group` children of [element].
+ * A missing base action is an error, and then the override is unregistered.
+ */
+private fun unregisterOrRestoreBaseAction(
+  id: String,
+  element: XmlElement,
+  module: IdeaPluginDescriptorImpl,
+  state: ActionPluginRegistrarState,
+  actionRegistrar: PostInitActionRegistrar,
+  unregisterAction: (String) -> Unit,
+  replaceAction: (String, AnAction) -> Unit,
+) {
+  if (!element.attributes.get(OVERRIDES_ATTR_NAME).toBoolean()) {
+    unregisterAction(id)
+    return
   }
-  unregisterAction(id)
+  // a skipped or failed override registered nothing, so the base action keeps the id
+  if (!state.removeAppliedOverride(element)) {
+    return
+  }
+
+  val override = actionRegistrar.getAction(id)
+  if (override == null) {
+    // something else removed the override, for example the unload of the base action; nothing comes back
+    actionRegistrar.state.removeBaseAction(id)
+    return
+  }
+  val baseAction = actionRegistrar.state.getBaseAction(id)
+  if (baseAction == null) {
+    reportActionManagerError(module, "cannot restore the base action of '$id' because it is missing; the override is unregistered")
+    unregisterAction(id)
+    return
+  }
+
+  removeFromAddToGroupTargets(id = id, action = override, element = element, actionRegistrar = actionRegistrar)
+  replaceStubsInParentGroups(id = id, action = override, actionRegistrar = actionRegistrar)
+  replaceAction(id, baseAction)
+  actionRegistrar.state.removeBaseAction(id)
+  if (baseAction is DefaultActionGroup) {
+    addChildGroupMappings(group = baseAction, groupId = id, state = actionRegistrar.state)
+  }
+}
+
+// the restore puts the base action into each group of the override, so the override first leaves the groups that only this element added
+private fun removeFromAddToGroupTargets(id: String, action: AnAction, element: XmlElement, actionRegistrar: ActionRegistrar) {
+  for (child in element.children) {
+    if (child.name != ADD_TO_GROUP_ELEMENT_NAME) {
+      continue
+    }
+
+    val groupId = child.attributes.get(GROUP_ID_ATTR_NAME) ?: continue
+    val group = actionRegistrar.getAction(groupId) as? DefaultActionGroup ?: continue
+    removeFromGroup(group = group, action = action, actionId = id, groupId = groupId, state = actionRegistrar.state)
+  }
+}
+
+// DefaultActionGroup.replaceAction finds a child by identity, but a group can still hold the stub of the converted override;
+// that stub keeps the unloaded plugin, so the override takes the place of the stub before the restore
+private fun replaceStubsInParentGroups(id: String, action: AnAction, actionRegistrar: ActionRegistrar) {
+  for (groupId in actionRegistrar.state.getParentGroupIds(id)) {
+    val group = actionRegistrar.getAction(groupId) as? DefaultActionGroup ?: continue
+    val stub = group.childActionsOrStubs.firstOrNull { it !== action && it is ActionStubBase && it.id == id } ?: continue
+    group.replaceAction(stub, action)
+  }
 }
 
 /**
