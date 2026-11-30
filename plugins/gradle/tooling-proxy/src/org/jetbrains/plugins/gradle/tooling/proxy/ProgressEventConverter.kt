@@ -12,6 +12,8 @@ import org.gradle.tooling.events.ScriptPluginIdentifier
 import org.gradle.tooling.events.StartEvent
 import org.gradle.tooling.events.StatusEvent
 import org.gradle.tooling.events.SuccessResult
+import org.gradle.tooling.events.download.FileDownloadOperationDescriptor
+import org.gradle.tooling.events.download.FileDownloadStartEvent
 import org.gradle.tooling.events.problems.ProblemAggregationEvent
 import org.gradle.tooling.events.problems.ProblemEvent
 import org.gradle.tooling.events.problems.ProblemSummariesEvent
@@ -45,6 +47,8 @@ import org.gradle.tooling.events.test.source.TestSource
 import org.gradle.tooling.model.UnsupportedMethodException
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalBinaryPluginIdentifier
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalFailure
+import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalFileDownloadOperationDescriptor
+import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalFileDownloadStartEvent
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalFinishEvent
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalOperationDescriptor
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.events.InternalOperationFailureResult
@@ -90,6 +94,7 @@ class ProgressEventConverter {
     is TaskFinishEvent -> progressEvent.run {
       InternalTaskFinishEvent(eventTime, displayName, convert(descriptor) as InternalTaskOperationDescriptor, convert(result))
     }
+    is FileDownloadStartEvent -> progressEvent.run { InternalFileDownloadStartEvent(eventTime, displayName, convert(descriptor)) }
     is TestStartEvent -> progressEvent.run { InternalTestStartEvent(eventTime, displayName, convert(descriptor)) }
     is TestFinishEvent -> progressEvent.run { InternalTestFinishEvent(eventTime, displayName, convert(descriptor), convert(result)) }
     is TestOutputEvent -> progressEvent.run { InternalTestOutputEvent(eventTime, convert(descriptor) as InternalTestOutputDescriptor) }
@@ -169,6 +174,9 @@ class ProgressEventConverter {
         }
         is TestOutputDescriptor -> operationDescriptor.run {
           InternalTestOutputDescriptor(id, name, displayName, convert(parent), destination, message)
+        }
+        is FileDownloadOperationDescriptor -> operationDescriptor.run {
+          InternalFileDownloadOperationDescriptor(id, uri, name, displayName, convert(parent))
         }
         else -> operationDescriptor.run { InternalOperationDescriptor(id, name, displayName, convert(parent)) }
       }
