@@ -23,7 +23,6 @@ import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
-import com.intellij.serviceContainer.AlreadyDisposedException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -166,7 +165,9 @@ internal class PySdkConfiguratorsCacheTest {
     val doomed = pyProject()
     WriteAction.runAndWait<RuntimeException> { ModuleManager.getInstance(module.project).disposeModule(module) }
 
-    assertThrows<AlreadyDisposedException> {
+    // The change of the Python projects can cancel the entry before the check of the load throws. Both are a
+    // cancellation, see `PySdkConfiguratorsCache.get`.
+    assertThrows<CancellationException> {
       runBlocking { PyProjectSdkConfigurationExtension.findAllSortedCached(doomed) }
     }
     assertEquals(0, calls.get(), "a disposed module must not be probed")

@@ -75,10 +75,11 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
         if (module.project == project) cancel(module)
       }
     })
-    // A removal of a module changes the Python projects, and the module is disposed when the change comes.
+    // A removal of a module changes the Python projects. The change can come before the write action of the removal
+    // ends, and that write action disposes the module, so the read action waits for it.
     scope.launch {
       project.pyProjectChanges().collect {
-        cache.asMap().keys.filter { it.isDisposed }.forEach(::cancel)
+        readAction { cache.asMap().keys.filter { it.isDisposed } }.forEach(::cancel)
       }
     }
   }
