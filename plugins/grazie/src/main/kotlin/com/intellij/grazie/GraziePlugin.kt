@@ -1,14 +1,9 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.grazie
 
-import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
-import com.intellij.grazie.ide.msg.GrazieStateLifecycle
 import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.plugins.PluginManagerCore
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.openapi.project.ProjectManager
-import kotlinx.coroutines.async
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -20,27 +15,9 @@ object GraziePlugin {
     const val url = "https://resources.jetbrains.com/grazie/model/language-tool"
   }
 
-  object Hunspell : GrazieStateLifecycle {
+  object Hunspell {
     const val version = "0.9.9"
     const val url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/ai/grazie/spell"
-
-    override fun update(prevState: GrazieConfig.State, newState: GrazieConfig.State) {
-      // Do not preload the hunspell / speller in test mode, so it won't slow down tests not related to the spellchecker.
-      // We will still load it in tests but only when it is actually necessary.
-      if (ApplicationManager.getApplication().isUnitTestMode) {
-        return
-      }
-
-      GrazieScope.coroutineScope().async {
-        // preload dictionaries, so they're available when needed
-        val isNotEmpty = newState.dictionaries.isNotEmpty()
-        ProjectManager.getInstance().openProjects.forEach { project ->
-          if (project.isInitialized && project.isOpen && isNotEmpty) {
-            DaemonCodeAnalyzer.getInstance(project).restart("Hunspell.update")
-          }
-        }
-      }
-    }
   }
 
   private val descriptor: IdeaPluginDescriptor

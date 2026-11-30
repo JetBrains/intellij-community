@@ -7,15 +7,19 @@ import ai.grazie.spell.utils.DictionaryResources.transformSwissGermanDic
 import ai.grazie.spell.utils.DictionaryResources.transformSwissGermanTrigrams
 import com.intellij.grazie.GrazieDynamic
 import com.intellij.grazie.GrazieDynamic.dynamicFolder
+import com.intellij.grazie.GrazieScope
 import com.intellij.grazie.remote.GrazieRemote
 import com.intellij.grazie.remote.HunspellDescriptor
 import com.intellij.grazie.remote.LanguageToolDescriptor
 import com.intellij.grazie.remote.RemoteLangDescriptor
 import com.intellij.grazie.spellcheck.engine.GrazieSpellCheckerEngine
 import com.intellij.grazie.spellcheck.hunspell.HunspellDictionary
+import com.intellij.grazie.utils.runWithCheckCanceledOrKnownSlow
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.progress.util.runWithCheckCanceled
 import com.intellij.openapi.util.NlsSafe
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import org.jetbrains.annotations.NonNls
 import org.languagetool.JLanguageTool
 import org.languagetool.Language
@@ -79,15 +83,47 @@ enum class Lang(val displayName: String, val className: String, val iso: Languag
 
   @Volatile
   private var _dictionary: HunspellDictionary? = null
-  val dictionary: HunspellDictionary?
-    get() = _dictionary ?: loadDictionary()?.also { _dictionary = it }
 
-  private fun loadDictionary(): HunspellDictionary? {
-    if (isEnglish()) return GrazieSpellCheckerEngine.enDictionary
-    val descriptor = hunspellRemote ?: return null
-    val dicPath = dynamicFolder.resolve(descriptor.file).toString()
-    if (!HunspellDictionary.isHunspell(dicPath)) return null
-    return if (this == SWISS_GERMAN) createSwissDictionary(dicPath) else HunspellDictionary(dicPath, language = iso)
+  private var dictionaryLoad: Deferred<HunspellDictionary>? = null
+  private val dictionaryLock = Any()
+  val dictionary: HunspellDictionary?
+    get() {
+      if (isEnglish()) return GrazieSpellCheckerEngine.enDictionary
+
+      val loaded = _dictionary
+      if (loaded != null) return loaded
+
+      val descriptor = hunspellRemote ?: return null
+      val dicPath = dynamicFolder.resolve(descriptor.file).toString()
+      if (!HunspellDictionary.isHunspell(dicPath)) return null
+
+      val load = startLoading(dicPath)
+      return runWithCheckCanceledOrKnownSlow("IJPL-263414") { load.await() }
+    }
+
+  private fun startLoading(dicPath: String): Deferred<HunspellDictionary> {
+    synchronized(dictionaryLock) {
+      val started = dictionaryLoad
+      if (started != null) return started
+
+      val load = GrazieScope.coroutineScope().async { loadDictionary(dicPath) }
+      dictionaryLoad = load
+
+      load.invokeOnCompletion { cause ->
+        if (cause != null) {
+          synchronized(dictionaryLock) {
+            if (dictionaryLoad === load) dictionaryLoad = null
+          }
+        }
+      }
+      return load
+    }
+  }
+
+  private fun loadDictionary(dicPath: String): HunspellDictionary {
+    val dictionary = if (this == SWISS_GERMAN) createSwissDictionary(dicPath) else HunspellDictionary(dicPath, language = iso)
+    _dictionary = dictionary
+    return dictionary
   }
 
   val withVariant: LanguageWithVariant?
