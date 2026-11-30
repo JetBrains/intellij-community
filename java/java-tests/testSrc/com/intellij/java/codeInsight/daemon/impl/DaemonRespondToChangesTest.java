@@ -1816,7 +1816,30 @@ public class DaemonRespondToChangesTest {
         assertNotNull(textEditor2);
         return editor;
       });
-      fixture.setActiveEditors(editor1, editor2);
+      EdtTestUtil.runInEdtAndWait(() -> {
+        fixture.setActiveEditors(editor1, editor2);
+        DaemonCodeAnalyzerImpl daemonCodeAnalyzer = fixture.getDaemonCodeAnalyzer();
+        String testName = fixture.getTestName(false);
+        List<Editor> startedEditors = new ArrayList<>();
+        Disposable disposable = Disposer.newDisposable();
+        try {
+          project.getMessageBus().connect(disposable).subscribe(DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, new DaemonCodeAnalyzer.DaemonListener() {
+            @Override
+            public void daemonStarting(@NotNull Collection<? extends FileEditor> fileEditors) {
+              startedEditors.add(((TextEditor)assertOneItem(fileEditors)).getEditor());
+              if (startedEditors.size() == 1) {
+                daemonCodeAnalyzer.restart(testName);
+              }
+            }
+          });
+          daemonCodeAnalyzer.restart(testName);
+          fixture.waitHighlightingSurviveCancellations(HighlightSeverity.ERROR);
+        }
+        finally {
+          Disposer.dispose(disposable);
+        }
+        assertThat(startedEditors).as("Editor starts after a restart during pass creation").startsWith(editor1, editor1).contains(editor2);
+      });
       MySingletonAnnotator.running.set(null);
       MySingletonAnnotator.wait.set(false);
       List<Future<?>> futures = new ArrayList<>();

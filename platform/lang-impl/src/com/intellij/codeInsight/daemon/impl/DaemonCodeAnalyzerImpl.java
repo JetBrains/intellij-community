@@ -1245,6 +1245,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
   @RequiresEdt
   private @NotNull @NonNls String runUpdate() {
     ThreadingAssertions.assertEventDispatchThread();
+    int updateCancelEventCount = daemonCancelEventCount.get();
     synchronized (this) {
       long actualDelay = myScheduledUpdateTimestamp - System.nanoTime();
       if (actualDelay > 0) {
@@ -1336,7 +1337,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
             else {
               attemptedSessionCreation = true;
               progressIndicator = queuePassesCreation(fileEditor, virtualFile, ArrayUtil.EMPTY_INT_ARRAY, mainDocumentPasses,
-                                                       backgroundHighlighter);
+                                                        backgroundHighlighter, updateCancelEventCount);
             }
           }
           submitted |= progressIndicator != null;
@@ -1395,19 +1396,32 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     }
   }
 
+  @TestOnly
+  @RequiresEdt
+  @Nullable ProgressIndicator queuePassesCreation(@NotNull FileEditor fileEditor,
+                                                  @NotNull VirtualFile virtualFile,
+                                                  int @NotNull [] passesToIgnore,
+                                                  @Nullable BackgroundEditorHighlighter backgroundHighlighter) {
+    return queuePassesCreation(fileEditor, virtualFile, passesToIgnore, new ConcurrentHashMap<>(),
+                               backgroundHighlighter, daemonCancelEventCount.get());
+  }
+
   /**
    * Queues highlighting passes if the document and PSI are available.
    * Schedules a background check if either is missing from the cache.
    *
    * @return the progress indicator, or {@code null} if no passes were queued
-   * @throws ProcessCanceledException if a write action is pending
+   * @throws ProcessCanceledException if the daemon cancels the update or if a write action is pending
    */
   @RequiresEdt
-  ProgressIndicator queuePassesCreation(@NotNull FileEditor fileEditor,
-                                        @NotNull VirtualFile virtualFile,
-                                        int @NotNull [] passesToIgnore,
-                                        @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> mainDocumentPasses,
-                                        @Nullable BackgroundEditorHighlighter backgroundHighlighter) {
+  private @Nullable ProgressIndicator queuePassesCreation(
+    @NotNull FileEditor fileEditor,
+    @NotNull VirtualFile virtualFile,
+    int @NotNull [] passesToIgnore,
+    @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> mainDocumentPasses,
+    @Nullable BackgroundEditorHighlighter backgroundHighlighter,
+    int updateCancelEventCount
+  ) {
     checkPassesCreationAllowed();
     TextEditor textEditor = fileEditor instanceof TextEditor t ? t : null;
     Editor editor = textEditor == null ? null : textEditor.getEditor();
@@ -1468,7 +1482,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
         renewInBackgroundAndRestart = pendingRenewals.isDone() ? renewal : CompletableFuture.allOf(pendingRenewals, renewal);
         return null;
       }
-      progress = createUpdateProgress(fileEditor);
+      progress = createUpdateProgress(fileEditor, updateCancelEventCount);
       // pre-create HighlightingSession in EDT to make visible range available in a background thread
       session = HighlightingSessionImpl.createHighlightingSession(psiFileToSubmit, editor, scheme, progress, daemonCancelEventCount);
       Runnable runnable = ThreadContext.captureThreadContext(Context.current().wrap(() ->
@@ -1618,7 +1632,10 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     return HeavyProcessLatch.INSTANCE.isRunningAnythingBut(HeavyProcessLatch.Type.Syncing);
   }
 
-  private synchronized @NotNull DaemonProgressIndicator createUpdateProgress(@NotNull FileEditor fileEditor) {
+  private synchronized @NotNull DaemonProgressIndicator createUpdateProgress(@NotNull FileEditor fileEditor, int updateCancelEventCount) {
+    if (daemonCancelEventCount.get() != updateCancelEventCount) {
+      throw new ProcessCanceledException();
+    }
     myUpdateProgress.entrySet().removeIf(entry -> !entry.getKey().isValid());
     DaemonProgressIndicator progress = new MyDaemonProgressIndicator(fileEditor);
     progress.setModalityProgress(null);
