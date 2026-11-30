@@ -137,3 +137,7 @@ interface CustomModuleEntitySource : EntitySource {
  * Special sources for entities which are temporal parents for entities in [the orphanage][com.intellij.workspaceModel.ide.EntitiesOrphanage].
  */
 object OrphanageWorkerEntitySource : EntitySource
+
+/** Marks the project store directory for persistence in the workspace model cache only. */
+@ApiStatus.Internal
+object ProjectStoreDirectoryEntitySource : EntitySource
