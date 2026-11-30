@@ -58,6 +58,7 @@ import com.jetbrains.python.psi.impl.references.PyImportReference;
 import com.jetbrains.python.psi.impl.references.PyQualifiedReference;
 import com.jetbrains.python.psi.impl.references.PyReferenceImpl;
 import com.jetbrains.python.psi.resolve.ImplicitResolveResult;
+import com.jetbrains.python.psi.resolve.ImportedResolveResult;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder;
 import com.jetbrains.python.psi.resolve.QualifiedRatedResolveResult;
@@ -95,6 +96,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -286,7 +288,15 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
     final PsiFile realFile = FileContextUtil.getContextFile(this);
     if (!(getContainingFile() instanceof PyExpressionCodeFragment) || (realFile != null && context.maySwitchToAST(realFile))) {
       final PyResolveContext resolveContext = PyResolveContext.defaultContext(context);
-      return getTypeFromTargets(PyUtil.multiResolveTopPriority(getReference(resolveContext)), context, this);
+      final List<ResolveResult> resolveResults = Arrays.asList(getReference(resolveContext).multiResolve(false));
+      final List<PsiElement> targets = PyUtil.filterTopPriorityElements(resolveResults);
+      if (targets.isEmpty()) {
+        final Ref<PyType> getAttrType = getTypeOfUnresolvedImport(resolveResults, context);
+        if (getAttrType != null) {
+          return getAttrType.get();
+        }
+      }
+      return getTypeFromTargets(targets, context, this);
     }
 
     return PyAnyType.getAny();
@@ -538,6 +548,12 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
       }
     }
     var resolveResults = type.resolveMember(attrName, anchor, AccessDirection.READ, PyResolveContext.defaultContext(context));
+    if (ContainerUtil.isEmpty(resolveResults)) {
+      final Ref<PyType> getAttrType = PyCallExpressionHelper.getModuleGetAttrType(type, attrName, context);
+      if (getAttrType != null) {
+        return getAttrType;
+      }
+    }
     if (resolveResults != null) {
       List<PsiElement> resolvedElements = PyUtil.filterTopPriorityElements(resolveResults);
       return Ref.create(getTypeFromTargets(resolvedElements, context, anchor));
@@ -700,6 +716,36 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
           if (qualifiedName != null) {
             final PyImportedModule module = new PyImportedModule(null, (PyFile)containingFile, qualifiedName);
             return Ref.create(new PyImportedModuleType(module));
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Returns the type that the module-level {@code __getattr__} of the source module gives to an unresolved name of
+   * {@code from module import name}. The resolve results of such a name have no element, only the import element as the definer.
+   */
+  private static @Nullable Ref<PyType> getTypeOfUnresolvedImport(@NotNull List<ResolveResult> resolveResults,
+                                                                 @NotNull TypeEvalContext context) {
+    for (ResolveResult result : resolveResults) {
+      if (result instanceof ImportedResolveResult importedResult &&
+          importedResult.getElement() == null &&
+          importedResult.getDefiner() instanceof PyImportElement importElement &&
+          importElement.getContainingImportStatement() instanceof PyFromImportStatement fromImport) {
+        final QualifiedName importedQName = importElement.getImportedQName();
+        if (importedQName == null) continue;
+        for (PsiElement source : fromImport.resolveImportSourceCandidates()) {
+          if (PyUtil.turnDirIntoInit(source) instanceof PyFile module) {
+            String lastComponent = importedQName.getLastComponent();
+            if (lastComponent == null) {
+              return Ref.create(PyAnyType.getUnknown());
+            }
+            final Ref<PyType> getAttrType = PyCallExpressionHelper.getModuleGetAttrType(module, lastComponent, context);
+            if (getAttrType != null) {
+              return getAttrType;
+            }
           }
         }
       }
