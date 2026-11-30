@@ -42,10 +42,7 @@ pub(crate) struct Placement {
 /// runfiles tree has no empty directory.
 pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Placement) -> Result<()> {
     let executables: HashSet<&str> = placement.executables.iter().map(String::as_str).collect();
-    let mut sources: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-    for source in &placement.sources {
-        sources.entry(source.as_str()).or_default().0 += 1;
-    }
+    let sources: HashSet<&str> = placement.sources.iter().map(String::as_str).collect();
     // The destinations of the files that a source places, for the check of the directories.
     let mut sourced_destinations: Vec<&str> = Vec::new();
     let mut problems = Vec::new();
@@ -53,6 +50,8 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
     let mut covered_roots = HashSet::new();
     let mut directories = Vec::new();
     for manifest in manifests {
+        // The count of the files that each placed source gives to this component.
+        let mut sourced_counts: BTreeMap<&str, usize> = BTreeMap::new();
         for entry in &manifest.entries {
             let path = entry.relative_path();
             if let Some((root, directory)) = covering_tree(placement, path) {
@@ -68,8 +67,8 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
             match entry {
                 ComponentEntry::ComponentFile {
                     source, executable, mode, ..
-                } if !placement.files.contains_key(path) && sources.contains_key(source.as_str()) => {
-                    sources.get_mut(source.as_str()).expect("the key is present").1 += 1;
+                } if !placement.files.contains_key(path) && sources.contains(source.as_str()) => {
+                    *sourced_counts.entry(source.as_str()).or_default() += 1;
                     sourced_destinations.push(path);
                     if *executable || mode.is_some() {
                         problems.push(format!("'{path}' comes from the placed source {source}, and it states a mode"));
@@ -103,6 +102,14 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
                 }
             }
         }
+        for (source, count) in sourced_counts {
+            if count > 1 {
+                problems.push(format!(
+                    "the component '{}' places {count} files from the placed source {source}",
+                    manifest.kind
+                ));
+            }
+        }
     }
     for path in placement.files.keys() {
         if !placed_files.contains(path.as_str()) {
@@ -114,19 +121,6 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
             problems.push(format!(
                 "the placement links '{root}', and no component manifest names an entry there"
             ));
-        }
-    }
-    for (source, (allowed, used)) in &sources {
-        if used > allowed {
-            if *allowed == 1 {
-                problems.push(format!(
-                    "the placement names the source {source}, and {used} manifest entries come from it"
-                ));
-            } else {
-                problems.push(format!(
-                    "the placement names the source {source} {allowed} times, and {used} manifest entries come from it"
-                ));
-            }
         }
     }
     for path in &placement.executables {
