@@ -3,31 +3,66 @@ package com.intellij.restructuredtext.completion;
 
 import com.intellij.codeInsight.completion.impl.CamelHumpMatcher;
 import com.intellij.codeInsight.lookup.LookupElement;
-import com.intellij.restructuredtext.fixtures.RestFixtureTestCase;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * User : catherine
  */
-public class RestDirectiveCompletionTest extends RestFixtureTestCase {
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/plugins/restructuredtext/testData")
+public class RestDirectiveCompletionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+  private String testName;
 
-  public void testNote() {
-    CamelHumpMatcher.forceStartMatching(myFixture.getTestRootDisposable());
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true);
+  }
+
+  @Test
+  public void testNote(@TestDisposable Disposable disposable) {
+    CamelHumpMatcher.forceStartMatching(disposable);
     doTest();
   }
 
+  @Test
   public void testInline() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String filePath = "/completion/directive/inline.rst";
-    myFixture.configureByFiles(filePath);
-    final LookupElement[] items = myFixture.completeBasic();
+    final LookupElement[] items = EdtTestUtil.runInEdtAndGet(() -> {
+      myFixture.configureByFiles(filePath);
+      return myFixture.completeBasic();
+    });
     assertNotNull(items);
     assertEquals(0, items.length);
   }
 
-  public void testMultiple() {
-    CamelHumpMatcher.forceStartMatching(myFixture.getTestRootDisposable());
+  @Test
+  public void testMultiple(@TestDisposable Disposable disposable) {
+    CamelHumpMatcher.forceStartMatching(disposable);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String filePath = "/completion/directive/multiple.rst";
-    myFixture.configureByFiles(filePath);
-    final LookupElement[] items = myFixture.completeBasic();
+    final LookupElement[] items = EdtTestUtil.runInEdtAndGet(() -> {
+      myFixture.configureByFiles(filePath);
+      return myFixture.completeBasic();
+    });
     assertNotNull(items);
     assertEquals(7, items.length);
 
@@ -35,9 +70,12 @@ public class RestDirectiveCompletionTest extends RestFixtureTestCase {
   }
 
   private void doTest() {
-    final String path = "/completion/directive/" + getTestName(true);
-    myFixture.configureByFile(path + ".rst");
-    myFixture.completeBasic();
-    myFixture.checkResultByFile(path + ".after.rst");
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    final String path = "/completion/directive/" + testName;
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByFile(path + ".rst");
+      myFixture.completeBasic();
+      myFixture.checkResultByFile(path + ".after.rst");
+    });
   }
 }
