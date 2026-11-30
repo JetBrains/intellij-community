@@ -859,7 +859,8 @@ open class PyTypeCheckerInspection : PyInspection() {
           val resolved = expression.getReference(PyResolveContext.defaultContext(myTypeEvalContext)).resolve()
           if (resolved is PyTargetExpression && isClassAttribute(resolved)) {
             val targetType = myTypeEvalContext.getType(resolved)
-            if (requiresTypeSpecialization(targetType)) {
+            // PyClassVarInspection reports a type variable in the ClassVar declaration.
+            if (requiresTypeSpecialization(targetType) && !PyTypingTypeProvider.isClassVar(resolved, myTypeEvalContext)) {
               val nameElement = expression.nameElement
               registerProblem(
                 nameElement?.psi,

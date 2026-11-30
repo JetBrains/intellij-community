@@ -1808,6 +1808,29 @@ class PyAttributeAndDescriptorTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-85185"])
+    fun `generic ClassVar access via class is reported only at the declaration`() = test("""
+      from typing import ClassVar
+
+      class A[T]:
+          a: ClassVar[list[T]] = []
+      #                    └ WARNING 'ClassVar' parameter cannot include type variables
+
+          @classmethod
+          def get(cls):
+              cls.a
+      #           └ TYPE list[T]
+
+      class B(A[int]):
+          pass
+
+      A.a
+      A[int].a
+      B.a
+      A[int]().a
+      """.trimIndent())
+
+    @Test
     fun `access to attribute of generic class with default is not ambiguous`() = test("""
       class Test1[T = int]():
           attr: T
