@@ -1,7 +1,6 @@
 package com.intellij.tools.launch.ide.splitMode
 
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.tools.launch.docker.BindMount
 import com.intellij.tools.launch.ide.splitMode.IdeLauncher.logger
 import com.intellij.tools.launch.ide.splitMode.dsl.DockerBuilder
 import com.intellij.tools.launch.ide.splitMode.dsl.IdeBackendBuilder
@@ -20,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.nio.file.Path
 
 suspend fun CoroutineScope.launchIde(init: LaunchIdeBuilder.() -> Unit): LaunchIdeResult =
   LaunchIdeBuilderImpl().let {
@@ -154,7 +152,6 @@ internal data class IdeBackendOnLocalMachine(
 
 internal data class IdeBackendInDockerContainer(
   override val ideBackendDescription: IdeBackendDescription,
-  val bindMounts: List<BindMount>,
   val image: String,
 ) : IdeBackendInEnvDescription
 
@@ -175,15 +172,10 @@ private class IdeFrontendBuilderImpl(private val product: Product) : IdeBuilderI
 
 private class DockerBuilderImpl : DockerBuilder {
   private lateinit var image: String
-  private val bindMounts = mutableListOf<BindMount>()
   private lateinit var ideBackendDescription: IdeBackendDescription
 
   override fun image(name: String) {
     image = name
-  }
-
-  override fun bindMount(hostPath: Path, containerPath: String, readonly: Boolean) {
-    bindMounts.add(BindMount(hostPath, containerPath, readonly))
   }
 
   override fun backend(product: Product, init: IdeBackendInDockerBuilder.() -> Unit) {
@@ -193,7 +185,7 @@ private class DockerBuilderImpl : DockerBuilder {
     }
   }
 
-  fun build(): IdeBackendInDockerContainer = IdeBackendInDockerContainer(ideBackendDescription, bindMounts, image)
+  fun build(): IdeBackendInDockerContainer = IdeBackendInDockerContainer(ideBackendDescription, image)
 }
 
 private open class IdeBackendBuilderImpl(val product: Product, val launchInDocker: Boolean) : IdeBuilderImpl(), IdeBackendBuilder {

@@ -41,8 +41,6 @@ internal class DockerLauncher(private val paths: PathsProvider, private val opti
 
   private val dockerCli = DockerCli(workDir = paths.tempFolder, options.redirectOutputIntoParentProcess, paths.logFolder)
 
-  fun assertCanRun() = dockerCli.info()
-
   /**
    * We assume that bind mounts are configured
    */

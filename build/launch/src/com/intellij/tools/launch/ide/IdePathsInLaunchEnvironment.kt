@@ -8,7 +8,6 @@ import com.intellij.tools.launch.environments.PathInLaunchEnvironment
 interface IdePathsInLaunchEnvironment {
   val classPathArgFile: PathInLaunchEnvironment
   val sourcesRootFolder: PathInLaunchEnvironment
-  val outputRootFolder: PathInLaunchEnvironment
 
   val tempFolder: PathInLaunchEnvironment
 

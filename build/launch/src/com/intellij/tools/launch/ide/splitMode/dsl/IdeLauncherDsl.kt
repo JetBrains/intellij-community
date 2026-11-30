@@ -1,7 +1,5 @@
 package com.intellij.tools.launch.ide.splitMode.dsl
 
-import java.nio.file.Path
-
 interface LaunchIdeBuilder {
   fun frontend(product: Product, init: IdeFrontendBuilder.() -> Unit)
 
@@ -37,8 +35,6 @@ interface DockerBuilder {
   fun image(name: String)
 
   fun backend(product: Product, init: IdeBackendInDockerBuilder.() -> Unit)
-
-  fun bindMount(hostPath: Path, containerPath: String, readonly: Boolean = false)
 }
 
 interface IdeBackendInDockerBuilder : IdeBackendBuilder

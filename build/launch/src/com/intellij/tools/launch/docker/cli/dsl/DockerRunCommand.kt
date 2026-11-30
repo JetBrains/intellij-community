@@ -33,14 +33,6 @@ fun DockerRunCommandBuilder.addVolume(volume: File, isWritable: Boolean) {
     bindMount(notResolvingSymlinks, notResolvingSymlinks, !isWritable)
 }
 
-fun DockerRunCommandBuilder.addReadonly(volume: File): Unit = addVolume(volume, false)
-
-fun DockerRunCommandBuilder.addReadonlyIfExists(volume: File): Unit = addVolumeIfExists(volume, false)
-
 fun DockerRunCommandBuilder.addVolumeIfExists(volume: File, isWritable: Boolean) {
   if (volume.exists()) addVolume(volume, isWritable)
-}
-
-fun DockerRunCommandBuilder.addWriteable(volume: File) {
-  addVolume(volume, true)
 }

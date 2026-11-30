@@ -17,14 +17,6 @@ internal class DockerCli(
   private val redirectOutputIntoParentProcess: Boolean,
   private val logFolder: File,
 ) {
-  fun info(timeout: Duration = DEFAULT_TIMEOUT) {
-    runCmd(timeout, assertSuccess = false, captureOutput = false, "docker", "info")
-  }
-
-  fun killContainer(containerId: String, timeout: Duration = DEFAULT_TIMEOUT) {
-    runCmd(timeout, assertSuccess = false, captureOutput = false, "docker", "kill", containerId)
-  }
-
   /**
    * Returns raw output of `docker ps` command.
    */
@@ -88,15 +80,6 @@ fun MutableList<String>.addVolume(volume: File, isWritable: Boolean) {
   val notResolvingSymlinks = volume.pathNotResolvingSymlinks()
   if (canonical != notResolvingSymlinks)
     this.add(volumeParameter(notResolvingSymlinks, isWritable))
-}
-
-fun MutableList<String>.addReadonly(volume: File) = addVolume(volume, false)
-fun MutableList<String>.addReadonlyIfExists(volume: File) {
-  addVolumeIfExists(volume, false)
-}
-
-fun MutableList<String>.addVolumeIfExists(volume: File, isWritable: Boolean) {
-  if (volume.exists()) addVolume(volume, isWritable)
 }
 
 fun MutableList<String>.addWriteable(volume: File) = addVolume(volume, true)

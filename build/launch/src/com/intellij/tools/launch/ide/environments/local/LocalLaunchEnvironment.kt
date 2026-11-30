@@ -106,8 +106,6 @@ class LocalIdeCommandLauncherFactory(private val localLaunchOptions: LocalLaunch
         get() = classPathArgFile.canonicalPath
       override val sourcesRootFolder: PathInLaunchEnvironment
         get() = localPaths.sourcesRootFolder.canonicalPath
-      override val outputRootFolder: PathInLaunchEnvironment
-        get() = localPaths.outputRootFolder.canonicalPath
       override val tempFolder: PathInLaunchEnvironment
         get() = localPaths.tempFolder.canonicalPath
       override val logFolder: PathInLaunchEnvironment

@@ -75,8 +75,7 @@ internal fun runIdeBackend(backendDescription: IdeBackendInEnvDescription, corou
             image = backendDescription.image,
             containerName = DEFAULT_CONTAINER_NAME,
             javaExecutable = backendDescription.ideBackendDescription.jbrPath ?: DEFAULT_JAVA_EXECUTABLE_PATH,
-            ultimateRepositoryPathInContainer = "/intellij",
-            bindMounts = backendDescription.bindMounts
+            ultimateRepositoryPathInContainer = "/intellij"
           )
         ),
         context = IdeLaunchContext(
