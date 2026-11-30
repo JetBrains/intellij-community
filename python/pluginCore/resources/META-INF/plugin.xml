@@ -20,6 +20,15 @@ The Python plug-in provides smart editing for Python scripts. The feature set of
   <resource-bundle>messages.PythonPluginBundle</resource-bundle>
   <technology id="python"/>
 
+  <extensions defaultExtensionNs="com.intellij">
+    <technology.rootFileDetector technology="python" pattern="pyproject.toml"/>
+    <technology.rootFileDetector technology="python" pattern="requirements.txt"/>
+    <technology.rootFileDetector technology="python" pattern="setup.py"/>
+    <technology.rootFileDetector technology="python" pattern="Pipfile"/>
+    <technology.rootFileDetector technology="python" pattern="environment.yml"/>
+    <technology.openedFileDetector technology="python" fileType="Python"/>
+  </extensions>
+
   <dependencies>
     <plugin id="com.intellij.modules.lang"/>
     <plugin id="com.intellij.modules.python-core-capable"/>
