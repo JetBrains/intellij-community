@@ -8,42 +8,57 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-public class ProjectWideFacetListenersTest extends FacetTestCase {
+import static com.intellij.facet.FacetTestFixture.facetModuleFixture;
+import static com.intellij.facet.FacetTestFixture.facetTestFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class ProjectWideFacetListenersTest {
+  private static final TestFixture<Module> moduleFixture = facetModuleFixture();
+  private final TestFixture<FacetTestFixture> facetFixture = facetTestFixture(moduleFixture);
+
+  @Test
   public void testAddRemoveFacet() {
+    FacetTestFixture myFixture = facetFixture.get();
     final MyProjectWideFacetListener listener = new MyProjectWideFacetListener();
-    final ProjectWideFacetListenersRegistry listenersRegistry = ProjectWideFacetListenersRegistry.getInstance(myProject);
+    final ProjectWideFacetListenersRegistry listenersRegistry = ProjectWideFacetListenersRegistry.getInstance(myFixture.getProject());
     listenersRegistry.registerListener(MockFacetType.ID, listener);
 
-    final MockFacet facet1 = addFacet("1");
+    final MockFacet facet1 = myFixture.addFacet("1");
     assertEquals("firstAdded;added[1];", listener.getEvents());
 
-    final MockFacet facet2 = addFacet("2");
+    final MockFacet facet2 = myFixture.addFacet("2");
     assertEquals("added[2];", listener.getEvents());
 
-    removeFacet(facet1);
+    myFixture.removeFacet(facet1);
     assertEquals("beforeRemoved[1];removed[1];", listener.getEvents());
 
-    removeFacet(facet2);
+    myFixture.removeFacet(facet2);
     assertEquals("beforeRemoved[2];removed[2];allRemoved;", listener.getEvents());
 
     listenersRegistry.unregisterListener(MockFacetType.ID, listener);
   }
 
+  @Test
   public void testLoadModuleWithFacet() throws Exception {
+    FacetTestFixture myFixture = facetFixture.get();
     final MyProjectWideFacetListener listener = new MyProjectWideFacetListener();
-    final ProjectWideFacetListenersRegistry listenersRegistry = ProjectWideFacetListenersRegistry.getInstance(myProject);
+    final ProjectWideFacetListenersRegistry listenersRegistry = ProjectWideFacetListenersRegistry.getInstance(myFixture.getProject());
     listenersRegistry.registerListener(MockFacetType.ID, listener);
 
     assertEquals("", listener.getEvents());
     File imlFile = PathManagerEx.findFileUnderCommunityHome("java/java-tests/testData/facet/module/MyFacetModule.iml");
-    Module module = WriteAction.compute(() -> ModuleManager.getInstance(myProject).loadModule(imlFile.toPath()));
+    Module module = WriteAction.computeAndWait(() -> ModuleManager.getInstance(myFixture.getProject()).loadModule(imlFile.toPath()));
     assertEquals("firstAdded;added[MyMockFacet];", listener.getEvents());
 
-    ModuleManager.getInstance(myProject).disposeModule(module);
+    WriteAction.runAndWait(() -> ModuleManager.getInstance(myFixture.getProject()).disposeModule(module));
     assertEquals("beforeRemoved[MyMockFacet];removed[MyMockFacet];allRemoved;", listener.getEvents());
 
     listenersRegistry.unregisterListener(MockFacetType.ID, listener);

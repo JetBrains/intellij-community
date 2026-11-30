@@ -2,20 +2,33 @@
 package com.intellij.openapi.roots.ui.configuration.projectRoot;
 
 import com.intellij.facet.Facet;
-import com.intellij.facet.FacetTestCase;
+import com.intellij.facet.FacetTestFixture;
 import com.intellij.ide.projectView.impl.ModuleGroup;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.ui.MasterDetailsComponent.MyNode;
 import com.intellij.openapi.ui.NamedConfigurable;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import java.util.List;
 
-public class ModuleStructureConfigurableTest extends FacetTestCase {
+import static com.intellij.facet.FacetTestFixture.facetModuleFixture;
+import static com.intellij.facet.FacetTestFixture.facetTestFixture;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ModuleStructureConfigurableTest {
+  private static final TestFixture<Module> moduleFixture = facetModuleFixture();
+  private final TestFixture<FacetTestFixture> facetFixture = facetTestFixture(moduleFixture);
+
+  @Test
   public void testComparatorOrdersNodeKindsConsistently() {
+    FacetTestFixture myFixture = facetFixture.get();
     var group = new MyNode(new ModuleGroupConfigurable(new ModuleGroup(List.of("z-group")), "z-group"));
-    var module = new MyNode(new ModuleConfigurable(myModule, "a-module"));
-    var facet = new MyNode(new FacetConfigurable(createFacet("m-facet"), "m-facet"));
+    var module = new MyNode(new ModuleConfigurable(myFixture.getModule(), "a-module"));
+    var facet = new MyNode(new FacetConfigurable(myFixture.createFacet("m-facet"), "m-facet"));
     var string = new MyNode(new StringConfigurable("string", "0-string"));
     var other = new MyNode(new OtherConfigurable(new Object(), "other"));
 
@@ -28,9 +41,11 @@ public class ModuleStructureConfigurableTest extends FacetTestCase {
     assertOrdered(string, other);
   }
 
+  @Test
   public void testComparatorUsesNaturalOrderForDifferentConfigurableClasses() {
-    var module2 = new MyNode(new ModuleTwoConfigurable(myModule, "module 2"));
-    var module10 = new MyNode(new ModuleTenConfigurable(myModule, "module 10"));
+    FacetTestFixture myFixture = facetFixture.get();
+    var module2 = new MyNode(new ModuleTwoConfigurable(myFixture.getModule(), "module 2"));
+    var module10 = new MyNode(new ModuleTenConfigurable(myFixture.getModule(), "module 10"));
 
     assertOrdered(module2, module10);
   }

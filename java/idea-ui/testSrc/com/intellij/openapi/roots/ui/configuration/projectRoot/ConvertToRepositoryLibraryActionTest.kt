@@ -3,11 +3,16 @@ package com.intellij.openapi.roots.ui.configuration.projectRoot
 
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.generateInVirtualTempDir
 import com.intellij.util.io.zipFile
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class ConvertToRepositoryLibraryActionTest : LightPlatformTestCase() {
+@TestApplication
+class ConvertToRepositoryLibraryActionTest {
+  @Test
   fun `test detect single coordinates`() {
     val file = zipFile {
       dir("META-INF") {
@@ -25,12 +30,13 @@ class ConvertToRepositoryLibraryActionTest : LightPlatformTestCase() {
       }
     }.generateInVirtualTempDir()
     val jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(file)!!
-    val coordinates = assertOneElement(ConvertToRepositoryLibraryActionBase.detectMavenCoordinates(arrayOf(jarRoot)))
+    val coordinates = ConvertToRepositoryLibraryActionBase.detectMavenCoordinates(arrayOf(jarRoot)).single()
     assertEquals("myGroupId", coordinates.groupId)
     assertEquals("myArtifactId", coordinates.artifactId)
     assertEquals("1.0", coordinates.version)
   }
 
+  @Test
   fun `test detect multiple coordinates`() {
     val file = zipFile {
       dir("META-INF") {
@@ -64,15 +70,8 @@ class ConvertToRepositoryLibraryActionTest : LightPlatformTestCase() {
     assertEquals("1.0", coordinates2.version)
   }
 
-  override fun tearDown() {
-    try {
-      JarFileSystemImpl.cleanupForNextTest()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+  @AfterEach
+  fun tearDown() {
+    JarFileSystemImpl.cleanupForNextTest()
   }
 }

@@ -4,18 +4,18 @@ package com.intellij.ide.starters;
 import com.intellij.ide.starters.shared.TextValidationFunction;
 import com.intellij.ide.starters.shared.ValidationFunctions;
 import com.intellij.openapi.util.Pair;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
-import org.junit.runners.Parameterized.Parameter;
-import org.junit.runners.Parameterized.Parameters;
+import org.junit.jupiter.api.Named;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
-import java.util.Collection;
+import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.fail;
 
-@RunWith(Parameterized.class)
 public class ValidationFunctionsTest {
 
   private static final String SHOULD_BE_VALID = "should be valid";
@@ -31,21 +31,19 @@ public class ValidationFunctionsTest {
   private static final Pair<TextValidationFunction, String> ARTIFACT_WEB_VALIDATOR =
     new Pair<>(ValidationFunctions.CHECK_ARTIFACT_FORMAT_FOR_WEB, "artifact web format");
 
-  @Parameter
-  public Pair<TextValidationFunction, String> validatorWithId;
+  /**
+   * The rows of the test. The index of a row is its label, so the test names stay {@code test[0]} to {@code test[78]}, as in JUnit 4.
+   */
+  public static Stream<Arguments> data() {
+    List<Object[]> rows = rows();
+    return IntStream.range(0, rows.size()).mapToObj(i -> {
+      Object[] row = rows.get(i);
+      return Arguments.of(Named.of(String.valueOf(i), row[0]), row[1], row[2], row[3]);
+    });
+  }
 
-  @Parameter(1)
-  public String inputString;
-
-  @Parameter(2)
-  public boolean shouldPassValidation;
-
-  @Parameter(3)
-  public String comment;
-
-  @Parameters
   @SuppressWarnings("SpellCheckingInspection")
-  public static Collection<Object[]> data() {
+  private static List<Object[]> rows() {
     return Arrays.asList(new Object[][]{
       {VERSION_FORMAT, "aAbBcC xXyYzZ-._", true, "all allowed symbols"},
       {VERSION_FORMAT, "aaa * aaa", false, "*"},
@@ -138,8 +136,9 @@ public class ValidationFunctionsTest {
     });
   }
 
-  @Test
-  public void test() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("data")
+  public void test(Pair<TextValidationFunction, String> validatorWithId, String inputString, boolean shouldPassValidation, String comment) {
     doTest(validatorWithId, inputString, shouldPassValidation, comment);
   }
 

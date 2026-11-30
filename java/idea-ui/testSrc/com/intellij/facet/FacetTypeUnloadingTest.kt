@@ -8,21 +8,49 @@ import com.intellij.facet.mock.MockFacetType
 import com.intellij.facet.mock.MockSubFacetType
 import com.intellij.facet.mock.registerFacetType
 import com.intellij.facet.mock.runWithRegisteredFacetTypes
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.module.impl.ProjectLoadingErrorsHeadlessNotifier
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.platform.backend.workspace.WorkspaceModelChangeListener
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics
 import com.intellij.platform.workspace.jps.entities.FacetEntity
 import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 
-class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
-  fun `test unload and load facet`() {
+@TestApplication
+class FacetTypeUnloadingTest {
+  companion object {
+    private val moduleFixture: TestFixture<Module> = FacetTestFixture.facetModuleFixture()
+  }
+
+  private val module: Module get() = moduleFixture.get()
+  private val myProject: Project get() = module.project
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
+  fun `test unload and load facet`(): Unit = timeoutRunBlocking {
     val facetManager = FacetManager.getInstance(module)
     val addedFacet = runWithRegisteredFacetTypes(MockFacetType()) {
-      runWriteAction {
+      edtWriteAction {
         val model = facetManager.createModifiableModel()
         val facet = MockFacet(module, "mock", MockFacetConfiguration("my data"))
         model.addFacet(facet)
@@ -30,7 +58,7 @@ class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
         assertTrue(facet.isInitialized)
         assertFalse(facet.isDisposed)
         assertEquals("mock", facetManager.getFacetsByType(MockFacetType.ID).single().name)
-        return@runWriteAction facet
+        return@edtWriteAction facet
       }
     }
 
@@ -49,10 +77,11 @@ class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
     assertFalse(mockFacet.isDisposed)
   }
 
-  fun `test unload and load facet with sub facets`() {
+  @Test
+  fun `test unload and load facet with sub facets`(): Unit = timeoutRunBlocking {
     val facetManager = FacetManager.getInstance(module)
     runWithRegisteredFacetTypes(MockFacetType(), MockSubFacetType()) {
-      runWriteAction {
+      edtWriteAction {
         val model = facetManager.createModifiableModel()
         val facet = MockFacet(module, "mock")
         model.addFacet(facet)
@@ -83,11 +112,12 @@ class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
     assertSame(mockFacet, mockSubFacet.underlyingFacet)
   }
 
-  fun `test unload and load sub facet`() {
+  @Test
+  fun `test unload and load sub facet`(): Unit = timeoutRunBlocking {
     val facetManager = FacetManager.getInstance(module)
     registerFacetType(MockFacetType(), testRootDisposable)
     runWithRegisteredFacetTypes(MockSubFacetType()) {
-      runWriteAction {
+      edtWriteAction {
         val model = facetManager.createModifiableModel()
         val facet = MockFacet(module, "mock")
         model.addFacet(facet)
@@ -116,11 +146,12 @@ class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
     assertSame(mockFacet, mockSubFacet.underlyingFacet)
   }
 
-  fun `test unload and load facets in two modules`() {
-    val secondModule = createModule("second")
+  @Test
+  fun `test unload and load facets in two modules`(): Unit = timeoutRunBlocking {
+    val secondModule = FacetTestFixture.createEmptyModule(myProject, "second")
     val facetEvents = countFacetEvents()
     runWithRegisteredFacetTypes(MockFacetType()) {
-      runWriteAction {
+      edtWriteAction {
         for (m in listOf(module, secondModule)) {
           val model = FacetManager.getInstance(m).createModifiableModel()
           model.addFacet(MockFacet(m, "mock", MockFacetConfiguration("${m.name} data")))
@@ -134,7 +165,7 @@ class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
     for (m in listOf(module, secondModule)) {
       assertTrue(FacetManager.getInstance(m).getFacetsByType(MockFacetType.ID).isEmpty())
     }
-    assertSameElements(InvalidFacetManager.getInstance(myProject).invalidFacets.map { it.module }, module, secondModule)
+    assertThat(InvalidFacetManager.getInstance(myProject).invalidFacets.map { it.module }).containsExactlyInAnyOrder(module, secondModule)
 
     facetEvents.set(0)
     registerFacetType(MockFacetType(), testRootDisposable)
@@ -156,10 +187,33 @@ class FacetTypeUnloadingTest : HeavyPlatformTestCase() {
     return counter
   }
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     //initialize facet types and register listeners
     FacetTypeRegistry.getInstance().facetTypes
     ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(testRootDisposable, {})
+  }
+
+  /**
+   * Removes the facets of the test and the module "second", because the tests of the class share the project.
+   * The facet types of the test are still registered here, so the facets do not become invalid.
+   */
+  @AfterEach
+  fun tearDown() {
+    WriteAction.runAndWait<RuntimeException> {
+      val moduleManager = ModuleManager.getInstance(myProject)
+      for (m in moduleManager.modules) {
+        val model = FacetManager.getInstance(m).createModifiableModel()
+        for (facet in model.allFacets) {
+          model.removeFacet(facet)
+        }
+        model.commit()
+      }
+      for (m in moduleManager.modules) {
+        if (m != module) {
+          moduleManager.disposeModule(m)
+        }
+      }
+    }
   }
 }

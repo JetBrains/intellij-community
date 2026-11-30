@@ -4,9 +4,9 @@ package com.intellij.openapi.roots.ui.configuration.projectRoot.daemon
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.UsefulTestCase.assertOrderedEquals
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.Alarm.ThreadToUse
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
@@ -42,7 +42,7 @@ class SimpleMergeQueueTest {
     }
 
     synchronized(list) {
-      assertOrderedEquals(list, "0", "1", "2")
+      assertThat(list).containsExactly("0", "1", "2")
     }
   }
 
@@ -60,7 +60,7 @@ class SimpleMergeQueueTest {
     waitForQueue(queue)
 
     synchronized(list) {
-      assertOrderedEquals(list, "0", "1", "0", "1")
+      assertThat(list).containsExactly("0", "1", "0", "1")
     }
   }
 
@@ -83,7 +83,7 @@ class SimpleMergeQueueTest {
     Assertions.assertEquals(loggerError, error)
 
     synchronized(list) {
-      assertOrderedEquals(list, "0", "1")
+      assertThat(list).containsExactly("0", "1")
     }
   }
 

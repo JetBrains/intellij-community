@@ -2,65 +2,63 @@
 package com.intellij.jarRepository
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathMacros
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AnnotationOrderRootType
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.libraries.ui.OrderRoot
-import com.intellij.openapi.util.io.FileUtil
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
-import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
-import com.intellij.util.ui.UIUtil
 import org.jetbrains.concurrency.Promise
 import org.jetbrains.idea.maven.aether.ArtifactKind
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.createTempDirectory
 
-class JarRepositoryManagerTest : UsefulTestCase() {
+@TestApplication
+class JarRepositoryManagerTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  private lateinit var myProject: Project
-  private lateinit var myFixture: IdeaProjectTestFixture
+  private val myProject: Project get() = projectFixture.get()
   private lateinit var myMavenRepo: File
   private lateinit var myTestLocalMvnCache: File
   private lateinit var myTestRepo: RemoteRepositoryDescription
   private var myOldTestRepo: String? = null
 
-  override fun setUp() {
-    super.setUp()
-    myFixture = runInEdtAndGet {
-      IdeaTestFixtureFactory.getFixtureFactory().createLightFixtureBuilder(getTestName(false)).fixture.apply { setUp() }
-    }
-    myProject = myFixture.project
-    myMavenRepo = FileUtil.createTempDirectory("maven", "repo")
-    myTestLocalMvnCache = FileUtil.createTempDirectory("maven", "cache")
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp(@TempDir tempDir: Path) {
+    myMavenRepo = Files.createTempDirectory(tempDir, "maven").toFile()
+    myTestLocalMvnCache = Files.createTempDirectory(tempDir, "maven").toFile()
     myTestRepo = RemoteRepositoryDescription("id", "name", myMavenRepo.toURI().toURL().toString())
     myOldTestRepo =  PathMacros.getInstance().getValue("MAVEN_REPOSITORY")
     PathMacros.getInstance().setMacro("MAVEN_REPOSITORY", myTestLocalMvnCache.absolutePath)
   }
 
-  override fun tearDown() {
-    try {
-      PathMacros.getInstance().setMacro("MAVEN_REPOSITORY", myOldTestRepo)
-      runInEdtAndWait {
-        myFixture.tearDown()
-      }
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+  @AfterEach
+  fun tearDown() {
+    PathMacros.getInstance().setMacro("MAVEN_REPOSITORY", myOldTestRepo)
   }
 
 
@@ -117,7 +115,7 @@ class JarRepositoryManagerTest : UsefulTestCase() {
     assertEquals(1, result?.size)
     val root = result?.get(0)!!
     assertEquals(AnnotationOrderRootType.getInstance(), root.type)
-    assertTrue("File name [${root.file.name}] should contain '$expectedName'", root.file.name.contains(expectedName))
+    assertTrue(root.file.name.contains(expectedName), "File name [${root.file.name}] should contain '$expectedName'")
   }
 
   @Test
@@ -140,7 +138,7 @@ class JarRepositoryManagerTest : UsefulTestCase() {
     assertEquals(1, result?.size)
     val root = result?.get(0)!!
     assertEquals(AnnotationOrderRootType.getInstance(), root.type)
-    assertTrue("File name [${root.file.name} should contain '$expectedName'", root.file.name.contains(expectedName))
+    assertTrue(root.file.name.contains(expectedName), "File name [${root.file.name} should contain '$expectedName'")
   }
 
 
@@ -165,7 +163,7 @@ class JarRepositoryManagerTest : UsefulTestCase() {
     assertEquals(1, result?.size)
     val root = result?.get(0)!!
     assertEquals(AnnotationOrderRootType.getInstance(), root.type)
-    assertTrue("File name [${root.file.name} should contain '$expectedName'", root.file.name.contains(expectedName))
+    assertTrue(root.file.name.contains(expectedName), "File name [${root.file.name} should contain '$expectedName'")
   }
 
   @Test
@@ -236,7 +234,7 @@ class JarRepositoryManagerTest : UsefulTestCase() {
     var result: List<OrderRoot>? = null
     (1..5).forEach {
       try {
-        UIUtil.dispatchAllInvocationEvents()
+        runInEdtAndWait { PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue() }
         result = promise.blockingGet(1, TimeUnit.SECONDS)
         return@forEach
       }
@@ -275,8 +273,8 @@ class JarRepositoryManagerTest : UsefulTestCase() {
     assertEquals(1, result!!.size)
     val root = result?.get(0)!!
     assertEquals(OrderRootType.CLASSES, root.type)
-    assertTrue("files should be downloaded into project defined repo",
-               root.file.toString().startsWith("jar://$myLocalProjectRepo"))
+    assertTrue(root.file.toString().startsWith("jar://$myLocalProjectRepo"),
+               "files should be downloaded into project defined repo")
   }
 }
 

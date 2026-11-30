@@ -12,6 +12,7 @@ import com.intellij.facet.ui.libraries.FacetLibrariesValidator;
 import com.intellij.facet.ui.libraries.FacetLibrariesValidatorDescription;
 import com.intellij.facet.ui.libraries.LibraryInfo;
 import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.module.Module;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.roots.OrderEnumerator;
 import com.intellij.openapi.vfs.VfsUtil;
@@ -19,33 +20,44 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.assertj.core.api.Assertions;
 import org.jetbrains.annotations.NonNls;
-import org.junit.Assert;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static com.intellij.facet.FacetTestFixture.facetModuleFixture;
+import static com.intellij.facet.FacetTestFixture.facetTestFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class FacetLibrariesValidatorTest extends FacetTestCase {
+@TestApplication
+public class FacetLibrariesValidatorTest {
+  private final TestFixture<Module> moduleFixture = facetModuleFixture();
+  private final TestFixture<FacetTestFixture> facetFixture = facetTestFixture(moduleFixture);
   private MockFacetValidatorsManager myValidatorsManager;
   private static final LibraryInfo ASSERTJ = new LibraryInfo("assertj.jar", (String)null, null, null, Assertions.class.getName());
-  private static final LibraryInfo JUNIT = new LibraryInfo("junit.jar", (String)null, null, null, Assert.class.getName());
+  private static final LibraryInfo JUNIT = new LibraryInfo("junit.jar", (String)null, null, null, Test.class.getName());
   private VirtualFile myAssertJJar;
   private VirtualFile myJUnitJar;
   @NonNls private static final String LIB_NAME = "lib";
   private MockFacet myFacet;
   private FacetLibrariesValidatorDescription myDescription;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
+    FacetTestFixture myFixture = facetFixture.get();
     myValidatorsManager = new MockFacetValidatorsManager();
-    myFacet = createFacet();
+    myFacet = myFixture.createFacet();
     myAssertJJar = jarOf(Assertions.class);
-    myJUnitJar = jarOf(Assert.class);
+    myJUnitJar = jarOf(Test.class);
     myDescription = new FacetLibrariesValidatorDescription(LIB_NAME);
   }
 
@@ -55,18 +67,10 @@ public class FacetLibrariesValidatorTest extends FacetTestCase {
    */
   private static VirtualFile jarOf(Class<?> aClass) {
     String path = PathManager.getJarPathForClass(aClass);
-    assertNotNull(aClass.getName(), path);
+    assertNotNull(path, aClass.getName());
     VirtualFile jar = VirtualFileManager.getInstance().refreshAndFindFileByUrl(VfsUtil.getUrlForLibraryRoot(Path.of(path)));
-    assertNotNull(path, jar);
+    assertNotNull(jar, path);
     return jar;
-  }
-
-  @Override
-  protected void tearDown() throws Exception {
-    myValidatorsManager = null;
-    myFacet = null;
-    myDescription = null;
-    super.tearDown();
   }
 
 
@@ -79,11 +83,13 @@ public class FacetLibrariesValidatorTest extends FacetTestCase {
     return (FacetLibrariesValidatorImpl)validator;
   }
 
+  @Test
   public void testEmptyLibrariesList() {
     createValidator();
     assertNoErrors();
   }
 
+  @Test
   public void testShowError() {
     final FacetLibrariesValidator validator = createValidator(ASSERTJ);
     assertError("assertj.jar");
@@ -95,32 +101,37 @@ public class FacetLibrariesValidatorTest extends FacetTestCase {
     assertError("junit.jar");
   }
 
+  @Test
   public void testAddJars() {
+    FacetTestFixture myFixture = facetFixture.get();
     final FacetLibrariesValidatorImpl validator = createValidator(ASSERTJ, JUNIT);
     assertError("");
 
-    ModuleRootModificationUtil.addModuleLibrary(myModule, myAssertJJar.getUrl());
-    IndexingTestUtil.waitUntilIndexesAreReady(myProject);
+    ModuleRootModificationUtil.addModuleLibrary(myFixture.getModule(), myAssertJJar.getUrl());
+    IndexingTestUtil.waitUntilIndexesAreReady(myFixture.getProject());
     myValidatorsManager.validate();
     assertError("junit");
 
-    ModuleRootModificationUtil.addModuleLibrary(myModule, myJUnitJar.getUrl());
-    IndexingTestUtil.waitUntilIndexesAreReady(myProject);
+    ModuleRootModificationUtil.addModuleLibrary(myFixture.getModule(), myJUnitJar.getUrl());
+    IndexingTestUtil.waitUntilIndexesAreReady(myFixture.getProject());
     myValidatorsManager.validate();
-    validator.onFacetInitialized(createFacet());
+    validator.onFacetInitialized(myFixture.createFacet());
 
-    final List<VirtualFile> classpath = Arrays.asList(OrderEnumerator.orderEntries(myModule).getClassesRoots());
+    final List<VirtualFile> classpath = Arrays.asList(OrderEnumerator.orderEntries(myFixture.getModule()).getClassesRoots());
     assertTrue(classpath.contains(myAssertJJar));
     assertTrue(classpath.contains(myJUnitJar));
   }
 
+  @Test
   public void testUnresolvedLibrary() {
     createValidator(ASSERTJ);
     assertError("assertj.jar");
   }
 
+  @Test
   public void testLibrary() {
-    PsiTestUtil.addProjectLibrary(myModule, "lib1", myAssertJJar, myJUnitJar);
+    FacetTestFixture myFixture = facetFixture.get();
+    PsiTestUtil.addProjectLibrary(myFixture.getModule(), "lib1", myAssertJJar, myJUnitJar);
     createValidator(ASSERTJ, JUNIT);
     assertNoErrors();
   }

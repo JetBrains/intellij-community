@@ -4,33 +4,23 @@ package com.intellij.facet
 import com.intellij.facet.mock.MockFacetConfiguration
 import com.intellij.facet.mock.MockFacetType
 import com.intellij.facet.mock.registerFacetType
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.openapi.Disposable
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.rules.ProjectModelExtension
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
+@TestApplication
 class ProjectFacetManagerTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+  @RegisterExtension
+  private val projectModel = ProjectModelExtension()
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  @Rule
-  @JvmField
-  val disposable = DisposableRule()
-
-  @Before
-  fun setUp() {
-    registerFacetType(MockFacetType(), disposable.disposable)
+  @BeforeEach
+  fun setUp(@TestDisposable disposable: Disposable) {
+    registerFacetType(MockFacetType(), disposable)
   }
 
   @Test

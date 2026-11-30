@@ -2,10 +2,10 @@
 package com.intellij.openapi.projectRoots.impl.jdkDownloader
 
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.AdditionalDataConfigurable
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.JavaSdkType
@@ -18,23 +18,34 @@ import com.intellij.openapi.projectRoots.SdkType
 import com.intellij.openapi.roots.ui.configuration.UnknownSdk
 import com.intellij.openapi.roots.ui.configuration.UnknownSdkMultipleDownloadsFix
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.lang.JavaVersion
 import org.jdom.Element
 import org.jetbrains.annotations.NotNull
 import org.jetbrains.jps.model.java.LanguageLevel
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.util.function.Predicate
 
-class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class JdkAutoTest {
+  companion object {
+    private val projectFixture = javaSharedModuleProjectFixture()
+  }
+
+  private val project: Project get() = projectFixture.get()
   private lateinit var indicator: ProgressIndicator
   private lateinit var jdks : Map<Int, Sdk>
 
-  override fun setUp() {
-    super.setUp()
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
     indicator = EmptyProgressIndicator()
 
     jdks = LanguageLevel.entries
@@ -59,7 +70,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
     )
 
     requireNotNull(proposal)
-    Assert.assertEquals(jdks.getValue(8).homePath, proposal.existingSdkHome)
+    Assertions.assertEquals(jdks.getValue(8).homePath, proposal.existingSdkHome)
   }
 
   @Test
@@ -73,7 +84,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
     )
 
     requireNotNull(proposal)
-    Assert.assertEquals(jdks.getValue(8).homePath, proposal.existingSdkHome)
+    Assertions.assertEquals(jdks.getValue(8).homePath, proposal.existingSdkHome)
   }
 
   @Test
@@ -87,7 +98,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
     )
 
     requireNotNull(proposal)
-    Assert.assertEquals(jdks.getValue(11).homePath, proposal.existingSdkHome)
+    Assertions.assertEquals(jdks.getValue(11).homePath, proposal.existingSdkHome)
   }
 
   @Test
@@ -100,7 +111,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
       indicator
     )
 
-    Assert.assertNull(proposal)
+    Assertions.assertNull(proposal)
   }
 
   @Test
@@ -113,7 +124,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
       indicator
     )
 
-    Assert.assertNull(proposal)
+    Assertions.assertNull(proposal)
   }
 
   @Test
@@ -128,7 +139,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
 
     requireNotNull(proposal)
     //the most recent JDK should be returned
-    Assert.assertEquals(jdks.getValue(jdks.keys.maxOrNull()!!).homePath, proposal.existingSdkHome)
+    Assertions.assertEquals(jdks.getValue(jdks.keys.maxOrNull()!!).homePath, proposal.existingSdkHome)
   }
 
   @Test
@@ -147,7 +158,7 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
     requireNotNull(proposal)
 
     //the most recent JDK should be returned
-    Assert.assertEquals(JavaVersion.tryParse(v7.versionString)!!, JavaVersion.tryParse(proposal.versionString)!!)
+    Assertions.assertEquals(JavaVersion.tryParse(v7.versionString)!!, JavaVersion.tryParse(proposal.versionString)!!)
   }
 
   private val openJdk11 = jdkItem("Oracle", "OpenJDK", 11, "11.0.2", "openjdk-11", isEol = true)
@@ -220,25 +231,25 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
     val proposal = resolver.proposeDownload(SdkRequest(mySdkName = sdkName, myExpectedVersionString = expectedVersion), indicator)
 
     if (expected.isEmpty()) {
-      Assert.assertNull("Expected no download fix, got $proposal", proposal)
+      Assertions.assertNull(proposal, "Expected no download fix, got $proposal")
       return
     }
 
     requireNotNull(proposal)
     if (expected.size == 1) {
-      Assert.assertFalse("Expected single download fix, got $proposal", proposal is UnknownSdkMultipleDownloadsFix<*>)
+      Assertions.assertFalse(proposal is UnknownSdkMultipleDownloadsFix<*>, "Expected single download fix, got $proposal")
       val expectedText = expected.single().fullPresentationText
-      Assert.assertTrue(
-        "Expected $expectedText, got ${proposal.downloadDescription}",
+      Assertions.assertTrue(
         proposal.downloadDescription.startsWith("$expectedText ("),
+        "Expected $expectedText, got ${proposal.downloadDescription}",
       )
     }
     else {
-      Assert.assertTrue("Expected multiple download fix, got $proposal", proposal is UnknownSdkMultipleDownloadsFix<*>)
+      Assertions.assertTrue(proposal is UnknownSdkMultipleDownloadsFix<*>, "Expected multiple download fix, got $proposal")
       val expectedItems = expected.joinToString(" / ") { it.fullPresentationText }
-      Assert.assertTrue(
-        "Expected [$expectedItems], got $proposal",
+      Assertions.assertTrue(
         proposal.toString().startsWith("UnknownSdkMultipleDownloadsFix{$expectedItems,"),
+        "Expected [$expectedItems], got $proposal",
       )
     }
   }
@@ -284,14 +295,8 @@ class JdkAutoTest : JavaCodeInsightFixtureTestCase() {
     val foundJdk = jdkTable.findJdk(sdk.name)
     if (foundJdk != null) return sdk
 
-    val addSdk = ThrowableRunnable<RuntimeException> {
-      jdkTable.addJdk(sdk, myFixture.projectDisposable)
-    }
-
-    if (ApplicationManager.getApplication().isWriteAccessAllowed) {
-      addSdk.run()
-    } else {
-      WriteAction.run(addSdk)
+    WriteAction.runAndWait<RuntimeException> {
+      jdkTable.addJdk(sdk, testRootDisposable)
     }
 
     return sdk

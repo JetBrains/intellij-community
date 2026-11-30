@@ -14,35 +14,23 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiManager
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.CompilerTester
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.VfsTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
 import org.jetbrains.jps.model.java.JavaSourceRootType
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
+@TestApplication
 class ExtractModuleFromPackageActionTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @RegisterExtension
+  private val projectModel = ProjectModelExtension()
 
   @Test
   fun `extract module in place`() {
@@ -221,7 +209,7 @@ class ExtractModuleFromPackageActionTest {
   }
 
   private fun extractModule(directory: PsiDirectory, main: Module, targetSourceRoot: String?) {
-    val compilerTester = CompilerTester(projectModel.project, ModuleManager.getInstance(projectModel.project).modules.toList(), disposableRule.disposable)
+    val compilerTester = CompilerTester(projectModel.project, ModuleManager.getInstance(projectModel.project).modules.toList(), projectModel.disposableRule.disposable)
     val messages = compilerTester.rebuild()
     assertThat(messages.filter { it.category == CompilerMessageCategory.ERROR }).isEmpty()
     runBlocking {

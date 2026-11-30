@@ -7,22 +7,29 @@ import com.intellij.facet.mock.MockFacetConfiguration;
 import com.intellij.facet.mock.MockFacetEditorFacade;
 import com.intellij.facet.mock.MockFacetType;
 import com.intellij.facet.mock.MockSubFacetType;
+import com.intellij.openapi.module.Module;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class AddFacetActionTest extends FacetTestCase {
+import static com.intellij.facet.FacetTestFixture.facetModuleFixture;
+import static com.intellij.facet.FacetTestFixture.facetTestFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class AddFacetActionTest {
+  private static final TestFixture<Module> moduleFixture = facetModuleFixture();
+  private final TestFixture<FacetTestFixture> facetFixture = facetTestFixture(moduleFixture);
   private MockFacetEditorFacade myEditorFacade;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
     myEditorFacade = new MockFacetEditorFacade();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    myEditorFacade = null;
-    super.tearDown();
-  }
-
+  @Test
   public void testAddFacet() {
     assertTrue(isVisible(MockFacetType.getInstance()));
     assertFalse(isVisible(MockSubFacetType.getInstance()));

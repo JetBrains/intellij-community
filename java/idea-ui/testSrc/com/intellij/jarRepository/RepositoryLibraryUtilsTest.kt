@@ -11,24 +11,25 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.createOrLoadProject
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContentOf
-import junit.framework.TestCase.assertFalse
-import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.AfterClass
-import org.junit.Before
-import org.junit.BeforeClass
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
+@TestApplication
 class RepositoryLibraryUtilsTest {
   companion object {
     /**
@@ -40,25 +41,18 @@ class RepositoryLibraryUtilsTest {
      */
     private const val TEST_REMOTE_REPOSITORIES_ROOT_MACRO = "REPOSITORY_LIBRARY_UTILS_TEST_REMOTE_REPOSITORIES_ROOT"
 
-    @JvmField
-    @ClassRule
-    val applicationRule = ApplicationRule()
+    private lateinit var m2DirectoryPath: Path
 
-    @JvmField
-    @ClassRule
-    val m2Directory = TemporaryDirectory()
-
-    private val m2DirectoryPath by lazy { m2Directory.createDir() }
-
-    @BeforeClass
+    @BeforeAll
     @JvmStatic
-    fun beforeAll() {
+    fun beforeAll(@TempDir m2Directory: Path) {
+      m2DirectoryPath = m2Directory
       val pathMacros: PathMacros = PathMacros.getInstance()
       mavenRepositoryOld = pathMacros.getValue("MAVEN_REPOSITORY")
       pathMacros.setMacro("MAVEN_REPOSITORY", m2DirectoryPath.toString())
     }
 
-    @AfterClass
+    @AfterAll
     @JvmStatic
     fun afterAll() {
       val pathMacros: PathMacros = PathMacros.getInstance()
@@ -66,9 +60,8 @@ class RepositoryLibraryUtilsTest {
     }
   }
 
-  @JvmField
-  @Rule
-  val projectDirectory = TemporaryDirectory()
+  @RegisterExtension
+  private val projectDirectory = TemporaryDirectoryExtension()
 
 
   private val testRemoteRepositoriesRoot = getCommunityDirAbsolutePath("java/idea-ui/testData/sampleRepositories")
@@ -79,7 +72,7 @@ class RepositoryLibraryUtilsTest {
   private val projectWithCorrectGuessedRemoteRepositories = getCommunityDirAbsolutePath("java/idea-ui/testData/testProjectJarReposGuessed")
   private val projectWithAllPropertiesFilled = getCommunityDirAbsolutePath("java/idea-ui/testData/testProjectAllPropertiesFilled")
 
-  @Before
+  @BeforeEach
   fun setUp() {
     /* clear test .m2 before each */
     m2DirectoryPath.deleteRecursively()

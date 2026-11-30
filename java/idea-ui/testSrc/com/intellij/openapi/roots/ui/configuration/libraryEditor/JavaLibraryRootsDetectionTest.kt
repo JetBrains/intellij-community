@@ -10,12 +10,17 @@ import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.libraries.ui.impl.LibraryRootsDetectorImpl
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.DirectoryContentBuilder
 import com.intellij.util.io.directoryContent
 import com.intellij.util.io.generateInVirtualTempDir
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
+@TestApplication
+class JavaLibraryRootsDetectionTest {
+  @Test
   fun `test JAR with classes`() {
     assertRootType(OrderRootType.CLASSES, false) {
       zip("classes.jar") {
@@ -24,6 +29,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test directory with classes`() {
     assertRootType(OrderRootType.CLASSES, false) {
       dir("classes") {
@@ -32,6 +38,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test directory with sources`() {
     assertRootType(OrderRootType.SOURCES, false) {
       dir("src") {
@@ -40,6 +47,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test JAR directory`() {
     assertRootType(OrderRootType.CLASSES, true) {
       dir("lib") {
@@ -50,6 +58,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test sources zip directory`() {
     assertRootType(OrderRootType.SOURCES, true) {
       dir("lib") {
@@ -60,6 +69,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test native library`() {
     assertRootType(NativeLibraryOrderRootType.getInstance(), false) {
       dir("lib") {
@@ -68,6 +78,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test native library in JAR`() {
     assertRootType(OrderRootType.CLASSES, false) {
       zip("a.jar") {
@@ -76,6 +87,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
   
+  @Test
   fun `test javadoc in JAR`() {
     assertRootType(JavadocOrderRootType.getInstance(), false) {
       zip("javadoc.jar") {
@@ -85,6 +97,7 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
     }
   }
   
+  @Test
   fun `test javadoc in JAR 2`() {
       assertRootType(JavadocOrderRootType.getInstance(), false) {
         zip("javadoc.jar") {
@@ -97,24 +110,17 @@ class JavaLibraryRootsDetectionTest : LightPlatformTestCase() {
   private fun assertRootType(expectedType: OrderRootType, jarDirectory: Boolean, content: DirectoryContentBuilder.() -> Unit) {
     val dir = directoryContent(content).generateInVirtualTempDir()
     val detector = LibraryRootsDetectorImpl(DefaultLibraryRootsComponentDescriptor().rootDetectors)
-    val root = assertOneElement(dir.children.flatMap { file ->
+    val root = dir.children.flatMap { file ->
       val rootFile = if (FileTypeRegistry.getInstance().isFileOfType(file, ArchiveFileType.INSTANCE)) JarFileSystem.getInstance().getJarRootForLocalFile(file)!! else file
       detector.detectRoots(rootFile, EmptyProgressIndicator())
-    })
-    val type = assertOneElement(root.types)
+    }.single()
+    val type = root.types.single()
     assertEquals(expectedType, type.type)
     assertEquals(jarDirectory, type.isJarDirectory)
   }
 
-  override fun tearDown() {
-    try {
-      JarFileSystemImpl.cleanupForNextTest()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+  @AfterEach
+  fun tearDown() {
+    JarFileSystemImpl.cleanupForNextTest()
   }
 }

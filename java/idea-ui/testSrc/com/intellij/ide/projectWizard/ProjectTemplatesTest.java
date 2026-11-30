@@ -6,15 +6,19 @@ import com.intellij.facet.frameworks.beans.Artifact;
 import com.intellij.openapi.module.ModuleType;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.platform.templates.ArchivedProjectTemplate;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Dmitry Avdeev
  */
-public class ProjectTemplatesTest extends TestCase {
+public class ProjectTemplatesTest {
 
+  @Test
   public void testArtifact() throws Exception {
     Artifact artifact = XmlSerializer.deserialize(JDOMUtil.load("""
                                                                     <artifact version="2.2.3" name="Spring Batch"
@@ -28,6 +32,7 @@ public class ProjectTemplatesTest extends TestCase {
 
   }
 
+  @Test
   public void testTemplate() throws Exception {
     ArchivedProjectTemplate template = new ArchivedProjectTemplate("Display Name", "category") {
       @Override

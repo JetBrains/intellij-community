@@ -1,8 +1,11 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.roots.ui.configuration.projectRoot
 
-import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.JdkOrderEntry
 import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.ModuleOrderEntry
@@ -11,14 +14,42 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ModuleSourceOrderEntry
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
-import com.intellij.testFramework.JavaModuleTestCase
-import junit.framework.TestCase
+import com.intellij.openapi.roots.ui.configuration.createJavaModule
+import com.intellij.openapi.roots.ui.configuration.restoreSharedModule
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class CloneOrderEntriesTest : JavaModuleTestCase() {
-  fun `test copied jdk and module source`() {
-    WriteAction.run<RuntimeException> {
-      val copyToModifiableModel = ModuleRootManager.getInstance(createModule("Copy To Module")).modifiableModel
+@TestApplication
+class CloneOrderEntriesTest {
+  companion object {
+    private val projectFixture = javaSharedModuleProjectFixture()
+  }
+
+  private val project: Project get() = projectFixture.get()
+  private lateinit var module: Module
+
+  @BeforeEach
+  fun setUp() {
+    module = ModuleManager.getInstance(project).modules.single()
+  }
+
+  @AfterEach
+  fun tearDown() {
+    restoreSharedModule(module)
+  }
+
+  @Test
+  fun `test copied jdk and module source`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val copyToModifiableModel = ModuleRootManager.getInstance(createJavaModule(project, "Copy To Module")).modifiableModel
       val originalModifiableModel = ModuleRootManager.getInstance(module).modifiableModel
 
       val path = originalModifiableModel.module.moduleNioFile
@@ -38,18 +69,19 @@ class CloneOrderEntriesTest : JavaModuleTestCase() {
       val originalSdk = originalOrderEntries.filterIsInstance<JdkOrderEntry>().first()
       val copiedSdk = copiedOrderEntries.filterIsInstance<JdkOrderEntry>().first()
 
-      TestCase.assertEquals(originalSdk.jdk, copiedSdk.jdk)
+      assertEquals(originalSdk.jdk, copiedSdk.jdk)
 
       val originalModuleSource = originalOrderEntries.filterIsInstance<ModuleSourceOrderEntry>().first()
       val copiedModuleSource = copiedOrderEntries.filterIsInstance<ModuleSourceOrderEntry>().first()
 
-      TestCase.assertEquals(originalModuleSource.presentableName, copiedModuleSource.presentableName)
+      assertEquals(originalModuleSource.presentableName, copiedModuleSource.presentableName)
     }
   }
 
-  fun `test copy module with module library`() {
-    WriteAction.run<RuntimeException> {
-      val copyToModifiableModel = ModuleRootManager.getInstance(createModule("Copy To Module")).modifiableModel
+  @Test
+  fun `test copy module with module library`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val copyToModifiableModel = ModuleRootManager.getInstance(createJavaModule(project, "Copy To Module")).modifiableModel
 
       val modifiableRootModel = ModuleRootManager.getInstance(module).modifiableModel
       val library = modifiableRootModel.moduleLibraryTable.createLibrary("My Library") as LibraryEx
@@ -64,17 +96,18 @@ class CloneOrderEntriesTest : JavaModuleTestCase() {
 
       val copiedOrderEntries = copyToModifiableModel.moduleLibraryTable.libraries
 
-      TestCase.assertEquals(1, copiedOrderEntries.size)
+      assertEquals(1, copiedOrderEntries.size)
 
-      TestCase.assertNotSame(library, copiedOrderEntries.first())
-      TestCase.assertEquals(library.name, copiedOrderEntries.first().name)
+      assertNotSame(library, copiedOrderEntries.first())
+      assertEquals(library.name, copiedOrderEntries.first().name)
     }
   }
 
-  fun `test copy module with project library`() {
-    WriteAction.run<RuntimeException> {
+  @Test
+  fun `test copy module with project library`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
       val projectLibrary = LibraryTablesRegistrar.getInstance().getLibraryTable(project).createLibrary("My Library")
-      val copyToModifiableModel = ModuleRootManager.getInstance(createModule("My Module")).modifiableModel
+      val copyToModifiableModel = ModuleRootManager.getInstance(createJavaModule(project, "My Module")).modifiableModel
       ModuleRootModificationUtil.updateModel(module) {
         it.addLibraryEntry(projectLibrary)
       }
@@ -92,16 +125,17 @@ class CloneOrderEntriesTest : JavaModuleTestCase() {
       val originalOrderEntries = modifiableRootModel.orderEntries.filterIsInstance<LibraryOrderEntry>()
       val copiedOrderEntries = copyToModifiableModel.orderEntries.filterIsInstance<LibraryOrderEntry>()
 
-      TestCase.assertEquals(1, copiedOrderEntries.size)
+      assertEquals(1, copiedOrderEntries.size)
 
-      TestCase.assertSame(projectLibrary, copiedOrderEntries.first().library)
-      TestCase.assertNotSame(originalOrderEntries.first(), copiedOrderEntries.first())
+      assertSame(projectLibrary, copiedOrderEntries.first().library)
+      assertNotSame(originalOrderEntries.first(), copiedOrderEntries.first())
     }
   }
 
-  fun `test copy module with global library`() {
-    WriteAction.run<RuntimeException> {
-      val copyToModifiableModel = ModuleRootManager.getInstance(createModule("My Module")).modifiableModel
+  @Test
+  fun `test copy module with global library`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val copyToModifiableModel = ModuleRootManager.getInstance(createJavaModule(project, "My Module")).modifiableModel
 
       val globalLibraryTable = LibraryTablesRegistrar.getInstance().libraryTable
       val globalLibrary = globalLibraryTable.createLibrary("My Library")
@@ -123,10 +157,10 @@ class CloneOrderEntriesTest : JavaModuleTestCase() {
       val originalOrderEntries = modifiableRootModel.orderEntries.filterIsInstance<LibraryOrderEntry>()
       val copiedOrderEntries = copyToModifiableModel.orderEntries.filterIsInstance<LibraryOrderEntry>()
 
-      TestCase.assertEquals(1, copiedOrderEntries.size)
+      assertEquals(1, copiedOrderEntries.size)
 
-      TestCase.assertSame(globalLibrary, copiedOrderEntries.first().library)
-      TestCase.assertNotSame(originalOrderEntries.first(), copiedOrderEntries.first())
+      assertSame(globalLibrary, copiedOrderEntries.first().library)
+      assertNotSame(originalOrderEntries.first(), copiedOrderEntries.first())
 
       runWriteAction {
         globalLibraryTable.removeLibrary(globalLibrary)
@@ -134,10 +168,11 @@ class CloneOrderEntriesTest : JavaModuleTestCase() {
     }
   }
 
-  fun `test copy module with module`() {
-    WriteAction.run<RuntimeException> {
-      val mainModule = createModule("Copy To Model")
-      val depModule = createModule("My Module")
+  @Test
+  fun `test copy module with module`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val mainModule = createJavaModule(project, "Copy To Model")
+      val depModule = createJavaModule(project, "My Module")
       val copyToModifiableModel = ModuleRootManager.getInstance(mainModule).modifiableModel
 
       ModuleRootModificationUtil.updateModel(module) {
@@ -157,14 +192,14 @@ class CloneOrderEntriesTest : JavaModuleTestCase() {
       val originalOrderEntries = modifiableRootModel.orderEntries
       val copiedOrderEntries = copyToModifiableModel.orderEntries
 
-      TestCase.assertEquals(originalOrderEntries.size, copiedOrderEntries.size)
+      assertEquals(originalOrderEntries.size, copiedOrderEntries.size)
 
       val originalModule = originalOrderEntries.filterIsInstance<ModuleOrderEntry>().first()
       val copiedModule = copiedOrderEntries.filterIsInstance<ModuleOrderEntry>().first()
 
-      TestCase.assertNotSame(originalModule, copiedModule)
-      TestCase.assertEquals(originalModule.module, copiedModule.module)
-      TestCase.assertEquals(originalModule.scope, copiedModule.scope)
+      assertNotSame(originalModule, copiedModule)
+      assertEquals(originalModule.module, copiedModule.module)
+      assertEquals(originalModule.scope, copiedModule.scope)
     }
   }
 }

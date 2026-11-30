@@ -1,8 +1,11 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.module.JavaModuleType;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ContentEntry;
 import com.intellij.openapi.roots.ModifiableRootModel;
 import com.intellij.openapi.roots.ModuleRootManager;
@@ -13,37 +16,65 @@ import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.roots.ui.CellAppearanceEx;
 import com.intellij.openapi.roots.ui.OrderEntryAppearanceService;
 import com.intellij.openapi.roots.ui.configuration.ProjectStructureConfigurable;
+import com.intellij.openapi.roots.ui.configuration.SharedJavaModuleTestUtil;
 import com.intellij.openapi.roots.ui.util.CompositeAppearance;
 import com.intellij.openapi.roots.ui.util.SimpleTextCellAppearance;
 import com.intellij.openapi.roots.ui.util.ValidFileCellAppearance;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.JavaModuleTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.IndexingTestUtil;
+import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Iterator;
 
-public class CellAppearanceTest extends JavaModuleTestCase {
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaSharedModuleProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class CellAppearanceTest {
+  private static final TestFixture<Project> projectFixture = javaSharedModuleProjectFixture();
+
+  private Project myProject;
+  private Module myModule;
+  private VirtualFile myTempDir;
   private OrderEntryAppearanceService myService;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp(@TempDir Path tempDir) throws IOException {
+    myProject = projectFixture.get();
+    myModule = ModuleManager.getInstance(myProject).getModules()[0];
+    myTempDir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.toRealPath());
+    assertNotNull(myTempDir);
     myService = OrderEntryAppearanceService.getInstance();
   }
 
-  @Override
-  public void tearDown() throws Exception {
+  @AfterEach
+  public void tearDown() {
     try {
-      myService = null;
-      ProjectStructureConfigurable.getInstance(myProject).getContext().getModulesConfigurator().disposeUIResources();
+      EdtTestUtil.runInEdtAndWait(
+        () -> ProjectStructureConfigurable.getInstance(myProject).getContext().getModulesConfigurator().disposeUIResources());
     }
     finally {
-      super.tearDown();
+      SharedJavaModuleTestUtil.restoreSharedModule(myModule);
     }
   }
 
+  @Test
   public void testGeneralOrderEntry() {
     MockOrderEntry orderEntry = new MockOrderEntry("name", true);
     CompositeAppearance appearance = (CompositeAppearance)simpleTextAppearance(orderEntry);
@@ -51,6 +82,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
     checkSingleSection(appearance, SimpleTextAttributes.REGULAR_ATTRIBUTES);
   }
 
+  @Test
   public void testInvalidOrderEntry() {
     MockOrderEntry orderEntry = new MockOrderEntry("name", false);
     CellAppearanceEx appearance = simpleTextAppearance(orderEntry);
@@ -58,6 +90,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
     checkSingleSection(appearance, SimpleTextAttributes.ERROR_ATTRIBUTES);
   }
 
+  @Test
   public void testLibraryOrderEntry() {
     ModifiableRootModel rootModel = createRootModel();
     Library library = rootModel.getModuleLibraryTable().createLibrary();
@@ -66,6 +99,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
     assertEquals(vFile, appearance.getFile());
   }
 
+  @Test
   public void testSourceOrderEntry() {
     ModifiableRootModel rootModel = createRootModel();
     OrderEntry[] order = rootModel.getOrderEntries();
@@ -75,7 +109,10 @@ public class CellAppearanceTest extends JavaModuleTestCase {
   }
 
   private @NotNull Module createTempModule() {
-    return createModule(getTempDir().newPath("module.iml"));
+    Module module = WriteAction.computeAndWait(
+      () -> ModuleManager.getInstance(myProject).newModule(myTempDir.toNioPath().resolve("module.iml"), JavaModuleType.getModuleType().getId()));
+    IndexingTestUtil.waitUntilIndexesAreReady(myProject);
+    return module;
   }
 
   private static void checkSingleSection(CellAppearanceEx appearance, SimpleTextAttributes expectedAttribute) {
@@ -89,14 +126,16 @@ public class CellAppearanceTest extends JavaModuleTestCase {
     } else fail("Unknown class: " + appearance.getClass().getName());
   }
 
+  @Test
   public void testEmptyRelativePath() {
     ModifiableRootModel rootModel = createRootModel();
-    VirtualFile vFile = getTempDir().createVirtualDir();
+    VirtualFile vFile = VfsTestUtil.createDir(myTempDir, "dir");
     ContentEntry contentEntry = rootModel.addContentEntry(vFile);
     CellAppearanceEx appearance = myService.forContentFolder(contentEntry.addSourceFolder(vFile, false));
     assertEquals("." + File.separator, appearance.getText());
   }
 
+  @Test
   public void testNamedLibrary() {
     ModifiableRootModel rootModel = createRootModel();
     Library library = rootModel.getModuleLibraryTable().createLibrary("named");
@@ -107,6 +146,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
     assertEquals("named", appearance.getText());
   }
 
+  @Test
   public void testSingleUrlLibrary() {
     ModifiableRootModel rootModel = createRootModel();
     Library library = rootModel.getModuleLibraryTable().createLibrary();
@@ -115,6 +155,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
     assertEquals(virtualFile, appearance.getFile());
   }
 
+  @Test
   public void testRenderAbsentJdk() {
     SimpleTextCellAppearance appearance = (SimpleTextCellAppearance)myService.forJdk(null, false, false, true);
     assertEquals("<No SDK>", appearance.getText());
@@ -122,7 +163,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
   }
 
   private VirtualFile addClassRoot(Library library) {
-    VirtualFile vFile = getTempDir().createVirtualFile("yyy");
+    VirtualFile vFile = VfsTestUtil.createFile(myTempDir, "yyy");
     addClassesRoot(library, vFile);
     return vFile;
   }
@@ -130,7 +171,7 @@ public class CellAppearanceTest extends JavaModuleTestCase {
   public static void addClassesRoot(Library library, VirtualFile vFile) {
     final Library.ModifiableModel modifiableModel = library.getModifiableModel();
     modifiableModel.addRoot(vFile.getUrl(), OrderRootType.CLASSES);
-    ApplicationManager.getApplication().runWriteAction(() -> modifiableModel.commit());
+    WriteAction.runAndWait(() -> modifiableModel.commit());
   }
 
   private static OrderEntry getLastOrderEntry(ModifiableRootModel rootModel) {

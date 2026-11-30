@@ -1,10 +1,13 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots.ui.configuration.classpath
 
-import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.module.impl.ModuleConfigurationStateImpl
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.ModifiableRootModel
@@ -13,27 +16,49 @@ import com.intellij.openapi.roots.ModuleRootModel
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.roots.ui.configuration.ProjectStructureConfigurable
-import com.intellij.testFramework.JavaModuleTestCase
+import com.intellij.openapi.roots.ui.configuration.createJavaModule
+import com.intellij.openapi.roots.ui.configuration.restoreSharedModule
 import com.intellij.testFramework.TestActionEvent
-import junit.framework.TestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.javaSharedModuleProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class InlineModuleDependencyActionTest : JavaModuleTestCase() {
+@TestApplication
+class InlineModuleDependencyActionTest {
+  private val projectFixture = javaSharedModuleProjectFixture()
 
-  override fun tearDown() {
+  private val project: Project get() = projectFixture.get()
+  private lateinit var module: Module
+
+  @BeforeEach
+  fun setUp() {
+    module = ModuleManager.getInstance(project).modules.single()
+  }
+
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking {
     try {
-      ProjectStructureConfigurable.getInstance(myProject).context.modulesConfigurator.disposeUIResources()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
+      withContext(Dispatchers.EDT) {
+        ProjectStructureConfigurable.getInstance(project).context.modulesConfigurator.disposeUIResources()
+      }
     }
     finally {
-      super.tearDown()
+      restoreSharedModule(module)
     }
   }
 
-  fun `test inline module with module library`() {
-    WriteAction.run<RuntimeException> {
-      val newCreatedModule = createModule("My Module")
+  @Test
+  fun `test inline module with module library`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val newCreatedModule = createJavaModule(project, "My Module")
 
       val moduleLibrary = newCreatedModule.update { it.moduleLibraryTable.createLibrary("My Library") }
 
@@ -46,18 +71,19 @@ class InlineModuleDependencyActionTest : JavaModuleTestCase() {
         action.actionPerformed(TestActionEvent.createTestEvent())
 
         val orderEntries = modifiableRootModel.moduleLibraryTable.libraries
-        TestCase.assertEquals(1, orderEntries.size)
+        assertEquals(1, orderEntries.size)
         orderEntries.first()
       }
 
-      TestCase.assertNotSame(moduleLibrary, inlinedLibrary)
-      TestCase.assertEquals(moduleLibrary.name, inlinedLibrary.name)
+      assertNotSame(moduleLibrary, inlinedLibrary)
+      assertEquals(moduleLibrary.name, inlinedLibrary.name)
     }
   }
 
-  fun `test inline module with project library`() {
-    WriteAction.run<RuntimeException> {
-      val newCreatedModule = createModule("My Module")
+  @Test
+  fun `test inline module with project library`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val newCreatedModule = createJavaModule(project, "My Module")
 
       val library = LibraryTablesRegistrar.getInstance().getLibraryTable(project).createLibrary("My Library")
       newCreatedModule.update {
@@ -73,17 +99,18 @@ class InlineModuleDependencyActionTest : JavaModuleTestCase() {
         action.actionPerformed(TestActionEvent.createTestEvent())
 
         val orderEntries = modifiableRootModel.orderEntries.filterIsInstance<LibraryOrderEntry>()
-        TestCase.assertEquals(1, orderEntries.size)
+        assertEquals(1, orderEntries.size)
         orderEntries.first()
       }
 
-      TestCase.assertSame(library, inlinedLibrary.library)
+      assertSame(library, inlinedLibrary.library)
     }
   }
 
-  fun `test inline module with global library`() {
-    WriteAction.run<RuntimeException> {
-      val newCreatedModule = createModule("My Module")
+  @Test
+  fun `test inline module with global library`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
+      val newCreatedModule = createJavaModule(project, "My Module")
 
       val globalLibraryEntry = newCreatedModule.update {
         it.addLibraryEntry(LibraryTablesRegistrar.getInstance().libraryTable.createLibrary("My Library"))
@@ -98,11 +125,11 @@ class InlineModuleDependencyActionTest : JavaModuleTestCase() {
         action.actionPerformed(TestActionEvent.createTestEvent())
 
         val orderEntries = modifiableRootModel.orderEntries.filterIsInstance<LibraryOrderEntry>()
-        TestCase.assertEquals(1, orderEntries.size)
+        assertEquals(1, orderEntries.size)
         orderEntries.first()
       }
 
-      TestCase.assertSame(globalLibraryEntry.library, inlinedLibrary.library)
+      assertSame(globalLibraryEntry.library, inlinedLibrary.library)
 
       runWriteAction {
         LibraryTablesRegistrar.getInstance().libraryTable.removeLibrary(globalLibraryEntry.library!!)
@@ -110,21 +137,23 @@ class InlineModuleDependencyActionTest : JavaModuleTestCase() {
     }
   }
 
-  fun `test inline module with submodule`() {
-    WriteAction.run<RuntimeException> {
+  @Test
+  fun `test inline module with submodule`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
       doTestInlineModuleWithSubModule(DependencyScope.COMPILE)
     }
   }
 
-  fun `test inline module with submodule with runtime scope`() {
-    WriteAction.run<RuntimeException> {
+  @Test
+  fun `test inline module with submodule with runtime scope`(): Unit = timeoutRunBlocking {
+    edtWriteAction {
       doTestInlineModuleWithSubModule(DependencyScope.RUNTIME)
     }
   }
 
   private fun doTestInlineModuleWithSubModule(scope: DependencyScope) {
-    val newCreatedModule = createModule("My Module")
-    val submodule = createModule("My Submodule")
+    val newCreatedModule = createJavaModule(project, "My Module")
+    val submodule = createJavaModule(project, "My Submodule")
 
     val submoduleEntry = newCreatedModule.update { it.addModuleOrderEntry(submodule) }
 
@@ -146,7 +175,7 @@ class InlineModuleDependencyActionTest : JavaModuleTestCase() {
   }
 
   private fun setUpClasspathPanel(modifiableRootModel: ModifiableRootModel, entryToSelect: ModuleOrderEntry): ClasspathPanelImpl {
-    val moduleConfigurationState = object : ModuleConfigurationStateImpl(project, ProjectStructureConfigurable.getInstance(myProject).context.modulesConfigurator) {
+    val moduleConfigurationState = object : ModuleConfigurationStateImpl(project, ProjectStructureConfigurable.getInstance(project).context.modulesConfigurator) {
       override fun getModifiableRootModel(): ModifiableRootModel = modifiableRootModel
       override fun getCurrentRootModel(): ModuleRootModel = modifiableRootModel
     }

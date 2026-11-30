@@ -6,6 +6,7 @@ import com.intellij.facet.mock.MockFacetConfiguration;
 import com.intellij.facet.mock.MockFacetType;
 import com.intellij.facet.mock.MockSubFacetType;
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.EmptyModuleType;
 import com.intellij.openapi.module.ModifiableModuleModel;
@@ -13,218 +14,259 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.roots.ModuleRootEvent;
 import com.intellij.openapi.roots.ModuleRootListener;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-public class FacetManagerTest extends FacetTestCase {
+import static com.intellij.facet.FacetTestFixture.facetModuleFixture;
+import static com.intellij.facet.FacetTestFixture.facetTestFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class FacetManagerTest {
+  private static final TestFixture<Module> moduleFixture = facetModuleFixture();
+  private final TestFixture<FacetTestFixture> facetFixture = facetTestFixture(moduleFixture);
+  private final TestFixture<Disposable> testRootDisposable = disposableFixture();
+
+  @Test
   public void testAddDeleteFacet() {
-    myProject.getMessageBus().connect(getTestRootDisposable()).subscribe(ModuleRootListener.TOPIC, new ModuleRootListener() {
+    FacetTestFixture myFixture = facetFixture.get();
+    myFixture.getProject().getMessageBus().connect(testRootDisposable.get()).subscribe(ModuleRootListener.TOPIC, new ModuleRootListener() {
       @Override
       public void rootsChanged(@NotNull ModuleRootEvent event) {
         fail("rootsChanged must not be called on change of facets");
       }
     });
-    final FacetManager manager = getFacetManager();
+    final FacetManager manager = myFixture.getFacetManager();
     assertEquals(0, manager.getAllFacets().length);
     assertEquals(0, manager.getFacetsByType(MockFacetType.ID).size());
     assertNull(manager.getFacetByType(MockFacetType.ID));
 
     ModifiableFacetModel model = manager.createModifiableModel();
-    final MockFacet facet = createFacet();
+    final MockFacet facet = myFixture.createFacet();
     model.addFacet(facet);
     assertTrue(model.isNewFacet(facet));
 
     assertEquals(0, manager.getAllFacets().length);
-    assertSame(facet, assertOneElement(model.getAllFacets()));
-    assertSame(facet, assertOneElement(model.getFacetsByType(MockFacetType.ID)));
+    assertSame(facet, assertThat(model.getAllFacets()).singleElement().actual());
+    assertSame(facet, assertThat(model.getFacetsByType(MockFacetType.ID)).singleElement().actual());
     assertFalse(facet.isInitialized());
 
-    commit(model);
+    myFixture.commit(model);
     assertTrue(facet.isInitialized());
-    assertSame(facet, assertOneElement(manager.getAllFacets()));
-    assertSame(facet, assertOneElement(manager.getFacetsByType(MockFacetType.ID)));
+    assertSame(facet, assertThat(manager.getAllFacets()).singleElement().actual());
+    assertSame(facet, assertThat(manager.getFacetsByType(MockFacetType.ID)).singleElement().actual());
 
     model = manager.createModifiableModel();
     assertFalse(model.isNewFacet(facet));
     model.removeFacet(facet);
     assertFalse(facet.isDisposed());
     assertFalse(model.isNewFacet(facet));
-    commit(model);
+    myFixture.commit(model);
     assertEquals(0, manager.getAllFacets().length);
     assertEquals(0, manager.getFacetsByType(MockFacetType.ID).size());
     assertTrue(facet.isDisposed());
   }
 
+  @Test
   public void testAddFacetToNotYetCommittedModule() {
-    ModifiableModuleModel moduleModel = ModuleManager.getInstance(myProject).getModifiableModel();
-    Module newModule = moduleModel.newModule(new File(myProject.getBasePath(), "new.iml").toPath(), EmptyModuleType.EMPTY_MODULE);
+    FacetTestFixture myFixture = facetFixture.get();
+    ModifiableModuleModel moduleModel = ModuleManager.getInstance(myFixture.getProject()).getModifiableModel();
+    Module newModule = moduleModel.newModule(new File(myFixture.getProject().getBasePath(), "new.iml").toPath(), EmptyModuleType.EMPTY_MODULE);
     FacetManager manager = FacetManager.getInstance(newModule);
     assertNull(manager.getFacetByType(MockFacetType.ID));
 
     ModifiableFacetModel model = manager.createModifiableModel();
     final MockFacet facet = new MockFacet(newModule, "mock");
     model.addFacet(facet);
-    assertSame(facet, assertOneElement(model.getAllFacets()));
-    assertSame(facet, assertOneElement(model.getFacetsByType(MockFacetType.ID)));
-    commit(model);
-    assertSame(facet, assertOneElement(manager.getAllFacets()));
-    assertSame(facet, assertOneElement(manager.getFacetsByType(MockFacetType.ID)));
+    assertSame(facet, assertThat(model.getAllFacets()).singleElement().actual());
+    assertSame(facet, assertThat(model.getFacetsByType(MockFacetType.ID)).singleElement().actual());
+    myFixture.commit(model);
+    assertSame(facet, assertThat(manager.getAllFacets()).singleElement().actual());
+    assertSame(facet, assertThat(manager.getFacetsByType(MockFacetType.ID)).singleElement().actual());
 
     WriteAction.runAndWait(() -> moduleModel.commit());
-    assertSame(facet, assertOneElement(manager.getAllFacets()));
-    assertSame(facet, assertOneElement(manager.getFacetsByType(MockFacetType.ID)));
+    assertSame(facet, assertThat(manager.getAllFacets()).singleElement().actual());
+    assertSame(facet, assertThat(manager.getFacetsByType(MockFacetType.ID)).singleElement().actual());
   }
 
+  @Test
   public void testAddRemoveSubFacet() {
-    final MockFacet mockFacet = addFacet();
-    assertNull(getFacetManager().getFacetByType(mockFacet, MockSubFacetType.ID));
-    assertNull(getFacetManager().getFacetByType(mockFacet, MockFacetType.ID));
+    FacetTestFixture myFixture = facetFixture.get();
+    final MockFacet mockFacet = myFixture.addFacet();
+    assertNull(myFixture.getFacetManager().getFacetByType(mockFacet, MockSubFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(mockFacet, MockFacetType.ID));
 
-    final Facet subFacet = addSubFacet(mockFacet, "sub");
-    assertSame(subFacet, getFacetManager().getFacetByType(mockFacet, MockSubFacetType.ID));
-    assertNull(getFacetManager().getFacetByType(mockFacet, MockFacetType.ID));
+    final Facet subFacet = myFixture.addSubFacet(mockFacet, "sub");
+    assertSame(subFacet, myFixture.getFacetManager().getFacetByType(mockFacet, MockSubFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(mockFacet, MockFacetType.ID));
 
-    ModifiableFacetModel model = getFacetManager().createModifiableModel();
+    ModifiableFacetModel model = myFixture.getFacetManager().createModifiableModel();
     model.removeFacet(subFacet);
-    commit(model);
+    myFixture.commit(model);
 
-    assertNull(getFacetManager().getFacetByType(MockSubFacetType.ID));
-    assertSame(mockFacet, getFacetManager().getFacetByType(MockFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(MockSubFacetType.ID));
+    assertSame(mockFacet, myFixture.getFacetManager().getFacetByType(MockFacetType.ID));
 
-    model = getFacetManager().createModifiableModel();
+    model = myFixture.getFacetManager().createModifiableModel();
     model.removeFacet(mockFacet);
-    commit(model);
-    assertNull(getFacetManager().getFacetByType(MockFacetType.ID));
+    myFixture.commit(model);
+    assertNull(myFixture.getFacetManager().getFacetByType(MockFacetType.ID));
   }
 
+  @Test
   public void testTwoSubFacets() {
-    MockFacet mockFacet = addFacet();
-    Facet<?> subFacet1 = addSubFacet(mockFacet, "sub1");
-    Facet<?> subFacet2 = addSubFacet(mockFacet, "sub2");
-    assertSameElements(getFacetManager().getFacetsByType(mockFacet, MockSubFacetType.ID), subFacet1, subFacet2);
+    FacetTestFixture myFixture = facetFixture.get();
+    MockFacet mockFacet = myFixture.addFacet();
+    Facet<?> subFacet1 = myFixture.addSubFacet(mockFacet, "sub1");
+    Facet<?> subFacet2 = myFixture.addSubFacet(mockFacet, "sub2");
+    assertThat(myFixture.getFacetManager().getFacetsByType(mockFacet, MockSubFacetType.ID)).containsExactlyInAnyOrder(subFacet1, subFacet2);
 
-    ModifiableFacetModel model = getFacetManager().createModifiableModel();
+    ModifiableFacetModel model = myFixture.getFacetManager().createModifiableModel();
     model.removeFacet(subFacet1);
-    commit(model);
+    myFixture.commit(model);
 
-    assertSameElements(getFacetManager().getFacetsByType(mockFacet, MockSubFacetType.ID), subFacet2);
-    assertSameElements(getFacetManager().getFacetsByType(MockSubFacetType.ID), subFacet2);
+    assertThat(myFixture.getFacetManager().getFacetsByType(mockFacet, MockSubFacetType.ID)).containsExactlyInAnyOrder(subFacet2);
+    assertThat(myFixture.getFacetManager().getFacetsByType(MockSubFacetType.ID)).containsExactlyInAnyOrder(subFacet2);
 
-    model = getFacetManager().createModifiableModel();
+    model = myFixture.getFacetManager().createModifiableModel();
     model.removeFacet(mockFacet);
-    commit(model);
-    assertNull(getFacetManager().getFacetByType(MockFacetType.ID));
-    assertNull(getFacetManager().getFacetByType(MockSubFacetType.ID));
+    myFixture.commit(model);
+    assertNull(myFixture.getFacetManager().getFacetByType(MockFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(MockSubFacetType.ID));
   }
 
+  @Test
   public void testChangeFacetConfiguration() {
+    FacetTestFixture myFixture = facetFixture.get();
     String configData = "data";
-    ModifiableFacetModel model = getFacetManager().createModifiableModel();
-    MockFacet mockFacet = new MockFacet(myModule, "mock");
+    ModifiableFacetModel model = myFixture.getFacetManager().createModifiableModel();
+    MockFacet mockFacet = new MockFacet(myFixture.getModule(), "mock");
     model.addFacet(mockFacet);
     mockFacet.getConfiguration().setData(configData);
-    commit(model);
+    myFixture.commit(model);
 
-    MockFacet facetByType = getFacetManager().getFacetByType(MockFacetType.ID);
+    MockFacet facetByType = myFixture.getFacetManager().getFacetByType(MockFacetType.ID);
     assertEquals(configData, facetByType.getConfiguration().getData());
     assertSame(mockFacet, facetByType);
   }
 
+  @Test
   public void testAddRemoveFacetWithSubFacet() {
-    assertNull(getFacetManager().getFacetByType(MockSubFacetType.ID));
-    assertNull(getFacetManager().getFacetByType(MockFacetType.ID));
+    FacetTestFixture myFixture = facetFixture.get();
+    assertNull(myFixture.getFacetManager().getFacetByType(MockSubFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(MockFacetType.ID));
 
-    ModifiableFacetModel model = getFacetManager().createModifiableModel();
-    MockFacet mockFacet = new MockFacet(myModule, "mock");
+    ModifiableFacetModel model = myFixture.getFacetManager().createModifiableModel();
+    MockFacet mockFacet = new MockFacet(myFixture.getModule(), "mock");
     model.addFacet(mockFacet);
-    Facet subFacet = MockSubFacetType.getInstance().createFacet(myModule, "mock", new MockFacetConfiguration(), mockFacet);
+    Facet subFacet = MockSubFacetType.getInstance().createFacet(myFixture.getModule(), "mock", new MockFacetConfiguration(), mockFacet);
     model.addFacet(subFacet);
-    commit(model);
+    myFixture.commit(model);
 
-    assertSame(subFacet, getFacetManager().getFacetByType(mockFacet, MockSubFacetType.ID));
-    assertSame(mockFacet, getFacetManager().getFacetByType(MockFacetType.ID));
-    assertNull(getFacetManager().getFacetByType(mockFacet, MockFacetType.ID));
+    assertSame(subFacet, myFixture.getFacetManager().getFacetByType(mockFacet, MockSubFacetType.ID));
+    assertSame(mockFacet, myFixture.getFacetManager().getFacetByType(MockFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(mockFacet, MockFacetType.ID));
 
-    model = getFacetManager().createModifiableModel();
+    model = myFixture.getFacetManager().createModifiableModel();
     model.removeFacet(subFacet);
     model.removeFacet(mockFacet);
-    commit(model);
+    myFixture.commit(model);
 
-    assertNull(getFacetManager().getFacetByType(MockSubFacetType.ID));
-    assertNull(getFacetManager().getFacetByType(MockFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(MockSubFacetType.ID));
+    assertNull(myFixture.getFacetManager().getFacetByType(MockFacetType.ID));
   }
 
+  @Test
   public void testRenameNewFacet() {
-    final FacetManager manager = getFacetManager();
+    FacetTestFixture myFixture = facetFixture.get();
+    final FacetManager manager = myFixture.getFacetManager();
     final ModifiableFacetModel model = manager.createModifiableModel();
-    final MockFacet facet = createFacet();
+    final MockFacet facet = myFixture.createFacet();
     model.addFacet(facet);
     model.rename(facet, "newName");
-    commit(model);
+    myFixture.commit(model);
 
-    assertEquals("newName", assertOneElement(manager.getAllFacets()).getName());
+    assertEquals("newName", assertThat(manager.getAllFacets()).singleElement().actual().getName());
   }
 
+  @Test
   public void testRenameExistingFacet() {
-    final MockFacet mockFacet = addFacet("facet");
+    FacetTestFixture myFixture = facetFixture.get();
+    final MockFacet mockFacet = myFixture.addFacet("facet");
 
     assertEquals("facet", mockFacet.getName());
-    renameFacet(mockFacet, "newName");
+    myFixture.renameFacet(mockFacet, "newName");
     assertEquals("newName", mockFacet.getName());
   }
 
   @TestFor(issues = "IDEA-296991")
+  @Test
   public void testFacetIsCreatedOnlyOnce() {
+    FacetTestFixture myFixture = facetFixture.get();
     MockFacet.setConstructorCounter(0);
-    addFacet("facet");
+    myFixture.addFacet("facet");
 
     assertEquals(1, MockFacet.getConstructorCounter());
   }
 
+  @Test
   public void testListeners() {
-    final FacetManager manager = getFacetManager();
+    FacetTestFixture myFixture = facetFixture.get();
+    final FacetManager manager = myFixture.getFacetManager();
     final MyFacetManagerListener listener = new MyFacetManagerListener();
-    myModule.getProject().getMessageBus().connect(/*getTestRootDisposable()*/).subscribe(FacetManager.FACETS_TOPIC, listener);
+    myFixture.getModule().getProject().getMessageBus().connect(/*getTestRootDisposable()*/).subscribe(FacetManager.FACETS_TOPIC, listener);
 
     ModifiableFacetModel model = manager.createModifiableModel();
-    final MockFacet facet = new MockFacet(myModule, "1");
+    final MockFacet facet = new MockFacet(myFixture.getModule(), "1");
     model.addFacet(facet);
     assertEquals("", listener.getEvents());
-    commit(model);
+    myFixture.commit(model);
     assertEquals("before added[1]\nadded[1]\n", listener.getEvents());
 
-    FacetManager.getInstance(myModule).facetConfigurationChanged(facet);
+    FacetManager.getInstance(myFixture.getModule()).facetConfigurationChanged(facet);
     assertEquals("changed[1]\n", listener.getEvents());
 
     facet.getConfiguration().setData("updated");
-    FacetManager.getInstance(myModule).facetConfigurationChanged(facet);
+    FacetManager.getInstance(myFixture.getModule()).facetConfigurationChanged(facet);
     assertEquals("changed[1]\n", listener.getEvents());
 
     model = manager.createModifiableModel();
     model.rename(facet, "3");
     assertEquals("", listener.getEvents());
-    commit(model);
+    myFixture.commit(model);
     assertEquals("before renamed[1]\nrenamed[3]\n", listener.getEvents());
 
     model = manager.createModifiableModel();
     model.removeFacet(facet);
-    commit(model);
+    myFixture.commit(model);
     assertEquals("before removed[3]\nremoved[3]\n", listener.getEvents());
 
     model = manager.createModifiableModel();
-    final MockFacet facet2 = new MockFacet(myModule, "2");
+    final MockFacet facet2 = new MockFacet(myFixture.getModule(), "2");
     model.addFacet(facet2);
     model.removeFacet(facet2);
-    commit(model);
+    myFixture.commit(model);
     assertTrue(listener.getEvents().isEmpty());
   }
 
+  @Test
   public void testGetSortedFacets() {
-    final MockFacet facet = addFacet();
-    assertOrderedEquals(getFacetManager().getSortedFacets(), facet);
-    final Facet subFacet = addSubFacet(facet, "subfacet");
-    assertOrderedEquals(getFacetManager().getSortedFacets(), facet, subFacet);
+    FacetTestFixture myFixture = facetFixture.get();
+    final MockFacet facet = myFixture.addFacet();
+    assertThat(myFixture.getFacetManager().getSortedFacets()).containsExactly(facet);
+    final Facet subFacet = myFixture.addSubFacet(facet, "subfacet");
+    assertThat(myFixture.getFacetManager().getSortedFacets()).containsExactly(facet, subFacet);
   }
 
   private static class MyFacetManagerListener implements FacetManagerListener {

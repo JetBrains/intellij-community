@@ -5,16 +5,33 @@ package com.intellij.facet;
 import com.intellij.facet.impl.ui.FacetTreeModel;
 import com.intellij.facet.mock.MockFacetConfiguration;
 import com.intellij.facet.mock.MockFacetType;
+import com.intellij.openapi.module.Module;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class FacetTreeModelTest extends FacetTestCase {
+import static com.intellij.facet.FacetTestFixture.facetModuleFixture;
+import static com.intellij.facet.FacetTestFixture.facetTestFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class FacetTreeModelTest {
+  private static final TestFixture<Module> moduleFixture = facetModuleFixture();
+  private final TestFixture<FacetTestFixture> facetFixture = facetTestFixture(moduleFixture);
   private FacetTreeModel myModel;
 
+  @Test
   public void testTopLevelFacets() {
     FacetInfo f1 = create();
     FacetInfo f2 = create();
     FacetInfo f3 = create();
 
-    assertOrderedEquals(myModel.getTopLevelFacets(), f1, f2, f3);
+    assertThat(myModel.getTopLevelFacets()).containsExactly(f1, f2, f3);
     assertTrue(myModel.getChildren(f1).isEmpty());
     assertTrue(myModel.getChildren(f2).isEmpty());
     assertTrue(myModel.getChildren(f3).isEmpty());
@@ -29,26 +46,27 @@ public class FacetTreeModelTest extends FacetTestCase {
     assertSame(f2, myModel.findNearestFacet(f3));
 
     myModel.removeFacetInfo(f2);
-    assertOrderedEquals(myModel.getTopLevelFacets(), f1, f3);
+    assertThat(myModel.getTopLevelFacets()).containsExactly(f1, f3);
     assertSame(f3, myModel.findNearestFacet(f1));
     assertSame(f1, myModel.findNearestFacet(f3));
 
     myModel.removeFacetInfo(f1);
-    assertOrderedEquals(myModel.getTopLevelFacets(), f3);
+    assertThat(myModel.getTopLevelFacets()).containsExactly(f3);
     assertNull(myModel.findNearestFacet(f3));
   }
 
+  @Test
   public void testNestedFacets() {
     FacetInfo f1 = create();
     FacetInfo f1a = create(f1);
     FacetInfo f1b = create(f1);
     FacetInfo f1a1 = create(f1a);
     FacetInfo f2 = create();
-    assertOrderedEquals(myModel.getTopLevelFacets(), f1, f2);
-    assertOrderedEquals(myModel.getChildren(f1), f1a, f1b);
-    assertOrderedEquals(myModel.getChildren(f1a), f1a1);
-    assertOrderedEquals(myModel.getChildren(f2));
-    assertOrderedEquals(myModel.getChildren(f1b));
+    assertThat(myModel.getTopLevelFacets()).containsExactly(f1, f2);
+    assertThat(myModel.getChildren(f1)).containsExactly(f1a, f1b);
+    assertThat(myModel.getChildren(f1a)).containsExactly(f1a1);
+    assertThat(myModel.getChildren(f2)).isEmpty();
+    assertThat(myModel.getChildren(f1b)).isEmpty();
 
     assertNull(myModel.getParent(f1));
     assertNull(myModel.getParent(f2));
@@ -71,16 +89,8 @@ public class FacetTreeModelTest extends FacetTestCase {
     return create(null);
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
     myModel = new FacetTreeModel();
-  }
-
-
-  @Override
-  protected void tearDown() throws Exception {
-    myModel = null;
-    super.tearDown();
   }
 }
