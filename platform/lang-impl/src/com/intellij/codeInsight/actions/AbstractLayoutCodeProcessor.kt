@@ -752,7 +752,7 @@ abstract class AbstractLayoutCodeProcessor internal constructor(
     return fileSettings.get()
   }
 
-  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  @RequiresReadLock
   private fun shouldBulkProcessFile(file: VirtualFile): Boolean {
     val psiFile = file.findPsiFileSafely()
 
@@ -764,7 +764,7 @@ abstract class AbstractLayoutCodeProcessor internal constructor(
            isAcceptedByFileFilters(file)
   }
 
-  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  @RequiresReadLock
   private fun VirtualFile.findPsiFileSafely(): PsiFile? =
     if (!myProject.isDisposed && isValid) {
       PsiManager.getInstance(myProject).findFile(this)
