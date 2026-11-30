@@ -79,11 +79,6 @@ internal fun LspClientImpl.getServerId(): String = getServerId(providerClass, de
 class LspClientManagerImpl internal constructor(private val project: Project, internal val cs: CoroutineScope) :
   @Suppress("DEPRECATION")
   LspServerManager, Disposable {
-  init {
-    assert(!project.isDefault) { "LspClientManager doesn't make sense for the default project" }
-    addExtensionPointListener()
-    addWorkspaceModelListener()
-  }
 
   private val lspClients: MutableCollection<LspClientImpl> = ContainerUtil.createLockFreeCopyOnWriteList()
 
@@ -107,6 +102,12 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
   private val lsp4jServerWrappers = ContainerUtil.createLockFreeCopyOnWriteList<Lsp4jServerWrapper>()
 
   private val eventDispatcher = EventDispatcher.create(LspClientManagerListener::class.java)
+
+  init {
+    assert(!project.isDefault) { "LspClientManager doesn't make sense for the default project" }
+    addExtensionPointListener()
+    addWorkspaceModelListener()
+  }
 
   override fun getClients(providerClass: Class<out LspIntegrationProvider>): Collection<LspClientImpl> =
     lspClients.filter { it.providerClass == providerClass }
