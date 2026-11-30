@@ -133,10 +133,8 @@ public final class LightModCompletionServiceImpl {
         List<CompletionItemLookupElement> list = matcher.isStartMatch(item) ? sorted : middleMatches;
         list.add(item);
       }
-      Comparator<CompletionItemLookupElement> comparator = Comparator.comparing(
-        item -> item.item().presentation());
-      ContainerUtil.sort(sorted, comparator);
-      ContainerUtil.sort(middleMatches, comparator);
+      sorted.sort(null);
+      middleMatches.sort(null);
       sorted.addAll(middleMatches);
       Iterable<LookupElement> items = entry.getValue().classify(sorted, processingContext);
       for (LookupElement item : items) {
