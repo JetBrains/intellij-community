@@ -9,7 +9,6 @@ import com.intellij.ide.ConfigImportSettings;
 import com.intellij.ide.GeneralSettings;
 import com.intellij.ide.ImportOldConfigsUsagesCollector;
 import com.intellij.ide.SpecialConfigFiles;
-import com.intellij.ide.highlighter.ArchiveFileType;
 import com.intellij.ide.plugins.BrokenPluginFileKt;
 import com.intellij.ide.plugins.DescriptorExclusionReason;
 import com.intellij.ide.plugins.DisabledPluginsState;
@@ -37,8 +36,6 @@ import com.intellij.openapi.application.productMigration.MigrationStateKt;
 import com.intellij.openapi.components.StoragePathMacros;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.PluginId;
-import com.intellij.openapi.fileChooser.FileChooserDescriptor;
-import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.keymap.impl.KeymapManagerImpl;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
@@ -497,12 +494,6 @@ public final class ConfigImportHelper {
       log.debug("RestoreDefaultConfigCustomizer not found, removing the config directory manually...");
       NioFiles.deleteRecursively(currentConfig);
     }
-  }
-
-  public static void setSettingsFilter(@NotNull FileChooserDescriptor descriptor) {
-    descriptor
-      .withFileFilter(file -> FileTypeRegistry.getInstance().isFileOfType(file, ArchiveFileType.INSTANCE))
-      .withExtensionFilter(BootstrapBundle.message("import.settings.filter"), "zip", "jar");
   }
 
   public static boolean isConfigDirectory(@NotNull Path candidate) {
