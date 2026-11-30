@@ -362,7 +362,8 @@ public class Configuration extends SimpleModificationTracker implements Persiste
     final List<Configuration> cfgList = new ArrayList<>();
     final Set<Object> visited = new HashSet<>();
     CONFIG_EP_NAME.processWithPluginDescriptor((configBean, pluginDescriptor) -> {
-      final ClassLoader loader = pluginDescriptor.getClassLoader();
+      final ClassLoader loader = pluginDescriptor.getPluginClassLoader();
+      if (loader == null) return Unit.INSTANCE;
       try {
         final Enumeration<URL> enumeration = loader.getResources(configBean.getConfigUrl());
         if (enumeration == null || !enumeration.hasMoreElements()) {
