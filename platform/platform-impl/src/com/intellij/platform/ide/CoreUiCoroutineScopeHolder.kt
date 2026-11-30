@@ -6,5 +6,5 @@ import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.annotations.ApiStatus.Internal
 
 @Internal
-@Service(value = [Service.Level.APP, Service.Level.PROJECT])
+@Service(value = [Service.Level.APP, Service.Level.PROJECT, Service.Level.WORKSPACE])
 class CoreUiCoroutineScopeHolder(@JvmField val coroutineScope: CoroutineScope)
