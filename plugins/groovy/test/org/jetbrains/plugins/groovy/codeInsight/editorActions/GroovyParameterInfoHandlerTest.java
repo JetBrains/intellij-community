@@ -45,6 +45,8 @@ public class GroovyParameterInfoHandlerTest implements ResolveTest {
   @Test public void methodWithNamedParamsAnnotation() { testParameterHint(); }
   @Test public void closureWithTypedParams() { testParameterHint(); }
   @Test public void closureWithUntypedParams() { testParameterHint(); }
+  @Test public void untypedParameterConstraints1() { testParameterHint(); }
+  @Test public void untypedParameterConstraints2() { testParameterHint(); }
 
   private void testParameterHint() {
     String name = groovy.get().getTestName(false) + ".test";

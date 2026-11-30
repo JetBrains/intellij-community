@@ -1,0 +1,8 @@
+def method(def x) {
+  x.hashCode();
+  x.toString();
+}
+method(1<caret>);
+
+-----
+<html><b>x.[hashCode(), toString()]</b></html>

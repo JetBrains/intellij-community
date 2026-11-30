@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.documentation;
 
 import com.intellij.codeInsight.javadoc.JavaDocInfoGeneratorFactory;
@@ -7,17 +7,16 @@ import com.intellij.lang.documentation.QuickDocHighlightingHelper;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiAnnotation;
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
-import com.intellij.psi.search.searches.ReferencesSearch;
+import com.intellij.psi.search.PsiElementProcessor;
 import com.intellij.psi.util.MethodSignature;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.ArrayUtilRt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.GroovyBundle;
 import org.jetbrains.plugins.groovy.highlighter.GroovySyntaxHighlighter;
-import org.jetbrains.plugins.groovy.lang.psi.GrReferenceElement;
 import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.GrModifier;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrReferenceExpression;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.params.GrParameter;
@@ -25,7 +24,7 @@ import org.jetbrains.plugins.groovy.lang.psi.util.PsiUtil;
 import org.jetbrains.plugins.groovy.transformations.impl.namedVariant.NamedParamData;
 import org.jetbrains.plugins.groovy.transformations.impl.namedVariant.NamedParamsUtil;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,30 +78,23 @@ public final class GroovyPresentationUtil {
     }
     else {
       builder.append(parameter.getName());
-      final Set<String> structural = Collections.synchronizedSet(new LinkedHashSet<>());
-      ReferencesSearch.search(parameter, parameter.getUseScope()).forEach(ref -> {
-        PsiElement parent = ref.getElement().getParent();
-        if (parent instanceof GrReferenceExpression) {
-
-          if (structural.size() >= CONSTRAINTS_NUMBER) { //handle too many constraints
-            structural.add("...");
-            return false;
-          }
-
-          StringBuilder builder1 = new StringBuilder();
-          builder1.append(((GrReferenceElement<?>)parent).getReferenceName());
-          PsiType[] argTypes = PsiUtil.getArgumentTypes(parent, true);
-          if (argTypes != null) {
-            builder1.append("(");
-            builder1.append(GroovyBundle.message("parameter.hint.number.of.arguments", argTypes.length));
-            builder1.append(')');
-          }
-
-          structural.add(builder1.toString());
+      final Set<String> structural = new LinkedHashSet<>();
+      for (GrReferenceExpression expression : findParameterReferences(parameter)) {
+        if (!(expression.getParent() instanceof GrReferenceExpression ref)) continue;
+        if (structural.size() >= CONSTRAINTS_NUMBER) { //handle too many constraints
+          structural.add("...");
+          break;
         }
 
-        return true;
-      });
+        StringBuilder builder1 = new StringBuilder();
+        builder1.append(ref.getReferenceName());
+        PsiType[] argTypes = PsiUtil.getArgumentTypes(ref, true);
+        if (argTypes != null) {
+          builder1.append("(").append(GroovyBundle.message("parameter.hint.number.of.arguments", argTypes.length)).append(')');
+        }
+
+        structural.add(builder1.toString());
+      }
 
       if (!structural.isEmpty()) {
         builder.append(".");
@@ -115,6 +107,21 @@ public final class GroovyPresentationUtil {
         if (array.length > 1) builder.append("]");
       }
     }
+  }
+
+  private static List<GrReferenceExpression> findParameterReferences(GrParameter parameter) {
+    String name = parameter.getName();
+    List<GrReferenceExpression> result = new ArrayList<>();
+    PsiTreeUtil.processElements(parameter.getDeclarationScope(), GrReferenceExpression.class, new PsiElementProcessor<>() {
+      @Override
+      public boolean execute(@NotNull GrReferenceExpression ref) {
+        if (ref.getQualifierExpression() == null && name.equals(ref.getReferenceName()) && ref.resolve() == parameter) {
+          result.add(ref);
+        }
+        return true;
+      }
+    });
+    return result;
   }
 
   public static String getSignaturePresentation(MethodSignature signature) {
