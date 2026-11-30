@@ -40,12 +40,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-import static org.hamcrest.CoreMatchers.equalTo;
-import static org.hamcrest.CoreMatchers.is;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -62,11 +63,7 @@ public class GistStorageImplTest {
   public void newGistHasNoData() throws Throwable {
     Gist<String> gist = gistOf("testGist", DEFAULT_GIST_VERSION);
     VirtualFile file = emptyFile(randomFileName());
-    assertThat(
-      "Gist data is not exists since nobody puts it",
-      gist.getGlobalData(file, 0).hasData(),
-      is(false)
-    );
+    assertFalse(gist.getGlobalData(file, 0).hasData(), "Gist data is not exists since nobody puts it");
   }
 
   @Test
@@ -87,11 +84,7 @@ public class GistStorageImplTest {
 
     gist.putGlobalData(file, dataToStore, gistStamp);
     GistData<String> gistData = gist.getGlobalData(file, gistStamp);
-    assertThat(
-      "Gist returns data put into it",
-      gistData.dataIfExists(),
-      equalTo(dataToStore)
-    );
+    assertEquals(dataToStore, gistData.dataIfExists(), "Gist returns data put into it");
   }
 
   @Test
@@ -103,16 +96,8 @@ public class GistStorageImplTest {
 
     gist.putGlobalData(file, dataToStore, gistStamp);
     GistData<String> gistData = gist.getGlobalData(file, gistStamp + 1);
-    assertThat(
-      "Gist data does not exist (since stamp is invalid)",
-      gistData.hasData(),
-      is(false)
-    );
-    assertThat(
-      "Gist stamp returned is same as put",
-      gistData.gistStamp(),
-      is(gistStamp)
-    );
+    assertFalse(gistData.hasData(), "Gist data does not exist (since stamp is invalid)");
+    assertEquals(gistStamp, gistData.gistStamp(), "Gist stamp returned is same as put");
   }
 
 
@@ -126,11 +111,7 @@ public class GistStorageImplTest {
 
     gist.putGlobalData(file, hugeDataToStore, gistStamp);
     GistData<String> gistData = gist.getGlobalData(file, gistStamp);
-    assertThat(
-      "Gist returns data put into it",
-      gistData.dataIfExists(),
-      equalTo(hugeDataToStore)
-    );
+    assertEquals(hugeDataToStore, gistData.dataIfExists(), "Gist returns data put into it");
   }
 
   @Test
@@ -142,16 +123,8 @@ public class GistStorageImplTest {
     int gistStamp = DEFAULT_GIST_STAMP;
     gist.putGlobalData(file, hugeDataToStore, gistStamp);
     GistData<String> gistData = gist.getGlobalData(file, gistStamp + 1);
-    assertThat(
-      "Gist data does not exist (since stamp is invalid)",
-      gistData.hasData(),
-      is(false)
-    );
-    assertThat(
-      "Gist stamp returned is same as put",
-      gistData.gistStamp(),
-      is(gistStamp)
-    );
+    assertFalse(gistData.hasData(), "Gist data does not exist (since stamp is invalid)");
+    assertEquals(gistStamp, gistData.gistStamp(), "Gist stamp returned is same as put");
   }
 
   /** A FIFO blocks the open in native code until a writer comes, as a stalled disk or a virus scanner does. */
@@ -167,7 +140,7 @@ public class GistStorageImplTest {
     Path gistFile = hugeGistFileOf(file);
     Files.delete(gistFile);
     Process mkfifo = new ProcessBuilder("mkfifo", gistFile.toString()).inheritIO().start();
-    assertThat("mkfifo succeeds", mkfifo.waitFor(), is(0));
+    assertEquals(0, mkfifo.waitFor(), "mkfifo succeeds");
 
     ProgressIndicator indicator = new EmptyProgressIndicator();
     Future<?> read = AppExecutorUtil.getAppExecutorService().submit(() -> ProgressManager.getInstance().runProcess(
@@ -189,7 +162,7 @@ public class GistStorageImplTest {
         fail("The read must end with a ProcessCanceledException");
       }
       catch (ExecutionException e) {
-        assertThat("The read ends with a cancellation", e.getCause() instanceof ProcessCanceledException, is(true));
+        assertInstanceOf(ProcessCanceledException.class, e.getCause(), "The read ends with a cancellation");
       }
       catch (TimeoutException e) {
         fail("The read of a blocked gist file does not react to the cancellation");
@@ -237,42 +210,18 @@ public class GistStorageImplTest {
       String perProjectDataToStore = project.getLocationHash();
       gist.putProjectData(project, file, perProjectDataToStore, gistStamp);
       GistData<String> gistData = gist.getProjectData(project, file, gistStamp);
-      assertThat(
-        "Gist data does exist",
-        gistData.hasData(),
-        is(true)
-      );
-      assertThat(
-        "Gist stamp returned is same as was put",
-        gistData.gistStamp(),
-        is(gistStamp)
-      );
-      assertThat(
-        "Gist data returned is same as was put",
-        gistData.dataIfExists(),
-        equalTo(perProjectDataToStore)
-      );
+      assertTrue(gistData.hasData(), "Gist data does exist");
+      assertEquals(gistStamp, gistData.gistStamp(), "Gist stamp returned is same as was put");
+      assertEquals(perProjectDataToStore, gistData.dataIfExists(), "Gist data returned is same as was put");
     }
 
     //second attempt: ensure there was no interference between different project's gists:
     for (Project project : projects) {
       String perProjectDataStored = project.getLocationHash();
       GistData<String> gistData = gist.getProjectData(project, file, gistStamp);
-      assertThat(
-        "Gist data does exist (still)",
-        gistData.hasData(),
-        is(true)
-      );
-      assertThat(
-        "Gist stamp returned is (still) the same as was put",
-        gistData.gistStamp(),
-        is(gistStamp)
-      );
-      assertThat(
-        "Gist data returned is (still) the same as was put",
-        gistData.dataIfExists(),
-        equalTo(perProjectDataStored)
-      );
+      assertTrue(gistData.hasData(), "Gist data does exist (still)");
+      assertEquals(gistStamp, gistData.gistStamp(), "Gist stamp returned is (still) the same as was put");
+      assertEquals(perProjectDataStored, gistData.dataIfExists(), "Gist data returned is (still) the same as was put");
     }
   }
 
@@ -295,11 +244,7 @@ public class GistStorageImplTest {
     catch (IOException e){
       //OK, expected
     }
-    assertThat(
-      "Gist should still contain the data before failed write -- failed write should be abandoned completely",
-      gist.getGlobalData(file, gistStamp).data(),
-      is(originalData)
-    );
+    assertEquals(originalData, gist.getGlobalData(file, gistStamp).data(), "Gist should still contain the data before failed write -- failed write should be abandoned completely");
   }
 
   // ============================= infrastructure: ================================================ //

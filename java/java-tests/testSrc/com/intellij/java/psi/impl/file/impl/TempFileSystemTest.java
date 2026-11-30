@@ -15,28 +15,71 @@
  */
 package com.intellij.java.psi.impl.file.impl;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
-import com.intellij.testFramework.HeavyPlatformTestCase;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class TempFileSystemTest extends BasePlatformTestCase {
-  public void testMove() {
-    ProjectRootManager rootManager = ProjectRootManager.getInstance(getProject());
+import java.io.IOException;
+
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The source root of the module is a directory of the {@code temp://} file system, as the source root of a JUnit 3 light test is.
+ */
+@TestApplication
+public class TempFileSystemTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+  private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
+
+  private VirtualFile tempSourceRoot;
+
+  @BeforeEach
+  public void setUp() throws IOException {
+    VirtualFile fsRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///");
+    assertNotNull(fsRoot);
+    tempSourceRoot = WriteAction.computeAndWait(() -> fsRoot.createChildDirectory(this, "TempFileSystemTest"));
+    PsiTestUtil.addSourceContentToRoots(moduleFixture.get(), tempSourceRoot);
+  }
+
+  @AfterEach
+  public void tearDown() throws IOException {
+    if (tempSourceRoot != null) {
+      WriteAction.runAndWait(() -> tempSourceRoot.delete(this));
+    }
+  }
+
+  @Test
+  public void testMove() throws IOException {
+    Project project = projectFixture.get();
+    ProjectRootManager rootManager = ProjectRootManager.getInstance(project);
     VirtualFile sourceRoot = rootManager.getContentSourceRoots()[0];
-    PsiManager psiManager = PsiManager.getInstance(getProject());
-    PsiDirectory psiSourceRoot = psiManager.findDirectory(sourceRoot);
-    PsiFile psiFile = WriteAction.compute(() -> psiSourceRoot.createFile("TestDocument.xml"));
-    PsiDirectory subdirectory = WriteAction.compute(() -> psiSourceRoot.createSubdirectory("com"));
-    HeavyPlatformTestCase.move(psiFile.getVirtualFile(), subdirectory.getVirtualFile());
-    assertTrue(psiFile.isValid());
-    ApplicationManager.getApplication().runWriteAction(() -> psiFile.delete());
+    PsiManager psiManager = PsiManager.getInstance(project);
+    PsiDirectory psiSourceRoot = ReadAction.computeBlocking(() -> psiManager.findDirectory(sourceRoot));
+    PsiFile psiFile = WriteAction.computeAndWait(() -> psiSourceRoot.createFile("TestDocument.xml"));
+    PsiDirectory subdirectory = WriteAction.computeAndWait(() -> psiSourceRoot.createSubdirectory("com"));
+    VirtualFile vFile = psiFile.getVirtualFile();
+    WriteCommandAction.writeCommandAction(null).run(() -> vFile.move(vFile, subdirectory.getVirtualFile()));
+    assertTrue(ReadAction.computeBlocking(() -> psiFile.isValid()));
+    WriteAction.runAndWait(() -> psiFile.delete());
 
-    assertFalse(psiFile.isValid());
+    assertFalse(ReadAction.computeBlocking(() -> psiFile.isValid()));
   }
 }

@@ -57,9 +57,8 @@ import java.util.Collection;
 
 import static com.intellij.testFramework.LightResolveFixtureKt.lightResolveFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.IsInstanceOf.instanceOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -76,7 +75,7 @@ public class ResolveMethod15Test {
     ReadAction.runBlocking(() -> {
       final PsiElement element = ref.resolve();
       assertNotNull(element);
-      assertThat(element, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, element);
       final PsiMethod method = (PsiMethod)element;
       assertEquals("asList", method.getName());
       assertEquals("java.util.Arrays", method.getContainingClass().getQualifiedName());
@@ -91,7 +90,7 @@ public class ResolveMethod15Test {
       assertFalse(result.isValidResult());
       final PsiElement element = result.getElement();
       assertNotNull(element);
-      assertThat(element, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, element);
       final PsiMethod method = (PsiMethod)element;
       assertEquals(CommonClassNames.JAVA_LANG_OBJECT, method.getContainingClass().getQualifiedName());
     });
@@ -103,18 +102,18 @@ public class ResolveMethod15Test {
     ReadAction.runBlocking(() -> {
       final PsiElement element = ref.resolve();
       assertNotNull(element);
-      assertThat(element, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, element);
       final PsiMethod method = (PsiMethod)element;
       assertEquals("asList", method.getName());
       assertEquals("java.util.Arrays", method.getContainingClass().getQualifiedName());
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final JavaResolveResult[] resolveResults = refExpr.multiResolve(false);
       assertEquals(1, resolveResults.length);
       final JavaResolveResult resolveResult = resolveResults[0];
       assertTrue(resolveResult.isValidResult());
-      assertThat(resolveResult.getCurrentFileResolveScope(), instanceOf(PsiImportStaticStatement.class));
-      assertThat(resolveResult, instanceOf(MethodCandidateInfo.class));
+      assertInstanceOf(PsiImportStaticStatement.class, resolveResult.getCurrentFileResolveScope());
+      assertInstanceOf(MethodCandidateInfo.class, resolveResult);
       final MethodCandidateInfo methodCandidateInfo = (MethodCandidateInfo)resolveResult;
       assertTrue(methodCandidateInfo.isApplicable());
     });
@@ -126,18 +125,18 @@ public class ResolveMethod15Test {
     ReadAction.runBlocking(() -> {
       final PsiElement element = ref.resolve();
       assertNotNull(element);
-      assertThat(element, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, element);
       final PsiMethod method = (PsiMethod)element;
       assertEquals("sort", method.getName());
       assertEquals("java.util.Collections", method.getContainingClass().getQualifiedName());
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final JavaResolveResult[] resolveResults = refExpr.multiResolve(false);
       assertEquals(1, resolveResults.length);
       final JavaResolveResult resolveResult = resolveResults[0];
       assertFalse(resolveResult.isValidResult());
-      assertThat(resolveResult.getCurrentFileResolveScope(), instanceOf(PsiImportStaticStatement.class));
-      assertThat(resolveResult, instanceOf(MethodCandidateInfo.class));
+      assertInstanceOf(PsiImportStaticStatement.class, resolveResult.getCurrentFileResolveScope());
+      assertInstanceOf(MethodCandidateInfo.class, resolveResult);
       final MethodCandidateInfo methodCandidateInfo = (MethodCandidateInfo)resolveResult;
       assertFalse(methodCandidateInfo.isApplicable());
     });
@@ -150,7 +149,7 @@ public class ResolveMethod15Test {
       final JavaResolveResult result = ref.advancedResolve(false);
       PsiElement element = result.getElement();
       assertFalse(result.isValidResult());
-      assertThat(element, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, element);
       final PsiMethod method = (PsiMethod)element;
       PsiMethod parentMethod = PsiTreeUtil.getParentOfType(ref.getElement(), PsiMethod.class);
       assertEquals(method, parentMethod);
@@ -171,17 +170,17 @@ public class ResolveMethod15Test {
     ReadAction.runBlocking(() -> {
       final PsiElement element = ref.resolve();
       assertNotNull(element);
-      assertThat(element, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, element);
       final PsiMethod method = (PsiMethod)element;
       assertEquals("method", method.getName());
       assertEquals(0, method.getTypeParameters().length);
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final JavaResolveResult[] resolveResults = refExpr.multiResolve(false);
       assertEquals(1, resolveResults.length);
       final JavaResolveResult resolveResult = resolveResults[0];
       assertTrue(resolveResult.isValidResult());
-      assertThat(resolveResult, instanceOf(MethodCandidateInfo.class));
+      assertInstanceOf(MethodCandidateInfo.class, resolveResult);
       final MethodCandidateInfo methodCandidateInfo = (MethodCandidateInfo)resolveResult;
       assertTrue(methodCandidateInfo.isApplicable());
     });
@@ -192,7 +191,7 @@ public class ResolveMethod15Test {
   public void testGetClass() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiType type = ((PsiExpression)refExpr.getParent()).getType();
       assertEquals("java.lang.Class<? extends java.lang.String>", type.getCanonicalText());
@@ -203,7 +202,7 @@ public class ResolveMethod15Test {
   public void testToString() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final PsiElement resolve = refExpr.resolve();
       assertTrue(resolve instanceof PsiMethod, resolve != null ? resolve.toString() : null);
@@ -217,7 +216,7 @@ public class ResolveMethod15Test {
   public void testListEquals() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final PsiElement resolve = refExpr.resolve();
       assertTrue(resolve instanceof PsiMethod, resolve != null ? resolve.toString() : null);
@@ -231,7 +230,7 @@ public class ResolveMethod15Test {
   public void testCovariantReturnTypeAnonymous() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final PsiElement resolve = refExpr.resolve();
       assertTrue(resolve instanceof PsiMethod, resolve != null ? resolve.toString() : null);
@@ -244,7 +243,7 @@ public class ResolveMethod15Test {
   public void testNonPublicAnonymous() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final PsiElement resolve = refExpr.resolve();
       assertTrue(resolve instanceof PsiMethod, resolve != null ? resolve.toString() : null);
@@ -257,7 +256,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs1() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       assertNull(call.resolveMethod());
@@ -268,7 +267,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs2() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       assertNull(call.resolveMethod());
@@ -279,7 +278,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs3() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       assertNull(call.resolveMethod());
@@ -290,7 +289,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs4() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -303,7 +302,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs5() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -318,7 +317,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs6() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -333,7 +332,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs7() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiMethodCallExpression call = (PsiMethodCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -348,7 +347,7 @@ public class ResolveMethod15Test {
   public void testFilterFixedVsVarargs8() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -365,7 +364,7 @@ public class ResolveMethod15Test {
 
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -380,7 +379,7 @@ public class ResolveMethod15Test {
   public void testFilterBoxing1() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -396,7 +395,7 @@ public class ResolveMethod15Test {
   public void testFilterVarargsVsVarargs1() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -411,7 +410,7 @@ public class ResolveMethod15Test {
   public void testFilterVarargsVsVarargs2() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -427,7 +426,7 @@ public class ResolveMethod15Test {
   public void testFilterVarargsVsVarargs3() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -443,7 +442,7 @@ public class ResolveMethod15Test {
   public void testFilterVarargsVsVarargs4() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -460,10 +459,10 @@ public class ResolveMethod15Test {
   public void testCovariantReturnTypes() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final PsiElement parent = refExpr.getParent();
-      assertThat(parent, instanceOf(PsiMethodCallExpression.class));
+      assertInstanceOf(PsiMethodCallExpression.class, parent);
       final PsiMethod method = ((PsiCall)parent).resolveMethod();
       assertNotNull(method);
       assertEquals("E", method.getContainingClass().getName());
@@ -474,10 +473,10 @@ public class ResolveMethod15Test {
   public void testGenericMethods1() throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       final PsiElement parent = refExpr.getParent();
-      assertThat(parent, instanceOf(PsiMethodCallExpression.class));
+      assertInstanceOf(PsiMethodCallExpression.class, parent);
       final PsiMethodCallExpression expression = (PsiMethodCallExpression)parent;
       assertNull(expression.resolveMethod());
       final JavaResolveResult[] results = expression.multiResolve(false);
@@ -560,10 +559,10 @@ public class ResolveMethod15Test {
     return resolveFixture.get().findReferenceAtCaret("method/generics/" + resolveFixture.get().getTestName(false) + ".java");
   }
   private static PsiMethod checkResolvesUnique(final PsiReference ref) {
-    assertThat(ref, instanceOf(PsiReferenceExpression.class));
+    assertInstanceOf(PsiReferenceExpression.class, ref);
     final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
     final PsiElement parent = refExpr.getParent();
-    assertThat(parent, instanceOf(PsiMethodCallExpression.class));
+    assertInstanceOf(PsiMethodCallExpression.class, parent);
     final PsiMethodCallExpression expression = (PsiMethodCallExpression)parent;
     final PsiMethod method = expression.resolveMethod();
     assertNotNull(method);
@@ -575,8 +574,8 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
-      assertThat(target.getParent(), instanceOf(PsiClass.class));
+      assertInstanceOf(PsiMethod.class, target);
+      assertInstanceOf(PsiClass.class, target.getParent());
       assertEquals("Object", ((NavigationItem)target.getParent()).getName());
     });
   }
@@ -586,8 +585,8 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
-      assertThat(target.getParent(), instanceOf(PsiClass.class));
+      assertInstanceOf(PsiMethod.class, target);
+      assertInstanceOf(PsiClass.class, target.getParent());
       final PsiParameter[] parameters = ((PsiMethod)target).getParameterList().getParameters();
       assertEquals(1, parameters.length);
       assertTrue(parameters[0].getType() instanceof PsiArrayType);
@@ -601,8 +600,8 @@ public class ResolveMethod15Test {
       Collection<PsiElement> candidates = TargetElementUtil.getInstance().getTargetCandidates(ref);
       Assertions.assertThat(candidates).hasSize(1);
       PsiElement target = candidates.iterator().next();
-      assertThat(target, instanceOf(PsiMethod.class));
-      assertThat(target.getParent(), instanceOf(PsiClass.class));
+      assertInstanceOf(PsiMethod.class, target);
+      assertInstanceOf(PsiClass.class, target.getParent());
       assertEquals("A", ((NavigationItem)target.getParent()).getName());
     });
   }
@@ -612,8 +611,8 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
-      assertThat(target.getParent(), instanceOf(PsiClass.class));
+      assertInstanceOf(PsiMethod.class, target);
+      assertInstanceOf(PsiClass.class, target.getParent());
       assertEquals("Object", ((NavigationItem)target.getParent()).getName());
     });
   }
@@ -623,8 +622,8 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
-      assertThat(target.getParent(), instanceOf(PsiClass.class));
+      assertInstanceOf(PsiMethod.class, target);
+      assertInstanceOf(PsiClass.class, target.getParent());
       assertEquals("A", ((NavigationItem)target.getParent()).getName());
     });
   }
@@ -634,7 +633,7 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
 
@@ -660,7 +659,7 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
   @Test
@@ -668,7 +667,7 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
 
@@ -677,7 +676,7 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
 
@@ -686,7 +685,7 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
 
@@ -698,7 +697,7 @@ public class ResolveMethod15Test {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
 
@@ -722,18 +721,18 @@ public class ResolveMethod15Test {
   public void testConstructorExplicitParams() throws Exception {
     PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref.getElement(), instanceOf(PsiJavaCodeReferenceElement.class));
-      assertThat(ref.getElement().getParent(), instanceOf(PsiNewExpression.class));
+      assertInstanceOf(PsiJavaCodeReferenceElement.class, ref.getElement());
+      assertInstanceOf(PsiNewExpression.class, ref.getElement().getParent());
     });
   }
 
   private static void assertGenericResolve(PsiReference ref, final String methodName, final String[] expectedTypeParameterValues, @NonNls final String expectedCallType) {
     PsiElement target = ref.resolve();
-    assertThat(target, instanceOf(PsiMethod.class));
+    assertInstanceOf(PsiMethod.class, target);
 
     PsiMethod psiMethod = (PsiMethod)target;
     assertEquals(methodName, psiMethod.getName());
-    assertThat(ref.getElement(), instanceOf(PsiJavaCodeReferenceElement.class));
+    assertInstanceOf(PsiJavaCodeReferenceElement.class, ref.getElement());
     PsiJavaCodeReferenceElement refElement = (PsiJavaCodeReferenceElement)ref.getElement();
     JavaResolveResult resolveResult = refElement.advancedResolve(false);
     PsiSubstitutor substitutor = resolveResult.getSubstitutor();
@@ -752,7 +751,7 @@ public class ResolveMethod15Test {
     PsiJavaReference ref = (PsiJavaReference) configureByFile();
     ReadAction.runBlocking(() -> {
       PsiElement target = ref.resolve();
-      assertThat(target, instanceOf(PsiMethod.class));
+      assertInstanceOf(PsiMethod.class, target);
     });
   }
   @Test

@@ -33,9 +33,8 @@ import org.junit.jupiter.api.Test;
 
 import static com.intellij.testFramework.LightResolveFixtureKt.lightResolveFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.IsInstanceOf.instanceOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,7 +83,7 @@ public class ResolveVarargsMethodTest {
   private void doTest(int resolved) throws Exception {
     final PsiReference ref = configureByFile();
     ReadAction.runBlocking(() -> {
-      assertThat(ref, instanceOf(PsiReferenceExpression.class));
+      assertInstanceOf(PsiReferenceExpression.class, ref);
       final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
       PsiCallExpression call = (PsiCallExpression) refExpr.getParent();
       JavaResolveResult resolveResult = call.resolveMethodGenerics();
@@ -103,10 +102,10 @@ public class ResolveVarargsMethodTest {
     return resolveFixture.get().findReferenceAtCaret("method/varargs/" + resolveFixture.get().getTestName(false) + ".java");
   }
   private static PsiMethod checkResolvesUnique(final PsiReference ref) {
-    assertThat(ref, instanceOf(PsiReferenceExpression.class));
+    assertInstanceOf(PsiReferenceExpression.class, ref);
     final PsiReferenceExpression refExpr = (PsiReferenceExpression)ref;
     final PsiElement parent = refExpr.getParent();
-    assertThat(parent, instanceOf(PsiMethodCallExpression.class));
+    assertInstanceOf(PsiMethodCallExpression.class, parent);
     final PsiMethodCallExpression expression = (PsiMethodCallExpression)parent;
     final PsiMethod method = expression.resolveMethod();
     assertNotNull(method);
