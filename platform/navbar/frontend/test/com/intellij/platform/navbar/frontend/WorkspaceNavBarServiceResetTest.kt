@@ -15,21 +15,33 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.junit.jupiter.api.Test
 
-/** The navigation bar service turns the unload of a plugin into a reset of its static bars. */
+/** The workspace navigation bar service turns the unload of a plugin and the detach of a project into a reset of its static bars. */
 @TestApplication
-internal class NavBarServicePluginUnloadTest {
+internal class WorkspaceNavBarServiceResetTest {
   private val projectFixture = projectFixture()
 
   @Test
   fun `the unload of a plugin makes the service emit a reset`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
     val project = projectFixture.get()
     project.registerOrReplaceServiceInstance(NavBarServiceDelegate::class.java, IdleNavBarServiceDelegate, disposable)
-    val service = NavBarService.getInstance(project)
-    val reset = async(start = CoroutineStart.UNDISPATCHED) { service.pluginUnloadEvents.first() }
+    val service = WorkspaceNavBarService.getInstance(project)
+    val reset = async(start = CoroutineStart.UNDISPATCHED) { service.resetEvents.first() }
 
     service.pluginUnloadListener.pluginUnloaded(checkNotNull(PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID)), isUpdate = false)
+
+    reset.await()
+  }
+
+  @Test
+  fun `the detach of a delegate makes the service emit a reset`(): Unit = timeoutRunBlocking {
+    val service = WorkspaceNavBarService.getInstance(projectFixture.get())
+    val attachment = launch(start = CoroutineStart.UNDISPATCHED) { service.attach(IdleNavBarServiceDelegate) }
+    val reset = async(start = CoroutineStart.UNDISPATCHED) { service.resetEvents.first() }
+
+    attachment.cancel()
 
     reset.await()
   }

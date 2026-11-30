@@ -1,18 +1,19 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.navbar.frontend
 
 import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.workspace.Workspace
 import kotlinx.coroutines.channels.ProducerScope
 import java.awt.AWTEvent
 import java.awt.EventQueue
 import java.awt.event.MouseEvent
 
-fun ProducerScope<Unit>.fireOnIdeActivity(project: Project) {
+/** Fires on the UI activity of the IDE and on the editor events of each project of [workspace]. */
+internal fun ProducerScope<Unit>.fireOnIdeActivity(workspace: Workspace) {
   // Just a Unit-returning shortcut
   fun fire() {
     trySend(Unit)
@@ -25,9 +26,9 @@ fun ProducerScope<Unit>.fireOnIdeActivity(project: Project) {
     }
   }, this)
 
-  project.messageBus
+  workspace.messageBus
     .connect(this)
-    .subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+    .subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
       override fun fileOpened(source: FileEditorManager, file: VirtualFile) = fire()
       override fun fileClosed(source: FileEditorManager, file: VirtualFile) = fire()
       override fun selectionChanged(event: FileEditorManagerEvent) = fire()

@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.navbar.frontend
 
 import com.intellij.ide.navigationToolbar.NavBarLeftSideExtension
@@ -90,7 +90,7 @@ internal class NavBarRootPaneExtension : IdeRootPaneNorthExtension {
 
       project.messageBus.connect(this@channelFlow).subscribe(UISettingsListener.TOPIC, UISettingsListener { uiSettings ->
         trySendBlocking(createPanelIfApplicable(uiSettings))
-        NavBarService.getInstance(project).uiSettingsChanged(uiSettings)
+        WorkspaceNavBarService.getInstance(project).uiSettingsChanged(uiSettings)
       })
       awaitClose()
     }
@@ -98,7 +98,7 @@ internal class NavBarRootPaneExtension : IdeRootPaneNorthExtension {
       .map {
         val uiSettings = UISettings.getInstance()
         val result = it.configure(project, statusBar, uiSettings)
-        NavBarService.getInstance(project).uiSettingsChanged(uiSettings)
+        WorkspaceNavBarService.getInstance(project).uiSettingsChanged(uiSettings)
         result
       }
       .buffer(Channel.UNLIMITED)
@@ -164,7 +164,7 @@ internal open class MyNavBarWrapperPanel(private val project: Project, useAsComp
     navBarPanel?.let {
       return it
     }
-    val navigationBar: JComponent = NavBarService.getInstance(project).createNavBarPanel()
+    val navigationBar: JComponent = WorkspaceNavBarService.getInstance(project).createNavBarPanel(project)
     this.navigationBar = navigationBar
 
     putClientProperty(NavBarRootPaneExtension.PANEL_KEY, navigationBar)
@@ -183,7 +183,7 @@ internal open class MyNavBarWrapperPanel(private val project: Project, useAsComp
 
     toggleRunPanel(isShowToolPanel(uiSettings))
     toggleNavPanel(uiSettings)
-    NavBarService.getInstance(project).uiSettingsChanged(uiSettings)
+    WorkspaceNavBarService.getInstance(project).uiSettingsChanged(uiSettings)
 
     val navigationBar = navigationBar ?: return
     val visible = uiSettings.isNavbarShown()

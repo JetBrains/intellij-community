@@ -35,7 +35,7 @@ internal class NavBarContextItemsTest {
   @Test
   fun `an empty context keeps the items, and an unload gives the default model and lets the old items go`(): Unit = timeoutRunBlocking {
     val context = AtomicReference<List<NavBarVmItem>?>()
-    withVm(initialItems = DEFAULT, navBarContextItems(updates, unloads, contextModel = { context.get() }, ::defaultModel)) { vm ->
+    withVm(initialItems = DEFAULT, contextItems(contextModel = { context.get() }, ::defaultModel)) { vm ->
       val payload = showItemWithWatchedPayload(context)
       vm.awaitItems(SHOWN)
 
@@ -73,7 +73,7 @@ internal class NavBarContextItemsTest {
         null
       }
     }
-    withVm(initialItems = SHOWN, navBarContextItems(updates, unloads, contextModel, ::defaultModel)) { vm ->
+    withVm(initialItems = SHOWN, contextItems(contextModel, ::defaultModel)) { vm ->
       check(updates.tryEmit(Unit))
       updateStarted.await()
 
@@ -106,7 +106,7 @@ internal class NavBarContextItemsTest {
         }
         defaultModel()
       }
-      withVm(initialItems = SHOWN, navBarContextItems(updates, unloads, contextModel = { null }, firstCallHeld)) { vm ->
+      withVm(initialItems = SHOWN, contextItems(contextModel = { null }, firstCallHeld)) { vm ->
         check(unloads.tryEmit(Unit))
         resetStarted.await()
 
@@ -119,10 +119,18 @@ internal class NavBarContextItemsTest {
   @Test
   fun `an unload with a live context gives the items of that context`(): Unit = timeoutRunBlocking {
     val context = AtomicReference<List<NavBarVmItem>?>(listOf(TestItem(LIVE)))
-    withVm(initialItems = SHOWN, navBarContextItems(updates, unloads, contextModel = { context.get() }, ::defaultModel)) { vm ->
+    withVm(initialItems = SHOWN, contextItems(contextModel = { context.get() }, ::defaultModel)) { vm ->
       check(unloads.tryEmit(Unit))
       vm.awaitItems(LIVE)
     }
+  }
+
+  /** The items of a bar over [contextModel] for the requests of [updates] and [unloads]. */
+  private fun contextItems(
+    contextModel: suspend () -> List<NavBarVmItem>?,
+    defaultModel: suspend () -> List<NavBarVmItem>,
+  ): Flow<List<NavBarVmItem>> {
+    return navBarContextItems(updates, unloads, contextModel, defaultModel, hasItems = List<NavBarVmItem>::isNotEmpty)
   }
 
   /** Runs [action] with a bar over [contextItems] that subscribed to the requests, and cancels the bar after it. */
