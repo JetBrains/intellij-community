@@ -16,5 +16,7 @@
 package com.intellij.java.codeInsight.editorActions;
 
 import com.intellij.codeInsight.AbstractJavadocTypedHandlerFunctionalTest;
+import com.intellij.testFramework.junit5.TestApplication;
 
+@TestApplication
 public class JavadocTypedHandlerFunctionalTest extends AbstractJavadocTypedHandlerFunctionalTest {}

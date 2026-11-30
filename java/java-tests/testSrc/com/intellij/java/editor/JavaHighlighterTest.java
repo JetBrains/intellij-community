@@ -2,14 +2,19 @@
 package com.intellij.java.editor;
 
 import com.intellij.editor.AbstractBasicJavaHighlighterTest;
-import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.psi.JavaDocTokenType;
 import com.intellij.psi.JavaTokenType;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
 public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
 
+  @Test
   public void testJavaDocCreation() {
     final String text1 = "{/*";
     String text = text1 + "\n";
@@ -18,6 +23,7 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
     WriteCommandAction.runWriteCommandAction(null, () -> myDocument.insertString(text1.length(), "*"));
   }
 
+  @Test
   public void testJavaDoc1() {
     final String text1 = "/**/";
     final String text = text1 + "public class B { }";
@@ -28,6 +34,7 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
   }
 
 
+  @Test
   public void testJavaDocEditing1() {
     WriteCommandAction.runWriteCommandAction(null, () -> {
         final String text1 = "c/** * co *";
@@ -43,6 +50,7 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
       });
   }
 
+  @Test
   public void testJavaDocEditing2() {
     WriteCommandAction.runWriteCommandAction(null, () -> {
         final String text1 = "/** ";
@@ -59,6 +67,7 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
       });
   }
 
+  @Test
   public void testJavaDocHtmlEditing() {
     WriteCommandAction.runWriteCommandAction(null, () -> {
         final String text1 = "/**\n  * <co";
@@ -81,6 +90,7 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
       });
   }
 
+  @Test
   public void testJavaDocTag1() {
     final String text1 = "/** ";
     String text = text1 + "@param */";
@@ -91,8 +101,9 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
     assertEquals(JavaDocTokenType.DOC_TAG_NAME, iterator.getTokenType());
   }
 
+  @Test
   public void testJavaDocTag3() {
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    WriteCommandAction.runWriteCommandAction(null, () -> {
       final String text1 = "/** @param <code";
       String text = text1 + " */";
       initDocument(text);
@@ -105,6 +116,7 @@ public class JavaHighlighterTest extends AbstractBasicJavaHighlighterTest {
 //    assertEquals(JavaHighlightingLexer.DOC_TOKEN_SHIFT + JavaDocTokenType.DOC_TAG_NAME, iterator.getTokenType());
   }
 
+  @Test
   public void testJavaDocTag2() {
     final String text1 = "package some; /**\n  *  ";
     String text = text1 + "@param */";
