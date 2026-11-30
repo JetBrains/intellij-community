@@ -14,12 +14,12 @@ import com.intellij.util.PathUtil
 import com.intellij.util.system.OS
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.block.completion.TerminalCommandCompletionShowingMode
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandExecutionListener
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
@@ -586,8 +586,7 @@ internal class PowerShellCompletionTest(private val shellPath: Path) : BasePlatf
         }
       }
       finally {
-        // Session scope should be terminated in a result of sending the close event.
-        session.getInputChannel().send(TerminalCloseEvent())
+        sessionScope.cancel()
       }
     }
   }

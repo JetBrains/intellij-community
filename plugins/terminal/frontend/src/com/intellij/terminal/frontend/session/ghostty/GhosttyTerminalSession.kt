@@ -46,7 +46,6 @@ import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.TerminalUtil
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalResizeEvent
@@ -416,7 +415,6 @@ class GhosttyTerminalSession internal constructor(
         // The reflowed frame is picked up by the next projection tick.
       }
       is TerminalClearBufferEvent -> handleClearBuffer()
-      is TerminalCloseEvent -> runCatching { connector.close() }
       is TerminalSetColorSchemeEvent -> handleSetColorScheme(event.colorScheme)
       is TerminalSetDefaultCursorShapeEvent -> emulatorLock.withLock {
         if (disposed) return

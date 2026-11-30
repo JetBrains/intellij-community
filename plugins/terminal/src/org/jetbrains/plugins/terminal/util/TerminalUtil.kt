@@ -16,12 +16,10 @@ import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.intellij.util.io.awaitExit
 import com.jediterm.terminal.ProcessTtyConnector
-import com.jediterm.terminal.TerminalStarter
 import com.jediterm.terminal.TtyConnector
 import com.jediterm.terminal.model.TerminalModelListener
 import com.jediterm.terminal.model.TerminalTextBuffer
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.time.withTimeout
@@ -49,21 +47,6 @@ fun TerminalTextBuffer.addModelListener(parentDisposable: Disposable, listener: 
 @ApiStatus.Internal
 @JvmField
 val CONNECTOR_CLOSING_TIMEOUT: Duration = Duration.ofSeconds(3)
-
-@ApiStatus.Internal
-suspend fun TerminalStarter.closeConnectorAndStopEmulation() {
-  // It is a cleanup activity - it shouldn't be canceled in the middle
-  withContext(Dispatchers.IO + NonCancellable) {
-    // No exception is expected there, but let's use `try` for extra safety to ensure that `requestEmulatorStop` is called in any case.
-    try {
-      ttyConnector.closeAndWaitFor(CONNECTOR_CLOSING_TIMEOUT)
-    }
-    finally {
-      // Stop reading from the connector
-      requestEmulatorStop()
-    }
-  }
-}
 
 /**
  * @return the exit code of the process if it was closed successfully, null otherwise.

@@ -11,14 +11,12 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.block.ui.withLock
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalResizeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetColorSchemeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetDefaultCursorShapeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.toTermSize
-import org.jetbrains.plugins.terminal.util.closeConnectorAndStopEmulation
 import java.util.concurrent.CancellationException
 
 internal fun createTerminalInputChannel(
@@ -66,9 +64,6 @@ private suspend fun handleInputEvent(event: TerminalInputEvent, services: JediTe
     }
     is TerminalResizeEvent -> {
       terminalStarter.postResize(event.newGeometry.gridSize.toTermSize(), RequestOrigin.User)
-    }
-    is TerminalCloseEvent -> {
-      terminalStarter.closeConnectorAndStopEmulation()
     }
     is TerminalSetColorSchemeEvent -> {
       // JediTerm reads the default colors on demand, see TerminalDisplayImpl.

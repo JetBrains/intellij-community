@@ -15,8 +15,8 @@ import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.RuleChain
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.jediterm.core.util.TermSize
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -25,7 +25,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.LocalTerminalCustomizer
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.session.impl.TerminalAliasesReceivedEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalCloseEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandHistoryPathReceivedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
@@ -35,7 +34,6 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptStartedEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalShellIntegrationEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.toState
@@ -427,11 +425,12 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
 
       TerminalSessionTestUtil.assumeCommandBlockShellIntegration(allOptions.shellCommand!!)
 
+      val sessionScope = childScope("TerminalSession")
       val session = TerminalSessionTestUtil.startTestTerminalSession(
         projectRule.project,
         allOptions,
         isLowLevelSession,
-        childScope("TerminalSession"),
+        sessionScope,
       ).session
       val inputChannel = session.getInputChannel()
 
@@ -448,15 +447,11 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
 
       block(inputChannel)
 
-      launch(start = CoroutineStart.UNDISPATCHED) {
-        // Block the coroutine scope completion until we receive the termination event.
-        session.awaitOutputEvent(TerminalSessionTerminatedEvent)
-        eventsCollectionJob.cancel()
-      }
-
       delay(1000) // Wait for the shell to handle input sent in `block`
 
-      inputChannel.send(TerminalCloseEvent())
+      // The coroutine scope completes after the end of the process.
+      sessionScope.cancel()
+      eventsCollectionJob.cancel()
 
       outputEvents
     }
