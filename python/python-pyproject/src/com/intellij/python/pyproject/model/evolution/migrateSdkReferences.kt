@@ -21,6 +21,7 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.sdk.internal.PYTHON_FACET_ID
+import com.jetbrains.python.sdk.legacy.importAssociatedTableSdks
 import com.jetbrains.python.sdk.legacy.importTableSdk
 import com.jetbrains.python.sdk.legacy.transferredPathsOfTableSdk
 import java.nio.file.Path
@@ -43,10 +44,14 @@ private val logger = fileLogger()
  *
  * Call it only after the synchronization with the JPS model, so the SDK table is complete. A module that has an entry
  * keeps it. A module without one gets the entry of the SDK, which the registry imports from the SDK table into its
- * store, owned by the PyProject of the module, see [importTableSdk]. This is the only read of
- * the table. Then the reference goes in each case, also when the table has no such SDK, so the entry is the only thing
+ * store, owned by the PyProject of the module, see [importTableSdk]. Then the reference goes in each case, also when the table has no such SDK, so the entry is the only thing
  * that names the interpreter, and a removed entry does not come back. An SDK whose environment is gone gives an entry,
  * and its interpreter appears when the environment comes back.
+ *
+ * An older build also listed the other SDKs associated with the project, so a pass that migrates a reference imports
+ * them too, see [importAssociatedTableSdks]. Only a project of an older build has such a reference, and the pass removes
+ * it, so the import runs once: an interpreter that the user removes later does not come back from the table. These two
+ * imports are the only reads of the table.
  *
  * The Python facet is a legacy carrier of a Python module. Each module with a content root loses it, see
  * [hasLegacyPythonFacet]. A facet that names an SDK goes with the migration of its module, also when the SDK table has no
@@ -77,6 +82,11 @@ internal suspend fun migrateSdkReferences(project: Project) {
   logger.info("Replace the Python SDK references of ${migrations.size} modules and the project SDK $projectSdkName: $migrations")
   if (lost.isNotEmpty()) {
     logger.warn("The SDK table has no Python SDK for ${lost.size} modules, so they lose their interpreter: $lost")
+  }
+  if (references.isNotEmpty() || projectSdkName != null) {
+    val ownerDirs = storage.entities<ModuleEntity>().mapNotNullTo(HashSet()) { baseDirOfRoots(it) }
+    val imported = registry.importAssociatedTableSdks(ownerDirs)
+    logger.info("Import the Python SDKs of the SDK table associated with $ownerDirs: $imported")
   }
 
   project.workspaceModel.update("Replace the Python SDK references of the modules") { mutable ->

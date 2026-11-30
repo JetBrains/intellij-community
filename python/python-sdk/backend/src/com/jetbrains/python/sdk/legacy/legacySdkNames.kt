@@ -40,6 +40,17 @@ suspend fun PythonInterpreterRegistry.findBySdkName(sdkName: String): PythonInte
 fun PythonInterpreterRegistry.importTableSdk(sdkName: String, ownerDir: Path): PythonInterpreterKey? = store.importTableSdk(sdkName, ownerDir)
 
 /**
+ * Imports each Python SDK of the SDK table whose owner is one of [ownerDirs], as [importTableSdk] does, and returns the
+ * keys. The owner is the associated directory of the SDK, see [com.intellij.python.sdk.backend.projectDirOf]. An older build listed these SDKs for the project, so the upgrade keeps them in its list, also when
+ * no module uses them. An SDK with no associated directory, such as a system interpreter, stays out. Only the migration
+ * of a project of an older build calls it, in the interpreter library flow.
+ */
+@ApiStatus.Internal
+@ApiStatus.Obsolete
+fun PythonInterpreterRegistry.importAssociatedTableSdks(ownerDirs: Set<Path>): List<PythonInterpreterKey> =
+  store.importAssociatedTableSdks(ownerDirs)
+
+/**
  * The URLs of the paths that the legacy flow transferred to a module from the SDK of the SDK table named [sdkName]: the
  * source roots that an `.iml` stores for it. Empty when the table has no such SDK. Only the migration of a module of an
  * older build calls it, which removes these roots: the interpreter library flow derives them, see

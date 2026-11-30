@@ -518,9 +518,21 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   /** See [com.jetbrains.python.sdk.legacy.importTableSdk]. */
   fun importTableSdk(sdkName: String, ownerDir: Path): PythonInterpreterKey? {
     val (key, tableSdk) = tableSdkKeyOf(sdkName, ownerDir) ?: return null
+    return importRecord(key, tableSdk)
+  }
+
+  /** See [com.jetbrains.python.sdk.legacy.importAssociatedTableSdks]. */
+  fun importAssociatedTableSdks(ownerDirs: Set<Path>): List<PythonInterpreterKey> =
+    PythonSdkTable.tableSdks().mapNotNull { tableSdk ->
+      val owner = tableSdk.ownerDirectory()?.takeIf { it in ownerDirs } ?: return@mapNotNull null
+      val (key, _) = tableSdkKeyOf(tableSdk, owner) ?: return@mapNotNull null
+      importRecord(key, tableSdk)
+    }
+
+  /** Stores the record of [tableSdk] for [key], unless an earlier import of the same SDK already stored it. */
+  private fun importRecord(key: PythonInterpreterKey, tableSdk: Sdk): PythonInterpreterKey? {
     val projectDir = project.interpreterOwnerProjectDir ?: return null
     val records = PythonInterpreterRecords.getInstance(project)
-    // An earlier import of the same SDK already stored it.
     if (records.recordOf(key) == null) records.put(key, recordOf(projectDir, key, tableSdk))
     return key
   }
@@ -543,8 +555,12 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    * or the SDK names no interpreter. The key keeps the owner that the SDK names, and takes [ownerDir] only when the SDK
    * names none: PyProjects can share one interpreter, such as the members of a workspace.
    */
-  private fun tableSdkKeyOf(sdkName: String, ownerDir: Path): Pair<PythonInterpreterKey, Sdk>? {
-    val tableSdk = PythonSdkTable.tableFindByName(sdkName)?.takeIf { PythonSdkUtil.isPythonSdk(it, false) } ?: return null
+  private fun tableSdkKeyOf(sdkName: String, ownerDir: Path): Pair<PythonInterpreterKey, Sdk>? =
+    PythonSdkTable.tableFindByName(sdkName)?.let { tableSdkKeyOf(it, ownerDir) }
+
+  /** See [tableSdkKeyOf] by name. `null` also when [tableSdk] is not a Python SDK. */
+  private fun tableSdkKeyOf(tableSdk: Sdk, ownerDir: Path): Pair<PythonInterpreterKey, Sdk>? {
+    if (!PythonSdkUtil.isPythonSdk(tableSdk, false)) return null
     val data = tableSdk.sdkAdditionalData as? PythonSdkAdditionalData ?: return null
     val homePath = pathEnvRef(tableSdk) ?: return null
     val owner = tableSdk.ownerDirectory() ?: ownerDir
