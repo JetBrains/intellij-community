@@ -327,6 +327,14 @@ data class CodeAction(
     val data: JsonElement? = null
 ) {
     /**
+     * Returns true if this action has a requested kind
+     */
+    fun isKindOf(requested: CodeActionKind): Boolean {
+        val myKind = kind ?: return false
+        return myKind.isKindOf(requested)
+    }
+
+    /**
      * Represents a disabled state for a CodeAction with a reason.
      */
     @Serializable
