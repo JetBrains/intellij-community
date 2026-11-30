@@ -60,6 +60,7 @@ com.intellij.lang.javascript.settings.JSRootConfiguration
 com.intellij.lang.typescript.library.TypeScriptLibraryProvider
 com.intellij.lang.typescript.psi.TypeScriptDeclarationMappings
 com.intellij.lang.typescript.tsconfig.TypeScriptConfigService
+com.intellij.psi.css.impl.CssPsiPresentationService
 com.intellij.execution.configurations.RunConfigurationVcsSupport
 com.intellij.openapi.vcs.actions.VcsContextFactory
 com.intellij.openapi.vcs.changes.ChangesTreeCompatibilityProvider
