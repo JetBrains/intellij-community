@@ -52,11 +52,14 @@ class PlatformUpdateDecision(
   val migration: PlatformUpdates.Loaded?,
   /** A manual check shows "Restart to Update" for the installed migration distribution, and not "no updates". */
   val migrationReady: Boolean,
+  /** A manual check shows no "no updates", because the install of the migration distribution runs. */
+  val migrationInstalling: Boolean,
 )
 
 /**
  * A background check gives no update while "Remind Me Later" is active.
  * A migration build gives no offer when [migrationStatus] is not `null`, because the distribution is already installed.
+ * It also gives no offer while [migrationInstallRunning], because the install writes the state only at its end.
  */
 @ApiStatus.Internal
 fun decidePlatformUpdate(
@@ -64,6 +67,7 @@ fun decidePlatformUpdate(
   userInitiated: Boolean,
   remindLaterActive: Boolean,
   migrationStatus: MigrationStatus?,
+  migrationInstallRunning: Boolean,
 ): PlatformUpdateDecision {
   val loaded = when (updates) {
     is PlatformUpdates.Loaded -> updates
@@ -71,10 +75,11 @@ fun decidePlatformUpdate(
   }
   val isShown = userInitiated || !remindLaterActive
   val announced = loaded?.takeIf { isShown && it.newBuild.distribution == null }
-  val migration = loaded?.takeIf { isShown && it.newBuild.distribution != null && migrationStatus == null }
-  val migrationReady = userInitiated && migrationStatus == MigrationStatus.INSTALLED && announced == null &&
-                       updates !is PlatformUpdates.ConnectionError
-  return PlatformUpdateDecision(announced, migration, migrationReady)
+  val migration = loaded?.takeIf { isShown && it.newBuild.distribution != null && migrationStatus == null && !migrationInstallRunning }
+  val isManualResult = userInitiated && announced == null && updates !is PlatformUpdates.ConnectionError
+  val migrationReady = isManualResult && migrationStatus == MigrationStatus.INSTALLED
+  val migrationInstalling = isManualResult && migrationInstallRunning
+  return PlatformUpdateDecision(announced, migration, migrationReady, migrationInstalling)
 }
 
 /** Everything that the migration dialog shows. The dialog loads nothing. */
@@ -155,7 +160,10 @@ private fun doLoadMigrationOffer(update: PlatformUpdates.Loaded, indicator: Prog
   }
 }
 
-private var isMigrationInstallRunning = false
+/** Only the EDT writes it. The update checks read it on a background thread. */
+@Volatile
+internal var isMigrationInstallRunning: Boolean = false
+  private set
 
 /**
  * The action of the primary button of the migration dialog.
@@ -279,12 +287,13 @@ internal val MIGRATION_RESTART_ACTION: Runnable = Runnable { restartToMigration(
 private var isMigrationOfferShown = false
 
 /**
- * Shows the migration dialog. It does nothing while the dialog is already open.
+ * Shows the migration dialog. It does nothing while the dialog is already open, and while the install runs.
+ * A check can decide before the click on the primary button and show its result after the click.
  * A failure is only logged, so that the update check shows its other results.
  */
 @RequiresEdt
 internal fun showMigrationOffer(project: Project?, content: MigrationOfferContent) {
-  if (isMigrationOfferShown) {
+  if (isMigrationOfferShown || isMigrationInstallRunning) {
     return
   }
   isMigrationOfferShown = true

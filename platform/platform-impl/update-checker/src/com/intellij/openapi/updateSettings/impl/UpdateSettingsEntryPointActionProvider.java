@@ -305,7 +305,8 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
         @Override
         protected @NotNull ReloadResult compute(@NotNull ProgressIndicator indicator) {
           PlatformUpdates platformUpdates = UpdateChecker.getPlatformUpdates(UpdateSettings.getInstance(), indicator);
-          PlatformUpdateDecision decision = MigrationOfferKt.decidePlatformUpdate(platformUpdates, true, false, getMigrationStatus());
+          PlatformUpdateDecision decision = MigrationOfferKt.decidePlatformUpdate(platformUpdates, true, false, getMigrationStatus(),
+                                                                                    MigrationOfferKt.isMigrationInstallRunning());
           PlatformUpdates.Loaded announced = decision.getAnnounced();
           PluginUpdatesModel pluginResults = announced != null ? getInternalPluginUpdates(announced, indicator) : null;
           return new ReloadResult(platformUpdates, decision, pluginResults);
@@ -320,8 +321,8 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
 
     PlatformUpdates platformUpdateInfo = result.updates();
     PluginUpdatesModel pluginUpdatesModel = result.pluginUpdates();
-    if (result.decision().getMigration() != null) {
-      // the migration is not a usual update: the update check offers it in its own dialog
+    if (result.decision().getMigration() != null || result.decision().getMigrationInstalling()) {
+      // the migration is not a usual update: the update check offers it in its own dialog, or shows nothing while it installs
       clearUpdatesInfo();
       UpdateChecker.updateAndShowResult(project);
       return null;
