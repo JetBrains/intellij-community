@@ -1,5 +1,6 @@
 package com.jetbrains.python.fixture;
 
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringUtil;
@@ -18,6 +19,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class PyCommonResolveTestCase extends PythonCommonTestCase {
   @NonNls protected static final String MARKER = "<ref>";
@@ -40,7 +46,7 @@ public abstract class PyCommonResolveTestCase extends PythonCommonTestCase {
     fileText = fileText.substring(0, offset) + fileText.substring(offset + MARKER.length());
     final String finalFileText = fileText;
     myFixture.configureByText(new File(filePath).getName(), finalFileText);
-    return myFixture.getFile().findReferenceAt(offset);
+    return ReadAction.computeBlocking(() -> myFixture.getFile().findReferenceAt(offset));
   }
 
   protected abstract PsiElement doResolve();
@@ -99,18 +105,21 @@ public abstract class PyCommonResolveTestCase extends PythonCommonTestCase {
                                                              String name,
                                                              @Nullable String containingFilePath) {
     assertInstanceOf(element, aClass);
-    assertEquals(name, ((PsiNamedElement)element).getName());
-    if (containingFilePath != null) {
-      VirtualFile virtualFile = element.getContainingFile().getVirtualFile();
-      // TODO: find places where it is crucial [utikeev] and support in analysis tool
-      //if (virtualFile.getFileSystem() instanceof TempFileSystem) {
-      //  assertEquals(containingFilePath, virtualFile.getPath());
-      //}
-      //else {
-      //  assertEquals(containingFilePath, virtualFile.getName());
-      //}
-      assertEquals(containingFilePath, virtualFile.getName());
-    }
+    // The name and the file of a PSI element need a read action off the EDT.
+    ReadAction.runBlocking(() -> {
+      assertEquals(name, ((PsiNamedElement)element).getName());
+      if (containingFilePath != null) {
+        VirtualFile virtualFile = element.getContainingFile().getVirtualFile();
+        // TODO: find places where it is crucial [utikeev] and support in analysis tool
+        //if (virtualFile.getFileSystem() instanceof TempFileSystem) {
+        //  assertEquals(containingFilePath, virtualFile.getPath());
+        //}
+        //else {
+        //  assertEquals(containingFilePath, virtualFile.getName());
+        //}
+        assertEquals(containingFilePath, virtualFile.getName());
+      }
+    });
     return (T)element;
   }
 
@@ -128,19 +137,19 @@ public abstract class PyCommonResolveTestCase extends PythonCommonTestCase {
         offset = document.getLineStartOffset(i - 1) + index;
       }
     }
-    assertTrue("<ref> in test file not found", offset >= 0);
+    assertTrue(offset >= 0, "<ref> in test file not found");
     return offset;
   }
 
   @NotNull
   public static PsiReference findReferenceByMarker(PsiFile psiFile) {
-    final PsiReference ref = psiFile.findReferenceAt(findMarkerOffset(psiFile));
-    assertNotNull("No reference found at <ref> position", ref);
+    final PsiReference ref = ReadAction.computeBlocking(() -> psiFile.findReferenceAt(findMarkerOffset(psiFile)));
+    assertNotNull(ref, "No reference found at <ref> position");
     return ref;
   }
 
   protected static void assertIsBuiltin(@Nullable PsiElement element) {
     assertNotNull(element);
-    assertTrue(PyBuiltinCache.getInstance(element).isBuiltin(element));
+    assertTrue(ReadAction.computeBlocking(() -> PyBuiltinCache.getInstance(element).isBuiltin(element)));
   }
 }

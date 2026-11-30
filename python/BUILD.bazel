@@ -250,7 +250,7 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//python/python-psi-api:psi",
         "//platform/core-api:core",
         "//platform/core-impl",

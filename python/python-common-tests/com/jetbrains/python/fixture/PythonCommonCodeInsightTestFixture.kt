@@ -10,8 +10,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.util.ThrowableRunnable
 import com.jetbrains.python.PythonFileType
+import com.jetbrains.python.psi.LanguageLevel
 
 interface PythonCommonCodeInsightTestFixture {
   val tempDirRoot: VirtualFile
@@ -33,21 +33,10 @@ interface PythonCommonCodeInsightTestFixture {
 
   val caretOffset: Int
 
-  fun setUp() {
-  }
-
-  fun tearDown() {
-  }
-
   fun setTestDataPath(path: String)
 
-  @Throws(Exception::class)
-  fun runTest(test: ThrowableRunnable<Throwable>) {
-    test.run()
-  }
-
-  fun addSuppressedException(e: Throwable) {
-  }
+  /** Forces [languageLevel] for the files of [project], or clears it with `null`, and waits until the indexes are ready. */
+  fun setLanguageLevel(languageLevel: LanguageLevel?)
 
   fun configureByFile(filePath: String): PsiFile?
 

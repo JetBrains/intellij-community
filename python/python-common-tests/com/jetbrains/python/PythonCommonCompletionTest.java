@@ -20,6 +20,8 @@ import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,11 +29,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUpCompletionTestDataPath() {
     myFixture.setTestDataPath(getTestDataPath());
   }
 
@@ -89,67 +96,83 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     return myFixture.getLookupElementStrings();
   }
 
+  @Test
   public void testLocalVar() {
     doTest();
   }
 
+  @Test
   public void testSelfMethod() {
     doTest();
   }
 
+  @Test
   public void testSelfField() {
     doTest();
   }
 
+  @Test
   public void testFuncParams() {
     doTest();
   }
 
+  @Test
   public void testFuncParamsStar() {
     doTest();
   }
 
+  @Test
   public void testInitParams() {
     doTest();
   }
 
   // PY-14044
+  @Test
   public void testNamedTupleInitParams() {
     doTest();
   }
 
+  @Test
   public void testSuperInitParams() {      // PY-505
     doTest();
   }
 
+  @Test
   public void testSuperInitKwParams() {      // PY-778
     doTest();
   }
 
+  @Test
   public void testPredefinedMethodName() {
     doTest();
   }
 
+  @Test
   public void testPredefinedMethodNot() {
     doTest();
   }
 
+  @Test
   public void testClassPrivate() {
     doTest();
   }
 
+  @Test
   public void testClassPrivateNotInherited() {
     doTest();
   }
 
+  @Test
   public void testClassPrivateNotPublic() {
     doTest();
   }
 
+  @Test
   public void testTwoUnderscores() {
     doTest();
   }
 
+  @Test
   public void testOneUnderscore() {
     final String testName = getTestName(true);
     myFixture.configureByFile(testName + ".py");
@@ -158,54 +181,67 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
+  @Test
   public void testKwParamsInCodeUsage() { //PY-1002
     doTest();
   }
 
+  @Test
   public void testKwParamsInCodeGetUsage() { //PY-1002
     doTest();
   }
 
+  @Test
   public void testSuperInitKwParamsNotOnlySelfAndKwArgs() { //PY-1050
     doTest();
   }
 
+  @Test
   public void testSuperInitKwParamsNoCompletion() {
     doTest();
   }
 
+  @Test
   public void testIsInstance() {
     doTest();
   }
 
+  @Test
   public void testIsInstanceAssert() {
     doTest();
   }
 
+  @Test
   public void testIsInstanceTuple() {
     doTest();
   }
 
+  @Test
   public void testPropertyParens() {  // PY-1037
     doTest();
   }
 
+  @Test
   public void testClassNameFromVarName() {
     doTest();
   }
 
+  @Test
   public void testClassNameFromVarNameChained() {  // PY-5629
     doTest();
   }
 
+  @Test
   public void testPropertyType() {
     doTest();
   }
 
+  @Test
   public void testPySixTest() {
     doTest();
   }
 
+  @Test
   public void testSeenMembers() {  // PY-1181
     final String testName = getTestName(true);
     myFixture.configureByFile(testName + ".py");
@@ -215,6 +251,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     assertEquals("children", elements[0].getLookupString());
   }
 
+  @Test
   public void testImportModule() {
     final String testName = getTestName(true);
     myFixture.configureByFiles(testName + ".py", "someModule.py");
@@ -222,6 +259,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
+  @Test
   public void testPy255() {
     final String dirName = getTestName(true);
     myFixture.copyDirectoryToProject(dirName, "");
@@ -230,6 +268,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile(dirName + "/moduleClass.after.py");
   }
 
+  @Test
   public void testPy874() {
     final String testName = "py874";
     myFixture.configureByFile(testName + ".py");
@@ -238,15 +277,18 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
+  @Test
   public void testClassMethod() {  // PY-833
     doTest();
   }
 
   // PY-37755 PY-2700
+  @Test
   public void testGlobalAndNonlocalMethod() {
     runWithLanguageLevel(LanguageLevel.PYTHON34, this::doTest);
   }
 
+  @Test
   public void testStarImport() {
     runWithImportableNamesInBasicCompletionDisabled(() -> {
       myFixture.configureByFiles("starImport/starImport.py", "starImport/importSource.py");
@@ -256,6 +298,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-1211, PY-29232
+  @Test
   public void testSlots() {
     final String testName = getTestName(true);
     myFixture.configureByFile(testName + ".py");
@@ -264,6 +307,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-29231
+  @Test
   public void testSlotsAsAllowedNames() {
     final String testName = getTestName(true);
     myFixture.configureByFile(testName + ".py");
@@ -271,18 +315,22 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile(testName + ".after.py");
   }
 
+  @Test
   public void testReturnType() {
     doTest();
   }
 
+  @Test
   public void testWithType() { // PY-4198
     runWithLanguageLevel(LanguageLevel.PYTHON26, this::doTest);
   }
 
+  @Test
   public void testChainedCall() {  // PY-1565
     doTest();
   }
 
+  @Test
   public void testFromImportBinary() {
     myFixture.copyFileToProject("root/binary_mod.pyd");
     myFixture.copyFileToProject("root/binary_mod.so");
@@ -291,10 +339,12 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("fromImportBinary.after.py");
   }
 
+  @Test
   public void testNonExistingProperty() {  // PY-1748
     doTest();
   }
 
+  @Test
   public void testImportItself() {  // PY-1895
     myFixture.copyDirectoryToProject("importItself/package1", "package1");
     myFixture.configureFromTempProjectFile("package1/submodule1.py");
@@ -302,6 +352,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("importItself.after.py");
   }
 
+  @Test
   public void testImportedFile() { // PY-1955
     myFixture.copyDirectoryToProject("root", "root");
     myFixture.configureByFile("importedFile.py");
@@ -309,6 +360,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("importedFile.after.py");
   }
 
+  @Test
   public void testImportedModule() {  // PY-1956
     myFixture.copyDirectoryToProject("root", "root");
     myFixture.configureByFile("importedModule.py");
@@ -316,6 +368,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("importedModule.after.py");
   }
 
+  @Test
   public void testDictKeys() {  // PY-2245
     myFixture.configureByFile("dictKeys.py");
     myFixture.completeBasic();
@@ -324,20 +377,24 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("dictKeys.after.py");
   }
 
+  @Test
   public void testDictKeys2() { //PY-4181
     doTest();
   }
 
+  @Test
   public void testDictKeys3() { //PY-5546
     doTest();
   }
 
   // PY-52502
+  @Test
   public void testExpressionDictKey() {
     doTest();
   }
 
   // PY-42738
+  @Test
   public void testDictLiteralValueAccessWithDoubleQuotes() {
     final String text = """
     d={ "key1": 222, 'key2': 333, 22: True, False: 22 }
@@ -346,6 +403,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictLiteralValueAccessWithSingleQuotes() {
     final String text = """
     d={ "key1": 222, 'key2': 333, 22: True, False: 22 }
@@ -354,6 +412,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictLiteralValueAccessWithoutQuotes() {
     final String text = """
     d={ "key1": 222, 'key2': 333, 22: True, False: 22 }
@@ -363,6 +422,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictConstructorValueAccessWithDoubleQuotes() {
     final String text = """
     d=dict(aaa=222, bbb="val")
@@ -371,6 +431,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictConstructorValueAccessWithSingleQuotes() {
     final String text = """
     d=dict(aaa=222, bbb="val")
@@ -379,6 +440,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictConstructorValueAccessWithoutQuotes() {
     final String text = """
     d=dict(aaa=222, bbb="val")
@@ -387,6 +449,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictAssignedValueAccessWithDoubleQuotes() {
     final String text = """
       d={}
@@ -399,6 +462,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictAssignedValueAccessWithSingleQuotes() {
     final String text = """
       d={}
@@ -411,6 +475,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42738
+  @Test
   public void testDictAssignedValueAccessWithoutQuotes() {
     final String text = """
       d={}
@@ -422,33 +487,40 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     assertContainsElements(doTestByText(text), "\"xxx\"", "'yyy'");
   }
 
+  @Test
   public void testNoParensForDecorator() {  // PY-2210
     doTest();
   }
 
+  @Test
   public void testSuperMethod() {  // PY-170
     doTest();
   }
 
+  @Test
   public void testSuperMethodWithAnnotation() {
     runWithLanguageLevel(LanguageLevel.getLatest(), this::doTest);
   }
 
   // PY-45588
+  @Test
   public void testSuperMethodWithAnnotationInsertingImports() {
     runWithLanguageLevel(LanguageLevel.getLatest(), this::doMultiFileTest);
   }
 
+  @Test
   public void testSuperMethodWithCommentAnnotation() {
     doTest();
   }
 
   // PY-53200
+  @Test
   public void testSuperMethodWithExistingParameterList() {
     doTest();
   }
 
   // PY-34493
+  @Test
   public void testSuperMethodAnnotationsNotCopiedFromPyiStub() {
     PyCodeInsightSettings settings = PyCodeInsightSettings.getInstance();
     boolean old = settings.COPY_TYPE_ANNOTATIONS_FROM_STUBS;
@@ -462,11 +534,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   @TestFor(issues="PY-79218")
+  @Test
   public void testSuperMethodAnnotationsAreCopiedFromPyiStub() {
     doMultiFileTest();
   }
 
   // PY-34493
+  @Test
   public void testSuperMethodAnnotationsCopiedFromThirdPartyLibrary() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       runWithAdditionalClassEntryInSdkRoots(getTestName(true) + "/lib", () -> {
@@ -479,6 +553,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-34493
+  @Test
   public void testSuperMethodAnnotationsCopiedFromPyiStubToPyiStub() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       myFixture.copyDirectoryToProject(getTestName(true), "");
@@ -488,30 +563,37 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     });
   }
 
+  @Test
   public void testLocalVarInDictKey() {  // PY-2558
     doTest();
   }
 
+  @Test
   public void testDictKeyPrefix() {
     doTest();
   }
 
+  @Test
   public void testDictKeyPrefix2() {      //PY-3683
     doTest();
   }
 
+  @Test
   public void testNoIdentifiersInImport() {
     doTest();
   }
 
+  @Test
   public void testSuperClassAttributes() {
     doTest();
   }
 
+  @Test
   public void testSuperClassAttributesNoCompletionInFunc() {
     doTest();
   }
 
+  @Test
   public void testRelativeImport() {  // PY-2816
     myFixture.copyDirectoryToProject("relativeImport", "relativeImport");
     myFixture.configureByFile("relativeImport/pkg/main.py");
@@ -519,6 +601,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("relativeImport/pkg/main.after.py");
   }
 
+  @Test
   public void testRelativeImportNameFromInitPy() {  // PY-2816
     myFixture.copyDirectoryToProject("relativeImport", "relativeImport");
     myFixture.configureByFile("relativeImport/pkg/name.py");
@@ -526,34 +609,42 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("relativeImport/pkg/name.after.py");
   }
 
+  @Test
   public void testImport() {
     doTest();
   }
 
+  @Test
   public void testDuplicateImportKeyword() {  // PY-3034
     doMultiFileTest();
   }
 
+  @Test
   public void testImportInMiddleOfHierarchy() {  // PY-3016
     doMultiFileTest();
   }
 
+  @Test
   public void testVeryPrivate() {  // PY-3246
     doTest();
   }
 
+  @Test
   public void testReexportModules() {  // PY-2385
     doMultiFileTest();
   }
 
+  @Test
   public void testModuleDotPy() {  // PY-5813
     doMultiFileTest();
   }
 
+  @Test
   public void testHasAttr() {  // PY-4423
     doTest();
   }
 
+  @Test
   public void testIdentifiersInPlainDocstring() {
     runWithDocStringFormat(DocStringFormat.PLAIN, () -> {
       myFixture.configureByFile("identifiersInPlainDocstring.py");
@@ -565,6 +656,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-16877
+  @Test
   public void testSectionNamesInGoogleDocstring() {
     runWithDocStringFormat(DocStringFormat.GOOGLE, () -> {
       final List<String> variants = doTestByFile();
@@ -575,6 +667,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-17023
+  @Test
   public void testSectionNamesInNumpyDocstrings() {
     runWithDocStringFormat(DocStringFormat.NUMPY, () -> {
       final List<String> variants = doTestByFile();
@@ -585,16 +678,19 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-16991
+  @Test
   public void testSecondSectionNameInGoogleDocstring() {
     runWithDocStringFormat(DocStringFormat.GOOGLE, this::doTest);
   }
 
   // PY-16877
+  @Test
   public void testTwoWordsSectionNameInGoogleDocstring() {
     runWithDocStringFormat(DocStringFormat.GOOGLE, this::doTest);
   }
 
   // PY-16870
+  @Test
   public void testParamNameInGoogleDocstring() {
     runWithDocStringFormat(DocStringFormat.GOOGLE, () -> {
       final List<String> variants = doTestByFile();
@@ -604,6 +700,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-16870
+  @Test
   public void testOverrideParamNameInGoogleDocstring() {
     runWithDocStringFormat(DocStringFormat.GOOGLE, () -> {
       final List<String> variants = doTestByFile();
@@ -613,6 +710,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-16870
+  @Test
   public void testOverrideParamNameInRestDocstring() {
     runWithDocStringFormat(DocStringFormat.REST, () -> {
       final List<String> variants = doTestByFile();
@@ -622,11 +720,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-16870, PY-16972
+  @Test
   public void testClassNameInDocstring() {
     runWithDocStringFormat(DocStringFormat.REST, this::doTest);
   }
 
   // PY-17002
+  @Test
   public void testParamTypeInGoogleDocstringWithoutClosingParenthesis() {
     runWithDocStringFormat(DocStringFormat.GOOGLE, () -> {
       final List<String> variants = doTestByFile();
@@ -636,6 +736,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-17635
+  @Test
   public void testParamNameInTypeDeclarationInRestDocstring() {
     runWithDocStringFormat(DocStringFormat.REST, () -> {
       final List<String> variants = doTestByFile();
@@ -644,6 +745,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     });
   }
 
+  @Test
   public void testPep328Completion() {  // PY-3409
     myFixture.copyDirectoryToProject("pep328", "pep328");
     myFixture.configureByFile("pep328/package/subpackage1/moduleX.py");
@@ -651,6 +753,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("pep328/package/subpackage1/moduleX.after.py");
   }
 
+  @Test
   public void testImportedSubmoduleCompletion() {  // PY-3227
     myFixture.copyDirectoryToProject("submodules", "submodules");
     myFixture.configureByFile("submodules/foo.py");
@@ -658,6 +761,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("submodules/foo.after.py");
   }
 
+  @Test
   public void testFromImportedModuleCompletion() {  // PY-3595
     myFixture.copyDirectoryToProject("py3595", "");
     myFixture.configureByFile("moduleX.py");
@@ -665,6 +769,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("py3595/moduleX.after.py");
   }
 
+  @Test
   public void testExportedConstants() {  // PY-3658
     myFixture.copyDirectoryToProject("exportedConstants", "");
     myFixture.configureByFile("a.py");
@@ -672,60 +777,74 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("exportedConstants/a.after.py");
   }
 
+  @Test
   public void testAlias() {  // PY-3672
     doTest();
   }
 
+  @Test
   public void testDuplicateColon() {  // PY-2652
     doTest();
   }
 
+  @Test
   public void testMro() {  // PY-3989
     doTest();
   }
 
+  @Test
   public void testPrivateMemberType() {  // PY-4589
     doTest();
   }
 
+  @Test
   public void testCompleteBeforeSyntaxError() { // PY-3792
     doTest();
   }
 
   // PY-4279
+  @Test
   public void testFieldReassignment() {
     doTest();
   }
 
+  @Test
   public void testSuperInit() {  // PY-5066
     doTest();
   }
 
+  @Test
   public void testAssignedNearby() {
     doTest();
   }
 
+  @Test
   public void testDunderAll() {
     doMultiFileTest();
   }
 
+  @Test
   public void testAsName() {
     doMultiFileTest();
   }
 
+  @Test
   public void testKeywordArgumentsForImplicitCall() {
     doTest();
   }
 
+  @Test
   public void testTypeMembers() {  // PY-5311
     assertFalse(doTestByText("a = 'string'\n" +
                              "a.<caret>").contains("mro"));
   }
 
+  @Test
   public void testDunderAllReference() {  // PY-5502
     doTest();
   }
 
+  @Test
   public void testDunderAllClassReference() {  // PY-54167
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("__init__.py");
@@ -733,28 +852,34 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile(getTestName(true) + "/__init__.after.py");
   }
 
+  @Test
   public void testDunderAllReferenceImport() {  // PY-6306
     doTest();
   }
 
+  @Test
   public void testOldStyleClassAttributes() {
     doTest();
   }
 
   // PY-5821
+  @Test
   public void testGlobalName() {
     doTest();
   }
 
   // PY-6037
+  @Test
   public void testExceptName() {
     doTest();
   }
 
+  @Test
   public void testQualifiedAssignment() {  // PY-6121
     doTest();
   }
 
+  @Test
   public void testRelativeImportExcludeToplevel() {  // PY-6304
     runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
       myFixture.copyDirectoryToProject("relativeImportExcludeToplevel", "");
@@ -766,48 +891,58 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-2813
+  @Test
   public void testFromNamespacePackageImport() {
     doMultiFileTest();
   }
 
   // PY-32268
+  @Test
   public void testFromLocalNamespacePackageInFromImport() {
     doTestImportFromLocalPython3NamespacePackage();
   }
 
   // PY-32268
+  @Test
   public void testFromLocalNamespacePackageInImportStatement() {
     doTestImportFromLocalPython3NamespacePackage();
   }
 
   // PY-6829
+  @Test
   public void testFakeNameInQualifiedReference() {
     doTest();
   }
 
   // PY-6603
+  @Test
   public void testNoInitForSubmodules() {
     doMultiFileTest();
   }
 
+  @Test
   public void testUnknownNewReturnType() {  // PY-6671
     doTest();
   }
 
+  @Test
   public void testDunderClass() {  // PY-7327
     doTest();
   }
 
+  @Test
   public void testArgs() {  // PY-7208
     doTestByText("def foo(*<caret>)");
     myFixture.checkResult("def foo(*args)");
   }
 
+  @Test
   public void testKwArgs() {  // PY-7208
     doTestByText("def foo(**<caret>)");
     myFixture.checkResult("def foo(**kwargs)");
   }
 
+  @Test
   public void testLocalImportedModule() {  // PY-3668
     myFixture.copyDirectoryToProject("py3668", "");
     myFixture.configureByFile("py3668.py");
@@ -815,6 +950,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     myFixture.checkResultByFile("py3668/py3668.after.py");
   }
 
+  @Test
   public void testDuplicateDunderAll() {  // PY-6483
     doTestByText("VAR = 1\nVAR = 2\n__all__ = ['<caret>']");
     myFixture.checkResult("""
@@ -824,19 +960,23 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-7805
+  @Test
   public void testNoUnderscoredBuiltin() {
     doTest();
   }
 
+  @Test
   public void testParameterFromUsages() {
     doTest();
   }
 
   // PY-1219
+  @Test
   public void testReCompileMatch() {
     doTest();
   }
 
+  @Test
   public void testReturnTypeOfCallFromUsages() {
     final List<String> results = doTestByText("""
                                                 def f(x):
@@ -847,6 +987,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     assertTrue(results.contains("lower"));
   }
 
+  @Test
   public void testOverwriteEqualsSign() {  // PY-1337
     doTestByText("def foo(school=None, kiga=None): pass\n" +
                  "foo(<caret>school=None)");
@@ -856,6 +997,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
                           "foo(school=None)");
   }
 
+  @Test
   public void testOverwriteBracket() {  // PY-6095
     doTestByText("bar = {'a': '1'}\n" +
                  "print ba<caret>['a']");
@@ -865,6 +1007,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-1860
+  @Test
   public void testDunderMetaClass() {
     doTestByText("""
                    class C(object):
@@ -877,12 +1020,14 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-13140
+  @Test
   public void testModulePrivateNamesCompletedInsideImport() {
     final List<String> suggested = doMultiFileTestCompletionVariants();
     assertContainsElements(suggested, "normal_name", "_private_name", "__magic_name__");
   }
 
   // PY-4073
+  @Test
   public void testFunctionSpecialAttributes() {
     runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
       List<String> suggested = doTestByText("def func(): pass; func.func_<caret>");
@@ -897,6 +1042,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-9342
+  @Test
   public void testBoundMethodSpecialAttributes() {
     List<String> suggested = doTestByText("""
                                             class C(object):
@@ -919,6 +1065,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-9342
+  @Test
   public void testWeakQualifierBoundMethodAttributes() {
     assertUnderscoredMethodSpecialAttributesSuggested();
   }
@@ -933,27 +1080,32 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-9342
+  @Test
   public void testUnboundMethodSpecialAttributes() {
     runWithLanguageLevel(LanguageLevel.PYTHON27, this::assertUnderscoredMethodSpecialAttributesSuggested);
     runWithLanguageLevel(LanguageLevel.PYTHON34, this::assertUnderscoredFunctionAttributesSuggested);
   }
 
   // PY-9342
+  @Test
   public void testStaticMethodSpecialAttributes() {
     assertUnderscoredFunctionAttributesSuggested();
   }
 
   // PY-9342
+  @Test
   public void testLambdaSpecialAttributes() {
     assertUnderscoredFunctionAttributesSuggested();
   }
 
   // PY-9342
+  @Test
   public void testReassignedMethodSpecialAttributes() {
     assertUnderscoredMethodSpecialAttributesSuggested();
   }
 
   // PY-5833
+  @Test
   public void testPassedNamedTupleAttributes() {
     doTest();
   }
@@ -967,6 +1119,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     assertDoesntContain(suggested, methodAttributes);
   }
 
+  @Test
   public void testSmartFromUsedMethodsOfString() {
     final List<String> suggested = doTestSmartByFile();
     assertNotNull(suggested);
@@ -974,6 +1127,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     assertContainsElements(new HashSet<>(suggested), "lower", "capitalize", "join", "append");
   }
 
+  @Test
   public void testSmartFromUsedAttributesOfClass() {
     final List<String> suggested = doTestSmartByFile();
     assertNotNull(suggested);
@@ -981,23 +1135,27 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-14388
+  @Test
   public void testAttributeOfIndirectlyImportedPackage() {
     doMultiFileTest();
   }
 
   // PY-14387
+  @Test
   public void testSubmoduleOfIndirectlyImportedPackage() {
     final List<String> suggested = doMultiFileTestCompletionVariants();
     assertSameElements(suggested, "VAR", "subpkg1");
   }
 
   //PY-28332
+  @Test
   public void testSubmoduleOfIndirectlyImportedPackage2() {
     final List<String> suggested = doMultiFileTestCompletionVariants();
     assertSameElements(suggested, "VAR", "subpkg1");
   }
 
   // PY-14331
+  @Test
   public void testExcludedTopLevelPackage() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("a.py");
@@ -1009,6 +1167,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-14331
+  @Test
   public void testExcludedSubPackage() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("a.py");
@@ -1019,6 +1178,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-15119
+  @Test
   public void testRelativeFromImportWhitespacesAfterDot() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("pkg/subpkg1/a.py");
@@ -1029,130 +1189,155 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-15197
+  @Test
   public void testKeywordArgumentEqualsSignSurroundedWithSpaces() {
     PythonCodeStyleService.getInstance().setSpaceAroundEqInKeywordArgument(myFixture.getProject(), true);
     doTest();
   }
 
+  @Test
   public void testStructuralType() {
     doTest();
   }
 
   // PY-11214
+  @Test
   public void testNext() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testFormatString() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testFormatFuncArgument() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testFormatStringFromStarArg() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testFormatStringOutsideBraces() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testFormatStringFromRef() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testFormatStringWithFormatModifier() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringWithDictLiteralArg() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringWithDictCallArg() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringWithParenDictCallArg() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringWithModifiers() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringDictLiteralStringKey() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringDictCallStringKey() {
     doTest();
   }
 
   // PY-3077
+  @Test
   public void testPercentStringDictLiteralArgument() {
     doTest();
   }
 
   // PY-19839
+  @Test
   public void testPercentStringDictRefKeys() {
     final List<String> variants = doTestByFile();
     assertNullOrEmpty(variants);
   }
 
   // PY-19839
+  @Test
   public void testPercentStringDictFuncKeys() {
     final List<String> variants = doTestByFile();
     assertNullOrEmpty(variants);
   }
 
   // PY-19839
+  @Test
   public void testPercentStringDictWithZipCall() {
     final List<String> variants = doTestByFile();
     assertNullOrEmpty(variants);
   }
 
   // PY-19839
+  @Test
   public void testPercentStringDictWithListArg() {
     final List<String> variants = doTestByFile();
     assertNullOrEmpty(variants);
   }
 
   // PY-19839
+  @Test
   public void testPercentStringDictWithDictLiteralArg() {
     final List<String> variants = doTestByFile();
     assertNullOrEmpty(variants);
   }
 
   // PY-19839
+  @Test
   public void testPercentStringDictWithPackedDictLiteralArg() {
     final List<String> variants = doTestByFile();
     assertNullOrEmpty(variants);
   }
 
   // PY-17437
+  @Test
   public void testStrFormat() {
     doTest();
   }
 
+  @Test
   public void testProtectedClassNames() {
     doTest();
   }
 
+  @Test
   public void testProtectedClassNameNoPrefix() {
     final List<String> variants = doTestByFile();
     assertNotNull(variants);
@@ -1160,36 +1345,43 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-12425
+  @Test
   public void testInstanceFromDefinedCallAttr() {
     doTest();
   }
 
   // PY-12425
+  @Test
   public void testInstanceFromFunctionAssignedToCallAttr() {
     doTest();
   }
 
   // PY-12425
+  @Test
   public void testInstanceFromCallableAssignedToCallAttr() {
     doTest();
   }
 
   // PY-12425
+  @Test
   public void testInstanceFromInheritedCallAttr() {
     doTest();
   }
 
   // PY-18684
+  @Test
   public void testRPowSignature() {
     doTest();
   }
 
   // PY-20017
+  @Test
   public void testAncestorHasDunderNewMethod() {
     doTest();
   }
 
   // PY-20279
+  @Test
   public void testImplicitDunderClass() {
     final List<String> inClassMethod = doTestByText("""
                                                       class First:
@@ -1218,6 +1410,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-20768
+  @Test
   public void testInitSubclassBuiltinMethod() {
     runWithLanguageLevel(LanguageLevel.PYTHON36,
                          () -> {
@@ -1229,6 +1422,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-20768
+  @Test
   public void testSetNameBuiltinMethod() {
     runWithLanguageLevel(LanguageLevel.PYTHON36,
                          () -> {
@@ -1240,6 +1434,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-20769
+  @Test
   public void testFsPathBuiltinMethod() {
     runWithLanguageLevel(LanguageLevel.PYTHON36,
                          () -> {
@@ -1254,6 +1449,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
                          });
   }
 
+  @Test
   public void testSixAddMetaclass() {
     final List<String> suggested = doTestByText("""
                                                   import six
@@ -1269,6 +1465,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     assertContainsElements(suggested, "baz");
   }
 
+  @Test
   public void testSixAddMetaclassWithAs() {
     final List<String> suggested = doTestByText("""
                                                   from six import add_metaclass as a_m
@@ -1285,18 +1482,21 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-22570
+  @Test
   public void testNamesReexportedViaStarImport() {
     final List<String> suggested = doMultiFileTestCompletionVariants();
     assertSameElements(suggested, "mod1", "mod2", "foo", "_bar");
   }
 
   // PY-23150
+  @Test
   public void testHeavyStarPropagation() {
     doMultiFileTest();
     assertSize(802, myFixture.getLookupElements());
   }
 
   // PY-22828
+  @Test
   public void testNoImportedBuiltinNames() {
     final List<String> suggested = doTestByText("T<caret>\n");
     assertNotNull(suggested);
@@ -1305,6 +1505,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-22828
+  @Test
   public void testNoProtectedBuiltinNames() {
     final List<String> suggested = doTestByText("_<caret>\n");
     assertNotNull(suggested);
@@ -1313,6 +1514,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-18246
+  @Test
   public void testTypingNamedTupleCreatedViaCallInstance() {
     final List<String> suggested = doTestByText(
       """
@@ -1331,6 +1533,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-18246
+  @Test
   public void testTypingNamedTupleCreatedViaKwargsCallInstance() {
     final List<String> suggested = doTestByText(
       """
@@ -1344,6 +1547,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-18246
+  @Test
   public void testTypingNamedTupleCreatedViaInheritanceInstance() {
     runWithLanguageLevel(
       LanguageLevel.PYTHON36,
@@ -1366,11 +1570,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-21519
+  @Test
   public void testTypeComment() {
     final List<String> variants = doTestByFile();
     assertContainsElements(variants, "List", "Union", "Optional");
   }
 
+  @Test
   public void testIncompleteQualifiedNameClashesWithLocalVariable() {
     final List<String> variants = doTestByFile();
     assertContainsElements(variants, "upper", "split", "__len__");
@@ -1378,17 +1584,20 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8132
+  @Test
   public void testOuterCompletionVariantDoesNotOverwriteClosestOne() {
     doTest();
   }
 
   // PY-15365
+  @Test
   public void testModulesAndPackagesInDunderAll() {
     final List<String> suggested = doMultiFileTestCompletionVariants();
     assertSameElements(suggested, "m1", "m2", "m3", "m4");
   }
 
   // PY-26978
+  @Test
   public void testTupleParameterNamesNotSuggested() {
     final List<String> variants = doTestByFile();
     assertContainsElements(variants, "baz=");
@@ -1396,11 +1605,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-27146
+  @Test
   public void testPrivateMemberOwnerResolvedToStub() {
     doMultiFileTest();
   }
 
   // PY-28017
+  @Test
   public void testModuleGetAttrAndDir() {
     runWithLanguageLevel(
       LanguageLevel.PYTHON37,
@@ -1413,6 +1624,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-27913
+  @Test
   public void testDunderClassGetItem() {
     runWithLanguageLevel(
       LanguageLevel.PYTHON37,
@@ -1426,6 +1638,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-23632
+  @Test
   public void testMockPatchObject1Py2() {
     final String testName = getTestName(true);
 
@@ -1443,6 +1656,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-23632
+  @Test
   public void testMockPatchObject2Py2() {
     final String testName = getTestName(true);
 
@@ -1460,6 +1674,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-28577
+  @Test
   public void testBuiltinObjectMethodsInNewStyleClass() {
     final List<String> suggested = doTestByText("class A(object):\n" +
                                                 "    def __<caret>");
@@ -1468,58 +1683,69 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-28461
+  @Test
   public void testImplicitImportsInsidePackage() {
     runWithLanguageLevel(LanguageLevel.PYTHON37,
                          () -> doMultiFileTestAssertSameOrderedElements("bar", "foo", "foo2", "m1", "pkg2", "pkg3"));
   }
 
   // PY-28461
+  @Test
   public void testImplicitImportsInsidePackagePy2() {
     runWithLanguageLevel(LanguageLevel.PYTHON27,
                          () -> doMultiFileTestAssertSameOrderedElements("bar", "foo", "foo2", "m1", "pkg2", "pkg3"));
   }
 
   // PY-3674
+  @Test
   public void testUnderscoredItemsOrderModuleImport() {
     doMultiFileTestAssertSameOrderedElements("A", "B", "f", "_A", "_f", "_g", "__A", "__f");
   }
 
   // PY-3674
+  @Test
   public void testUnderscoredItemsOrderFromModuleImport() {
     doMultiFileTestAssertSameOrderedElements("A", "B", "f", "_A", "_f", "_g", "__A", "__f");
   }
 
   // PY-17810
+  @Test
   public void testLocalClasses() {
     assertNoVariantsInExtendedCompletion();
   }
 
   // PY-17810
+  @Test
   public void testEntriesWithNoImportablePath() {
     assertNoVariantsInExtendedCompletion();
   }
 
   // PY-17810
+  @Test
   public void testDuplicatedEntriesFromMultipleSourceRoots() {
     assertSingleVariantInExtendedCompletionWithSourceRoots();
   }
 
   // PY-17810
+  @Test
   public void testModuleWithNoImportablePath() {
     assertNoVariantsInExtendedCompletion();
   }
 
   // PY-17810
+  @Test
   public void testModuleFromMultipleSourceRoots() {
     assertSingleVariantInExtendedCompletionWithSourceRoots();
   }
 
   // PY-17810
+  @Test
   public void testPackageFromMultipleSourceRoots() {
     assertSingleVariantInExtendedCompletionWithSourceRoots();
   }
 
   // PY-17810
+  @Test
   public void testFromPackageImport() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("a.py");
@@ -1530,21 +1756,25 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-28989
+  @Test
   public void testModuleFromNamespacePackage() {
     runWithLanguageLevel(LanguageLevel.PYTHON34, this::assertSingleVariantInExtendedCompletion);
   }
 
   // PY-29158
+  @Test
   public void testModuleStringLiteralCompletion() {
     doMultiFileTest(CompletionType.BASIC, 2);
   }
 
   // PY-28341
+  @Test
   public void testCompletionForUsedAttribute() {
     doMultiFileTest();
   }
 
   // PY-28103
+  @Test
   public void testPrintFunctionWithoutFuture() {
     final List<String> suggested = doTestByText("pr<caret>");
     assertNotNull(suggested);
@@ -1552,6 +1782,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-28103
+  @Test
   public void testPrintFunctionWithFuture() {
     final List<String> suggested = doTestByText("from __future__ import print_function\npr<caret>");
     assertNotNull(suggested);
@@ -1559,6 +1790,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-27148
+  @Test
   public void testNamedTupleSpecial() {
     final List<String> suggested = doTestByText("""
                                                   from collections import namedtuple
@@ -1571,6 +1803,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-31938
+  @Test
   public void testReassignedDictKeys() {
     final List<String> suggested = doTestByText("""
                                                   foo = {'k1': '1', 'k2': '2'}
@@ -1581,41 +1814,49 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-33254
+  @Test
   public void testMultipartStringPath() {
     doMultiFileTest();
   }
 
   // PY-33254
+  @Test
   public void testRbStringPath() {
     doMultiFileTest();
   }
 
   // PY-33254
+  @Test
   public void testKeywordArgumentPatternStringPath() {
     doMultiFileTest();
   }
 
   // PY-33254
+  @Test
   public void testBuiltinOpenStringPath() {
     doMultiFileTest();
   }
 
   // PY-33254
+  @Test
   public void testPandasReadCsvStringPath() {
     doMultiFileTest();
   }
 
   // PY-33254
+  @Test
   public void testAssignmentPatternStringPath() {
     doMultiFileTest();
   }
 
   // PY-33254
+  @Test
   public void testQualifiedAssignmentPatternStringPath() {
     doMultiFileTest();
   }
 
   // PY-8302
+  @Test
   public void testUndeclaredFunction() {
     myFixture.configureByFile("uninitialized/fun.py");
     myFixture.completeBasic();
@@ -1625,6 +1866,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testUninitializedVarBefore() {
     myFixture.configureByFile("uninitialized/variable.py");
     myFixture.completeBasic();
@@ -1634,6 +1876,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testUninitializedVarOnSameLine() {
     List<String> suggested = doTestByText("foo = f<caret>");
     assertNotNull(suggested);
@@ -1641,6 +1884,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testUninitializedVarOnMultiLine() {
     List<String> suggested = doTestByText("foo = \"this is a string\"\\\n" +
                                           "      \"on several lines\" + f<caret>");
@@ -1649,6 +1893,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testUndeclaredClass() {
     myFixture.configureByFiles("uninitialized/MyClass.py");
     myFixture.completeBasic();
@@ -1658,6 +1903,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testDeclaredClass() {
     List<String> suggested = doTestByText("""
                                             class AClass:
@@ -1669,6 +1915,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testBeforeImport() {
     runWithImportableNamesInBasicCompletionDisabled(() -> {
       myFixture.configureByFiles("beforeImport/beforeImport.py", "beforeImport/source.py");
@@ -1679,6 +1926,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testBeforeImportAs() {
     myFixture.configureByFiles("beforeImport/beforeImportAs.py", "beforeImport/source.py");
     myFixture.completeBasic();
@@ -1687,6 +1935,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testBeforeStarImport() {
     runWithImportableNamesInBasicCompletionDisabled(() -> {
       myFixture.configureByFiles("beforeImport/beforeStarImport.py", "beforeImport/source.py");
@@ -1697,6 +1946,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testSecondInvocationForClass() {
     myFixture.configureByText(PythonFileType.INSTANCE, "class MyClass(A<caret>)");
     myFixture.complete(CompletionType.BASIC, 2);
@@ -1705,6 +1955,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testSecondInvocationForFun() {
     myFixture.configureByFile("uninitialized/fun.py");
     myFixture.complete(CompletionType.BASIC, 2);
@@ -1713,6 +1964,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-8302
+  @Test
   public void testSecondInvocationForVar() {
     myFixture.configureByFile("uninitialized/variable.py");
     myFixture.complete(CompletionType.BASIC, 2);
@@ -1721,6 +1973,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-11977
+  @Test
   public void testClassStaticMembers() {
     final String text = """
       class MyClass(object):
@@ -1741,11 +1994,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-32269
+  @Test
   public void testParamCompletionWithEquals() {
     doTest();
   }
 
   // PY-36003
+  @Test
   public void testContinueInFinallyBefore38() {
     final String text = """
       for x in []:
@@ -1765,6 +2020,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-36003
+  @Test
   public void testContinueInFinallyAfter38() {
     final String text = """
       for x in []:
@@ -1784,6 +2040,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-36008
+  @Test
   public void testTypedDictHasDictMethods() {
     final List<String> suggested = doTestByText("""
                                                   from typing import TypedDict
@@ -1796,6 +2053,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-39703
+  @Test
   public void testTypedDictUsingConstructorKeysCompletion() {
     final String test1 = """
       from typing import TypedDict
@@ -1811,6 +2069,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-39703
+  @Test
   public void testTypedDictInTypedDictKeys() {
     final String test2 = """
       from typing import TypedDict, Mapping
@@ -1829,6 +2088,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-39703
+  @Test
   public void testTypedDictKeysUsingTypeAnnotation() {
     final String test3 = """
       from typing import TypedDict
@@ -1844,6 +2104,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-39703
+  @Test
   public void testTypedDictWithWrongKey() {
     final String test4 = """
       from typing import TypedDict
@@ -1865,6 +2126,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42637
+  @Test
   public void testTypedDictValueAccessWithDoubleQuotes() {
     final String text = """
       from typing import TypedDict
@@ -1883,6 +2145,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42637
+  @Test
   public void testTypedDictValueAccessWithoutQuotes() {
     final String text = """
       from typing import TypedDict
@@ -1901,6 +2164,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42637
+  @Test
   public void testTypedDictValueAccessWithSingleQuotes() {
     final String text = """
       from typing import TypedDict
@@ -1919,6 +2183,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42637
+  @Test
   public void testTypedDictValueAccessHalfTyped() {
     final String text = """
       from typing import TypedDict
@@ -1940,6 +2205,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-36008
+  @Test
   public void testTypedDictDefinition() {
     final List<String> suggested = doTestByText("""
                                                   from typing import TypedDict
@@ -1959,6 +2225,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-38438
+  @Test
   public void testPythonCompletionRankingForImportKeyword() {
     myFixture.configureByText(PythonFileType.INSTANCE, "im<caret>");
     myFixture.completeBasic();
@@ -1971,12 +2238,14 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-10184
+  @Test
   public void testHasattrSimpleAnd() {
     String[] inList = {"foo", "bar"};
     doTestHasattrContributor(inList, null);
   }
 
   // PY-10184
+  @Test
   public void testHasattrAndWithNot() {
     String[] inList = {"foo", "baz"};
     String[] notInList = {"bar"};
@@ -1984,24 +2253,28 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-10184
+  @Test
   public void testHasattrIfPyramidAndOr() {
     String[] inList = {"foo", "qux", "corge", "bar", "baz", "quux", "quuz"};
     doTestHasattrContributor(inList, null);
   }
 
   // PY-10184
+  @Test
   public void testHasattrInElseBranch() {
     String[] notInList = {"ajjj"};
     doTestHasattrContributor(null, notInList);
   }
 
   // PY-10184
+  @Test
   public void testHasattrInElseBranchAfterElif() {
     String[] notInList = {"foo1", "foo2"};
     doTestHasattrContributor(null, notInList);
   }
 
   // PY-10184
+  @Test
   public void testHasattrInElifBranch() {
     String[] inList = {"foo2"};
     String[] notInList = {"foo1"};
@@ -2009,18 +2282,21 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-10184
+  @Test
   public void testHasattrInRightPartOfAnd() {
     String[] inList = {"foo", "bar"};
     doTestHasattrContributor(inList, null);
   }
 
   // PY-10184
+  @Test
   public void testHasattrInConditionalExpression() {
     String[] inList = {"foo", "bar"};
     doTestHasattrContributor(inList, null);
   }
 
   // PY-39956
+  @Test
   public void testDuplicatesFromProvider() {
     final String testName = getTestName(true);
 
@@ -2035,6 +2311,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-38172
+  @Test
   public void testNoPrivateStubElementsInCompletionForCollectionsModule() {
     PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
       import collections
@@ -2049,11 +2326,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-38172
+  @Test
   public void testPrivateStubElementsNotSuggestedInPyFiles() {
     doMultiFileTest();
   }
 
   // PY-38172
+  @Test
   public void testPrivateStubElementsSuggestedInOtherPyiStubs() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("a.pyi");
@@ -2062,6 +2341,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42520
+  @Test
   public void testNoRepeatingNamedArgs() {
     runWithLanguageLevel(
       LanguageLevel.getLatest(),
@@ -2074,6 +2354,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-42772
+  @Test
   public void testNoPositionalOnlyArgumentsSuggestion() {
     runWithLanguageLevel(
       LanguageLevel.getLatest(),
@@ -2090,11 +2371,13 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-25832
+  @Test
   public void testTypeVarBoundAttributes() {
     runWithLanguageLevel(LanguageLevel.getLatest(), this::doTest);
   }
 
   // PY-25832
+  @Test
   public void testTypeVarConstraintsAttributes() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       List<String> variants = doTestByFile();
@@ -2103,6 +2386,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-25832
+  @Test
   public void testTypeVarClassObjectBoundAttributes() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       List<String> variants = doTestByFile();
@@ -2112,17 +2396,20 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-53200
+  @Test
   public void testMethodNamesSuggestedWithoutParameterListIfItIsAlreadyExist() {
     final List<String> suggested = doMultiFileTestCompletionVariants();
     assertContainsElements(suggested, "something_a", "something_b");
   }
 
   // PY-17627
+  @Test
   public void testClassAttributeDefinedInClassMethod() {
     doTest();
   }
 
   // PY-34617
+  @Test
   public void testVersionCheckAtFileLevel() {
     runWithLanguageLevel(LanguageLevel.PYTHON27, () -> {
       List<String> suggested = doTestByFile();
@@ -2132,6 +2419,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-34617
+  @Test
   public void testVersionCheckAtClassLevel() {
     runWithLanguageLevel(LanguageLevel.PYTHON25, () -> {
       List<String> suggested = doTestByFile();
@@ -2141,6 +2429,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-34617
+  @Test
   public void testVersionCheckInClassInsideMethod() {
     runWithLanguageLevel(LanguageLevel.PYTHON310, () -> {
       List<String> suggested = doTestByFile();
@@ -2202,16 +2491,19 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-62208
+  @Test
   public void testImportableNamesNotSuggestedImmediatelyInsideClassBody() {
     doMultiFileTest();
   }
 
   // PY-62208
+  @Test
   public void testImportableNamesSuggestedInsideOtherStatementsInsideClassBody() {
     doMultiFileTest();
   }
 
   // PY-62208
+  @Test
   public void testImportableNamesNotSuggestedImmediatelyInsideMatchStatement() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       doMultiFileTest();
@@ -2219,6 +2511,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-62208
+  @Test
   public void testImportableFunctionsAndVariablesNotSuggestedInsideTypeHints() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       doMultiFileTest();
@@ -2226,6 +2519,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-62208
+  @Test
   public void testImportableFunctionsAndVariablesNotSuggestedInsidePatterns() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       myFixture.copyDirectoryToProject(getTestName(true), "");
@@ -2239,21 +2533,25 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-62208
+  @Test
   public void testNotReExportedNamesFromPrivateModulesNotSuggested() {
     doMultiFileTest();
   }
 
   // PY-62208
+  @Test
   public void testReExportedNamesFromPrivateModulesAreSuggested() {
     doMultiFileTest();
   }
 
   // PY-62208
+  @Test
   public void testAlreadyImportedNamesNotSuggestedTwice() {
     doMultiFileTest();
   }
 
   // PY-83412
+  @Test
   public void testImportableNamesNotSuggestedInTheMiddleOfAssignmentTargets() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("a.py");
@@ -2262,6 +2560,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-62208
+  @Test
   public void testAlreadyImportedNamesNotSuggestedTwiceInsidePatterns() {
     runWithLanguageLevel(LanguageLevel.getLatest(), () -> {
       myFixture.copyDirectoryToProject(getTestName(true), "");
@@ -2274,6 +2573,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   // PY-62203 PY-84778
+  @Test
   public void testMatchingSymbolsAndModulesSuggestedTogether() {
     myFixture.copyDirectoryToProject(getTestName(true), "");
     myFixture.configureByFile("a.py");
@@ -2282,6 +2582,7 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
   }
 
   @TestFor(issues="PY-79218")
+  @Test
   public void test() {
     doTestByText(
       """
