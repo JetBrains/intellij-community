@@ -46,6 +46,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.CheckinProjectPanel
 import com.intellij.openapi.vcs.FileStatus
@@ -157,6 +158,8 @@ class LineStatusTrackerManager(
 
   companion object {
     private val LOG = logger<LineStatusTrackerManager>()
+
+    private val EDITOR_RELEASED_KEY = Key.create<Boolean>("LineStatusTrackerManager.EditorReleased")
 
     @ProjectLevel
     val TOPIC: Topic<Listener> = Topic(Listener::class.java, Topic.BroadcastDirection.NONE)
@@ -784,7 +787,7 @@ class LineStatusTrackerManager(
       val editorFactory = EditorFactory.getInstance()
       for (editor in editorFactory.editorList) {
         if (isTrackedEditor(editor)) {
-          requestTrackerFor(editor.document, editor)
+          requestTrackerFor(editor.document, EditorRequester(editor))
         }
       }
       editorFactory.addEditorFactoryListener(this, disposable)
@@ -796,26 +799,37 @@ class LineStatusTrackerManager(
       val modalityState = ModalityState.current()
       coroutineScope.launch(Dispatchers.EDT + modalityState.asContextElement()) {
         if (isTrackedEditor(editor)) {
-          requestTrackerFor(editor.document, editor)
+          requestTrackerFor(editor.document, EditorRequester(editor))
         }
       }
     }
 
     override fun editorReleased(event: EditorFactoryEvent) {
       val editor = event.editor
-      if (isTrackedEditor(editor)) {
-        releaseTrackerFor(editor.document, editor)
+      // Editor.isDisposed stays false until each listener gets this event.
+      editor.putUserData(EDITOR_RELEASED_KEY, true)
+
+      // The file of the document can be gone by now, so the release does not check isTrackedEditor.
+      val document = editor.document
+      val requester = EditorRequester(editor)
+      if (forcedDocuments[document]?.contains(requester) == true) {
+        releaseTrackerFor(document, requester)
       }
     }
 
     private fun isTrackedEditor(editor: Editor): Boolean {
       // can't filter out "!isInLocalFileSystem" files, custom VcsBaseContentProvider can handle them
       // check for isDisposed - light project in tests
-      return !project.isDisposed && !editor.isDisposed &&
+      return !project.isDisposed && !editor.isDisposed && editor.getUserData(EDITOR_RELEASED_KEY) != true &&
              (editor.project == null || editor.project == project) &&
              FileDocumentManager.getInstance().getFile(editor.document) != null
     }
   }
+
+  /**
+   * The requester of [MyEditorFactoryListener] for [editor]. No external requester is equal to it.
+   */
+  private data class EditorRequester(val editor: Editor)
 
   private inner class MyVirtualFileListener : BulkFileListenerBackgroundable {
     override fun before(events: List<VFileEvent>) {
@@ -1275,6 +1289,13 @@ class LineStatusTrackerManager(
         throw IllegalStateException("Couldn't await base contents") // NON-NLS
       }
     }
+  }
+
+  @TestOnly
+  @ApiStatus.Internal
+  @RequiresEdt
+  fun getTrackerRequesters(document: Document): List<Any> {
+    return forcedDocuments[document]?.toList().orEmpty()
   }
 
   @TestOnly

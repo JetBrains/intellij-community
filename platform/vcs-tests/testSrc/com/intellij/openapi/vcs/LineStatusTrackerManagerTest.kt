@@ -7,6 +7,10 @@ import com.intellij.openapi.application.ex.ApplicationEx
 import com.intellij.openapi.application.impl.TestOnlyThreading
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.EditorKind
+import com.intellij.openapi.editor.event.EditorFactoryEvent
+import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.FileDocumentManagerBase
@@ -202,6 +206,46 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
 
     lstm.releaseTrackerFor(document, requester)
     assertNull(lstm.getLineStatusTracker(document))
+  }
+
+  fun `test editor tracker request - file is deleted before the editor release`() {
+    val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
+    refreshCLM()
+
+    val document = file.document
+    val editorFactory = EditorFactory.getInstance()
+    val editor = editorFactory.createEditor(document, project, EditorKind.DIFF)
+    try {
+      UIUtil.dispatchAllInvocationEvents()
+      assertEquals(1, lstm.getTrackerRequesters(document).size)
+
+      removeLocalFile(FILE_1)
+      UIUtil.dispatchAllInvocationEvents()
+      assertNull(FileDocumentManager.getInstance().getFile(document))
+    }
+    finally {
+      editorFactory.releaseEditor(editor)
+    }
+    assertEmpty(lstm.getTrackerRequesters(document))
+  }
+
+  fun `test editor tracker request - pending request runs during the editor release`() {
+    val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
+    refreshCLM()
+
+    val document = file.document
+    val editorFactory = EditorFactory.getInstance()
+    // This listener is after the listener of the manager. The editor is not disposed yet.
+    editorFactory.addEditorFactoryListener(object : EditorFactoryListener {
+      override fun editorReleased(event: EditorFactoryEvent) {
+        UIUtil.dispatchAllInvocationEvents()
+      }
+    }, testRootDisposable)
+
+    val editor = editorFactory.createEditor(document, project, EditorKind.DIFF)
+    editorFactory.releaseEditor(editor)
+    UIUtil.dispatchAllInvocationEvents()
+    assertEmpty(lstm.getTrackerRequesters(document))
   }
 
   /**
