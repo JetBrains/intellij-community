@@ -116,7 +116,7 @@ internal class GitLabMergeRequestDiffProcessorViewModelImpl(
       }
 
     PreLoadingCodeReviewAsyncDiffViewModelDelegate.create(changesFetchFlow, changesSorter) { allChanges, change ->
-      GitLabMergeRequestDiffChangeViewModelImpl(this, project, allChanges, change)
+      GitLabMergeRequestDiffChangeViewModelImpl(this, project, localRepository, allChanges, change)
     }
   }
 
