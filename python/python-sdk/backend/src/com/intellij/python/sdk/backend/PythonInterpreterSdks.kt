@@ -50,7 +50,7 @@ class PythonInterpreterSdks(private val project: Project) : Disposable {
   fun sdkOf(key: PythonInterpreterKey): Sdk? = sdks[key]
 
   /** Every SDK. */
-  fun sdks(): List<Sdk> = sdks.values.toList()
+  fun sdks(): List<Sdk> = sdks.values.toMutableList()
 
   /** The key of [sdk], or `null` when this service does not hold it. */
   fun keyOf(sdk: Sdk): PythonInterpreterKey? = sdks.entries.firstOrNull { it.value === sdk }?.key
@@ -109,7 +109,7 @@ class PythonInterpreterSdks(private val project: Project) : Disposable {
   }
 
   override fun dispose() {
-    val all = sdks.values.toList()
+    val all = sdks.values.toMutableList()
     sdks.clear()
     all.forEach(::dispose)
   }

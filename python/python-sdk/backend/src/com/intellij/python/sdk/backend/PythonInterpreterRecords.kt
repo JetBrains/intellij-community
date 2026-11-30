@@ -135,7 +135,7 @@ class PythonInterpreterRecords(private val project: Project) : PersistentStateCo
   fun recordOf(key: PythonInterpreterKey): StoredInterpreter? = records[key]
 
   /** Every key that has a record. */
-  fun keys(): Set<PythonInterpreterKey> = records.keys.toSet()
+  fun keys(): Set<PythonInterpreterKey> = records.keys.toHashSet()
 
   /** Stores [record] as the record of [key], and replaces the one stored before. Reports a change when it differs. */
   fun put(key: PythonInterpreterKey, record: StoredInterpreter) {
