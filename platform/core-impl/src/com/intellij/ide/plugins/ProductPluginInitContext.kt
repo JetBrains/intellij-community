@@ -278,6 +278,10 @@ class ProductPluginInitContext(
 
           /* Compatibility Layer */
 
+          if (isExternalNonBundledDescriptor && doesRequirePlugin(descriptor, PHP_PLUGIN_ID)) {
+            yieldIfResolves(DependencyRef.of(PHP_BACKEND_MODULE_ID))
+          }
+
           if (doesDependOnPluginAlias(descriptor, JAVA_PLUGIN_ALIAS_ID)) {
             yieldIfResolves(DependencyRef.of(JAVA_BACKEND_MODULE_ID))
           }
@@ -293,6 +297,9 @@ class ProductPluginInitContext(
           }
         }
 
+        if (descriptor is DependsSubDescriptor && descriptor.dependsTargetId == PHP_PLUGIN_ID && isExternalNonBundledPlugin(descriptor)) {
+          yieldIfResolves(DependencyRef.of(PHP_BACKEND_MODULE_ID))
+        }
       }
     }
 
@@ -390,6 +397,13 @@ private fun doesDependOnPluginAlias(plugin: IdeaPluginDescriptorImpl, aliasId: P
 private fun doesDependOnModule(plugin: IdeaPluginDescriptorImpl, moduleId: PluginModuleId): Boolean =
   plugin.moduleDependencies.modules.any { it == moduleId }
 
+/**
+ * Returns `true` when [plugin] declares a mandatory `<depends>` or a `<plugin>` dependency on [pluginId].
+ * An optional `<depends>` does not count.
+ */
+private fun doesRequirePlugin(plugin: IdeaPluginDescriptorImpl, pluginId: PluginId): Boolean =
+  plugin.dependencies.any { it.pluginId == pluginId && !it.isOptional } || plugin.moduleDependencies.plugins.any { it == pluginId }
+
 private fun isExternalNonBundledPlugin(plugin: IdeaPluginDescriptorImpl): Boolean =
   !plugin.isBundled && !PluginManagerCore.isVendorJetBrains(plugin.vendor) ||
   plugin.pluginId.idString == "com.intellij.monorepo.devkit"
@@ -462,6 +476,12 @@ private val javaBasicModulesExtractedFromJavaPlugin = arrayOf(
 ).map { PluginModuleId(it, PluginModuleId.JETBRAINS_NAMESPACE) }
 
 private val PHP_PLUGIN_ID = PluginId.getId("com.jetbrains.php")
+
+/**
+ * The backend module of the PHP plugin `com.jetbrains.php`. It loads only when `intellij.platform.backend` is available.
+ * An external plugin that requires the PHP plugin gets a hard dependency on it.
+ */
+private val PHP_BACKEND_MODULE_ID = PluginModuleId("intellij.php.backend", PluginModuleId.JETBRAINS_NAMESPACE)
 
 /**
  * Content modules that moved from the PHP plugin `com.jetbrains.php` to the plugin `com.jetbrains.php.basic`.

@@ -1394,10 +1394,75 @@ internal class PluginDependenciesTest {
       dependencies { plugin("com.intellij.javascript.basic") }
     }.installAt(pluginDirPath)
 
-    private fun `php plugin`() = plugin("com.jetbrains.php") {
+    /**
+     * With [isBackendAvailable] `null`, the plugin has no module `intellij.php.backend`.
+     * With `false`, the module does not load, as in the light mode, where `intellij.platform.backend` is not available.
+     */
+    private fun `php plugin`(isBackendAvailable: Boolean? = null) = plugin("com.jetbrains.php") {
       vendor = "JetBrains"
       dependencies { plugin("com.jetbrains.php.basic") }
+      if (isBackendAvailable != null) {
+        content(namespace = "jetbrains") {
+          module("intellij.php.backend") {
+            packagePrefix = "com.jetbrains.php.backend"
+            moduleVisibility = ModuleVisibilityValue.PUBLIC
+            if (!isBackendAvailable) {
+              dependencies { module("unavailable.module") }
+            }
+          }
+        }
+      }
     }.installAt(pluginDirPath)
+
+    @Test
+    fun `external descriptor that requires php plugin is not loaded without php backend module`() {
+      `php basic plugin`()
+      `php plugin`(isBackendAvailable = false)
+      `php consumers`()
+
+      val pluginSet = buildPluginSet()
+
+      assertThat(pluginSet).hasExactlyEnabledPlugins(
+        "com.jetbrains.php.basic", "com.jetbrains.php", "external.optional", "jetbrains.required",
+      )
+      val externalOptional = pluginSet.getEnabledPlugin("external.optional")
+      val optionalPart = externalOptional.dependencies.single { it.pluginId == PluginId.getId("com.jetbrains.php") }.subDescriptor!!
+      assertThat(pluginSet.resolvedPluginSet.getExclusionReason(optionalPart)).isNotNull
+    }
+
+    @Test
+    fun `external descriptor that requires php plugin gets php backend module`() {
+      `php basic plugin`()
+      `php plugin`(isBackendAvailable = true)
+      `php consumers`()
+
+      val pluginSet = buildPluginSet()
+
+      assertThat(pluginSet).hasExactlyEnabledPlugins(
+        "com.jetbrains.php.basic", "com.jetbrains.php",
+        "external.required", "external.depends", "external.optional", "jetbrains.required",
+      )
+      val phpBackend = pluginSet.getEnabledModule("intellij.php.backend")
+      assertThat(pluginSet.getEnabledPlugin("external.required")).hasTransitiveParentClassloaders(phpBackend)
+      assertThat(pluginSet.getEnabledPlugin("external.depends")).hasTransitiveParentClassloaders(phpBackend)
+      val externalOptional = pluginSet.getEnabledPlugin("external.optional")
+      val optionalPart = externalOptional.dependencies.single { it.pluginId == PluginId.getId("com.jetbrains.php") }.subDescriptor!!
+      assertThat(pluginSet.resolvedPluginSet.getExclusionReason(optionalPart)).isNull()
+      // a v1 optional part uses the class loader of its main plugin, so the main plugin gets the parent
+      assertThat(externalOptional).hasTransitiveParentClassloaders(phpBackend)
+    }
+
+    private fun `php consumers`() {
+      plugin("external.required") { dependencies { plugin("com.jetbrains.php") } }.installAt(pluginDirPath)
+      plugin("external.depends") { depends("com.jetbrains.php") }.installAt(pluginDirPath)
+      plugin("external.optional") {
+        depends("com.jetbrains.php", configFile = "php.xml") { applicationServiceImpl("php.service") }
+      }.installAt(pluginDirPath)
+      plugin("jetbrains.required") {
+        vendor = "JetBrains"
+        dependencies { plugin("com.jetbrains.php") }
+      }.installAt(pluginDirPath)
+    }
 
     @Test
     @SystemProperty(propertyKey = "enable.implicit.json.dependency", propertyValue = "true")
