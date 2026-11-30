@@ -6,6 +6,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.python.sdk.backend.impl.PythonInterpreterStore
 import com.intellij.python.sdk.common.PyInterpreterRef
+import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
 import kotlinx.coroutines.CoroutineScope
@@ -120,6 +121,14 @@ class PythonInterpreterRegistry(project: Project, scope: CoroutineScope) {
    * records, so the computation of a snapshot does not call it.
    */
   suspend fun findEnsuringRecord(key: PythonInterpreterKey): PythonInterpreter? = store.findEnsuringRecord(key)
+
+  /**
+   * Why the last computation built no interpreter for the record of [key], or `null`. Examples are an environment that
+   * the tool does not find, and a target that the project does not have. The result is also `null` when the computation
+   * built the interpreter, when [key] has no record, when the owner of [key] is not loaded yet, and before the first
+   * computation. Call [findEnsuringRecord] first for an answer that reads the record of [key].
+   */
+  fun unavailableReasonIfReady(key: PythonInterpreterKey): PyError? = store.unavailableReasonIfReady(key)
 
   /**
    * The interpreters of all the [PyProject]s of this project, for All Interpreters. That page shows them as a history.

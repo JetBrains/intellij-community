@@ -84,12 +84,15 @@ sealed interface ModuleSdkState {
   class NoSdk internal constructor(val sdkConfigInstruction: SdkForModuleConfigInstruction?) : ModuleSdkState
 
   /**
-   * The project names the interpreter of [key] by its interpreter library entry, but the interpreter is unavailable: its
-   * environment is gone. No configurator chooses another interpreter for it. [sdkConfigInstruction] installs the tool
-   * of the manager of the ref of [key], or makes the environment again, or it is `null` when neither is possible.
+   * The project names the interpreter of [key] by its interpreter library entry, but the interpreter is unavailable. For
+   * example, its environment is gone, or it was never on this machine. [reason] says why, or it is `null` when the
+   * registry gives no cause, see [com.intellij.python.sdk.backend.PythonInterpreterRegistry.unavailableReasonIfReady].
+   * No configurator chooses another interpreter for it. [sdkConfigInstruction] installs the tool of the manager of the
+   * ref of [key], or makes the environment again, or it is `null` when neither is possible.
    */
   class Unavailable internal constructor(
     val key: PythonInterpreterKey,
+    val reason: PyError?,
     val sdkConfigInstruction: SdkForModuleConfigInstruction?,
   ) : ModuleSdkState
 }

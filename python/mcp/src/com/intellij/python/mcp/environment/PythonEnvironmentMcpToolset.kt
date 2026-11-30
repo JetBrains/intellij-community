@@ -87,7 +87,8 @@ class PythonEnvironmentMcpToolset : McpToolset {
       is ModuleSdkState.HasSdk -> null
       is ModuleSdkState.NoSdk -> describeInstruction(moduleInfo.sdkConfigInstruction)
       is ModuleSdkState.Unavailable ->
-        "The interpreter that this module names is unavailable: its environment is gone. " +
+        "The interpreter that this module names is unavailable" +
+        (moduleInfo.reason?.let { ": ${it.message}" } ?: "") + ". " +
         (describeInstruction(moduleInfo.sdkConfigInstruction) ?: "")
     }
 

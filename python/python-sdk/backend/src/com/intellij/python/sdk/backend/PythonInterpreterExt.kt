@@ -11,6 +11,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFile
@@ -226,11 +227,18 @@ val PythonInterpreter.lifetime: Disposable?
 fun PythonInterpreter.asItem(): PyInterpreterItem = buildItem()
 
 /**
- * The row of the interpreter of this key, which an interpreter library entry names while its environment is gone. It is
- * `[invalid]`, and its reason names the environment and its manager. It reads no file and runs nothing.
+ * The row of the interpreter of this key, which an interpreter library entry of [project] names while the interpreter is
+ * unavailable. It is `[invalid]`, and its reason names the environment and its manager. The reason says that the
+ * environment is gone only when the record of this key holds the version or the `sys.path`, which only a resolve
+ * writes. It adds the cause that [PythonInterpreterRegistry.unavailableReasonIfReady] gives. It reads no file and runs
+ * nothing.
  */
 @Internal
-fun PythonInterpreterKey.asUnavailableItem(): PyInterpreterItem = buildUnavailableItem()
+fun PythonInterpreterKey.asUnavailableItem(project: Project): PyInterpreterItem {
+  val record = PythonInterpreterRecords.getInstance(project).recordOf(this)
+  val resolvedBefore = record != null && (record.version != null || record.sysPath.isNotEmpty())
+  return buildUnavailableItem(resolvedBefore, PythonInterpreterRegistry.getInstance(project).unavailableReasonIfReady(this))
+}
 
 /** The flavor this interpreter was set up with. */
 val PythonInterpreter.flavor: PythonSdkFlavor<*>

@@ -543,7 +543,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val entryKey = pyProject.entryKey
     val interpreter = pyProject.interpreter
                       ?: entryKey?.let { PythonInterpreterRegistry.getInstance(project).findEnsuringRecord(it) }
-                      ?: return entryKey?.let(::unavailableInterpreterDto)
+                      ?: return entryKey?.let { unavailableInterpreterDto(project, it) }
     // The other way was here: a remote or target SDK (WSL, SSH, Docker) used to be left out, and is now reported like
     // any other. Nothing below reads the interpreter's machine — the presentation is the label the classic widget
     // shows, and the dependency file is resolved from the module.
@@ -562,11 +562,12 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
   }
 
   /**
-   * The current interpreter of a project whose interpreter library entry names [key] while its environment is gone. It
-   * carries the problem, so the widget shows it as unavailable and the popup offers what [setupOptionsOf] gives.
+   * The current interpreter of a project whose interpreter library entry names [key] while the interpreter is
+   * unavailable. It carries the problem, so the widget shows it as unavailable and the popup offers what
+   * [setupOptionsOf] gives.
    */
-  private fun unavailableInterpreterDto(key: PythonInterpreterKey): PyInterpreterDto {
-    val item = key.asUnavailableItem()
+  private fun unavailableInterpreterDto(project: Project, key: PythonInterpreterKey): PyInterpreterDto {
+    val item = key.asUnavailableItem(project)
     return PyInterpreterDto(
       title = item.shortName,
       description = item.problem?.reason ?: item.description,

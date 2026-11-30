@@ -29,9 +29,10 @@ internal suspend fun PyProject.getModuleSdkStateImpl(
   // interpreter, so no configurator chooses another one for it.
   val key = residesOnModule.storedInterpreterKey()
   if (key != null) {
-    val interpreter = PythonInterpreterRegistry.getInstance(project).findEnsuringRecord(key)
+    val registry = PythonInterpreterRegistry.getInstance(project)
+    val interpreter = registry.findEnsuringRecord(key)
     if (interpreter != null) return ModuleSdkState.HasSdk(interpreter)
-    return ModuleSdkState.Unavailable(key, unavailableInstruction(key, configuratorsByTool))
+    return ModuleSdkState.Unavailable(key, registry.unavailableReasonIfReady(key), unavailableInstruction(key, configuratorsByTool))
   }
   // The legacy flow names the interpreter by the SDK of the module.
   val interpreter = residesOnModule.readStoredInterpreter()

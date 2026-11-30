@@ -46,6 +46,7 @@ import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.Result
+import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.pyProjects
@@ -102,9 +103,14 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    * One computed list, with one interpreter for each SDK. It compares by reference, so each recompute emits. It is a
    * list because [PythonInterpreter] compares by its ref, and two SDKs can have one ref. A set keeps only one of them, so
    * a lookup by the other SDK finds nothing. [recordsVersion] is the change count of [PythonInterpreterRecords] that the
-   * computation read, so a caller that changed the store can wait for a list that holds the change.
+   * computation read, so a caller that changed the store can wait for a list that holds the change. [failures] holds
+   * why the computation built no interpreter for a record, see [unavailableReasonIfReady].
    */
-  private class Computed(val interpreters: List<PythonInterpreter>, val recordsVersion: Long)
+  private class Computed(
+    val interpreters: List<PythonInterpreter>,
+    val recordsVersion: Long,
+    val failures: Map<PythonInterpreterKey, PyError>,
+  )
 
   private val state = MutableStateFlow<Computed?>(null)
 
@@ -122,8 +128,9 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
         .conflate()
         .collect {
           val recordsVersion = PythonInterpreterRecords.getInstance(project).versions.value
-          val interpreters = compute()
-          state.value = Computed(interpreters, recordsVersion)
+          val failures = HashMap<PythonInterpreterKey, PyError>()
+          val interpreters = compute(failures)
+          state.value = Computed(interpreters, recordsVersion, failures)
           // The roots of an interpreter that the registry no longer holds are of no use, see PythonInterpreterDetails.
           project.serviceIfCreated<PythonInterpreterRoots>()?.retain(interpreters.mapTo(mutableSetOf()) { it.key })
         }
@@ -136,6 +143,9 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   /** The last list, or `null` before the first computation. */
   val allIfReady: List<PythonInterpreter>?
     get() = state.value?.interpreters
+
+  /** See [com.intellij.python.sdk.backend.PythonInterpreterRegistry.unavailableReasonIfReady]. */
+  fun unavailableReasonIfReady(key: PythonInterpreterKey): PyError? = state.value?.failures?.get(key)
 
   /** The interpreters that [pyProject] owns, each time they change. The first value comes after the first computation. */
   fun interpretersFlow(pyProject: PyProject): Flow<List<PythonInterpreter>> =
@@ -421,17 +431,31 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
 
   /**
    * Every Python SDK that has a ref. A broken SDK, one without a home path or a target configuration, has none: no
-   * [PyProject] can address it, so it is not an interpreter.
+   * [PyProject] can address it, so it is not an interpreter. A record whose interpreter cannot be built puts the cause in
+   * [failures].
    */
-  private suspend fun compute(): List<PythonInterpreter> {
+  private suspend fun compute(failures: MutableMap<PythonInterpreterKey, PyError>): List<PythonInterpreter> {
     if (isInterpreterLibraryFlowEnabled()) {
       // The store holds the record of each interpreter, and the SDK is built from it. The key names the interpreter, so
       // nothing is adopted, and no change of the SDK data moves it.
       val records = PythonInterpreterRecords.getInstance(project)
       val sdks = PythonInterpreterSdks.getInstance(project)
       return records.keys().mapNotNull { key ->
-        val sdk = sdks.sdkOf(key) ?: buildSdk(key, records.recordOf(key) ?: return@mapNotNull null) ?: return@mapNotNull null
-        sdk.pythonInterpreterOfKey(project, key).successOrNull
+        val sdk = sdks.sdkOf(key) ?: when (val built = buildSdk(key, records.recordOf(key) ?: return@mapNotNull null)) {
+          null -> return@mapNotNull null
+          is Result.Failure -> {
+            failures[key] = built.error
+            return@mapNotNull null
+          }
+          is Result.Success -> built.result
+        }
+        when (val interpreter = sdk.pythonInterpreterOfKey(project, key)) {
+          is Result.Failure -> {
+            failures[key] = interpreter.error
+            null
+          }
+          is Result.Success -> interpreter.result
+        }
       }
     }
     // The computation writes nothing, so a caller under a modal progress can wait for it (PY-93821). An SDK of an older
@@ -441,20 +465,25 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
 
   /**
    * The SDK of [key], built from the ref of [key] and from [record], and held by [PythonInterpreterSdks]. `null` when
-   * the PyProject that owns [key] is not there yet, or when the ref names no environment any more: the record stays,
-   * so a later recompute builds the SDK, and a missing environment that comes back keeps the paths of the user.
+   * the PyProject that owns [key] is not there yet. A failure when the ref names no environment, or a target that the
+   * project does not have. The record stays in each case, so a later recompute builds the SDK, and a missing environment
+   * that comes back keeps the paths of the user.
    */
-  private suspend fun buildSdk(key: PythonInterpreterKey, record: PythonInterpreterRecords.StoredInterpreter): Sdk? {
+  private suspend fun buildSdk(key: PythonInterpreterKey, record: PythonInterpreterRecords.StoredInterpreter): PyResult<Sdk>? {
     // Not `getPyProjects`: the model waits for the first computation, and a modal dialog holds the JPS model back. A
     // module change recomputes, so the synchronization with the JPS model corrects this read.
     val pyProject = project.pyProjects.firstOrNull { it.baseDir == key.ownerDir } ?: return null
-    val fileSystem = key.ref.fileSystem(project) ?: return null
-    val (homePath, data) = fileSystem.sdkHomeAndData(pyProject, key.ref).successOrNull ?: return null
+    val fileSystem = key.ref.fileSystem(project)
+                     ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", key.ref.toString()))
+    val (homePath, data) = when (val homeAndData = fileSystem.sdkHomeAndData(pyProject, key.ref)) {
+      is Result.Failure -> return Result.failure(homeAndData.error)
+      is Result.Success -> homeAndData.result
+    }
     data.associatedModulePath = key.ownerDir.toString()
     applyRecord(data, record)
     val sdk = newSdk(homePath, data, suggestedName = null, knownVersion = record.version)
     holdSdk(key, sdk, fromRecord = true)
-    return sdk
+    return PyResult.success(sdk)
   }
 
   /**

@@ -32,6 +32,7 @@ import com.intellij.ui.LayeredIcon
 import com.intellij.util.SystemProperties
 import com.jetbrains.python.PythonInfo
 import com.jetbrains.python.Result
+import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.sdk.isRunAsRootViaSudo
@@ -112,19 +113,25 @@ private fun PythonInterpreter.environmentRoot(): String = when (this) {
 }
 
 /**
- * What a row draws for the interpreter that an interpreter library entry names while its environment is gone, see
+ * What a row draws for the interpreter that an interpreter library entry names while it is unavailable, see
  * [PythonInterpreterKey]. The row is `[invalid]`. The name is the env ref, as for an interpreter, so the user recognizes
  * it, and the reason names its manager. Only the manager knows whether the env ref is a path or a name, so the row
  * places the environment nowhere.
+ *
+ * The reason says that the environment is gone only when [resolvedBefore]: the record holds facts that only a resolve
+ * writes. Otherwise the environment was never on this machine, as after a fresh checkout. The message of [cause], when
+ * there is one, follows on its own line.
  */
-internal fun PythonInterpreterKey.buildUnavailableItem(): PyInterpreterItem {
+internal fun PythonInterpreterKey.buildUnavailableItem(resolvedBefore: Boolean, cause: PyError?): PyInterpreterItem {
   val envRef = ref.env.envRef.value
+  val key = if (resolvedBefore) "python.sdk.problem.environment.gone" else "python.sdk.problem.environment.missing"
+  val reason = message(key, envRef, ref.manager.value)
   return PyInterpreterItem(
     ref = ref,
     name = envRef,
     suffix = null,
     description = envRef,
-    problem = invalidProblem(message("python.sdk.problem.environment.gone", envRef, ref.manager.value)),
+    problem = invalidProblem(cause?.let { "$reason\n${it.message}" } ?: reason),
     icon = wrapIconWithWarningDecorator(AllIcons.Nodes.Unknown).rpcId(),
     isPathDerivedName = false,
   )
