@@ -425,4 +425,166 @@ class PyClassesTypeTest : PyCodeInsightTestCase() {
       myFixture.checkHighlighting(true, false, false)
     }
   }
+
+  /**
+   * An unannotated method takes the return type of the annotated method that it overrides, so its return statements must match that type.
+   */
+  @Nested
+  @TestFor(issues = ["PY-86287"], classes = [PyTypeCheckerInspection::class])
+  inner class UnannotatedOverrideReturnType {
+
+    @Test
+    fun `return value of an unannotated override must match the inherited return type`() = test("""
+      class Base:
+          def do(self) -> str:
+              return "a"
+
+      class Child(Base):
+          def do(self):
+              return 1
+      #              └ WARNING Expected type 'str', got 'Literal[1]' instead
+
+      expr = Child().do()
+      # └ TYPE str
+      """.trimIndent())
+
+    @Test
+    fun `return value of an unannotated override may be a subtype of the inherited return type`() = test("""
+      class Base:
+          def do(self) -> object:
+              return "a"
+
+      class Child(Base):
+          def do(self):
+              return 1
+      """.trimIndent())
+
+    @Test
+    fun `empty return of an unannotated override must match the inherited return type`() = test("""
+      class Base:
+          def do(self) -> int:
+              return 1
+
+      class Child(Base):
+          def do(self):
+              return
+      #       ^^^^^^ WARNING Expected type 'int', got 'None' instead
+      """.trimIndent())
+
+    @Test
+    fun `return value of an unannotated override of a generic base must match the type argument`() = test("""
+      class Base[T]:
+          def do(self) -> T: ...
+
+      class Child(Base[int]):
+          def do(self):
+              return "a"
+      #              ^^^ WARNING Expected type 'int', got 'Literal["a"]' instead
+
+      class Other(Base[str]):
+          def do(self):
+              return "a"
+      """.trimIndent())
+
+    @Test
+    fun `return value of an unannotated override of an unparameterized generic base is not checked`() = test("""
+      class Base[T]:
+          def do(self) -> T: ...
+
+      class Child(Base):
+          def do(self):
+              return 1
+      """.trimIndent())
+
+    @Test
+    fun `bare return of an unannotated property setter override is not checked against the getter`() = test("""
+      class Base:
+          @property
+          def name(self) -> str:
+              return "a"
+
+          @name.setter
+          def name(self, value: str) -> None: ...
+
+      class Child(Base):
+          @Base.name.setter
+          def name(self, value):
+              if not value:
+                  return
+      """.trimIndent())
+
+    @Test
+    fun `unannotated implementation of overloads in an override is not checked against the base return type`() = test("""
+      from typing import overload
+
+      class Base:
+          def get(self, key) -> int:
+              return 1
+
+      class Child(Base):
+          @overload
+          def get(self, key: int) -> int: ...
+          @overload
+          def get(self, key: str) -> str: ...
+          def get(self, key):
+              return "a"
+      """.trimIndent())
+
+    @Test
+    fun `return value of an unannotated async override must match the inherited return type`() = test("""
+      class Base:
+          async def do(self) -> int:
+              return 1
+
+      class Child(Base):
+          async def do(self):
+              return "a"
+      #              ^^^ WARNING Expected type 'int', got 'Literal["a"]' instead
+      """.trimIndent())
+
+    @Test
+    fun `unannotated override returning self matches an inherited Self return type`() = test("""
+      from typing import Self
+
+      class Base:
+          def clone(self) -> Self:
+              return self
+
+      class Child(Base):
+          def clone(self):
+              return self
+      """.trimIndent())
+
+    @Test
+    fun `unannotated __new__ override returning the super call matches an inherited Self return type`() = test("""
+      class Name(str):
+          def __new__(cls, value):
+              return super().__new__(cls, value)
+
+      class Mapping(dict):
+          def __new__(cls, *args, **kwargs):
+              return super().__new__(cls, *args, **kwargs)
+      """.trimIndent())
+
+    @Test
+    fun `unannotated override of an unannotated method is not checked`() = test("""
+      class Base:
+          def do(self):
+              return "a"
+
+      class Child(Base):
+          def do(self):
+              return 1
+      """.trimIndent())
+
+    @Test
+    fun `unannotated function outside a class is not checked`() = test("""
+      def do():
+          return 1
+
+      class Base:
+          def do(self) -> str:
+              return "a"
+      """.trimIndent())
+  }
 }

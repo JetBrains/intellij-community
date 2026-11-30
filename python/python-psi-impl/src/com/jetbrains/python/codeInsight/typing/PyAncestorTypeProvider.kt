@@ -11,6 +11,7 @@ import com.jetbrains.python.psi.types.PyFunctionType
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeProviderBase
 import com.jetbrains.python.psi.types.TypeEvalContext
+import com.jetbrains.python.pyi.PyiUtil
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -70,12 +71,26 @@ private fun getOverriddenFunction(function: PyFunction, context: TypeEvalContext
     }
   }
 
+  if (propertyAccessorKind(firstSuperMethod) != propertyAccessorKind(function)) return null
+
   val superClass = firstSuperMethod.containingClass
   return if (superClass != null && PyNames.OBJECT != superClass.name) {
     firstSuperMethod
   }
   else null
 }
+
+/**
+ * [PyNames.SETTER] or [PyNames.DELETER] for an accessor that a decorator like `@name.setter` defines, `null` for other methods.
+ * A getter and its setter have the same name, so the search for an overridden method can find either of them.
+ */
+private fun propertyAccessorKind(function: PyFunction): String? =
+  function.decoratorList?.decorators?.firstNotNullOfOrNull { decorator ->
+    decorator.qualifiedName
+      ?.takeIf { it.componentCount > 1 }
+      ?.lastComponent
+      ?.takeIf { it == PyNames.SETTER || it == PyNames.DELETER }
+  }
 
 /**
  * Get function return type from supertype.
@@ -85,10 +100,11 @@ private fun getOverriddenFunction(function: PyFunction, context: TypeEvalContext
  *
  * TODO: switch to return type direct usage when type information source will be available.
  */
-private fun getReturnTypeFromSupertype(function: PyFunction, context: TypeEvalContext): Ref<PyType>? {
+internal fun getReturnTypeFromSupertype(function: PyFunction, context: TypeEvalContext): Ref<PyType>? {
   val overriddenFunction = getOverriddenFunction(function, context)
 
-  if (overriddenFunction != null) {
+  // The overloads of an implementation give its return type.
+  if (overriddenFunction != null && PyiUtil.getOverloads(function, context).isEmpty()) {
     val superFunctionAnnotation = PyTypingTypeProvider.getReturnTypeAnnotation(overriddenFunction, context)
     if (superFunctionAnnotation != null) {
       val typeRef = PyTypingTypeProvider.getType(superFunctionAnnotation, context)

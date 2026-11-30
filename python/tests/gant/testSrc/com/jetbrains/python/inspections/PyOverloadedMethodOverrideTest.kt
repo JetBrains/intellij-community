@@ -119,6 +119,7 @@ class PyOverloadedMethodOverrideTest : PyCodeInsightTestCase() {
     """)
 
   // The check compares the return types only when both methods declare them, as for a method with no overloads (PY-87372).
+  // The type checker still checks the return statements of the override against the inherited return type.
   @Test
   fun `single method with no return annotation over the overloads of the base method`() = test("""
     from typing import overload
@@ -134,6 +135,7 @@ class PyOverloadedMethodOverrideTest : PyCodeInsightTestCase() {
     class B(A):
         def foo(self, x: object):
             return None
+    #              ^^^^ WARNING Expected type 'int | str', got 'None' instead
     """)
 
   @Test
@@ -150,7 +152,7 @@ class PyOverloadedMethodOverrideTest : PyCodeInsightTestCase() {
 
     class B(A):
         def foo(self, x: int): # WARNING Signature of method 'B.foo()' does not match signature of the base method in class 'A'
-            return None
+            return x
     """)
 
   @Test
