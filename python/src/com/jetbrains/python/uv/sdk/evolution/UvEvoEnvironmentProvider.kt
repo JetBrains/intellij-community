@@ -23,13 +23,19 @@ import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.python.sdk.common.evolution.EvoLoadResultDto
 import com.intellij.python.sdk.common.evolution.EvoRecreateDto
 import com.intellij.python.sdk.common.evolution.EvoSectionDto
+import com.intellij.python.sdk.common.evolution.EvoToolActionDto
 import com.intellij.python.uv.backend.PyUvBundle
 import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.python.uv.backend.UvSystemPythonService
+import com.intellij.python.uv.backend.UnmetUvVersion
+import com.intellij.python.uv.backend.unmetRequiredUvVersion
 import com.intellij.python.uv.backend.cli.uv.UvPythonEntry
 import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.python.uv.common.icons.PythonUvCommonIcons
+import com.jetbrains.python.Result
+import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.getOrNull
 import com.jetbrains.python.packaging.PyVersionSpecifiers
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.evolution.requiresPython
@@ -119,7 +125,7 @@ internal class UvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    * whatever interpreter it is asked for.
    */
   override suspend fun recreateSpecFor(context: EvoToolContext, leaf: EvoLeafDto): EvoRecreateDto? {
-    val versions = context.cached(VERSIONS_KEY) { supportedPythonVersions(context) }.takeIf { it.isNotEmpty() } ?: return null
+    val versions = context.cached(VERSIONS_KEY) { supportedPythonVersions(context) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
     // Without a `pyproject.toml` there is no project for `uv sync` to read, so the rebuilt env can only come back empty.
     return EvoRecreateDto(options = versions, canSyncPackages = context.workspace.baseDir.resolve(PY_PROJECT_TOML).exists())
   }
@@ -159,7 +165,7 @@ internal class UvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    */
   override suspend fun addNewEnvSpec(context: EvoToolContext, section: EvoSectionDto): EvoAddNewDto? {
     // Probed once per request, not once per section: a node with several folders offers the same versions in each.
-    val versions = context.cached(VERSIONS_KEY) { supportedPythonVersions(context) }.takeIf { it.isNotEmpty() } ?: return null
+    val versions = context.cached(VERSIONS_KEY) { supportedPythonVersions(context) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
     val container = section.addNewFolderPath?.let { Path.of(it) } ?: context.workspace.baseDir
     val taken = listEntryNames(container)
     return EvoAddNewDto(
@@ -180,24 +186,26 @@ internal class UvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    * Entries are grouped down to `major.minor` because that is the granularity uv is actually asked for:
    * `UvLowLevel.initializeEnvironment` passes `--python <major>.<minor>`, so within one such group the choice of build is
    * uv's to make, not the user's.
+   *
+   * A failure carries the error of uv, see [UvSystemPythonService.listEntries].
    */
-  private suspend fun supportedPythonVersions(context: EvoToolContext): List<EvoAddNewOptionDto> {
+  private suspend fun supportedPythonVersions(context: EvoToolContext): PyResult<List<EvoAddNewOptionDto>> {
     val baseDir = context.workspace.baseDir
     // The listing every node shares, taken once per project — see [UvSystemPythonService]. This node used to ask uv
     // again with the project's `requires-python` as uv's own positional request, which cost a second scan of the
     // machine for a list the first one already held.
-    val entries = UvSystemPythonService.listEntries(context.fileSystem, baseDir)
+    val entries = UvSystemPythonService.listEntries(context.fileSystem, baseDir).getOr { return it }
     // So the constraint is applied here instead. `PyVersionSpecifiers` is what the widget filters with everywhere else,
     // and it reads a Poetry-style caret that uv rejects outright — so a `requires-python = "^3.13"` now lists the
     // versions it means rather than nothing. uv still refuses that constraint itself when it comes to `uv sync`.
     val accepts = PyVersionSpecifiers(requiresPython(baseDir) ?: "")
-    return entries
+    return PyResult.success(entries
       .filter { accepts.isValid(it.versionParts.languageLevel) }
       .groupBy { it.versionParts.major to it.versionParts.minor }
       .entries
       .sortedWith(compareByDescending<Map.Entry<Pair<Int, Int>, List<UvPythonEntry>>> { it.key.first }
                     .thenByDescending { it.key.second })
-      .map { (_, group) -> group.toOption() }
+      .map { (_, group) -> group.toOption() })
   }
 
   /**
@@ -212,10 +220,15 @@ internal class UvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    * interpreters a declared environment admits — the row is then both the environment and the way to make it.
    *
    * Runs off one per-request cache, so this costs no extra uv call however many rows it touches.
+   *
+   * A uv that fails to list gives its own error as the warning, see [uvListFailureWarning].
    */
   override suspend fun decorate(context: EvoToolContext, result: EvoLoadResultDto): EvoLoadResultDto {
     if (result !is EvoLoadResultDto.Ok) return result
-    val versions = context.cached(VERSIONS_KEY) { supportedPythonVersions(context) }
+    val versions = when (val listed = context.cached(VERSIONS_KEY) { supportedPythonVersions(context) }) {
+      is Result.Failure -> return uvListFailureWarning(listed.error, unmetRequiredUvVersion(context.fileSystem, context.workspace.baseDir))
+      is Result.Success -> listed.result
+    }
     if (versions.isEmpty()) {
       val requiresPython = requiresPython(context.workspace.baseDir)
       return EvoLoadResultDto.Warning(
@@ -229,6 +242,21 @@ internal class UvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
       })
     })
   }
+}
+
+/**
+ * The warning of the uv node when uv fails to list the Pythons. It carries the error of uv. When the installed uv does
+ * not meet the `required-version` of the project, see [UnmetUvVersion], it offers to update uv, but only when the update
+ * reaches a version that meets the constraint. An update cannot help a project that asks for an older uv.
+ *
+ * It offers no other uv executable: the path of a tool is set for the whole machine, so a uv chosen for one project
+ * would apply to every other project too.
+ */
+internal fun uvListFailureWarning(error: PyError, unmet: UnmetUvVersion?): EvoLoadResultDto.Warning {
+  val update = unmet?.updateTarget?.let {
+    EvoToolActionDto(EvoToolActionDto.Kind.UPGRADE, UvPyTool.getInstance().fusId, targetVersion = it)
+  }
+  return EvoLoadResultDto.Warning(PyUvBundle.message("evolution.uv.list.failed", error.message), listOfNotNull(update))
 }
 
 /** All the interpreters uv listed for one `major.minor`, as the single option that version amounts to. */

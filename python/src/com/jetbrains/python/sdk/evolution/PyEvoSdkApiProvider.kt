@@ -99,6 +99,7 @@ import com.intellij.python.sdk.common.evolution.evoReusesExistingEnv
 import com.intellij.python.uv.backend.UvSystemPythonService
 import com.intellij.python.uv.backend.cli.uv.UvPythonEntry
 import com.intellij.python.uv.common.UV_TOOL_ID
+import com.jetbrains.python.Result
 import com.jetbrains.python.TraceContext
 import com.jetbrains.python.errorProcessing.ErrorSink
 import com.jetbrains.python.errorProcessing.PyError
@@ -228,7 +229,13 @@ internal suspend fun systemPythonOptions(
   fileSystem: FileSystemWithEel,
   envSpecifiers: String? = null,
 ): List<EvoAddNewOptionDto> {
-  if (useUvPythons(fileSystem)) return uvPythonOptions(baseDir, fileSystem, envSpecifiers)
+  if (useUvPythons(fileSystem)) {
+    // A failed uv listing, such as a `required-version` that the installed uv does not meet, leaves the IDE's own scan.
+    when (val options = uvPythonOptions(baseDir, fileSystem, envSpecifiers)) {
+      is Result.Success -> return options.result
+      is Result.Failure -> LOG.info("uv listed no Pythons for $baseDir, the IDE scans instead: ${options.error}")
+    }
+  }
   val eelApi = fileSystem.eelDescriptor.toEelApi()
   val accepts = versionFilter(baseDir, envSpecifiers)
   val installed = SystemPythonService().findSystemPythons(eelApi).filter { accepts(it.pythonInfo.languageLevel) }
@@ -309,10 +316,11 @@ private suspend fun uvPythonOptions(
   baseDir: Path,
   fileSystem: FileSystemWithEel,
   envSpecifiers: String?,
-): List<EvoAddNewOptionDto> {
+): PyResult<List<EvoAddNewOptionDto>> {
   val accepts = versionFilter(baseDir, envSpecifiers)
+  val entries = UvSystemPythonService.listEntries(fileSystem, baseDir).getOr { return it }
   val uvPythonDir = UvSystemPythonService.uvPythonDir(fileSystem, baseDir)
-  return UvSystemPythonService.listEntries(fileSystem, baseDir)
+  return PyResult.success(entries
     // CPython only. uv also offers PyPy and GraalPy, which are a different interpreter rather than another build of
     // this one, and nothing downstream is prepared to have an environment built on one.
     .filter { it.implementation == CPYTHON_IMPLEMENTATION }
@@ -321,7 +329,7 @@ private suspend fun uvPythonOptions(
     .groupBy({ it.first }, { it.second })
     .entries
     .sortedByDescending { it.key }
-    .map { (level, group) -> group.toOption(level.toPythonVersion(), uvPythonDir) }
+    .map { (level, group) -> group.toOption(level.toPythonVersion(), uvPythonDir) })
 }
 
 /** uv's name for the interpreter this widget can build environments on. */

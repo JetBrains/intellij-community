@@ -29,7 +29,12 @@ import org.jetbrains.annotations.Nls
 
 /** Failure of a lazy node [EvoTreeLazyNodeElement] loader; a warning is a soft "n/a", anything else an error. */
 internal sealed class EvoLoadException(message: String) : Exception(message)
-internal class EvoWarningException(message: String) : EvoLoadException(message)
+
+/** A soft "n/a". [actionRows] are what the user can do about it, shown under the message, see [EvoTreeToolActionLeafElement]. */
+internal class EvoWarningException(
+  message: String,
+  val actionRows: List<EvoTreeToolActionLeafElement> = emptyList(),
+) : EvoLoadException(message)
 internal class EvoErrorException(message: String) : EvoLoadException(message)
 
 enum class State { CREATED, LOADING, DONE, ERROR, NOT_AVAILABLE }
@@ -148,6 +153,16 @@ class EvoTreeMessageLeafElement(
   init {
     presentation.isEnabled = false
     this.state = state
+  }
+}
+
+/**
+ * A row under the warning of a tool node that acts on the tool, such as an update of the tool. It takes the place of
+ * environments, like [EvoTreeMessageLeafElement], so a later load of the node replaces it.
+ */
+class EvoTreeToolActionLeafElement(action: AnAction) : EvoTreeLeafElement(action) {
+  init {
+    state = State.DONE
   }
 }
 
@@ -414,7 +429,7 @@ class EvoTreeLazyNodeElement(
         catch (warning: EvoWarningException) {
           withContext(Dispatchers.EDT) {
             presentation.putClientProperty(ActionUtil.TOOLTIP_TEXT, warning.message)
-            showReason(warning.message)
+            showReason(warning.message, warning.actionRows)
             updateState(State.NOT_AVAILABLE, listeners)
           }
           // The tool answered, it just had nothing to offer — not a failure, and counted separately from one.
@@ -452,14 +467,19 @@ class EvoTreeLazyNodeElement(
    * carries the sign and the reason.
    */
   private val showsMessageOnly: Boolean
-    get() = sections.all { section -> section.elements.all { it is EvoTreeMessageLeafElement } }
+    get() = sections.all { section ->
+      section.elements.all { it is EvoTreeMessageLeafElement || it is EvoTreeToolActionLeafElement }
+    }
 
-  /** Puts [reason] where the "Loading…" row was, for a node that has no environment of its own to show instead. */
-  private fun showReason(reason: @Nls String?) {
+  /**
+   * Puts [reason] where the "Loading…" row was, for a node that has no environment of its own to show instead. The
+   * [actionRows] follow it.
+   */
+  private fun showReason(reason: @Nls String?, actionRows: List<EvoTreeToolActionLeafElement> = emptyList()) {
     if (!showsMessageOnly) return
     val message = reason ?: PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.failed")
     sections.clear()
-    sections.add(EvoTreeSection(elements = listOf(EvoTreeMessageLeafElement(message, State.DONE))))
+    sections.add(EvoTreeSection(elements = listOf(EvoTreeMessageLeafElement(message, State.DONE)) + actionRows))
   }
 
   /** Renders a failed load as a disabled row whose tooltip carries the reason. */

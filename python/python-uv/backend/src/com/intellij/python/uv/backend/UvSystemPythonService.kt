@@ -74,9 +74,9 @@ object UvSystemPythonService {
    * [baseDir] is where uv runs, so it reads that project's `.python-version` and `pyproject.toml`, exactly as the uv
    * node's own listing does.
    */
-  suspend fun findSystemPythons(fileSystem: FileSystemWithEel, baseDir: Path): List<UvSystemPython> {
-    val snapshot = snapshot(fileSystem, baseDir)
-    return snapshot.entries.toSystemPythons(snapshot.uvPythonDir)
+  suspend fun findSystemPythons(fileSystem: FileSystemWithEel, baseDir: Path): PyResult<List<UvSystemPython>> {
+    val snapshot = snapshot(fileSystem, baseDir).getOr { return it }
+    return PyResult.success(snapshot.entries.toSystemPythons(snapshot.uvPythonDir))
   }
 
   /**
@@ -84,13 +84,19 @@ object UvSystemPythonService {
    *
    * For a caller that wants uv's own entries rather than the interpreters they amount to — the uv node builds its
    * version rows from them. Shares the one listing, so asking costs no process of its own.
+   *
+   * A failure carries the error of uv, for example a `required-version` in `pyproject.toml` that the installed uv does
+   * not meet. A failure is not cached, so the next call asks uv again.
    */
-  suspend fun listEntries(fileSystem: FileSystemWithEel, baseDir: Path): List<UvPythonEntry> =
-    snapshot(fileSystem, baseDir).entries
+  suspend fun listEntries(fileSystem: FileSystemWithEel, baseDir: Path): PyResult<List<UvPythonEntry>> =
+    snapshot(fileSystem, baseDir).mapSuccess { it.entries }
 
-  /** Where uv installs the interpreters it manages, which is how one it installed is told from one it merely found. */
+  /**
+   * Where uv installs the interpreters it manages, which is how one it installed is told from one it merely found.
+   * `null` also when the listing failed, see [listEntries].
+   */
   suspend fun uvPythonDir(fileSystem: FileSystemWithEel, baseDir: Path): Path? =
-    snapshot(fileSystem, baseDir).uvPythonDir
+    snapshot(fileSystem, baseDir).getOrNull()?.uvPythonDir
 
   /**
    * Installs [target] with uv and returns the interpreter that landed.
@@ -106,7 +112,7 @@ object UvSystemPythonService {
     invalidate()
     // Found again by the same request uv was given. A full identifier (`cpython-3.8.20-macos-aarch64-none`) names one
     // build and comes back as that one; a bare version (`3.8`) comes back as whichever build uv chose for it.
-    val installed = listEntries(fileSystem, baseDir)
+    val installed = listEntries(fileSystem, baseDir).getOr { return it }
                       .firstOrNull { it.path != null && (it.key == target || it.versionParts.languageLevel == target) }
                       ?.path
                     ?: return PyResult.localizedError(PyUvBundle.message("uv.system.python.not.installed", target))
@@ -131,17 +137,20 @@ object UvSystemPythonService {
    *
    * [CACHE_TTL_MS] is short next to the ten minutes `SystemPythonService` holds the same kind of answer for, and an
    * install through this service clears it outright, so a version that arrives through the widget is never missed.
+   *
+   * A failure is not cached. The user can fix its cause, for example update uv, and the next open must see the fix.
    */
-  private suspend fun snapshot(fileSystem: FileSystemWithEel, baseDir: Path): Snapshot = lock.withLock {
+  private suspend fun snapshot(fileSystem: FileSystemWithEel, baseDir: Path): PyResult<Snapshot> = lock.withLock {
     val key = SnapshotKey(fileSystem.eelDescriptor, baseDir)
-    snapshots[key]?.takeIf { System.currentTimeMillis() - it.takenAt < CACHE_TTL_MS }?.let { return it }
-    val runtime = runtimeOrNull(fileSystem, baseDir) ?: return Snapshot(emptyList(), null, System.currentTimeMillis())
-    val entries = runtime.uvCli().python().list().getOrNull().orEmpty()
+    snapshots[key]?.takeIf { System.currentTimeMillis() - it.takenAt < CACHE_TTL_MS }?.let { return PyResult.success(it) }
+    val runtime = runtimeOrNull(fileSystem, baseDir)
+                  ?: return PyResult.localizedError(PyUvBundle.message("uv.system.python.executable.not.found"))
+    val entries = runtime.uvCli().python().list().getOr { return it }
     // Asked only to tell uv's own installs from the ones it merely found. uv's `key` cannot answer that: it carries the
     // full version (`cpython-3.15.0b4-…`) while the directory it installs into carries the short one
     // (`cpython-3.15-…`), so the two do not match for a pre-release.
     val uvPythonDir = runtime.uvCli().python().dir().getOrNull()?.trim()?.let { Path.of(it) }
-    return Snapshot(entries, uvPythonDir, System.currentTimeMillis()).also { snapshots[key] = it }
+    return PyResult.success(Snapshot(entries, uvPythonDir, System.currentTimeMillis()).also { snapshots[key] = it })
   }
 
   private val lock = Mutex()

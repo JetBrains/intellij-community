@@ -60,6 +60,17 @@ import javax.swing.Icon
 import com.intellij.python.sdk.common.evolution.requestEvoShowToolProcessOutput
 import kotlinx.coroutines.launch
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.ui.Messages
+import com.intellij.platform.ide.progress.withBackgroundProgress
+import com.intellij.python.pytools.common.FusId
+import com.intellij.python.pytools.common.PyToolApi
+import com.intellij.python.pytools.common.PyToolOperationResultDto
+import com.intellij.python.pytools.common.PyToolRequest
+import com.intellij.python.sdk.common.evolution.EvoToolActionDto
+import com.intellij.python.sdk.frontend.evolution.components.EvoTreeToolActionLeafElement
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val managePackagesAction = object : AnAction(
   { PySdkFrontendBundle.message("evo.sdk.python.packaging.interpreter.widget.manage.packages") },
@@ -109,6 +120,23 @@ private const val SHORTCUTS_NODE_ID: String = EvoNodeIds.SHORTCUTS
  */
 private const val PY_WORKSPACE_STRUCTURE_CONFIGURABLE_ID: String =
   "com.intellij.pycharm.community.ide.impl.configuration.interpreter.PyWorkspaceStructureConfigurable"
+
+/**
+ * Updates [tool] as Settings | Python | Package Managers does, and reports a failure in a dialog. The next load of a node
+ * asks the tool again, so a node that failed because the tool was too old lists its environments then.
+ */
+private suspend fun upgradeTool(project: Project, tool: FusId) {
+  val result = withBackgroundProgress(project, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.tool.upgrade.progress", tool.value)) {
+    PyToolApi.getInstance().upgrade(PyToolRequest(project.projectId(), tool))
+  }
+  when (result) {
+    is PyToolOperationResultDto.Success -> Unit
+    is PyToolOperationResultDto.Failure -> withContext(Dispatchers.EDT) {
+      @NlsSafe val message = result.message
+      Messages.showErrorDialog(project, message, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.tool.upgrade.error.title", tool.value))
+    }
+  }
+}
 
 @ApiStatus.Internal
 class EvoPySdkSwitchPopupFactory(
@@ -225,9 +253,23 @@ class EvoPySdkSwitchPopupFactory(
         )
       }
     }
-    is EvoLoadResultDto.Warning -> throw EvoWarningException(message)
+    is EvoLoadResultDto.Warning -> throw EvoWarningException(message, toolActions.map { it.toRow() })
     is EvoLoadResultDto.Error -> throw EvoErrorException(message)
   }
+
+  /** The row of a tool action that a node warning offers, see [EvoToolActionDto]. */
+  private fun EvoToolActionDto.toRow(): EvoTreeToolActionLeafElement = EvoTreeToolActionLeafElement(when (kind) {
+    EvoToolActionDto.Kind.UPGRADE -> object : AnAction(
+      {
+        targetVersion?.let { PySdkFrontendBundle.message("evo.sdk.status.bar.popup.tool.upgrade.to", tool.value, it) }
+        ?: PySdkFrontendBundle.message("evo.sdk.status.bar.popup.tool.upgrade", tool.value)
+      }, { "" }, AllIcons.Actions.Install,
+    ), DumbAware {
+      override fun actionPerformed(e: AnActionEvent) {
+        scope.launch { upgradeTool(project, tool) }
+      }
+    }
+  })
 
   /**
    * The section's trailing row for the environment it does not have yet, or null when the tool offers no in-widget

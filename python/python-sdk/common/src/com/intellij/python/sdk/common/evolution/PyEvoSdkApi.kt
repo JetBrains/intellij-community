@@ -1,5 +1,6 @@
 package com.intellij.python.sdk.common.evolution
 
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.sdk.common.PythonInterpreterProblem
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.ide.ui.icons.IconId
@@ -785,8 +786,25 @@ sealed interface EvoLoadResultDto {
     val refreshable: Boolean = false,
     val stepDescription: @Nls String? = null,
   ) : EvoLoadResultDto
-  @Serializable data class Warning(val message: @Nls String) : EvoLoadResultDto
+  /** The tool answered, but has nothing to offer. [toolActions] are what the user can do about it, see [EvoToolActionDto]. */
+  @Serializable data class Warning(
+    val message: @Nls String,
+    val toolActions: List<EvoToolActionDto> = emptyList(),
+  ) : EvoLoadResultDto
   @Serializable data class Error(val message: @Nls String) : EvoLoadResultDto
+}
+
+/**
+ * An action on the tool [tool] that the warning of a node offers, see [EvoLoadResultDto.Warning]. The widget shows it as
+ * a row under the message. [targetVersion] is the version that an [Kind.UPGRADE] reaches, when it is known.
+ */
+@ApiStatus.Internal
+@Serializable
+data class EvoToolActionDto(val kind: Kind, val tool: FusId, val targetVersion: @NlsSafe String? = null) {
+  enum class Kind {
+    /** Update the tool to its newest version, as Settings | Python | Package Managers does. */
+    UPGRADE,
+  }
 }
 
 /** Result of [PyEvoSdkApi.selectInterpreter]. */

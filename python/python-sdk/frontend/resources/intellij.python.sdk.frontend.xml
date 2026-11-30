@@ -15,8 +15,10 @@
     <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.rpc"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.ui"/>
+    <module name="intellij.python.pytools.common"/>
     <module name="intellij.python.sdk.common"/>
   </dependencies>
   <!-- endregion -->
