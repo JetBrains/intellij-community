@@ -6,13 +6,20 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-main-kts">
+      <library name="kotlinc.kotlin-main-kts" type="repository">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-main-kts:2.5.20-dev-6710">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-main-kts/2.5.20-dev-6710/kotlin-main-kts-2.5.20-dev-6710.jar">
+              <sha256sum>69654ecaa89b97f67b78191c69decdcc40e7ddcf9bb7b03a96a680d5c2776c1f</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
         <CLASSES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-main-kts/2.5.255-dev-255/kotlin-main-kts-2.5.255-dev-255.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-main-kts/2.5.20-dev-6710/kotlin-main-kts-2.5.20-dev-6710.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-main-kts/2.5.255-dev-255/kotlin-main-kts-2.5.255-dev-255-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-main-kts/2.5.20-dev-6710/kotlin-main-kts-2.5.20-dev-6710-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
