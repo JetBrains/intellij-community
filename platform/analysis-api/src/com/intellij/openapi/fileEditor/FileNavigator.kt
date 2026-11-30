@@ -29,4 +29,14 @@ interface FileNavigator {
   }
 
   fun navigateInEditor(descriptor: OpenFileDescriptor, requestFocus: Boolean): Boolean
+
+  /**
+   * The descriptor that opens the file of [descriptor] in the project that holds the file. The default gives back
+   * [descriptor].
+   *
+   * A frame can show more than one project. A caller that opens an editor through [FileEditorManager] and not through
+   * [navigate] calls it first, and then takes the [FileEditorManager] of the project of the result.
+   */
+  @ApiStatus.Internal
+  fun descriptorInHolder(descriptor: OpenFileDescriptor): OpenFileDescriptor = descriptor
 }

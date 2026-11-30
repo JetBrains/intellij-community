@@ -19,6 +19,7 @@ import com.intellij.openapi.editor.impl.event.DocumentEventImpl
 import com.intellij.openapi.fileEditor.FileEditorLocation
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
+import com.intellij.openapi.fileEditor.FileNavigator
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorLocation
@@ -261,7 +262,7 @@ internal class UsageInfoModel private constructor(val project: Project, val mode
   override fun navigate(requestFocus: Boolean) {
     if (!canNavigate()) return
     val descriptor = createDescriptor() ?: return
-    val fileEditorManager = FileEditorManager.getInstance(project)
+    val fileEditorManager = FileEditorManager.getInstance(descriptor.project)
     fileEditorManager.requestOpenTextEditor(descriptor, FileEditorOpenRequest
       .fromDescriptor(descriptor)
       .withRequestFocus(requestFocus)
@@ -270,7 +271,7 @@ internal class UsageInfoModel private constructor(val project: Project, val mode
 
   private fun createDescriptor(): OpenFileDescriptor? {
     val virtualFile = virtualFile ?: return null
-    return OpenFileDescriptor(project, virtualFile, calculateRange().startOffset)
+    return FileNavigator.getInstance().descriptorInHolder(OpenFileDescriptor(project, virtualFile, calculateRange().startOffset))
   }
 
   override fun getPath(): String = model.presentablePath
@@ -300,7 +301,7 @@ internal class UsageInfoModel private constructor(val project: Project, val mode
     if (!isValid()) return
     val descriptor = createDescriptor() ?: return
     // the callback runs on the EDT, so it may touch the editor directly
-    val fileEditorManager = FileEditorManager.getInstance(project)
+    val fileEditorManager = FileEditorManager.getInstance(descriptor.project)
     fileEditorManager.requestOpenTextEditor(descriptor, FileEditorOpenRequest
       .fromDescriptor(descriptor).withRequestFocus(true)
     ).thenAccept { editor ->

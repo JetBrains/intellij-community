@@ -18,6 +18,7 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorLocation;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest;
+import com.intellij.openapi.fileEditor.FileNavigator;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.fileEditor.TextEditorLocation;
@@ -255,7 +256,7 @@ public class UsageInfo2UsageAdapter implements UsageInModule, UsageInfoAdapter,
     if (!isValid()) return;
     OpenFileDescriptor descriptor = getDescriptor();
     if (descriptor == null) return;
-    FileEditorManager manager = FileEditorManager.getInstance(getProject());
+    FileEditorManager manager = FileEditorManager.getInstance(descriptor.getProject());
     manager.requestOpenTextEditor(descriptor, FileEditorOpenRequest.fromDescriptor(descriptor)
       .withRequestFocus(true)).thenAccept(editor -> {
       if (editor != null && !editor.isDisposed()) {
@@ -305,7 +306,7 @@ public class UsageInfo2UsageAdapter implements UsageInModule, UsageInfoAdapter,
     OpenFileDescriptor descriptor = getDescriptor();
     if (descriptor == null) return null;
 
-    return FileEditorManager.getInstance(getProject()).openTextEditor(descriptor, focus);
+    return FileEditorManager.getInstance(descriptor.getProject()).openTextEditor(descriptor, focus);
   }
 
   @Override
@@ -328,7 +329,8 @@ public class UsageInfo2UsageAdapter implements UsageInModule, UsageInfoAdapter,
       range = ((VirtualFileWindow)file).getDocumentWindow().injectedToHost(TextRange.create(range));
       file = ((VirtualFileWindow)file).getDelegate();
     }
-    return new OpenFileDescriptor(getProject(), file, range == null ? getNavigationOffset() : range.getStartOffset());
+    OpenFileDescriptor descriptor = new OpenFileDescriptor(getProject(), file, range == null ? getNavigationOffset() : range.getStartOffset());
+    return FileNavigator.getInstance().descriptorInHolder(descriptor);
   }
 
   @Override
