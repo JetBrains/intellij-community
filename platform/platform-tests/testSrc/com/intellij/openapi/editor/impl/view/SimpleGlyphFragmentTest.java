@@ -15,6 +15,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 
+/// @noinspection SuspiciousPackagePrivateAccess
 public class SimpleGlyphFragmentTest {
   private final BufferedImage image = new BufferedImage(200, 20, BufferedImage.TYPE_INT_RGB);
   private Graphics2D graphics;
@@ -139,6 +141,26 @@ public class SimpleGlyphFragmentTest {
       }
     });
     assertEquals(List.of("abc"), drawn);
+  }
+
+  @Test
+  public void testLcdTextUnderRoundedClipDrawsEachGlyphAtItsPosition() {
+    var fragment = new SimpleGlyphFragment("abcd".toCharArray(), 0, 4, createFontInfo(0));
+    var positions = new ArrayList<Double>();
+    graphics.setColor(Color.BLACK);
+    graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+    graphics.clip(new RoundRectangle2D.Double(0, 0, 200, 20, 8, 8));
+    var recorder = new Graphics2DDelegate(graphics) {
+      @Override
+      public void drawGlyphVector(GlyphVector glyphVector, float x, float y) {
+        assertEquals(5, x, 0);
+        for (int i = 0; i < glyphVector.getNumGlyphs(); i++) {
+          positions.add(glyphVector.getGlyphPosition(i).getX());
+        }
+      }
+    };
+    fragment.draw(5, 15, 1, 4).accept(LcdFallback.textGraphics(recorder));
+    assertEquals(List.of(0.0, 10.0, 20.0), positions);
   }
 
   /**

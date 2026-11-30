@@ -164,7 +164,7 @@ public final class GridGlyphFragment extends GlyphFragment {
     assert endOffset <= myCharPositions.length;
     assert startOffset < endOffset;
     return g -> {
-      if (myAdvancesFillCells && !isTranslucentLcdText(g)) {
+      if (myAdvancesFillCells && !LcdFallback.drawsAtMeasuredPositions(g)) {
         drawChars(g, x, y, startOffset, endOffset);
       } else {
         drawGlyphs(g, x, y, startOffset, endOffset);
@@ -173,8 +173,8 @@ public final class GridGlyphFragment extends GlyphFragment {
   }
 
   /**
-   * Draws the chars of the range at {@code x}. The advances fill the cells, and the text is not translucent LCD text,
-   * so each char lands on its cell.
+   * Draws the chars of the range at {@code x}. The advances fill the cells, and {@link LcdFallback#drawsAtMeasuredPositions}
+   * is false, so each char lands on its cell.
    */
   private void drawChars(@NotNull Graphics2D g, float x, float y, int startOffset, int endOffset) {
     g.setFont(myFont);

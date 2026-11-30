@@ -1,4 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:Suppress("SuspiciousPackagePrivateAccess")
+
 package com.intellij.openapi.editor.impl.view
 
 import com.intellij.openapi.editor.impl.FontInfo
@@ -18,6 +20,7 @@ import java.awt.font.GlyphVector
 import java.awt.geom.AffineTransform
 import java.awt.geom.Point2D
 import java.awt.geom.Rectangle2D
+import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 
 private const val CELL_WIDTH = 10f
@@ -253,6 +256,18 @@ class GridGlyphFragmentTest {
   }
 
   @Test
+  fun `LCD text under a rounded clip whose advances fill its cells is drawn as glyphs on its cells`() {
+    val layout = layOut("abc", glyph(0, 10.0), glyph(1, 10.0), glyph(2, 10.0), fontAdvance = CELL_WIDTH.toInt())
+    graphics.color = Color.BLACK
+    graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
+    graphics.clip(RoundRectangle2D.Double(0.0, 0.0, 200.0, 20.0, 8.0, 8.0))
+
+    val drawn = layout.draw(throughTextGraphics = true)
+
+    assertThat(drawn.positions).containsExactly(0.0, 10.0, 20.0, 30.0)
+  }
+
+  @Test
   fun `a double-width char with the advance of one cell does not fill its cells`() {
     val layout = layOut(
       "a\u4E2Db",
@@ -344,14 +359,23 @@ private class Layout(
   val unshapedRanges: List<IntRange>
     get() = service.unshapedRanges
 
+  /**
+   * Draws the range and returns its glyphs. With [throughTextGraphics], the fragment draws with [LcdFallback.textGraphics].
+   */
   fun draw(
     startOffset: Int = 0,
     endOffset: Int = fragment.length,
     x: Float = 0f,
     context: FontRenderContext? = null,
+    throughTextGraphics: Boolean = false,
   ): DrawnGlyphs {
     val recorder = DrawRecorder(graphics, context)
-    fragment.draw(x, 0f, startOffset, endOffset).accept(recorder)
+    val target = if (throughTextGraphics) {
+      LcdFallback.textGraphics(recorder)
+    } else {
+      recorder
+    }
+    fragment.draw(x, 0f, startOffset, endOffset).accept(target)
     return DrawnGlyphs(checkNotNull(recorder.glyphs), recorder.x, recorder.addedClip)
   }
 

@@ -253,6 +253,10 @@ public final class EditorPainter implements TextDrawingCallback {
     private final FocusModeModel myFocusModeModel;
     private final XCorrector myCorrector;
     private final Graphics2D myGraphics;
+    /**
+     * The graphics that draws the text of the fragments, see {@link LcdFallback#textGraphics}.
+     */
+    private final Graphics2D myTextGraphics;
     private final Rectangle myClip;
     private final Insets myInsets;
     private final int myYShift;
@@ -352,6 +356,7 @@ public final class EditorPainter implements TextDrawingCallback {
       myInsets = myViewSnapshot.insets().toInsets();
       myCorrector = XCorrector.create(myView, myViewSnapshot, myState, myInsets, mySettings, myRegistry);
       myGraphics = g;
+      myTextGraphics = LcdFallback.textGraphics(g);
       myClip = myGraphics.getClipBounds();
       myYShift = -myClip.y;
       myStartVisualLine = myView.yToVisualLine(myClip.y);
@@ -711,7 +716,7 @@ public final class EditorPainter implements TextDrawingCallback {
                   }
                   Color color = foregroundColor;
                   textTasks.add(g -> g.setColor(color));
-                  textTasks.add(fragment.draw(xStart, y + myAscent, start, end));
+                  textTasks.add(textGraphicsTask(fragment.draw(xStart, y + myAscent, start, end)));
                 }
               }
             }
@@ -1247,6 +1252,20 @@ public final class EditorPainter implements TextDrawingCallback {
       ComplexGlyphFragment.flushDrawingCache(myGraphics);
     }
 
+    /**
+     * Returns a task that runs {@code drawTask} with {@link #myTextGraphics}. The task replaces the graphics that it gets,
+     * because {@link #paintTextWithEffects} runs each text task with {@link #myGraphics}, and {@link #myTextGraphics} wraps it.
+     */
+    private Consumer<Graphics2D> textGraphicsTask(Consumer<Graphics2D> drawTask) {
+      if (myTextGraphics == myGraphics) {
+        return drawTask;
+      }
+      return g -> {
+        assert g == myGraphics;
+        drawTask.accept(myTextGraphics);
+      };
+    }
+
     private @Nullable TextAttributes getInnerHighlighterAttributes(@NotNull FoldRegion region) {
       if (region.areInnerHighlightersMuted()) return null;
       List<RangeHighlighterEx> innerHighlighters = new ArrayList<>();
@@ -1295,7 +1314,7 @@ public final class EditorPainter implements TextDrawingCallback {
       paintTextEffect(x, x + layout.getWidth(), (int)y, effectColor, effectType, false);
       myGraphics.setColor(color);
       for (PositionedLineFragment fragment : layout.getFragmentsInVisualOrder(x)) {
-        fragment.draw(myGraphics, fragment.getStartX(), y);
+        fragment.draw(myTextGraphics, fragment.getStartX(), y);
         x = fragment.getEndX();
       }
       return x;
