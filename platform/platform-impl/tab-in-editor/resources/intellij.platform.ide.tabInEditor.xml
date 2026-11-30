@@ -52,6 +52,7 @@
       <add-to-group group-id="ToolWindowTabContextMenu"/>
     </action>
     <action id="MoveToolWindowTabFromEditorToToolWindowAction" class="com.intellij.openapi.wm.impl.tabInEditor.MoveToolWindowTabFromEditorToToolWindowAction"
+            use-shortcut-of="MoveToolWindowTabToEditorAction"
             icon="AllIcons.General.OpenInToolWindow">
       <add-to-group group-id="EditorTabPopupMenu" anchor="first"/>
     </action>
