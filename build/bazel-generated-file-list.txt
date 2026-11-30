@@ -299,6 +299,7 @@ images/intellij.platform.images.xdebugger intellij.platform.images.xdebugger
 images/jcef intellij.platform.images.jcef
 java/basic-plugin intellij.java.basic.plugin
 java/basic-plugin/frontend intellij.java.basic.frontend
+java/basic-plugin/technology intellij.java.technology
 java/codeserver/core intellij.java.codeserver.core
 java/codeserver/highlighting intellij.java.codeserver.highlighting
 java/compiler intellij.java.compiler.tests intellij.java.compiler.tests.main
@@ -2054,6 +2055,7 @@ python intellij.pycharm.community intellij.pycharm.community.customization intel
 python/IntelliLang-python intellij.python.langInjection
 python/aliasProvider intellij.python.community.aliasProvider
 python/basic-plugin intellij.python.basic.plugin
+python/basic-plugin/technology intellij.python.technology
 python/build intellij.pycharm.community.build intellij.pycharm.community.build.tests
 python/build/build-debug-binaries intellij.pycharm.community.build.debugBinaries
 python/build/tests/sdks intellij.pycharm.community.build.tests.sdks

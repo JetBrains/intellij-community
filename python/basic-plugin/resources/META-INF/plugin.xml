@@ -21,5 +21,6 @@
     <module name="intellij.python.syntax.core" loading="embedded"/>
     <module name="intellij.python.syntax" loading="embedded"/>
     <module name="intellij.python.syntax.core.frontend"/>
+    <module name="intellij.python.technology" loading="optional"/>
   </content>
 </idea-plugin>

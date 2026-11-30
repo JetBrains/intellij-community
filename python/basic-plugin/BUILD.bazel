@@ -37,6 +37,7 @@ ij_plugin(
         "//python/python-syntax-core:syntax-core",
         "//python/python-syntax:syntax",
         "//python/python-syntax-core/frontend",
+        "//python/basic-plugin/technology",
     ],
     visibility = ["//visibility:public"],
 )

@@ -23,5 +23,6 @@
     <module name="intellij.java.psi.impl" loading="embedded"/>
     <module name="intellij.java.frontback.impl" loading="embedded"/>
     <module name="intellij.java.basic.frontend"/>
+    <module name="intellij.java.technology" loading="optional"/>
   </content>
 </idea-plugin>

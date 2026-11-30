@@ -1,0 +1,21 @@
+<idea-plugin visibility="internal">
+  <dependencies>
+    <plugin id="com.intellij.modules.jetbrains.unified"/>
+  </dependencies>
+  <resource-bundle>messages.JavaTechnologyBundle</resource-bundle>
+  <technology id="jvm"/>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <technology.rootFileDetector technology="jvm" pattern="pom.xml"/>
+    <technology.rootFileDetector technology="jvm" pattern="*.gradle"/>
+    <technology.rootFileDetector technology="jvm" pattern="*.gradle.kts"/>
+    <technology.rootFileDetector technology="jvm" pattern="*.kts"/>
+    <technology.rootFileDetector technology="jvm" pattern="MODULE.bazel"/>
+    <technology.rootFileDetector technology="jvm" pattern="WORKSPACE"/>
+    <technology.rootFileDetector technology="jvm" pattern="WORKSPACE.bazel"/>
+    <technology.rootFileDetector technology="jvm" pattern="BUILD.bazel"/>
+    <technology.openedFileDetector technology="jvm" fileType="JAVA"/>
+    <technology.openedFileDetector technology="jvm" fileType="Kotlin"/>
+    <technology.openedFileDetector technology="jvm" fileType="Groovy"/>
+  </extensions>
+</idea-plugin>

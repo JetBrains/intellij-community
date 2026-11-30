@@ -835,6 +835,7 @@
       <module fileurl="file://$PROJECT_DIR$/java/structuralsearch-java/intellij.java.structuralSearch.tests.iml" filepath="$PROJECT_DIR$/java/structuralsearch-java/intellij.java.structuralSearch.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/java/java-structure-view/intellij.java.structureView.iml" filepath="$PROJECT_DIR$/java/java-structure-view/intellij.java.structureView.iml" />
       <module fileurl="file://$PROJECT_DIR$/java/java-syntax/intellij.java.syntax.iml" filepath="$PROJECT_DIR$/java/java-syntax/intellij.java.syntax.iml" />
+      <module fileurl="file://$PROJECT_DIR$/java/basic-plugin/technology/intellij.java.technology.iml" filepath="$PROJECT_DIR$/java/basic-plugin/technology/intellij.java.technology.iml" />
       <module fileurl="file://$PROJECT_DIR$/java/terminal/backend/intellij.java.terminal.backend.iml" filepath="$PROJECT_DIR$/java/terminal/backend/intellij.java.terminal.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/java/terminal/frontend/intellij.java.terminal.frontend.iml" filepath="$PROJECT_DIR$/java/terminal/frontend/intellij.java.terminal.frontend.iml" />
       <module fileurl="file://$PROJECT_DIR$/java/terminal/shared/intellij.java.terminal.shared.iml" filepath="$PROJECT_DIR$/java/terminal/shared/intellij.java.terminal.shared.iml" />
@@ -2433,6 +2434,7 @@
       <module fileurl="file://$PROJECT_DIR$/python/python-syntax-core/frontend/intellij.python.syntax.core.frontend.iml" filepath="$PROJECT_DIR$/python/python-syntax-core/frontend/intellij.python.syntax.core.frontend.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.iml" filepath="$PROJECT_DIR$/python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.plugin/intellij.python.syntax.lambdaTests.plugin.iml" filepath="$PROJECT_DIR$/python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.plugin/intellij.python.syntax.lambdaTests.plugin.iml" />
+      <module fileurl="file://$PROJECT_DIR$/python/basic-plugin/technology/intellij.python.technology.iml" filepath="$PROJECT_DIR$/python/basic-plugin/technology/intellij.python.technology.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/terminal/backend/intellij.python.terminal.backend.iml" filepath="$PROJECT_DIR$/python/terminal/backend/intellij.python.terminal.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/terminal/frontend/intellij.python.terminal.frontend.iml" filepath="$PROJECT_DIR$/python/terminal/frontend/intellij.python.terminal.frontend.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/terminal/shared/intellij.python.terminal.shared.iml" filepath="$PROJECT_DIR$/python/terminal/shared/intellij.python.terminal.shared.iml" />

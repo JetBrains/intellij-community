@@ -1,0 +1,31 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.java.technology` start
+content_module_jar(module = ":technology")
+### auto-generated section `dev intellij.java.technology` end
+
+### auto-generated section `build intellij.java.technology` start
+jvm_library(
+    name = "technology",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.java.technology",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `build intellij.java.technology` end
+
+### auto-generated section `iml intellij.java.technology` start
+jps_module(
+    name = "intellij.java.technology",
+    descriptors = ["resources/intellij.java.technology.xml"],
+    target = "technology",
+)
+### auto-generated section `iml intellij.java.technology` end

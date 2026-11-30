@@ -1,0 +1,21 @@
+<idea-plugin visibility="internal">
+  <dependencies>
+    <plugin id="com.intellij.modules.jetbrains.unified"/>
+  </dependencies>
+  <resource-bundle>messages.PythonTechnologyBundle</resource-bundle>
+  <technology id="python"/>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <technology.openedFileDetector technology="python" fileType="Python"/>
+    <technology.rootFileDetector technology="python" pattern="*.py"/>
+    <technology.rootFileDetector technology="python" pattern="pyproject.toml"/>
+    <technology.rootFileDetector technology="python" pattern="setup.cfg"/>
+    <technology.rootFileDetector technology="python" pattern="*requirements*.txt"/>
+    <technology.rootFileDetector technology="python" pattern="Pipfile"/>
+    <technology.rootFileDetector technology="python" pattern="poetry.lock"/>
+    <technology.rootFileDetector technology="python" pattern="uv.lock"/>
+    <technology.rootFileDetector technology="python" pattern="tox.ini"/>
+    <technology.rootFileDetector technology="python" pattern=".python-version"/>
+    <technology.rootFileDetector technology="python" pattern="environment.yml"/>
+  </extensions>
+</idea-plugin>
