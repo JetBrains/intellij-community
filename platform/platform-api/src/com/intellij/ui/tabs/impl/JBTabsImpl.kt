@@ -2664,12 +2664,16 @@ open class JBTabsImpl internal constructor(
 
   override fun removeTab(info: TabInfo?): ActionCallback = removeTab(info = info, forcedSelectionTransfer = null)
 
+  /**
+   * @param transferFocus whether the newly selected tab takes the focus when the removed tab has it
+   */
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   @Internal
   fun removeTab(
     info: TabInfo?,
     forcedSelectionTransfer: TabInfo?,
     isDropTarget: Boolean = false,
+    transferFocus: Boolean = true,
   ): ActionCallback {
     if (removeNotifyInProgress) {
       LOG.warn(IllegalStateException("removeNotify in progress"))
@@ -2705,12 +2709,12 @@ open class JBTabsImpl internal constructor(
     }
     else {
       val clearSelection = info == selectedInfo
-      val transferFocus = isFocused(info!!)
+      val requestFocus = isFocused(info!!) && transferFocus
       processRemove(tab = info, forcedNow = false, setSelectedToNull = false)
       if (clearSelection) {
         setSelectedInfo(info)
       }
-      doSetSelected(info = toSelect, requestFocus = transferFocus, requestFocusInWindow = true)
+      doSetSelected(info = toSelect, requestFocus = requestFocus, requestFocusInWindow = true)
         .doWhenProcessed {
           removeDeferred().notifyWhenDone(result)
         }

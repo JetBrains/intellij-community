@@ -93,7 +93,8 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
         // The generic close path (via FileEditorManager.closeFile()) may unsplit
         // the editor and reselect a stale composite,
         // which triggers the exception.
-        else -> editorManager.closeFile(file, sourceWindow)
+        // The next editor tab does not take the focus, because restoreContentToToolWindow() focuses the content.
+        else -> sourceWindow.closeFile(file = file, transferFocus = false)
       }
     }
     finally {

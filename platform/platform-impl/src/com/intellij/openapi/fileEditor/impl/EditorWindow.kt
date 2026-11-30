@@ -687,8 +687,12 @@ class EditorWindow internal constructor(
     )
   }
 
-  fun closeFile(file: VirtualFile, disposeIfNeeded: Boolean = true, @Suppress("UNUSED_PARAMETER") transferFocus: Boolean = true) {
-    closeFile(file = file, disposeIfNeeded = disposeIfNeeded)
+  /**
+   * @param transferFocus whether the next selected tab takes the focus when the closed tab has it
+   */
+  fun closeFile(file: VirtualFile, disposeIfNeeded: Boolean = true, transferFocus: Boolean = true) {
+    val composite = getComposite(file) ?: return
+    closeFile(file = file, composite = composite, disposeIfNeeded = disposeIfNeeded, transferFocus = transferFocus)
   }
 
   @JvmOverloads
@@ -717,7 +721,7 @@ class EditorWindow internal constructor(
 
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   @Internal
-  fun closeFile(file: VirtualFile, composite: EditorComposite, disposeIfNeeded: Boolean = true) {
+  fun closeFile(file: VirtualFile, composite: EditorComposite, disposeIfNeeded: Boolean = true, transferFocus: Boolean = true) {
     runBulkTabChange(owner) {
       val fileEditorManager = manager
       try {
@@ -741,7 +745,7 @@ class EditorWindow internal constructor(
           }
           else {
             val toSelect = getTabToSelect(tabBeingClosed = info, fileBeingClosed = file, componentIndex = componentIndex)
-            editorTabs.removeTab(info = info, forcedSelectionTransfer = toSelect)
+            editorTabs.removeTab(info = info, forcedSelectionTransfer = toSelect, transferFocus = transferFocus)
           }
           fileEditorManager.disposeComposite(composite)
         }
