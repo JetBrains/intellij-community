@@ -2,23 +2,28 @@
 package org.jetbrains.idea.maven.utils.library;
 
 import com.intellij.jarRepository.JarRepositoryManager;
-import com.intellij.jarRepository.LibraryTest;
+import com.intellij.jarRepository.LibraryTestFixture;
 import com.intellij.jarRepository.MavenRepoFixture;
 import com.intellij.jarRepository.RemoteRepositoriesConfiguration;
 import com.intellij.jarRepository.RemoteRepositoryDescription;
 import com.intellij.jarRepository.RepositoryLibraryType;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.components.PathMacroManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.testFramework.ServiceContainerUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor;
 import org.jetbrains.jps.util.JpsPathUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,79 +31,94 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
-public class RepositoryUtilsTest extends LibraryTest {
-  @Override
-  protected void setUp() {
-    super.setUp();
+import static com.intellij.jarRepository.LibraryTestFixtureKt.libraryTestFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class RepositoryUtilsTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+  private final TestFixture<LibraryTestFixture> libraryFixture = libraryTestFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    LibraryTestFixture lib = libraryFixture.get();
+    RemoteRepositoryDescription mavenRepoDescription = lib.getMavenRepoDescription();
 
     // set up fake maven repository
-    ServiceContainerUtil.registerOrReplaceServiceInstance(myProject, RemoteRepositoriesConfiguration.class, new RemoteRepositoriesConfiguration() {
+    ServiceContainerUtil.registerOrReplaceServiceInstance(lib.getProject(), RemoteRepositoriesConfiguration.class, new RemoteRepositoriesConfiguration() {
       @NotNull
       @Override
       public List<RemoteRepositoryDescription> getRepositories() {
-        return List.of(RepositoryUtilsTest.this.myMavenRepoDescription);
+        return List.of(mavenRepoDescription);
       }
-    }, getTestRootDisposable());
+    }, lib.getTestDisposable());
   }
 
+  @Test
   public void testLibraryReloadFixesCorruptedJar() throws IOException {
+    LibraryTestFixture lib = libraryFixture.get();
     var group = "test";
     var artifact = "test";
     var version = "0.0.1";
     var validJar = "ok";
     var corruptedJar = "not ok";
 
-    var library = createLibrary();
+    var library = lib.createLibrary();
 
     // create library in fake maven repository
-    var repoFixture = new MavenRepoFixture(myMavenRepo);
+    var repoFixture = new MavenRepoFixture(lib.getMavenRepo());
     repoFixture.addLibraryArtifact(group, artifact, version, validJar);
     repoFixture.generateMavenMetadata(group, artifact);
 
     // create corrupted jar in fake local maven cache
-    var cacheFixture = new MavenRepoFixture(myMavenLocalCache);
+    var cacheFixture = new MavenRepoFixture(lib.getMavenLocalCache());
     var jarName = cacheFixture.addLibraryArtifact(group, artifact, version, corruptedJar);
 
-    var jarPath = Paths.get(myMavenLocalCache.getPath(), group, artifact, version, jarName);
+    var jarPath = Paths.get(lib.getMavenLocalCache().getPath(), group, artifact, version, jarName);
     var jarUrl = "jar://" + jarPath + "!/";
 
     var modifiableModel = library.getModifiableModel();
     modifiableModel.setKind(RepositoryLibraryType.REPOSITORY_LIBRARY_KIND);
     modifiableModel.addRoot(jarUrl, OrderRootType.CLASSES);
     modifiableModel.setProperties(new RepositoryLibraryProperties(new JpsMavenRepositoryLibraryDescriptor(group, artifact, version)));
-    WriteCommandAction.runWriteCommandAction(myProject, () -> modifiableModel.commit());
+    WriteCommandAction.runWriteCommandAction(lib.getProject(), () -> modifiableModel.commit());
 
     assertEquals(corruptedJar, fileContent(jarPath));
 
     // reload library
-    getResult(RepositoryUtils.deleteAndReloadDependencies(myProject, library));
+    lib.getResult(RepositoryUtils.deleteAndReloadDependencies(lib.getProject(), library));
 
     // verify jar became valid
-    assertTrue(jarPath + " should exist", Files.exists(jarPath));
+    assertTrue(Files.exists(jarPath), jarPath + " should exist");
     assertEquals(validJar, fileContent(jarPath));
   }
 
+  @Test
   public void testLibraryReloadDoesNotDeleteUnrelatedFiles() throws IOException {
+    LibraryTestFixture lib = libraryFixture.get();
     var group = "test";
     var artifact = "test";
     var version = "0.0.1";
     var validJar = "ok";
 
-    var library = createLibrary();
+    var library = lib.createLibrary();
 
     // create library in fake maven repository
-    var repoFixture = new MavenRepoFixture(myMavenRepo);
+    var repoFixture = new MavenRepoFixture(lib.getMavenRepo());
     repoFixture.addLibraryArtifact(group, artifact, version, validJar);
     repoFixture.generateMavenMetadata(group, artifact);
 
     // create jar in fake local maven cache
-    var cacheFixture = new MavenRepoFixture(myMavenLocalCache);
+    var cacheFixture = new MavenRepoFixture(lib.getMavenLocalCache());
     var jarName = cacheFixture.addLibraryArtifact(group, artifact, version, validJar);
 
-    var jarPath = Paths.get(myMavenLocalCache.getPath(), group, artifact, version, jarName);
+    var jarPath = Paths.get(lib.getMavenLocalCache().getPath(), group, artifact, version, jarName);
 
     // create unrelated file in the same directory
-    var anotherPath = Paths.get(myMavenLocalCache.getPath(), group, artifact, version, "unrelated" + jarName);
+    var anotherPath = Paths.get(lib.getMavenLocalCache().getPath(), group, artifact, version, "unrelated" + jarName);
     Files.createFile(anotherPath);
     var jarUrl = "jar://" + jarPath + "!/";
 
@@ -106,33 +126,35 @@ public class RepositoryUtilsTest extends LibraryTest {
     modifiableModel.setKind(RepositoryLibraryType.REPOSITORY_LIBRARY_KIND);
     modifiableModel.addRoot(jarUrl, OrderRootType.CLASSES);
     modifiableModel.setProperties(new RepositoryLibraryProperties(new JpsMavenRepositoryLibraryDescriptor(group, artifact, version)));
-    WriteCommandAction.runWriteCommandAction(myProject, () -> modifiableModel.commit());
+    WriteCommandAction.runWriteCommandAction(lib.getProject(), () -> modifiableModel.commit());
 
     // reload library
-    getResult(RepositoryUtils.deleteAndReloadDependencies(myProject, library));
+    lib.getResult(RepositoryUtils.deleteAndReloadDependencies(lib.getProject(), library));
 
     // verify file still exists
     assertTrue(Files.exists(anotherPath));
   }
 
+  @Test
   public void testGetStorageRoot() {
+    LibraryTestFixture lib = libraryFixture.get();
     // zero urls returns null common root
-    assertNull(RepositoryUtils.getStorageRoot(myProject, ArrayUtil.EMPTY_STRING_ARRAY));
+    assertNull(RepositoryUtils.getStorageRoot(lib.getProject(), ArrayUtil.EMPTY_STRING_ARRAY));
 
     // one url, returns non-filename part
     assertEquals(FileUtil.toSystemDependentName("C:/path/to"),
-                 RepositoryUtils.getStorageRoot(myProject, new String[]{"jar://C:/path/to/jar!/"}));
+                 RepositoryUtils.getStorageRoot(lib.getProject(), new String[]{"jar://C:/path/to/jar!/"}));
     assertEquals(FileUtil.toSystemDependentName("/Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2"),
-                 RepositoryUtils.getStorageRoot(myProject, new String[]{
+                 RepositoryUtils.getStorageRoot(lib.getProject(), new String[]{
                    "jar:///Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar!/"}));
     assertEquals(FileUtil.toSystemDependentName("/Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2"),
-                 RepositoryUtils.getStorageRoot(myProject, new String[]{
+                 RepositoryUtils.getStorageRoot(lib.getProject(), new String[]{
                    "file:///Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar"}));
 
     // two urls, different root
     assertNull(
       RepositoryUtils.getStorageRoot(
-        myProject, new String[]{
+        lib.getProject(), new String[]{
           "file:///Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar",
           "file:///Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.1/jackson-jr-objects-2.17.1.jar",
         }
@@ -143,7 +165,7 @@ public class RepositoryUtilsTest extends LibraryTest {
     assertEquals(
       FileUtil.toSystemDependentName("/Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2"),
       RepositoryUtils.getStorageRoot(
-        myProject, new String[]{
+        lib.getProject(), new String[]{
           "file:///Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar",
           "jar:///Users/x/.m2.custom/repository/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.3.jar!/",
         }
@@ -151,7 +173,9 @@ public class RepositoryUtilsTest extends LibraryTest {
     );
   }
 
+  @Test
   public void testGetStorageRootWithSymlinks() throws IOException {
+    LibraryTestFixture lib = libraryFixture.get();
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
     var temp = Files.createTempDirectory("storage-root").toRealPath();
@@ -166,9 +190,9 @@ public class RepositoryUtilsTest extends LibraryTest {
     //JarRepositoryManager.setLocalRepositoryPath(dir.toFile());
     var oldLocalRepositoryPath = JarRepositoryManager.getLocalRepositoryPath();
 
-    var oldService = PathMacroManager.getInstance(myProject);
+    var oldService = PathMacroManager.getInstance(lib.getProject());
     var serviceDisposable = Disposer.newDisposable();
-    ServiceContainerUtil.replaceService(myProject, PathMacroManager.class,
+    ServiceContainerUtil.replaceService(lib.getProject(), PathMacroManager.class,
                                         new PathMacroManager(null) {
                                           @Override
                                           public String expandPath(@Nullable String text) {
@@ -183,7 +207,7 @@ public class RepositoryUtilsTest extends LibraryTest {
       // IJPL-175157 one url, should return null since it's under local repository, request symlinks resolve
       assertNull(
         RepositoryUtils.getStorageRoot(
-          myProject, new String[]{
+          lib.getProject(), new String[]{
             JpsPathUtil.pathToUrl(symlinkToDir.toString()) +
             "/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar",
           }
@@ -193,7 +217,7 @@ public class RepositoryUtilsTest extends LibraryTest {
       // IJPL-175157 one url, should return null since it's under local repository
       assertNull(
         RepositoryUtils.getStorageRoot(
-          myProject, new String[]{
+          lib.getProject(), new String[]{
             JpsPathUtil.pathToUrl(dir.toString()) + "/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar",
           }
         )
@@ -203,7 +227,7 @@ public class RepositoryUtilsTest extends LibraryTest {
       assertEquals(
         FileUtil.toSystemDependentName(dir2 + "/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2"),
         RepositoryUtils.getStorageRoot(
-          myProject, new String[]{
+          lib.getProject(), new String[]{
             JpsPathUtil.pathToUrl(dir2.toString()) + "/com/fasterxml/jackson/jr/jackson-jr-objects/2.17.2/jackson-jr-objects-2.17.2.jar",
           }
         )

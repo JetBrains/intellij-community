@@ -19,6 +19,7 @@ import com.intellij.testFramework.runInEdtAndGet
 import org.jetbrains.concurrency.Promise
 import java.io.File
 
+@Deprecated("Use libraryTestFixture() in a JUnit 6 test")
 abstract class LibraryTest : UsefulTestCase() {
   protected lateinit var myProject: Project
   protected lateinit var myMavenLocalCache: File
