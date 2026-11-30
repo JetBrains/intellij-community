@@ -23,9 +23,6 @@ import kotlin.io.path.name
 
 private val LOG = logger<MigrationInstallException>()
 
-private const val PARTIAL_DIR_PREFIX = ".migration-partial-"
-private const val STALE_PARTIAL_DIR_MS = 24 * 60 * 60 * 1000L
-
 /**
  * Returns the Unified IDE with the product code [product] in a folder of [parent], or `null`.
  * It looks at each folder of [parent], one level deep. A folder is a match when its `product-info.json` has [product] and a launcher of Linux.
@@ -117,32 +114,6 @@ fun installLinuxApp(
 private fun used(app: Path): Path {
   LOG.info("${app} is already installed, and the archive is not unpacked")
   return app
-}
-
-/**
- * A live install changes its partial folder only at the start, so the age limit is much longer than an unpack.
- * A failure is logged, because the install does not need the cleanup.
- */
-private fun deleteStalePartialDirs(parent: Path) {
-  val limit = System.currentTimeMillis() - STALE_PARTIAL_DIR_MS
-  val dirs = try {
-    parent.listDirectoryEntries("${PARTIAL_DIR_PREFIX}*")
-  }
-  catch (e: IOException) {
-    LOG.info("cannot list ${parent}: ${e.message}")
-    return
-  }
-  for (dir in dirs) {
-    try {
-      if (dir.isDirectory(LinkOption.NOFOLLOW_LINKS) && Files.getLastModifiedTime(dir, LinkOption.NOFOLLOW_LINKS).toMillis() < limit) {
-        LOG.info("deleting the old partial folder ${dir}")
-        deleteLogged(dir)
-      }
-    }
-    catch (e: IOException) {
-      LOG.info("cannot read ${dir}: ${e.message}")
-    }
-  }
 }
 
 /**
