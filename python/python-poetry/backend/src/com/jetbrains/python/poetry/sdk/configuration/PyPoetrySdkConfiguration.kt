@@ -59,6 +59,7 @@ import com.jetbrains.python.sdk.add.v2.EelOrJustPath.Companion.asEelOrJustPath
 import com.jetbrains.python.sdk.poetry.POETRY_TOML
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.Nls
 import java.nio.file.Path
 import kotlin.io.path.pathString
 
@@ -88,6 +89,10 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
    * The poetry environment that the entry names: the in-project `.venv`, or the cache environment of one Python version,
    * see [poetryEnvRefOf]. An env ref of another form names an environment by its path, and poetry does not place one
    * there, so it gives nothing. So does an in-project `.venv` that is there.
+   *
+   * The Python version of a cache environment counts only when the project admits it, see [projectPythonSpecifiers]. A
+   * project can raise its requirement after the entry was written. The environment is then made on a Python that the
+   * project admits, so no excluded Python is installed for it.
    */
   override suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? {
     if (key.ref.manager != PoetryPyTool.getInstance().fusId) return null
@@ -98,16 +103,19 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
     val envRef = key.ref.env.envRef.value
     val target = when {
       envRef == POETRY_IN_PROJECT_ENV_REF -> PoetryEnvTarget(inProject = true, pythonVersion = null)
-      CACHE_ENV_REF.matches(envRef) -> PoetryEnvTarget(inProject = false, pythonVersion = poetryCacheEnvRefVersion(envRef))
+      CACHE_ENV_REF.matches(envRef) -> {
+        val version = poetryCacheEnvRefVersion(envRef)
+        val admitted = projectPythonSpecifiers(pyProject)?.isValid(version) ?: true
+        PoetryEnvTarget(inProject = false, pythonVersion = version.takeIf { admitted })
+      }
       else -> return null
     }
     if (target.inProject && withContext(Dispatchers.IO) { pyProject.baseDir.resolve(VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME).exists() }) {
       return null
     }
-    val intentionName = when (val version = target.pythonVersion) {
-      null -> PyPoetryBundle.message("sdk.recreate.poetry.in.project.environment")
-      else -> PyPoetryBundle.message("sdk.recreate.poetry.cache.environment", version)
-    }
+    val base = basePythonSpecifiers(pyProject, target)
+    val installsPython = SystemPythonService().findSystemPythons(pyProject.getEel()).none { base.isValid(it.pythonInfo.languageLevel) }
+    val intentionName = poetryRecreateIntention(target, installsPython)
     return prepareSdkCreator({ EnvCheckerResult.EnvNotFound(intentionName) }) { { createPoetry(pyProject, envExists = false, target) } }
   }
 
@@ -204,9 +212,7 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
 
     val basePath = pyProject.baseDir
     val tomlFile = PyProjectToml.findPyProjectTomlFile(pyProject)
-    val versionSpecifiers = target?.pythonVersion?.let { PyVersionSpecifiers("==$it") } ?: tomlFile?.let { pyProjectTomlFile ->
-      readAction { pyProjectTomlFile.virtualFile.findPsiFile(pyProject.project)?.resolvePythonVersionSpecifiers() }
-    } ?: PyVersionSpecifiers.ANY_SUPPORTED
+    val versionSpecifiers = basePythonSpecifiers(pyProject, target)
 
     val baseSystemPython = getSystemPython(
       confirmInstallation = { true },
@@ -229,15 +235,51 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
     )
   }
 
+  /**
+   * The versions of the base Python of a new environment of [pyProject]: the version of [target], else the versions
+   * that the project admits.
+   */
+  private suspend fun basePythonSpecifiers(pyProject: PyProject, target: PoetryEnvTarget?): PyVersionSpecifiers =
+    target?.pythonVersion?.let { PyVersionSpecifiers("==$it") }
+    ?: projectPythonSpecifiers(pyProject)
+    ?: PyVersionSpecifiers.ANY_SUPPORTED
+
+  /**
+   * The Python versions that [pyProject] admits: `requires-python`, or the `python` of `[tool.poetry.dependencies]`.
+   * `null` when the project has no `pyproject.toml`.
+   */
+  private suspend fun projectPythonSpecifiers(pyProject: PyProject): PyVersionSpecifiers? {
+    val tomlFile = PyProjectToml.findPyProjectTomlFile(pyProject) ?: return null
+    return readAction { tomlFile.virtualFile.findPsiFile(pyProject.project)?.resolvePythonVersionSpecifiers() }
+  }
+
   private suspend fun findPoetryEnvHome(basePath: EelOrJustPath): PyResult<Path?> =
     runPoetry(basePath, "env", "info", "-p").mapSuccess { it.trim().toNioPathOrNull() }
 }
 
 /**
- * Where a poetry environment goes: the in-project `.venv` when [inProject], else the cache environment of Python
- * [pythonVersion], such as `3.13`. `null` [pythonVersion] lets `requires-python` choose the base Python.
+ * The text of the offer to make the environment of [target] again. It says that a Python gets installed when
+ * [installsPython]: the machine has no base Python for it, and the creation installs one without a question.
  */
-private data class PoetryEnvTarget(val inProject: Boolean, val pythonVersion: String?)
+@Nls
+internal fun poetryRecreateIntention(target: PoetryEnvTarget, installsPython: Boolean): String {
+  val version = target.pythonVersion
+  return when {
+    target.inProject && installsPython -> PyPoetryBundle.message("sdk.recreate.poetry.in.project.environment.install")
+    target.inProject -> PyPoetryBundle.message("sdk.recreate.poetry.in.project.environment")
+    version != null && installsPython -> PyPoetryBundle.message("sdk.recreate.poetry.cache.environment.install", version)
+    version != null -> PyPoetryBundle.message("sdk.recreate.poetry.cache.environment", version)
+    installsPython -> PyPoetryBundle.message("sdk.recreate.poetry.cache.environment.any.version.install")
+    else -> PyPoetryBundle.message("sdk.recreate.poetry.cache.environment.any.version")
+  }
+}
+
+/**
+ * Where a poetry environment goes: the in-project `.venv` when [inProject], else the cache environment of Python
+ * [pythonVersion], such as `3.13`. `null` [pythonVersion] lets the Python requirement of the project choose the base
+ * Python.
+ */
+internal data class PoetryEnvTarget(val inProject: Boolean, val pythonVersion: String?)
 
 /** The env ref of a poetry cache environment, see [poetryCacheEnvRef]. */
 private val CACHE_ENV_REF = Regex("""py\d+\.\d+""")
