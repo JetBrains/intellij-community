@@ -12,7 +12,9 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.observable.properties.ObservableProperty
 import com.intellij.openapi.projectRoots.Sdk
+import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.ui.validation.DialogValidationRequestor
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.util.progress.withProgressText
 import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
@@ -40,10 +42,14 @@ import com.jetbrains.python.sdk.add.v2.VenvExistenceValidationState.Invisible
 import com.jetbrains.python.sdk.add.v2.getBasePath
 import com.jetbrains.python.sdk.add.v2.getOrInstallBasePython
 import com.jetbrains.python.sdk.add.v2.pathHolder
+import com.jetbrains.python.sdk.add.v2.successOrNull
+import com.jetbrains.python.sdk.baseDir
 import com.jetbrains.python.sdk.poetry.configurePoetryEnvironment
+import com.jetbrains.python.sdk.poetry.createNewPoetryProject
 import com.jetbrains.python.sdk.poetry.createNewPoetrySdk
 import com.jetbrains.python.statistics.InterpreterType
 import com.jetbrains.python.venvReader.VirtualEnvReader
+import io.github.z4kn4fein.semver.toVersionOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
 import kotlin.io.path.exists
+import kotlin.io.path.isDirectory
 
 internal class EnvironmentCreatorPoetry<P : PathHolder>(
   model: PythonMutableTargetAddInterpreterModel<P>,
@@ -126,6 +133,41 @@ internal class EnvironmentCreatorPoetry<P : PathHolder>(
           )
         }
     }
+  }
+
+  /**
+   * Writes a new project with `poetry new`, so that `poetry install` and `uv sync` find a package to build.
+   *
+   * Poetry 1 has no `--python` option for `poetry new`, and a legacy target cannot reach the temporary directory that
+   * [createNewPoetryProject] uses. For both, this writes nothing, and `poetry init` in [setupEnvSdk] writes only
+   * `pyproject.toml`.
+   */
+  override suspend fun createPythonModuleStructure(module: Module, createGitRepository: Boolean): PyResult<Unit> {
+    val executable = toolExecutable.get()
+                     ?: return PyResult.localizedError(message("sdk.create.custom.poetry.error.poetry.executable.path.is.not.valid"))
+    val poetryExecutable = when (val pathHolder = executable.pathHolder.getOr { return it }) {
+      is PathHolder.Eel -> pathHolder
+      is PathHolder.Target -> return PyResult.success(Unit)
+    }
+    val poetryVersion = executable.successOrNull?.value?.toVersionOrNull(strict = false)
+    if (poetryVersion != null && poetryVersion.major < 2) return PyResult.success(Unit)
+    val projectPath = module.baseDir?.toNioPath() ?: return PyResult.success(Unit)
+
+    createNewPoetryProject(
+      projectPath = projectPath,
+      poetryExecutable = poetryExecutable,
+      languageLevel = model.state.baseInterpreter.get()?.pythonInfo?.languageLevel,
+    ).getOr { return it }
+
+    val sourceRoot = projectPath.resolve("src")
+    val testRoot = projectPath.resolve("tests")
+    val (hasSourceRoot, hasTestRoot) = withContext(Dispatchers.IO) { sourceRoot.isDirectory() to testRoot.isDirectory() }
+    ModuleRootModificationUtil.updateModel(module) { moduleRootModel ->
+      val contentEntry = moduleRootModel.contentEntries.firstOrNull() ?: return@updateModel
+      if (hasSourceRoot) contentEntry.addSourceFolder(VfsUtilCore.pathToUrl(sourceRoot.toString()), false)
+      if (hasTestRoot) contentEntry.addSourceFolder(VfsUtilCore.pathToUrl(testRoot.toString()), true)
+    }
+    return PyResult.success(Unit)
   }
 
   override suspend fun setupEnvSdk(moduleOrProject: ModuleOrProject, moduleBasePath: Path): PyResult<PythonInterpreter> {
