@@ -1435,13 +1435,41 @@ class ShelveChangesManager @Internal constructor(
     deleteShelfFile(schemaDir)
   }
 
+  /**
+   * Deletes [path] only when it is inside the shelf directory.
+   */
   private fun deleteShelfFile(path: Path) {
+    val target = resolveInShelfDirectory(path) ?: return
     try {
-      Files.deleteIfExists(path)
+      Files.deleteIfExists(target)
     }
     catch (e: IOException) {
       LOG.info("Couldn't delete the shelf file $path", e)
     }
+  }
+
+  /**
+   * Returns the real parent of [path] joined with the file name of [path].
+   * Returns null when the parent does not exist or is not inside the shelf directory.
+   */
+  private fun resolveInShelfDirectory(path: Path): Path? {
+    val normalized = path.toAbsolutePath().normalize()
+    val fileName = normalized.fileName ?: return null
+    val parent = normalized.parent ?: return null
+    val realParent: Path
+    val realRoot: Path
+    try {
+      realParent = parent.toRealPath()
+      realRoot = shelfResourcesPath.toRealPath()
+    }
+    catch (_: IOException) {
+      return null
+    }
+    if (!realParent.startsWith(realRoot)) {
+      LOG.warn("Skipped deletion of a shelf file outside the shelf: $path")
+      return null
+    }
+    return realParent.resolve(fileName)
   }
 
   fun renameChangeList(changeList: ShelvedChangeList, newName: String?) {
