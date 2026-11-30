@@ -47,6 +47,7 @@ import com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision.Ac
 import com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision.KeepExistingPlugin
 import com.intellij.openapi.updateSettings.impl.productMigration.MigrationOfferResult
 import com.intellij.openapi.updateSettings.impl.productMigration.decidePlatformUpdate
+import com.intellij.openapi.updateSettings.impl.productMigration.isMigrationInstallRunning
 import com.intellij.openapi.updateSettings.impl.productMigration.loadMigrationOffer
 import com.intellij.openapi.updateSettings.impl.productMigration.migrationStateStore
 import com.intellij.openapi.updateSettings.impl.productMigration.showMigrationOffer
@@ -765,7 +766,7 @@ private suspend fun doUpdateAndShowResult(
   }
 
   val decision = decidePlatformUpdate(platformUpdates, userInitiated, IdeUpdateWidgetState.isRemindLaterActive(),
-                                      migrationStateStore().get()?.status)
+                                      migrationStateStore().get()?.status, isMigrationInstallRunning)
   val announcedUpdate = decision.announced
   val migrationOffer = decision.migration?.takeIf { showResults }?.let { loadMigrationOffer(it, indicator) }
   val apiVersion = announcedUpdate?.newBuild?.apiVersion
@@ -872,7 +873,7 @@ private suspend fun doUpdateAndShowResult(
         userInitiated = userInitiated,
         forceDialog = forceDialog,
         showSettingsLink = showSettingsLink,
-        platformOffered = migrationOffer != null || decision.migrationReady,
+        platformOffered = migrationOffer != null || decision.migrationReady || decision.migrationInstalling,
       )
     }
     callback?.setDone()
