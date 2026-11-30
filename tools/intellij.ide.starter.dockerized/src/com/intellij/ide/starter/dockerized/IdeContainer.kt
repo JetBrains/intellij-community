@@ -139,6 +139,21 @@ class IdeContainer(val config: ContainerConfig) {
     HEALTHCHECK --interval=1s CMD true
   """.trimIndent()
 
+  // The packages of `ConfigurationStorage.addDockerImagePackages` are one more layer at the end. So an image with them
+  // shares all the layers above with the common image, and only that layer builds.
+  private val imagePackages: List<String> = ConfigurationStorage.dockerImagePackages()
+
+  private val imageName: String =
+    if (imagePackages.isEmpty()) "ide-image-for-tests"
+    else "ide-image-for-tests-" + imagePackages.joinToString(" ").hashCode().toUInt().toString(16)
+
+  private val packagesLayer: String = if (imagePackages.isEmpty()) "" else "\n" + """
+    USER root
+    RUN apt-get update && apt-get install --no-install-recommends -y ${imagePackages.joinToString(" ")} \
+      && rm -rf /var/lib/apt/lists/*
+    USER ${'$'}USER_NAME
+  """.trimIndent()
+
   val container: GenericContainer<*> = buildContainer()
 
   private fun buildContainer(): GenericContainer<*> = GenericContainer(
@@ -149,8 +164,8 @@ class IdeContainer(val config: ContainerConfig) {
     //
     // On CI the image is dropped as usual, because there it buys nothing: agents are ephemeral, so nothing built in one
     // build is there for the next one anyway, and this way no agent that does outlive its builds accumulates the image.
-    ImageFromDockerfile("ide-image-for-tests", /* deleteOnExit = */ CIServer.instance.isBuildRunningOnCI)
-      .withFileFromString("Dockerfile", dockerFileContent)
+    ImageFromDockerfile(imageName, /* deleteOnExit = */ CIServer.instance.isBuildRunningOnCI)
+      .withFileFromString("Dockerfile", dockerFileContent + packagesLayer)
       .withBuildArg("USER_UID", hostUid.toString())
       .withBuildArg("USER_GID", hostGid.toString())
       .withBuildArg("USER_NAME", userName)
