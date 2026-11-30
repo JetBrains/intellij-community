@@ -17,9 +17,8 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.NamedColorUtil
 import com.intellij.util.ui.UIUtil
 import git4idea.GitBranch
-import git4idea.GitLocalBranch
-import git4idea.GitPushUtil.findPushTarget
 import git4idea.GitRemoteBranch
+import git4idea.GitStandardLocalBranch
 import git4idea.i18n.GitBundle
 import net.miginfocom.layout.CC
 import net.miginfocom.layout.LC
@@ -36,7 +35,7 @@ import javax.swing.LayoutFocusTraversalPolicy
 import javax.swing.event.ListDataEvent
 import javax.swing.event.ListDataListener
 
-class MergeDirectionComponentFactory<RepoMapping : GitRepositoryMappingData>(
+class MergeDirectionComponentFactory<RepoMapping : GitRemoteMappingData>(
   private val model: MergeDirectionModel<RepoMapping>,
   private val getBaseRepoPresentation: (MergeDirectionModel<RepoMapping>) -> @Nls String? = { it.baseRepo.toString() },
   private val getHeadRepoPresentation: (MergeDirectionModel<RepoMapping>) -> @Nls String? = { it.headRepo?.toString() },
@@ -73,19 +72,18 @@ class MergeDirectionComponentFactory<RepoMapping : GitRepositoryMappingData>(
       head.toolTipText = headText
 
       with(changesWarningLabel) {
-        if (headRepo != null && headBranch != null && headBranch is GitLocalBranch) {
-          val pushTarget = findPushTarget(headRepo.gitRepository, headRepo.gitRemote, headBranch)
+        if (headRepo != null && headBranch != null && headBranch is GitStandardLocalBranch) {
+          val pushTarget = headRepo.findPushTargetBranch(headBranch)
           if (pushTarget == null) {
             toolTipText = GitBundle.message("branch.direction.panel.warning.push", headBranch.name, headRepo.gitRemote.name)
             isVisible = true
             return@with
           }
           else {
-            val repo = headRepo.gitRepository
-            val localHash = repo.branches.getHash(headBranch)
-            val remoteHash = repo.branches.getHash(pushTarget.branch)
+            val localHash = headRepo.getHash(headBranch)
+            val remoteHash = headRepo.getHash(pushTarget)
             if (localHash != remoteHash) {
-              toolTipText = GitBundle.message("branch.direction.panel.warning.not.synced", headBranch.name, pushTarget.branch.name)
+              toolTipText = GitBundle.message("branch.direction.panel.warning.not.synced", headBranch.name, pushTarget.name)
               isVisible = true
               return@with
             }
@@ -117,11 +115,11 @@ class MergeDirectionComponentFactory<RepoMapping : GitRepositoryMappingData>(
   }
 
   companion object {
-    private fun <RepoMapping : GitRepositoryMappingData> createRemoteBranchModel(repoMapping: RepoMapping,
-                                                                                 currentRemoteBranch: GitRemoteBranch?): MutableCollectionComboBoxModel<GitRemoteBranch> {
+    private fun <RepoMapping : GitRemoteMappingData> createRemoteBranchModel(repoMapping: RepoMapping,
+                                                                             currentRemoteBranch: GitRemoteBranch?): MutableCollectionComboBoxModel<GitRemoteBranch> {
       val branchModel = MutableCollectionComboBoxModel<GitRemoteBranch>().apply {
         val remote = repoMapping.gitRemote
-        val branches = repoMapping.gitRepository.branches.remoteBranches.filter {
+        val branches = repoMapping.remoteBranches.filter {
           it.remote == remote
         }
         replaceAll(branches.sorted())
@@ -130,10 +128,10 @@ class MergeDirectionComponentFactory<RepoMapping : GitRepositoryMappingData>(
       return branchModel
     }
 
-    fun <RepoMapping : GitRepositoryMappingData> chooseBaseBranch(parentComponent: JComponent,
-                                                                          currentBranch: GitRemoteBranch?,
-                                                                          repoMapping: RepoMapping,
-                                                                          applySelection: (GitRemoteBranch?) -> Unit) {
+    fun <RepoMapping : GitRemoteMappingData> chooseBaseBranch(parentComponent: JComponent,
+                                                                      currentBranch: GitRemoteBranch?,
+                                                                      repoMapping: RepoMapping,
+                                                                      applySelection: (GitRemoteBranch?) -> Unit) {
       val branchModel = createRemoteBranchModel(repoMapping, currentBranch)
       val popup = createBranchPopup(branchModel,
                                     GitBundle.message("branch.direction.panel.base.repo.label"),
@@ -146,11 +144,11 @@ class MergeDirectionComponentFactory<RepoMapping : GitRepositoryMappingData>(
     }
 
 
-    private fun <RepoMapping : GitRepositoryMappingData> chooseHeadRepoAndBranch(parentComponent: JComponent,
-                                                                                 currentRepo: RepoMapping?,
-                                                                                 currentBranch: GitBranch?,
-                                                                                 applySelection: (RepoMapping?, GitBranch?) -> Unit,
-                                                                                 items: List<RepoMapping>) {
+    private fun <RepoMapping : GitRemoteMappingData> chooseHeadRepoAndBranch(parentComponent: JComponent,
+                                                                             currentRepo: RepoMapping?,
+                                                                             currentBranch: GitBranch?,
+                                                                             applySelection: (RepoMapping?, GitBranch?) -> Unit,
+                                                                             items: List<RepoMapping>) {
 
       val repoModel: CollectionComboBoxModel<RepoMapping> = CollectionComboBoxModel(items.toMutableList(), currentRepo)
       val branchModel = MutableCollectionComboBoxModel<GitBranch>()
@@ -179,22 +177,21 @@ class MergeDirectionComponentFactory<RepoMapping : GitRepositoryMappingData>(
       popup.showUnderneathOf(parentComponent)
     }
 
-    private fun <RepoMapping : GitRepositoryMappingData> updateHeadBranches(branchModel: MutableCollectionComboBoxModel<GitBranch>,
-                                                                            repoMapping: RepoMapping?) {
-      val repo = repoMapping?.gitRepository
-      if (repo == null) {
+    private fun <RepoMapping : GitRemoteMappingData> updateHeadBranches(branchModel: MutableCollectionComboBoxModel<GitBranch>,
+                                                                        repoMapping: RepoMapping?) {
+      if (repoMapping == null) {
         branchModel.replaceAll(emptyList())
         return
       }
 
       val remote = repoMapping.gitRemote
-      val remoteBranches = repo.branches.remoteBranches.filter {
+      val remoteBranches = repoMapping.remoteBranches.filter {
         it.remote == remote
       }
 
-      val branches = repo.branches.localBranches.sorted() + remoteBranches.sorted()
+      val branches = repoMapping.localBranches.sorted() + remoteBranches.sorted()
       branchModel.replaceAll(branches)
-      branchModel.selectedItem = repo.currentBranch
+      branchModel.selectedItem = repoMapping.currentBranch
     }
 
     private fun <T : GitBranch> createBranchPopup(branchModel: ComboBoxModel<T>,

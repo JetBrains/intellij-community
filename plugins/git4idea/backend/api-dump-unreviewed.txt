@@ -4722,8 +4722,14 @@ f:git4idea.ui.branch.GitRemoteBranchCheckoutUtil
 - sf:INSTANCE:git4idea.ui.branch.GitRemoteBranchCheckoutUtil
 - sf:checkoutRemoteBranch(com.intellij.openapi.project.Project,java.util.List,java.lang.String):V
 git4idea.ui.branch.GitRepositoryMappingData
+- git4idea.ui.branch.GitRemoteMappingData
+- findPushTargetBranch(git4idea.GitStandardLocalBranch):git4idea.GitRemoteBranch
+- getCurrentBranch():git4idea.GitStandardLocalBranch
 - a:getGitRemote():git4idea.repo.GitRemote
 - a:getGitRepository():git4idea.repo.GitRepository
+- getHash(git4idea.GitBranch):com.intellij.vcs.log.Hash
+- getLocalBranches():java.util.Collection
+- getRemoteBranches():java.util.Collection
 - a:getRepositoryPath():java.lang.String
 f:git4idea.ui.branch.MergeDirectionComponentFactory
 - sf:Companion:git4idea.ui.branch.MergeDirectionComponentFactory$Companion
@@ -4731,7 +4737,7 @@ f:git4idea.ui.branch.MergeDirectionComponentFactory
 - b:<init>(git4idea.ui.branch.MergeDirectionModel,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function1,I,kotlin.jvm.internal.DefaultConstructorMarker):V
 - f:create():javax.swing.JComponent
 f:git4idea.ui.branch.MergeDirectionComponentFactory$Companion
-- f:chooseBaseBranch(javax.swing.JComponent,git4idea.GitRemoteBranch,git4idea.ui.branch.GitRepositoryMappingData,kotlin.jvm.functions.Function1):V
+- f:chooseBaseBranch(javax.swing.JComponent,git4idea.GitRemoteBranch,git4idea.ui.branch.GitRemoteMappingData,kotlin.jvm.functions.Function1):V
 git4idea.ui.branch.MergeDirectionModel
 - a:addAndInvokeDirectionChangesListener(kotlin.jvm.functions.Function0):V
 - a:getBaseBranch():git4idea.GitRemoteBranch

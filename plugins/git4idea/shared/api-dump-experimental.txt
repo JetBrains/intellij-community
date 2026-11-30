@@ -73,3 +73,11 @@ f:git4idea.changes.GitBranchComparisonResultKt
 - s:getEntries():kotlin.enums.EnumEntries
 - s:valueOf(java.lang.String):git4idea.remote.hosting.ui.ResolveConflictsMethod
 - s:values():git4idea.remote.hosting.ui.ResolveConflictsMethod[]
+*:git4idea.ui.branch.GitRemoteMappingData
+- a:findPushTargetBranch(git4idea.GitStandardLocalBranch):git4idea.GitRemoteBranch
+- a:getCurrentBranch():git4idea.GitStandardLocalBranch
+- a:getGitRemote():git4idea.repo.GitRemote
+- a:getHash(git4idea.GitBranch):com.intellij.vcs.log.Hash
+- a:getLocalBranches():java.util.Collection
+- a:getRemoteBranches():java.util.Collection
+- a:getRepositoryPath():java.lang.String
