@@ -117,6 +117,8 @@ import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.Calendar
@@ -1393,10 +1395,8 @@ class ShelveChangesManager @Internal constructor(
   }
 
   private fun deleteChangeList(changeList: ShelvedChangeList) {
-    try {
-      Files.deleteIfExists(changeList.path!!)
-    }
-    catch (_: IOException) {
+    changeList.path?.let {
+      deleteShelfFile(it)
     }
   }
 
@@ -1404,16 +1404,43 @@ class ShelveChangesManager @Internal constructor(
     for (binaryFile in changeList.binaryFiles) {
       val path: String? = binaryFile.SHELVED_PATH
       if (path != null) {
-        Files.deleteIfExists(Paths.get(path))
+        val shelvedFile = try {
+          Paths.get(path)
+        }
+        catch (_: InvalidPathException) {
+          continue
+        }
+        deleteShelfFile(shelvedFile)
       }
     }
   }
 
   private fun deleteSchema(changeList: ShelvedChangeList) {
-    //schema dir may be related to another list, so check that it's empty first
-    val schemaDir = shelfResourcesPath.resolve(changeList.name)
-    if (Files.isDirectory(schemaDir) && Files.list(schemaDir).use { it.findAny().isEmpty }) {
-      Files.deleteIfExists(schemaDir)
+    val schemaDir = try {
+      shelfResourcesPath.resolve(changeList.name)
+    }
+    catch (_: InvalidPathException) {
+      return
+    }
+    try {
+      //schema dir may be related to another list, so check that it's empty first
+      if (!Files.isDirectory(schemaDir, LinkOption.NOFOLLOW_LINKS) || !Files.list(schemaDir).use { it.findAny().isEmpty }) {
+        return
+      }
+    }
+    catch (e: IOException) {
+      LOG.info("Couldn't verify the shelf directory $schemaDir", e)
+      return
+    }
+    deleteShelfFile(schemaDir)
+  }
+
+  private fun deleteShelfFile(path: Path) {
+    try {
+      Files.deleteIfExists(path)
+    }
+    catch (e: IOException) {
+      LOG.info("Couldn't delete the shelf file $path", e)
     }
   }
 
