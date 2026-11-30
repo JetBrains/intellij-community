@@ -963,6 +963,26 @@ public abstract class K2IntroduceVariableTestGenerated extends AbstractK2Introdu
             runTest("testData/introduceVariable/IntroduceNameBasedDestructuringDeclarationOnlySyntax2.kt");
         }
 
+        @TestMetadata("IntroduceNameBasedDestructuringPrivateLastProperty.kt")
+        public void testIntroduceNameBasedDestructuringPrivateLastProperty() throws Exception {
+            runTest("testData/introduceVariable/IntroduceNameBasedDestructuringPrivateLastProperty.kt");
+        }
+
+        @TestMetadata("IntroduceNameBasedDestructuringPrivateProperty.kt")
+        public void testIntroduceNameBasedDestructuringPrivateProperty() throws Exception {
+            runTest("testData/introduceVariable/IntroduceNameBasedDestructuringPrivateProperty.kt");
+        }
+
+        @TestMetadata("IntroduceNameBasedDestructuringPrivatePropertyInsideClass.kt")
+        public void testIntroduceNameBasedDestructuringPrivatePropertyInsideClass() throws Exception {
+            runTest("testData/introduceVariable/IntroduceNameBasedDestructuringPrivatePropertyInsideClass.kt");
+        }
+
+        @TestMetadata("IntroduceNameBasedDestructuringPrivatePropertyValueClasses.kt")
+        public void testIntroduceNameBasedDestructuringPrivatePropertyValueClasses() throws Exception {
+            runTest("testData/introduceVariable/IntroduceNameBasedDestructuringPrivatePropertyValueClasses.kt");
+        }
+
         @TestMetadata("IntroducePositionBasedDestructuringDeclarationAsArgument.kt")
         public void testIntroducePositionBasedDestructuringDeclarationAsArgument() throws Exception {
             runTest("testData/introduceVariable/IntroducePositionBasedDestructuringDeclarationAsArgument.kt");

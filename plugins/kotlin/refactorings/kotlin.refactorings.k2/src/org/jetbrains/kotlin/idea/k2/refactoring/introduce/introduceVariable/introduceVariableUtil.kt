@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.k2.refactoring.introduce.introduceVariable
 
@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.utils.NameBasedDestructuringForm
 import org.jetbrains.kotlin.idea.codeinsight.utils.extractDataClassParameters
+import org.jetbrains.kotlin.idea.codeinsight.utils.extractVisibleDataClassParameters
 import org.jetbrains.kotlin.idea.codeinsight.utils.isPositionalDestructuringType
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.K2ExtractableSubstringInfo
 import org.jetbrains.kotlin.idea.util.ElementKind
@@ -127,7 +128,7 @@ internal fun suggestNameBasedDestructuringPropertyNames(
 
         // see #configureCommonLanguageFeatures:
         // both `name-mismatch` and `complete` enables DeprecateNameMismatchInShortDestructuringWithParentheses
-        val names = extractDataClassParameters(expressionType)
+        val names = extractVisibleDataClassParameters(expressionType, expression)
             ?.takeIf { entriesCount <= it.size }
             ?.take(entriesCount)
             ?.map { it.name } ?: return@analyzeInModalWindow null
@@ -151,8 +152,12 @@ private fun suggestDestructuringNames(
 ): SuggestedNames? {
     return analyzeInModalWindow(expression, KotlinBundle.message("find.usages.prepare.dialog.progress")) {
         val expressionType = expression.expressionType?.lowerBoundIfFlexible() as? KaClassType ?: return@analyzeInModalWindow null
-        val dataClassParameterNames = extractDataClassParameters(expressionType)?.map { it.name.asString() } ?: emptyList()
-        val applicableComponents = extractApplicableComponents(expression, expressionType, dataClassParameterNames)
+        val dataClassParameters = extractDataClassParameters(expressionType).orEmpty()
+        val visibleDataClassParameters = extractVisibleDataClassParameters(expressionType, expression).orEmpty()
+        val dataClassParameterNames = visibleDataClassParameters.map { it.name.asString() }
+        val applicableComponents = if (visibleDataClassParameters.size == dataClassParameters.size) {
+            extractApplicableComponents(expression, expressionType, dataClassParameterNames)
+        } else emptyList()
         val usedNames = mutableSetOf<String>()
         val combinedValidator: (String) -> Boolean = { validator.validate(it) && !usedNames.contains(it) }
         val namesForDataClassParameters = if (dataClassParameterNames.isNotEmpty())

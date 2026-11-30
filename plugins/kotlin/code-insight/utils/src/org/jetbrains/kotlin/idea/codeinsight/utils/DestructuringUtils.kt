@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:JvmName("DestructuringUtils")
 
 package org.jetbrains.kotlin.idea.codeinsight.utils
@@ -8,12 +8,14 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.scopes.declaredMemberScope
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.analysis.api.types.lowerBoundIfFlexible
+import org.jetbrains.kotlin.analysis.api.visibility.createUseSiteVisibilityChecker
 import org.jetbrains.kotlin.idea.base.psi.EditCommaSeparatedListHelper
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -21,6 +23,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
+import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -56,6 +59,27 @@ fun extractDataClassParameters(type: KaClassType): List<KaValueParameterSymbol>?
 
         constructorSymbol.valueParameters
     } else null
+}
+
+/**
+ * Returns the primary constructor parameters of a data class or a full value class that a destructuring at [position] can use.
+ *
+ * The list stops before the first parameter whose property is not visible at [position],
+ * because a destructuring entry for that property does not compile.
+ */
+@ApiStatus.Internal
+context(_: KaSession)
+fun extractVisibleDataClassParameters(type: KaClassType, position: KtElement): List<KaValueParameterSymbol>? {
+    val parameters = extractDataClassParameters(type) ?: return null
+    val classSymbol = type.expandedSymbol ?: return null
+    val fileSymbol = position.containingKtFile.symbol
+    val visibilityChecker = createUseSiteVisibilityChecker(fileSymbol, receiverExpression = null, position)
+    return parameters.takeWhile { parameter ->
+        val property = parameter.generatedPrimaryConstructorProperty
+            ?: classSymbol.declaredMemberScope.callables(parameter.name).filterIsInstance<KaPropertySymbol>().firstOrNull()
+            ?: return@takeWhile false
+        visibilityChecker.isVisible(property)
+    }
 }
 
 /**

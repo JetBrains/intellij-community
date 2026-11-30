@@ -70,7 +70,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.NameBasedDestructuringForm
 import org.jetbrains.kotlin.idea.codeinsight.utils.NamedArgumentUtils
 import org.jetbrains.kotlin.idea.codeinsight.utils.addTypeArguments
 import org.jetbrains.kotlin.idea.codeinsight.utils.applyNameBasedDestructuringForm
-import org.jetbrains.kotlin.idea.codeinsight.utils.extractDataClassParameters
+import org.jetbrains.kotlin.idea.codeinsight.utils.extractVisibleDataClassParameters
 import org.jetbrains.kotlin.idea.codeinsight.utils.getFunctionLiteralByImplicitLambdaParameterSymbol
 import org.jetbrains.kotlin.idea.codeinsight.utils.getRenderedTypeArguments
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.K2ExtractableSubstringInfo
@@ -399,7 +399,7 @@ object K2IntroduceVariableHandler : KotlinIntroduceVariableHandler() {
         return analyzeInModalWindow(expression, KotlinBundle.message("find.usages.prepare.dialog.progress")) {
             val expressionType = expression.expressionType?.lowerBoundIfFlexible() as? KaClassType
                 ?: return@analyzeInModalWindow null
-            extractDataClassParameters(expressionType)
+            extractVisibleDataClassParameters(expressionType, expression)
                 ?.takeIf { entriesCount <= it.size }
                 ?.take(entriesCount)
                 ?.map { it.name.asString() }

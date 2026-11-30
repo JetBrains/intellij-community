@@ -1,4 +1,4 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeInsight.postfix
 
 import com.intellij.codeInsight.template.Template
@@ -30,7 +30,7 @@ import org.jetbrains.kotlin.analysis.api.types.lowerBoundIfFlexible
 import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames
 import org.jetbrains.kotlin.idea.codeinsight.utils.canBeIterated
 import org.jetbrains.kotlin.idea.codeinsight.utils.canBeIteratedOrIterator
-import org.jetbrains.kotlin.idea.codeinsight.utils.extractDataClassParameters
+import org.jetbrains.kotlin.idea.codeinsight.utils.extractVisibleDataClassParameters
 import org.jetbrains.kotlin.idea.codeinsight.utils.iterationElementType
 import org.jetbrains.kotlin.idea.liveTemplates.macro.SymbolBasedSuggestVariableNameMacro
 import org.jetbrains.kotlin.name.ClassId
@@ -59,7 +59,7 @@ internal class KotlinForDestructuringPostfixTemplate(
     /* selector = */ allExpressions(
         ValuedFilter,
         StatementFilter,
-        ExpressionTypeFilter { destructuringComponentNamesForIteration(it) != null }
+        { destructuringComponentNames(it) != null }
     ),
     /* provider = */ provider
 ) {
@@ -115,14 +115,14 @@ private fun destructuringComponentNames(element: PsiElement): List<String>? {
         allowAnalysisFromWriteAction {
             analyze(expression) {
                 val type = expression.expressionType ?: return null
-                return destructuringComponentNamesForIteration(type)
+                return destructuringComponentNamesForIteration(type, expression)
             }
         }
     }
 }
 
 context(_: KaSession)
-private fun destructuringComponentNamesForIteration(type: KaType): List<String>? {
+private fun destructuringComponentNamesForIteration(type: KaType, position: KtExpression): List<String>? {
     val classType = type.lowerBoundIfFlexible() as? KaClassType ?: return null
     if (classType.isMarkedNullable) return null
     val symbol = classType.symbol as? KaClassSymbol ?: return null
@@ -138,17 +138,17 @@ private fun destructuringComponentNamesForIteration(type: KaType): List<String>?
         (iteratorMethodSymbol?.returnType as? KaClassType)?.typeArguments?.singleOrNull()?.type
     // in case more specific iterator is provided
     if (iteratorTypeArgument is KaUsualClassType) {
-        return destructuringComponentNames(iteratorTypeArgument)
+        return destructuringComponentNames(iteratorTypeArgument, position)
     }
 
     if (isInheritorOf(classType, StandardClassIds.Map)) return listOf("key", "value")
 
     val elementType = iterationElementType(classType) ?: return null
-    return destructuringComponentNames(elementType)
+    return destructuringComponentNames(elementType, position)
 }
 
 context(session: KaSession)
-private fun destructuringComponentNames(type: KaType): List<String>? {
+private fun destructuringComponentNames(type: KaType, position: KtExpression): List<String>? {
     val classType = type.lowerBoundIfFlexible() as? KaClassType ?: return null
     if (classType.isMarkedNullable) return null
 
@@ -158,7 +158,7 @@ private fun destructuringComponentNames(type: KaType): List<String>? {
         classId == StandardKotlinNames.Triple -> listOf("first", "second", "third")
         classId == StandardKotlinNames.Collections.IndexedValue -> listOf("index", "value")
         isMapEntry(classType) -> listOf("key", "value")
-        else -> extractDataClassParameters(classType)?.map {
+        else -> extractVisibleDataClassParameters(classType, position)?.takeIf { it.isNotEmpty() }?.map {
             // to keep backticks
             (it.psi as? KtParameter)?.nameIdentifier?.text ?: it.name.asString()
         }

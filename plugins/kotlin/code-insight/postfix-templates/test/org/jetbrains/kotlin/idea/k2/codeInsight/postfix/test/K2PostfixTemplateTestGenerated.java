@@ -142,6 +142,21 @@ public abstract class K2PostfixTemplateTestGenerated extends AbstractK2PostfixTe
             performTest();
         }
 
+        @TestMetadata("dataClassWithPrivateLastProperty.kt")
+        public void testDataClassWithPrivateLastProperty() throws Exception {
+            performTest();
+        }
+
+        @TestMetadata("dataClassWithPrivateProperty.kt")
+        public void testDataClassWithPrivateProperty() throws Exception {
+            performTest();
+        }
+
+        @TestMetadata("dataClassWithPrivatePropertyInsideClass.kt")
+        public void testDataClassWithPrivatePropertyInsideClass() throws Exception {
+            performTest();
+        }
+
         @TestMetadata("forOnMap.kt")
         public void testForOnMap() throws Exception {
             performTest();
