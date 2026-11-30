@@ -301,6 +301,18 @@ public final class FileManagerImpl implements FileManagerEx {
     return viewProvider == null ? myLightViewProviderCache.getRaw(vFile, context) : viewProvider;
   }
 
+  /**
+   * Returns the cached view providers of {@code vFile} without a validity check, so the call does not change the cache.
+   */
+  @TestOnly
+  public @NotNull @Unmodifiable List<FileViewProvider> getRawCachedViewProvidersForTests(@NotNull VirtualFile vFile) {
+    if (!ApplicationManager.getApplication().isUnitTestMode()) {
+      throw new IllegalStateException("This method is only for unit tests");
+    }
+
+    return getRawCachedViewProviders(vFile);
+  }
+
   private @NotNull @Unmodifiable List<FileViewProvider> getRawCachedViewProviders(@NotNull VirtualFile vFile) {
     List<FileViewProvider> providers = myVFileToViewProviderMap.getAllProvidersRaw(vFile);
     if (providers.isEmpty()) {

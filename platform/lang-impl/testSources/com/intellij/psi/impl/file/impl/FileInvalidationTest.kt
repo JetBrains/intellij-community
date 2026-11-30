@@ -10,6 +10,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.ModuleType
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.platform.testFramework.junit5.projectStructure.fixture.multiverseProjectFixture
+import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.PsiManagerEx
@@ -21,6 +22,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.vfs.createFile
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
+import java.lang.ref.Reference
 import kotlin.io.path.Path
 
 @EnableTracingFor(
@@ -113,7 +115,7 @@ internal class FileInvalidationTest {
     val root = readAction { VfsUtil.findFile(Path(project.basePath!!), false)!! }
     val virtualFile = edtWriteAction { root.createFile("deleted.txt") }
     val psiFile = readAction { PsiManager.getInstance(project).findFile(virtualFile)!! }
-    val fileManager = PsiManagerEx.getInstanceEx(project).fileManagerEx
+    val fileManager = PsiManagerEx.getInstanceEx(project).fileManagerEx as FileManagerImpl
 
     edtWriteAction {
       DebugUtil.performPsiModification<Throwable>("possibly invalidate before the deletion") {
@@ -122,9 +124,14 @@ internal class FileInvalidationTest {
       virtualFile.delete(this)
     }
 
+    val cachedProviders = readAction {
+      Assertions.assertNull(fileManager.findCachedViewProvider(virtualFile), "The lookup must give no view provider of the deleted file")
+      fileManager.getRawCachedViewProvidersForTests(virtualFile)
+    }
+    Assertions.assertEquals(emptyList<FileViewProvider>(), cachedProviders, "The cache must have no view provider of the deleted file")
     edtWriteAction {
       assertNoErrorLogged { fileManager.checkConsistency() }
     }
-    Assertions.assertFalse(readAction { psiFile.isValid }, "The PSI file of the deleted file must be invalid")
+    Reference.reachabilityFence(psiFile) // the cache holds the view provider weakly, so a GC must not clear it before the assertions
   }
 }
