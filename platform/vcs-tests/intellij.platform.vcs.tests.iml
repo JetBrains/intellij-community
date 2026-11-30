@@ -64,4 +64,5 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.test" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.diff" scope="TEST" />
   </component>
+  <component name="TestModuleProperties" production-module="intellij.platform.vcs.testFramework" />
 </module>
