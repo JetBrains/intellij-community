@@ -1644,7 +1644,8 @@ object PyTypeChecker {
       return Optional.of(match(expected, actual))
     }
 
-    if (expected is PySentinelType || actual is PySentinelType) {
+    // A sentinel of PEP 661 is an instance of its sentinel class, so the nominal match below decides on it
+    if (expected is PySentinelType || actual is PySentinelType && actual.origin == PySentinelType.Origin.OBJECT_CALL) {
       return Optional.of(false)
     }
 

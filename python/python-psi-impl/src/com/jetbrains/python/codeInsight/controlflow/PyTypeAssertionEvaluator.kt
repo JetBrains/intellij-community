@@ -55,6 +55,7 @@ import com.jetbrains.python.psi.types.PyIntersectionType.Companion.intersectionO
 import com.jetbrains.python.psi.types.PyLiteralType
 import com.jetbrains.python.psi.types.PyLiteralType.Companion.isNone
 import com.jetbrains.python.psi.types.PyNeverType
+import com.jetbrains.python.psi.types.PySentinelType
 import com.jetbrains.python.psi.types.PyStructuralType
 import com.jetbrains.python.psi.types.PyTupleType
 import com.jetbrains.python.psi.types.PyType
@@ -206,8 +207,8 @@ class PyTypeAssertionEvaluator(private var myPositive: Boolean) : PyRecursiveEle
 
     val positive = myPositive
     val suggestedType: (TypeEvalContext) -> PyType? = { context ->
-      val type: PyType? = getLiteralType(rhs, context)
-      if (positive || type is PyLiteralType) type else null
+      val type: PyType? = getLiteralOrSentinelType(rhs, context)
+      if (positive || type is PyLiteralType || type is PySentinelType) type else null
     }
     if (isIdentity || !positive) {
       pushAssertion(lhs, positive, suggestedType)
@@ -296,10 +297,10 @@ class PyTypeAssertionEvaluator(private var myPositive: Boolean) : PyRecursiveEle
         val types: MutableList<PyType?> = ArrayList(elements.size)
         val noneType = PyBuiltinCache.getInstance(rhs).noneType
         for (element in elements) {
-          val type: PyType? = if (isNone(element)) noneType else getLiteralType(element, context)
+          val type: PyType? = if (isNone(element)) noneType else getLiteralOrSentinelType(element, context)
           // An element that is not a literal can be equal to any value
           if (type == null && positive) return@suggestedType null
-          if (type != null && (positive || type === noneType || type is PyLiteralType)) {
+          if (type != null && (positive || type === noneType || type is PyLiteralType || type is PySentinelType)) {
             types.add(type)
           }
         }
@@ -588,12 +589,15 @@ class PyTypeAssertionEvaluator(private var myPositive: Boolean) : PyRecursiveEle
       }
     }
 
-    private fun getLiteralType(element: PyExpression, context: TypeEvalContext): PyType? {
+    private fun getLiteralOrSentinelType(element: PyExpression, context: TypeEvalContext): PyType? {
       var type = PyLiteralType.getLiteralType(element, context)
       if (type == null) {
         type = context.getType(element)
       }
-      return if (type.toStream().allMatch { it is PyLiteralType }) type else null
+      val narrows = type.toStream().allMatch {
+        it is PyLiteralType || it is PySentinelType && it.origin == PySentinelType.Origin.SENTINEL_CALL
+      }
+      return if (narrows) type else null
     }
 
     @JvmStatic

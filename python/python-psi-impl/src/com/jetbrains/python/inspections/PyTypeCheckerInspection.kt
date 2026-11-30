@@ -724,9 +724,11 @@ open class PyTypeCheckerInspection : PyInspection() {
 
       val actual = myTypeEvalContext.getType(assignedValue)
 
-      if (expected is PySentinelType) {
-        if (actual.isObject) return
+      val createsSentinel = expected is PySentinelType && when (expected.origin) {
+        PySentinelType.Origin.OBJECT_CALL -> actual.isObject
+        PySentinelType.Origin.SENTINEL_CALL -> expected == PySentinelType.fromSentinelCall(node, myTypeEvalContext)
       }
+      if (createsSentinel) return
 
       if (!matchesExpectedType(expected, actual, assignedValue, null)) {
         // `tryPromotingType` may preserve element literals in a collection value (e.g. `list[Literal[1]]`),
@@ -1141,7 +1143,7 @@ open class PyTypeCheckerInspection : PyInspection() {
       val expected = expectedRef.get()
       val actual = myTypeEvalContext.getType(defaultValue)
 
-      if (actual is PySentinelType) return
+      if (actual is PySentinelType && actual.origin == PySentinelType.Origin.OBJECT_CALL) return
 
       if (!matchesExpectedType(expected, actual, defaultValue, null)) {
         val promotedType = tryPromotingType(defaultValue, expected)

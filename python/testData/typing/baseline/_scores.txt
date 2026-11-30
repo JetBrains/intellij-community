@@ -15,8 +15,8 @@ narrowing: 13/13 required lines met, 0 unexpected
 overloads: 5/5 required lines met, 15 unexpected
 protocols: 60/71 required lines met, 3 unexpected
 qualifiers: 37/51 required lines met, 3 unexpected
-specialtypes: 13/19 required lines met, 14 unexpected
+specialtypes: 15/19 required lines met, 11 unexpected
 tuples: 31/31 required lines met, 0 unexpected
 typeddicts: 87/87 required lines met, 0 unexpected
 typeforms: 11/16 required lines met, 3 unexpected
-total: 910/1034 required lines met, 100 unexpected
+total: 912/1034 required lines met, 97 unexpected
