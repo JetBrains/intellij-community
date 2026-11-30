@@ -1,16 +1,17 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.testing.pytest;
 
-import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.allure.Layers;
-import com.jetbrains.python.allure.Components;
 import com.intellij.openapi.util.io.StreamUtil;
 import com.intellij.openapi.util.text.StringUtil;
+import com.jetbrains.python.allure.Components;
+import com.jetbrains.python.allure.Layers;
+import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.traceBackParsers.LinkInTrace;
 import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -19,15 +20,15 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertThat;
-import static org.junit.Assert.assertTrue;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Ensures we can parse pytest traces for links.
- * This test is JUnit4-based (hence it uses annotations) to support timeout
+ * The long line test has a timeout.
  *
  * @author Ilya.Kazakevich
  */
@@ -40,7 +41,7 @@ public final class PyTestTracebackParserTest {
   private String myStringJunkWithSpacesAndLine;
   private String myBase64Junk;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     // Generate junk to text regexp speed
     final int junkSize = 50000;
@@ -97,9 +98,9 @@ public final class PyTestTracebackParserTest {
                                           @NotNull String fileName,
                                           int lineNumber) {
     LinkInTrace linkInTrace = new PyTestTracebackParser().findLinkInTrace(text);
-    assertNotNull("Failed to parse line", linkInTrace);
-    assertEquals("Bad file name", fileName, linkInTrace.getFileName());
-    assertEquals("Bad line number", lineNumber, linkInTrace.getLineNumber());
+    assertNotNull(linkInTrace, "Failed to parse line");
+    assertEquals(fileName, linkInTrace.getFileName(), "Bad file name");
+    assertEquals(lineNumber, linkInTrace.getLineNumber(), "Bad line number");
     assertEquals(linkSubText, text.substring(linkInTrace.getStartPos(), linkInTrace.getEndPos()));
   }
 
@@ -108,8 +109,8 @@ public final class PyTestTracebackParserTest {
    */
   @Test
   public void testLineNoLink() {
-    assertNull("File with no lines should not work", new PyTestTracebackParser().findLinkInTrace("foo/bar.py file "));
-    assertNull("No file name provided, but link found", new PyTestTracebackParser().findLinkInTrace(":12 file "));
+    assertNull(new PyTestTracebackParser().findLinkInTrace("foo/bar.py file "), "File with no lines should not work");
+    assertNull(new PyTestTracebackParser().findLinkInTrace(":12 file "), "No file name provided, but link found");
   }
 
   @Test
@@ -138,8 +139,8 @@ public final class PyTestTracebackParserTest {
       final LinkInTrace trace = new PyTestTracebackParser().findLinkInTrace(line);
       if (trace != null) {
         final boolean removeResult = requiredStrings.remove(trace.getFileName() + " - " + trace.getLineNumber());
-        assertTrue(String.format("Unexpected file found %s line %s", trace.getFileName(), trace.getLineNumber()),
-                   removeResult);
+        assertTrue(removeResult,
+                   String.format("Unexpected file found %s line %s", trace.getFileName(), trace.getLineNumber()));
       }
     }
     assertThat("Some lines were not found", requiredStrings, Matchers.empty());
@@ -149,12 +150,13 @@ public final class PyTestTracebackParserTest {
    * Ensures
    * Regexp worst cases are limited to prevent freezing on very long lines
    */
-  @Test(timeout = 5000)
+  @Test
+  @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testLongLines() {
-    assertNull("No link should be found in numbers list", new PyTestTracebackParser().findLinkInTrace(myStringJunk));
-    assertNull("No link should be found in base64 list", new PyTestTracebackParser().findLinkInTrace(myBase64Junk));
-    assertNull("No link should be found in junk", new PyTestTracebackParser().findLinkInTrace(myStringJunkWithSpaces));
+    assertNull(new PyTestTracebackParser().findLinkInTrace(myStringJunk), "No link should be found in numbers list");
+    assertNull(new PyTestTracebackParser().findLinkInTrace(myBase64Junk), "No link should be found in base64 list");
+    assertNull(new PyTestTracebackParser().findLinkInTrace(myStringJunkWithSpaces), "No link should be found in junk");
     final LinkInTrace trace = new PyTestTracebackParser().findLinkInTrace(myStringJunkWithSpacesAndLine);
-    assertNotNull("No link found in long line", trace);
+    assertNotNull(trace, "No link found in long line");
   }
 }

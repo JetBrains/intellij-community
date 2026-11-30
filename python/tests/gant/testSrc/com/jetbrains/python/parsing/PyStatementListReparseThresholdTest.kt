@@ -1,10 +1,10 @@
 package com.jetbrains.python.parsing
 
-import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.psi.PyStatementListElementType
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 @Subsystems.Parsing
 @Layers.Functional

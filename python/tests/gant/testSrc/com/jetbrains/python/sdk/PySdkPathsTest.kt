@@ -27,14 +27,14 @@ import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.intellij.python.sdk.backend.buildInterpreterForTests
 import com.intellij.python.sdk.backend.setPythonSdkForTests
 import com.intellij.python.venv.sdk.flavors.VirtualEnvSdkFlavor
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.RegistryKeyRule
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.replaceService
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -52,30 +52,22 @@ import com.jetbrains.python.tools.sdkTools.writeAddedPathsForTests
 import com.jetbrains.python.tools.sdkTools.writeExcludedPathsForTests
 import org.jdom.Element
 import org.jetbrains.annotations.NotNull
-import org.junit.Assume.assumeTrue
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.RuleChain
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 @Subsystems.Interpreters
 @Layers.Functional
+@TestApplication
+@RegistryKey(key = "python.interpreter.library.entries", value = "true")
 internal class PySdkPathsTest {
-
-  companion object {
-    /**
-     * The test sets the interpreter of the module as the interpreter library flow does: it adds no SDK to the table, and
-     * it checks the source roots that the flow derives. The key is defined once the application loads the plugins, so it
-     * is set after [ApplicationRule].
-     */
-    @JvmField
-    @ClassRule
-    val appRule: RuleChain = RuleChain.outerRule(ApplicationRule()).around(RegistryKeyRule("python.interpreter.library.entries", true))
-  }
-
-  @Rule
+  /**
+   * The test sets the interpreter of the module as the interpreter library flow does: it adds no SDK to the table, and
+   * it checks the source roots that the flow derives.
+   */
+  @RegisterExtension
   @JvmField
-  val projectModel = ProjectModelRule()
+  val projectModel = ProjectModelExtension()
 
   @Test
   fun sysPathEntryIsExcludedPath() {
@@ -343,8 +335,8 @@ internal class PySdkPathsTest {
 
   @Test
   fun sysPathEntryPointingToAnotherModuleRootConfiguresModuleDependency() {
-    assumeTrue("The registry key 'python.detect.cross.module.dependencies' is not enabled",
-               Registry.`is`("python.detect.cross.module.dependencies"))
+    assumeTrue(Registry.`is`("python.detect.cross.module.dependencies"),
+               "The registry key 'python.detect.cross.module.dependencies' is not enabled")
 
     val (module1, moduleRoot1) = createModule("m1")
     val (module2, moduleRoot2) = createModule("m2")

@@ -1,19 +1,18 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.sdk.flavors;
 
+import com.intellij.openapi.util.io.FileUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import com.intellij.openapi.util.io.FileUtil;
 import com.jetbrains.python.sdk.WinRegistryService;
 import org.easymock.EasyMock;
 import org.easymock.IMocksControl;
 import org.easymock.MockType;
+import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -30,7 +29,7 @@ public final class WinPythonSdkFlavorTest {
   private IMocksControl myControl;
   private WinRegistryService myMock;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     myControl = EasyMock.createControl(MockType.NICE);
     myMock = myControl.createMock(WinRegistryService.class);
@@ -69,7 +68,7 @@ public final class WinPythonSdkFlavorTest {
     };
     final List<String> result = new ArrayList<>();
     systemUnderTest.findInRegistry(result);
-    Assert.assertThat("Python should be found by registry, but failed to do so", result,
+    MatcherAssert.assertThat("Python should be found by registry, but failed to do so", result,
                       Matchers.containsInAnyOrder(pythonFile.getAbsolutePath()));
   }
 

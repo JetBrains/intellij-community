@@ -8,12 +8,14 @@ import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.packageRequirements.FlatPackageStructureNode
 import com.jetbrains.python.packaging.packageRequirements.PackageCollectionPackageStructureNode
 import com.jetbrains.python.packaging.packageRequirements.PackageTreeNode
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 @Subsystems.Packaging
 @Layers.Functional
-internal class PyRepositoryPackagesModelTest : TestCase() {
+internal class PyRepositoryPackagesModelTest {
 
+  @Test
   fun `test fromSnapshot filters by repo packages`() {
     val installed = listOf(pkg("requests", "2.31.0"), pkg("flask", "3.0.0"), pkg("numpy", "1.26.0"))
     val repoPackages = names("requests", "numpy")
@@ -24,6 +26,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals(listOf("numpy", "requests"), model.treeNodes.map { it.name.name })
   }
 
+  @Test
   fun `test fromSnapshot returns empty for no matching packages`() {
     val installed = listOf(pkg("flask", "3.0.0"))
     val repoPackages = names("requests")
@@ -33,6 +36,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals(0, model.count)
   }
 
+  @Test
   fun `test filter by query`() {
     val installed = listOf(pkg("requests", "2.31.0"), pkg("requests-oauthlib", "1.3.0"), pkg("flask", "3.0.0"))
     val repoPackages = installed.map { PyPackageName.from(it.name) }.toSet()
@@ -45,6 +49,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals(0, model.filter("nonexistent").size)
   }
 
+  @Test
   fun `test filter is case insensitive`() {
     val installed = listOf(pkg("flask", "3.0.0"))
     val model = PyRepositoryPackagesModel.fromSnapshot(installed, names("flask"))
@@ -53,6 +58,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals(1, model.filter("FLASK").size)
   }
 
+  @Test
   fun `test resolveVersion uses installed version`() {
     val installed = listOf(pkg("requests", "2.31.0"))
     val model = PyRepositoryPackagesModel.fromSnapshot(installed, names("requests"))
@@ -60,6 +66,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals("2.31.0", model.resolveVersion(model.treeNodes.first()))
   }
 
+  @Test
   fun `test resolveVersion falls back to tree node version`() {
     val node = PackageTreeNode(PyPackageName.from("unknown"), mutableListOf(), version = "1.0.0")
     val model = PyRepositoryPackagesModel(listOf(node), emptyMap())
@@ -67,6 +74,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals("1.0.0", model.resolveVersion(node))
   }
 
+  @Test
   fun `test resolveVersion returns empty when no version`() {
     val node = PackageTreeNode(PyPackageName.from("unknown"), mutableListOf())
     val model = PyRepositoryPackagesModel(listOf(node), emptyMap())
@@ -74,6 +82,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals("", model.resolveVersion(node))
   }
 
+  @Test
   fun `test fromPackageTree uses tree nodes`() {
     val treeNodes = listOf(
       PackageTreeNode(PyPackageName.from("requests"), mutableListOf(), version = "2.31.0"),
@@ -88,6 +97,7 @@ internal class PyRepositoryPackagesModelTest : TestCase() {
     assertEquals("requests", model.treeNodes.first().name.name)
   }
 
+  @Test
   fun `test fromPackageTree falls back to installed when tree is flat`() {
     val installed = listOf(pkg("requests", "2.31.0"), pkg("flask", "3.0.0"))
 

@@ -2,10 +2,10 @@
 package com.jetbrains.python.run
 
 import com.jetbrains.python.PYTHONPATH
-import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
+import com.jetbrains.python.allure.Subsystems
 import org.assertj.core.api.AutoCloseableSoftAssertions
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.File
 
 @Subsystems.Run

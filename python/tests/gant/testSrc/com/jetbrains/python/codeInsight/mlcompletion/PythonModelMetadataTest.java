@@ -3,8 +3,7 @@ package com.jetbrains.python.codeInsight.mlcompletion;
 
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 @Subsystems.CodeInsight
 @Layers.Functional

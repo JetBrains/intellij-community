@@ -4,20 +4,15 @@ package com.jetbrains.python.sdk
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 
-import org.assertj.core.api.JUnitSoftAssertions
-import org.junit.Rule
-import org.junit.Test
+import org.assertj.core.api.SoftAssertions
+import org.junit.jupiter.api.Test
 
 
 @Subsystems.Interpreters
 @Layers.Functional
 class PythonSdkTypeTest {
-  @JvmField
-  @Rule
-  val softly = JUnitSoftAssertions()
-
   @Test
-  fun testIsCustomPythonSdkHomePath() {
+  fun testIsCustomPythonSdkHomePath() = SoftAssertions.assertSoftly { softly ->
     softly
       .assertThat(PythonSdkType.isCustomPythonSdkHomePath("\\\\wsl$\\Debian\\usr\\bin\\python"))
       .describedAs("Custom Python SDK home path prefix may point to the wsl")

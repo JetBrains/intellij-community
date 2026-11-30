@@ -12,60 +12,32 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.impl.FilePropertyPusher
 import com.intellij.openapi.util.ThrowableComputable
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.RegistryKeyRule
-import com.intellij.testFramework.RunsInEdt
 import com.intellij.testFramework.assertions.Assertions
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.testFramework.writeChild
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher
 import com.jetbrains.python.fixtures.awaitPythonInterpreters
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.RuleChain
-import org.junit.rules.TestName
 import com.jetbrains.python.tools.sdkTools.PythonMockSdk
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
-@RunsInEdt
 @Subsystems.IDE
 @Layers.Functional
+@TestApplication
+@RegistryKey(key = "python.interpreter.library.entries", value = "true")
 class PyPushingTest {
-  companion object {
-    /**
-     * The test sets the interpreter of the module as the interpreter library flow does: it adds no SDK to the table. The
-     * key is defined once the application loads the plugins, so it is set after [ApplicationRule].
-     */
-    @JvmField
-    @ClassRule
-    val appRule: RuleChain = RuleChain.outerRule(ApplicationRule()).around(RegistryKeyRule("python.interpreter.library.entries", true))
-  }
-
-  @Rule
+  /**
+   * The test sets the interpreter of the module as the interpreter library flow does: it adds no SDK to the table.
+   */
+  @RegisterExtension
   @JvmField
-  val edtRule = EdtRule()
-
-  @Rule
-  @JvmField
-  val projectModelRule = ProjectModelRule()
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val tempDirectory = TempDirectory()
-
-  @Rule
-  @JvmField
-  val testName = TestName()
+  val projectModelRule = ProjectModelExtension()
 
   val project: Project get() = projectModelRule.project
 

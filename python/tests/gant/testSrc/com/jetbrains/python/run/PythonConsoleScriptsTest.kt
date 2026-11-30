@@ -3,13 +3,21 @@ package com.jetbrains.python.run
 
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
-import com.intellij.testFramework.LightPlatform4TestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.assertj.core.api.SoftAssertions
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 @Subsystems.PythonConsole
 @Layers.Functional
-class PythonConsoleScriptsTest : LightPlatform4TestCase() {
+@TestApplication
+class PythonConsoleScriptsTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
   @Test
   internal fun `test buildScriptWithConsoleRun`() {
     val pythonConfigurationFactory = PythonConfigurationType.getInstance().factory
