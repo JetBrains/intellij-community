@@ -267,7 +267,7 @@ final class ReferenceItemProvider extends JavaModCompletionItemProvider {
                                            JavaCompletionProcessor.Options options,
                                            CompletionContext parameters,
                                            ModCompletionResult sink) {
-    Condition<String> nameCondition = s -> true;
+    Condition<String> nameCondition = parameters.matcher()::prefixMatches;
     JavaCompletionProcessor processor = new JavaCompletionProcessor(element, elementFilter, options, nameCondition);
     PsiType plainQualifier = processor.getQualifierType();
 
