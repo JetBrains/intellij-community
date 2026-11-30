@@ -48,8 +48,7 @@ c:org.intellij.plugins.intelliLang.Configuration$AdvancedConfiguration
 - setSubstAnnotation(java.lang.String):V
 f:org.intellij.plugins.intelliLang.Configuration$App
 - org.intellij.plugins.intelliLang.Configuration
-- com.intellij.openapi.Disposable
-- dispose():V
+- com.intellij.openapi.Disposable$Default
 - getAdvancedConfiguration():org.intellij.plugins.intelliLang.Configuration$AdvancedConfiguration
 - getDefaultInjections():java.util.List
 - getState():org.jdom.Element

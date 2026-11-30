@@ -43,7 +43,6 @@ import com.intellij.openapi.util.Condition;
 import com.intellij.openapi.util.JDOMExternalizerUtil;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.ModificationTracker;
-import com.intellij.openapi.util.MultiValuesMap;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.SimpleModificationTracker;
 import com.intellij.patterns.compiler.PatternCompilerFactory;
@@ -95,7 +94,7 @@ import java.util.TreeSet;
  * Configuration that holds configured xml tag, attribute and method parameter
  * injection settings as well as the annotations to use for injection, pattern
  * validation and for substituting non-compile time constant expression.
- *
+ * <p>
  * Making it a service may result in FileContentUtil.reparseFiles at a random loading moment which may cause
  * mysterious PSI validity losses
  */
@@ -123,8 +122,8 @@ public class Configuration extends SimpleModificationTracker implements Persiste
 
   protected void invokeAfterReload(Runnable runnable) { runnable.run(); }
 
-  @State(name = Configuration.COMPONENT_NAME, defaultStateAsResource = true, storages = @Storage("IntelliLang.xml"), category = SettingsCategory.CODE)
-  public static final class App extends Configuration implements Disposable {
+  @State(name = COMPONENT_NAME, defaultStateAsResource = true, storages = @Storage("IntelliLang.xml"), category = SettingsCategory.CODE)
+  public static final class App extends Configuration implements Disposable.Default {
     private volatile @NotNull List<BaseInjection> myDefaultInjections;
     private volatile @Nullable List<BaseInjection> myUnloadingDefaultInjections = null;
     private final Deque<Runnable> myActionsPostponedUntilUnloadingEnds = new ArrayDeque<>();
@@ -153,9 +152,6 @@ public class Configuration extends SimpleModificationTracker implements Persiste
         }
       });
     }
-
-    @Override
-    public void dispose() { }
 
     @Override
     protected void invokeAfterReload(Runnable runnable) {
@@ -202,7 +198,7 @@ public class Configuration extends SimpleModificationTracker implements Persiste
     }
   }
 
-  @State(name = Configuration.COMPONENT_NAME, defaultStateAsResource = true, storages = @Storage("IntelliLang.xml"))
+  @State(name = COMPONENT_NAME, defaultStateAsResource = true, storages = @Storage("IntelliLang.xml"))
   public static class Prj extends Configuration {
 
     private final Project myProject;
@@ -211,7 +207,7 @@ public class Configuration extends SimpleModificationTracker implements Persiste
 
     Prj(@NotNull Project project, @NotNull CoroutineScope coroutineScope) {
       myProject = project;
-      myParentConfiguration = Configuration.getInstance();
+      myParentConfiguration = getInstance();
       reloadOnExtensionChange(this, coroutineScope);
       ApplicationManager.getApplication().getMessageBus().connect(coroutineScope).subscribe(TrustedProjectsListener.TOPIC, new TrustedProjectsListener() {
         @Override
@@ -334,7 +330,7 @@ public class Configuration extends SimpleModificationTracker implements Persiste
   private static final @NonNls String SOURCE_MODIFICATION_ALLOWED = "SOURCE_MODIFICATION_ALLOWED";
 
   private final Map<String, List<BaseInjection>> myInjections =
-    ConcurrentFactoryMap.createMap(key -> ContainerUtil.createLockFreeCopyOnWriteList());
+    ConcurrentFactoryMap.createMap(ignored -> ContainerUtil.createLockFreeCopyOnWriteList());
 
   protected Collection<BaseInjection> getAllInjections() {
     List<BaseInjection> injections = new ArrayList<>();
@@ -468,7 +464,9 @@ public class Configuration extends SimpleModificationTracker implements Persiste
     };
     for (String key : new TreeSet<>(myInjections.keySet())) {
       Set<BaseInjection> injections = new HashSet<>(myInjections.get(key));
-      injections.removeAll(getDefaultInjections());
+      for (BaseInjection defaultInjection : getDefaultInjections()) {
+        injections.remove(defaultInjection);
+      }
       for (BaseInjection injection : ContainerUtil.sorted(injections, comparator)) {
         element.addContent(injection.getState());
       }
@@ -527,10 +525,10 @@ public class Configuration extends SimpleModificationTracker implements Persiste
 
   static void importInjections(final Collection<? extends BaseInjection> existingInjections, final Collection<? extends BaseInjection> importingInjections,
                                final Collection<? super BaseInjection> originalInjections, final Collection<? super BaseInjection> newInjections) {
-    final MultiValuesMap<InjectionPlace, BaseInjection> placeMap = new MultiValuesMap<>();
+    final MultiMap<InjectionPlace, BaseInjection> placeMap = MultiMap.createLinkedSet();
     for (BaseInjection exising : existingInjections) {
       for (InjectionPlace place : exising.getInjectionPlaces()) {
-        placeMap.put(place, exising);
+        placeMap.putValue(place, exising);
       }
     }
     main: for (BaseInjection other : importingInjections) {
@@ -713,13 +711,17 @@ public class Configuration extends SimpleModificationTracker implements Persiste
   }
 
   public static class AdvancedConfiguration {
+    private static final @NonNls String DEFAULT_LANGUAGE_ANNOTATION = "org.intellij.lang.annotations.Language";
+    private static final @NonNls String DEFAULT_PATTERN_ANNOTATION = "org.intellij.lang.annotations.Pattern";
+    private static final @NonNls String DEFAULT_SUBST_ANNOTATION = "org.intellij.lang.annotations.Subst";
+
     // runtime pattern validation instrumentation
     private @NotNull InstrumentationType myInstrumentationType = InstrumentationType.ASSERT;
 
     // annotation class names
-    private @NotNull String myLanguageAnnotation;
-    private @NotNull String myPatternAnnotation;
-    private @NotNull String mySubstAnnotation;
+    private @NotNull String myLanguageAnnotation = DEFAULT_LANGUAGE_ANNOTATION;
+    private @NotNull String myPatternAnnotation = DEFAULT_PATTERN_ANNOTATION;
+    private @NotNull String mySubstAnnotation = DEFAULT_SUBST_ANNOTATION;
 
     private boolean myIncludeUncomputablesAsLiterals;
     private DfaOption myDfaOption = DfaOption.RESOLVE;
@@ -732,9 +734,9 @@ public class Configuration extends SimpleModificationTracker implements Persiste
     private Pair<String, ? extends Set<String>> mySubstAnnotationPair;
 
     public AdvancedConfiguration() {
-      setLanguageAnnotation("org.intellij.lang.annotations.Language");
-      setPatternAnnotation("org.intellij.lang.annotations.Pattern");
-      setSubstAnnotation("org.intellij.lang.annotations.Subst");
+      setLanguageAnnotation(DEFAULT_LANGUAGE_ANNOTATION);
+      setPatternAnnotation(DEFAULT_PATTERN_ANNOTATION);
+      setSubstAnnotation(DEFAULT_SUBST_ANNOTATION);
     }
 
     public String getLanguageAnnotationClass() {
