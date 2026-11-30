@@ -126,11 +126,10 @@ internal class EditorFontFamiliesLayoutTest {
    */
   private fun fragmentCount(editor: EditorImpl): Int {
     val view = editor.view
-    val viewSnapshot = view.publishedSnapshot
-    val text = viewSnapshot.document()
+    val viewSnapshot = view.snapshotForTextLayout
     var count = 0
     view.textLayoutCache.getLineLayout(viewSnapshot, 0).forEachChunk { chunk ->
-      count += chunk.ensureLayout(view, text, 0, 0).size
+      count += chunk.ensureLayout(view, viewSnapshot, 0, 0).size
     }
     return count
   }

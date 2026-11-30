@@ -75,11 +75,11 @@ internal class TextLayoutCacheTest {
    */
   private fun fragmentsOf(editor: EditorImpl, line: Int): Iterator<PositionedLineFragment> {
     val view = editor.view
-    val viewSnapshot = view.publishedSnapshot
+    val viewSnapshot = view.snapshotForTextLayout
     val document = viewSnapshot.document()
     val length = document.lineEndOffset(line) - document.lineStartOffset(line)
     val layout = view.textLayoutCache.getLineLayout(viewSnapshot, line)
-    return layout.getFragmentsInVisualOrder(view, document, line, 0, length, 0, 0f, null)
+    return layout.getFragmentsInVisualOrder(view, viewSnapshot, line, 0, length, 0, 0f, null)
   }
 
   private fun isLaidOut(editor: EditorImpl, line: Int): Boolean {

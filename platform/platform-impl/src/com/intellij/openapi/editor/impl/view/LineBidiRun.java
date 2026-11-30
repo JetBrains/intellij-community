@@ -129,7 +129,7 @@ final class LineBidiRun {
 
   @NotNull LineBidiRun subRun(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int targetStartOffset,
     int targetEndOffset,
@@ -140,6 +140,7 @@ final class LineBidiRun {
     int start = Math.max(getStartOffset(), targetStartOffset);
     int end = Math.min(getEndOffset(), targetEndOffset);
     List<LineChunk> subChunks = new SmartList<>();
+    DocumentText document = viewSnapshot.document();
     List<LineChunk> chunks = getChunks(document.chars(), document.lineStartOffset(line));
     for (int i = (start - getStartOffset()) / CHUNK_CHARACTERS, size = chunks.size(); i < size; i++) {
       LineChunk chunk = chunks.get(i);
@@ -149,12 +150,12 @@ final class LineBidiRun {
       if (chunk.getStartOffset() >= end) {
         break;
       }
-      LineChunk subChunk = chunk.subChunk(view, document, line, start, end, getLevel(), quickEvaluationListener);
+      LineChunk subChunk = chunk.subChunk(view, viewSnapshot, line, start, end, getLevel(), quickEvaluationListener);
       subChunks.add(subChunk);
     }
     int visualColumn = (isRtl() ? end == getEndOffset() : start == getStartOffset())
                        ? getVisualStartLogicalColumn()
-                       : view.offsetToLogicalColumn(line, isRtl() ? end : start);
+                       : viewSnapshot.offsetToLogicalColumn(line, isRtl() ? end : start);
     return new LineBidiRun(start, end, getLevel(), visualColumn, subChunks);
   }
 

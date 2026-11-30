@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl.view;
 
-import com.intellij.openapi.editor.ex.DocumentText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +10,7 @@ import java.util.NoSuchElementException;
 
 final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
   private final EditorView view;
-  private final DocumentText document;
+  private final EditorViewSnapshot viewSnapshot;
   private final int line;
   private final int lineStartOffset;
   private final LineBidiRun[] runs;
@@ -29,7 +28,7 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
 
   VisualOrderIterator(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int startOffset,
     int startVisualColumn,
@@ -37,9 +36,9 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
     LineBidiRun @NotNull [] runsInVisualOrder
   ) {
     this.view = view;
-    this.document = document;
+    this.viewSnapshot = viewSnapshot;
     this.line = line;
-    this.lineStartOffset = document.lineStartOffset(line);
+    this.lineStartOffset = viewSnapshot.document().lineStartOffset(line);
     this.runs = runsInVisualOrder;
     this.current = new PositionedLineFragment(startOffset, startVisualColumn, startX);
   }
@@ -89,12 +88,12 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
     }
     // run -> chunk -> fragment
     LineBidiRun run = runs[runIndex];
-    List<LineChunk> chunks = run.getChunks(document.luckyChars(), lineStartOffset);
+    List<LineChunk> chunks = run.getChunks(viewSnapshot.document().luckyChars(), lineStartOffset);
     if (chunkIndex >= chunks.size()) {
       return null;
     }
     int chunkIndexRtl = run.isRtl() ? (chunks.size() - chunkIndex - 1) : chunkIndex;
-    LineFragment[] fragments = chunks.get(chunkIndexRtl).ensureLayout(view, document, line, run.getLevel());
+    LineFragment[] fragments = chunks.get(chunkIndexRtl).ensureLayout(view, viewSnapshot, line, run.getLevel());
     runChunkCount = chunks.size();
     chunkFragments = fragments;
     return fragments;

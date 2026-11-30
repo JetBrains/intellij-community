@@ -53,12 +53,16 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
   abstract LineBidiRun @NotNull [] getRunsInLogicalOrder();
 
   /**
+   * Returns the fragments of the line from {@code startOffset} to {@code endOffset} in visual order.
+   * Both offsets count from the start of the line.
+   * The document text and the text layout values come from {@code viewSnapshot}.
+   * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    * If {@code quickEvaluationListener} is provided, quick approximate iteration becomes enabled, listener will be invoked
    * if approximation will in fact be used during width calculation.
    */
   Iterator<PositionedLineFragment> getFragmentsInVisualOrder(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int startOffset,
     int endOffset,
@@ -67,6 +71,7 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     @Nullable Runnable quickEvaluationListener
   ) {
     assert startOffset <= endOffset;
+    DocumentText document = viewSnapshot.document();
     int lineStartOffset = document.lineStartOffset(line);
     assert !DocumentTextUtil.isInsideSurrogatePair(document, lineStartOffset + startOffset);
     assert !DocumentTextUtil.isInsideSurrogatePair(document, lineStartOffset + endOffset);
@@ -82,13 +87,13 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
         if (run.getStartOffset() >= endOffset) {
           break;
         }
-        LineBidiRun subRun = run.subRun(view, document, line, startOffset, endOffset, quickEvaluationListener);
+        LineBidiRun subRun = run.subRun(view, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
         runList.add(subRun);
       }
       runs = runList.toArray(LineBidiRun.EMPTY_ARRAY);
     }
     reorderRunsVisually(runs);
-    return new VisualOrderIterator(view, document, line, startOffset, startVisualColumn, startX, runs);
+    return new VisualOrderIterator(view, viewSnapshot, line, startOffset, startVisualColumn, startX, runs);
   }
 
   private static List<LineBidiRun> createRunsForDocumentLine(

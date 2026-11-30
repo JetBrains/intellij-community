@@ -82,10 +82,17 @@ class LineChunk {
 
   /**
    * Lays the chunk out when it has no fragments, and returns its fragments in logical order.
+   * The layout reads the document text and the text layout values of {@code viewSnapshot}.
+   * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    * The array never changes, so the caller can keep reading it after the cache drops the layout of the chunk.
    * The caller must not write to it.
    */
-  LineFragment @NotNull [] ensureLayout(@NotNull EditorView view, @NotNull DocumentText document, int line, byte level) {
+  LineFragment @NotNull [] ensureLayout(
+    @NotNull EditorView view,
+    @NotNull EditorViewSnapshot viewSnapshot,
+    int line,
+    byte level
+  ) {
     if (isReal()) {
       view.getTextLayoutCache().onChunkAccess(this);
     }
@@ -94,10 +101,10 @@ class LineChunk {
       return known;
     }
     assert isReal();
-    EditorViewSnapshot viewSnapshot = view.getSnapshotForTextLayout();
     view.getTextLayoutCache().checkLayoutInputs(viewSnapshot.textLayoutInputs());
     List<LineFragment> newFragments = new ArrayList<>();
     EditorImpl editor = view.getEditor();
+    DocumentText document = viewSnapshot.document();
     int lineStartOffset = document.lineStartOffset(line);
     int start = lineStartOffset + getStartOffset();
     int end = lineStartOffset + getEndOffset();
@@ -190,7 +197,7 @@ class LineChunk {
 
   @NotNull LineChunk subChunk(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int targetStartOffset,
     int targetEndOffset,
@@ -204,15 +211,15 @@ class LineChunk {
     int end = Math.min(getEndOffset(), targetEndOffset);
     if (quickEvaluationListener != null && fragments == null) {
       quickEvaluationListener.run();
-      int startColumn = view.offsetToLogicalColumn(line, start);
-      int endColumn = view.offsetToLogicalColumn(line, end);
-      var approximationFragment = new ApproximationFragment(end - start, endColumn - startColumn, view.getMaxCharWidth());
+      int startColumn = viewSnapshot.offsetToLogicalColumn(line, start);
+      int endColumn = viewSnapshot.offsetToLogicalColumn(line, end);
+      var approximationFragment = new ApproximationFragment(end - start, endColumn - startColumn, viewSnapshot.maxCharWidth());
       return new SyntheticLineChunk(start, end, new LineFragment[]{approximationFragment});
     }
     if (start == getStartOffset() && end == getEndOffset()) {
       return this;
     }
-    LineFragment[] laidOut = ensureLayout(view, document, line, level);
+    LineFragment[] laidOut = ensureLayout(view, viewSnapshot, line, level);
     int firstIndex = 0;
     int firstOffset = getStartOffset();
     while (firstOffset + laidOut[firstIndex].getLength() <= start) {
