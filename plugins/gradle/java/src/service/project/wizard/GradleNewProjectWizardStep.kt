@@ -88,6 +88,10 @@ import org.jetbrains.plugins.gradle.util.suggestGradleVersion
 import java.nio.file.Path
 import javax.swing.Icon
 
+@ApiStatus.Internal
+fun ProjectWizardJdkIntent.isSupportedByKotlinJvmTarget(maxJvmTarget: Int): Boolean =
+  javaVersion?.feature?.let { it <= maxJvmTarget } ?: true
+
 abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
   MavenizedNewProjectWizardStep<ProjectData, ParentStep>(parent), GradleNewProjectWizardData
   where ParentStep : NewProjectWizardStep,
@@ -146,7 +150,6 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
         .validationOnApply {
           if (validateGradleVersion(gradleVersion, withDialog = false) == null
               && (kotlinVersion != null && maxKotlinJvmTarget != null)) validateKotlinJdkCompatibility(withDialog = true,
-                                                                                                       sdkFilter,
                                                                                                        maxKotlinJvmTarget, kotlinVersion)
           else null
         }
@@ -341,15 +344,11 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
    */
   private fun ValidationInfoBuilder.validateKotlinJdkCompatibility(
     withDialog: Boolean,
-    sdkFilter: (Sdk) -> Boolean,
     maxKotlinJvmTarget: String,
     kotlinVersion: String,
   ): ValidationInfo? {
-    val sdk = jdkIntent.prepareJdk() ?: return null
-    if (sdkFilter(sdk)) {
-      return null
-    }
     val javaVersion = jdkIntent.javaVersion ?: return null
+    if (jdkIntent.isSupportedByKotlinJvmTarget(maxKotlinJvmTarget.toInt())) return null
     return validationWithDialog(
       withDialog = withDialog,
       message = GradleBundle.message(
