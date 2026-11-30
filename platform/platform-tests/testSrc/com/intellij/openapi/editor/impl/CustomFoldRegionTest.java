@@ -97,10 +97,13 @@ public class CustomFoldRegionTest {
       assertNotNull(region);
       FoldingModel model = myFixture.getEditor().getFoldingModel();
       assertSame(customRegion, model.getCollapsedRegionAtOffset(6));
+      validateFoldingState();
       myFixture.toggleFoldRegionState(region, false);
       assertSame(region, model.getCollapsedRegionAtOffset(6));
+      validateFoldingState();
       myFixture.toggleFoldRegionState(region, true);
       assertSame(customRegion, model.getCollapsedRegionAtOffset(6));
+      validateFoldingState();
     });
   }
 
@@ -383,6 +386,7 @@ public class CustomFoldRegionTest {
       assertNotNull(myFixture.addFoldRegion(regionStartOffset, regionEndOffset, "."));
       CustomFoldRegion customRegion = myFixture.addCustomFoldRegion(customRegionStartLine, customRegionEndLine);
       assertEquals(allowed, customRegion != null);
+      validateFoldingState();
     }
     finally { // cleanup
       FoldingModelEx model = (FoldingModelEx)myFixture.getEditor().getFoldingModel();
@@ -399,10 +403,19 @@ public class CustomFoldRegionTest {
       assertNotNull(myFixture.addCustomFoldRegion(customRegionStartLine1, customRegionEndLine1));
       CustomFoldRegion customRegion2 = myFixture.addCustomFoldRegion(customRegionStartLine2, customRegionEndLine2);
       assertEquals(allowed, customRegion2 != null);
+      validateFoldingState();
     }
     finally { // cleanup
       FoldingModelEx model = (FoldingModelEx)myFixture.getEditor().getFoldingModel();
       model.runBatchFoldingOperation(() -> model.clearFoldRegions());
     }
+  }
+
+  /**
+   * Checks that the folding model accepts the layout of the regions that it created.
+   */
+  @SuppressWarnings("SuspiciousPackagePrivateAccess")
+  private void validateFoldingState() {
+    ((FoldingModelImpl)myFixture.getEditor().getFoldingModel()).validateState();
   }
 }

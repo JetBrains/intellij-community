@@ -702,8 +702,8 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
                        r1s == r2s && r1e != r2e ||
                        r1s > r2s && r1s < r2e && r1e <= r2e ||
                        r1s >= r2e)
-                       || r1c && !r2c && (r1s > r2e || r1e < r2s || r1s > r2s && r1e < r2e || r1s <= r2s && r1e >= r2e)
-                       || !r1c && r2c && (r1s > r2e || r1e < r2s || r2s > r1s && r2e < r1e || r2s <= r1s && r2e >= r1e),
+                       || r1c && !r2c && (r1s > r2e || r1e < r2s || r1s >= r2s && r1e < r2e || r1s <= r2s && r1e >= r2e)
+                       || !r1c && r2c && (r1s > r2e || r1e < r2s || r2s >= r1s && r2e < r1e || r2s <= r1s && r2e >= r1e),
                        "Disallowed relative position of regions");
         if (!r1.isExpanded() && r1s <= r2s && r1e >= r2e && (r1s != r2s || r1e != r2e || r1c)) invisibleRegions[j] = true;
         if (!r2.isExpanded() && r2s <= r1s && r2e >= r1e && (r1s != r2s || r1e != r2e || r2c)) invisibleRegions[i] = true;
