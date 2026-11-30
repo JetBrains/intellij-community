@@ -31,7 +31,7 @@ import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.GitLabMergeRequ
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.GitLabMergeRequestCreateTitleGenerationViewModel
 import org.jetbrains.plugins.gitlab.mergerequest.ui.create.model.GitLabMergeRequestCreateViewModel
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 import javax.swing.JComponent
 
@@ -139,7 +139,7 @@ internal object GitLabMergeRequestCreateComponentFactory {
     return CodeReviewCreateReviewUIUtil.createGenerationToolbarOverlay(wrappedEditor, toolbar)
   }
 
-  private fun createDirectionSelector(directionModel: MergeDirectionModel<GitLabProjectMapping>): JComponent {
+  private fun createDirectionSelector(directionModel: MergeDirectionModel<GitLabRemoteMapping>): JComponent {
     return MergeDirectionComponentFactory(
       directionModel,
       getBaseRepoPresentation = { model ->

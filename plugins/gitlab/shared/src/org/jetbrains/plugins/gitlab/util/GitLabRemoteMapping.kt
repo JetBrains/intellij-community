@@ -3,6 +3,7 @@ package org.jetbrains.plugins.gitlab.util
 
 import com.intellij.platform.vcs.impl.shared.RepositoryId
 import git4idea.remote.hosting.HostedGitRemoteMapping
+import git4idea.ui.branch.GitRemoteMappingData
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 
@@ -12,7 +13,7 @@ import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
  * The backend `GitLabProjectMapping` implements it.
  */
 @ApiStatus.Internal
-interface GitLabRemoteMapping : HostedGitRemoteMapping {
+interface GitLabRemoteMapping : HostedGitRemoteMapping, GitRemoteMappingData {
   override val repository: GitLabProjectCoordinates
 
   /**
@@ -20,4 +21,23 @@ interface GitLabRemoteMapping : HostedGitRemoteMapping {
    * A remote name is unique only in one repository, so a lookup of a mapping by its remote also compares this id.
    */
   val repositoryId: RepositoryId
+
+  companion object {
+    /**
+     * Gives a mapping with the coordinates of [repository] and the other members of [mapping].
+     * The coordinates of a mapping come from the remote URL. After a rename of the project, the loaded project data has
+     * other coordinates than the URL.
+     * When the coordinates of [mapping] are equal to [repository], it gives [mapping] itself.
+     */
+    fun withRepository(mapping: GitLabRemoteMapping, repository: GitLabProjectCoordinates): GitLabRemoteMapping =
+      if (mapping.repository == repository) mapping else GitLabRemoteMappingWithRepository(mapping, repository)
+  }
+}
+
+private class GitLabRemoteMappingWithRepository(
+  mapping: GitLabRemoteMapping,
+  override val repository: GitLabProjectCoordinates,
+) : GitLabRemoteMapping by mapping {
+  override val repositoryPath: String
+    get() = repository.projectPath.name
 }

@@ -6,12 +6,12 @@ import com.intellij.util.EventDispatcher
 import git4idea.GitBranch
 import git4idea.GitRemoteBranch
 import git4idea.ui.branch.MergeDirectionModel
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 
 internal class GitLabMergeRequestCreateDirectionModel(
   private val createVm: GitLabMergeRequestCreateViewModel
-) : MergeDirectionModel<GitLabProjectMapping> {
-  override val baseRepo: GitLabProjectMapping = createVm.projectMapping
+) : MergeDirectionModel<GitLabRemoteMapping> {
+  override val baseRepo: GitLabRemoteMapping = createVm.projectMapping
   private val changeEventDispatcher = EventDispatcher.create(SimpleEventListener::class.java)
 
   override var baseBranch: GitRemoteBranch? = null
@@ -20,7 +20,7 @@ internal class GitLabMergeRequestCreateDirectionModel(
       changeEventDispatcher.multicaster.eventOccurred()
     }
 
-  override var headRepo: GitLabProjectMapping? = null
+  override var headRepo: GitLabRemoteMapping? = null
     private set
   override var headBranch: GitBranch? = null
     private set
@@ -34,11 +34,11 @@ internal class GitLabMergeRequestCreateDirectionModel(
     return SimpleEventListener.addAndInvokeListener(changeEventDispatcher, listener)
   }
 
-  override fun getKnownRepoMappings(): List<GitLabProjectMapping> {
+  override fun getKnownRepoMappings(): List<GitLabRemoteMapping> {
     return createVm.getAllKnownProjects()
   }
 
-  override fun setHead(repo: GitLabProjectMapping?, branch: GitBranch?) {
+  override fun setHead(repo: GitLabRemoteMapping?, branch: GitBranch?) {
     headRepo = repo
     headBranch = branch
     changeEventDispatcher.multicaster.eventOccurred()

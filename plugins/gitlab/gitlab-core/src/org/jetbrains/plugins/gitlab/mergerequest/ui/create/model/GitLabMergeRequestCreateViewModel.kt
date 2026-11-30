@@ -43,18 +43,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
-import org.jetbrains.plugins.gitlab.GitLabProjectsManager
+import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLabel
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepositoryProvider
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestState
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
-import org.jetbrains.plugins.gitlab.util.GitLabProjectMapping
+import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptionViewModel {
-  val projectMapping: GitLabProjectMapping
+  val projectMapping: GitLabRemoteMapping
   val avatarIconProvider: IconsProvider<GitLabUserDTO>
 
   val isBusy: StateFlow<Boolean>
@@ -85,7 +85,7 @@ internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptio
 
   fun updateBranchState(state: BranchState?)
 
-  fun getAllKnownProjects(): List<GitLabProjectMapping>
+  fun getAllKnownProjects(): List<GitLabRemoteMapping>
 
   fun setReviewers(reviewers: List<GitLabUserDTO>)
   fun clearReviewers()
@@ -108,9 +108,9 @@ private val LOG = logger<GitLabMergeRequestCreateViewModelImpl>()
 internal class GitLabMergeRequestCreateViewModelImpl(
   private val project: Project,
   parentCs: CoroutineScope,
-  private val projectsManager: GitLabProjectsManager,
+  private val projectsManager: GitLabRepositoriesManager,
   private val projectData: GitLabProject,
-  override val projectMapping: GitLabProjectMapping,
+  override val projectMapping: GitLabRemoteMapping,
   private val localRepositoryProvider: GitLabLocalRepositoryProvider,
   override val avatarIconProvider: IconsProvider<GitLabUserDTO>,
   private val openReviewTabAction: suspend (mrIid: String) -> Unit,
@@ -311,7 +311,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     _branchState.value = state
   }
 
-  override fun getAllKnownProjects(): List<GitLabProjectMapping> = projectsManager.knownRepositoriesState.value.toList()
+  override fun getAllKnownProjects(): List<GitLabRemoteMapping> = projectsManager.knownRepositoriesState.value.toList()
 
   override fun setReviewers(reviewers: List<GitLabUserDTO>) {
     _reviewers.value = reviewers
@@ -389,7 +389,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }
 
-  private suspend fun findGitRemoteBranch(headRepo: GitLabProjectMapping, headBranch: GitBranch): GitRemoteBranch =
+  private suspend fun findGitRemoteBranch(headRepo: GitLabRemoteMapping, headBranch: GitBranch): GitRemoteBranch =
     when (headBranch) {
       is GitRemoteBranch -> headBranch
       is GitStandardLocalBranch -> {
@@ -410,9 +410,9 @@ private data class TitleState(
 )
 
 internal data class BranchState(
-  val baseRepo: GitLabProjectMapping,
+  val baseRepo: GitLabRemoteMapping,
   val baseBranch: GitRemoteBranch,
-  val headRepo: GitLabProjectMapping,
+  val headRepo: GitLabRemoteMapping,
   val headBranch: GitBranch,
 ) {
   companion object {
