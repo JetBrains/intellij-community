@@ -32,7 +32,7 @@ private val logger = logger<LspNodeRuntimeDownloads>()
  *   descriptor again. Every provider shares that download, and each one gets its own restart.
  *
  * The `fileOpened` documentation describes this two-call shape. This function is that shape, with the
- * state it needs kept in one place instead of in each provider.
+ * state it needs, kept in one place instead of in each provider.
  *
  * ```kotlin
  * override fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspIntegrationProvider.LspClientStarter) {
@@ -55,7 +55,6 @@ private val logger = logger<LspNodeRuntimeDownloads>()
  * @param startClient starts the client. It runs at most once per `fileOpened` call, and only with the
  * runtime present.
  */
-@ApiStatus.Internal
 @ApiStatus.Experimental
 fun LspIntegrationProvider.withNodeRuntimeEnsured(project: Project, startClient: () -> Unit) {
   if (LspNodeRuntimeManager.getInstance().getRuntime(project.getEelDescriptor()) != null) {

@@ -1,3 +1,4 @@
+<!--suppress SplitModeXmlApiUsage -->
 <idea-plugin visibility="public">
   <module value="com.intellij.modules.lsp"/>
 
@@ -40,14 +41,16 @@
   <!-- endregion -->
 
   <extensions defaultExtensionNs="com.intellij">
-    <registryKey defaultValue="100" description="LSP server connect timeout" key="lsp.server.connect.timeout"/>
-    <registryKey defaultValue="5" description="Maximum log files count per LSP server" key="lsp.server.logging.maxLogFiles"/>
-    <registryKey defaultValue="200" description="Maximum symbol count per file for the LSP inheritance gutter markers"
-                 key="lsp.inheritance.markers.max.symbols"/>
-    <registryKey defaultValue="1000" description="How long the document must stay stable before an LSP inheritance markers pull, in milliseconds"
-                 key="lsp.inheritance.markers.quiescence.ms"/>
-    <registryKey defaultValue="true" key="lsp.navbar.members.hide.editor.breadcrumbs"
+    <registryKey key="lsp.server.connect.timeout" defaultValue="100" description="LSP server connect timeout"/>
+    <registryKey key="lsp.server.logging.maxLogFiles" defaultValue="5" description="Maximum log files count per LSP server"/>
+    <registryKey key="lsp.inheritance.markers.max.symbols" defaultValue="200"
+                 description="Maximum symbol count per file for the LSP inheritance gutter markers"/>
+    <registryKey key="lsp.inheritance.markers.quiescence.ms" defaultValue="1000"
+                 description="How long the document must stay stable before an LSP inheritance markers pull, in milliseconds"/>
+    <registryKey key="lsp.navbar.members.hide.editor.breadcrumbs" defaultValue="true"
                  description="Hide the editor breadcrumbs of a file when the navigation bar shows its LSP document symbols"/>
+    <registryKey key="lsp.node.runtime.download.base.url" defaultValue="https://nodejs.org/dist"
+                 description="The base URL that the LSP Client downloads the managed Node.js runtime from"/>
     <notificationGroup id="LSP window/showMessage"
                        displayType="BALLOON"
                        bundle="messages.LspBundle"

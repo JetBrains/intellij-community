@@ -9,6 +9,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelExecApi
@@ -29,6 +30,9 @@ import com.intellij.platform.eel.provider.utils.readWholeText
 import com.intellij.platform.eel.spawnProcess
 import com.intellij.platform.eel.where
 import com.intellij.platform.lsp.api.LspBundle
+import com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager.Companion.PLATFORM_TO_NODE_ARTIFACT
+import com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager.Companion.extractTarOnTarget
+import com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager.Companion.runtimesDir
 import com.intellij.util.EnvironmentUtil
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.io.Decompressor
@@ -67,6 +71,8 @@ private val logger = logger<LspNodeRuntimeManager>()
  * The shell directories must stay in. `npm exec` runs the resolved binary through a shell, so npm
  * fails with `spawn sh ENOENT` when it cannot find `sh`. These directories hold the shell itself and
  * the other standard commands, and they hold no version manager, so they add no second `node`.
+ *
+ * The value is for the machine of [binDir], which can be remote.
  */
 @VisibleForTesting
 internal fun managedPathValue(binDir: Path, shellDirectories: List<String>): String =
@@ -88,7 +94,7 @@ internal fun shellDirectories(osFamily: EelOsFamily, systemRoot: String?): List<
   }
 
 /**
- * Downloads and manages one pinned Node.js runtime for LSP servers that ship as an npm package.
+ * Downloads and manages one pinned Node.js runtime for LSP servers that ship as NPM package.
  *
  * The runtime is a copy of the Node.js distribution from `nodejs.org`. It is extracted into the
  * system directory of the environment of the project, see [runtimesDir]. For a local project this is
@@ -116,15 +122,15 @@ internal fun shellDirectories(osFamily: EelOsFamily, systemRoot: String?): List<
  * @see LspNodeRuntime
  */
 @Service(Service.Level.APP)
-@ApiStatus.Internal
 @ApiStatus.Experimental
 class LspNodeRuntimeManager {
 
   companion object {
-    private const val NODE_DOWNLOAD_BASE = "https://nodejs.org/dist"
+    /** The registry key of the base URL that the Node.js distributions download from. */
+    private const val NODE_DOWNLOAD_BASE_KEY = "lsp.node.runtime.download.base.url"
 
     /**
-     * Suffix of the sibling staging directory an install is built in, before the atomic rename onto
+     * Suffix of the sibling staging directory an installation is built in, before the atomic rename onto
      * the final version directory. See [stagingDirFor] and [promoteStagedInstall].
      */
     private const val INCOMPLETE_INSTALL_DIR_SUFFIX = ".incomplete"
@@ -210,7 +216,7 @@ class LspNodeRuntimeManager {
     }
 
     /**
-     * The sibling staging directory an install is built in, before the atomic rename onto
+     * The sibling staging directory an installation is built in, before the atomic rename onto
      * [installDir]. It sits next to [installDir], so the rename stays on one filesystem. Its name is
      * predictable, so that even a leftover from a hard crash is reclaimed by the next
      * [cleanRuntimeDir].
@@ -220,15 +226,15 @@ class LspNodeRuntimeManager {
       installDir.resolveSibling(installDir.fileName.toString() + INCOMPLETE_INSTALL_DIR_SUFFIX)
 
     /**
-     * Prepares the staging [dir] for a new install. It deletes whatever an interrupted attempt left
+     * Prepares the staging [dir] for a new installation. It deletes whatever an interrupted attempt left
      * there, which is about 100 MB for Node.js. The package cache next to it goes with it, and npm
      * builds the cache again on the first use.
      *
      * Extraction over leftovers is not an option. An overwrite of a file that antivirus or the Search
-     * Indexer holds open fails the whole install.
+     * Indexer holds open fails the whole installation.
      *
      * @return false if the cleanup failed, for example because a file is still locked. The caller must
-     * stop the install and try again later, instead of extraction into a dirty directory.
+     * stop the installation and try again later, instead of extraction into a dirty directory.
      */
     @VisibleForTesting
     internal fun cleanRuntimeDir(dir: Path): Boolean {
@@ -248,9 +254,9 @@ class LspNodeRuntimeManager {
     }
 
     /**
-     * Best-effort removal of a staging directory, called from the install's `finally`. It does nothing
+     * Best-effort removal of a staging directory, called from the installation `finally`. It does nothing
      * after [promoteStagedInstall] renamed the directory away, because the path is gone. In every other
-     * case it removes the partial tree a failed install left. It never throws, because a cleanup failure
+     * case it removes the partial tree a failed installation left. It never throws, because a cleanup failure
      * must not hide the original result.
      */
     private fun deleteStagingQuietly(stagingDir: Path) {
@@ -263,7 +269,7 @@ class LspNodeRuntimeManager {
     }
 
     /**
-     * Publishes a complete install. It renames [stagingDir] onto [installDir] in one step, so
+     * Publishes a complete installation. It renames [stagingDir] onto [installDir] in one step, so
      * [findRuntimeInVersionDir] never sees a partial tree and no completion marker is necessary.
      *
      * It removes an existing [installDir] first, because [StandardCopyOption.ATOMIC_MOVE] refuses to
@@ -285,7 +291,7 @@ class LspNodeRuntimeManager {
         catch (e: AtomicMoveNotSupportedException) {
           // Every filesystem we install on supports an atomic move, so this must not happen. It is
           // logged as an error to learn about the environment. The staged dir is complete, so a plain
-          // rename on the same filesystem still publishes a complete install.
+          // rename on the same filesystem still publishes a complete installation.
           logger.error("An atomic move is unexpectedly unsupported for $stagingDir -> $installDir. Falling back to a plain move.", e)
           Files.move(stagingDir, installDir)
         }
@@ -300,7 +306,7 @@ class LspNodeRuntimeManager {
 
     /**
      * Removes every version directory that is not [NODE_VERSION]. It runs once, after a successful
-     * install of that pin.
+     * installation of that pin.
      *
      * [ensureRuntime] only looks at the pinned version, so every other tree is dead weight, which is
      * about 100 MB per Node.js release.
@@ -309,7 +315,7 @@ class LspNodeRuntimeManager {
      * copy of that engine that pins its own version. This directory has one owner, so it removes every
      * other version.
      *
-     * Best-effort: a locked file must not fail the install that just succeeded.
+     * Best-effort: a locked file must not fail the installation that just succeeded.
      */
     @VisibleForTesting
     internal fun deleteOtherRuntimeVersions(runtimesDir: Path) {
@@ -330,7 +336,7 @@ class LspNodeRuntimeManager {
     /**
      * Whether [candidate] is a version directory that [NODE_VERSION] replaces.
      *
-     * A staging directory belongs to an install in flight, so it stays. [VersionComparatorUtil] keeps
+     * A staging directory belongs to an installation in flight, so it stays. [VersionComparatorUtil] keeps
      * a directory with a name this code cannot read, instead of a removal of something unknown.
      */
     private fun isStaleRuntimeVersionDir(candidate: Path): Boolean {
@@ -358,7 +364,7 @@ class LspNodeRuntimeManager {
 
     /**
      * Verifies the SHA-256 of [archivePath] against [expectedChecksum], which is lowercase hex, as
-     * [sha256Hex] returns. It returns false on a mismatch, so the caller can fail the install.
+     * [sha256Hex] returns. It returns false on a mismatch, so the caller can fail the installation.
      */
     private fun verifyChecksum(archivePath: Path, fileName: String, expectedChecksum: String): Boolean {
       val actualChecksum = sha256Hex(archivePath)
@@ -393,7 +399,7 @@ class LspNodeRuntimeManager {
     }
 
     /**
-     * Runs `<executable> --version` on [eel] to prove that the install is complete, and that it runs
+     * Runs `<executable> --version` on [eel] to prove that the installation is complete, and that it runs
      * through the same entry point a server uses. This catches what a file existence check cannot: a
      * partial extraction, a binary for the wrong architecture, an executable that antivirus blocks.
      *
@@ -424,7 +430,7 @@ class LspNodeRuntimeManager {
           reportedVersion
         }
         catch (e: CancellationException) {
-          // A cancelled check is not a failed check. Without this the install would report a broken
+          // A canceled check is not a failed check. Without this the installation would report a broken
           // runtime and start a new download.
           throw e
         }
@@ -492,7 +498,7 @@ class LspNodeRuntimeManager {
     fun nodeEnvironmentVariables(runtimeDir: Path): Map<String, String> = mapOf(
       "NPM_CONFIG_CACHE" to runtimeDir.resolve("npm-cache").asEelPath().toString(),
       "NPM_CONFIG_MIN_RELEASE_AGE" to "0",
-      // A server package installs as published. A stricter user policy only fails it.
+      // A server package installations as published. A stricter user policy only fails it.
       "NPM_CONFIG_ENGINE_STRICT" to "false",
       "NPM_CONFIG_STRICT_PEER_DEPS" to "false",
       // Trust the OS certificate store too, so npm works behind a corporate TLS proxy.
@@ -596,7 +602,7 @@ class LspNodeRuntimeManager {
   /**
    * Finds a runtime in one version directory.
    *
-   * The version directory only ever appears complete. An install is built in a sibling
+   * The version directory only ever appears complete. An installation is built in a sibling
    * `<version>.incomplete` directory, and renamed into place as the last step. See
    * [promoteStagedInstall]. The directory together with its executable is therefore the whole
    * completeness signal.
@@ -639,10 +645,11 @@ class LspNodeRuntimeManager {
     val artifact = PLATFORM_TO_NODE_ARTIFACT.getValue(host)
     val fileName = checkNotNull(archiveFileName(host))
     val distPrefix = checkNotNull(distributionPrefix(host))
-    val url = "$NODE_DOWNLOAD_BASE/v$NODE_VERSION/$fileName"
+    val downloadBase = RegistryManager.getInstance().stringValue(NODE_DOWNLOAD_BASE_KEY).orEmpty().trimEnd('/')
+    val url = "$downloadBase/v$NODE_VERSION/$fileName"
     val remoteTarget = eel !is LocalEelApi
 
-    // The install is built in a sibling staging dir, and renamed onto installDir only after it is
+    // The installation is built in a sibling staging dir, and renamed onto installDir only after it is
     // complete and checked, so a concurrent lookup never sees a torn tree.
     val stagingDir = stagingDirFor(installDir)
     // A remote target sees every NIO write as one round trip. The archive therefore stays on the local
@@ -700,7 +707,7 @@ class LspNodeRuntimeManager {
       true
     }
     catch (e: CancellationException) {
-      // The user pressed Stop on the progress bar, or a caller's coroutine was cancelled.
+      // The user pressed Stop on the progress bar, or a caller's coroutine was canceled.
       // `ProcessCanceledException` is a `CancellationException`, so one catch covers both, and
       // cancellation must never become a logged failure. The `finally` below removes the partial tree.
       throw e
@@ -734,7 +741,6 @@ class LspNodeRuntimeManager {
  * @property npm the `npm` executable, absent in a distribution that ships without it
  * @property shellDirectories the directories of the operating system shell of the environment, see [managedPathValue]
  */
-@ApiStatus.Internal
 @ApiStatus.Experimental
 class LspNodeRuntime(
   val version: String,

@@ -13,3 +13,4 @@ f:com.intellij.platform.lsp.impl.logging.LanguageServiceLoggerService
 f:com.intellij.platform.lsp.impl.logging.LanguageServiceLoggerService$Companion
 - f:getInstance():com.intellij.platform.lsp.impl.logging.LanguageServiceLoggerService
 - f:isDebugLogEnabled():Z
+f:com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeDownloadsKt

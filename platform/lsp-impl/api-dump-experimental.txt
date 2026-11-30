@@ -1,2 +1,28 @@
 f:com.intellij.platform.lsp.impl.LspInitializationOptionsKt
 - *sf:createInitializationOptions(com.intellij.platform.lsp.api.LspPluginServerConfiguration):java.lang.Object
+*f:com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntime
+- <init>(java.lang.String,java.nio.file.Path,java.nio.file.Path,java.nio.file.Path,java.nio.file.Path,java.util.List):V
+- f:applyTo(com.intellij.execution.configurations.GeneralCommandLine):com.intellij.execution.configurations.GeneralCommandLine
+- f:environmentVariables():java.util.Map
+- f:getBinDir():java.nio.file.Path
+- f:getNode():java.nio.file.Path
+- f:getNpm():java.nio.file.Path
+- f:getNpx():java.nio.file.Path
+- f:getRuntimeDir():java.nio.file.Path
+- f:getShellDirectories():java.util.List
+- f:getVersion():java.lang.String
+- f:pathValue():java.lang.String
+f:com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeDownloadsKt
+- *sf:withNodeRuntimeEnsured(com.intellij.platform.lsp.api.LspIntegrationProvider,com.intellij.openapi.project.Project,kotlin.jvm.functions.Function0):V
+*f:com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager
+- *sf:Companion:com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager$Companion
+- sf:NODE_VERSION:java.lang.String
+- <init>():V
+- f:ensureRuntime(com.intellij.openapi.progress.ProgressIndicator):com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntime
+- f:ensureRuntime(com.intellij.platform.eel.EelDescriptor,com.intellij.openapi.progress.ProgressIndicator):com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntime
+- bs:ensureRuntime$default(com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager,com.intellij.openapi.progress.ProgressIndicator,I,java.lang.Object):com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntime
+- f:getRuntime():com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntime
+- f:getRuntime(com.intellij.platform.eel.EelDescriptor):com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntime
+*f:com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager$Companion
+- f:getInstance():com.intellij.platform.lsp.impl.nodeRuntime.LspNodeRuntimeManager
+- f:nodeEnvironmentVariables(java.nio.file.Path):java.util.Map
