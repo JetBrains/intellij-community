@@ -4,11 +4,6 @@ package com.intellij.java.codeInsight;
 import com.intellij.codeInsight.NullableNotNullManager;
 import com.intellij.codeInspection.inferNullity.NullityInferrer;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.roots.ContentEntry;
-import com.intellij.openapi.roots.ModifiableRootModel;
-import com.intellij.project.IntelliJProjectConfiguration;
-import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -29,13 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class NullityInferrerTest {
   public static final String TEST_DATA_PATH = "/codeInsight/nullityinferrer";
 
-  private static final DefaultLightProjectDescriptor DEFAULT_LIGHT_PROJECT_DESCRIPTOR = new DefaultLightProjectDescriptor() {
-    @Override
-    public void configureModule(@NotNull Module module, @NotNull ModifiableRootModel model, @NotNull ContentEntry contentEntry) {
-      super.configureModule(module, model, contentEntry);
-      PsiTestUtil.addProjectLibrary(model, "annotations", IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.jetbrains.annotations", "jetbrains-annotations").getClassesPaths());
-    }
-  };
+  private static final DefaultLightProjectDescriptor DEFAULT_LIGHT_PROJECT_DESCRIPTOR =
+    new DefaultLightProjectDescriptor().withJetBrainsAnnotationsWithTypeUse();
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(DEFAULT_LIGHT_PROJECT_DESCRIPTOR);
   private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
     lightJavaCodeInsightFixture(projectFixture, "/java/java-tests/testData");
