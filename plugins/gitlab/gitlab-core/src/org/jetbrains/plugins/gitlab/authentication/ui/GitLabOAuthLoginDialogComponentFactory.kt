@@ -119,7 +119,7 @@ private class GitLabOAuthLoginDialog(
     GitLabOAuthLoginInputPanelFactory.createIn(cs, vm, serverFieldDisabled, canLogInWithGit,
                                                footer = {
                                                  row("") {
-                                                   addWarningForHttpProtocol(cs, vm.isHttpUri).align(AlignX.RIGHT)
+                                                   GitLabOAuthLoginInputPanelFactory.addWarningForHttpProtocol(this, cs, vm.isHttpUri).align(AlignX.RIGHT)
                                                  }
                                                }
     ).withPreferredWidth(350)

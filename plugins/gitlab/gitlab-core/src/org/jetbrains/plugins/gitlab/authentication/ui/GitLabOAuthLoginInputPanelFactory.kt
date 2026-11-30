@@ -82,12 +82,12 @@ internal object GitLabOAuthLoginInputPanelFactory {
       footer()
     }
   }
-}
 
-internal fun Row.addWarningForHttpProtocol(cs: CoroutineScope, isHttpUsed: StateFlow<Boolean>): CellBase<Panel> = panel {
-  row {
-    val warning = CollaborationToolsBundle.message("accounts.warning.http.uri")
-    @Suppress("HardCodedStringLiteral")
-    comment("<icon src='AllIcons.General.Warning'>&nbsp;$warning").align(AlignX.LEFT)
-  }
-}.visibleIf(isHttpUsed.asObservableIn(cs))
+  fun addWarningForHttpProtocol(parentRow: Row, cs: CoroutineScope, isHttpUsed: StateFlow<Boolean>): CellBase<Panel> = parentRow.panel {
+    row {
+      val warning = CollaborationToolsBundle.message("accounts.warning.http.uri")
+      @Suppress("HardCodedStringLiteral")
+      comment("<icon src='AllIcons.General.Warning'>&nbsp;$warning").align(AlignX.LEFT)
+    }
+  }.visibleIf(isHttpUsed.asObservableIn(cs))
+}

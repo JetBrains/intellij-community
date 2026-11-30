@@ -28,7 +28,6 @@ import org.jetbrains.plugins.gitlab.authentication.GitLabLoginErrorStatusPresent
 import org.jetbrains.plugins.gitlab.authentication.GitLabSecurityUtil
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.authentication.ui.GitLabOAuthLoginInputPanelFactory
-import org.jetbrains.plugins.gitlab.authentication.ui.addWarningForHttpProtocol
 import org.jetbrains.plugins.gitlab.ui.clone.model.GitLabCloneLoginEntryViewModel
 import org.jetbrains.plugins.gitlab.ui.clone.model.GitLabCloneLoginViewModel
 import org.jetbrains.plugins.gitlab.ui.clone.model.GitLabCloneOAuthCustomServerLoginViewModel
@@ -114,7 +113,7 @@ internal object GitLabCloneLoginComponentFactory {
           cell(cancelLink)
         }
         row("") {
-          addWarningForHttpProtocol(cs, loginModel.isHttpUri)
+          GitLabOAuthLoginInputPanelFactory.addWarningForHttpProtocol(this, cs, loginModel.isHttpUri)
         }
         row("") {
           addWarningForPersistentCredentials(

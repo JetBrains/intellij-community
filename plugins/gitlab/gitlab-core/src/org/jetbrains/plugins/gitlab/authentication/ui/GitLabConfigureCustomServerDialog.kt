@@ -70,7 +70,7 @@ internal class GitLabConfigureCustomServerDialog private constructor(
         .resizableColumn()
     }
     row("") {
-      addWarningForHttpProtocol(cs, vm.isHttpUri).align(AlignX.LEFT)
+      GitLabOAuthLoginInputPanelFactory.addWarningForHttpProtocol(this, cs, vm.isHttpUri).align(AlignX.LEFT)
     }
   }.withPreferredWidth(400)
 
