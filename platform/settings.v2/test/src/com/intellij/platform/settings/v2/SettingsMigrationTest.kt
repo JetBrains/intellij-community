@@ -2,6 +2,7 @@
 package com.intellij.platform.settings.v2
 
 import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.idea.AppMode
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.ExtensionDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -113,6 +114,35 @@ class SettingsMigrationTest {
     delay(1.seconds)
     assertEquals(0, RecordingMigration.instances.get())
     assertFalse(migration(id).ledgerEntryKey in APP_MIGRATION_LEDGER[appContext].completed)
+  }
+
+  /**
+   * The flag comes from the startup of a headless process in production. The application is shared, so the test
+   * resets the flag in `finally`. The second check proves that the checks of the test do launch the migrations.
+   */
+  @Test
+  fun `while the config import is pending a check launches no migration`(): Unit = runBlocking {
+    val appId = newMigrationId()
+    val projectId = newMigrationId()
+    registerMigration<RecordingMigration>(SettingsMigration.APP_EP_NAME, appId)
+    registerProjectMigration<RecordingMigration>(projectId)
+
+    AppMode.setConfigImportPending(true)
+    try {
+      runMigrationCheck(appContext)
+      runMigrationCheck(projectContext)
+      // A launched migration would be created within this time.
+      delay(1.seconds)
+      assertEquals(0, RecordingMigration.instances.get())
+    }
+    finally {
+      AppMode.setConfigImportPending(false)
+    }
+
+    runMigrationCheck(appContext)
+    runMigrationCheck(projectContext)
+    awaitEquals(true) { migration(appId).ledgerEntryKey in APP_MIGRATION_LEDGER[appContext].completed }
+    awaitEquals(true) { migration(projectId).ledgerEntryKey in PROJECT_MIGRATION_LEDGER[projectContext].completed }
   }
 
   @Test

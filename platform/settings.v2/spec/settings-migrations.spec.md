@@ -89,6 +89,14 @@ not list, and records each migration that ends with success.
   start a check. See
   [ADR 0183](../adr/0183-the-platform-starts-no-migration-check-by-itself-in-the-unit-test-mode.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsMigrationTest.kt
+- While the config import is pending, a check must launch no migration, of the application and of a project. This
+  requirement wins over the other requirements of this section that run a migration. See
+  [ADR 00MG3C](../adr/00MG3C-settings-v2-runs-no-migration-and-writes-no-application-config-file-while-the-config-import-is-pending.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsMigrationTest.kt
+- The config import must be pending in a process when all of these are true at its start: the process is headless,
+  it skipped the config import of its own config directory, and the marker file of the import exists in that
+  directory. It must stay so until the process ends. It must never be pending in a remote development host, and a
+  marker file that appears later must not make it pending.
 - A check must wait until its scope context is ready.
 - A reload of the application scope must also run the project migrations of each open project.
 - The migrations of a project must stop when the project closes.
