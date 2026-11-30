@@ -55,3 +55,4 @@ Eel is a word, not an acronym. Write "Eel", not "EEL". Never expand it. "Executi
 ## IJent
 
 The IJent instructions live in `platform/ijent/docs/agents/README.md`. That file exists only in an ultimate checkout. The Rust agent has its own `fleet/native/ijent/AGENTS.md`.
+For Eel and IJent performance experiments, follow `platform/ijent/docs/internal/performance-experiments.md` (not `notebook-for-experiment`).

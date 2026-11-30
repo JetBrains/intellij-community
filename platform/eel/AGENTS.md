@@ -19,6 +19,8 @@ Before you write `if (x is Something)`, `x as? Something`, `if (x == Enum.Case)`
 
 The IJent internals are documented in `platform/ijent/docs/` in an ultimate checkout.
 
+For Eel and IJent performance experiments, read `platform/ijent/docs/internal/performance-experiments.md` instead of using `notebook-for-experiment`.
+
 ## Tests
 
 `./tests.cmd --module intellij.platform.eel.tests --test <FQN>`
