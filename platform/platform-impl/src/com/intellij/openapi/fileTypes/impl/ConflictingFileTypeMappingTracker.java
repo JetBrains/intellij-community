@@ -12,14 +12,12 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.fileTypes.FileNameMatcher;
 import com.intellij.openapi.fileTypes.FileType;
-import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.FileTypesBundle;
 import com.intellij.openapi.fileTypes.NativeFileType;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.options.ex.ConfigurableWrapper;
-import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.util.ObjectUtils;
 import org.jetbrains.annotations.ApiStatus;
@@ -40,7 +38,8 @@ public final class ConflictingFileTypeMappingTracker {
    * @return file type assigned to matcher and the notification text explaining what's going on
    */
   @NotNull
-  ResolveConflictResult warnAndResolveConflict(@NotNull FileNameMatcher matcher,
+  ResolveConflictResult warnAndResolveConflict(@NotNull FileTypeManagerImpl fileTypeManager,
+                                               @NotNull FileNameMatcher matcher,
                                                @Nullable FileTypeManagerImpl.FileTypeWithDescriptor oldFtd,
                                                @NotNull FileTypeManagerImpl.FileTypeWithDescriptor newFtd) {
     FileType oldFileType = oldFtd == null ? null : oldFtd.fileType();
@@ -53,20 +52,20 @@ public final class ConflictingFileTypeMappingTracker {
     ResolveConflictResult result = resolveConflict(matcher, oldFtd, newFtd);
     // notify about only real conflicts between two same-league plugins
     if (!result.approved) {
-      if (oldFtd.fileType().equals(newFileType)) {
+      if (oldFileType.equals(newFileType)) {
         throw new IllegalArgumentException("expected different file types but got "+result.resolved);
       }
-
-      showConflictNotification(null, matcher, oldFtd, result);
+      ConflictChoices choices = getConflictChoices(oldFtd, newFtd, result);
+      showConflictNotification(fileTypeManager, matcher, choices, result);
     }
     return result;
   }
 
   @ApiStatus.Internal
   public record ResolveConflictResult(@NotNull FileTypeManagerImpl.FileTypeWithDescriptor resolved,
-                               @NotNull @Nls String notification,
-                               @NotNull @Nls String explanation,
-                               boolean approved) {
+                                      @NotNull @Nls String notification,
+                                      @NotNull @Nls String explanation,
+                                      boolean approved) {
   }
 
   @VisibleForTesting
@@ -87,7 +86,7 @@ public final class ConflictingFileTypeMappingTracker {
     FileType newFileType = newFtd.fileType();
     // do not show notification if the new plugin reassigned core or bundled plugin
     String oldPluginName = oldPlugin.isBundled() ? "bundled" : oldPlugin.getName();
-    String explanation = FileTypesBundle.message("notification.content.file.type.reassigned.explanation", matcher.getPresentableString());
+    String explanation = FileTypesBundle.message("notification.content.file.type.reassigned.explanation");
     // override core unconditionally
     if (!newPlugin.isBundled() || isCorePlugin(oldPlugin) && !isCorePlugin(newPlugin)) {
       boolean approved = oldPlugin.isBundled();
@@ -122,84 +121,118 @@ public final class ConflictingFileTypeMappingTracker {
     return PluginManagerCore.CORE_ID.equals(descriptor.getPluginId());
   }
 
+  record ConflictChoices(@NotNull FileTypeManagerImpl.FileTypeWithDescriptor winner,
+                         @NotNull FileTypeManagerImpl.FileTypeWithDescriptor loser) {
+  }
+
+  @VisibleForTesting
+  static @NotNull ConflictChoices getConflictChoices(@NotNull FileTypeManagerImpl.FileTypeWithDescriptor oldFtd,
+                                                     @NotNull FileTypeManagerImpl.FileTypeWithDescriptor newFtd,
+                                                     @NotNull ResolveConflictResult result) {
+    FileTypeManagerImpl.FileTypeWithDescriptor losing = result.resolved().equals(newFtd) ? oldFtd : newFtd;
+    return new ConflictChoices(result.resolved(), losing);
+  }
+
+  record ConflictActionTexts(@NotNull @Nls String confirm,
+                             @NotNull @Nls String revert,
+                             @NotNull @Nls String editResolved,
+                             @NotNull @Nls String editLosing) {
+  }
+
+  @VisibleForTesting
+  static @NotNull ConflictActionTexts getConflictActionTexts(@NotNull ConflictChoices choices) {
+    FileTypeManagerImpl.FileTypeWithDescriptor resolved = choices.winner();
+    FileTypeManagerImpl.FileTypeWithDescriptor losing = choices.loser();
+    String resolvedDisplayName = resolved.fileType().getDisplayName();
+    String losingDisplayName = losing.fileType().getDisplayName();
+    boolean sameDisplayName = resolvedDisplayName.equals(losingDisplayName);
+    String confirm = resolved.pluginDescriptor().isBundled() && !sameDisplayName
+                     ? FileTypesBundle.message("notification.content.conflict.confirm.reassign", resolvedDisplayName)
+                     : FileTypesBundle.message("notification.content.conflict.confirm.reassign.from.plugin", resolvedDisplayName,
+                                               resolved.pluginDescriptor().getName());
+    String revert = losing.pluginDescriptor().isBundled() && !sameDisplayName
+                    ? FileTypesBundle.message("notification.content.revert.reassign", losingDisplayName)
+                    : FileTypesBundle.message("notification.content.revert.reassign.from.plugin", losingDisplayName,
+                                              losing.pluginDescriptor().getName());
+    String editResolved = sameDisplayName
+                          ? FileTypesBundle.message("notification.content.edit.from.plugin", resolvedDisplayName,
+                                                    resolved.pluginDescriptor().getName())
+                          : FileTypesBundle.message("notification.content.edit", resolvedDisplayName);
+    String editLosing = sameDisplayName
+                        ? FileTypesBundle.message("notification.content.edit.from.plugin", losingDisplayName,
+                                                  losing.pluginDescriptor().getName())
+                        : FileTypesBundle.message("notification.content.edit", losingDisplayName);
+    return new ConflictActionTexts(confirm, revert, editResolved, editLosing);
+  }
+
   private final RemovedMappingTracker myRemovedMappingTracker;
 
   ConflictingFileTypeMappingTracker(@NotNull RemovedMappingTracker removedMappingTracker) {
     myRemovedMappingTracker = removedMappingTracker;
   }
 
-  /**
-   * there is a conflict: a matcher belongs to several file types, so
-   * {@code matcher} removed from {@code oldFileType} and assigned to {@code result.resolved}
-   */
-  private void showConflictNotification(@Nullable Project project,
+  /** Shows a notification that lets the user choose either file type. */
+  private void showConflictNotification(@NotNull FileTypeManagerImpl fileTypeManager,
                                         @NotNull FileNameMatcher matcher,
-                                        @NotNull FileTypeManagerImpl.FileTypeWithDescriptor oldFtd,
+                                        @NotNull ConflictChoices choices,
                                         @NotNull ResolveConflictResult result) {
-    FileType resolvedFileType = result.resolved.fileType();
+    FileTypeManagerImpl.FileTypeWithDescriptor resolvedFtd = choices.winner();
+    FileTypeManagerImpl.FileTypeWithDescriptor losingFtd = choices.loser();
+    FileType resolvedFileType = resolvedFtd.fileType();
+    FileType losingFileType = losingFtd.fileType();
     @Nls String notificationText = result.notification;
-    String oldDisplayName = oldFtd.fileType().getDisplayName();
+    String losingDisplayName = losingFileType.getDisplayName();
     String resolvedDisplayName = resolvedFileType.getDisplayName();
     if (ApplicationManager.getApplication().isUnitTestMode()) {
       return;
     }
 
     ApplicationManager.getApplication().invokeLater(() -> {
+      ConflictActionTexts actionTexts = getConflictActionTexts(choices);
       NotificationGroup group = NotificationGroupManager.getInstance().getNotificationGroup("File type conflict");
       Notification notification = group.createNotification(
         notificationText,
         result.explanation,
         NotificationType.INFORMATION);
-      String message =
-        result.resolved.pluginDescriptor().isBundled() ? FileTypesBundle.message("notification.content.conflict.confirm.reassign", resolvedDisplayName) :
-        FileTypesBundle.message("notification.content.conflict.confirm.reassign.from.plugin", resolvedDisplayName, result.resolved.pluginDescriptor()
-          .getName());
-      notification.addAction(NotificationAction.createSimple(message, () -> {
-        // mark as removed from fileTypeOld and associated with fileTypeNew
+      notification.addAction(NotificationAction.createSimple(actionTexts.confirm(), () -> {
         ApplicationManager.getApplication().runWriteAction(() -> {
-          myRemovedMappingTracker.add(matcher, oldFtd.getName(), true);
-          ((FileTypeManagerImpl)FileTypeManager.getInstance()).associate(result.resolved, matcher, true);
+          myRemovedMappingTracker.add(matcher, losingFtd.getName(), true);
+          fileTypeManager.associate(resolvedFtd, matcher, true);
         });
         notification.expire();
         String m = FileTypesBundle.message("dialog.message.file.pattern.was.assigned.to", matcher.getPresentableString(), resolvedDisplayName);
-        showReassignedInfoNotification(project, m);
+        showReassignedInfoNotification(m);
       }));
-      String revertMessage =
-        oldFtd.pluginDescriptor().isBundled() ? FileTypesBundle.message("notification.content.revert.reassign", oldDisplayName) :
-        FileTypesBundle.message("notification.content.revert.reassign.from.plugin", oldDisplayName, oldFtd.pluginDescriptor().getName());
-      notification.addAction(NotificationAction.createSimple(revertMessage, () -> {
-        // mark as removed from fileTypeNew and associated with fileTypeOld
+      notification.addAction(NotificationAction.createSimple(actionTexts.revert(), () -> {
         ApplicationManager.getApplication().runWriteAction(() -> {
           myRemovedMappingTracker.add(matcher, resolvedFileType.getName(), true);
-          ((FileTypeManagerImpl)FileTypeManager.getInstance()).associate(oldFtd, matcher, true);
+          fileTypeManager.associate(losingFtd, matcher, true);
         });
         notification.expire();
-        String m = FileTypesBundle.message("dialog.message.file.pattern.was.reassigned.back.to", matcher.getPresentableString(), oldDisplayName);
-        showReassignedInfoNotification(project, m);
+        String m = FileTypesBundle.message("dialog.message.file.pattern.was.reassigned.back.to", matcher.getPresentableString(), losingDisplayName);
+        showReassignedInfoNotification(m);
       }));
-      if (!oldFtd.fileType().isReadOnly()) {
-        notification.addAction(NotificationAction.createSimple(FileTypesBundle.message("notification.content.edit", oldDisplayName),
-                                                               () -> editFileType(project, oldFtd.fileType())));
+      if (!losingFileType.isReadOnly()) {
+        notification.addAction(NotificationAction.createSimple(actionTexts.editLosing(), () -> editFileType(losingFileType)));
       }
       if (!resolvedFileType.isReadOnly()) {
-        notification.addAction(NotificationAction.createSimple(FileTypesBundle.message("notification.content.edit", resolvedDisplayName),
-                                                               () -> editFileType(project, resolvedFileType)));
+        notification.addAction(NotificationAction.createSimple(actionTexts.editResolved(), () -> editFileType(resolvedFileType)));
       }
-      Notifications.Bus.notify(notification, project);
-    }, project == null ? ApplicationManager.getApplication().getDisposed() : project.getDisposed());
+      Notifications.Bus.notify(notification, null);
+    }, ApplicationManager.getApplication().getDisposed());
   }
 
-  private static void showReassignedInfoNotification(@Nullable Project project, @NotNull @NlsContexts.NotificationContent String message) {
+  private static void showReassignedInfoNotification(@NotNull @NlsContexts.NotificationContent String message) {
     new Notification(
       NotificationGroup.getGroupTitle("Pattern reassigned"),
       FileTypesBundle.message("dialog.title.pattern.reassigned"),
       message,
       NotificationType.INFORMATION
-    ).notify(project);
+    ).notify(null);
   }
 
-  private static void editFileType(@Nullable Project project, @NotNull FileType fileType) {
-    ShowSettingsUtil.getInstance().showSettingsDialog(project,
+  private static void editFileType(@NotNull FileType fileType) {
+    ShowSettingsUtil.getInstance().showSettingsDialog(null,
          configurable -> configurable instanceof SearchableConfigurable && ((SearchableConfigurable)configurable).getId().equals("preferences.fileTypes"),
          configurable -> {
            if (configurable instanceof ConfigurableWrapper) {

@@ -1711,7 +1711,7 @@ public class FileTypeManagerImpl extends FileTypeManagerEx implements Persistent
         result = new ConflictingFileTypeMappingTracker.ResolveConflictResult(newFtd, "", "", true);
       }
       else {
-        result = conflictingMappingTracker.warnAndResolveConflict(newMatcher, oldFtd, newFtd);
+        result = conflictingMappingTracker.warnAndResolveConflict(this, newMatcher, oldFtd, newFtd);
         if (oldFtd != null) {
           LOG.debug(newMatcher + " had a conflict between " + oldFtd + " and " + newFtd + " and the winner is ... ... ... " + result);
         }

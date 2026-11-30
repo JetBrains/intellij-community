@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
+@SuppressWarnings("SuspiciousPackagePrivateAccess")
 public class ConflictFileTypeMappingTrackerTest extends TestCase {
   public void testEveryPossibleFriggingCombination() {
     IdeaPluginDescriptorImpl bundled1 = createDescriptor(PluginId.getId("bundled1"), "JetBrains", true);
@@ -41,6 +42,54 @@ public class ConflictFileTypeMappingTrackerTest extends TestCase {
     assertConflict(bundledFromOtherVendor, bundled1, false, true);
   }
 
+  public void testConflictActionsDistinguishFileTypesWithSameDisplayName() {
+    IdeaPluginDescriptorImpl firstPlugin = createDescriptor(PluginId.getId("first.plugin"), "JetBrains", true);
+    IdeaPluginDescriptorImpl secondPlugin = createDescriptor(PluginId.getId("second.plugin"), "JetBrains", true);
+    FileTypeManagerImpl.FileTypeWithDescriptor first = new FileTypeManagerImpl.FileTypeWithDescriptor(
+      createFakeType("first.header", "C/C++ Header"), firstPlugin);
+    FileTypeManagerImpl.FileTypeWithDescriptor second = new FileTypeManagerImpl.FileTypeWithDescriptor(
+      createFakeType("second.header", "C/C++ Header"), secondPlugin);
+
+    ConflictingFileTypeMappingTracker.ResolveConflictResult result = ConflictingFileTypeMappingTracker.resolveConflict(
+      new ExtensionFileNameMatcher("inc"), first, second);
+    assertFalse(result.approved());
+    assertSame(first, result.resolved());
+    assertTrue(result.notification(), result.notification().contains("*.inc"));
+    assertFalse(result.explanation(), result.explanation().contains("*.inc"));
+
+    ConflictingFileTypeMappingTracker.ConflictChoices choices = ConflictingFileTypeMappingTracker.getConflictChoices(first, second, result);
+    assertSame(first, choices.winner());
+    assertSame(second, choices.loser());
+    ConflictingFileTypeMappingTracker.ConflictActionTexts texts = ConflictingFileTypeMappingTracker.getConflictActionTexts(choices);
+    assertTrue(texts.confirm(), texts.confirm().contains(firstPlugin.getName()));
+    assertTrue(texts.revert(), texts.revert().contains(secondPlugin.getName()));
+    assertTrue(texts.editResolved(), texts.editResolved().contains(firstPlugin.getName()));
+    assertTrue(texts.editLosing(), texts.editLosing().contains(secondPlugin.getName()));
+    assertFalse(texts.editResolved().equals(texts.editLosing()));
+  }
+
+  public void testBundledPhpConflictKeepsCppAndOffersPhp() {
+    IdeaPluginDescriptorImpl cppPlugin = createDescriptor(PluginId.getId("cpp.plugin"), "JetBrains", true);
+    IdeaPluginDescriptorImpl phpPlugin = createDescriptor(PluginId.getId("php.plugin"), "JetBrains", true);
+    FileTypeManagerImpl.FileTypeWithDescriptor cpp = new FileTypeManagerImpl.FileTypeWithDescriptor(
+      createFakeType("CPP_HEADER", "C/C++ Header"), cppPlugin);
+    FileTypeManagerImpl.FileTypeWithDescriptor php = new FileTypeManagerImpl.FileTypeWithDescriptor(
+      createFakeType("PHP", "PHP"), phpPlugin);
+
+    ConflictingFileTypeMappingTracker.ResolveConflictResult result = ConflictingFileTypeMappingTracker.resolveConflict(
+      new ExtensionFileNameMatcher("inc"), cpp, php);
+    assertFalse(result.approved());
+
+    ConflictingFileTypeMappingTracker.ConflictChoices choices = ConflictingFileTypeMappingTracker.getConflictChoices(cpp, php, result);
+    assertSame(cpp, choices.winner());
+    assertSame(php, choices.loser());
+    assertNotSame(choices.winner(), choices.loser());
+
+    ConflictingFileTypeMappingTracker.ConflictActionTexts texts = ConflictingFileTypeMappingTracker.getConflictActionTexts(choices);
+    assertTrue(texts.confirm(), texts.confirm().contains("C/C++ Header"));
+    assertTrue(texts.revert(), texts.revert().contains("PHP"));
+  }
+
   private static void assertConflict(@NotNull PluginDescriptor oldDescriptor,
                                      @NotNull PluginDescriptor newDescriptor,
                                      boolean expectedResolveToNew,
@@ -58,7 +107,17 @@ public class ConflictFileTypeMappingTrackerTest extends TestCase {
 
   @NotNull
   private static FileType createFakeType(@NotNull String name) {
+    return createFakeType(name, name);
+  }
+
+  @NotNull
+  private static FileType createFakeType(@NotNull String name, @NotNull String displayName) {
     AbstractFileType oldFileType = new AbstractFileType(new SyntaxTable()){
+      @Override
+      public @NotNull String getDisplayName() {
+        return displayName;
+      }
+
       @Override
       public String toString() {
         return name;
@@ -71,6 +130,7 @@ public class ConflictFileTypeMappingTrackerTest extends TestCase {
   private static @NotNull IdeaPluginDescriptorImpl createDescriptor(@NotNull PluginId id, @NotNull String vendor, boolean isBundled) {
     @Language("XML")
     String input = "<idea-plugin>" +
+                   "  <name>" + id.getIdString() + "</name>" +
                    "  <vendor>" + vendor + "</vendor>" +
                    "</idea-plugin>";
     return PluginDescriptorLoadUtilsKt.readDescriptorFromBytesForTest(Path.of(""), isBundled, input.getBytes(StandardCharsets.UTF_8), id);
