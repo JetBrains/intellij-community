@@ -28,6 +28,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
@@ -232,7 +233,8 @@ private fun installDiskImage(dmg: Path, applications: Path, product: String, ind
     runCommand(GeneralCommandLine("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-noautofsck", "-noverify",
                                   "-mountpoint", mountPoint.toString(), dmg.toString()), indicator)
     val app = findSingleApp(mountPoint) ?: throw installError("the disk image has no single application: ${mountPoint.listDirectoryEntries()}")
-    return installMountedApp(app, applications, product, indicator, isTrusted)
+    val copy = { source: Path, target: Path -> runCommand(GeneralCommandLine("ditto", source.toString(), target.toString()), indicator) }
+    return installMountedApp(app, applications, product, indicator, copy, isTrusted)
   }
   finally {
     detach(mountPoint)
@@ -242,47 +244,82 @@ private fun installDiskImage(dmg: Path, applications: Path, product: String, ind
 /**
  * Copies [app] into [applications], or reuses an installed application with the product code [product].
  * The IDE uses an application only when [isTrusted] accepts it. It never deletes or changes an application that exists before the call.
+ *
+ * [copy] copies an application to a path that does not exist. The copy goes into a partial folder of this call in [applications].
+ * A rename then makes the install, and it never replaces an application.
+ * When another IDE installs the application during the copy, the IDE uses it after the same check.
+ * After a success, a failure and a cancel, the partial folder is deleted.
+ * A partial folder of an IDE that did not end as usual stays. A later call deletes it when it is older than a day.
  */
 @ApiStatus.Internal
-fun installMountedApp(app: Path, applications: Path, product: String, indicator: ProgressIndicator, isTrusted: (Path) -> Boolean): Path {
+fun installMountedApp(
+  app: Path,
+  applications: Path,
+  product: String,
+  indicator: ProgressIndicator,
+  copy: (source: Path, target: Path) -> Unit,
+  isTrusted: (Path) -> Boolean,
+): Path {
   Files.createDirectories(applications)
   val target = applications.resolve(app.fileName.toString())
   if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-    val productCode = readInstalledProductInfo(target)?.productCode
-    if (productCode != product) {
-      throw MigrationInstallException(IdeBundle.message("updates.migration.error.exists", target.toString()),
-                                      "${target} has the product code ${productCode}, expected ${product}")
-    }
-    indicator.text = IdeBundle.message("updates.migration.progress.verify")
-    if (!isTrusted(target)) {
-      throw MigrationInstallException(IdeBundle.message("updates.migration.error.exists", target.toString()),
-                                      "${target} fails the signature check")
-    }
-    LOG.info("${target} is already installed and is not copied")
-    return target
+    return useInstalledApp(target, product, indicator, isTrusted)
   }
+  return copyApp(app, target, product, indicator, copy, isTrusted)
+}
 
-  copyApp(app, target, indicator, isTrusted)
+private fun useInstalledApp(target: Path, product: String, indicator: ProgressIndicator, isTrusted: (Path) -> Boolean): Path {
+  val productCode = readInstalledProductInfo(target)?.productCode
+  if (productCode != product) {
+    throw existsError(target, "${target} has the product code ${productCode}, expected ${product}")
+  }
+  indicator.text = IdeBundle.message("updates.migration.progress.verify")
+  if (!isTrusted(target)) {
+    throw existsError(target, "${target} fails the signature check")
+  }
+  LOG.info("${target} is already installed and is not copied")
   return target
 }
 
-private fun copyApp(app: Path, target: Path, indicator: ProgressIndicator, isTrusted: (Path) -> Boolean) {
-  val partial = target.resolveSibling(".${target.fileName}.partial")
-  NioFiles.deleteRecursively(partial)
-  var copied = false
+private fun copyApp(
+  app: Path,
+  target: Path,
+  product: String,
+  indicator: ProgressIndicator,
+  copy: (source: Path, target: Path) -> Unit,
+  isTrusted: (Path) -> Boolean,
+): Path {
+  val applications = target.parent
+  deleteStalePartialDirs(applications)
+  val partial = try {
+    Files.createTempDirectory(applications, PARTIAL_DIR_PREFIX)
+  }
+  catch (e: IOException) {
+    throw installError("cannot make a folder in ${applications}: ${e.message}", e)
+  }
   try {
-    runCommand(GeneralCommandLine("ditto", app.toString(), partial.toString()), indicator)
+    // the system takes a folder with the name `*.app` as an application, so the copy has another name until the check accepts it
+    val copied = partial.resolve("${target.fileName}.partial")
+    copy(app, copied)
     indicator.text = IdeBundle.message("updates.migration.progress.verify")
-    if (!isTrusted(partial)) {
-      throw installError("${partial} fails the signature check")
+    if (!isTrusted(copied)) {
+      throw installError("${copied} fails the signature check")
     }
-    Files.move(partial, target)
-    copied = true
+    try {
+      // the rename replaces an empty folder, and it fails for a folder with content
+      Files.move(copied, target, StandardCopyOption.ATOMIC_MOVE)
+    }
+    catch (e: IOException) {
+      if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+        throw installError("cannot move ${copied} to ${target}: ${e}", e)
+      }
+      // another IDE of the user installed the application during the copy
+      return useInstalledApp(target, product, indicator, isTrusted)
+    }
+    return target
   }
   finally {
-    if (!copied) {
-      deleteLogged(partial)
-    }
+    deleteLogged(partial)
   }
 }
 
@@ -426,7 +463,7 @@ internal fun deleteLogged(path: Path) {
 }
 
 /**
- * A live install changes its partial folder only at the start, so the age limit is much longer than an unpack.
+ * A live install changes its partial folder only at the start, so the age limit is much longer than an unpack or a copy.
  * A failure is logged, because the install does not need the cleanup.
  */
 internal fun deleteStalePartialDirs(parent: Path) {
