@@ -19,6 +19,8 @@ private val LOG: Logger
 
 private val TECH_AWARE_PROVIDERS = TechnologyAwareExtensionPointName(FileIconProvider.EP_NAME)
 
+private val TECH_AWARE_PATCHERS = TechnologyAwareExtensionPointName(FileIconPatcher.EP_NAME)
+
 /** The extensions that apply to [project]. Without a project, every extension applies. */
 private fun <T : Any> TechnologyAwareExtensionPointName<T>.applicableTo(project: Project?): Sequence<LazyExtension<T>> {
   return if (project == null) unfilteredLazySequence() else filterableLazySequence(project)
@@ -44,7 +46,7 @@ object FileIconUtil {
 
   fun patchIconByIconPatchers(icon: Icon, file: VirtualFile, flags: Int, project: Project?): Icon {
     var patched = icon
-    for (extension in FileIconPatcher.EP_NAME.filterableLazySequence()) {
+    for (extension in TECH_AWARE_PATCHERS.applicableTo(project)) {
       patched = runCatching {
         extension.instance?.patchIcon(patched, file, flags, project)
       }.getOrHandleException {

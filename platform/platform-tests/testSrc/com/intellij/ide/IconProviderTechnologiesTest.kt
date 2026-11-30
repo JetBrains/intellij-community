@@ -74,6 +74,24 @@ internal class IconProviderTechnologiesTest {
   }
 
   @Test
+  fun `a file icon patcher of a module that does not apply to the project patches no icon`(@TestDisposable disposable: Disposable) {
+    FileIconPatcher.EP_NAME.point.registerExtension(MarkingFileIconPatcher(), iconModule, disposable)
+    val filter = installFilter(disposable)
+    val file = LightVirtualFile(MARKED_FILE_NAME)
+    val icon = EmptyIcon.create(5)
+
+    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, project)).isSameAs(MARKED_ICON)
+
+    filter.changeApplicable(false)
+    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, project)).isSameAs(icon)
+    // without a project, every patcher applies
+    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, null)).isSameAs(MARKED_ICON)
+
+    filter.changeApplicable(true)
+    assertThat(FileIconUtil.patchIconByIconPatchers(icon, file, 0, project)).isSameAs(MARKED_ICON)
+  }
+
+  @Test
   fun `a change of the technology filter clears the deferred icons`(@TestDisposable disposable: Disposable) {
     val filter = installFilter(disposable)
     val deferrer = IconDeferrer.getInstance()
@@ -128,5 +146,12 @@ private class MarkingIconProvider : IconProvider() {
 private class MarkingFileIconProvider : FileIconProvider {
   override fun getIcon(file: VirtualFile, flags: Int, project: Project?): Icon? {
     return if (file.name == MARKED_FILE_NAME) MARKED_ICON else null
+  }
+}
+
+/** Replaces the icon of the file named [MARKED_FILE_NAME] with [MARKED_ICON]. */
+private class MarkingFileIconPatcher : FileIconPatcher {
+  override fun patchIcon(icon: Icon, file: VirtualFile, flags: Int, project: Project?): Icon {
+    return if (file.name == MARKED_FILE_NAME) MARKED_ICON else icon
   }
 }
