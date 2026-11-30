@@ -5,7 +5,6 @@ import com.intellij.groovy.testFramework.ResolveTest;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.EditorHintFixture;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
@@ -38,55 +37,20 @@ public class GroovyParameterInfoHandlerTest implements ResolveTest {
     return groovy.get();
   }
 
-  public String getTestName() {
-    return groovy.get().getTestName(false);
-  }
-
-  @Test
-  public void instanceMethodReferenceZeroParams() {
-    testParameterHint();
-  }
-
-  @Test
-  public void instanceMethodReferenceSingleParam() {
-    testParameterHint();
-  }
-
-  @Test
-  public void instanceMethodReferenceDefaultParam() {
-    testParameterHint();
-  }
-
-  @Test
-  public void instanceMethodReferenceOverloads() {
-    testParameterHint();
-  }
-
-  @Test
-  public void methodWithSeveralNamedParams() {
-    testParameterHint();
-  }
-
-  @Test
-  public void methodWithNamedParamsAnnotation() {
-    testParameterHint();
-  }
-
-  @Test
-  public void closureWithTypedParams() {
-    testParameterHint();
-  }
-
-  @Test
-  public void closureWithUntypedParams() {
-    testParameterHint();
-  }
+  @Test public void instanceMethodReferenceZeroParams() { testParameterHint(); }
+  @Test public void instanceMethodReferenceSingleParam() { testParameterHint(); }
+  @Test public void instanceMethodReferenceDefaultParam() { testParameterHint(); }
+  @Test public void instanceMethodReferenceOverloads() { testParameterHint(); }
+  @Test public void methodWithSeveralNamedParams() { testParameterHint(); }
+  @Test public void methodWithNamedParamsAnnotation() { testParameterHint(); }
+  @Test public void closureWithTypedParams() { testParameterHint(); }
+  @Test public void closureWithUntypedParams() { testParameterHint(); }
 
   private void testParameterHint() {
-    String name = getTestName() + ".test";
+    String name = groovy.get().getTestName(false) + ".test";
 
     runInEdtAndWait(() -> {
-      String input = TestUtils.readInput(getFixture().getTestDataPath() + name).get(0);
+      String input = TestUtils.readInput(getFixture().getTestDataPath() + name).getFirst();
       String hint = getParameterHint(input);
       configureByText(input + "\n-----\n" + hint);
     });
