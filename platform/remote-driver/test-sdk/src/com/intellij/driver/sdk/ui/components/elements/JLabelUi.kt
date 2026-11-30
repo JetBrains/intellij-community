@@ -45,6 +45,8 @@ open class TabLabelUi(data: ComponentData) : UiComponent(data) {
   val isPinned get() = tabComponent.isPinned
   val hasIcon get() = tabComponent.info.getIcon() != null
 
+  val iconName: String? get() = tabComponent.info.getIcon()?.toString()
+
   fun clickClose() {
     moveMouse()
     closeButton.click()
