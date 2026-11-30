@@ -46,6 +46,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * 3. Each run of the read action takes files from the work queue and evaluates them in parallel.
  *    The work queue and the results live outside the read action. So a run after a write action continues with the rest
  *    of the work queue. The pass skips a file when the cache has none of its listed view providers.
+ *    Else it evaluates each listed view provider that the cache still has. A lookup does not evaluate, so the cache can
+ *    have a new view provider of another context beside a listed one.
  * 4. When the work queue is empty, the read action goes to a write action with no other write action between them.
  *    The write action reloads each changed file with [FileManagerImpl.forceReload].
  * 5. A new request during the pass starts the pass again with the list of the new request.
@@ -218,7 +220,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
     // a reload or a removal after the request replaced the listed view providers
     if (project.isDisposed || !fileManager.hasAnyCachedViewProvider(file, providers)) return
     val failureReason = try {
-      fileManager.getRecreationFailureReason(file)
+      fileManager.getRecreationFailureReason(file, providers)
     }
     catch (e: Throwable) {
       rethrowControlFlowException(e)

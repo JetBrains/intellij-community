@@ -203,12 +203,13 @@ internal sealed interface FileViewProviderCache {
   fun getRecreationFailureReason(viewProvider: AbstractFileViewProvider): String?
 
   /**
-   * Evaluates the cached view providers of [vFile] for [ViewProviderRevalidator].
-   * Explains why they cannot be resurrected, or returns `null` when they can or when the cache has no view provider of [vFile].
+   * Evaluates each cached view provider of [vFile] that [providers] has, for [ViewProviderRevalidator].
+   * Explains why one of them cannot be resurrected. Returns `null` when all of them can, or when the cache has none of them.
+   * A cached view provider that is not in [providers] came after the request, so it needs no evaluation.
    * Does one blocking call on the current thread, because the evaluation keeps the new view provider in a thread-local storage.
    */
   @RequiresReadLock
-  fun getRecreationFailureReason(vFile: VirtualFile): String?
+  fun getRecreationFailureReason(vFile: VirtualFile, providers: List<FileViewProvider>): String?
 
   /**
    * @property providersToRevalidate the cached view providers that [ViewProviderRevalidator] must evaluate.

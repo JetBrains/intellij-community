@@ -505,11 +505,11 @@ public final class FileManagerImpl implements FileManagerEx {
   }
 
   /**
-   * @see FileViewProviderCache#getRecreationFailureReason(VirtualFile)
+   * @see FileViewProviderCache#getRecreationFailureReason(VirtualFile, List)
    */
   @RequiresReadLock
-  @Nullable String getRecreationFailureReason(@NotNull VirtualFile vFile) {
-    return myVFileToViewProviderMap.getRecreationFailureReason(vFile);
+  @Nullable String getRecreationFailureReason(@NotNull VirtualFile vFile, @NotNull List<? extends FileViewProvider> providers) {
+    return myVFileToViewProviderMap.getRecreationFailureReason(vFile, providers);
   }
 
   @Override

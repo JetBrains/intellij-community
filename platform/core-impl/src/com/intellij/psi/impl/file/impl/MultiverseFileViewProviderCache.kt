@@ -340,17 +340,22 @@ internal class MultiverseFileViewProviderCache(
     return evaluator.getRecreationFailureReason(vFile, viewProvider, viewProvider.codeInsightContext)
   }
 
-  override fun getRecreationFailureReason(vFile: VirtualFile): String? {
+  override fun getRecreationFailureReason(vFile: VirtualFile, providers: List<FileViewProvider>): String? {
     val fileMap = cache[vFile] ?: return null
-    // as canFileMapBeResurrected does, evaluate only the first entry
-    val firstEntry = fileMap.entries.firstOrNull() ?: return null
-    if (!vFile.isValid) return "View provider resurrection failed: virtual file is invalid: $vFile"
-    return evaluator.getRecreationFailureReason(vFile, firstEntry.value as AbstractFileViewProvider, firstEntry.key)
+    for ([context, provider] in fileMap.entries) {
+      if (provider !in providers) continue
+      if (!vFile.isValid) return "View provider resurrection failed: virtual file is invalid: $vFile"
+      evaluator.getRecreationFailureReason(vFile, provider as AbstractFileViewProvider, context)?.let { return it }
+    }
+    return null
   }
 
   private fun canFileMapBeResurrected(vFile: VirtualFile, fileMap: FileProviderMap): Boolean {
     if (!vFile.isValid()) return false
 
+    // in contrast to `getRecreationFailureReason`, this method does not check all entries
+    // this is because this code pass is reachable only with lazy revalidation
+    EagerViewProviderRevalidation.assertDisabled()
     val firstEntry = fileMap.entries.firstOrNull()
     return firstEntry != null && evaluator.getRecreationFailureReason(vFile, firstEntry.value as AbstractFileViewProvider, firstEntry.key) == null
   }

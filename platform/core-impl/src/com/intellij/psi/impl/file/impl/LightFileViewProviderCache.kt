@@ -145,8 +145,9 @@ internal class LightFileViewProviderCache(
     return evaluator.getRecreationFailureReason(viewProvider.virtualFile, viewProvider, viewProvider.codeInsightContext)
   }
 
-  override fun getRecreationFailureReason(vFile: VirtualFile): String? {
+  override fun getRecreationFailureReason(vFile: VirtualFile, providers: List<FileViewProvider>): String? {
     val provider = getRaw(vFile, defaultContext()) as? AbstractFileViewProvider ?: return null
+    if (provider !in providers) return null
     return getRecreationFailureReason(provider)
   }
 
