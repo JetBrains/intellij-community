@@ -16,11 +16,12 @@ import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationType
 import com.intellij.notification.NotificationsManager
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.WriteActionListener
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.application.impl.TestOnlyThreading
 import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.application.runReadActionBlocking
@@ -200,7 +201,7 @@ class LineStatusTrackerManager(
     updatePartialChangeListsAvailability()
 
     coroutineScope.launch(Dispatchers.EDT) {
-      ApplicationManager.getApplication().addApplicationListener(MyApplicationListener(), this@LineStatusTrackerManager)
+      ApplicationManagerEx.getApplicationEx().addWriteActionListener(MyWriteActionListener(), this@LineStatusTrackerManager)
 
       EditorFactory.getInstance().eventMulticaster.addDocumentListener(MyDocumentListener(), this@LineStatusTrackerManager)
 
@@ -941,13 +942,13 @@ class LineStatusTrackerManager(
     }
   }
 
-  private inner class MyApplicationListener : ApplicationListener {
-    override fun writeActionFinished(action: Any) {
+  private inner class MyWriteActionListener : WriteActionListener {
+    override fun writeActionFinished(action: Class<*>) {
       // The write lock is still held here, so the next write action cannot see an old answer.
       documentsInDefaultChangeList.clear()
     }
 
-    override fun afterWriteActionFinished(action: Any) {
+    override fun afterWriteActionFinished(action: Class<*>) {
       // The event comes on the thread of the write action. For a background write action, this is not the EDT.
       if (ApplicationManager.getApplication().isDispatchThread) {
         releaseUnneededTrackers()
