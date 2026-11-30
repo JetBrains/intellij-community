@@ -35,11 +35,8 @@ import com.intellij.openapi.project.RootsChangeRescanningInfo;
 import com.intellij.openapi.project.ex.ProjectManagerEx;
 import com.intellij.openapi.project.impl.ProjectImpl;
 import com.intellij.openapi.projectRoots.Sdk;
-import com.intellij.openapi.roots.AnnotationOrderRootType;
 import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.roots.RootProvider;
 import com.intellij.openapi.roots.ex.ProjectRootManagerEx;
 import com.intellij.openapi.roots.impl.ProjectRootManagerImpl;
 import com.intellij.openapi.roots.impl.libraries.LibraryTableTracker;
@@ -68,7 +65,6 @@ import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.LocalTimeCounter;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.concurrency.ThreadingAssertions;
-import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.PathKt;
 import com.intellij.util.messages.MessageBusConnection;
 import com.intellij.util.ui.EDT;
@@ -87,13 +83,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import static com.intellij.testFramework.common.WorkspaceModelLeakUtilsKt.testWorkspaceModelLeak;
 
@@ -289,8 +279,8 @@ public abstract class LightPlatformTestCase extends UsefulTestCase implements Da
         // [SimpleLightProjectDescriptor] and its derivatives. The root cause is in SDK dispose thus we need to introduce
         // the mechanize to compare old disposed SDK and the new one and if they are equal, replace it. So, here reuse
         // newly created SDK otherwise there will be old disposed SDK.
-        if (ourProjectDescriptor instanceof SimpleLightProjectDescriptor) {
-          ((SimpleLightProjectDescriptor)ourProjectDescriptor).setSdk(descriptor.getSdk());
+        if (ourProjectDescriptor instanceof SdkLightProjectDescriptor sdkDescriptor) {
+          sdkDescriptor.setSdk(descriptor.getSdk());
         }
       }
     });
@@ -671,81 +661,12 @@ public abstract class LightPlatformTestCase extends UsefulTestCase implements Da
     ourProject = project;
   }
 
-  protected static class SimpleLightProjectDescriptor extends LightProjectDescriptor {
-    private final @NotNull String myModuleTypeId;
-    private @Nullable Sdk mySdk;
-    private @NotNull Map<OrderRootType, List<String>> mySdkRoots;
-
+  /**
+   * The old name of {@link SdkLightProjectDescriptor}. {@link #createSimpleLightProjectDescriptor} returns an instance of this class.
+   */
+  protected static class SimpleLightProjectDescriptor extends SdkLightProjectDescriptor {
     protected SimpleLightProjectDescriptor(@NotNull String moduleTypeId, @Nullable Sdk sdk) {
-      myModuleTypeId = moduleTypeId;
-      mySdk = sdk;
-      mySdkRoots = new HashMap<>();
-      subscribeToRootsChanges();
-    }
-
-    @Override
-    public @NotNull String getModuleTypeId() {
-      return myModuleTypeId;
-    }
-
-    @Override
-    public @Nullable Sdk getSdk() {
-      return mySdk;
-    }
-
-    private void setSdk(@Nullable Sdk sdk) {
-      mySdk = sdk;
-      subscribeToRootsChanges();
-    }
-
-    private void subscribeToRootsChanges() {
-      if (mySdk != null) {
-        dumpSdkRoots();
-        mySdk.getRootProvider().addRootSetChangedListener(wrapper -> {
-          dumpSdkRoots();
-        });
-      }
-    }
-
-    private void dumpSdkRoots() {
-      mySdkRoots = new HashMap<>();
-      if (mySdk == null) return;
-      RootProvider sdkRootProvider = mySdk.getRootProvider();
-      OrderRootType[] rootTypes = {OrderRootType.CLASSES, AnnotationOrderRootType.getInstance()};
-      for (OrderRootType rootType : rootTypes) {
-        String[] myUrls = sdkRootProvider.getUrls(rootType);
-        mySdkRoots.put(rootType, Arrays.asList(myUrls));
-      }
-    }
-
-    @Override
-    public boolean equals(Object o) {
-      if (this == o) return true;
-      if (o == null || getClass() != o.getClass()) return false;
-
-      SimpleLightProjectDescriptor that = (SimpleLightProjectDescriptor)o;
-
-      if (!myModuleTypeId.equals(that.myModuleTypeId)) return false;
-      return areJdksEqual(that.getSdk());
-    }
-
-    @Override
-    public int hashCode() {
-      return myModuleTypeId.hashCode();
-    }
-
-    private boolean areJdksEqual(Sdk newSdk) {
-      if (mySdk == null || newSdk == null) return mySdk == newSdk;
-      if (!mySdk.getName().equals(newSdk.getName())) return false;
-
-      RootProvider newSdkRootProvider = newSdk.getRootProvider();
-      OrderRootType[] rootTypes = {OrderRootType.CLASSES, AnnotationOrderRootType.getInstance()};
-      for (OrderRootType rootType : rootTypes) {
-        Set<String> myUrls = new HashSet<>(mySdkRoots.getOrDefault(rootType, Collections.emptyList()));
-        Set<String> newUrls = ContainerUtil.newHashSet(newSdkRootProvider.getUrls(rootType));
-        if (!myUrls.equals(newUrls)) return false;
-      }
-      return true;
+      super(moduleTypeId, sdk);
     }
   }
 }
