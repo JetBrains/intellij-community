@@ -1171,15 +1171,15 @@ public final class ConfigImportHelper {
           var brokenVersions = brokenPluginVersions != null ? brokenPluginVersions.get(descriptor.getPluginId()) : null;
           return brokenVersions != null && brokenVersions.contains(descriptor.getVersion());
         });
-        partitionNonBundled(nonLoadablePlugins.values(), pluginsToDownload, pluginsToMigrate, _ -> true);
+        addNonBundled(nonLoadablePlugins.values(), pluginsToDownload);
       }
       else {
         // The first partition in the branch above puts only broken plugins to pluginsToDownload.
         // Here we also put there plugins for which updates are available (or they are broken).
         // So the only difference is that here we try to download more plugins.
         var nonBundledPlugins = new ArrayList<IdeaPluginDescriptor>();
-        partitionNonBundled(candidatePlugins, nonBundledPlugins, pluginsToMigrate, _ -> true);
-        partitionNonBundled(nonLoadablePlugins.values(), nonBundledPlugins, pluginsToMigrate, _ -> true);
+        addNonBundled(candidatePlugins, nonBundledPlugins);
+        addNonBundled(nonLoadablePlugins.values(), nonBundledPlugins);
         var updates = fetchPluginUpdatesFromMarketplace(options, ContainerUtil.map2Set(nonBundledPlugins, d -> d.getPluginId()));
         partitionNonBundled(candidatePlugins, pluginsToDownload, pluginsToMigrate, d -> {
           if (updates != null && updates.containsKey(d.getPluginId()) && !updates.get(d.getPluginId()).getVersion().equals(d.getVersion())) {
@@ -1188,7 +1188,7 @@ public final class ConfigImportHelper {
           var brokenVersions = brokenPluginVersions != null ? brokenPluginVersions.get(d.getPluginId()) : null;
           return brokenVersions != null && brokenVersions.contains(d.getVersion());
         });
-        partitionNonBundled(nonLoadablePlugins.values(), pluginsToDownload, pluginsToMigrate, _ -> true);
+        addNonBundled(nonLoadablePlugins.values(), pluginsToDownload);
       }
     }
     return true;
@@ -1311,6 +1311,17 @@ public final class ConfigImportHelper {
     for (var descriptor : descriptors) {
       if (!descriptor.isBundled()) {
         (predicate.test(descriptor) ? firstAccumulator : secondAccumulator).add(descriptor);
+      }
+    }
+  }
+
+  private static void addNonBundled(
+    Collection<? extends IdeaPluginDescriptor> descriptorSource,
+    List<IdeaPluginDescriptor> target
+  ) {
+    for (var descriptor : descriptorSource) {
+      if (!descriptor.isBundled()) {
+        target.add(descriptor);
       }
     }
   }
