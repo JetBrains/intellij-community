@@ -276,10 +276,93 @@ class MigrationInstallerTest {
     assertEquals(before, snapshot(target))
   }
 
+  @Test
+  fun `installed application gives no download and no mount`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val target = existingApp(applications)
+    val texts = mutableListOf<String?>()
+    val indicator = object : EmptyProgressIndicatorBase(ModalityState.nonModal()) {
+      override fun setText(text: String?) {
+        texts.add(text)
+      }
+      override fun cancel() {}
+      override fun isCanceled(): Boolean = false
+    }
+    val result = installMacApp(applications, "JB", indicator, isTrusted = { true },
+                               download = { error("no download") }, installImage = { error("no mount") })
+    assertEquals(target, result)
+    assertEquals(listOf(IdeBundle.message("updates.migration.progress.verify")), texts)
+  }
+
+  @Test
+  fun `no installed application gives the download and the install`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val dmg = tempDir.root.toPath().resolve("distribution.dmg")
+    val installed = applications.resolve(APP_NAME)
+    var mounted: Path? = null
+    val result = installMacApp(applications, "JB", indicator(), isTrusted = { true },
+                               download = { dmg }, installImage = { mounted = it; installed })
+    assertEquals(installed, result)
+    assertEquals(dmg, mounted)
+  }
+
+  @Test
+  fun `application with another product code is not a match`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val other = existingApp(applications, productCode = "GO")
+    val before = snapshot(other)
+    var checked = false
+    assertNull(findInstalledMacApp(applications, "JB") { checked = true; true })
+    assertFalse(checked)
+    assertEquals(before, snapshot(other))
+  }
+
+  @Test
+  fun `application that fails the signature check is not a match and stays unchanged`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val target = existingApp(applications)
+    val before = snapshot(target)
+    var downloaded = false
+    var checked: Path? = null
+    val installed = applications.resolve("Installed.app")
+    val result = installMacApp(applications, "JB", indicator(), isTrusted = { checked = it; false },
+                               download = { downloaded = true; tempDir.root.toPath() }, installImage = { installed })
+    assertEquals(installed, result)
+    assertTrue(downloaded)
+    assertEquals(target, checked)
+    assertEquals(before, snapshot(target))
+  }
+
+  @Test
+  fun `from two matches the last file name wins`() {
+    val applications = tempDir.newFolder("Applications").toPath()
+    val first = existingApp(applications, name = "A.app")
+    val last = existingApp(applications, name = "B.app")
+    assertEquals(last, findInstalledMacApp(applications, "JB") { true })
+    assertEquals(first, findInstalledMacApp(applications, "JB") { it != last })
+  }
+
+  @Test
+  fun `missing applications folder gives the download`() {
+    val applications = tempDir.root.toPath().resolve("Applications")
+    var downloaded = false
+    installMacApp(applications, "JB", indicator(), isTrusted = { true },
+                  download = { downloaded = true; tempDir.root.toPath() }, installImage = { it })
+    assertTrue(downloaded)
+  }
+
+  @Test
+  fun `symbolic link to an application is not a match`() {
+    IoTestUtil.assumeSymLinkCreationIsSupported()
+    val applications = tempDir.newFolder("Applications").toPath()
+    applications.resolve(APP_NAME).createSymbolicLinkPointingTo(existingApp(tempDir.newFolder("elsewhere").toPath()))
+    assertNull(findInstalledMacApp(applications, "JB") { true })
+  }
+
   private fun mountedApp(): Path = tempDir.newFolder("mount").toPath().resolve(APP_NAME).also { writeProductInfo(it) }
 
-  private fun existingApp(applications: Path, productCode: String = "JB"): Path {
-    val app = applications.resolve(APP_NAME)
+  private fun existingApp(applications: Path, productCode: String = "JB", name: String = APP_NAME): Path {
+    val app = applications.resolve(name)
     writeProductInfo(app, productCode)
     app.resolve("Contents/MacOS").createDirectories().resolve("light").writeText("the launcher")
     return app

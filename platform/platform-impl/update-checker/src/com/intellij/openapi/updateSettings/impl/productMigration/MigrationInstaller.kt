@@ -31,6 +31,7 @@ import java.nio.file.Path
 import java.util.Locale
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
 
 private val LOG = logger<MigrationInstallException>()
 
@@ -153,7 +154,7 @@ fun downloadAndVerify(
 internal fun installMigrationDistribution(distribution: DistributionInfo, indicator: ProgressIndicator): Path {
   return withMigrationWorkDir(PathManager.getTempDir().resolve("migration-update")) { workDir ->
     when (OS.CURRENT) {
-      OS.macOS -> installMacApp(downloadAndVerify(distribution.fileUrl, workDir, indicator), distribution.product, indicator)
+      OS.macOS -> installMacDistribution(distribution, workDir, indicator)
       OS.Windows -> installWindowsDistribution(distribution, workDir, indicator)
       OS.Linux -> installLinuxDistribution(distribution, workDir, indicator)
       OS.FreeBSD, OS.OHOS, OS.Other -> throw installError("no install of the distribution for ${OS.CURRENT}")
@@ -161,7 +162,64 @@ internal fun installMigrationDistribution(distribution: DistributionInfo, indica
   }
 }
 
-private fun installMacApp(dmg: Path, product: String, indicator: ProgressIndicator): Path {
+private fun installMacDistribution(distribution: DistributionInfo, workDir: Path, indicator: ProgressIndicator): Path {
+  val applications = Path.of(SystemProperties.getUserHome(), "Applications")
+  val isTrusted = { app: Path -> isTrustedMacApp(app, indicator) }
+  return installMacApp(
+    applications = applications,
+    product = distribution.product,
+    indicator = indicator,
+    isTrusted = isTrusted,
+    download = { downloadAndVerify(distribution.fileUrl, workDir, indicator) },
+    installImage = { dmg -> installDiskImage(dmg, applications, distribution.product, indicator, isTrusted) },
+  )
+}
+
+/**
+ * Returns the Unified IDE with the product code [product] in [applications], or `null`.
+ * It looks at each `*.app` folder of [applications], one level deep.
+ * A folder is a match when it is not a symbolic link, its `product-info.json` has [product], and [isTrusted] accepts it.
+ * A folder that fails the check is not a match, and it does not change.
+ * From more than one match, the result is the folder with the last name in the order of `String`.
+ */
+@ApiStatus.Internal
+fun findInstalledMacApp(applications: Path, product: String, isTrusted: (Path) -> Boolean): Path? {
+  val apps = try {
+    applications.listDirectoryEntries("*.app")
+  }
+  catch (e: IOException) {
+    LOG.info("cannot list ${applications}: ${e.message}")
+    return null
+  }
+  return apps
+    .filter { it.isDirectory(LinkOption.NOFOLLOW_LINKS) && readInstalledProductInfo(it, OS.macOS)?.productCode == product }
+    .sortedByDescending { it.name }
+    .firstOrNull { isTrusted(it) }
+}
+
+/**
+ * Installs the distribution with the product code [product] into [applications], or uses an installed Unified IDE.
+ * See [findInstalledMacApp]. [download] gives the disk image, and [installImage] installs the application from it.
+ * Both run only when no installed Unified IDE matches.
+ */
+@ApiStatus.Internal
+fun installMacApp(
+  applications: Path,
+  product: String,
+  indicator: ProgressIndicator,
+  isTrusted: (Path) -> Boolean,
+  download: () -> Path,
+  installImage: (dmg: Path) -> Path,
+): Path {
+  indicator.text = IdeBundle.message("updates.migration.progress.verify")
+  findInstalledMacApp(applications, product, isTrusted)?.let {
+    LOG.info("${it} is already installed, and the disk image is not downloaded")
+    return it
+  }
+  return installImage(download())
+}
+
+private fun installDiskImage(dmg: Path, applications: Path, product: String, indicator: ProgressIndicator, isTrusted: (Path) -> Boolean): Path {
   indicator.text = IdeBundle.message("updates.migration.progress.install")
   indicator.text2 = ""
   indicator.isIndeterminate = true
@@ -171,8 +229,7 @@ private fun installMacApp(dmg: Path, product: String, indicator: ProgressIndicat
     runCommand(GeneralCommandLine("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-noautofsck", "-noverify",
                                   "-mountpoint", mountPoint.toString(), dmg.toString()), indicator)
     val app = findSingleApp(mountPoint) ?: throw installError("the disk image has no single application: ${mountPoint.listDirectoryEntries()}")
-    val applications = Path.of(SystemProperties.getUserHome(), "Applications")
-    return installMountedApp(app, applications, product, indicator) { isTrustedMacApp(it, indicator) }
+    return installMountedApp(app, applications, product, indicator, isTrusted)
   }
   finally {
     detach(mountPoint)
