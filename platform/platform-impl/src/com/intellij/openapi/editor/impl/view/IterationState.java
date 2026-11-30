@@ -181,13 +181,44 @@ public final class IterationState {
     boolean useFoldRegions,
     boolean iterateBackwards
   ) {
+    this(
+      editor,
+      getDocument(editor).getDocumentText(),
+      getHighlighter(editor),
+      start,
+      end,
+      caretData,
+      useOnlyFullLineHighlighters,
+      useOnlyFontOrForegroundAffectingHighlighters,
+      useFoldRegions,
+      iterateBackwards
+    );
+  }
+
+  /**
+   * Iterates over the text of {@code document} with the syntax highlighting of {@code highlighter}.
+   * The markup, the guarded blocks, the folding, the soft wraps, the selection and the carets come from {@code editor}.
+   * So they must belong to {@code document}.
+   */
+  @ApiStatus.Internal
+  public IterationState(
+    @NotNull EditorEx editor,
+    @NotNull DocumentText document,
+    @NotNull EditorHighlighter highlighter,
+    int start,
+    int end,
+    @Nullable CaretData caretData,
+    boolean useOnlyFullLineHighlighters,
+    boolean useOnlyFontOrForegroundAffectingHighlighters,
+    boolean useFoldRegions,
+    boolean iterateBackwards
+  ) {
     if (!EDT.isCurrentThreadEdt()) {
       ThreadingAssertions.assertReadAccess();
     }
     LOG.assertTrue(iterateBackwards ? start >= end : start <= end);
 
-    DocumentEx document = getDocument(editor);
-    myDocument = document.getDocumentText();
+    myDocument = document;
     myChars = myDocument.luckyChars();
     assert !isInsideSurrogatePair(start);
     assert !isInsideSurrogatePair(end);
@@ -203,7 +234,7 @@ public final class IterationState {
     myRoundedHighlighting = editor instanceof EditorImpl impl && impl.isRoundedHighlighting();
     myHuggingHighlighting = editor instanceof EditorImpl impl && impl.isHuggingHighlighting();
     myReverseIteration = iterateBackwards;
-    myHighlighterIterator = useOnlyFullLineHighlighters ? null : getHighlighter(editor).createIterator(start);
+    myHighlighterIterator = useOnlyFullLineHighlighters ? null : highlighter.createIterator(start);
     myCaretData = ObjectUtils.notNull(caretData, CaretData.getNullCaret());
     myFoldingModel = !useFoldRegions ? null : getFoldingModel(editor);
     mySoftWrapModel = getSoftWrapModel(editor);
@@ -217,7 +248,7 @@ public final class IterationState {
     myDefaultFontType = defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType();
     myEditorHighlighters = createSweep(getEditorMarkupModel(editor));
     myDocumentHighlighters = createSweep(getDocumentMarkupModel(editor));
-    myGuardedBlocks = useOnlyFullLineHighlighters ? null : buildGuardedBlocks(document.getGuardedBlocks(), start, end);
+    myGuardedBlocks = useOnlyFullLineHighlighters ? null : buildGuardedBlocks(getDocument(editor).getGuardedBlocks(), start, end);
     myEndOffset = myStartOffset;
     advance();
   }

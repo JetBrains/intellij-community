@@ -113,6 +113,8 @@ class LineChunk {
     }
     IterationState it = new IterationState(
       editor,
+      document,
+      viewSnapshot.highlighter(),
       start,
       end,
       null,
