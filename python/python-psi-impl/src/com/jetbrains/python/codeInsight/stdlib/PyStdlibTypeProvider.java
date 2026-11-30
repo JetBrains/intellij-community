@@ -404,30 +404,42 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
   }
 
   /**
-   * The names that the {@code _ignore_} attribute of {@code enumClass} lists. The metaclass removes them from the
-   * class, so they are no members. The value is a list or a tuple of names, or one string that holds the names
-   * separated by a space or a comma.
+   * The names that the {@code _ignore_} attribute of {@code enumClass} lists, see {@link #getListedNames}. The metaclass
+   * removes them from the class, so they are no members.
    */
   @ApiStatus.Internal
   public static @NotNull Set<String> getIgnoredNames(@NotNull PyClass enumClass, @NotNull TypeEvalContext context) {
-    return PyUtil.getParameterizedCachedValue(enumClass, context, ctx -> computeIgnoredNames(enumClass, ctx));
+    return PyUtil.getParameterizedCachedValue(enumClass, context,
+                                              ctx -> getListedNames(enumClass.findClassAttribute("_ignore_", false, ctx), ctx));
   }
 
-  private static @NotNull Set<String> computeIgnoredNames(@NotNull PyClass enumClass, @NotNull TypeEvalContext context) {
-    PyTargetExpression ignoreAttribute = enumClass.findClassAttribute("_ignore_", false, context);
-    if (ignoreAttribute == null || !context.maySwitchToAST(ignoreAttribute)) return Collections.emptySet();
-    PyExpression value = PyPsiUtils.flattenParens(ignoreAttribute.findAssignedValue());
+  /**
+   * The names that the value of the enum class attribute {@code attribute} lists. The value is a list or a tuple of names,
+   * or one string that holds the names separated by a space or a comma.
+   */
+  @ApiStatus.Internal
+  public static @NotNull Set<String> getListedNames(@Nullable PyTargetExpression attribute, @NotNull TypeEvalContext context) {
+    if (attribute == null || !context.maySwitchToAST(attribute)) return Collections.emptySet();
+    PyExpression value = PyPsiUtils.flattenParens(attribute.findAssignedValue());
 
     String names = PyEvaluator.evaluate(value, String.class);
     if (names != null) {
-      return Arrays.stream(names.replace(',', ' ').split(" ")).map(String::trim).filter(n -> !n.isEmpty())
-        .collect(Collectors.toSet());
+      return splitNames(names);
     }
     if (value instanceof PySequenceExpression sequence) {
       return Arrays.stream(sequence.getElements()).map(element -> PyEvaluator.evaluate(element, String.class))
         .filter(Objects::nonNull).collect(Collectors.toSet());
     }
     return Collections.emptySet();
+  }
+
+  /**
+   * The names in {@code names}, separated by a space or a comma.
+   */
+  @ApiStatus.Internal
+  public static @NotNull Set<String> splitNames(@NotNull String names) {
+    return Arrays.stream(names.replace(',', ' ').split(" ")).map(String::trim).filter(n -> !n.isEmpty())
+      .collect(Collectors.toSet());
   }
 
   @ApiStatus.Internal
