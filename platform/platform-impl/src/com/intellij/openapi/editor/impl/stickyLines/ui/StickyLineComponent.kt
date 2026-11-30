@@ -120,7 +120,11 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
           paintText(graphics, editorY, lineHeight, gutterWidth, textWidth)
         }
       } else {
-        dumbTextImage = prepareDumbTextImage(editorY, editorStartY, lineHeight, gutterWidth, textWidth)
+        dumbTextImage = if (textWidth > 0 && lineHeight > 0) {
+          prepareDumbTextImage(editorY, editorStartY, lineHeight, gutterWidth, textWidth)
+        } else {
+          null // an image cannot have a zero size
+        }
       }
     } finally {
       editor.isStickyLinePainting = false
