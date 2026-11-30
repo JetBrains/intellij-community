@@ -392,30 +392,3 @@ export async function withProxy(
     if (testDir) rmSync(testDir, {recursive: true, force: true})
   }
 }
-
-export async function withStreamProxy(
-  options: {
-    proxyEnv?: Record<string, string>
-  } = {},
-  run: (context: {proxyClient: McpTestClient; testDir: string}) => Promise<void>
-): Promise<void> {
-  let proxyClient: McpTestClient | undefined
-  let testDir: string | undefined
-
-  try {
-    testDir = mkdtempSync(join(tmpdir(), 'ij-mcp-proxy-stream-'))
-    const proxy = startProxy(testDir, 64342, options.proxyEnv ?? {})
-    proxyClient = new McpTestClient(proxy)
-    debug('setup: sending initialize (stream)')
-    await proxyClient.send('initialize', {
-      protocolVersion: '2024-11-05',
-      clientInfo: {name: 'test-client', version: '1.0.0'},
-      capabilities: {}
-    })
-    debug('setup: initialize complete (stream)')
-    await run({proxyClient, testDir})
-  } finally {
-    if (proxyClient) await proxyClient.close()
-    if (testDir) rmSync(testDir, {recursive: true, force: true})
-  }
-}
