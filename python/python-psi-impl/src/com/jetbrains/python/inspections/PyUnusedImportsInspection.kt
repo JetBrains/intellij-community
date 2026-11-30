@@ -31,6 +31,7 @@ import com.jetbrains.python.codeInsight.controlflow.getReachabilityForInspection
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.codeInsight.imports.OptimizeImportsQuickFix
 import com.jetbrains.python.inspections.PyInspectionVisitor.Companion.getContext
+import com.jetbrains.python.inspections.quickfix.PyRemoveLazyKeywordQuickFix
 import com.jetbrains.python.psi.PsiReferenceEx
 import com.jetbrains.python.psi.PyElement
 import com.jetbrains.python.psi.PyExceptPart
@@ -39,6 +40,7 @@ import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFromImportStatement
 import com.jetbrains.python.psi.PyIfStatement
 import com.jetbrains.python.psi.PyImportElement
+import com.jetbrains.python.psi.PyImportStatement
 import com.jetbrains.python.psi.PyImportStatementBase
 import com.jetbrains.python.psi.PyImportedNameDefiner
 import com.jetbrains.python.psi.PyRecursiveElementVisitor
@@ -268,9 +270,28 @@ class PyUnusedImportsInspection : PyInspection() {
         }
         if (element.getTextLength() > 0) {
           val fix = LocalQuickFix.from(OptimizeImportsQuickFix())!!
-          registerProblem(element, PyPsiBundle.problemMessage("INSP.unused.imports.unused.import.statement"), ProblemHighlightType.LIKE_UNUSED_SYMBOL, fix)
+          if (shouldWarnAboutUnusedLazyImport(element)) {
+            registerProblem(element, PyPsiBundle.problemMessage("INSP.unused.imports.unused.lazy.import"),
+                            ProblemHighlightType.GENERIC_ERROR_OR_WARNING, fix, PyRemoveLazyKeywordQuickFix())
+          }
+          else {
+            registerProblem(element, PyPsiBundle.problemMessage("INSP.unused.imports.unused.import.statement"),
+                            ProblemHighlightType.LIKE_UNUSED_SYMBOL, fix)
+          }
         }
       }
+    }
+
+    private fun shouldWarnAboutUnusedLazyImport(element: PsiElement): Boolean {
+      val statement = element as? PyImportStatementBase ?: element.parentOfType<PyImportStatementBase>() ?: return false
+      if (!statement.isLazy || !supportsLazyImports(statement)) return false
+      // An unused name of `lazy from m import x, y` still runs `m` when `y` is read.
+      if (element != statement && statement !is PyImportStatement) return false
+      val file = statement.containingFile as? PyFile ?: return false
+      val analysis = PyLazyImports.of(file, myTypeEvalContext)
+      val elements = if (element is PyImportElement) listOf(element) else statement.importElements.asList()
+      // A module that is already loaded runs anyway, and `lazy from` binds it eagerly.
+      return elements.none { analysis.hasPriorEagerImport(it) }
     }
 
     fun highlightImportsInsideGuards() {
