@@ -8,6 +8,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Thread-safe service container shared by a workspace host and its member projects.
  * A standalone project has its own workspace. Use [Project.workspace] to access it.
+ * In a data context, use `CommonDataKeys.WORKSPACE` or `AnActionEvent.getWorkspace()`.
  *
  * Register a workspace service with `<workspaceService>` or `@Service(Service.Level.WORKSPACE)`
  * in a module that depends on `intellij.platform.frontend`.

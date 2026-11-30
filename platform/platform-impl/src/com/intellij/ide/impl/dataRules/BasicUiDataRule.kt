@@ -1,6 +1,8 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.impl.dataRules
 
+import com.intellij.openapi.actionSystem.CommonDataKeys.PROJECT
+import com.intellij.openapi.actionSystem.CommonDataKeys.WORKSPACE
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DataSnapshot
 import com.intellij.openapi.actionSystem.PlatformDataKeys.CONTEXT_COMPONENT
@@ -18,7 +20,9 @@ import com.intellij.openapi.actionSystem.UiDataRule
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.EditorComponentImpl
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.getParentOfType
+import com.intellij.openapi.workspace.workspace
 import com.intellij.pom.Navigatable
 import com.intellij.psi.PsiElement
 import com.intellij.ui.EditorTextField
@@ -60,6 +64,9 @@ internal class BasicUiDataRule : UiDataRule {
     }
     sink.lazyValue(PROJECT_FILE_DIRECTORY) {
       ProjectFileDirectoryRule.getData(it)
+    }
+    sink.lazyValue(WORKSPACE) {
+      it[PROJECT]?.takeUnless(Project::isDisposed)?.workspace
     }
   }
 }

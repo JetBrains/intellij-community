@@ -5,6 +5,7 @@ import com.intellij.ide.DataManager;
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.workspace.Workspace;
 import com.intellij.ui.PlaceProvider;
 import com.intellij.util.ui.JdkConstants;
 import kotlinx.coroutines.CoroutineScope;
@@ -214,6 +215,14 @@ public class AnActionEvent implements PlaceProvider {
    */
   public final @Nullable Project getProject() {
     return getData(CommonDataKeys.PROJECT);
+  }
+
+  /**
+   * @return Workspace from the context of this event.
+   */
+  @ApiStatus.Experimental
+  public final @Nullable Workspace getWorkspace() {
+    return getData(CommonDataKeys.WORKSPACE);
   }
 
   public static @NotNull DataContext getInjectedDataContext(@NotNull DataContext dataContext) {

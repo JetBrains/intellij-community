@@ -46,6 +46,7 @@ import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.IdeFrameImpl.FrameHelper
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.CustomWindowHeaderUtil
 import com.intellij.openapi.wm.impl.status.IdeStatusBarImpl
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.platform.ide.menu.installAppMenuIfNeeded
 import com.intellij.platform.util.coroutines.childScope
@@ -457,6 +458,7 @@ abstract class ProjectFrameHelper internal constructor(
     // a frame that shows guests gives the active one, see WindowManagerEx.getActiveProject
     val active = IdeFrameGuests.activeProjectOf(project)
     sink[CommonDataKeys.PROJECT] = active
+    sink[CommonDataKeys.WORKSPACE] = project.workspace
     // The tool windows belong to the project of the frame
     sink[PlatformDataKeys.LAST_ACTIVE_TOOL_WINDOWS] =
       (project.serviceIfCreated<ToolWindowManager>() as? ToolWindowManagerImpl)

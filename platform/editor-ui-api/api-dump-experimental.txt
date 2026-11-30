@@ -126,6 +126,11 @@ a:com.intellij.openapi.actionSystem.AnAction
 - *:<init>(java.util.function.Supplier,java.util.function.Supplier):V
 - *:<init>(java.util.function.Supplier,java.util.function.Supplier,com.intellij.platform.icons.IconDescriptor,javax.swing.Icon):V
 - *:<init>(java.util.function.Supplier,java.util.function.Supplier,java.util.function.Supplier):V
+c:com.intellij.openapi.actionSystem.AnActionEvent
+- com.intellij.ui.PlaceProvider
+- *f:getWorkspace():com.intellij.openapi.workspace.Workspace
+c:com.intellij.openapi.actionSystem.CommonDataKeys
+- *sf:WORKSPACE:com.intellij.openapi.actionSystem.DataKey
 f:com.intellij.openapi.actionSystem.Presentation
 - java.lang.Cloneable
 - *sf:PROP_HOVERED_ICON_DESCRIPTOR:java.lang.String

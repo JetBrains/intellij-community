@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.workspace.Workspace;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -24,6 +25,17 @@ import java.util.List;
 public class CommonDataKeys {
 
   public static final DataKey<Project> PROJECT = DataKey.create(Names.PROJECT_KEY_NAME);
+
+  /**
+   * Returns the workspace of the context.
+   * <p/>
+   * The project frame provides it. If {@link DataContext} has a value for {@link #PROJECT} key,
+   * it returns the workspace of that project for this key if explicit value isn't provided.
+   *
+   * @see AnActionEvent#getWorkspace()
+   */
+  @ApiStatus.Experimental
+  public static final DataKey<Workspace> WORKSPACE = DataKey.create("workspace");
 
   /**
    * Returns currently focused editor instance.
