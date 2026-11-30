@@ -162,6 +162,9 @@
               icon="AllIcons.General.Add" use-shortcut-of="ChangesView.AddUnversioned">
         <override-text place="GoToAction"/>
       </action>
+      <action id="Git.RemoveFromVcs" class="git4idea.actions.GitRemoveFromVcsAction">
+        <override-text place="GoToAction"/>
+      </action>
       <separator/>
       <reference ref="Annotate"/>
       <reference ref="Compare.SameVersion"/>

@@ -49,9 +49,26 @@ object GitFileUtils {
   @JvmStatic
   @Throws(VcsException::class)
   fun deleteFilesFromCache(project: Project, root: VirtualFile, files: Collection<VirtualFile>) {
+    deleteFilesFromCache(project, root, files, recursive = false)
+  }
+
+  /**
+   * Removes [files] from the index and keeps them on disk.
+   * With [recursive], Git also removes the tracked files under each directory and ignores a path without tracked files.
+   */
+  @Throws(VcsException::class)
+  internal fun deleteFilesFromCache(project: Project, root: VirtualFile, files: Collection<VirtualFile>, recursive: Boolean) {
     val paths = files.map { VcsUtil.getFilePath(it) }
-    deletePaths(project, root, paths, "--cached")
-    updateUntrackedFilesHolderOnFileRemove(project, root, paths)
+    executeForFiles(project, root, GitCommand.RM, paths) {
+      addParameters("--cached")
+      if (recursive) addParameters("-r", "--ignore-unmatch")
+    }
+    if (recursive) {
+      getRepositoryOrLog(project, root)?.untrackedFilesHolder?.markPossiblyUntracked(paths)
+    }
+    else {
+      updateUntrackedFilesHolderOnFileRemove(project, root, paths)
+    }
   }
 
   @JvmStatic
