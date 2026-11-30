@@ -17,9 +17,11 @@ import com.intellij.openapi.editor.ex.util.EditorUIUtil
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.text.TextEditorImpl
+import com.intellij.openapi.wm.impl.IdeBackgroundUtil
 import com.intellij.ui.paint.use
 import com.intellij.ui.paint.useCopy
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
+import com.intellij.util.ui.JBSwingUtilities
 import com.intellij.util.ui.MouseEventAdapter
 import com.intellij.util.ui.StartupUiUtil
 import com.intellij.util.ui.UIUtil
@@ -90,6 +92,10 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
     }
   }
 
+  override fun getComponentGraphics(g: Graphics): Graphics {
+    return JBSwingUtilities.runGlobalCGTransform(this, super.getComponentGraphics(g))
+  }
+
   override fun paintComponent(g: Graphics) {
     paintStickyLine(g)
   }
@@ -106,15 +112,15 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
     (editor as EditorImpl).isStickyLinePainting = true
     try {
       isBackgroundChanged = setStickyLineBackgroundColor()
+      val editorStartY = if (isLineOutOfPanel()) editorY + y else editorY
       if (graphicsOrDumb != null) {
         graphicsOrDumb.useCopy { graphics ->
-          val editorStartY = if (isLineOutOfPanel()) editorY + y else editorY
           graphics.translate(0, -editorStartY)
           paintGutter(graphics, editorY, lineHeight, gutterWidth)
           paintText(graphics, editorY, lineHeight, gutterWidth, textWidth)
         }
       } else {
-        dumbTextImage = prepareDumbTextImage(editorY, lineHeight, textWidth)
+        dumbTextImage = prepareDumbTextImage(editorY, editorStartY, lineHeight, gutterWidth, textWidth)
       }
     } finally {
       editor.isStickyLinePainting = false
@@ -160,23 +166,27 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
     g.clipRect(0, editorY, textWidth, lineHeight)
     val textImage = dumbTextImage
     if (textImage != null && (editor as EditorImpl).isDumb) {
-      StartupUiUtil.drawImage(g, textImage, 0, editorY, null)
+      // the image already contains the background image
+      StartupUiUtil.drawImage(IdeBackgroundUtil.getOriginalGraphics(g), textImage, 0, editorY, null)
     } else {
       doPaintText(g)
       dumbTextImage = null
     }
   }
 
-  private fun prepareDumbTextImage(editorY: Int, lineHeight: Int, textWidth: Int): BufferedImage {
+  private fun prepareDumbTextImage(editorY: Int, editorStartY: Int, lineHeight: Int, gutterWidth: Int, textWidth: Int): BufferedImage {
     val textImage = UIUtil.createImage(
       editor.contentComponent,
       textWidth,
       lineHeight,
       BufferedImage.TYPE_INT_RGB,
     )
-    textImage.createGraphics().use { textGraphics ->
-      EditorUIUtil.setupAntialiasing(textGraphics)
-      textGraphics.translate(0, -editorY)
+    textImage.createGraphics().use { imageGraphics ->
+      EditorUIUtil.setupAntialiasing(imageGraphics)
+      // use the coordinates of this component, so that the background image has the location of this line
+      imageGraphics.translate(-gutterWidth, editorStartY - editorY)
+      val textGraphics = JBSwingUtilities.runGlobalCGTransform(this, imageGraphics)
+      textGraphics.translate(gutterWidth, -editorStartY)
       textGraphics.setClip(0, editorY, textWidth, lineHeight)
       doPaintText(textGraphics)
     }

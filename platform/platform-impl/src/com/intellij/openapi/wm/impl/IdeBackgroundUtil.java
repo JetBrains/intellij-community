@@ -511,11 +511,11 @@ public final class IdeBackgroundUtil {
 
       Editor editor = obtainEditor(c);
       if (editor instanceof EditorImpl editorImpl) {
-        if (c instanceof EditorComponentImpl && (editorImpl.isDumb() || editorImpl.isStickyLinePainting())) {
+        if (c instanceof EditorComponentImpl && editorImpl.isDumb()) {
           return original;
         }
-        if (c instanceof EditorGutterComponentEx && editorImpl.isStickyLinePainting()) {
-          return original;
+        if ((c instanceof EditorComponentImpl || c instanceof EditorGutterComponentEx) && editorImpl.isStickyLinePainting()) {
+          return withStickyLineOffsets(g, c, editorImpl);
         }
       }
 
@@ -524,6 +524,17 @@ public final class IdeBackgroundUtil {
         ((MyGraphics)gg).preserved = editor != null ? getEditorPreserveColorCondition((EditorEx)editor) : getGeneralPreserveColorCondition(c);
       }
       return gg;
+    }
+
+    /**
+     * Keeps the painter offsets of the sticky line.
+     * The sticky line paints the editor component and the gutter at its own location, not at their location.
+     */
+    private static @NotNull Graphics2D withStickyLineOffsets(@NotNull Graphics2D g, @NotNull JComponent c, @NotNull EditorEx editor) {
+      if (g instanceof MyGraphics gg && !Boolean.TRUE.equals(isBackgroundDisabled(c))) {
+        return new MyGraphics(gg.getDelegate(), gg.helper, gg.offsets, getEditorPreserveColorCondition(editor));
+      }
+      return MyGraphics.unwrap(g);
     }
 
     private static @Nullable Editor obtainEditor(@Nullable JComponent c) {
