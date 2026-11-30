@@ -79,7 +79,8 @@ abstract class AsyncChangesTree : ChangesTree {
               showConflictsNode: Boolean)
     : this(project, showCheckboxes, highlightProblems, true, showConflictsNode)
 
-  internal constructor(
+  @ApiStatus.Internal
+  constructor(
     project: Project,
     showCheckboxes: Boolean,
     highlightProblems: Boolean,
