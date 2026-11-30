@@ -31,6 +31,7 @@ import com.intellij.driver.sdk.ui.components.elements.WindowUiComponent
 import com.intellij.driver.sdk.ui.remote.Component
 import com.intellij.driver.sdk.ui.remote.Window
 import com.intellij.driver.sdk.ui.settings.getCurrentUiSettings
+import com.intellij.driver.sdk.ui.isFocusOwnerIn
 import com.intellij.driver.sdk.ui.isIdeFocused
 import com.intellij.driver.sdk.ui.ui
 import com.intellij.driver.sdk.waitForIndicators
@@ -75,9 +76,10 @@ fun Driver.ideFrame(index: Int, action: IdeaFrameUI.() -> Unit = {}): IdeaFrameU
  * Brings the active project frame to the front after the IDE start, as [IdeaFrameUI.ensureFocused] does.
  * A reused IDE also calls it after it reopens the project for the next test.
  *
- * Returns false when no frame is shown yet or the active frame is minimized. When a window of the IDE has the focus
- * and the IDE gets the keys, the call does not click. With several frames, the active frame is the focused frame,
- * else the last focused frame, else the frame of the project with the latest activation.
+ * Returns false when no frame is shown yet or the active frame is minimized. When the focus owner is in the active
+ * frame or in a window that the frame owns, as a popup or a dialog, and the IDE gets the keys, the call does not click.
+ * With several frames, the active frame is the focused frame, else the last focused frame, else the frame of the
+ * project with the latest activation.
  * The call does not wait for a frame or for the indicators, and it writes what it did to the build log.
  */
 @ApiStatus.Internal
@@ -86,7 +88,9 @@ fun Driver.requestInitialFocus(): Boolean = withoutPauseOnIndicators {
   val frame = activeFrame(ui.ideFrames().list()) ?: return@withoutPauseOnIndicators false
   if (frame.isMinimized()) return@withoutPauseOnIndicators false
   val outcome = when {
-    isIdeFocused() && frame.getsKeysOrUnknown() -> "a window of the IDE has the focus and gets the keys"
+    isFocusOwnerIn(frame.component) && frame.getsKeysOrUnknown() ->
+      if (frame.isFocused()) "the IDE frame has the focus and gets the keys"
+      else "a window of the IDE frame has the focus and gets the keys"
     else -> {
       frame.toFront()
       "the IDE frame of the project ${frame.project?.getName()} came to the front"

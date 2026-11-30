@@ -100,6 +100,7 @@ interface IJSwingUtilities {
 interface SwingUtilities {
   fun computeDifference(rectA: Rectangle, rectB: Rectangle): Array<Rectangle>
   fun getRootPane(c: Component): Component?
+  fun isDescendingFrom(a: Component, b: Component): Boolean
 }
 
 val Rectangle.center: Point get() = Point(centerX.toInt(), centerY.toInt())
