@@ -174,13 +174,18 @@ class ModuleVcsDetector(private val project: Project, private val coroutineScope
       return
     }
 
+    val vcsManager = ProjectLevelVcsManagerImpl.getInstanceImpl(project)
+    val scanAdded = added.isNotEmpty() && vcsManager.haveDefaultMapping() == null
+    synchronized(dirtyContentRoots) {
+      if (scanAdded) {
+        dirtyContentRoots.addAll(added)
+      }
+      dirtyContentRoots.removeAll(removed.toSet())
+    }
+
     if (added.isNotEmpty()) {
       MAPPING_DETECTION_LOG.debug("ModuleVcsDetector.contentRootsChanged - roots added", added)
-      if (ProjectLevelVcsManagerImpl.getInstanceImpl(project).haveDefaultMapping() == null) {
-        synchronized(dirtyContentRoots) {
-          dirtyContentRoots.addAll(added)
-          dirtyContentRoots.removeAll(removed.toSet())
-        }
+      if (scanAdded) {
         queue.queue(object : Update("modules scan") {
           override fun run() = throw UnsupportedOperationException("Sync execution is not supported")
 
@@ -194,7 +199,6 @@ class ModuleVcsDetector(private val project: Project, private val coroutineScope
     if (removed.isNotEmpty()) {
       MAPPING_DETECTION_LOG.debug("ModuleVcsDetector.contentRootsChanged - roots removed", removed)
       val remotedPaths = removed.mapTo(HashSet()) { it.path }
-      val vcsManager = ProjectLevelVcsManagerImpl.getInstanceImpl(project)
       val removedMappings = vcsManager.directoryMappings.filter { it.directory in remotedPaths }
       removedMappings.forEach { mapping -> vcsManager.removeDirectoryMapping(mapping) }
     }
