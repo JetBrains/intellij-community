@@ -21,6 +21,8 @@ import com.intellij.python.test.env.core.PyEnvironmentSpec
 import com.intellij.python.test.env.core.matches
 import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.util.containers.orNull
+import com.jetbrains.env.PyEnvTestSettings
+import com.jetbrains.env.PyTestEnvVars
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.venvReader.VirtualEnvReader
 import kotlinx.coroutines.runBlocking
@@ -51,12 +53,6 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
 
     val namespace: ExtensionContext.Namespace = ExtensionContext.Namespace.create(RunOnEnvironmentsExtension::class.java)
     const val envKey = "pythonEnv"
-
-    /**
-     * The name of the environment variable that keeps only the environments of one Python version, for example `3.13`.
-     * [RunOnEnvironments] and [TestOnEnvironments] apply it.
-     */
-    const val PYTHON_VERSION_FILTER_VARIABLE: String = "PYCHARM_PY_VERSION"
 
     /**
      * Gives the environment of the current [RunOnEnvironments] or [TestOnEnvironments] invocation.
@@ -102,15 +98,15 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
       AnnotationSupport.findAnnotatedMethods(testClass, TestOnEnvironments::class.java, HierarchyTraversalMode.TOP_DOWN)
 
     private fun selectEnvironments(envs: Array<out PredefinedPyEnvironments>, owner: String): List<PredefinedPyEnvironments> {
-      val pythonVersion = System.getenv(PYTHON_VERSION_FILTER_VARIABLE) ?: return envs.toList()
+      val pythonVersion = PyEnvTestSettings.fromEnvVariables().pythonVersion ?: return envs.toList()
       val (selected, skipped) = envs.partition { it.spec.pythonVersion.matches(pythonVersion) }
       if (skipped.isNotEmpty()) {
-        LOG.info("$PYTHON_VERSION_FILTER_VARIABLE=$pythonVersion skips $skipped for $owner")
+        LOG.info("${PyTestEnvVars.PYCHARM_PY_VERSION}=$pythonVersion skips $skipped for $owner")
       }
       return selected
     }
 
-    private fun isPythonVersionFilterSet(): Boolean = System.getenv(PYTHON_VERSION_FILTER_VARIABLE) != null
+    private fun isPythonVersionFilterSet(): Boolean = PyEnvTestSettings.fromEnvVariables().pythonVersion != null
 
     private fun findPyEnvTestCaseAnnotation(context: ExtensionContext): PyEnvTestCase? =
       context.testMethod.flatMap {

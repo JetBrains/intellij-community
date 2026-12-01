@@ -9,8 +9,8 @@ import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.intellij.python.test.env.core.matches
 import com.intellij.python.test.env.core.parsePythonVersion
-import com.intellij.python.test.env.junit5.RunOnEnvironmentsExtension
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.jetbrains.env.PyEnvTestSettings
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.TestInfo
@@ -61,7 +61,7 @@ internal class TestOnEnvironmentsShowCaseTest {
         "runsOnTwoEnvironments" to BOTH_VERSIONS,
         "runsOnEnvironmentOfComposedAnnotation" to LATEST_VERSION,
       )
-      val filter = System.getenv(RunOnEnvironmentsExtension.PYTHON_VERSION_FILTER_VARIABLE)
+      val filter = PyEnvTestSettings.fromEnvVariables().pythonVersion
       for ((methodName, versions) in versionsByMethod) {
         val expectedVersions = expected.getValue(methodName).filter { filter == null || parsePythonVersion(it).matches(filter) }
         Assertions.assertEquals(expectedVersions.toSet(), versions, "Invocations of $methodName")
