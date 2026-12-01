@@ -1149,6 +1149,49 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
       use(Bad())
       #   ^^^^^ WARNING Expected type 'Mergeable', got 'Bad' instead
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `an attribute that a method of a base protocol assigns through self is not a protocol member`() = test("""
+      from typing import Protocol
+
+      class Base(Protocol):
+          def meth(self) -> None:
+              self.y = 1
+
+      class Derived(Base, Protocol):
+          def other(self) -> None: ...
+
+      class Impl:
+          def meth(self) -> None: ...
+          def other(self) -> None: ...
+
+      x: Derived = Impl()
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `a protocol declared in a method keeps its members`() = test("""
+      from typing import Protocol
+
+      class Outer:
+          def test_it(self) -> None:
+              class HasName(Protocol):
+                  name: str
+                  def meth(self) -> int: ...
+
+              class Impl:
+                  pass
+
+              class Wrong(HasName):
+                  name: int
+      #           │     ^^^ WARNING Type 'int' of the overridden attribute is not compatible with the inherited type 'str'
+      #           ^^^^ WARNING Type of 'name' is incompatible with 'HasName'
+                  def meth(self) -> int: ...
+
+              x: HasName = Impl()
+      #                    ^^^^^^ WARNING Expected type 'HasName', got 'Impl' instead
+      """.trimIndent())
   }
 
   @Nested
