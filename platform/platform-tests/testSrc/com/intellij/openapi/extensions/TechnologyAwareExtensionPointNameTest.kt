@@ -7,6 +7,7 @@ import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -152,8 +153,15 @@ internal class TechnologyAwareExtensionPointNameTest {
 
 private const val POINT_NAME = "test.technologyAware.point"
 
-/** Restricts [project] to the modules of [applicable]. A `null` value means no restriction. */
-private class FakeFilter(private val project: Project, @Volatile var applicable: Set<PluginId>?) : TechnologyFilter {
+/** Restricts [project] to the modules of [applicable]. A `null` value means no restriction. A new value grows the modification count. */
+private class FakeFilter(private val project: Project, applicable: Set<PluginId>?) : FakeTechnologyFilterBase() {
+  @Volatile
+  var applicable: Set<PluginId>? = applicable
+    set(value) {
+      field = value
+      incModificationCount()
+    }
+
   override fun isRestricted(project: Project): Boolean = project === this.project && applicable != null
 
   override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {

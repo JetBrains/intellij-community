@@ -18,6 +18,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.serviceContainer.PluginAwareLazyExtension;
 import com.intellij.util.KeyedLazyInstance;
 import com.intellij.util.SmartList;
+import com.intellij.util.containers.CollectionFactory;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.Java11Shim;
 import kotlinx.collections.immutable.PersistentList;
@@ -35,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 import static com.intellij.util.containers.UtilKt.with;
@@ -371,8 +373,10 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
   }
 
   /**
-   * The extensions of a key with their modules, and the extensions of them that apply to a project, see {@link TechnologyFilter}.
+   * The extensions of a key with their modules, and the extensions of them that apply to each project, see {@link TechnologyFilter}.
    * A collector keeps this object while the extensions of the key stay the same.
+   * The cache of a project holds the result of the filter with its {@link TechnologyFilter#getModificationCount(Project)}.
+   * It holds the project weakly, so a closed project does not stay in memory.
    */
   @ApiStatus.Internal
   public static final class ApplicableExtensions<T> {
@@ -380,6 +384,9 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
     private final @NotNull PersistentList<T> instances;
     /** Whether an extension has a module. When none has one, {@link #instances} is the answer for every project. */
     private final boolean hasModules;
+
+    /** Created on the first lookup of a restricted project, because most collectors never filter. */
+    private final @NotNull AtomicReference<Map<Project, ProjectExtensions<T>>> byProjectCache = new AtomicReference<>();
 
     public ApplicableExtensions(@NotNull @Unmodifiable List<ExtensionWithModule<T>> withModules) {
       this.withModules = withModules;
@@ -412,7 +419,39 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
       if (!hasModules) {
         return instances;
       }
-      return ContainerUtil.mapNotNull(withModules, extension -> extension.isApplicable(filter, project) ? extension.getInstance() : null);
+
+      // The count comes before the filter results. A change in between then fails the check of the next lookup.
+      long modificationCount = filter.getModificationCount(project);
+
+      Map<Project, ProjectExtensions<T>> byProject = byProjectCache.get();
+      if (byProject == null) {
+        Map<Project, ProjectExtensions<T>> map = CollectionFactory.createConcurrentWeakMap();
+        byProjectCache.compareAndSet(null, map);
+        byProject = byProjectCache.get();
+      }
+
+      ProjectExtensions<T> cached = byProject.get(project);
+      if (cached != null && cached.modificationCount == modificationCount) {
+        return cached.extensions;
+      }
+
+      List<T> applicable = ContainerUtil.mapNotNull(withModules, extension ->
+        extension.isApplicable(filter, project) ? extension.getInstance() : null);
+      byProject.put(project, new ProjectExtensions<>(modificationCount, applicable));
+      return applicable;
+    }
+  }
+
+  /**
+   * The extensions that apply to one project, with the modification count of the filter that gave them.
+   */
+  private static final class ProjectExtensions<T> {
+    final long modificationCount;
+    final @NotNull @Unmodifiable List<T> extensions;
+
+    ProjectExtensions(long modificationCount, @NotNull @Unmodifiable List<T> extensions) {
+      this.modificationCount = modificationCount;
+      this.extensions = extensions;
     }
   }
 

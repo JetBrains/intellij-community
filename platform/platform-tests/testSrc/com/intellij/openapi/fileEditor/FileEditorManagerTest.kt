@@ -117,6 +117,7 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.testFramework.BinaryLightVirtualFile
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.EditorTestUtil
+import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
@@ -3561,7 +3562,7 @@ internal fun dispatchOpenInRightSplitGesture(disposable: Disposable, action: () 
  * A [TechnologyFilter] that keeps [module] from [project] while it is blocked, see [setBlocked].
  * A change publishes [TechnologyFilter.TOPIC] in a write action on the EDT, as the product filter does.
  */
-private class TechnologyFilterForTest(private val project: Project) : TechnologyFilter {
+private class TechnologyFilterForTest(private val project: Project) : FakeTechnologyFilterBase() {
   val module: PluginDescriptor = DefaultPluginDescriptor(PluginId.getId("test.file.editor.tech"), FileEditorManagerTest::class.java.classLoader)
 
   @Volatile
@@ -3573,6 +3574,7 @@ private class TechnologyFilterForTest(private val project: Project) : Technology
 
   fun setBlocked(blocked: Boolean) {
     isBlocked = blocked
+    incModificationCount()
     val publisher = ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC)
     runWriteAction {
       publisher.applicabilityChanged(project)

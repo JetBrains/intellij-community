@@ -21,6 +21,7 @@ import com.intellij.profile.codeInspection.BaseInspectionProfileManager
 import com.intellij.profile.codeInspection.InspectionProfileManager
 import com.intellij.profile.codeInspection.PROJECT_DEFAULT_PROFILE_NAME
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
+import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -264,8 +265,15 @@ private const val PROVIDER_TOOL = "TechsProviderTool"
 private const val GROUP_TOOL = "TechsGroupTool"
 private const val GROUP_CHILD = "TechsGroupChild"
 
-/** Restricts [project] to the modules of [applicable]. */
-private class FakeFilter(private val project: Project, @Volatile var applicable: Set<PluginId>) : TechnologyFilter {
+/** Restricts [project] to the modules of [applicable]. A new value of [applicable] grows the modification count. */
+private class FakeFilter(private val project: Project, applicable: Set<PluginId>) : FakeTechnologyFilterBase() {
+  @Volatile
+  var applicable: Set<PluginId> = applicable
+    set(value) {
+      field = value
+      incModificationCount()
+    }
+
   override fun isRestricted(project: Project): Boolean = project === this.project
 
   override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {

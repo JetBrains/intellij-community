@@ -17,6 +17,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiPlainText
+import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -74,7 +75,7 @@ internal class AnnotatorTechnologiesTest {
 private const val PROBLEM_DESCRIPTION = "problem of the test annotator"
 
 /** Decides if [module] applies to [project]. Every other module applies. */
-private class FakeFilter(private val project: Project, private val module: PluginDescriptor) : TechnologyFilter {
+private class FakeFilter(private val project: Project, private val module: PluginDescriptor) : FakeTechnologyFilterBase() {
   @Volatile
   private var applicable = true
 
@@ -87,6 +88,7 @@ private class FakeFilter(private val project: Project, private val module: Plugi
   /** Changes the answer for [module] and tells the listeners, as the filter of a product does. */
   fun changeApplicable(value: Boolean) {
     applicable = value
+    incModificationCount()
     ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
   }
 }

@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.extensions
 
-import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.project.Project
 import com.intellij.util.messages.Topic
@@ -28,6 +27,11 @@ interface TechnologyFilter {
   /** Whether the extensions of [module] apply to [project]. [module] is a plugin or a content module. */
   fun isApplicable(module: PluginDescriptor, project: Project): Boolean
 
+  /**
+   * Grows after each change of a result of [isRestricted] or [isApplicable] for [project].
+   */
+  fun getModificationCount(project: Project): Long
+
   companion object {
     /**
      * Tells that the result of [isApplicable] changed for a project.
@@ -49,6 +53,8 @@ internal class NoRestriction : TechnologyFilter {
   override fun isRestricted(project: Project): Boolean = false
 
   override fun isApplicable(module: PluginDescriptor, project: Project): Boolean = true
+
+  override fun getModificationCount(project: Project): Long = 0
 }
 
 /** A listener of [TechnologyFilter.TOPIC]. */

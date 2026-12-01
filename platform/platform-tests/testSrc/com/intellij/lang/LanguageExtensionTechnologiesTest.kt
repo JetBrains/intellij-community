@@ -13,6 +13,7 @@ import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
@@ -102,6 +103,31 @@ internal class LanguageExtensionTechnologiesTest {
   }
 
   @Test
+  fun `the extensions of a restricted project stay cached until the modification count grows`() {
+    val filter = installFilter(setOf(plainModule, kotlinModule))
+    val first = extension.allForLanguage(language, project)
+    assertThat(extension.allForLanguage(language, project)).isSameAs(first)
+    val firstOfKey = extension.forKey(language, project)
+    assertThat(extension.forKey(language, project)).isSameAs(firstOfKey)
+
+    filter.applicable = setOf(plainModule, javaModule)
+    assertThat(classesOf(extension.allForLanguage(language, project))).containsExactly(Plain::class.java, OfJava::class.java)
+    assertThat(classesOf(extension.forKey(language, project))).containsExactly(Plain::class.java, OfJava::class.java)
+  }
+
+  @Test
+  fun `a new filter does not take the cached extensions of the old filter`() {
+    installFilter(setOf(plainModule))
+    assertThat(classesOf(extension.allForLanguage(language, project))).containsExactly(Plain::class.java)
+    assertThat(classesOf(extension.forKey(language, project))).containsExactly(Plain::class.java)
+
+    // A new filter grows the modification count that the test filters share.
+    installFilter(setOf(javaModule))
+    assertThat(classesOf(extension.allForLanguage(language, project))).containsExactly(OfJava::class.java)
+    assertThat(classesOf(extension.forKey(language, project))).containsExactly(OfJava::class.java)
+  }
+
+  @Test
   fun `an explicit extension applies to every project`() {
     val explicit = Plain()
     extension.addExplicitExtension(language, explicit, disposable)
@@ -125,8 +151,15 @@ internal class LanguageExtensionTechnologiesTest {
 
 private const val POINT_NAME = "test.technologyAware.languageExtension"
 
-/** Restricts [project] to the modules of [applicable]. */
-private class FakeFilter(private val project: Project, @Volatile var applicable: Set<PluginDescriptor>) : TechnologyFilter {
+/** Restricts [project] to the modules of [applicable]. A new value of [applicable] grows the modification count. */
+private class FakeFilter(private val project: Project, applicable: Set<PluginDescriptor>) : FakeTechnologyFilterBase() {
+  @Volatile
+  var applicable: Set<PluginDescriptor> = applicable
+    set(value) {
+      field = value
+      incModificationCount()
+    }
+
   override fun isRestricted(project: Project): Boolean = project === this.project
 
   override fun isApplicable(module: PluginDescriptor, project: Project): Boolean = project !== this.project || module in applicable
