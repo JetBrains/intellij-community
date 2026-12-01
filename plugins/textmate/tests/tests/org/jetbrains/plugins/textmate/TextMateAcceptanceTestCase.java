@@ -32,9 +32,10 @@ public abstract class TextMateAcceptanceTestCase extends BasePlatformTestCase {
     TextMateUserBundlesSettings settings = TextMateUserBundlesSettings.getInstance();
     assertNotNull(settings);
     Set<String> enabledBundles = ContainerUtil.map2Set(settings.getBundles().values(), bean -> bean.getName());
-    if (!loadingBundles.equals(enabledBundles)) {
+    Set<String> bundleNames = getLoadingBundles();
+    if (!bundleNames.equals(enabledBundles)) {
       Map<String, TextMatePersistentBundle> bundles = new HashMap<>();
-      for (String bundleName : loadingBundles) {
+      for (String bundleName : bundleNames) {
         String path = TestUtilMultiplatform.INSTANCE.getBundleDirectoryPath(bundleName);
         bundles.put(FileUtil.toSystemIndependentName(path), new TextMatePersistentBundle(bundleName, true));
       }
@@ -56,6 +57,13 @@ public abstract class TextMateAcceptanceTestCase extends BasePlatformTestCase {
     finally {
       super.tearDown();
     }
+  }
+
+  /**
+   * Returns the names of the bundles that the test loads. The built-in bundles are disabled.
+   */
+  protected Set<String> getLoadingBundles() {
+    return loadingBundles;
   }
 
   protected String getTestPath() {

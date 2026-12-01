@@ -45,6 +45,16 @@ public class JavaInjectedLanguageFormattingTest {
   }
 
   @Test
+  public void testFrankenstein() {
+    doInjectionTest(".java");
+  }
+
+  @Test
+  public void testFrankenstein2() {
+    doInjectionTest(".java");
+  }
+
+  @Test
   public void testDoNotFormatInjectedComment() {
     CommonCodeStyleSettings settings = CodeStyle.getSettings(projectFixture.get()).getCommonSettings(JavaLanguage.INSTANCE);
     boolean before = settings.ALIGN_MULTILINE_BINARY_OPERATION;

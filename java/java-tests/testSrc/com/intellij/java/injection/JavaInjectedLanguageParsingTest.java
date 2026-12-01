@@ -43,6 +43,8 @@ public class JavaInjectedLanguageParsingTest {
   public void testXmlInLiteral() { doTest("java"); }
   @Test
   public void testInvalidEscapeWithPrefixInJava() { doTest("java"); }
+  @Test
+  public void testCommentInjectionInJava() { doTest("java"); }
 
   @Test
   public void testUnescapedOffsetsInJava() {

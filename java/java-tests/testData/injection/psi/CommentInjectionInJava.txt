@@ -1,0 +1,494 @@
+PsiJavaFile:CommentInjectionInJava.java
+  PsiImportList
+    <empty list>
+  PsiClass:Smth
+    PsiModifierList:public
+      PsiKeyword:public('public')
+    PsiWhiteSpace(' ')
+    PsiKeyword:class('class')
+    PsiWhiteSpace(' ')
+    PsiIdentifier:Smth('Smth')
+    PsiTypeParameterList
+      <empty list>
+    PsiReferenceList
+      <empty list>
+    PsiReferenceList
+      <empty list>
+    PsiWhiteSpace(' ')
+    PsiJavaToken:LBRACE('{')
+    PsiWhiteSpace('\n  ')
+    PsiField:noIntInj
+      PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+      PsiWhiteSpace('\n  ')
+      PsiModifierList:
+        <empty list>
+      PsiTypeElement:int
+        PsiKeyword:int('int')
+      PsiWhiteSpace(' ')
+      PsiIdentifier:noIntInj('noIntInj')
+      PsiWhiteSpace(' ')
+      PsiJavaToken:EQ('=')
+      PsiWhiteSpace(' ')
+      PsiLiteralExpression:12345
+        PsiJavaToken:INTEGER_LITERAL('12345')
+      PsiJavaToken:SEMICOLON(';')
+    PsiWhiteSpace('\n\n  ')
+    PsiField:s
+      PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+      PsiWhiteSpace('\n  ')
+      PsiModifierList:
+        <empty list>
+      PsiTypeElement:String
+        PsiJavaCodeReferenceElement:String
+          PsiIdentifier:String('String')
+          PsiReferenceParameterList
+            <empty list>
+      PsiWhiteSpace(' ')
+      PsiIdentifier:s('s')
+      PsiWhiteSpace(' ')
+      PsiJavaToken:EQ('=')
+      PsiWhiteSpace(' ')
+      PsiBinaryExpression:"<a>" + "</a>"
+        PsiLiteralExpression:"<a>"
+          PsiJavaToken:STRING_LITERAL('"<a>"')
+          XmlFile:CommentInjectionInJava.java
+            PsiElement(XML_DOCUMENT)
+              PsiElement(XML_PROLOG)
+                <empty list>
+              XmlTag:a
+                XmlToken:XML_START_TAG_START('<')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+                XmlToken:XML_END_TAG_START('</')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+        PsiWhiteSpace(' ')
+        PsiJavaToken:PLUS('+')
+        PsiWhiteSpace(' ')
+        PsiLiteralExpression:"</a>"
+          PsiJavaToken:STRING_LITERAL('"</a>"')
+          XmlFile:CommentInjectionInJava.java
+            PsiElement(XML_DOCUMENT)
+              PsiElement(XML_PROLOG)
+                <empty list>
+              XmlTag:a
+                XmlToken:XML_START_TAG_START('<')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+                XmlToken:XML_END_TAG_START('</')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+      PsiJavaToken:SEMICOLON(';')
+    PsiWhiteSpace('\n\n  ')
+    PsiField:s
+      PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+      PsiWhiteSpace('\n  ')
+      PsiModifierList:private
+        PsiKeyword:private('private')
+      PsiWhiteSpace(' ')
+      PsiTypeElement:String
+        PsiJavaCodeReferenceElement:String
+          PsiIdentifier:String('String')
+          PsiReferenceParameterList
+            <empty list>
+      PsiWhiteSpace(' ')
+      PsiIdentifier:s('s')
+      PsiWhiteSpace(' ')
+      PsiJavaToken:EQ('=')
+      PsiWhiteSpace(' ')
+      PsiBinaryExpression:"<a>" + "</a>"
+        PsiLiteralExpression:"<a>"
+          PsiJavaToken:STRING_LITERAL('"<a>"')
+          XmlFile:CommentInjectionInJava.java
+            PsiElement(XML_DOCUMENT)
+              PsiElement(XML_PROLOG)
+                <empty list>
+              XmlTag:a
+                XmlToken:XML_START_TAG_START('<')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+                XmlToken:XML_END_TAG_START('</')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+        PsiWhiteSpace(' ')
+        PsiJavaToken:PLUS('+')
+        PsiWhiteSpace(' ')
+        PsiLiteralExpression:"</a>"
+          PsiJavaToken:STRING_LITERAL('"</a>"')
+          XmlFile:CommentInjectionInJava.java
+            PsiElement(XML_DOCUMENT)
+              PsiElement(XML_PROLOG)
+                <empty list>
+              XmlTag:a
+                XmlToken:XML_START_TAG_START('<')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+                XmlToken:XML_END_TAG_START('</')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+      PsiJavaToken:SEMICOLON(';')
+    PsiWhiteSpace('\n\n  ')
+    PsiField:s
+      PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+      PsiWhiteSpace('\n  ')
+      PsiModifierList:@NotNull
+  private
+        PsiAnnotation
+          PsiJavaToken:AT('@')
+          PsiJavaCodeReferenceElement:NotNull
+            PsiIdentifier:NotNull('NotNull')
+            PsiReferenceParameterList
+              <empty list>
+          PsiAnnotationParameterList
+            <empty list>
+        PsiWhiteSpace('\n  ')
+        PsiKeyword:private('private')
+      PsiWhiteSpace(' ')
+      PsiTypeElement:String
+        PsiJavaCodeReferenceElement:String
+          PsiIdentifier:String('String')
+          PsiReferenceParameterList
+            <empty list>
+      PsiWhiteSpace(' ')
+      PsiIdentifier:s('s')
+      PsiWhiteSpace(' ')
+      PsiJavaToken:EQ('=')
+      PsiWhiteSpace(' ')
+      PsiBinaryExpression:" <a> " + " </a>"
+        PsiLiteralExpression:" <a> "
+          PsiJavaToken:STRING_LITERAL('" <a> "')
+          XmlFile:CommentInjectionInJava.java
+            PsiElement(XML_DOCUMENT)
+              PsiElement(XML_PROLOG)
+                PsiWhiteSpace(' ')
+              XmlTag:a
+                XmlToken:XML_START_TAG_START('<')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+                XmlText
+                  PsiWhiteSpace('  ')
+                XmlToken:XML_END_TAG_START('</')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+        PsiWhiteSpace(' ')
+        PsiJavaToken:PLUS('+')
+        PsiWhiteSpace(' ')
+        PsiLiteralExpression:" </a>"
+          PsiJavaToken:STRING_LITERAL('" </a>"')
+          XmlFile:CommentInjectionInJava.java
+            PsiElement(XML_DOCUMENT)
+              PsiElement(XML_PROLOG)
+                PsiWhiteSpace(' ')
+              XmlTag:a
+                XmlToken:XML_START_TAG_START('<')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+                XmlText
+                  PsiWhiteSpace('  ')
+                XmlToken:XML_END_TAG_START('</')
+                XmlToken:XML_NAME('a')
+                XmlToken:XML_TAG_END('>')
+      PsiJavaToken:SEMICOLON(';')
+    PsiWhiteSpace('\n\n  ')
+    PsiMethod:foo
+      PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+      PsiWhiteSpace('\n  ')
+      PsiModifierList:@SomeAnno("<a>" + "</a>")
+        PsiAnnotation
+          PsiJavaToken:AT('@')
+          PsiJavaCodeReferenceElement:SomeAnno
+            PsiIdentifier:SomeAnno('SomeAnno')
+            PsiReferenceParameterList
+              <empty list>
+          PsiAnnotationParameterList
+            PsiJavaToken:LPARENTH('(')
+            PsiNameValuePair
+              PsiBinaryExpression:"<a>" + "</a>"
+                PsiLiteralExpression:"<a>"
+                  PsiJavaToken:STRING_LITERAL('"<a>"')
+                  XmlFile:CommentInjectionInJava.java
+                    PsiElement(XML_DOCUMENT)
+                      PsiElement(XML_PROLOG)
+                        <empty list>
+                      XmlTag:a
+                        XmlToken:XML_START_TAG_START('<')
+                        XmlToken:XML_NAME('a')
+                        XmlToken:XML_TAG_END('>')
+                        XmlToken:XML_END_TAG_START('</')
+                        XmlToken:XML_NAME('a')
+                        XmlToken:XML_TAG_END('>')
+                PsiWhiteSpace(' ')
+                PsiJavaToken:PLUS('+')
+                PsiWhiteSpace(' ')
+                PsiLiteralExpression:"</a>"
+                  PsiJavaToken:STRING_LITERAL('"</a>"')
+                  XmlFile:CommentInjectionInJava.java
+                    PsiElement(XML_DOCUMENT)
+                      PsiElement(XML_PROLOG)
+                        <empty list>
+                      XmlTag:a
+                        XmlToken:XML_START_TAG_START('<')
+                        XmlToken:XML_NAME('a')
+                        XmlToken:XML_TAG_END('>')
+                        XmlToken:XML_END_TAG_START('</')
+                        XmlToken:XML_NAME('a')
+                        XmlToken:XML_TAG_END('>')
+            PsiJavaToken:RPARENTH(')')
+      PsiTypeParameterList
+        <empty list>
+      PsiWhiteSpace('\n  ')
+      PsiTypeElement:String
+        PsiJavaCodeReferenceElement:String
+          PsiIdentifier:String('String')
+          PsiReferenceParameterList
+            <empty list>
+      PsiWhiteSpace(' ')
+      PsiIdentifier:foo('foo')
+      PsiParameterList:(String str)
+        PsiJavaToken:LPARENTH('(')
+        PsiParameter:str
+          PsiModifierList:
+            <empty list>
+          PsiTypeElement:String
+            PsiJavaCodeReferenceElement:String
+              PsiIdentifier:String('String')
+              PsiReferenceParameterList
+                <empty list>
+          PsiWhiteSpace(' ')
+          PsiIdentifier:str('str')
+        PsiJavaToken:RPARENTH(')')
+      PsiReferenceList
+        <empty list>
+      PsiWhiteSpace(' ')
+      PsiCodeBlock
+        PsiJavaToken:LBRACE('{')
+        PsiWhiteSpace('\n    ')
+        PsiExpressionStatement
+          PsiMethodCallExpression:foo(/*language=XML*/ "<a/>")
+            PsiReferenceExpression:foo
+              PsiReferenceParameterList
+                <empty list>
+              PsiIdentifier:foo('foo')
+            PsiExpressionList
+              PsiJavaToken:LPARENTH('(')
+              PsiComment(C_STYLE_COMMENT)('/*language=XML*/')
+              PsiWhiteSpace(' ')
+              PsiLiteralExpression:"<a/>"
+                PsiJavaToken:STRING_LITERAL('"<a/>"')
+                XmlFile:CommentInjectionInJava.java
+                  PsiElement(XML_DOCUMENT)
+                    PsiElement(XML_PROLOG)
+                      <empty list>
+                    XmlTag:a
+                      XmlToken:XML_START_TAG_START('<')
+                      XmlToken:XML_NAME('a')
+                      XmlToken:XML_EMPTY_ELEMENT_END('/>')
+              PsiJavaToken:RPARENTH(')')
+          PsiJavaToken:SEMICOLON(';')
+        PsiWhiteSpace('\n    ')
+        PsiDeclarationStatement
+          PsiLocalVariable:table
+            PsiModifierList:final
+              PsiKeyword:final('final')
+            PsiWhiteSpace(' ')
+            PsiTypeElement:String
+              PsiJavaCodeReferenceElement:String
+                PsiIdentifier:String('String')
+                PsiReferenceParameterList
+                  <empty list>
+            PsiWhiteSpace(' ')
+            PsiIdentifier:table('table')
+            PsiWhiteSpace(' ')
+            PsiJavaToken:EQ('=')
+            PsiWhiteSpace(' ')
+            PsiLiteralExpression:"test"
+              PsiJavaToken:STRING_LITERAL('"test"')
+              XmlFile:CommentInjectionInJava.java
+                PsiElement(XML_DOCUMENT)
+                  PsiElement(XML_PROLOG)
+                    <empty list>
+                  PsiErrorElement:Top level element is not completed
+                    XmlToken:XML_DATA_CHARACTERS('test')
+                  XmlTag:
+                    PsiErrorElement:Valid XML document must have a root tag
+                      <empty list>
+            PsiJavaToken:SEMICOLON(';')
+        PsiWhiteSpace('\n\n    ')
+        PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+        PsiWhiteSpace('\n    ')
+        PsiDeclarationStatement
+          PsiLocalVariable:s
+            PsiModifierList:
+              <empty list>
+            PsiTypeElement:String
+              PsiJavaCodeReferenceElement:String
+                PsiIdentifier:String('String')
+                PsiReferenceParameterList
+                  <empty list>
+            PsiWhiteSpace(' ')
+            PsiIdentifier:s('s')
+            PsiWhiteSpace(' ')
+            PsiJavaToken:EQ('=')
+            PsiWhiteSpace(' ')
+            PsiPolyadicExpression: " <a>  " + " <b/> " + table
+              PsiLiteralExpression:" <a>  "
+                PsiJavaToken:STRING_LITERAL('" <a>  "')
+                XmlFile:CommentInjectionInJava.java
+                  PsiElement(XML_DOCUMENT)
+                    PsiElement(XML_PROLOG)
+                      PsiWhiteSpace(' ')
+                    XmlTag:a
+                      XmlToken:XML_START_TAG_START('<')
+                      XmlToken:XML_NAME('a')
+                      XmlToken:XML_TAG_END('>')
+                      XmlText
+                        PsiWhiteSpace('   ')
+                      XmlTag:b
+                        XmlToken:XML_START_TAG_START('<')
+                        XmlToken:XML_NAME('b')
+                        XmlToken:XML_EMPTY_ELEMENT_END('/>')
+                      XmlText
+                        PsiWhiteSpace(' ')
+                        XmlToken:XML_DATA_CHARACTERS('test')
+                      PsiErrorElement:Unexpected end of file
+                        <empty list>
+              PsiWhiteSpace(' ')
+              PsiJavaToken:PLUS('+')
+              PsiWhiteSpace(' ')
+              PsiLiteralExpression:" <b/> "
+                PsiJavaToken:STRING_LITERAL('" <b/> "')
+                XmlFile:CommentInjectionInJava.java
+                  PsiElement(XML_DOCUMENT)
+                    PsiElement(XML_PROLOG)
+                      PsiWhiteSpace(' ')
+                    XmlTag:a
+                      XmlToken:XML_START_TAG_START('<')
+                      XmlToken:XML_NAME('a')
+                      XmlToken:XML_TAG_END('>')
+                      XmlText
+                        PsiWhiteSpace('   ')
+                      XmlTag:b
+                        XmlToken:XML_START_TAG_START('<')
+                        XmlToken:XML_NAME('b')
+                        XmlToken:XML_EMPTY_ELEMENT_END('/>')
+                      XmlText
+                        PsiWhiteSpace(' ')
+                        XmlToken:XML_DATA_CHARACTERS('test')
+                      PsiErrorElement:Unexpected end of file
+                        <empty list>
+              PsiWhiteSpace(' ')
+              PsiJavaToken:PLUS('+')
+              PsiWhiteSpace(' ')
+              PsiReferenceExpression:table
+                PsiReferenceParameterList
+                  <empty list>
+                PsiIdentifier:table('table')
+            PsiJavaToken:SEMICOLON(';')
+        PsiWhiteSpace('\n    ')
+        PsiExpressionStatement
+          PsiAssignmentExpression:str += "no-injection"
+            PsiReferenceExpression:str
+              PsiReferenceParameterList
+                <empty list>
+              PsiIdentifier:str('str')
+            PsiWhiteSpace(' ')
+            PsiJavaToken:PLUSEQ('+=')
+            PsiWhiteSpace(' ')
+            PsiLiteralExpression:"no-injection"
+              PsiJavaToken:STRING_LITERAL('"no-injection"')
+          PsiJavaToken:SEMICOLON(';')
+        PsiWhiteSpace('\n    ')
+        PsiIfStatement
+          PsiKeyword:if('if')
+          PsiWhiteSpace(' ')
+          PsiJavaToken:LPARENTH('(')
+          PsiLiteralExpression:false
+            PsiJavaToken:FALSE_KEYWORD('false')
+          PsiJavaToken:RPARENTH(')')
+          PsiWhiteSpace(' ')
+          PsiBlockStatement
+            PsiCodeBlock
+              PsiJavaToken:LBRACE('{')
+              PsiWhiteSpace('\n      ')
+              PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+              PsiWhiteSpace('\n      ')
+              PsiReturnStatement
+                PsiKeyword:return('return')
+                PsiWhiteSpace(' ')
+                PsiParenthesizedExpression:("<a>" + "</a>")
+                  PsiJavaToken:LPARENTH('(')
+                  PsiBinaryExpression:"<a>" + "</a>"
+                    PsiLiteralExpression:"<a>"
+                      PsiJavaToken:STRING_LITERAL('"<a>"')
+                      XmlFile:CommentInjectionInJava.java
+                        PsiElement(XML_DOCUMENT)
+                          PsiElement(XML_PROLOG)
+                            <empty list>
+                          XmlTag:a
+                            XmlToken:XML_START_TAG_START('<')
+                            XmlToken:XML_NAME('a')
+                            XmlToken:XML_TAG_END('>')
+                            XmlToken:XML_END_TAG_START('</')
+                            XmlToken:XML_NAME('a')
+                            XmlToken:XML_TAG_END('>')
+                    PsiWhiteSpace(' ')
+                    PsiJavaToken:PLUS('+')
+                    PsiWhiteSpace(' ')
+                    PsiLiteralExpression:"</a>"
+                      PsiJavaToken:STRING_LITERAL('"</a>"')
+                      XmlFile:CommentInjectionInJava.java
+                        PsiElement(XML_DOCUMENT)
+                          PsiElement(XML_PROLOG)
+                            <empty list>
+                          XmlTag:a
+                            XmlToken:XML_START_TAG_START('<')
+                            XmlToken:XML_NAME('a')
+                            XmlToken:XML_TAG_END('>')
+                            XmlToken:XML_END_TAG_START('</')
+                            XmlToken:XML_NAME('a')
+                            XmlToken:XML_TAG_END('>')
+                  PsiJavaToken:RPARENTH(')')
+                PsiJavaToken:SEMICOLON(';')
+              PsiWhiteSpace('\n    ')
+              PsiJavaToken:RBRACE('}')
+        PsiWhiteSpace('\n    ')
+        PsiComment(END_OF_LINE_COMMENT)('// language=XML')
+        PsiWhiteSpace('\n    ')
+        PsiReturnStatement
+          PsiKeyword:return('return')
+          PsiWhiteSpace(' ')
+          PsiBinaryExpression:"<a>" + "</a>"
+            PsiLiteralExpression:"<a>"
+              PsiJavaToken:STRING_LITERAL('"<a>"')
+              XmlFile:CommentInjectionInJava.java
+                PsiElement(XML_DOCUMENT)
+                  PsiElement(XML_PROLOG)
+                    <empty list>
+                  XmlTag:a
+                    XmlToken:XML_START_TAG_START('<')
+                    XmlToken:XML_NAME('a')
+                    XmlToken:XML_TAG_END('>')
+                    XmlToken:XML_END_TAG_START('</')
+                    XmlToken:XML_NAME('a')
+                    XmlToken:XML_TAG_END('>')
+            PsiWhiteSpace(' ')
+            PsiJavaToken:PLUS('+')
+            PsiWhiteSpace(' ')
+            PsiLiteralExpression:"</a>"
+              PsiJavaToken:STRING_LITERAL('"</a>"')
+              XmlFile:CommentInjectionInJava.java
+                PsiElement(XML_DOCUMENT)
+                  PsiElement(XML_PROLOG)
+                    <empty list>
+                  XmlTag:a
+                    XmlToken:XML_START_TAG_START('<')
+                    XmlToken:XML_NAME('a')
+                    XmlToken:XML_TAG_END('>')
+                    XmlToken:XML_END_TAG_START('</')
+                    XmlToken:XML_NAME('a')
+                    XmlToken:XML_TAG_END('>')
+          PsiJavaToken:SEMICOLON(';')
+        PsiWhiteSpace('\n  ')
+        PsiJavaToken:RBRACE('}')
+    PsiWhiteSpace('\n')
+    PsiJavaToken:RBRACE('}')

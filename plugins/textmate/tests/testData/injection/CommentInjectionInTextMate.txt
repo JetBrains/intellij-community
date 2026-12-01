@@ -1,0 +1,55 @@
+HtmlFile:CommentInjectionInTextMate.html
+  PsiElement(HTML_DOCUMENT)
+    PsiElement(XML_COMMENT)
+      XmlToken:XML_COMMENT_START('<!--')
+      XmlToken:XML_COMMENT_CHARACTERS('language=cxx')
+      XmlToken:XML_COMMENT_END('-->')
+    PsiWhiteSpace('\n')
+    PsiElement(XML_PROLOG)
+      <empty list>
+    HtmlTag:div
+      XmlToken:XML_START_TAG_START('<')
+      XmlToken:XML_NAME('div')
+      XmlToken:XML_TAG_END('>')
+      XmlText
+        PsiWhiteSpace('\n    ')
+        XmlToken:XML_DATA_CHARACTERS('#include')
+        PsiWhiteSpace('\n    ')
+        TextMate
+          PsiElement(empty token)('\n    #include\n    ')
+      HtmlTag:stdio.h
+        XmlToken:XML_START_TAG_START('<')
+        XmlToken:XML_NAME('stdio.h')
+        XmlToken:XML_TAG_END('>')
+        XmlText
+          PsiWhiteSpace('\n    ')
+          XmlToken:XML_DATA_CHARACTERS('int')
+          PsiWhiteSpace(' ')
+          XmlToken:XML_DATA_CHARACTERS('main()')
+          PsiWhiteSpace('\n    ')
+          XmlToken:XML_DATA_CHARACTERS('{')
+          PsiWhiteSpace('\n    ')
+          XmlToken:XML_DATA_CHARACTERS('int')
+          PsiWhiteSpace(' ')
+          XmlToken:XML_DATA_CHARACTERS('n1=0,n2=1,n3,i,number;')
+          PsiWhiteSpace('\n    ')
+          XmlToken:XML_DATA_CHARACTERS('printf("Enter')
+          PsiWhiteSpace(' ')
+          XmlToken:XML_DATA_CHARACTERS('the')
+          PsiWhiteSpace(' ')
+          XmlToken:XML_DATA_CHARACTERS('number')
+          PsiWhiteSpace(' ')
+          XmlToken:XML_DATA_CHARACTERS('of')
+          PsiWhiteSpace(' ')
+          XmlToken:XML_DATA_CHARACTERS('elements:");')
+          PsiWhiteSpace('\n    ')
+          XmlToken:XML_DATA_CHARACTERS('}')
+          PsiWhiteSpace('\n')
+          TextMate
+            PsiElement(empty token)('\n    int main()\n    {\n    int n1=0,n2=1,n3,i,number;\n    printf("Enter the number of elements:");\n    }\n')
+        PsiErrorElement:Element stdio.h is not closed
+          <empty list>
+      XmlToken:XML_END_TAG_START('</')
+      XmlToken:XML_NAME('div')
+      XmlToken:XML_TAG_END('>')
+    PsiWhiteSpace('\n')
