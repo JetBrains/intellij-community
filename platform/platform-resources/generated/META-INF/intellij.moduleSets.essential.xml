@@ -430,6 +430,9 @@
     <module name="intellij.platform.pluginManager.frontend"/>
     <module name="intellij.platform.ide.updateChecker"/>
     <module name="intellij.platform.eel.tcp"/>
+    <module name="intellij.platform.containerEngine"/>
+    <module name="intellij.platform.containerEngine.docker"/>
+    <module name="intellij.platform.containerEngine.podman"/>
     <module name="intellij.platform.completion.common"/>
     <module name="intellij.platform.completion.frontend"/>
     <module name="intellij.platform.completion.backend"/>
