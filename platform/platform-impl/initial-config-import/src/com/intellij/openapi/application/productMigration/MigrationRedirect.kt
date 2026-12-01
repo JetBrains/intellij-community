@@ -10,6 +10,7 @@ import com.intellij.idea.ApplicationStartArguments
 import com.intellij.idea.WellKnownCommand
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.updateSettings.impl.MigrationKillSwitch
+import com.intellij.openapi.updateSettings.impl.installDialogCustomHeader
 import com.intellij.ui.AppUIUtil
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.ComponentUtil
@@ -264,6 +265,8 @@ class MigrationOpenRequests(val files: List<Path>, val uri: String?) {
 /**
  * Shows the redirect window and returns the choice of the user. The application does not exist yet.
  * [setLookAndFeel] sets the look and feel for the window, and its result is closed after the window.
+ * [showWindow] gets `true` first: the window then has the title bar of the runtime, when the platform gives it to a dialog.
+ * When that call throws, the window shows again with `false`, so with the native title bar.
  * A failure gives [MigrationRedirectChoice.LAUNCH], because the migration is done.
  * It also deletes the content copy, so that the next start does not fail in the same way.
  */
@@ -273,7 +276,8 @@ fun showMigrationRedirect(
   content: MigrationRedirectContent,
   stateFile: Path = migrationStateFile(),
   setLookAndFeel: () -> AutoCloseable = ::setEarlyNewUiDarkLaF,
-  showWindow: (MigrationRedirectContent, sourceLogo: Icon, targetLogo: Icon) -> MigrationRedirectChoice = ::showRedirectWindow,
+  showWindow: (MigrationRedirectContent, sourceLogo: Icon, targetLogo: Icon, customHeader: Boolean) -> MigrationRedirectChoice =
+    ::showRedirectWindow,
 ): MigrationRedirectChoice {
   var lookAndFeel: AutoCloseable? = null
   val choice = try {
@@ -284,7 +288,14 @@ fun showMigrationRedirect(
     val sourceLogo = migrationSvgIcon(content.sourceLogo, logoSize, logoSize, isDark)
     val targetLogo = migrationSvgIcon(content.targetLogo, logoSize, logoSize, isDark)
     LOG.info("the migration redirect window is shown")
-    showWindow(content, sourceLogo, targetLogo)
+    try {
+      showWindow(content, sourceLogo, targetLogo, true)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.warn("the migration redirect window cannot show, it shows again with the native title bar", e)
+      showWindow(content, sourceLogo, targetLogo, false)
+    }
   }
   catch (e: Throwable) {
     rethrowControlFlowException(e)
@@ -311,10 +322,24 @@ private fun closeLookAndFeel(lookAndFeel: AutoCloseable) {
   }
 }
 
-private fun showRedirectWindow(content: MigrationRedirectContent, sourceLogo: Icon, targetLogo: Icon): MigrationRedirectChoice {
-  val window = MigrationRedirectWindow(content, sourceLogo, targetLogo)
-  AppUIUtil.updateAppWindowIcon(window)
-  window.isVisible = true
+/** A window that throws is disposed, so that it does not stay next to the window of a second try. */
+private fun showRedirectWindow(
+  content: MigrationRedirectContent,
+  sourceLogo: Icon,
+  targetLogo: Icon,
+  customHeader: Boolean,
+): MigrationRedirectChoice {
+  val window = MigrationRedirectWindow(content, sourceLogo, targetLogo, customHeader)
+  try {
+    window.pack()
+    window.setLocationRelativeTo(null)
+    AppUIUtil.updateAppWindowIcon(window)
+    window.isVisible = true
+  }
+  catch (e: Throwable) {
+    window.dispose()
+    throw e
+  }
   return window.choice
 }
 
@@ -331,11 +356,14 @@ private fun redirectWindowModality(): Dialog.ModalityType {
 /**
  * The redirect window after the migration. The server gives all texts and images. The client defines the actions.
  * It is a plain Swing window, because it shows before the application services exist.
+ * With [customHeader], it gets the title bar of the runtime when the platform gives it to a dialog.
+ * Then the window is not resizable, because a double click on that title bar maximizes a resizable dialog.
  */
 private class MigrationRedirectWindow(
   content: MigrationRedirectContent,
   sourceLogo: Icon,
   targetLogo: Icon,
+  customHeader: Boolean,
 ) : JDialog(null as Frame?, content.texts.windowTitle, redirectWindowModality()) {
   var choice: MigrationRedirectChoice = MigrationRedirectChoice.EXIT
     private set
@@ -381,10 +409,11 @@ private class MigrationRedirectWindow(
                                     JComponent.WHEN_IN_FOCUSED_WINDOW)
     // the getter creates the context; the protected AWT field of the same name stays null until then
     getAccessibleContext().accessibleDescription = texts.body
-    // on macOS, the native title bar follows the dark look and feel, not the appearance of the system; Windows keeps its title bar
+    // on macOS, the native title bar follows the dark look and feel, not the appearance of the system
     ComponentUtil.decorateWindowHeader(rootPane)
-    pack()
-    setLocationRelativeTo(null)
+    if (customHeader && installDialogCustomHeader(this)) {
+      isResizable = false
+    }
   }
 
   private fun close(choice: MigrationRedirectChoice) {
