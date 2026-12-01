@@ -212,18 +212,15 @@ internal fun GeneratorContext.getReferencedField(objProperty: ObjProperty<*, *>)
     return null
   }
   // TODO
-  val declaredReferenceFromChild = try {
-    ref.target.refsFields.filter { unwrapReferenceType(it.valueType)!!.target == objProperty.receiver && it != objProperty } +
-    setOf(ref.target.module,
-          objProperty.receiver.module).flatMap { it.extensions }
-      .filter { unwrapReferenceType(it.valueType)!!.target == objProperty.receiver && it.receiver == ref.target && it != objProperty }
+  val crossReferenceInEntity = ref.target.refsFields
+    .filter { unwrapReferenceType(it.valueType)?.target == objProperty.receiver && it != objProperty }
+  val crossReferenceExtension = setOf(ref.target.module, objProperty.receiver.module).flatMap { it.extensions }
+    .filter { unwrapReferenceType(it.valueType)?.target == objProperty.receiver && it.receiver == ref.target && it != objProperty }
+  val allCrossReferences = crossReferenceInEntity + crossReferenceExtension
+  if (allCrossReferences.size != 1) {
+    reportPropertyError("Found ${allCrossReferences.size} cross references for ${objProperty.name}, should be 1: ${allCrossReferences.map { it.name }}", objProperty)
   }
-  catch (e: NullPointerException) {
-    notReferenceError("getReferencedField, ${e.message}", objProperty)
-    return null
-  }
-  val referencedField = declaredReferenceFromChild[0]
-  return referencedField
+  return allCrossReferences.firstOrNull()
 }
 
 private fun CodeContext.customToString(objClass: ObjClass<*>) {

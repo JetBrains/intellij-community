@@ -96,8 +96,13 @@ fun CodeContext.symbolicIdBuilderCode(objClass: ObjClass<*>) {
   val property = objClass.symbolicIdProperty ?: return
   val symbolicIdType = getJavaType(property)
   // no error reporting, since the same will be executed in `symbolicIdPropertyToRepresentation` while generating Impl
-  val propertyAsComputable = (property.valueKind as? ObjProperty.ValueKind.Computable) ?: return
-  val args = propertyAsComputable.expression.dropWhile { it != '(' }.trim()
+  val propertyExpression = (property.valueKind as? ObjProperty.ValueKind.Computable)?.expression?.trim() ?: return
+  val expressionForBuilder = if (propertyExpression in objClass.fieldsByName) {
+    propertyExpression
+  } else {
+    val args = propertyExpression.dropWhile { it != '(' }.trim()
+    "$symbolicIdType$args"
+  }
   +"${explicitApiModifier}val ${property.javaName}: $symbolicIdType"
-  +"get() = $symbolicIdType$args"
+  +"get() = $expressionForBuilder"
 }
