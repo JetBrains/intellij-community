@@ -51,7 +51,8 @@ A class name or an FQN resolves in the whole repository, through the pinned acci
    refused: pass the FQN.
 3. `accio modules --paths <file>...` gives the module root of each class. The JPS module whose test source root holds
    the file owns the class. A class outside every test source root is no test class.
-4. The test target and the module rule are the ones of `--module`, below, for the owner.
+4. The test target and the module rule are the ones of `--module`, below, for the owner. The JUnit tags of the class
+   come from its file. bt reads the file only when a test target of the module names a tag.
 5. Two classes of one simple name are refused with both FQNs and their labels.
 
 The filter is `<FQN>[#method]`. The runner finds an `@Nested` class only through its outer class, so a nested class
@@ -150,8 +151,12 @@ Starter test. accio reads the rule kind from the text of the `BUILD.bazel`, not 
 2. `accio modules --paths <dir>` gives the targets of the `BUILD.bazel` of that directory. The test target is the one
    whose `runtime_deps` name a library of the module or its `_test_lib`. A library belongs to the module when accio
    gives it the module: its `module_name`, or the `build <module>` section that the BUILD generator writes. One
-   directory can hold several modules, so each module gets its own target, or none. A target that pins
-   `JB_TEST_JUNIT5_FILTERS` runs only when the module has no unfiltered target.
+   directory can hold several modules, so each module gets its own target, or none. accio gives only the keys of
+   `env`, so bt reads the value of `JB_TEST_JUNIT5_FILTERS` from the text of the `BUILD.bazel`. A target without the
+   variable, or with only `exclude-` options, is the main target. A target with another option runs a named subset,
+   and it runs only when the module has no main target. A class whose declaration carries a JUnit `@Tag` runs in the
+   target whose `include-tag` names that tag. A class whose tag only an `exclude-tag` of the main target names is
+   refused with exit 6.
 3. The label is `//<dir>:<name>`. In an ultimate root, a directory under `community/` gives
    `@community//<rest>:<name>`.
 
@@ -160,11 +165,11 @@ The module runs when the migrated list names it, or when an area owns its direct
 checkout. `tests.cmd` reads the same list. bt refuses every other module with exit 2 and the code
 `module_not_migrated`. The message gives the `./tests.cmd --module <module> --test <FQN>` command, and it gives the
 label for an explicit run. A module without a target of its own gets the code `module_without_test_target` and the same
-`tests.cmd` command. When the `BUILD.bazel` declares exactly one unfiltered test target, this refusal also gives the
+`tests.cmd` command. When the `BUILD.bazel` declares exactly one main test target, this refusal also gives the
 label of that target for an explicit run.
 
 `--filter` takes an FQN, `FQN#method` or a package, as for a label. A package is a dotted name whose segments start
-with a lower-case letter. The JUnit runner reads `--test_filter` as one class name prefix or one `Class#method`, and it
+with a lower-case letter. The JUnit tags of the class of an FQN pick the target, as in step 2. The JUnit runner reads `--test_filter` as one class name prefix or one `Class#method`, and it
 reads the value only when the test JVM starts, after the build. So bt reads the value first, in `canonical_filter` of
 `bt-core`. It changes a value with a clear meaning into the form of the runner, and a `note` line names the change:
 `pkg.Class.method`, a simple `Class#method` (accio gives the FQN), `pkg.Outer.Inner`, and `pkg.*`. It refuses a regex, a

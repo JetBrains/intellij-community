@@ -147,6 +147,8 @@ pub struct State {
 pub struct FakeAccio {
     /// The classes of the index, each as its file and its FQN in the binary form of the runner.
     pub classes: Vec<(String, String)>,
+    /// The declaration line of a class by its FQN. A class without one is declared at line 1.
+    pub lines: BTreeMap<String, u32>,
     /// The module roots, each as the JSON text of one entry of the `modules` answer.
     pub modules: Vec<String>,
     /// The scripted answers by the arguments of a call joined by spaces. The model answers only a call without one.
@@ -193,7 +195,7 @@ impl FakeAccio {
                     simple_name_of(fqn) == query
                 }
             })
-            .map(|(file, fqn)| class_hit(file, fqn))
+            .map(|(file, fqn)| class_hit(file, fqn, self.lines.get(fqn).copied().unwrap_or(1)))
             .collect();
         let mut answer = serde_json::json!({
             "complete": !self.incomplete.contains(query),
@@ -250,11 +252,11 @@ fn simple_name_of(fqn: &str) -> &str {
 }
 
 /// One `symbol` hit of a class, with `top_level` for a nested class.
-fn class_hit(file: &str, fqn: &str) -> serde_json::Value {
+fn class_hit(file: &str, fqn: &str, line: u32) -> serde_json::Value {
     let language = if file.ends_with(".java") { "java" } else { "kotlin" };
     let mut hit = serde_json::json!({
         "file": file,
-        "line": 1,
+        "line": line,
         "kind": "class",
         "group": "class",
         "language": language,
@@ -362,6 +364,20 @@ impl FakeRuntime {
     /// Adds a class to the index of the fake accio: its repo-relative file and its FQN in the binary form.
     pub fn add_class(&self, file: &str, fqn: &str) {
         self.state().accio.classes.push((file.to_owned(), fqn.to_owned()));
+    }
+
+    /// Adds a class to the index of the fake accio, with the text of its file and its declaration line: the first line
+    /// that holds `class <simple name>`.
+    pub fn add_class_source(&self, file: &str, fqn: &str, source: &str) {
+        let declaration = format!("class {}", simple_name_of(fqn));
+        let line = source
+            .lines()
+            .position(|line| line.contains(&declaration))
+            .and_then(|index| u32::try_from(index + 1).ok())
+            .unwrap_or_else(|| panic!("the source of {fqn} declares no {declaration}"));
+        self.put(file, source);
+        self.add_class(file, fqn);
+        self.state().accio.lines.insert(fqn.to_owned(), line);
     }
 
     /// Adds a module root to the fake accio, as the JSON text of one entry of the `modules` answer.

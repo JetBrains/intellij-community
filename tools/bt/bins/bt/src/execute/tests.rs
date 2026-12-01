@@ -1409,3 +1409,46 @@ fn the_note_of_a_nested_class_is_in_the_dry_run_and_on_the_stderr() {
         fake.state().stderr
     );
 }
+
+/// `--module` with a `--filter` class that carries a JUnit tag runs the target of the module that includes the tag. A
+/// package filter names no class, so it runs the main target.
+#[test]
+fn a_module_runs_the_class_of_a_tag_in_the_target_that_includes_the_tag() {
+    let root = "plugins/air/m";
+    let fake = fake_air_tree();
+    fake.put(
+        ".idea/modules.xml",
+        &format!(r#"<module filepath="$PROJECT_DIR$/{root}/intellij.air.m.tests.iml" />"#),
+    );
+    let tests = bt_core::fake::jps_json("intellij.air.m.tests", root, &[("testSrc", true)], None);
+    let target = |name: &str| bt_core::fake::target_json(root, "jps_test", name, None, &["JB_TEST_JUNIT5_FILTERS"], &["m_test_lib"]);
+    fake.add_module(bt_core::fake::module_entry_json(
+        root,
+        Some(&bt_core::fake::jps_json("intellij.air.m", root, &[("src", false)], Some(&tests))),
+        &[],
+        Some(&[
+            target("m_test"),
+            target("m-slow_test"),
+            bt_core::fake::target_json(root, "jvm_library", "m_test_lib", Some("intellij.air.m.tests"), &[], &[]),
+        ]),
+    ));
+    fake.put(
+        &format!("{root}/BUILD.bazel"),
+        "jps_test(\n    name = \"m_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"exclude-tag=air-slow\"},\n)\n\n\
+         jps_test(\n    name = \"m-slow_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"include-tag=air-slow\"},\n)\n",
+    );
+    fake.add_class_source(
+        &format!("{root}/testSrc/SweepTest.kt"),
+        "com.m.SweepTest",
+        "import org.junit.jupiter.api.Tag\n\n@Tag(\"air-slow\")\nclass SweepTest\n",
+    );
+    let label_of = |filter: &str| {
+        run(&["--module", "intellij.air.m.tests", "--filter", filter, "--dry-run"], &fake)
+            .text
+            .lines()
+            .find_map(|line| line.strip_prefix("label   ").map(str::to_owned))
+    };
+    assert_eq!(label_of("com.m.SweepTest#sweeps").as_deref(), Some("//plugins/air/m:m-slow_test"));
+    assert_eq!(label_of("com.m.SweepTest").as_deref(), Some("//plugins/air/m:m-slow_test"));
+    assert_eq!(label_of("com.m").as_deref(), Some("//plugins/air/m:m_test"));
+}

@@ -72,7 +72,7 @@ fn a_modules_answer_names_the_test_module_of_a_file_among_several_iml_files() {
         test_target.deps_of("runtime_deps").map(|dep| dep.name.as_str()).collect::<Vec<_>>(),
         ["util-tests_test_lib"]
     );
-    assert!(!test_target.is_filtered());
+    assert!(!test_target.pins_junit5_filters());
 }
 
 /// Without `paths`, the longest module root above the path holds it.
@@ -98,7 +98,7 @@ fn the_entry_of_a_path_is_the_longest_module_root_above_it() {
 }
 
 #[test]
-fn a_target_that_pins_the_junit5_filters_is_filtered() {
+fn a_target_that_names_the_junit5_filters_in_its_env_pins_them() {
     let target: BazelTarget = serde_json::from_str(&target_json(
         "plugins/x",
         "jps_test",
@@ -108,7 +108,7 @@ fn a_target_that_pins_the_junit5_filters_is_filtered() {
         &["x-tests_test_lib"],
     ))
     .expect("a target");
-    assert!(target.is_filtered());
+    assert!(target.pins_junit5_filters());
 }
 
 #[test]

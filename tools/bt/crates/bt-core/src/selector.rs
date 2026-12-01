@@ -11,7 +11,7 @@ use crate::accio::{ModulesAnswer, SymbolAnswer, SymbolHit, accio_failed, parse_m
 use crate::areas::Areas;
 use crate::catalog::read_suite_documents;
 use crate::exit::fail_usage;
-use crate::modules::{Layout, MODULE_WITHOUT_TEST_TARGET, check_migrated, module_test_target, resolve_module};
+use crate::modules::{Layout, MODULE_WITHOUT_TEST_TARGET, ModuleRoot, check_migrated, class_tags, module_test_target, resolve_module};
 use crate::runtime::{Platform, Runtime, read_dir_or_none};
 use crate::suites::{AffectedSuite, resolve_suite_run};
 use crate::{paths, regex, runtime::repo_file};
@@ -261,6 +261,16 @@ pub fn as_filter_or_package(value: Option<&str>) -> (Option<String>, Option<Stri
         Some(value) if is_package_name(value) => (None, Some(value.to_owned())),
         Some(value) => (Some(value.to_owned()), None),
     }
+}
+
+/// The FQN of the class of a `--filter` value after [`canonical_filter`]: the class of `FQN#method`, or the FQN. `None`
+/// for a package, a libtest path, and a class without its package.
+pub fn filter_class(filter: &str) -> Option<&str> {
+    if is_package_name(filter) || is_libtest_path(filter) {
+        return None;
+    }
+    let class = filter.split_once('#').map_or(filter, |(class, _)| class);
+    class.contains('.').then_some(class)
 }
 
 /// The hint of a run that found no test, from the `--filter` value after [`canonical_filter`]. It names the form of the
@@ -589,7 +599,7 @@ pub fn resolve_selector(runtime: &dyn Runtime, selector: &Selector, inputs: &Res
             multi_target: true,
             ..Resolution::default()
         }),
-        SelectorKind::Module => resolve_module(runtime, inputs.areas(), &selector.name),
+        SelectorKind::Module => resolve_module(runtime, inputs, &selector.name, None),
         // The committed suite documents answer both kinds.
         SelectorKind::Flow | SelectorKind::Suite => resolve_suite_run(runtime, inputs.areas().with_catalog()?, selector, None),
         SelectorKind::SimpleName | SelectorKind::Fqn => resolve_class(runtime, selector, inputs),
@@ -609,7 +619,8 @@ struct Candidate {
 /// The classes come from the committed suite documents and from one `accio symbol` call. A class of a suite document
 /// runs in the lane of the document. Any other class runs in the test target of the module whose test source root
 /// holds its file ([`module_test_target`]), under the module rule of `--module` ([`check_migrated`]). One
-/// `accio modules` call gives the modules of every file. A class outside every test source root is no candidate.
+/// `accio modules` call gives the modules of every file. A class outside every test source root is no candidate. The
+/// file of a class is read for its JUnit tags only when a test target of its module names a tag.
 fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &ResolutionInputs<'_>) -> Result<Resolution, Refusal> {
     let simple_name = wanted_simple_name(selector);
     let documented = documented_classes(runtime, inputs.areas(), simple_name)?;
@@ -644,7 +655,8 @@ fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &Resolution
             continue;
         };
         let layout = Layout::detect(runtime);
-        let label = match module_test_target(entry, &owner.name)? {
+        let root = ModuleRoot::read(runtime, entry)?;
+        let label = match module_test_target(&root, &owner.name, &|| class_tags(runtime, hit))? {
             Some(name) => {
                 let label = layout.label(&entry.root, name);
                 check_migrated(runtime, inputs.areas(), &owner.name, &entry.root, &label, &fqn).map(|()| label)

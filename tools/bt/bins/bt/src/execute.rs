@@ -20,12 +20,13 @@ use crate::shards::execute_shards;
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
 use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, wildcard_guards};
-use bt_core::modules::bt_wrapper;
+use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
 use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results};
 use bt_core::runtime::{Runtime, SpawnResult, repo_file};
 use bt_core::selector::{
-    Resolution, Selector, SelectorKind, apparent_label, as_filter_or_package, canonical_filter, no_tests_hint, resolve_selector,
+    Resolution, Selector, SelectorKind, apparent_label, as_filter_or_package, canonical_filter, filter_class, no_tests_hint,
+    resolve_selector,
 };
 use bt_core::shard_advice::{ShardAdvice, shard_advice};
 use bt_core::suites::resolve_suite_run;
@@ -277,6 +278,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             }
             let mut resolution = if selector.kind.names_suites() {
                 resolve_suite_run(runtime, areas.with_catalog()?, selector, lane_name)?
+            } else if selector.kind == SelectorKind::Module {
+                // The class of the filter can pick another target of the module: one that includes a tag of the class.
+                resolve_module(runtime, &inputs, &selector.name, explicit_filter.and_then(filter_class))?
             } else {
                 resolve_selector(runtime, selector, &inputs)?
             };
