@@ -14,7 +14,7 @@
   </dependencies>
   <!-- endregion -->
   <extensionPoints>
-    <extensionPoint qualifiedName="com.intellij.indexPatternProvider" interface="com.intellij.psi.search.IndexPatternProvider"/>
+    <extensionPoint qualifiedName="com.intellij.indexPatternProvider" interface="com.intellij.psi.search.IndexPatternProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.lang.findUsagesProvider" beanClass="com.intellij.lang.LanguageExtensionPoint" dynamic="true">
       <with attribute="implementationClass" implements="com.intellij.lang.findUsages.FindUsagesProvider"/>
     </extensionPoint>

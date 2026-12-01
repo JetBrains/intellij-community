@@ -32,6 +32,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
@@ -78,17 +79,27 @@ public final class TodoIndex extends SingleEntryFileBasedIndexExtension<Map<Todo
     }
   };
 
+  private record TodoSubIndexer(@NotNull DataIndexer<TodoIndexEntry, Integer, FileContent> indexer,
+                                @NotNull List<String> patternProviderNames) {
+  }
+
   private final SingleEntryIndexer<Map<TodoIndexEntry, Integer>> myIndexer =
-    new SingleEntryCompositeIndexer<Map<TodoIndexEntry, Integer>, DataIndexer<TodoIndexEntry, Integer, FileContent>, String>(false) {
+    new SingleEntryCompositeIndexer<Map<TodoIndexEntry, Integer>, TodoSubIndexer, String>(false) {
       @Override
-      public @Nullable DataIndexer<TodoIndexEntry, Integer, FileContent> calculateSubIndexer(@NotNull IndexedFile file) {
-        return PlatformIdTableBuilding.getTodoIndexer(file.getFileType());
+      public @Nullable TodoSubIndexer calculateSubIndexer(@NotNull IndexedFile file) {
+        DataIndexer<TodoIndexEntry, Integer, FileContent> indexer = PlatformIdTableBuilding.getTodoIndexer(file.getFileType());
+        if (indexer == null) return null;
+        List<String> patternProviderNames = IndexPatternProvider.EP_NAME.computeIfAbsent(TodoSubIndexer.class, () -> {
+          return IndexPatternProvider.EP_NAME.getExtensionList().stream().map(provider -> provider.getClass().getName()).sorted().toList();
+        });
+        return new TodoSubIndexer(indexer, patternProviderNames);
       }
 
       @Override
-      public @NotNull String getSubIndexerVersion(@NotNull DataIndexer<TodoIndexEntry, Integer, FileContent> indexer) {
+      public @NotNull String getSubIndexerVersion(@NotNull TodoSubIndexer subIndexer) {
+        DataIndexer<TodoIndexEntry, Integer, FileContent> indexer = subIndexer.indexer();
         int version = indexer instanceof VersionedTodoIndexer ? (((VersionedTodoIndexer)indexer).getVersion()) : 0xFF;
-        return indexer.getClass().getName() + ":" + version;
+        return indexer.getClass().getName() + ":" + version + ":" + String.join(",", subIndexer.patternProviderNames());
       }
 
       @Override
@@ -98,7 +109,8 @@ public final class TodoIndex extends SingleEntryFileBasedIndexExtension<Map<Todo
 
       @Override
       protected @Nullable Map<TodoIndexEntry, Integer> computeValue(@NotNull FileContent inputData,
-                                                                    @NotNull DataIndexer<TodoIndexEntry, Integer, FileContent> indexer) {
+                                                                    @NotNull TodoSubIndexer subIndexer) {
+        DataIndexer<TodoIndexEntry, Integer, FileContent> indexer = subIndexer.indexer();
         try {
           Map<TodoIndexEntry, Integer> result = indexer.map(inputData);
           return result.isEmpty() ? null : result;
