@@ -7,7 +7,8 @@ package com.jetbrains.python.codeInsight.fstrings
  * Every consumer reads a spec through [PyFormatSpec.parse], so the annotator, the completion contributor
  * and the documentation providers agree on what a character means. Each consumer still applies its own
  * policy on top. The annotator highlights whatever the syntax allows, and completion offers only what the
- * value type accepts.
+ * value type accepts. A consumer that must know if `format()` accepts the spec reads it through
+ * [PyFormatSpec.parseStrict].
  */
 
 /** The kind of one recognized piece of a format spec. */
@@ -46,9 +47,9 @@ class PyFormatSpecComponent(
 /**
  * A parsed format spec.
  *
- * The scan is lenient on purpose. It classifies each character it recognizes wherever it appears, instead
+ * The scan of [parse] is lenient on purpose. It classifies each character it recognizes wherever it appears, instead
  * of rejecting a spec whose components are out of order, because a partly typed or an invalid spec still
- * needs highlighting and documentation.
+ * needs highlighting and documentation. [parseStrict] rejects such a spec.
  */
 class PyFormatSpec private constructor(
   val text: String,
@@ -115,6 +116,70 @@ class PyFormatSpec private constructor(
     @JvmStatic
     fun parse(text: String, datetime: Boolean = looksLikeDatetime(text)): PyFormatSpec =
       PyFormatSpec(text, if (datetime) parseDatetime(text) else parseStandard(text))
+
+    /**
+     * Parses [text], the decoded spec that follows the colon, by the grammar of `format()` of the builtin types:
+     * `[[fill]align][sign]["z"]["#"]["0"][width][grouping]["." [precision][grouping]][type]`.
+     *
+     * The parser reads the components in the order of CPython and accepts the syntax of the newest Python version.
+     * The fill, each digit and the type are one code point. A `0` after a fill is a part of the width, not
+     * [PyFormatSpecComponentKind.ZERO_PADDING]. The type can be any code point, so the caller checks that the type is known.
+     *
+     * Returns the components in the order of [text], or `null` when [text] does not match the grammar, for example when
+     * more than one code point follows the precision. The result is not a [PyFormatSpec]: a fill or a type outside the BMP
+     * has two chars, and a `Char` getter of [PyFormatSpec] gives only one of them. Read [PyFormatSpecComponent.text].
+     */
+    @JvmStatic
+    fun parseStrict(text: String): List<PyFormatSpecComponent>? {
+      val components = mutableListOf<PyFormatSpecComponent>()
+      var i = 0
+
+      fun take(kind: PyFormatSpecComponentKind, length: Int) {
+        components.add(PyFormatSpecComponent(kind, text.substring(i, i + length), i))
+        i += length
+      }
+
+      fun isAt(chars: String): Boolean = i < text.length && text[i] in chars
+
+      fun codePointLength(index: Int): Int = Character.charCount(text.codePointAt(index))
+
+      fun digitRunLength(): Int {
+        var end = i
+        while (end < text.length && Character.isDigit(text.codePointAt(end))) end += codePointLength(end)
+        return end - i
+      }
+
+      /** Takes a grouping char. Returns false when a second grouping char follows it, which `format()` rejects. */
+      fun takeGrouping(): Boolean {
+        if (!isAt(GROUPING_CHARS)) return true
+        take(PyFormatSpecComponentKind.GROUPING, 1)
+        return !isAt(GROUPING_CHARS)
+      }
+
+      val fillLength = if (text.isEmpty()) 0 else codePointLength(0)
+      val hasFill = fillLength in 1 until text.length && text[fillLength] in ALIGN_CHARS
+      if (hasFill) take(PyFormatSpecComponentKind.FILL, fillLength)
+      if (isAt(ALIGN_CHARS)) take(PyFormatSpecComponentKind.ALIGN, 1)
+      if (isAt(SIGN_CHARS)) take(PyFormatSpecComponentKind.SIGN, 1)
+      if (isAt("z")) take(PyFormatSpecComponentKind.COERCE_NEGATIVE_ZERO, 1)
+      if (isAt("#")) take(PyFormatSpecComponentKind.ALTERNATE_FORM, 1)
+      if (!hasFill && isAt("0")) take(PyFormatSpecComponentKind.ZERO_PADDING, 1)
+      digitRunLength().takeIf { it > 0 }?.let { take(PyFormatSpecComponentKind.WIDTH, it) }
+      if (!takeGrouping()) return null
+      if (isAt(".")) {
+        take(PyFormatSpecComponentKind.PRECISION_MARK, 1)
+        val precisionStart = i
+        digitRunLength().takeIf { it > 0 }?.let { take(PyFormatSpecComponentKind.PRECISION, it) }
+        if (!takeGrouping()) return null
+        if (i == precisionStart) return null
+      }
+      if (i < text.length) {
+        val typeLength = codePointLength(i)
+        if (i + typeLength != text.length) return null
+        take(PyFormatSpecComponentKind.TYPE, typeLength)
+      }
+      return components
+    }
 
     private fun parseDatetime(text: String): List<PyFormatSpecComponent> {
       val components = mutableListOf<PyFormatSpecComponent>()
