@@ -13,9 +13,9 @@ class InlayUnloadingListener : DynamicPluginListener {
   override fun beforePluginUnload(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
     for (editor in EditorFactory.getInstance().allEditors) {
       val document = editor.document
-      closeInlays(editor.inlayModel.getInlineElementsInRange(0, document.textLength - 1))
-      closeInlays(editor.inlayModel.getBlockElementsInRange(0, document.textLength - 1))
-      closeInlays(editor.inlayModel.getAfterLineEndElementsInRange(0, document.textLength - 1))
+      closeInlays(editor.inlayModel.getInlineElementsInRange(0, document.textLength))
+      closeInlays(editor.inlayModel.getBlockElementsInRange(0, document.textLength))
+      closeInlays(editor.inlayModel.getAfterLineEndElementsInRange(0, document.textLength))
     }
   }
 
