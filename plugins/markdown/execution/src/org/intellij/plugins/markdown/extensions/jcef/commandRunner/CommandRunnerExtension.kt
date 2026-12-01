@@ -34,6 +34,7 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.ui.AppUIUtil
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.MarkdownUsageCollector.RUNNER_EXECUTED
@@ -424,15 +425,22 @@ class CommandRunnerExtension(
       return runReadAction {
         for (provider in RunAnythingProvider.EP_NAME.extensionList) {
           val value = provider.findMatchingValue(dataContext, trimmedCmd) ?: continue
+          val runContext = createDataContext(project, localSession, workingDirectory, supportedExecutor(value, executor))
           return@runReadAction TrustedProjectUtil.executeIfTrusted(project) {
             RUNNER_EXECUTED.log(project, place, RunnerType.LINE, provider.javaClass)
             invokeLater {
-              provider.execute(dataContext, value)
+              provider.execute(runContext, value)
             }
           }
         }
         return@runReadAction false
       }
+    }
+
+    private fun supportedExecutor(value: Any, defaultExecutor: Executor): Executor {
+      val wrapper = value as? ChooseRunConfigurationPopup.ItemWrapper<*> ?: return defaultExecutor
+      if (wrapper.value !is RunnerAndConfigurationSettings || wrapper.available(defaultExecutor)) return defaultExecutor
+      return ExecutorRegistry.getInstance().getExecutorById(ToolWindowId.DEBUG) ?: defaultExecutor
     }
 
     private fun createDataContext(project: Project, localSession: Boolean, workingDirectory: String?, executor: Executor? = null): DataContext {

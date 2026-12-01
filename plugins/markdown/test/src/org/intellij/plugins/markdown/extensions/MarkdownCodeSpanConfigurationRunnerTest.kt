@@ -2,17 +2,35 @@ package org.intellij.plugins.markdown.extensions
 
 import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass.getDisplayedLineMarkers
+import com.intellij.execution.Executor
 import com.intellij.execution.RunManager
+import com.intellij.execution.actions.ChooseRunConfigurationPopup.ItemWrapper
 import com.intellij.execution.application.ApplicationConfigurationType
+import com.intellij.execution.configurations.ConfigurationType
+import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.remote.RemoteConfigurationType
 import com.intellij.icons.AllIcons
+import com.intellij.ide.actions.runAnything.RunAnythingAction
+import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider
+import com.intellij.ide.actions.runAnything.activity.RunAnythingProviderBase
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.editor.markup.GutterIconRenderer
+import com.intellij.openapi.wm.ToolWindowId
+import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import kotlinx.coroutines.CompletableDeferred
 import org.assertj.core.api.Assertions.assertThat
+import org.intellij.plugins.markdown.extensions.jcef.commandRunner.CommandRunnerExtension
+import org.intellij.plugins.markdown.extensions.jcef.commandRunner.RunnerPlace
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import javax.swing.Icon
 
@@ -23,6 +41,19 @@ internal class MarkdownCodeSpanConfigurationRunnerTest {
   }
 
   private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
+
+  @Test
+  fun `test code span starts debug-only run configuration with Debug executor`() {
+    assertEquals(ToolWindowId.DEBUG, startedExecutor("Remote Debug", RemoteConfigurationType.getInstance())?.id)
+  }
+
+  @Test
+  fun `test code span starts application run configuration with Run executor`() {
+    assertEquals(DefaultRunExecutor.EXECUTOR_ID, startedExecutor("Application", ApplicationConfigurationType.getInstance())?.id)
+  }
 
   @Test
   fun `test code span run marker is shown for existing run configuration`() {
@@ -167,6 +198,25 @@ internal class MarkdownCodeSpanConfigurationRunnerTest {
     finally {
       runManager.removeConfiguration(settings)
     }
+  }
+
+  private fun startedExecutor(name: String, type: ConfigurationType): Executor? {
+    val project = myFixture.project
+    val settings = RunManager.getInstance(project).createConfiguration(name, type.configurationFactories.single())
+    val executor = CompletableDeferred<Executor?>()
+    ExtensionTestUtil.maskExtensions(RunAnythingProvider.EP_NAME, listOf(object : RunAnythingProviderBase<ItemWrapper<*>>() {
+      override fun findMatchingValue(dataContext: DataContext, pattern: String): ItemWrapper<*>? =
+        if (pattern == name) ItemWrapper.wrap(project, settings) else null
+
+      override fun getCommand(value: ItemWrapper<*>): String = value.text
+
+      override fun execute(dataContext: DataContext, value: ItemWrapper<*>) {
+        executor.complete(RunAnythingAction.EXECUTOR_KEY.getData(dataContext))
+      }
+    }), disposable)
+
+    assertTrue(CommandRunnerExtension.execute(project, null, true, name, DefaultRunExecutor.getRunExecutorInstance(), RunnerPlace.EDITOR))
+    return timeoutRunBlocking { executor.await() }
   }
 
   private fun findRunMarkers(icon: Icon = AllIcons.RunConfigurations.TestState.Run_run): List<LineMarkerInfo<*>> {
