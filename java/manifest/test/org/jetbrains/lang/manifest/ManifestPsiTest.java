@@ -15,39 +15,61 @@
  */
 package org.jetbrains.lang.manifest;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.LightIdeaTestCase;
+import com.intellij.psi.PsiFileFactory;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.LocalTimeCounter;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.lang.manifest.psi.Header;
 import org.jetbrains.lang.manifest.psi.HeaderValue;
 import org.jetbrains.lang.manifest.psi.ManifestFile;
+import org.junit.jupiter.api.Test;
 
-public class ManifestPsiTest extends LightIdeaTestCase {
+import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class ManifestPsiTest {
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
+
+  @Test
   public void testFile() {
-    ManifestFile file = createFile("");
-    assertEquals(0, file.getSections().size());
-    assertNull(file.getMainSection());
-    assertEquals(0, file.getHeaders().size());
+    ReadAction.runBlocking(() -> {
+      ManifestFile file = createFile("");
+      assertEquals(0, file.getSections().size());
+      assertNull(file.getMainSection());
+      assertEquals(0, file.getHeaders().size());
 
-    file = createFile("Header: value\n\nAnother-Header: another value\n");
-    assertEquals(2, file.getSections().size());
-    assertNotNull(file.getMainSection());
-    assertEquals(1, file.getHeaders().size());
-    assertNotNull(file.getHeader("Header"));
-    assertNull(file.getHeader("Another-Header"));
+      file = createFile("Header: value\n\nAnother-Header: another value\n");
+      assertEquals(2, file.getSections().size());
+      assertNotNull(file.getMainSection());
+      assertEquals(1, file.getHeaders().size());
+      assertNotNull(file.getHeader("Header"));
+      assertNull(file.getHeader("Another-Header"));
+    });
   }
 
+  @Test
   public void testHeader() {
-    ManifestFile file = createFile("Header: value\nEmpty-Header:\nBad-Header\n");
-    assertHeaderValue(file, "Header", "value");
-    assertHeaderValue(file, "Empty-Header", "");
-    assertHeaderValue(file, "Bad-Header", null);
+    ReadAction.runBlocking(() -> {
+      ManifestFile file = createFile("Header: value\nEmpty-Header:\nBad-Header\n");
+      assertHeaderValue(file, "Header", "value");
+      assertHeaderValue(file, "Empty-Header", "");
+      assertHeaderValue(file, "Bad-Header", null);
+    });
   }
 
-  private ManifestFile createFile(String text) {
-    PsiFile file = createLightFile("MANIFEST.MF", text);
-    assert file instanceof ManifestFile : file;
-    return (ManifestFile)file;
+  private static ManifestFile createFile(String text) {
+    PsiFile file = PsiFileFactory.getInstance(projectFixture.get().getProject()).createFileFromText(
+      "MANIFEST.MF", FileTypeRegistry.getInstance().getFileTypeByFileName("MANIFEST.MF"), text, LocalTimeCounter.currentTime(), false, false);
+    return assertInstanceOf(ManifestFile.class, file);
   }
 
   private static void assertHeaderValue(ManifestFile file, String name, @Nullable String expected) {

@@ -26,9 +26,9 @@ package org.jetbrains.lang.manifest;
 
 import com.intellij.psi.tree.IElementType;
 import org.jetbrains.lang.manifest.parser.ManifestLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert F. Beeger (robert@beeger.net)

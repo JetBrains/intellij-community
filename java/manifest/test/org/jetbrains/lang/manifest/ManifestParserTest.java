@@ -15,14 +15,28 @@
  */
 package org.jetbrains.lang.manifest;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.impl.DebugUtil;
-import com.intellij.testFramework.LightIdeaTestCase;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.LocalTimeCounter;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert F. Beeger (robert@beeger.net)
  */
-public class ManifestParserTest extends LightIdeaTestCase {
+@TestApplication
+public class ManifestParserTest {
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
+
+  @Test
   public void testEmpty() {
     doTest("",
 
@@ -32,6 +46,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSpaces() {
     doTest("  ",
 
@@ -44,6 +59,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testRandomText() {
     doTest("some text\nmore text",
 
@@ -61,6 +77,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testNoHeader() {
     doTest(" some text",
 
@@ -73,6 +90,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testHeaderBreak1() {
     doTest("Header\n value",
 
@@ -88,6 +106,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testHeaderBreak2() {
     doTest("Header:\n value",
 
@@ -106,6 +125,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testHeaderBreak3() {
     doTest("Header: \n value",
 
@@ -123,6 +143,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testBadHeaderStart() {
     doTest("""
              Name: ab;dir:
@@ -154,6 +175,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testNewLines() {
     doTest("\n\n",
 
@@ -166,6 +188,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimple() {
     doTest("Manifest-Version: 1.0\n",
 
@@ -182,6 +205,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testExtraSpaceInHeaderAssignment() {
     doTest("Manifest-Version : 1.0\n",
 
@@ -198,6 +222,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testMissingSpaceInHeaderAssignment() {
     doTest("Specification-Vendor:name\n",
 
@@ -215,6 +240,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleWithNewLines() {
     doTest("Manifest-Version: 1.0\n\n",
 
@@ -232,6 +258,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleIncomplete() {
     doTest("Manifest-Version:",
 
@@ -248,6 +275,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleIncompleteWithNewLine() {
     doTest("Manifest-Version:\n",
 
@@ -264,6 +292,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleIncompleteWithNewLines() {
     doTest("Manifest-Version:\n\n",
 
@@ -281,6 +310,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleWithContinuation() {
     doTest("""
              Specification-Vendor: Acme
@@ -303,6 +333,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleWithQuotedValue() {
     doTest("Implementation-Vendor: \"Apache Software Foundation\"\n",
 
@@ -321,6 +352,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleHeaderValueStartsWithColon() {
     doTest("Implementation-Vendor: :value\n",
 
@@ -338,6 +370,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleHeaderValueStartsWithEquals() {
     doTest("Implementation-Vendor: =value\n",
 
@@ -355,6 +388,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testSimpleHeaderValueStartsWithSemicolon() {
     doTest("Implementation-Vendor: ;value\n",
 
@@ -372,6 +406,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testTwoHeaders() {
     doTest("""
              Manifest-Version: 1.0
@@ -398,6 +433,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testTwoSections() {
     doTest("""
              Manifest-Version: 1.0
@@ -429,6 +465,7 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
+  @Test
   public void testEmptyMainSection() {
     doTest("\nHeader: value\n",
 
@@ -447,8 +484,13 @@ public class ManifestParserTest extends LightIdeaTestCase {
              """);
   }
 
-  private void doTest(String source, String expected) {
-    PsiFile file = createLightFile("MANIFEST.MF", source);
-    assertEquals(expected, DebugUtil.psiToString(file, false));
+  private static void doTest(String source, String expected) {
+    String actual = ReadAction.computeBlocking(() -> DebugUtil.psiToString(createLightFile(source), false));
+    assertEquals(expected, actual);
+  }
+
+  private static PsiFile createLightFile(String text) {
+    return PsiFileFactory.getInstance(projectFixture.get().getProject()).createFileFromText(
+      "MANIFEST.MF", FileTypeRegistry.getInstance().getFileTypeByFileName("MANIFEST.MF"), text, LocalTimeCounter.currentTime(), false, false);
   }
 }
