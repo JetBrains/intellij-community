@@ -31,7 +31,7 @@
       "name": "air-slow",
       "axis": "category",
       "excludedFromBroadRuns": "fast-lane",
-      "description": "An IDE-free target that is slow by nature: it sweeps many cases through the platform editor of an open project, it creates the production preview of each entry of the showcase catalog, it starts many processes, it starts a real Git process, it checks many generated seeds through a durable store, or it measures the cost of many calls and checks no time. Only `BT --lane fast` leaves it out. A directory run, `BT --lane all`, and the CI configurations run it."
+      "description": "An IDE-free target that is slow by nature: it sweeps many cases through the platform editor of an open project, it creates the production preview of each entry of the showcase catalog, it starts many processes, it starts a real Git process, it checks many generated seeds through a durable store, it measures the cost of many calls and checks no time, or it bounds the work, the heap, or the loaded classes of a large input or of a cold JVM. Only `BT --lane fast` leaves it out. A directory run, `BT --lane all`, and the CI configurations run it."
     },
     {
       "name": "air-integration-ui-flow",
@@ -81,7 +81,10 @@
     "//plugins/air/backend/workflows/git:air-backend-workflows-git-tests_test_lib",
     "//plugins/air/backend/workflows:air-backend-workflows-tests_test_lib",
     "//plugins/air/frontback/cloud:air-cloud-git-tests_test_lib",
+    "//plugins/air/frontback/json:air-json-tests_test_lib",
     "//plugins/air/frontback/sandbox/real-git:air-sandbox-realGit-tests_test_lib",
+    "//plugins/air/frontback/sandbox:air-sandbox-tests_test_lib",
+    "//plugins/air/frontback/session/projection:air-session-projection-tests_test_lib",
     "//plugins/air/frontback/session/runtime:air-session-runtime-tests_test_lib",
     "//plugins/air/frontback/session/ui/real-git:air-session-ui-realGit-tests_test_lib",
     "//plugins/air/frontback/session/view.gui:air-session-view-gui-tests_test_lib",
@@ -91,7 +94,9 @@
     "//plugins/air/frontback/worktree:air-worktree-tests_test_lib",
     "//plugins/air/frontend/llm:air-frontend-llm-tests_test_lib",
     "//plugins/air/frontend/llm/analytics/jcp:air-frontend-llm-analytics-jcp-tests_test_lib",
+    "//plugins/air/frontend/prompt/ui:air-frontend-prompt-ui-tests_test_lib",
     "//plugins/air/frontend/session/view.gui.showcase:air-frontend-session-view-gui-showcase-tests_test_lib",
+    "//plugins/air/frontend/session/view.gui:air-frontend-session-view-gui-tests_test_lib",
     "//plugins/air/shared/airIde/real-git:air-shared-airIde-realGit-tests_test_lib",
     "//plugins/air/shared/airIde:air-shared-airIde-tests_test_lib",
     "//plugins/air/tests/integration/headless/acp-perf:acp-perf_test_lib",
