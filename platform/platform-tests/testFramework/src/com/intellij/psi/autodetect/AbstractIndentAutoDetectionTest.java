@@ -8,6 +8,10 @@ import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * @deprecated Use {@link IndentAutoDetectionTestUtil} with a code insight fixture in a JUnit 5 test.
+ */
+@Deprecated
 @SuppressWarnings("SameParameterValue")
 public abstract class AbstractIndentAutoDetectionTest extends LightPlatformCodeInsightTestCase {
 

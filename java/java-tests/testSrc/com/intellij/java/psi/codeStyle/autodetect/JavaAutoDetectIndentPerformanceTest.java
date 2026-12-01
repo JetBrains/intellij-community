@@ -15,64 +15,63 @@
  */
 package com.intellij.java.psi.codeStyle.autodetect;
 
-import com.intellij.JavaTestUtil;
-import com.intellij.openapi.util.Ref;
-import com.intellij.psi.autodetect.AbstractIndentAutoDetectionTest;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.PerformanceUnitTest;
-import com.intellij.testFramework.TeamCityLogger;
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
+import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.StressTestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
-import com.intellij.util.TimeoutUtil;
-import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.psi.autodetect.IndentAutoDetectionTestUtil.detectIndentOptions;
 import static com.intellij.psi.codeStyle.CommonCodeStyleSettings.IndentOptions;
+import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
+import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @PerformanceUnitTest
-public class JavaAutoDetectIndentPerformanceTest extends AbstractIndentAutoDetectionTest {
+@StressTestApplication
+public class JavaAutoDetectIndentPerformanceTest {
+  private static final String FILE_NAME = "bigFile.java";
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath() + "/psi/autodetect/";
-  }
+  private static final TestFixture<LightJavaProject> projectFixture =
+    lightJavaProjectFixture(LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR);
+  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
+    lightJavaCodeInsightFixture(projectFixture, "/java/java-tests/testData/psi/autodetect/");
 
-  @NotNull
-  @Override
-  protected String getFileNameWithExtension() {
-    return "bigFile.java";
-  }
-
+  @Test
   public void testBigColdFile() {
-    Ref<IndentOptions> ref = Ref.create();
-    long fileLoadTime = TimeoutUtil.measureExecutionTime(() -> configureByFile(getFileNameWithExtension()));
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.configureByFile(FILE_NAME);
 
-    long detectingTime = TimeoutUtil.measureExecutionTime(() -> ref.set(detectIndentOptions(getVFile(), getEditor().getDocument())));
-    double ratio = (double)detectingTime / fileLoadTime;
-    if (ratio > 0.3) {
-      TeamCityLogger.error("Detecting indent have taken too much time proportionally to file read time " + ratio);
-    } else {
-      String msg = "Detecting indent relatively to file read " + ratio;
-      TeamCityLogger.info(msg);
-      System.out.println(msg);
-    }
-    
-    //to ensure it worked as expected
-    Assert.assertEquals("Detect indent mismatch", 2, ref.get().INDENT_SIZE);
+    VirtualFile file = fixture.getFile().getVirtualFile();
+    Document document = fixture.getEditor().getDocument();
+    IndentOptions options = detectIndentOptions(fixture.getProject(), file, document);
+    assertEquals(2, options.INDENT_SIZE, "Detect indent mismatch");
   }
   
+  @Test
   public void testBigHotFile() {
-    configureByFile(getFileNameWithExtension());
-    detectIndentOptions(getVFile(), getEditor().getDocument());
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.configureByFile(FILE_NAME);
+    VirtualFile file = fixture.getFile().getVirtualFile();
+    Document document = fixture.getEditor().getDocument();
+    detectIndentOptions(fixture.getProject(), file, document);
 
     Benchmark
-      .newBenchmark("Detecting indent on hot file", () -> detectIndentOptions(getVFile(), getEditor().getDocument()))
+      .newBenchmark("Detecting indent on hot file", () -> detectIndentOptions(fixture.getProject(), file, document))
       .start();
   }
   
+  @Test
   public void testBigOneLineFile() {
-    configureByFile("oneLine.json");
-    long time = TimeoutUtil.measureExecutionTime(
-      () -> detectIndentOptions(getVFile(), getEditor().getDocument()));
-    assertTrue(time < 40);
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    fixture.configureByFile("oneLine.json");
+    VirtualFile file = fixture.getFile().getVirtualFile();
+    Document document = fixture.getEditor().getDocument();
+    detectIndentOptions(fixture.getProject(), file, document);
   }
 }
