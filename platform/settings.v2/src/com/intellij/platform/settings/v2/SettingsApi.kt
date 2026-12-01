@@ -38,18 +38,27 @@ fun <T> SettingsKey<T>.getValue(psiFile: PsiFile): T = get(SettingsContext.file(
 
 // --- Writes (suspending) ---------------------------------------------------------------------------
 
-/** Writes [value] at the application level. */
+/**
+ * Writes [value] at the application level, when the key reads another value there. See [SettingsKey.set] and
+ * [SettingsKey.store] (ADR 00OKD4).
+ */
 @Experimental
 suspend fun <T> SettingsKey<T>.setValue(value: T): Unit = set(SettingsContext.app(), value)
 
-/** Writes [value] starting at the project level. */
+/**
+ * Writes [value] starting at the project level, when the key reads another value at the project. See
+ * [SettingsKey.set] and [SettingsKey.store] (ADR 00OKD4).
+ */
 @Experimental
 suspend fun <T> SettingsKey<T>.setValue(value: T, project: Project): Unit =
   set(SettingsContext.project(project), value)
 
 // --- Writes (asynchronous) -------------------------------------------------------------------------
 
-/** Queues a write of [value] at the application level, and returns at once. See [SettingsKey.setAsync]. */
+/**
+ * Queues a write of [value] at the application level, and returns at once. The write stores [value] only when the key
+ * reads another value at its turn. See [SettingsKey.setAsync] (ADR 00OKD4).
+ */
 @Experimental
 fun <T> SettingsKey<T>.setAsync(value: T): Unit = setAsync(SettingsContext.app(), value)
 
@@ -59,7 +68,10 @@ fun <T> SettingsKey<T>.setAsync(value: T): Unit = setAsync(SettingsContext.app()
 @Experimental
 operator fun <T> SettingsContext.get(key: SettingsKey<T>): T = key[this]
 
-/** Writes [value] for [key] against this context, as `context[key] = value`. See [SettingsKey.set]. */
+/**
+ * Writes [value] for [key] against this context, as `context[key] = value`, when [key] reads another value there. See
+ * [SettingsKey.set] and [SettingsKey.store] (ADR 00OKD4).
+ */
 @Experimental
 suspend operator fun <T> SettingsContext.set(key: SettingsKey<T>, value: T): Unit = key.set(this, value)
 

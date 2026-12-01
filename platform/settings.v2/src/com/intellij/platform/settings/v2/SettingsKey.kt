@@ -297,6 +297,12 @@ open class SettingsKey<T>(
    * tries the layers that the [layerFilter] and their [key filter][LayerProvider.acceptsKey] accept. It stops at the
    * first one that [offers a locality][LayerProvider.availableLocalities] for the key.
    *
+   * The write stores [value] only when the key reads another value at [context] when the vault applies the write.
+   * The vault compares the values through `equals`, so [T] must have value equality: a value of a type with no value
+   * equality is stored on each write. A key with no stored value reads its default. A skipped write
+   * stores nothing and fires no listener, but it fails on the same checks. Use [store] to store [value] in any case
+   * (ADR 00OKD4).
+   *
    * A key with a [storageKey] needs [context] to pin a slot for every map key up its chain. See [accessFor]. A write
    * at a context of a project that is not open is dropped with a warning (ADR 0155).
    *
@@ -312,9 +318,25 @@ open class SettingsKey<T>(
   }
 
   /**
+   * Writes [value] at [context] as [set] does, also when the key already reads [value]. Use it where the value must
+   * be in the layer, for example to pin a value against a later change of the default (ADR 00OKD4).
+   *
+   * @throws IllegalArgumentException when the key is a [SettingsMapKey], which holds slots and is never written
+   *   directly
+   * @throws ReadOnlySettingsException when the key is [readonly]
+   * @throws SettingsValidationException when [value] fails the [validator]
+   * @throws UnpinnedDiscriminatorException when the key is slotted and [context] pins no slot for its storage chain
+   * @throws IllegalStateException when no layer in the chain takes the write, or another key holds the [identity]
+   */
+  suspend fun store(context: SettingsContext, value: T) {
+    SettingsVault.getInstance().store(context, this, value)
+  }
+
+  /**
    * Queues a write of [value] at [context] as [set] does it, and returns at once. Use it where the caller can neither
    * suspend nor block, such as on the EDT. The vault applies the queued writes one by one, in the order of the calls,
-   * so the last call wins (ADR 00O7S2).
+   * so the last call wins (ADR 00O7S2). The vault checks whether the key reads another value at the turn of the
+   * write, not at the call (ADR 00OKD4).
    *
    * A failed write is logged, and the writes queued after it still apply. A read right after the call can return the
    * old value. Follow the key through a [SettingsChangeListener] to see the new value. [SettingsVault.flush] waits for
@@ -355,9 +377,9 @@ open class SettingsKey<T>(
   /**
    * Registers a [listener] that fires whenever the **stored value** that this key resolves in [context] changes. It
    * fires only when that stored value differs, not on every unrelated write. The stored value is not the value that
-   * a read returns: a write of the default fires it when no layer held a value before (ADR 0044). It gets the key and
-   * [context] but no value. Read `this[context]` in the callback for the current one. The registration ends when
-   * [disposable] is disposed.
+   * a read returns: a [store] of the default fires it when no layer held a value before (ADR 0044, ADR 00OKD4). It
+   * gets the key and [context] but no value. Read `this[context]` in the callback for the current one. The
+   * registration ends when [disposable] is disposed.
    *
    * @throws IllegalArgumentException when this key is a [SettingsMapKey]. Listen on its child keys instead.
    */

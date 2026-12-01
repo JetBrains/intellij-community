@@ -109,12 +109,14 @@ class SettingsChangeListenerTest {
   }
 
   @Test
-  fun `a write of the default fires a contextual listener when no layer held a value`(): Unit = runBlocking {
+  fun `a store of the default fires a contextual listener when no layer held a value, a plain write does not`(): Unit = runBlocking {
     val fires = AtomicInteger(0)
     defaultWrite.addListener(disposable, app) { _, _ -> fires.incrementAndGet() }
 
     defaultWrite[app] = "def"
+    assertEquals(0, fires.get(), "a plain write of the default stores nothing")
 
+    defaultWrite.store(app, "def")
     assertEquals(1, fires.get())  // a synchronous write delivers its listeners before returning
   }
 

@@ -77,9 +77,16 @@ interface SettingsVault {
    */
   suspend fun flush(scopeContext: SettingsContext)
 
-  /** Writes [value] for [key] at [context] or the nearest parent that takes it. Backs [SettingsKey.set], which holds the contract. */
+  /**
+   * Writes [value] for [key] at [context] or the nearest parent that takes it, when [key] reads another value at
+   * [context] (ADR 00OKD4). Backs [SettingsKey.set], which holds the contract. See [store] for a write in any case.
+   */
   @Throws(ReadOnlySettingsException::class, SettingsValidationException::class)
   suspend fun <T> set(context: SettingsContext, key: SettingsKey<T>, value: T)
+
+  /** Writes [value] as [set] does, also when [key] already reads it. Backs [SettingsKey.store], which holds the contract. */
+  @Throws(ReadOnlySettingsException::class, SettingsValidationException::class)
+  suspend fun <T> store(context: SettingsContext, key: SettingsKey<T>, value: T)
 
   /** Queues the write of [set] and returns at once. Backs [SettingsKey.setAsync], which holds the contract. */
   fun <T> setAsync(context: SettingsContext, key: SettingsKey<T>, value: T)

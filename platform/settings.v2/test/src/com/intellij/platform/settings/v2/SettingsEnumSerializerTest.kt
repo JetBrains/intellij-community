@@ -117,7 +117,7 @@ class SettingsEnumSerializerTest {
   @Test
   fun `constants that differ only by the case or an underscore stay distinct`(): Unit = runBlocking {
     for (entry in LookAlikeName.entries) {
-      lookAlike[app] = entry
+      lookAlike.store(app, entry)
 
       assertEquals(entry, lookAlike[app])
       assertEquals(StringValue(entry.name), storedValue(lookAlike))

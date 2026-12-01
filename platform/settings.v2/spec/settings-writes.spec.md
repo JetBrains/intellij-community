@@ -85,6 +85,26 @@ A batch applies several writes and slot operations as one atomic change.
   [ADR 0063](../adr/0063-a-write-waits-for-its-scope-to-be-ready-and-a-read-never-waits.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReadinessGateTest.kt
 
+### What a write stores
+
+- A write must store its value only when the key reads another value at the context of the write. Otherwise it
+  must change no layer, save nothing and fire no listener. See [ADR 00OKD4](../adr/00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- A write of the default of a key with no stored value must store nothing.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- A write at a context of the value that a wider context holds must store nothing.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- The vault must compare the value that the key reads with the new value through `equals`, at the moment when it
+  applies the write. A value of a type with no value equality must be stored on each write.
+- Each `set` entry of a batch must be checked on its own, against the values before the batch.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- An asynchronous write must be checked at its turn, not at the call.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- A skipped write must still fail on a read-only key, on an invalid value and on a slot with no pin.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- `SettingsKey.store` and the `store` entry of a batch must store the value in any case.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+
 ### Asynchronous writes
 
 - `SettingsKey.setAsync` and `SettingsMutationBuilder.applyAsync` must return at once, on any thread, also on the EDT. The vault applies the write later.
@@ -183,4 +203,6 @@ A batch applies several writes and slot operations as one atomic change.
 - An external edit of a config file while a save is pending is lost.
 - A caller cannot learn when its own write reaches the disk, other than through `flush`.
 - A write that reads a value and computes from it inside a batch is not supported.
+- A `set` entry of a batch compares with the values before the batch. So a slot operation and a write into that
+  slot in one batch can skip the write. [IJPL-263615](https://youtrack.jetbrains.com/issue/IJPL-263615) decides it.
 - An asynchronous write that waits for its context delays every asynchronous write behind it, and a flush too.

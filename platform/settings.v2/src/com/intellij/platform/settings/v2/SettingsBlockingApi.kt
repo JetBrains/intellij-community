@@ -15,8 +15,9 @@ import org.jetbrains.annotations.ApiStatus.Experimental
 @Experimental
 object SettingsBlockingApi {
   /**
-   * Writes [value] for [key] at [context] and blocks until the write is applied, as [SettingsKey.set] does. Call it
-   * on a background thread, never on the EDT. A thread with a job or a progress indicator cancels the write with it.
+   * Writes [value] for [key] at [context] and blocks until the write is applied, as [SettingsKey.set] does. So it
+   * stores [value] only when [key] reads another value at [context] (ADR 00OKD4). Call it on a background thread,
+   * never on the EDT. A thread with a job or a progress indicator cancels the write with it.
    * A thread without one, such as a driver call, is not cancellable.
    *
    * @throws IllegalStateException when no layer takes the write, see [SettingsKey.set]

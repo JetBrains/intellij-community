@@ -36,8 +36,9 @@ and a context, but no value: it reads the current value itself.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsChangeListenerTest.kt
 - A contextual listener must not fire when the resolved stored value stays the same.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsChangeListenerTest.kt
-- A contextual listener must compare the stored values, not the values that a read returns. So a write of the
-  default value fires it when no layer held a value before.
+- A contextual listener must compare the stored values, not the values that a read returns. So a `store` of the
+  default value fires it when no layer held a value before. A plain write of that value stores nothing and fires
+  nothing. See [ADR 00OKD4](../adr/00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsChangeListenerTest.kt
 - A contextual listener must ignore other keys and changes outside its context chain.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsChangeListenerTest.kt

@@ -127,12 +127,12 @@ class FileLayerProviderTest {
     assertConfigMatchesSnapshot(dir, "$SNAPSHOT_DIR/$snapshot")
 
   private suspend fun writeAll(context: SettingsContext, s: String, n: Int, b: Boolean, t: List<String?>, m: Map<String, Int?>, o: String?) {
-    str[context] = s
-    num[context] = n
-    flag[context] = b
-    tags[context] = t
-    limits[context] = m
-    opt[context] = o
+    str.store(context, s)
+    num.store(context, n)
+    flag.store(context, b)
+    tags.store(context, t)
+    limits.store(context, m)
+    opt.store(context, o)
   }
 
   /** Asserts the value of each key at [context]. A read sees a completed write at once, before the debounced save. */

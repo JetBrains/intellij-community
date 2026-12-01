@@ -28,7 +28,9 @@ import org.jetbrains.annotations.ApiStatus.Experimental
  *   application, a project and a file.
  * - **In order.** The entries apply in the order added, and each one sees the effect of the earlier ones. A slotted
  *   entry uses the slots that its own context pins (see [accessFor]). An earlier entry that moves a discriminator
- *   does not change where it lands.
+ *   does not change where it lands. One exception: the check whether a [set] entry changes the value of its key
+ *   compares with the values before the batch. An entry that must be stored after a slot operation or
+ *   after another write of the same key uses [store].
  * - **Atomic.** [apply] validates and resolves every entry first, so a rejected entry fails the whole batch before
  *   anything is written. Then it applies them all under one lock, and no other writer interleaves. A read takes no
  *   lock, and it sees the model before the batch or after it, never a part of it (ADR 0136).
@@ -44,9 +46,21 @@ interface SettingsMutationBuilder {
    * Adds a write of [value] for [key] at [context]. A slotted [key] needs its slots pinned on that context. See
    * [SettingsKey.set].
    *
+   * The entry stores [value] only when [key] reads another value at [context]. The check compares with the values
+   * before the batch, not with the entries added before it. Use [store] to store [value] in any case
+   * (ADR 00OKD4).
+   *
    * @param context the context of the entry, or `null` for the current context
    */
   fun <T> set(key: SettingsKey<T>, value: T, context: SettingsContext? = null): SettingsMutationBuilder
+
+  /**
+   * Adds a write of [value] for [key] at [context] as [set] does, also when [key] already reads [value]. See
+   * [SettingsKey.store].
+   *
+   * @param context the context of the entry, or `null` for the current context
+   */
+  fun <T> store(key: SettingsKey<T>, value: T, context: SettingsContext? = null): SettingsMutationBuilder
 
   /**
    * Adds a copy of the [from] slot of [mapKey] to [to] at [context]. See [SettingsMapKey.copySlot].
