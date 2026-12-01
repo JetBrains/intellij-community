@@ -140,6 +140,7 @@
 - generatePreview(com.intellij.modcommand.ActionContext):com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 - pf:getAnchor():com.intellij.psi.PsiElement
 - getFamilyName():java.lang.String
+- p:getFeatureId():java.lang.String
 - getPresentation(com.intellij.modcommand.ActionContext):com.intellij.modcommand.Presentation
 - f:perform(com.intellij.modcommand.ActionContext):com.intellij.modcommand.ModCommand
 *f:com.intellij.refactoring.modplan.ModPlanCommandInterpreter

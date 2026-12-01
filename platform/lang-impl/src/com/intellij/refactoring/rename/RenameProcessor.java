@@ -58,8 +58,8 @@ import com.intellij.usageView.UsageInfo;
 import com.intellij.usageView.UsageViewDescriptor;
 import com.intellij.usageView.UsageViewUtil;
 import com.intellij.util.IncorrectOperationException;
-import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.MultiMap;
 import io.opentelemetry.api.trace.Tracer;
 import org.jetbrains.annotations.ApiStatus;
@@ -159,8 +159,13 @@ public class RenameProcessor extends BaseRefactoringProcessor {
                                                  RenamePsiElementProcessorBase::forcesShowPreview);
     Map<PsiElement, String> renamesOfAddElement = new LinkedHashMap<>(myAllRenames);
     renamesOfAddElement.remove(myPrimaryElement);
-    return ModPlanRenameFlow.run(myProject, myPrimaryElement, myNewName, myRefactoringScope, mySearchInComments, mySearchTextOccurrences,
-                                preview || forcedPreview, myRenamerFactories, renamesOfAddElement);
+    ModPlanFlow.Result result = ModPlanRenameFlow.run(myProject, myPrimaryElement, myNewName, myRefactoringScope, mySearchInComments,
+                                                      mySearchTextOccurrences, preview || forcedPreview, myRenamerFactories,
+                                                      renamesOfAddElement);
+    if (result == ModPlanFlow.Result.DONE) {
+      logScopeStatistics(RenameUsagesCollector.executed);
+    }
+    return result;
   }
 
   @Override

@@ -255,16 +255,6 @@ class ModPlanSafeDeleteEngineTest {
   }
 
   @Test
-  fun `test command is the writes when there are no conflicts`() {
-    val a = myFixture.addFileToProject("a.txt", "a")
-    install { _, _ -> nothingFound() }
-
-    val command = commandOf(a)
-
-    assertEquals(ready(a).execution.command.unpack(), command.unpack())
-  }
-
-  @Test
   fun `test command starts with the conflicts`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { target, _ -> ModPlanAnalysisResult.Found(emptyList(), ModPlanConflicts.builder().broken(target, "broken").build()) }

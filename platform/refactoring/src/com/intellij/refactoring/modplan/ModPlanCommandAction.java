@@ -6,6 +6,7 @@ import com.intellij.codeInspection.util.IntentionName;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
 import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.ModTriggerFeatureUsed;
 import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.psi.PsiElement;
@@ -13,6 +14,7 @@ import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,6 +30,8 @@ import java.util.function.Function;
  *   <li>the non-code usages are shown in the conflicts dialog, where the legacy flow shows them in the usage view;</li>
  *   <li>the command publishes no refactoring event and makes no local history label; the undo of the changes in several files is not
  *   checked;</li>
+ *   <li>the statistics get the feature of {@link #getFeatureId()} after the writes, not the events of the refactoring usage
+ *   collector;</li>
  *   <li>the questions start with the values that the storages of the questions remember, if the action loads them; the answers are not
  *   stored;</li>
  *   <li>batch execution and LSP take the initial values, and the options of a custom question keep the values of the request;</li>
@@ -87,6 +91,14 @@ public class ModPlanCommandAction implements ModCommandAction {
     return myAnchor.getElement();
   }
 
+  /**
+   * @return the feature that the statistics get when the command of the action has written its changes; by default the id of the
+   * refactoring. A fix overrides it, so that the statistics tell the fix from the refactoring.
+   */
+  protected @NonNls @NotNull String getFeatureId() {
+    return myRefactoring.id();
+  }
+
   @Override
   @SuppressWarnings("DialogTitleCapitalization")
   public @NotNull String getFamilyName() {
@@ -113,7 +125,8 @@ public class ModPlanCommandAction implements ModCommandAction {
           }
           return afterPlan.passValue(ModCommand.showConflictsAtPlaces(
               readyPlan.getConflicts().toShowConflictsWithNonCodeUsages(currentAnchor))
-                                       .andThen(readyPlan.getExecution().getCommand()));
+                                       .andThen(readyPlan.getExecution().getCommand())
+                                       .andThen(new ModTriggerFeatureUsed(getFeatureId())));
         });
     return ModPlanCommandInterpreter.interpret(myRefactoring.title(), myRequest, myLoadsRememberedValues, chainFunction);
   }

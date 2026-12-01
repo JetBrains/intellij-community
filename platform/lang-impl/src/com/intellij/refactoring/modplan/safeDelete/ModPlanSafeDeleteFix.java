@@ -12,6 +12,7 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,6 +39,11 @@ public class ModPlanSafeDeleteFix extends ModPlanCommandAction {
   @Override
   public final @NotNull String getFamilyName() {
     return RefactoringBundle.message("safe.delete.family");
+  }
+
+  @Override
+  protected final @NonNls @NotNull String getFeatureId() {
+    return "refactoring.safeDelete.fix";
   }
 
   @Override

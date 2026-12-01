@@ -22,8 +22,8 @@ import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.RefactoringUsageCollector
 import com.intellij.refactoring.listeners.RefactoringEventData
 import com.intellij.refactoring.listeners.RefactoringEventListener
-import com.intellij.refactoring.modplan.ModPlanAnalysisResult
 import com.intellij.refactoring.modplan.ModPlan
+import com.intellij.refactoring.modplan.ModPlanAnalysisResult
 import com.intellij.refactoring.modplan.ModPlanChain
 import com.intellij.refactoring.modplan.ModPlanConflictKind
 import com.intellij.refactoring.modplan.ModPlanExecutionResult
@@ -198,8 +198,10 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
     fun plan(answeredRequest: ModPlanRequest): PlannedRun? {
       val title = refactoring.title()
       if (!interactive) {
-        val planned = inBackground(project, title) { planned(refactoring.plan(answeredRequest), request) } ?: return null
-        return PlannedRun(planned, answeredRequest.optionValues(), ModPlanFinalStep { refactoring.plan(it) })
+        val searchStart = System.currentTimeMillis()
+        val planned = inBackground(project, title) { planned(refactoring.plan(answeredRequest), request) }
+        RefactoringUsageCollector.USAGES_SEARCHED.log(refactoring.javaClass, planned == null, System.currentTimeMillis() - searchStart)
+        return PlannedRun(planned ?: return null, answeredRequest.optionValues(), ModPlanFinalStep { refactoring.plan(it) })
       }
       val finished = ModPlanUiInterpreter.getInstance().interpret(title, answeredRequest, refactoring::chain) ?: return null
       // The step of the plan runs here, after every question: the search and the edits that the user waits for.

@@ -19,6 +19,7 @@ import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring;
 import com.intellij.refactoring.rename.RenameUtil;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,6 +65,11 @@ public final class ModPlanRenameFix extends ModPlanCommandAction {
   @Override
   public @NotNull String getFamilyName() {
     return CodeInsightBundle.message("rename.element.family");
+  }
+
+  @Override
+  protected @NonNls @NotNull String getFeatureId() {
+    return "refactoring.rename.fix";
   }
 
   @Override
