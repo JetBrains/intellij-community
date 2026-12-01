@@ -79,6 +79,7 @@ import com.intellij.platform.locking.impl.NestedLocksThreadingSupport;
 import com.intellij.platform.locking.impl.listeners.ErrorHandler;
 import com.intellij.platform.locking.impl.listeners.LegacyProgressIndicatorProvider;
 import com.intellij.platform.locking.impl.listeners.LockAcquisitionListener;
+import com.intellij.psi.PsiLock;
 import com.intellij.psi.util.ReadActionCache;
 import com.intellij.ui.ComponentUtil;
 import com.intellij.ui.scale.JBUIScale;
@@ -1474,6 +1475,8 @@ public final class ApplicationImpl extends ClientAwareComponentManager implement
         SuvorovProgress.dispatchEventsUntilComputationCompletes(deferred);
         return Unit.INSTANCE;
       });
+      PsiLock.setUrgentEventsDispatcher(SuvorovProgress.INSTANCE::dispatchImportantEvents);
+      Disposer.register(app, () -> PsiLock.setUrgentEventsDispatcher(null));
     });
 
     app.addApplicationListener(new ApplicationListener() {
