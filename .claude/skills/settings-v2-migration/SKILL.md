@@ -22,7 +22,8 @@ Look for a feature that already uses the keys, and read how it does each step.
 
 1. **Inventory.** List each property of the state of the component: its type, its default, who reads it, who writes
    it, and on which thread. List the settings page, the actions, and each other writer. Find the references to the
-   component class outside the module: descriptors, `ide-settings-model.json`, generated lists.
+   component class outside the module: descriptors, `ide-settings-model.json`, generated lists. Find the state of
+   the same setting in other components, for example a map that remembers a value of the setting per UI theme.
 2. **Classify each property.** Use [Decisions](#decisions). The result is a table: key name, type, default,
    locality, storage, or "not a setting". Show the table to the user, and wait for the answer before you write
    code.
@@ -34,6 +35,33 @@ Look for a feature that already uses the keys, and read how it does each step.
 7. **Settings page.** Bind each input to its keys. See [Settings page](#settings-page).
 8. **Migration.** Import the state of the component into the keys once. See [Migration](#migration).
 9. **Tests.** Functional tests of the migration, the writes, and the settings page. See [Tests](#tests).
+
+## The keys are the source of truth
+
+After the migration the keys hold the setting. The component can keep a copy of the values for compatibility, as a
+temporary step.
+
+- Each read goes through the keys. This covers the consumers, the code of the feature, and the old API when it
+  stays as a facade.
+- A read uses the context that the caller has: a project or a file. Then a project or a directory can override the
+  value. A setting that clearly belongs to the application, such as the scale of the UI, reads the application
+  context.
+- Every writer writes the key. Do not tell one writer from another to decide whether to store a value, for example
+  a user from a UI theme switch.
+- Do not keep the component as the runtime value and the keys as a copy of it. The signs of this shape: a mirror
+  that copies each change of the component into a key, a pull of the stored keys into the component at startup, a
+  flag that tells a state load from a change by the user.
+
+### The write of the component is a temporary step
+
+A writer also writes the component only for one of these reasons. Mark the write with the id of the issue that
+removes it.
+
+- Remote development: the synchronization between the frontend and the backend works on the component. IJPL-262873
+  removes the write.
+- Settings sync of a roaming component: it works on the files of the component. IJPL-263555 removes the write.
+
+An older build that runs on the same configuration is not a reason. Settings v2 comes with a major update.
 
 ## Decisions
 
@@ -59,6 +87,16 @@ there as before
 
 A value that is right only for one OS goes into the platform per-OS storage: declare the key with
 `storageKey = PER_OS_SETTINGS`. Do not make it environmental, and do not declare a map key of your own for the OS.
+
+### A value per value of another setting
+
+A setting can hold one value for each value of another setting: an editor color scheme per UI theme, an option per
+language. Such a setting is a child key of a map key, and the other setting is the discriminator. See the
+multidimensional settings spec. A change of the discriminator then writes nothing, and only the resolved value
+changes.
+
+The signs: a map in the state of this component or of another one, or a writer that changes the setting when the
+other setting changes.
 
 ### Context
 
@@ -93,13 +131,18 @@ it to the user. A change of the engine goes through a YouTrack issue and a discu
 ## Writes
 
 - A write suspends. A writer that cannot suspend, such as an action or a settings page on the EDT, launches the
-  write in a coroutine scope of the feature and returns.
+  write in a coroutine scope of the feature and returns. A feature has one such launcher, also when it has
+  several groups of keys. The platform has no helper for it yet (IJPL-261938), so the feature writes its own. Take
+  the shape from a reference migration.
 - Values that belong together go in one batch (`SettingsContext.mutate()`), so a reader never sees a part of them.
 - An interface element shows the stored state. It can show the old value for a moment after a write. This is
   expected. Do not block the EDT to hide it.
 - A writer only writes. It does not refresh the consumers of the value.
 - A read at startup can come before the migration. It then gets the default. So code that decides something at
   startup follows the key, and does not read it only once.
+- A default that reads the component is only for a key that the IDE reads very early at startup, where a wrong
+  first value does visible harm even once, such as the scale of the UI. `UISettingsKeys` is the model. Every other
+  key has a plain default.
 - Do not write a value that the key already resolves to, when no layer stores it. Such a write stores the default
   and pins it.
 
@@ -112,6 +155,8 @@ with no writer of the feature, for example through a migration, a config file ed
 - A consumer that must react to a value follows its key through a listener
   (`key.addListener(disposable, context, listener)`).
 - No "write, then refresh" function. No callback or flag that tells a writer what to refresh.
+- A changed value takes effect when the key changes, not at the next start. The exception is a value that
+  technically cannot change in a running IDE, such as a change of the set of plugins.
 - A reaction that needs more than the key and the context gets it at the time of the reaction, not from the writer.
 - A consumer that already shows a value, and gets a change of only that value, takes the new value. It does not
   rebuild itself.
