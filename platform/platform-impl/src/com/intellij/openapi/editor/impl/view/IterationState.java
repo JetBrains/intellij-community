@@ -316,6 +316,26 @@ public final class IterationState {
     @FontStyle int defaultFontType
   ) {
     /**
+     * Reads the values that an iteration without a caret needs.
+     * Its caller must read only the font type, the foreground and the font families of the steps.
+     * The other values stay empty.
+     */
+    public static @NotNull Appearance ofFonts(@NotNull EditorEx editor) {
+      EditorColorsScheme scheme = editor.getColorsScheme();
+      TextAttributes defaultAttributes = scheme.getAttributes(HighlighterColors.TEXT);
+      return new Appearance(
+        false,
+        false,
+        null,
+        null,
+        null,
+        scheme.getDefaultBackground(),
+        scheme.getDefaultForeground(),
+        defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType()
+      );
+    }
+
+    /**
      * Reads the values from {@code editor}.
      */
     public static @NotNull Appearance of(@NotNull EditorEx editor) {

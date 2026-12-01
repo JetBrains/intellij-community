@@ -121,7 +121,9 @@ class LineChunk {
       false,
       true,
       false,
-      false
+      false,
+      IterationState.Appearance.ofFonts(editor),
+      null
     );
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
