@@ -32,6 +32,13 @@ class EventsFlowService {
     LOG.debug("Before synchronized")
     synchronized(getLock(sharedEventDto.eventId)) {
       LOG.debug("Start synchronized")
+      // The client posts over HttpURLConnection, which re-sends a POST when the connection drops before the response.
+      // The repeated request carries the same eventId; its first copy was registered and awaited under this lock,
+      // so the event must not enter the lists a second time (the subscribers would process it twice).
+      if (eventsLatchLock.readLock().withLock { eventsLatch.containsKey(sharedEventDto.eventId) }) {
+        LOG.info("Event ${sharedEventDto.eventId} (${sharedEventDto.eventName}) is already registered, the repeated request is ignored")
+        return
+      }
       var timeout: Long
       val latch = CountDownLatch(subscribersPerProcessLock.readLock().withLock {
         // One process with many subscribers == one subscriber
