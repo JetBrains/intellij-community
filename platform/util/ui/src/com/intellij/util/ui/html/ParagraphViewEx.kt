@@ -179,7 +179,7 @@ open class ParagraphViewEx(elem: Element) : ParagraphView(elem) {
           if (child.element.name != "img") continue
           val document = document as HTMLDocument
           val mode = imageAlignmentInputs?.get(child)?.mode ?: child.resolveImageAlignment(document)
-          if (mode == ImageAlignment.TOP) offsets[index] -= topInset
+          if (mode.isRowTop) offsets[index] -= topInset
         }
       }
     }

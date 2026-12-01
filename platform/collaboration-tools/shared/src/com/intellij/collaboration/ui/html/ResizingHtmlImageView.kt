@@ -85,7 +85,10 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
 
   override fun getBreakWeight(axis: Int, pos: Float, len: Float): Int {
     if (axis != X_AXIS) return BadBreakWeight
-    val size = (loader.state as? ImageLoader.State.Loaded)?.dimension ?: return BadBreakWeight
+    val size = when (val state = loader.state) {
+      is ImageLoader.State.Loaded -> state.dimension
+      ImageLoader.State.NotLoaded, is ImageLoader.State.Loading -> return BadBreakWeight
+    }
 
     var view = parent
     while (view != null && view !is FlowView) view = view.parent
