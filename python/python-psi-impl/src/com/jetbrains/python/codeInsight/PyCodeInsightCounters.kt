@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.LongAdder
  * a larger problem from a problem built more than once.
  * For generic classes, it counts type parameter queries, evaluations, and cache bypasses.
  * For the pytest support, it counts the stub index scans for the fixture decorators.
+ * For the Celery support, it counts the string searches for the task names of a function.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
@@ -63,6 +64,7 @@ object PyCodeInsightCounters {
     FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
     /** The computations of [com.jetbrains.python.psi.resolve.isPackageKnownMissing] for one file and one spec. */
     PACKAGE_MISSING_COMPUTATIONS("packaging.missing.computations"),
+    CELERY_TASK_NAME_SEARCHES("celery.taskName.searches"),
   }
 
   /** The counter values at one moment. */

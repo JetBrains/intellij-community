@@ -72,7 +72,7 @@ class PyStubVersionTest : PyCodeInsightTestCase() {
   }
 
   private companion object {
-    const val PINNED = "128:fd87c7bdf1ec0b2abac10c3632020d15e340fb1a5e5485dc9628041b7b6cb7e1"
+    const val PINNED = "129:fd87c7bdf1ec0b2abac10c3632020d15e340fb1a5e5485dc9628041b7b6cb7e1"
 
     @Suppress("NonAsciiCharacters")
     val PY_SAMPLE = """
