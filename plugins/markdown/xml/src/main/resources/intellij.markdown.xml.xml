@@ -8,6 +8,7 @@
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.xml.analysis"/>
@@ -30,5 +31,6 @@
   </extensions>
   <extensions defaultExtensionNs="org.intellij.markdown">
     <additionalFenceLanguageSuggester implementation="org.intellij.plugins.markdown.xml.EmbeddedTokensSuggester"/>
+    <livePreviewImageSpecProvider implementation="org.intellij.plugins.markdown.xml.HtmlLivePreviewImageSpecProvider"/>
   </extensions>
 </idea-plugin>

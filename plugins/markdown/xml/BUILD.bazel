@@ -42,6 +42,7 @@ jvm_library(
         "//xml/xml-psi-api:psi",
         "//platform/core-impl",
         "//platform/lang-impl",
+        "//platform/editor-ui-api:editor-ui",
     ],
 )
 ### auto-generated section `build intellij.markdown.xml` end

@@ -95,6 +95,9 @@ fun computeLivePreviewSpecs(file: PsiFile, editor: Editor, configuration: Markdo
           listOfNotNull(it.toDecorationSpecs(editor, configuration), it.toCodeFontSpec())
         MarkdownElementTypes.CODE_FENCE ->
           listOfNotNull(it.toDecorationSpecs(editor, configuration), it.toCodeFontSpec()) + it.toFenceSpecs()
+        MarkdownElementTypes.HTML_BLOCK, MarkdownTokenTypes.HTML_TAG ->
+          if (configuration.isProhibited(MarkdownLivePreviewConfiguration.IMAGES) || it.isInsideTable() || it.isInsideHeader()) emptyList()
+          else MarkdownLivePreviewImageSpecProvider.EP_NAME.extensionList.flatMap { provider -> provider.getImageSpecs(it, editor) }
         else -> listOfNotNull(it.toDecorationSpecs(editor, configuration))
       }
     }
@@ -290,6 +293,8 @@ private fun PsiElement.toAlertTitleSpec(): MarkdownLivePreviewSpec.AlertTitle? {
 
 private fun PsiElement.isInsideTable(): Boolean = PsiTreeUtil.getParentOfType(this, MarkdownTable::class.java) != null
 
+private fun PsiElement.isInsideHeader(): Boolean = PsiTreeUtil.getParentOfType(this, MarkdownHeader::class.java) != null
+
 private fun MarkdownHeader.toHeadingSpec(
   editor: Editor,
   configuration: MarkdownLivePreviewConfiguration,
@@ -315,12 +320,16 @@ private fun PsiElement.toImageSpec(editor: Editor): MarkdownLivePreviewSpec.Imag
   val image = this as? MarkdownImage ?: return null
   val link = image.exclamationMark?.nextSibling ?: return null
   val linkDestination = image.linkDestination ?: LinkDefinitions.findFor(link)?.linkDestination ?: return null
-  val destination = linkDestination.text.markdownDestination()
+  return image.toLivePreviewImageSpec(editor, linkDestination.text.markdownDestination(), image.collectLinkDescriptionText().orEmpty())
+}
+
+/** The image spec of this element, or null when live preview does not show an image from [destination]. */
+@ApiStatus.Internal
+fun PsiElement.toLivePreviewImageSpec(editor: Editor, destination: String, altText: String): MarkdownLivePreviewSpec.Image? {
   val isBrowserOwned = MarkdownPreviewPathResolver.isBrowserOwned(destination)
   if (!destination.isLocalDestination() && !isBrowserOwned) return null
-  val range = image.wholeLineRange() ?: image.textRange
-  val altText = image.collectLinkDescriptionText()?.let(StringUtil::collapseWhiteSpace).orEmpty()
-  val placeholderText = altText.ifEmpty { MarkdownBundle.message("markdown.live.preview.image.placeholder") }
+  val range = wholeLineRange() ?: textRange
+  val placeholderText = StringUtil.collapseWhiteSpace(altText).ifEmpty { MarkdownBundle.message("markdown.live.preview.image.placeholder") }
   val spec = MarkdownLivePreviewSpec.Image(range.toMarkdownLivePreviewRange(), destination, placeholderText, isBrowserOwned)
   if (!editor.isProjectTrusted()) return spec.copy(failure = MarkdownLivePreviewSpec.ImageFailure.UNTRUSTED)
   val loaded = editor.getOrCreateMarkdownLivePreviewImageManager().findImage(destination) ?: return spec
