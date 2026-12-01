@@ -11,6 +11,16 @@ data class MatchData(val matched: Boolean,
     return TextMateByteRange(byteOffsets[endIndex - 1].byteOffset(), byteOffsets[endIndex].byteOffset())
   }
 
+  /** The start of the whole match, without the range object of [byteRange]. */
+  internal fun startByteOffset(): Int {
+    return byteOffsets[0]
+  }
+
+  /** True when the whole match is empty, without the range object of [byteRange]. */
+  internal fun isEmptyMatch(): Boolean {
+    return byteOffsets[0] == byteOffsets[1]
+  }
+
   fun charRange(textMateString: TextMateString, group: Int = 0): TextMateCharRange {
     return textMateString.charRangeByByteRange(byteRange(group))
   }

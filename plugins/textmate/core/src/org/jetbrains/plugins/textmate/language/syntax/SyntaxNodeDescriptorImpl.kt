@@ -1,6 +1,8 @@
 package org.jetbrains.plugins.textmate.language.syntax
 
 import org.jetbrains.plugins.textmate.Constants
+import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateCompiledRule
+import kotlin.concurrent.Volatile
 
 /**
  * Memory-compact implementation of [SyntaxNodeDescriptor].
@@ -137,6 +139,13 @@ internal class SyntaxNodeDescriptorImpl private constructor(
       return SyntaxNodeDescriptorImpl(meta, if (payload.isEmpty()) EMPTY_NODE_DATA else payload.toTypedArray())
     }
   }
+
+  /**
+   * The child rules in the form of the matcher, built on the first match of the node.
+   * Two threads can build it at the same time. Both forms are equal, and either one can stay.
+   */
+  @Volatile
+  internal var compiledRule: TextMateCompiledRule? = null
 
   override fun getStringAttribute(key: Constants.StringKey): CharSequence? {
     val bit = stringKeyBit(key)

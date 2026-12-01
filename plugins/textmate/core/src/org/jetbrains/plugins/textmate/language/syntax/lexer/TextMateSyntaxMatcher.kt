@@ -4,6 +4,7 @@ import kotlinx.coroutines.Runnable
 import org.jetbrains.plugins.textmate.Constants
 import org.jetbrains.plugins.textmate.language.syntax.InjectionNodeDescriptor
 import org.jetbrains.plugins.textmate.language.syntax.SyntaxNodeDescriptor
+import org.jetbrains.plugins.textmate.language.syntax.SyntaxNodeDescriptorImpl
 import org.jetbrains.plugins.textmate.language.syntax.selector.TextMateSelectorWeigher
 import org.jetbrains.plugins.textmate.language.syntax.selector.TextMateWeigh
 import org.jetbrains.plugins.textmate.regex.DefaultRegexProvider
@@ -59,21 +60,25 @@ class TextMateSyntaxMatcherImpl(
     injections: List<InjectionNodeDescriptor>,
     checkCancelledCallback: Runnable?,
   ): TextMateLexerState {
-    var resultState = TextMateLexerState.notMatched(syntaxNodeDescriptor)
-    val children = syntaxNodeDescriptor.children
-    for (child in children) {
-      resultState = moreImportantState(resultState,
-                                       matchFirstChild(syntaxNodeDescriptor = child,
-                                                       string = string,
-                                                       byteOffset = byteOffset,
-                                                       matchBeginPosition = matchBeginPosition,
-                                                       matchBeginString = matchBeginString,
-                                                       priority = priority,
-                                                       currentScope = currentScope))
-      if (resultState.matchData.matched && resultState.matchData.byteRange().start == byteOffset) {
-        // Optimization. There cannot be anything more `important` than the current state matched from the very beginning
-        break
-      }
+    val compiledRule = compiledRule(syntaxNodeDescriptor)
+    val searchCache = compiledRule.searchCache(string.id)
+    val flags = (if (matchBeginPosition) TextMateCompiledRule.FLAG_MATCH_BEGIN_POSITION else 0) or
+                (if (matchBeginString) TextMateCompiledRule.FLAG_MATCH_BEGIN_STRING else 0)
+    val best = matchEntries(entries = compiledRule.entries,
+                            searchCache = searchCache,
+                            string = string,
+                            byteOffset = byteOffset,
+                            flags = flags,
+                            priority = priority,
+                            currentScope = currentScope)
+    val resultState = if (best == null) {
+      TextMateLexerState.notMatched(syntaxNodeDescriptor)
+    }
+    else if (best is TextMateCompiledRule.Leaf) {
+      TextMateLexerState(best.node, searchCache.results[best.slot]!!, priority, byteOffset, string)
+    }
+    else {
+      best as TextMateLexerState
     }
     return moreImportantState(resultState, matchInjections(syntaxNodeDescriptor = syntaxNodeDescriptor,
                                                            string = string,
@@ -115,47 +120,135 @@ class TextMateSyntaxMatcherImpl(
     return regexProvider.withString(s, body)
   }
 
-  private fun matchFirstChild(
-    syntaxNodeDescriptor: SyntaxNodeDescriptor,
+  private fun compiledRule(syntaxNodeDescriptor: SyntaxNodeDescriptor): TextMateCompiledRule {
+    if (syntaxNodeDescriptor !is SyntaxNodeDescriptorImpl) {
+      return TextMateCompiledRule.compile(syntaxNodeDescriptor)
+    }
+    return syntaxNodeDescriptor.compiledRule ?: TextMateCompiledRule.compile(syntaxNodeDescriptor).also {
+      syntaxNodeDescriptor.compiledRule = it
+    }
+  }
+
+  /**
+   * Finds the most important match among [entries], as [moreImportantState] would choose it.
+   * All candidates have the same priority, so the earlier entry wins a tie.
+   *
+   * Returns null when nothing matches, a [TextMateCompiledRule.Leaf] whose result is in [searchCache],
+   * or the state that a [TextMateCompiledRule.Nested] entry matched.
+   * Only the result becomes a [TextMateLexerState], so a step allocates no state for a losing child.
+   */
+  private fun matchEntries(
+    entries: Array<Any>,
+    searchCache: TextMateCompiledRule.SearchCache,
     string: TextMateString,
     byteOffset: TextMateByteOffset,
-    matchBeginPosition: Boolean,
-    matchBeginString: Boolean,
+    flags: Int,
     priority: TextMateWeigh.Priority,
     currentScope: TextMateScope,
-    checkCancelledCallback: Runnable? = null,
-  ): TextMateLexerState {
-    val match = syntaxNodeDescriptor.getStringAttribute(Constants.StringKey.MATCH)
-    if (match != null) {
-      return if (match.isEmpty()) {
-        TextMateLexerState.notMatched(syntaxNodeDescriptor)
+  ): Any? {
+    var best: Any? = null
+    var bestMatch: MatchData = MatchData.NOT_MATCHED
+    for (entry in entries) {
+      val candidate: Any?
+      val candidateMatch: MatchData
+      if (entry is TextMateCompiledRule.Leaf) {
+        candidate = entry
+        candidateMatch = matchLeaf(entry, searchCache, string, byteOffset, flags)
+      }
+      else if (entry is TextMateCompiledRule.Group) {
+        candidate = matchEntries(entry.entries, searchCache, string, byteOffset, flags, priority, currentScope)
+        candidateMatch = candidateMatchData(candidate, searchCache)
       }
       else {
-        regexProvider.withRegex(match) { regex ->
-          val matchData = regex.match(string, byteOffset, matchBeginPosition, matchBeginString, checkCancelledCallback)
-          TextMateLexerState(syntaxNodeDescriptor, matchData, priority, byteOffset, string)
+        // container nodes only group their children; injections are matched once per scan
+        // at the top level, not on every nesting level
+        val state = matchRule(syntaxNodeDescriptor = (entry as TextMateCompiledRule.Nested).node,
+                              string = string,
+                              byteOffset = byteOffset,
+                              matchBeginPosition = flags and TextMateCompiledRule.FLAG_MATCH_BEGIN_POSITION != 0,
+                              matchBeginString = flags and TextMateCompiledRule.FLAG_MATCH_BEGIN_STRING != 0,
+                              priority = priority,
+                              currentScope = currentScope,
+                              injections = emptyList(),
+                              checkCancelledCallback = null)
+        candidate = state
+        candidateMatch = state.matchData
+      }
+      if (candidateMatch.matched &&
+          (!bestMatch.matched ||
+           candidateMatch.startByteOffset() < bestMatch.startByteOffset() &&
+           (!candidateMatch.isEmptyMatch() || bestMatch.isEmptyMatch() || candidateHasBegin(candidate)))) {
+        best = candidate
+        bestMatch = candidateMatch
+      }
+      if (bestMatch.matched && bestMatch.startByteOffset() == byteOffset.offset) {
+        // Optimization. There cannot be anything more `important` than the current state matched from the very beginning
+        break
+      }
+    }
+    return best
+  }
+
+  private fun candidateMatchData(candidate: Any?, searchCache: TextMateCompiledRule.SearchCache): MatchData {
+    return if (candidate == null) {
+      MatchData.NOT_MATCHED
+    }
+    else if (candidate is TextMateCompiledRule.Leaf) {
+      searchCache.results[candidate.slot]!!
+    }
+    else {
+      (candidate as TextMateLexerState).matchData
+    }
+  }
+
+  private fun candidateHasBegin(candidate: Any?): Boolean {
+    return if (candidate is TextMateCompiledRule.Leaf) candidate.hasBegin else hasBeginKey(candidate as TextMateLexerState)
+  }
+
+  /**
+   * Matches the pattern of [leaf], or gives back the result of an earlier search on the same string.
+   * The reuse rules are the rules of [org.jetbrains.plugins.textmate.regex.RememberingLastMatchRegexFactory].
+   * A search from an earlier start that found no match, or a match at or after [byteOffset], gives the same result.
+   * A `\G` or `\A` pattern reuses a result only for the same start and the same anchor flags.
+   * A `\K` pattern reuses a match only for the same start. Its result with no match stays valid for a later start.
+   */
+  private fun matchLeaf(
+    leaf: TextMateCompiledRule.Leaf,
+    searchCache: TextMateCompiledRule.SearchCache,
+    string: TextMateString,
+    byteOffset: TextMateByteOffset,
+    flags: Int,
+  ): MatchData {
+    val slot = leaf.slot
+    val searchStart = searchCache.searchStarts[slot]
+    if (searchStart >= 0 && searchStart <= byteOffset.offset) {
+      val searchFlags = searchCache.searchFlags[slot].toInt()
+      val sameStart = searchStart == byteOffset.offset
+      if ((!leaf.hasBeginStringAnchor ||
+           sameStart && (searchFlags and TextMateCompiledRule.FLAG_MATCH_BEGIN_STRING) == (flags and TextMateCompiledRule.FLAG_MATCH_BEGIN_STRING)) &&
+          (!leaf.hasBeginPositionAnchor ||
+           sameStart && (searchFlags and TextMateCompiledRule.FLAG_MATCH_BEGIN_POSITION) == (flags and TextMateCompiledRule.FLAG_MATCH_BEGIN_POSITION))) {
+        val lastMatch = searchCache.results[slot]!!
+        if (!lastMatch.matched || lastMatch.startByteOffset() >= byteOffset.offset && (!leaf.hasMatchStartReset || sameStart)) {
+          return lastMatch
         }
       }
     }
-    val begin = syntaxNodeDescriptor.getStringAttribute(Constants.StringKey.BEGIN)
-    if (begin != null) {
-      return if (begin.isEmpty()) {
-        TextMateLexerState.notMatched(syntaxNodeDescriptor)
-      }
-      else {
-        regexProvider.withRegex(begin) { regex ->
-          val matchData = regex.match(string, byteOffset, matchBeginPosition, matchBeginString, checkCancelledCallback)
-          TextMateLexerState(syntaxNodeDescriptor, matchData, priority, byteOffset, string)
-        }
-      }
+    val matchData = searchLeaf(leaf, string, byteOffset, flags)
+    searchCache.searchStarts[slot] = byteOffset.offset
+    searchCache.searchFlags[slot] = flags.toByte()
+    searchCache.results[slot] = matchData
+    return matchData
+  }
+
+  private fun searchLeaf(leaf: TextMateCompiledRule.Leaf, string: TextMateString, byteOffset: TextMateByteOffset, flags: Int): MatchData {
+    return regexProvider.withRegex(leaf.pattern) { regex ->
+      regex.match(string = string,
+                  byteOffset = byteOffset,
+                  matchBeginPosition = flags and TextMateCompiledRule.FLAG_MATCH_BEGIN_POSITION != 0,
+                  matchBeginString = flags and TextMateCompiledRule.FLAG_MATCH_BEGIN_STRING != 0,
+                  checkCancelledCallback = null)
     }
-    if (syntaxNodeDescriptor.getStringAttribute(Constants.StringKey.END) != null) {
-      return TextMateLexerState.notMatched(syntaxNodeDescriptor)
-    }
-    // container nodes only group their children; injections are matched once per scan
-    // at the top level, not on every nesting level
-    return matchRule(syntaxNodeDescriptor, string, byteOffset, matchBeginPosition, matchBeginString, priority, currentScope,
-                     emptyList(), checkCancelledCallback)
   }
 
   private fun hasBeginKey(lexerState: TextMateLexerState): Boolean {

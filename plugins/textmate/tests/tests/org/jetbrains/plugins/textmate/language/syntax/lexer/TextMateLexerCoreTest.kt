@@ -505,4 +505,43 @@ class TextMateLexerCoreTest {
     """.trimIndent())
   }
 
+  @Test
+  fun `an empty match inside a grouping rule does not hide a later match of the group`() {
+    // the group picks its own best match first: the empty match at 5 beats `z` at 7 inside the group,
+    // and then the earlier non-empty match `k` of the parent wins over the empty one
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [
+          { "match": "k", "name": "m.k" },
+          { "include": "#group" }
+        ],
+        "repository": {
+          "group": { "patterns": [ { "match": "(?=b)" }, { "match": "z", "name": "m.z" } ] }
+        }
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "aaaaabbzzk", """
+      source.test: [0, 9], {aaaaabbzz}
+      source.test m.k: [9, 10], {k}
+    """.trimIndent())
+  }
+
+  @Test
+  fun `a match start reset does not give a match to a later step`() {
+    // `a\Kb` matches `b` from 0, but a search from 1 can not consume `a`
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [
+          { "match": "a\\Kb", "name": "m.b" },
+          { "match": "a", "name": "m.a" }
+        ]
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "ab", """
+      source.test m.a: [0, 1], {a}
+      source.test: [1, 2], {b}
+    """.trimIndent())
+  }
 }
