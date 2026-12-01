@@ -208,10 +208,12 @@ class TerminalToolWindowTabsManagerImpl(
     project.messageBus.syncPublisher(TerminalTabsManagerListener.TOPIC).terminalViewCreated(terminal)
 
     val pendingContent = builder.pendingContent
+    // A pending content has its close listener since its add.
+    val content = pendingContent ?: createTabContent().also { TerminalTabCloseListenerImpl.install(it, project, parentDisposable = it) }
     val tab = doCreateTab(
       project = project,
       terminal = terminal,
-      content = pendingContent ?: createTabContent(),
+      content = content,
       closeOnProcessTermination = builder.closeOnProcessTermination,
       restoreOnProjectReopen = builder.restoreOnProjectReopen,
       processOptions = processOptions,
@@ -245,7 +247,6 @@ class TerminalToolWindowTabsManagerImpl(
   ): TerminalToolWindowTab {
     (content.component as TerminalToolWindowPanel).setContent(terminal.component)
     content.setPreferredFocusedComponent { terminal.preferredFocusableComponent }
-    TerminalTabCloseListenerImpl.install(content, project, parentDisposable = content)
 
     content.displayName = terminal.getTitleText()
     updateTabNameOnTitleChange(terminal, content, coroutineScope.childScope("Tab name updating"))
@@ -347,6 +348,7 @@ class TerminalToolWindowTabsManagerImpl(
     content.description = StringUtil.escapeXmlEntities(title.buildSettingsAwareFullTitle())
     // Keep the resolved default name, so the built tab gets the same name.
     content.setPendingTerminalTab(storedTab.copy(name = title.userDefinedTitle ?: title.defaultTitle))
+    TerminalTabCloseListenerImpl.install(content, project, parentDisposable = content)
     endPersistentSessionOnClose(content, storedTab)
 
     val contentManager = getToolWindow().contentManager
