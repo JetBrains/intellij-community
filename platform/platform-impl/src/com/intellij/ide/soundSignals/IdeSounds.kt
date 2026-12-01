@@ -2,6 +2,7 @@
 package com.intellij.ide.soundSignals
 
 import com.intellij.notification.NotificationType
+import org.jetbrains.annotations.ApiStatus
 
 internal object IdeSounds {
   const val ERROR: String = "sounds/error.wav"
@@ -19,7 +20,8 @@ internal object IdeSounds {
   val NOTIFICATION_SOUNDS: List<String> = listOf(NOTIFICATION_INFO, NOTIFICATION_WARNING, NOTIFICATION_ERROR)
 }
 
-internal fun notificationSound(type: NotificationType): String = when (type) {
+@ApiStatus.Internal
+fun notificationSound(type: NotificationType): String = when (type) {
   NotificationType.INFORMATION, NotificationType.IDE_UPDATE -> IdeSounds.NOTIFICATION_INFO
   NotificationType.WARNING -> IdeSounds.NOTIFICATION_WARNING
   NotificationType.ERROR -> IdeSounds.NOTIFICATION_ERROR
