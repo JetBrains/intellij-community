@@ -117,14 +117,16 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
   private final EditorViewSnapshot myViewSnapshot;
   private final DocumentText myDocument;
   private final InlayModelEx myInlayModel;
-  private final ScaleContext myScaleContext;
   private final TextLayoutCache myTextLayoutCache;
   private final FoldRegion[] myRegions;
   private final @Nullable SoftWrapEx myNextWrap;
   private final @Nullable Runnable myQuickEvaluationListener;
+  private final int myVisualLineStartOffset;
+  private final float myXOffset;
   private final TextFragment myTextFragment;
-  private final InlayFragment myInlayFragment;
-  private final FoldRegionFragment myFoldRegionFragment;
+  private @Nullable ScaleContext myScaleContext; // null before the first alignment of a width
+  private @Nullable InlayFragment myInlayFragment; // null before the first inlay
+  private @Nullable FoldRegionFragment myFoldRegionFragment; // null before the first fold region
 
   private int mySegmentStartOffset;
   private int mySegmentEndOffset;
@@ -204,10 +206,9 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     myInlayModel = view.getInlayModel();
     myTextLayoutCache = view.getTextLayoutCache();
     myQuickEvaluationListener = quickEvaluationListener;
-    myScaleContext = ScaleContext.create(view.getEditor().getContentComponent());
+    myVisualLineStartOffset = visualLineStartOffset;
+    myXOffset = xOffset;
     myTextFragment = new TextFragment(view, visualLineStartOffset, xOffset);
-    myInlayFragment = new InlayFragment(view, visualLineStartOffset, xOffset);
-    myFoldRegionFragment = new FoldRegionFragment(view, visualLineStartOffset, xOffset);
     myRegions = fetchTopLevelFoldings(view);
     var softWraps = view.getSoftWrapModel().getRegisteredSoftWrapsEx();
     myNextWrap = getSoftWrap(softWraps, startOrPrevWrapIndex + 1);
@@ -265,8 +266,18 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
         null
       );
     }
-    myFoldRegionFragment.set(foldRegion, foldRegionColumns);
-    return myFoldRegionFragment;
+    FoldRegionFragment fragment = foldRegionFragment();
+    fragment.set(foldRegion, foldRegionColumns);
+    return fragment;
+  }
+
+  private @NotNull FoldRegionFragment foldRegionFragment() {
+    FoldRegionFragment fragment = myFoldRegionFragment;
+    if (fragment == null) {
+      fragment = new FoldRegionFragment(myView, myVisualLineStartOffset, myXOffset);
+      myFoldRegionFragment = fragment;
+    }
+    return fragment;
   }
 
   private void endVisualLine(int logicalLine, int visualColumn, float x) {
@@ -302,8 +313,18 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     myCurrentInlayIndex = inlayIndex;
     myFragmentIterator = fragmentIterator;
     myNextStep = nextStep;
-    myInlayFragment.set(inlay);
-    return myInlayFragment;
+    InlayFragment fragment = inlayFragment();
+    fragment.set(inlay);
+    return fragment;
+  }
+
+  private @NotNull InlayFragment inlayFragment() {
+    InlayFragment fragment = myInlayFragment;
+    if (fragment == null) {
+      fragment = new InlayFragment(myView, myVisualLineStartOffset, myXOffset);
+      myInlayFragment = fragment;
+    }
+    return fragment;
   }
 
   private @NotNull VisualLineFragment moveToText() {
@@ -496,7 +517,12 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
   }
 
   private double alignToInt(int width) {
-    return PaintUtil.alignToInt(width, myScaleContext);
+    ScaleContext context = myScaleContext;
+    if (context == null) {
+      context = ScaleContext.create(myView.getEditor().getContentComponent());
+      myScaleContext = context;
+    }
+    return PaintUtil.alignToInt(width, context);
   }
 
   private int getNextWrapOffset() {
