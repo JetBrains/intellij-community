@@ -17,7 +17,6 @@ import com.intellij.execution.application.ApplicationConfiguration;
 import com.intellij.execution.configuration.EnvironmentVariablesComponent;
 import com.intellij.execution.configurations.ConfigurationFactory;
 import com.intellij.execution.configurations.JavaRunConfigurationModule;
-import com.intellij.execution.configurations.RemoteConnectionCreator;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.configurations.RuntimeConfigurationException;
 import com.intellij.execution.junit.RefactoringListeners;
@@ -159,10 +158,6 @@ public class TestNGConfiguration extends JavaTestConfigurationWithDiscoverySuppo
     super(s, new JavaRunConfigurationModule(project, false), factory);
     this.data = data;
     this.project = project;
-  }
-
-  public @Nullable RemoteConnectionCreator getRemoteConnectionCreator() {
-    return null;
   }
 
   @Override
