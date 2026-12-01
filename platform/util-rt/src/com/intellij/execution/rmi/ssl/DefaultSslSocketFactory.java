@@ -32,8 +32,17 @@ public final class DefaultSslSocketFactory extends DelegateSslSocketFactory {
   private static SSLSocketFactory createDefaultDelegate() throws NoSuchAlgorithmException {
     return SSLContext.getDefault().getSocketFactory();
   }
+
   @NotNull
   private static SSLSocketFactory createTrustEveryoneDelegate() throws GeneralSecurityException {
+    return createTrustEveryoneContext().getSocketFactory();
+  }
+
+  /**
+   * Creates a context with the client keys of the IDE key store. It trusts every server certificate.
+   */
+  @NotNull
+  public static SSLContext createTrustEveryoneContext() throws GeneralSecurityException {
     KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
     KeyStore ks = SslKeyStore.getInstance();
     try {
@@ -46,6 +55,6 @@ public final class DefaultSslSocketFactory extends DelegateSslSocketFactory {
     KeyManager[] km = kmf.getKeyManagers();
     SSLContext ctx = SSLContext.getInstance("TLS");
     ctx.init(km, new TrustManager[]{new SslUtil.TrustEverybodyManager()}, null);
-    return ctx.getSocketFactory();
+    return ctx;
   }
 }
