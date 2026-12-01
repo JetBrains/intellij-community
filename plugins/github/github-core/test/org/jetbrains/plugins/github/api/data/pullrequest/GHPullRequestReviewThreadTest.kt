@@ -1,12 +1,10 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.api.data.pullrequest
 
-import com.intellij.collaboration.api.dto.GraphQLCursorPageInfoDTO
 import com.intellij.collaboration.api.dto.GraphQLNodesDTO
 import com.intellij.diff.util.Side
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.github.api.GithubApiContentHelper
-import org.jetbrains.plugins.github.api.data.GHReactable
 import org.junit.jupiter.api.Test
 import java.util.Date
 
@@ -62,9 +60,6 @@ class GHPullRequestReviewThreadTest {
           author = null,
           body = "Some text",
           createdAt = Date(),
-          reactions = GHReactable.ReactionConnection(
-            GraphQLCursorPageInfoDTO("", false, "", false),
-          ),
           state = GHPullRequestReviewCommentState.SUBMITTED,
           commit = null,
           originalCommit = null,

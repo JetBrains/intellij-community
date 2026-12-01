@@ -11,6 +11,7 @@ object GHGQLQueries {
   const val getProtectionRules = "graphql/query/getProtectionRules.graphql"
   const val updateIssueComment = "graphql/query/updateIssueComment.graphql"
   const val deleteIssueComment = "graphql/query/deleteIssueComment.graphql"
+  const val findReactions = "graphql/query/findReactions.graphql"
   const val issueSearch = "graphql/query/issueSearch.graphql"
   const val findPullRequestsByHeadBranch = "graphql/query/findPullRequestsByHeadBranch.graphql"
   const val metrics = "graphql/query/metrics.graphql"

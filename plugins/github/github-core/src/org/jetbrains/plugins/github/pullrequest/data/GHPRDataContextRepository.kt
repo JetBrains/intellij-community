@@ -168,6 +168,7 @@ internal class GHPRDataContextRepository(private val project: Project, parentCs:
                                                                   detailsService,
                                                                   timelineService,
                                                                   reviewService,
+                                                                  reactionsService,
                                                                   filesService,
                                                                   commentService,
                                                                   changesService)

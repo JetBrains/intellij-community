@@ -13,6 +13,7 @@ import org.jetbrains.plugins.github.api.data.GHBranchProtectionRule
 import org.jetbrains.plugins.github.api.data.GHComment
 import org.jetbrains.plugins.github.api.data.GHPullRequestMetrics
 import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
+import org.jetbrains.plugins.github.api.data.GHReactableNode
 import org.jetbrains.plugins.github.api.data.GHReaction
 import org.jetbrains.plugins.github.api.data.GHReactionContent
 import org.jetbrains.plugins.github.api.data.GHRepository
@@ -231,6 +232,19 @@ object GHGQLRequests {
         withOperation(GithubApiRequestOperation.GraphQLRemoveReactionFromComment)
         withOperationName("remove reaction")
       }
+
+
+    fun findReactions(server: GithubServerPath, subjectIds: List<String>): GQLQuery<GraphQLNodesDTO<GHReactableNode>> =
+      GQLQuery.TraversedParsed(
+        server.toGraphQLUrl(), GHGQLQueries.findReactions,
+        mapOf("ids" to subjectIds),
+        ReactableNodes::class.java
+      ).apply {
+        withOperation(GithubApiRequestOperation.GraphQLGetReactions)
+        withOperationName("get reactions")
+      }
+
+    private class ReactableNodes(nodes: List<GHReactableNode?> = listOf()) : GraphQLNodesDTO<GHReactableNode>(nodes.filterNotNull())
   }
 
   object Ref {

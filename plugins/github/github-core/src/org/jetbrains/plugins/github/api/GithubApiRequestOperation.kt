@@ -68,6 +68,7 @@ enum class GithubApiRequestOperation {
   GraphQLGetPullRequest,
   GraphQLGetMergeabilityData,
   GraphQLGetReviewThreads,
+  GraphQLGetReactions,
   GraphQLGetPullRequestCommits,
   GraphQLGetPullRequestFiles,
   GraphQLGetPullRequestTimelineItems,

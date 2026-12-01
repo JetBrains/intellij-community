@@ -43,7 +43,7 @@ class GHPRCommentsDataProviderImplTest {
     val id = "id"
     val body = "test"
 
-    coEvery { commentsService.updateComment(eq(id), any()) } returns GHComment("", null, body, Date(), mockk())
+    coEvery { commentsService.updateComment(eq(id), any()) } returns GHComment("", null, body, Date())
 
     val prv = createProvider()
     prv.updateComment(id, body)

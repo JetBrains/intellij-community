@@ -8,7 +8,6 @@ import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.GHComment
 import org.jetbrains.plugins.github.api.data.GHCommitHash
 import org.jetbrains.plugins.github.api.data.GHNode
-import org.jetbrains.plugins.github.api.data.GHReactable
 import java.util.Date
 
 @GraphQLFragment("/graphql/fragment/pullRequestReviewComment.graphql")
@@ -18,7 +17,6 @@ data class GHPullRequestReviewCommentDTO(
   override val author: GHActor?,
   override val body: String,
   override val createdAt: Date,
-  override val reactions: GHReactable.ReactionConnection,
   val state: GHPullRequestReviewCommentState,
   val commit: GHCommitHash?,
   val originalCommit: GHCommitHash?,
@@ -27,7 +25,7 @@ data class GHPullRequestReviewCommentDTO(
   val viewerCanDelete: Boolean,
   val viewerCanUpdate: Boolean,
   val viewerCanReact: Boolean,
-) : GHComment(id, author, body, createdAt, reactions) {
+) : GHComment(id, author, body, createdAt) {
   @JsonIgnore
   val reviewId = pullRequestReview?.id
 }

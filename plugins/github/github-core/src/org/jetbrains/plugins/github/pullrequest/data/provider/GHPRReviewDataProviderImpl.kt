@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
+import org.jetbrains.plugins.github.api.data.GHReaction
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
@@ -28,17 +29,20 @@ import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewComment
 import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPullRequestPendingReview
+import org.jetbrains.plugins.github.pullrequest.data.GHReactionsService
 import org.jetbrains.plugins.github.pullrequest.data.service.GHPRReviewService
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewCommentLocation
 
 private val LOG = logger<GHPRReviewDataProviderImpl>()
 
-internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
-                                          private val reviewService: GHPRReviewService,
-                                          private val changesProvider: GHPRChangesDataProvider,
-                                          private val pullRequestId: GHPRIdentifier,
-                                          private val messageBus: MessageBus)
-  : GHPRReviewDataProvider {
+internal class GHPRReviewDataProviderImpl(
+  parentCs: CoroutineScope,
+  private val reviewService: GHPRReviewService,
+  private val reactionsService: GHReactionsService,
+  private val changesProvider: GHPRChangesDataProvider,
+  private val pullRequestId: GHPRIdentifier,
+  private val messageBus: MessageBus,
+) : GHPRReviewDataProvider {
 
   private val cs = parentCs.childScope(javaClass.name)
 
@@ -46,7 +50,11 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
 
   override fun canComment() = reviewService.canComment()
 
-  private val threadsLoader = LoaderWithMutableCache(cs) { reviewService.loadReviewThreads(pullRequestId).map { it.toModel() } }
+  private val threadsLoader = LoaderWithMutableCache(cs) {
+    val threads = reviewService.loadReviewThreads(pullRequestId)
+    val reactions = reactionsService.loadReactions(threads.flatMap { it.comments }.map { it.id })
+    threads.map { it.toModel(reactions) }
+  }
   override val threadsNeedReloadSignal = threadsLoader.updatedSignal
 
   override suspend fun loadThreads(): List<GHPRReviewThread> = threadsLoader.load()
@@ -68,7 +76,9 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
 
   private val participantsBatchesLoader = BatchesLoader(cs, reviewService.getReviewParticipantsBatchesFlow(pullRequestId))
 
-  override fun participantsBatches(): Flow<List<GHUser>> { return participantsBatchesLoader.getBatches() }
+  override fun participantsBatches(): Flow<List<GHUser>> {
+    return participantsBatchesLoader.getBatches()
+  }
 
   private fun refreshParticipants() {
     participantsBatchesLoader.cancel()
@@ -76,10 +86,12 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   }
 
   // TODO: load created threads and add to the loaded
-  override suspend fun createReview(event: GHPullRequestReviewEvent?,
-                                    body: String?,
-                                    commitSha: String?,
-                                    threads: List<GHPullRequestDraftReviewThread>?): GHPullRequestPendingReview {
+  override suspend fun createReview(
+    event: GHPullRequestReviewEvent?,
+    body: String?,
+    commitSha: String?,
+    threads: List<GHPullRequestDraftReviewThread>?,
+  ): GHPullRequestPendingReview {
     val review = reviewService.createReview(pullRequestId, event, body, commitSha, threads).toModel()
     withContext(NonCancellable) {
       if (event == null) {
@@ -195,17 +207,29 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   }
 
   override suspend fun updateComment(commentId: String, newText: String): GHPRReviewComment {
-    val comment = reviewService.updateComment(pullRequestId, commentId, newText).toModel()
+    val comment = reviewService.updateComment(pullRequestId, commentId, newText)
+    val reactions = mutableListOf<GHReaction>()
     withContext(NonCancellable) {
-      updateThreads { updateCommentBody(it, commentId, comment.body) }
+      updateThreads { threads ->
+        threads.flatMap { it.comments }.find { it.id == commentId }?.reactions?.let { reactions.addAll(it) }
+        updateCommentBody(threads, commentId, comment.body)
+      }
     }
-    return comment
+    return comment.toModel(reactions)
   }
 
-  override suspend fun createThread(reviewId: String, body: String, line: Int, side: Side, startLine: Int, startSide: Side, fileName: String)
+  override suspend fun createThread(
+    reviewId: String,
+    body: String,
+    line: Int,
+    side: Side,
+    startLine: Int,
+    startSide: Side,
+    fileName: String,
+  )
     : GHPRReviewThread {
     try {
-      val thread = reviewService.addThread(reviewId, body, line, side, startLine, startSide, fileName).toModel()
+      val thread = reviewService.addThread(reviewId, body, line, side, startLine, startSide, fileName).toModel(reactions = emptyMap())
       withContext(NonCancellable) {
         updateThreads { it + thread }
         updateReview(reviewId) { it.copy(commentsCount = it.commentsCount + 1) }
@@ -217,20 +241,21 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     }
   }
 
-  override suspend fun resolveThread(id: String): GHPRReviewThread {
-    val thread = reviewService.resolveThread(pullRequestId, id).toModel()
-    withContext(NonCancellable) {
-      updateThreads { list -> list.map { if (it.id == thread.id) thread else it } }
-    }
-    return thread
-  }
+  override suspend fun resolveThread(id: String): GHPRReviewThread =
+    replaceThread(reviewService.resolveThread(pullRequestId, id))
 
-  override suspend fun unresolveThread(id: String): GHPRReviewThread {
-    val thread = reviewService.unresolveThread(pullRequestId, id).toModel()
-    withContext(NonCancellable) {
-      updateThreads { list -> list.map { if (it.id == thread.id) thread else it } }
+  override suspend fun unresolveThread(id: String): GHPRReviewThread =
+    replaceThread(reviewService.unresolveThread(pullRequestId, id))
+
+  private suspend fun replaceThread(thread: GHPullRequestReviewThreadDTO): GHPRReviewThread = withContext(NonCancellable) {
+    var replaced = thread.toModel()
+    updateThreads { threads ->
+      threads.map { loaded ->
+        if (loaded.id != thread.id) return@map loaded
+        thread.toModel(loaded.comments.associate { it.id to it.reactions }).also { replaced = it }
+      }
     }
-    return thread
+    replaced
   }
 
   private suspend fun updateReview(updater: (GHPullRequestPendingReview?) -> GHPullRequestPendingReview?) {
@@ -266,7 +291,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
 internal fun GHPullRequestPendingReviewDTO.toModel(): GHPullRequestPendingReview =
   GHPullRequestPendingReview(id, state, comments.totalCount)
 
-private fun GHPullRequestReviewThreadDTO.toModel(): GHPRReviewThread =
+private fun GHPullRequestReviewThreadDTO.toModel(reactions: Map<String, List<GHReaction>> = emptyMap()): GHPRReviewThread =
   GHPRReviewThread(
     id = id,
     isResolved = isResolved,
@@ -279,13 +304,13 @@ private fun GHPullRequestReviewThreadDTO.toModel(): GHPRReviewThread =
     startSide = startSide,
     startLine = startLine,
     originalStartLine = originalStartLine,
-    comments = comments.map { it.toModel() },
+    comments = comments.map { it.toModel(reactions[it.id].orEmpty()) },
     viewerCanReply = viewerCanReply,
     viewerCanResolve = viewerCanResolve,
     viewerCanUnresolve = viewerCanUnresolve,
   )
 
-private fun GHPullRequestReviewCommentDTO.toModel(): GHPRReviewComment =
+private fun GHPullRequestReviewCommentDTO.toModel(reactions: List<GHReaction> = emptyList()): GHPRReviewComment =
   GHPRReviewComment(
     id = id,
     author = author,
@@ -299,7 +324,7 @@ private fun GHPullRequestReviewCommentDTO.toModel(): GHPRReviewComment =
     viewerCanDelete = viewerCanDelete,
     viewerCanUpdate = viewerCanUpdate,
     viewerCanReact = viewerCanReact,
-    reactions = reactions.nodes,
+    reactions = reactions,
   )
 
 private fun updateCommentBody(threads: List<GHPRReviewThread>, commentId: String, newBody: String) =

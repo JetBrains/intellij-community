@@ -60,6 +60,7 @@ internal class GHPRDataProviderRepositoryImpl(
   private val detailsService: GHPRDetailsService,
   private val timelineService: GHPRTimelineService,
   private val reviewService: GHPRReviewService,
+  private val reactionsService: GHReactionsService,
   private val filesService: GHPRFilesService,
   private val commentService: GHPRCommentService,
   private val changesService: GHPRChangesService,
@@ -101,7 +102,7 @@ internal class GHPRDataProviderRepositoryImpl(
 
     val timelineData = GHPRTimelineDataProviderImpl(providerCs, timelineService, messageBus, id)
     val changesData = GHPRChangesDataProviderImpl(providerCs, changesService, { detailsData.loadDetails().refs }, id)
-    val reviewData = GHPRReviewDataProviderImpl(providerCs, reviewService, changesData, id, messageBus)
+    val reviewData = GHPRReviewDataProviderImpl(providerCs, reviewService, reactionsService, changesData, id, messageBus)
     val viewedStateData = GHPRViewedStateDataProviderImpl(providerCs, filesService, id)
     val commentsData = GHPRCommentsDataProviderImpl(commentService, id, messageBus)
 

@@ -567,6 +567,7 @@ private object TestCases {
       GHGQLRequests.Comment.deleteComment(DUMMY_SERVER_PATH, DUMMY_ID),
       GHGQLRequests.Comment.addReaction(DUMMY_SERVER_PATH, DUMMY_ID, DUMMY_REACTION),
       GHGQLRequests.Comment.removeReaction(DUMMY_SERVER_PATH, DUMMY_ID, DUMMY_REACTION),
+      GHGQLRequests.Comment.findReactions(DUMMY_SERVER_PATH, listOf(DUMMY_ID)),
 
       GHGQLRequests.PullRequest.findOneId(DUMMY_REPO_COORDINATES, DUMMY_NUMBER),
       GHGQLRequests.PullRequest.create(DUMMY_REPO_COORDINATES, DUMMY_TEXT, DUMMY_TEXT, DUMMY_TEXT, DUMMY_TEXT, DUMMY_TEXT, true),

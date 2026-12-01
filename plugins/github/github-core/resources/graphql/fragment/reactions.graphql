@@ -1,5 +1,5 @@
 fragment reactions on Reactable {
-  reactions(first: 25) {
+  reactions(first: 50) {
     pageInfo {
       ...pageInfo
     }
