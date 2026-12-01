@@ -274,10 +274,14 @@ object TerminalSessionTestUtil {
     }
   }
 
-  /** Replaces [TerminalPersistentSessionsPolicy] until [disposable] ends, so that tabs and starts get persistent sessions in monolith. */
-  fun allowPersistentSessions(disposable: Disposable) {
+  /**
+   * Replaces [TerminalPersistentSessionsPolicy] until [disposable] ends, so that tabs and starts get persistent sessions in monolith.
+   * With [forNewSessions] false, the backend runs the stored sessions, but the policy does not use them, as after a turned-off registry key.
+   */
+  fun allowPersistentSessions(disposable: Disposable, forNewSessions: Boolean = true) {
     val policy = object : TerminalPersistentSessionsPolicy {
-      override fun shouldUsePersistentSessions(emulatorType: TerminalEmulatorType?): Boolean = true
+      override fun shouldUsePersistentSessions(emulatorType: TerminalEmulatorType?): Boolean = forNewSessions
+      override fun canReachPersistentSessions(): Boolean = true
     }
     ApplicationManager.getApplication().replaceService(TerminalPersistentSessionsPolicy::class.java, policy, disposable)
   }

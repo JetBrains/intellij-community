@@ -116,7 +116,8 @@ interface TerminalToolWindowTabBuilder {
   /**
    * The id of the persistent session of a restored tab, from its stored state.
    * Without it, the builder makes a new id.
-   * A tab gets no id when [restoreOnProjectReopen] is `false` or the persistent sessions are not allowed.
+   * A tab gets no id when [restoreOnProjectReopen] is `false`. It gets no new id when the persistent sessions are not allowed.
+   * Then it keeps a stored id only while a backend runs persistent sessions, and its start ends the session of the id.
    */
   @ApiStatus.Internal
   fun persistentSessionId(id: TerminalPersistentSessionId): TerminalToolWindowTabBuilder

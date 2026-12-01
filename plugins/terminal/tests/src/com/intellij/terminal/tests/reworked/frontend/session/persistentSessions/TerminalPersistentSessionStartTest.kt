@@ -131,25 +131,81 @@ internal class TerminalPersistentSessionStartTest {
   }
 
   @Test
-  fun `a start through the manager with an id that the policy does not allow logs an error and starts the process through Eel`() = runTest {
-    val errors = ConcurrentLinkedQueue<String>()
-    val errorProcessor = object : LoggedErrorProcessor() {
-      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
-        errors += message
-        return Action.NONE
+  fun `a start through the manager with an id that the policy does not allow now ends its session and starts the process through Eel`() =
+    runTest {
+      // One disposable: it restores the policies in the reverse order.
+      val disposable = scope.asDisposable()
+      allowPersistentSessions(disposable)
+      val running = startLoopback()
+      running.awaitReady()
+      running.detach()
+      // As after the user turns off the registry key during the start of a tab.
+      allowPersistentSessions(disposable, forNewSessions = false)
+
+      val started = startLoopback(id = running.id, withManager = true)
+      started.awaitReady()
+
+      running.assertExited()
+      assertThat(managerApi().getSession(project.projectId(), running.id)).isNull()
+      assertThat(TerminalSessionsManager.getInstance(project).isPersistentSession(started.session)).isFalse()
+      started.write("ping")
+      started.collector.awaitText("ping") { documentText() }
+    }
+
+  @Test
+  fun `the start of a tab with a stored id that the policy does not allow now ends the session of the id`() = runTest {
+    val disposable = scope.asDisposable()
+    allowPersistentSessions(disposable)
+    val running = startLoopback()
+    running.awaitReady()
+    running.detach()
+    // As after the user turns off the registry key.
+    allowPersistentSessions(disposable, forNewSessions = false)
+    ToolWindowManager.getInstance(project).registerToolWindow(RegisterToolWindowTask(id = TerminalToolWindowFactory.TOOL_WINDOW_ID))
+
+    withContext(Dispatchers.EDT) {
+      withTerminalToolWindowManager(project) { manager ->
+        val tab = manager.createTabBuilder()
+          .shellCommand(listOf("/bin/sh", "-c", "exec cat -u"))
+          .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
+          .workingDirectory(tempDir.toString())
+          .processType(TerminalProcessType.NON_SHELL)
+          .emulatorType(TerminalEmulatorType.Ghostty)
+          .persistentSessionId(running.id)
+          .closeOnProcessTermination(false)
+          .requestFocus(false)
+          .deferSessionStartUntilUiShown(false)
+          .createTab()
+        assertThat(tab.processOptions.persistentSessionId).isEqualTo(running.id)
+        val session = tab.view.sessionDeferred.await()
+
+        running.assertExited()
+        assertThat(TerminalSessionsManager.getInstance(project).isPersistentSession(session)).isFalse()
+
+        TestDialogManager.setTestDialog(TestDialog.OK, scope.asDisposable())
+        manager.closeTab(tab)
+      }
+    }
+  }
+
+  @Test
+  fun `the close of a pending tab ends its session also when the policy does not allow persistent sessions now`() = runTest {
+    val disposable = scope.asDisposable()
+    allowPersistentSessions(disposable)
+    val running = startLoopback()
+    running.awaitReady()
+    running.detach()
+    allowPersistentSessions(disposable, forNewSessions = false)
+
+    withContext(Dispatchers.EDT) {
+      val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(running.id))
+      withTerminalToolWindowManager(project) {
+        TestDialogManager.setTestDialog(TestDialog.OK, scope.asDisposable())
+        toolWindow.contentManager.removeContent(toolWindow.contentManager.contents[1], true)
       }
     }
 
-    val started = LoggedErrorProcessor.executeWith(errorProcessor).use { startLoopback(withManager = true) }
-    started.awaitReady()
-
-    assertThat(errors).containsExactly("The start options have the id of a persistent session, " +
-                                       "but TerminalPersistentSessionsPolicy does not allow it for the emulator Ghostty. " +
-                                       "The process starts through Eel.")
-    assertThat(TerminalSessionsManager.getInstance(project).isPersistentSession(started.session)).isFalse()
-    assertThat(managerApi().getSession(project.projectId(), started.id)).isNull()
-    started.write("ping")
-    started.collector.awaitText("ping") { documentText() }
+    running.assertExited()
   }
 
   @Test

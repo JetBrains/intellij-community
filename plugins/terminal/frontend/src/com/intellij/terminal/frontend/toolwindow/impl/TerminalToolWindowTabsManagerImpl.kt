@@ -562,10 +562,13 @@ class TerminalToolWindowTabsManagerImpl(
     }
 
     private fun getPersistentSessionId(): TerminalPersistentSessionId? {
-      if (!restoreOnProjectReopen || !TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(emulatorType)) {
-        return null
+      if (!restoreOnProjectReopen) return null
+      val policy = TerminalPersistentSessionsPolicy.getInstance()
+      if (policy.shouldUsePersistentSessions(emulatorType)) {
+        return persistentSessionId ?: TerminalPersistentSessionId(UUID.randomUUID().toString())
       }
-      return persistentSessionId ?: TerminalPersistentSessionId(UUID.randomUUID().toString())
+      // The start ends the session of a stored id that the policy does not allow now, so that its shell does not run with no tab.
+      return persistentSessionId?.takeIf { policy.canReachPersistentSessions() }
     }
   }
 }

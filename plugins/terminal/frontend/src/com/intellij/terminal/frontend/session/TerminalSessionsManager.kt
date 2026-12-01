@@ -68,7 +68,7 @@ class TerminalSessionsManager(private val project: Project) {
    *
    * With [ShellStartupOptions.persistentSessionId], the backend runs a persistent process (see [TerminalProcessInfo.isPersistent]).
    * Then a cancellation of the [scope] at the project close does not end the process. The backend project ends it.
-   * Set the id only when [TerminalPersistentSessionsPolicy] allows it. Otherwise, the start logs an error and ignores the id.
+   * When [TerminalPersistentSessionsPolicy] does not allow the id now, the start ends the session of the id and ignores the id.
    */
   suspend fun startSession(options: ShellStartupOptions, scope: CoroutineScope): TerminalSessionStartResult {
     val started = when {
@@ -77,8 +77,11 @@ class TerminalSessionsManager(private val project: Project) {
         startPersistentSession(options, scope)
       }
       else -> {
-        LOG.error("The start options have the id of a persistent session, but TerminalPersistentSessionsPolicy does not allow it " +
-                  "for the emulator ${options.emulatorType}. The process starts through Eel.")
+        // The policy changed after the tab got the id, for example by the registry key. So no tab uses the session of the id.
+        val id = checkNotNull(options.persistentSessionId)
+        LOG.info("TerminalPersistentSessionsPolicy does not allow the persistent session $id for the emulator ${options.emulatorType} now. " +
+                 "Ending the session, and starting the process through Eel")
+        terminatePersistentSessionOfClosedTab(project, id)
         val eelOptions = options.builder().persistentSessionId(null).build()
         startStandardTerminalSession(project = project, options = eelOptions, scope = scope)
       }
@@ -158,13 +161,14 @@ class TerminalSessionsManager(private val project: Project) {
 }
 
 /**
- * Ends the persistent session [id] of a tab that closes before it has a connector.
+ * Ends the persistent session [id] that no connector uses: of a tab that closes before it has a connector,
+ * or of a tab that cannot attach to it, because [TerminalPersistentSessionsPolicy] does not allow it now.
  * Does nothing at the project close. Then the session stays, as the session of an open tab does, so that the tab attaches to it
- * after a hard reconnect. Does nothing also when [TerminalPersistentSessionsPolicy] does not allow persistent sessions now.
+ * after a hard reconnect. Does nothing also when no backend runs persistent sessions.
  * It uses no project service, so a close at the dispose of the project can call it.
  */
 internal fun terminatePersistentSessionOfClosedTab(project: Project, id: TerminalPersistentSessionId) {
-  if (isProjectClosing(project) || !TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return
+  if (isProjectClosing(project) || !TerminalPersistentSessionsPolicy.getInstance().canReachPersistentSessions()) return
   terminatePersistentSession(project.projectId(), id)
 }
 
@@ -175,7 +179,7 @@ internal fun terminatePersistentSessionOfClosedTab(project: Project, id: Termina
  */
 internal suspend fun shouldConfirmClosingOfStoredTab(project: Project, storedTab: TerminalSessionPersistedTab): Boolean {
   val id = storedTab.persistentSessionId?.let(::TerminalPersistentSessionId) ?: return false
-  if (!TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return false
+  if (!TerminalPersistentSessionsPolicy.getInstance().canReachPersistentSessions()) return false
   val projectId = project.projectId()
   return try {
     if (storedTab.processType == TerminalProcessType.NON_SHELL) {
