@@ -53,7 +53,7 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
 
   private volatile @UnmodifiableView Map<String, List<T>> cache = Java11Shim.INSTANCE.mapOf();
   /** The extensions of a key with their modules, for {@link #forKey(Object, Project)}. It is filled and cleared as {@link #cache}. */
-  private volatile @UnmodifiableView Map<String, List<ExtensionWithModule<T>>> cacheWithModules = Java11Shim.INSTANCE.mapOf();
+  private volatile @UnmodifiableView Map<String, ApplicableExtensions<T>> cacheWithModules = Java11Shim.INSTANCE.mapOf();
   private final @NotNull String epName;
   private final SimpleModificationTracker tracker = new SimpleModificationTracker();
 
@@ -161,23 +161,23 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
     if (!filter.isRestricted(project)) {
       return forKey(key);
     }
-    return ContainerUtil.mapNotNull(forKeyWithModules(key), extension -> extension.isApplicable(filter, project) ? extension.getInstance() : null);
+    return forKeyWithModules(key).forProject(project, filter);
   }
 
-  private @NotNull @Unmodifiable List<ExtensionWithModule<T>> forKeyWithModules(@NotNull KeyT key) {
+  private @NotNull ApplicableExtensions<T> forKeyWithModules(@NotNull KeyT key) {
     String stringKey = keyToString(key);
 
-    List<ExtensionWithModule<T>> cached = cacheWithModules.get(stringKey);
+    ApplicableExtensions<T> cached = cacheWithModules.get(stringKey);
     if (cached != null) {
       return cached;
     }
 
-    cached = buildExtensionsWithModules(stringKey, key);
+    cached = new ApplicableExtensions<>(buildExtensionsWithModules(stringKey, key));
 
     if (!myEpListenerAdded.get()) return cached;
 
     synchronized (lock) {
-      List<ExtensionWithModule<T>> recent = cacheWithModules.get(stringKey);
+      ApplicableExtensions<T> recent = cacheWithModules.get(stringKey);
       if (recent != null) {
         return recent;
       }
@@ -367,6 +367,52 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
     @Override
     public String toString() {
       return module == null ? instance.toString() : instance + " module=" + module.getPluginId();
+    }
+  }
+
+  /**
+   * The extensions of a key with their modules, and the extensions of them that apply to a project, see {@link TechnologyFilter}.
+   * A collector keeps this object while the extensions of the key stay the same.
+   */
+  @ApiStatus.Internal
+  public static final class ApplicableExtensions<T> {
+    private final @NotNull @Unmodifiable List<ExtensionWithModule<T>> withModules;
+    private final @NotNull PersistentList<T> instances;
+    /** Whether an extension has a module. When none has one, {@link #instances} is the answer for every project. */
+    private final boolean hasModules;
+
+    public ApplicableExtensions(@NotNull @Unmodifiable List<ExtensionWithModule<T>> withModules) {
+      this.withModules = withModules;
+      List<T> instances = new ArrayList<>(withModules.size());
+      boolean anyModule = false;
+      for (ExtensionWithModule<T> extension : withModules) {
+        instances.add(extension.getInstance());
+        anyModule |= extension.getModule() != null;
+      }
+      this.instances = instances.isEmpty() ? persistentListOf() : toPersistentList(instances);
+      this.hasModules = anyModule;
+    }
+
+    /** All extensions, for the callers that do not give a project. */
+    public @NotNull PersistentList<T> getInstances() {
+      return instances;
+    }
+
+    /** The extensions that apply to {@code project}. */
+    public @NotNull @Unmodifiable List<T> forProject(@NotNull Project project) {
+      if (!hasModules) {
+        return instances;
+      }
+      TechnologyFilter filter = TechnologyFilter.getInstance();
+      return filter.isRestricted(project) ? forProject(project, filter) : instances;
+    }
+
+    /** The extensions that apply to {@code project}, a project that {@code filter} restricts. */
+    @NotNull @Unmodifiable List<T> forProject(@NotNull Project project, @NotNull TechnologyFilter filter) {
+      if (!hasModules) {
+        return instances;
+      }
+      return ContainerUtil.mapNotNull(withModules, extension -> extension.isApplicable(filter, project) ? extension.getInstance() : null);
     }
   }
 

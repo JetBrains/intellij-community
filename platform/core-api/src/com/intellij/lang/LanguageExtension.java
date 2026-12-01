@@ -17,7 +17,6 @@ import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.UnknownNullability;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -25,12 +24,11 @@ import java.util.List;
 import java.util.Set;
 
 import static kotlinx.collections.immutable.ExtensionsKt.persistentListOf;
-import static kotlinx.collections.immutable.ExtensionsKt.toPersistentList;
 
 public class LanguageExtension<T> extends KeyedExtensionCollector<T, Language> {
   private final T defaultImplementation;
   private final /* non static!!! */ Key<T> cacheKey;
-  private final /* non static!!! */ Key<AllExtensions<T>> allCacheKey;
+  private final /* non static!!! */ Key<ApplicableExtensions<T>> allCacheKey;
   private final /* non static!!! */ Key<PersistentList<T>> allCacheWithDefaultKey;
 
   public LanguageExtension(final @NotNull ExtensionPointName<? extends KeyedLazyInstance<T>> epName) {
@@ -127,7 +125,7 @@ public class LanguageExtension<T> extends KeyedExtensionCollector<T, Language> {
    *  @see #allForLanguageOrAny(Language)
    */
   public @NotNull @Unmodifiable List<T> allForLanguage(@NotNull Language language) {
-    return allExtensions(language).instances;
+    return allExtensions(language).getInstances();
   }
 
   /**
@@ -137,21 +135,16 @@ public class LanguageExtension<T> extends KeyedExtensionCollector<T, Language> {
    */
   @ApiStatus.Experimental
   public @NotNull @Unmodifiable List<T> allForLanguage(@NotNull Language language, @NotNull Project project) {
-    AllExtensions<T> all = allExtensions(language);
-    TechnologyFilter filter = TechnologyFilter.getInstance();
-    if (!all.hasModules || !filter.isRestricted(project)) {
-      return all.instances;
-    }
-    return ContainerUtil.mapNotNull(all.withModules, extension -> extension.isApplicable(filter, project) ? extension.getInstance() : null);
+    return allExtensions(language).forProject(project);
   }
 
-  private @NotNull AllExtensions<T> allExtensions(@NotNull Language language) {
-    AllExtensions<T> cached = language.getUserData(allCacheKey);
+  private @NotNull ApplicableExtensions<T> allExtensions(@NotNull Language language) {
+    ApplicableExtensions<T> cached = language.getUserData(allCacheKey);
     if (cached != null) {
       return cached;
     }
     PersistentList<ExtensionWithModule<T>> result = collectAllForLanguage(language);
-    return language.putUserDataIfAbsent(allCacheKey, new AllExtensions<>(result));
+    return language.putUserDataIfAbsent(allCacheKey, new ApplicableExtensions<>(result));
   }
 
   private @NotNull PersistentList<ExtensionWithModule<T>> collectAllForLanguage(@NotNull Language language) {
@@ -175,7 +168,7 @@ public class LanguageExtension<T> extends KeyedExtensionCollector<T, Language> {
       return cached;
     }
 
-    PersistentList<T> result = allExtensions(language).instances;
+    PersistentList<T> result = allExtensions(language).getInstances();
     if (!result.contains(defaultImplementation)) {
       result = result.adding(defaultImplementation);
     }
@@ -247,28 +240,5 @@ public class LanguageExtension<T> extends KeyedExtensionCollector<T, Language> {
   @Override
   protected void ensureValuesLoaded() {
     super.ensureValuesLoaded();
-  }
-
-  /**
-   * The cached value of {@link #allForLanguage(Language)}: the extensions with their modules,
-   * and the plain list of them for the callers that do not give a project.
-   */
-  private static final class AllExtensions<T> {
-    final @NotNull PersistentList<ExtensionWithModule<T>> withModules;
-    final @NotNull PersistentList<T> instances;
-    /** Whether an extension has a module. When none has one, {@link #instances} is the answer for every project. */
-    final boolean hasModules;
-
-    AllExtensions(@NotNull PersistentList<ExtensionWithModule<T>> withModules) {
-      this.withModules = withModules;
-      List<T> instances = new ArrayList<>(withModules.size());
-      boolean anyModule = false;
-      for (ExtensionWithModule<T> extension : withModules) {
-        instances.add(extension.getInstance());
-        anyModule |= extension.getModule() != null;
-      }
-      this.instances = instances.isEmpty() ? persistentListOf() : toPersistentList(instances);
-      this.hasModules = anyModule;
-    }
   }
 }
