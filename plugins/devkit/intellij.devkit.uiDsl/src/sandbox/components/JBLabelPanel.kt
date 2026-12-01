@@ -35,6 +35,9 @@ internal class JBLabelPanel : UISandboxPanel {
         row(DevkitUiDslBundle.message("sandbox.jb.label.label.icon")) {
           cell(JBLabel(text, AllIcons.General.Information, JBLabel.LEADING))
         }
+        row(DevkitUiDslBundle.message("sandbox.jb.label.label.disabled.icon")) {
+          cell(JBLabel(text, AllIcons.General.Information, JBLabel.LEADING).apply { isEnabled = false })
+        }
         row(DevkitUiDslBundle.message("sandbox.jb.label.label.large")) {
           cell(JBLabel(text, UIUtil.ComponentStyle.LARGE))
         }

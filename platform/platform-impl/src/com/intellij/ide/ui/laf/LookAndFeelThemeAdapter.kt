@@ -27,7 +27,9 @@ import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import javax.swing.Icon
 import javax.swing.InputMap
+import javax.swing.JComponent
 import javax.swing.KeyStroke
 import javax.swing.LookAndFeel
 import javax.swing.UIDefaults
@@ -90,6 +92,8 @@ class LookAndFeelThemeAdapter(private val base: LookAndFeel, private val theme: 
   override fun isNativeLookAndFeel(): Boolean = true
 
   override fun isSupportedLookAndFeel(): Boolean = true
+
+  override fun getDisabledIcon(component: JComponent?, icon: Icon?): Icon? = icon?.let { IconLoader.getDisabledIcon(it) }
 }
 
 private object DefaultMenuArrowIcon : MenuArrowIcon(
