@@ -148,9 +148,9 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
         .validationOnInput { validateJavaSdk(withDialog = false) }
         .validationOnApply { validateJavaSdk(withDialog = true) }
         .validationOnApply {
-          if (validateGradleVersion(gradleVersion, withDialog = false) == null
-              && (kotlinVersion != null && maxKotlinJvmTarget != null)) validateKotlinJdkCompatibility(withDialog = true,
-                                                                                                       maxKotlinJvmTarget, kotlinVersion)
+          if (kotlinVersion != null && maxKotlinJvmTarget != null && validateGradleDistribution(withDialog = false) == null) {
+            validateKotlinJdkCompatibility(withDialog = true, maxKotlinJvmTarget, kotlinVersion)
+          }
           else null
         }
         .whenItemSelectedFromUi { jdkIntent.javaVersion?.let { logSdkChanged(it.feature) } }
@@ -459,6 +459,16 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
         .show(parentComponent = component)
     }
     return error(message)
+  }
+
+  /**
+   * Validates the Gradle of the selected distribution type: the wrapper version or the local installation.
+   */
+  private fun ValidationInfoBuilder.validateGradleDistribution(withDialog: Boolean): ValidationInfo? {
+    return when (distributionType) {
+      WRAPPER -> validateGradleVersion(gradleVersion, withDialog)
+      LOCAL -> validateGradleHome(withDialog)
+    }
   }
 
   private fun ValidationInfoBuilder.validateGradleHome(withDialog: Boolean): ValidationInfo? {
