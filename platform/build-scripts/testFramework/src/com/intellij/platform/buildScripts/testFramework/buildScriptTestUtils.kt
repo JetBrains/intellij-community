@@ -297,6 +297,7 @@ internal fun <T> doRunTestBuild(
   checkIntegrityOfEmbeddedFrontend: Boolean,
   checkThatBundledPluginInFrontendArePresent: Boolean,
   checkPrivatePluginModulesAreNotPublic: Boolean = true,
+  cleanupJarCache: Boolean = true,
   build: (context: BuildContext) -> T,
 ): T {
   var outDir: Path? = null
@@ -306,7 +307,9 @@ internal fun <T> doRunTestBuild(
   Logger.setFactory(TestLoggerFactory::class.java)
   try {
     return spanBuilder(traceSpanName).use { span ->
-      context.cleanupJarCache()
+      if (cleanupJarCache) {
+        context.cleanupJarCache()
+      }
       outDir = context.paths.buildOutputDir
       span.setAttribute("outDir", outDir.toString())
       if (writeTelemetry) {
