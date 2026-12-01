@@ -28,7 +28,6 @@ dist_plugin_descriptor(
             "intellij.markdown.images",
             "intellij.markdown.xml",
             "intellij.markdown.model",
-            "intellij.markdown.spellchecker",
             "intellij.markdown.backend",
             "intellij.markdown.java",
             "intellij.markdown.vcs",

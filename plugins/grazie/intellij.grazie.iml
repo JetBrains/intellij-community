@@ -17,5 +17,7 @@
     <orderEntry type="module" module-name="intellij.grazie.vcs" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.grazie.xml" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.grazie.yaml" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.grazie.frontend" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.grazie.backend.baseline" scope="RUNTIME" />
   </component>
 </module>

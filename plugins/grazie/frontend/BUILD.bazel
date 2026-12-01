@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.grazie.frontend` start
+content_module_jar(module = ":frontend")
+### auto-generated section `dev intellij.grazie.frontend` end
+
+### auto-generated section `build intellij.grazie.frontend` start
+jvm_library(
+    name = "frontend",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.grazie.frontend",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/platform-frontend:frontend"],
+    deps = ["@lib//:kotlin-stdlib"],
+)
+### auto-generated section `build intellij.grazie.frontend` end
+
+### auto-generated section `iml intellij.grazie.frontend` start
+jps_module(
+    name = "intellij.grazie.frontend",
+    descriptors = ["resources/intellij.grazie.frontend.xml"],
+    target = "frontend",
+)
+### auto-generated section `iml intellij.grazie.frontend` end

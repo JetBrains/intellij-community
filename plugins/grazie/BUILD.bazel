@@ -6,6 +6,7 @@ load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 dist_plugin(
     content_modules = {
         "intellij.grazie.core": "//plugins/grazie/src:core",
+        "intellij.grazie.frontend": "//plugins/grazie/frontend",
         "intellij.grazie.todo": "//plugins/grazie/todo",
         "intellij.grazie.java": "//plugins/grazie/java",
         "intellij.grazie.json": "//plugins/grazie/json",
@@ -17,6 +18,7 @@ dist_plugin(
         "intellij.grazie.yaml": "//plugins/grazie/yaml",
         "intellij.libraries.ai.grazie.rule.engine": "//libraries/ai-grazie-rule-engine",
         "intellij.libraries.ai.grazie.spell.gec.engine.local": "//libraries/ai.grazie.spell.gec.engine.local",
+        "intellij.grazie.backend.baseline": "//plugins/grazie/backend-baseline",
         "intellij.libraries.ai.grazie.semantic.engine": "//libraries/ai-grazie-semantic-engine",
         "intellij.libraries.kotlin.logging": "//libraries/kotlin/logging",
     },
@@ -78,6 +80,7 @@ dist_plugin(
             "intellij.grazie.java",
             "intellij.grazie.markdown.specification",
             "intellij.grazie.properties",
+            "intellij.grazie.backend.baseline",
         ],
     },
     module_labels = {"intellij.grazie": "//plugins/grazie"},
@@ -110,6 +113,8 @@ jvm_library(
         "//plugins/grazie/vcs",
         "//plugins/grazie/xml",
         "//plugins/grazie/yaml",
+        "//plugins/grazie/frontend",
+        "//plugins/grazie/backend-baseline",
     ],
 )
 ### auto-generated section `build intellij.grazie` end

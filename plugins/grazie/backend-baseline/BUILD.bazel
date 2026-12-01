@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.grazie.backend.baseline` start
+content_module_jar(module = ":backend-baseline")
+### auto-generated section `dev intellij.grazie.backend.baseline` end
+
+### auto-generated section `build intellij.grazie.backend.baseline` start
+jvm_library(
+    name = "backend-baseline",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.grazie.backend.baseline",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//plugins/grazie/src:core",
+        "//spellchecker",
+        "//platform/backend/baseline",
+    ],
+)
+### auto-generated section `build intellij.grazie.backend.baseline` end
+
+### auto-generated section `iml intellij.grazie.backend.baseline` start
+jps_module(
+    name = "intellij.grazie.backend.baseline",
+    descriptors = ["resources/intellij.grazie.backend.baseline.xml"],
+    target = "backend-baseline",
+)
+### auto-generated section `iml intellij.grazie.backend.baseline` end
