@@ -153,6 +153,14 @@ class XmlDumper(object):
         self.__command_element = None
         pass
 
+    def discard_command(self):
+        """
+        Removes the currently opened command from the document
+        """
+        assert bool(self.__command_element), "No command to discard"
+        self.__root.removeChild(self.__command_element)
+        self.__command_element = None
+
     @property
     def xml(self):
         """

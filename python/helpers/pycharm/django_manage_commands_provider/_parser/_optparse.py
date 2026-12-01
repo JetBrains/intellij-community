@@ -1,6 +1,6 @@
 # coding=utf-8
 """
-Fetches arguments from optparse-based Django (< 1.8)
+Fetches arguments from the optparse parser of Django 1.9 and earlier
 """
 __author__ = 'Ilya.Kazakevich'
 from django_manage_commands_provider._parser import _utils
