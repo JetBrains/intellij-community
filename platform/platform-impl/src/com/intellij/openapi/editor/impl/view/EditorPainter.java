@@ -112,6 +112,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 public final class EditorPainter implements TextDrawingCallback {
 
   private static final Logger LOG = Logger.getInstance(EditorPainter.class);
@@ -1262,7 +1264,7 @@ public final class EditorPainter implements TextDrawingCallback {
         if (customRenderer != null) {
           if (myClipDetector.rangeCanBeVisible(highlighter.getStartOffset(), highlighter.getEndOffset())) {
             switch (customRenderer.getOrder()) {
-              case BEFORE_BACKGROUND -> customRenderer.paint(myEditor, highlighter, myGraphics);
+              case BEFORE_BACKGROUND -> paintCustomRenderer(highlighter, customRenderer);
               case AFTER_BACKGROUND -> pass.afterBackground().add(highlighter);
               case AFTER_TEXT -> pass.afterText().add(highlighter);
             }
@@ -1284,19 +1286,30 @@ public final class EditorPainter implements TextDrawingCallback {
         myGraphics.translate(0, myYShift);
         for (RangeHighlighter highlighter : highlighters) {
           CustomHighlighterRenderer customRenderer = highlighter.getCustomRenderer();
-          if (customRenderer == null) continue;
-          try (AccessToken ignore = SlowOperations.reportOnceIfViolatedFor(customRenderer)) {
-            PluginDescriptor descriptor = PluginManager.getPluginByClass(customRenderer.getClass());
-            try {
-              EditorComponentImpl.withStoredDescriptor(descriptor, () -> {
-                customRenderer.paint(myEditor, highlighter, myGraphics);
-              });
-            } catch (Exception e) {
-              LOG.error(new PluginException("Failed to perform custom painting", e, descriptor != null ? descriptor.getPluginId() : null));
-            }
+          if (customRenderer != null) {
+            paintCustomRenderer(highlighter, customRenderer);
           }
         }
         myGraphics.translate(0, -myYShift);
+      }
+    }
+
+    /**
+     * Paints the custom renderer of a highlighter on the graphics that the Y shift moves.
+     * It logs an exception of the renderer as an error of the plugin of the renderer.
+     */
+    private void paintCustomRenderer(RangeHighlighter highlighter, CustomHighlighterRenderer customRenderer) {
+      try (AccessToken ignore = SlowOperations.reportOnceIfViolatedFor(customRenderer)) {
+        PluginDescriptor descriptor = PluginManager.getPluginByClass(customRenderer.getClass());
+        try {
+          EditorComponentImpl.withStoredDescriptor(descriptor, () -> {
+            customRenderer.paint(myEditor, highlighter, myGraphics);
+          });
+        }
+        catch (Exception e) {
+          rethrowControlFlowException(e);
+          LOG.error(new PluginException("Failed to perform custom painting", e, descriptor != null ? descriptor.getPluginId() : null));
+        }
       }
     }
 
