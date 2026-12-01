@@ -30,7 +30,7 @@ jvm_library(
         "//tools/intellij.tools.ide.starter:ide-starter",
         "//tools/intellij.tools.ide.starter.junit5:ide-starter-junit5",
         "//tools/intellij.tools.ide.starter.driver:ide-starter-driver",
-        "//tools/intellij.ide.starter.dockerized:ide-starter-dockerized",
+        "//tools/intellij.tools.ide.starter.dockerized:ide-starter-dockerized",
         "//tools/intellij.tools.ide.starter.build.server:ide-starter-build-server",
         "//tools/intellij.tools.ide.starter.product.idea.community:ide-starter-product-idea-community",
         "//tools/intellij.tools.ide.util.common:ide-util-common",

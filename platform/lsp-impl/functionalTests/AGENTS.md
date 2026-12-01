@@ -59,7 +59,7 @@ IDEA Community, on this machine. The IDE takes the screen, the keyboard and the 
 ```
 
 IDEA Community in a Docker container. Nothing shows up on the screen, and the IDE is visible at http://127.0.0.1:6080/vnc.html.
-The dependency on `intellij.ide.starter.dockerized` is what makes Starter use the container:
+The dependency on `intellij.tools.ide.starter.dockerized` is what makes Starter use the container:
 
 ```
 USE_DOCKER_CONTAINER=true ./tests.cmd --module intellij.platform.lsp.impl.functionalTests \

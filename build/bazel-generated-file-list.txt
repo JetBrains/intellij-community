@@ -2229,7 +2229,6 @@ standalone-analysis/platform-smoke intellij.standaloneAnalysis.platform.smoke
 tools/apiDump intellij.tools.apiDump
 tools/apiDump/testData intellij.tools.apiDump.testData
 tools/intellij.ide.starter.allure.annotations.scanner intellij.ide.starter.allure.annotations.scanner
-tools/intellij.ide.starter.dockerized intellij.ide.starter.dockerized intellij.ide.starter.dockerized.tests
 tools/intellij.lambda.sampleTests intellij.lambda.sampleTests
 tools/intellij.lambda.sampleTestsWithFixtures intellij.lambda.sampleTestsWithFixtures
 tools/intellij.lambda.sampleTestsWithFixtures/intellij.lambda.sampleTestsWithFixtures.plugin intellij.lambda.sampleTestsWithFixtures.plugin
@@ -2244,6 +2243,7 @@ tools/intellij.tools.ide.metrics.statistics intellij.tools.ide.metrics.statistic
 tools/intellij.tools.ide.starter intellij.tools.ide.starter
 tools/intellij.tools.ide.starter.bazel intellij.tools.ide.starter.bazel
 tools/intellij.tools.ide.starter.build.server intellij.tools.ide.starter.build.server intellij.tools.ide.starter.build.server.tests
+tools/intellij.tools.ide.starter.dockerized intellij.tools.ide.starter.dockerized intellij.tools.ide.starter.dockerized.tests
 tools/intellij.tools.ide.starter.driver intellij.tools.ide.starter.driver intellij.tools.ide.starter.driver.tests
 tools/intellij.tools.ide.starter.driver/testFramework intellij.tools.ide.starter.driver.testFramework
 tools/intellij.tools.ide.starter.junit5 intellij.tools.ide.starter.junit5 intellij.tools.ide.starter.junit5.tests

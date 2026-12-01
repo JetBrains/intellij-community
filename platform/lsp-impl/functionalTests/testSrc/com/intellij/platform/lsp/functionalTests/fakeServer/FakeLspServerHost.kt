@@ -3,8 +3,8 @@ package com.intellij.platform.lsp.functionalTests.fakeServer
 
 import com.intellij.ide.starter.config.ConfigurationStorage
 import com.intellij.ide.starter.config.useDockerContainer
-import com.intellij.ide.starter.dockerized.exposeHostPortsToContainers
 import com.intellij.ide.starter.path.GlobalPaths
+import com.intellij.tools.ide.starter.dockerized.exposeHostPortsToContainers
 import com.intellij.tools.ide.util.common.logOutput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
