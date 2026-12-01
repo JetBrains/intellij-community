@@ -4,39 +4,52 @@ package com.intellij.java.compiler;
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.compiler.CompilerReferenceService;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.SkipSlowTestLocally;
-import com.intellij.testFramework.fixtures.CompilerReferencesFixtureTestCase;
+import com.intellij.testFramework.fixtures.CompilerAwareCodeInsightFixture;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.Arrays;
 import java.util.function.Predicate;
 
-import static org.junit.Assert.assertNotEquals;
+import static com.intellij.testFramework.fixtures.CompilerAwareCodeInsightFixtureKt.compilerAwareCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @SkipSlowTestLocally
-public class CompilerReferenceDataInCompletionTest extends CompilerReferencesFixtureTestCase {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myFixture.setTestDataPath(getTestDataPath() + getName());
-    installCompiler();
+@TestApplication
+public class CompilerReferenceDataInCompletionTest {
+  private static final String TEST_DATA_PATH = JavaTestUtil.getJavaTestDataPath() + "/compiler/completionOrdering/";
+  private final TestFixture<CompilerAwareCodeInsightFixture> compiler = compilerAwareCodeInsightFixture(TEST_DATA_PATH);
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
+    CompilerReferenceService.getInstance(myFixture.getProject());
+    myFixture.setTestDataPath(TEST_DATA_PATH + testInfo.getTestMethod().orElseThrow().getName());
+    compiler.get().installCompiler();
   }
 
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath() + "/compiler/completionOrdering/";
-  }
-
+  @Test
   public void testSimpleMethods() {
     doTestMemberCompletionOrdering(new String[] {"Bar.java", "Foo.java"}, "qwe(0)", "asd(0)", "zxc(0)");
   }
 
+  @Test
   public void testSimpleMembers() {
     doTestMemberCompletionOrdering(new String[] {"Bar.java", "Foo.java"}, "qwe", "zxc(0)", "asd(0)");
   }
@@ -49,10 +62,12 @@ public class CompilerReferenceDataInCompletionTest extends CompilerReferencesFix
     doTestConstructorCompletionOrdering(new String[] {"Foo.java"}, "List l = new ", "LinkedList", "ArrayList");
   }
 
+  @Test
   public void testConstructorSumOccurrences() {
     doTestConstructorCompletionOrdering(new String[] {"Foo.java"}, "A a = new ", "B", "C");
   }
 
+  @Test
   public void testConstructorSumOccurrences2() {
     doTestConstructorCompletionOrdering(new String[] {"Foo.java"}, "A a = new ", "B", "C");
   }
@@ -61,10 +76,12 @@ public class CompilerReferenceDataInCompletionTest extends CompilerReferencesFix
     doTestConstructorCompletionOrdering(new String[] {"Foo.java"}, "List l = new ", "AbstractList", "ArrayList");
   }
 
+  @Test
   public void testHelperMethodIsNotAffected() {
     doTestStaticMemberCompletionOrdering(new String[] {"Foo.java"}, "someMethod2(1)", "someMethod1(0)", "nonNull(1)", "m(0)");
   }
 
+  @Test
   public void testExpectedByTypeAreFirst() {
     doTestCompletion(new String[] {"Foo.java"}, "String s = ", new String[] {"someMethod2(1)", "someMethod1(0)", "someMethod3(0)", "m(0)", "mm(1)"}, m -> {
       PsiClass aClass = m.getContainingClass();
@@ -93,27 +110,28 @@ public class CompilerReferenceDataInCompletionTest extends CompilerReferencesFix
                                 @NotNull String phraseToComplete,
                                 String @NotNull [] expectedOrder,
                                 @NotNull Predicate<PsiMember> resultFilter) {
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
     myFixture.configureByFiles(files);
     myFixture.type(phraseToComplete);
-    final int offset = myFixture.getCaretOffset();
+    final int offset = ReadAction.computeBlocking(() -> myFixture.getCaretOffset());
     final LookupElement[] completionVariantsBeforeCompilation = myFixture.complete(CompletionType.BASIC);
     WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> myFixture.getDocument(myFixture.getFile()).deleteString(offset - phraseToComplete.length(), offset));
-    rebuildProject();
+    compiler.get().rebuildProject();
     myFixture.type(phraseToComplete);
     final LookupElement[] completionVariantsAfterCompilation = myFixture.complete(CompletionType.BASIC);
 
-    assertNotEquals("Seems the test doesn't test anything: compiler indices doesn't affect on sorting",
-                    Arrays.toString(completionVariantsBeforeCompilation), Arrays.toString(completionVariantsAfterCompilation));
+    assertNotEquals(Arrays.toString(completionVariantsBeforeCompilation), Arrays.toString(completionVariantsAfterCompilation),
+                    "Seems the test doesn't test anything: compiler indices doesn't affect on sorting");
 
-    final String[] orderedMethods = Arrays.stream(completionVariantsAfterCompilation)
+    final String[] orderedMethods = ReadAction.computeBlocking(() -> Arrays.stream(completionVariantsAfterCompilation)
       .map(l -> l.getObject())
       .filter(o -> o instanceof PsiMember)
       .map(o -> ((PsiMember)o))
       .filter(resultFilter)
       .map(CompilerReferenceDataInCompletionTest::getPresentation)
-      .toArray(String[]::new);
+      .toArray(String[]::new));
 
-    assertOrderedEquals(orderedMethods, expectedOrder);
+    assertThat(orderedMethods).containsExactly(expectedOrder);
   }
 
   private static String getPresentation(PsiMember member) {

@@ -69,10 +69,10 @@ jvm_library(
         "//platform/util",
         "//platform/util:util-ui",
         "//libraries/asm",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.java.compiler.heavy.tests` end

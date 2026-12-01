@@ -3,6 +3,9 @@ package com.intellij.compiler.backwardRefs
 
 import com.intellij.compiler.CompilerReferenceService
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -30,69 +33,87 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.search.searches.ClassInheritorsSearch
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.CompilerReferencesFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.compilerAwareCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.FileContentUtilCore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
-class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
+@TestApplication
+class CompilerReferencesMultiModuleTest {
+  private val compiler by compilerAwareCodeInsightFixture(PathManager.getHomePath())
+  private val myFixture get() = compiler.fixture
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
   private var moduleA: Module? = null
   private var moduleB: Module? = null
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
+    CompilerReferenceService.getInstance(project)
     addTwoModules()
-    installCompiler()
+    compiler.installCompiler()
   }
 
-  override fun tearDown() {
-    moduleA = null
-    moduleB = null
-    super.tearDown()
-  }
-
-  fun testNoChanges() {
+  @Test
+  fun testNoChanges(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     addClass("BaseClass.java", "public interface BaseClass{}")
     addClass("A/ClassA.java", "public class ClassA implements BaseClass{}")
     addClass("B/ClassB.java", "public class ClassB implements BaseClass{}")
-    rebuildProject()
-    assertEmpty(dirtyModules())
+    compiler.rebuildProject()
+    assertThat(dirtyModules()).isEmpty()
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testDirtyScopeCachedResults() {
     val file1 = addClass("A/Foo.java", """public class Foo { 
                                        static class Bar extends Foo {} 
                                        }""")
     addClass("B/Unrelated.java", "public class Unrelated {}")
-    rebuildProject()
-    val foo = (file1 as PsiClassOwner).classes[0]
-    assertOneElement(runReadActionBlocking { ClassInheritorsSearch.search(foo, foo.useScope, false).findAll()})
+    compiler.rebuildProject()
+    val foo = runReadActionBlocking { (file1 as PsiClassOwner).classes[0] }
+    assertThat(runReadActionBlocking { ClassInheritorsSearch.search(foo, foo.useScope, false).findAll()}).singleElement()
 
     val registryValue = Registry.get("compiler.ref.index")
     try {
       registryValue.setValue(false)
-      assertOneElement(runReadActionBlocking { ClassInheritorsSearch.search(foo, foo.useScope, false).findAll()})
+      assertThat(runReadActionBlocking { ClassInheritorsSearch.search(foo, foo.useScope, false).findAll()}).singleElement()
     }
     finally {
       registryValue.setValue(true)
     }
   }
 
-  fun testLeafModuleTyping() {
+  @Test
+  fun testLeafModuleTyping(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     addClass("BaseClass.java", "public interface BaseClass{}")
     val classA = addClass("A/ClassA.java", "public class ClassA implements BaseClass{}")
     addClass("B/ClassB.java", "public class ClassB implements BaseClass{}")
-    rebuildProject()
-    myFixture.openFileInEditor(classA.virtualFile)
-    myFixture.type("/*typing in module A*/")
-    assertEquals("A", assertOneElement(dirtyModules()))
+    compiler.rebuildProject()
+    withContext(Dispatchers.EDT) {
+      myFixture.openFileInEditor(classA.virtualFile)
+      myFixture.type("/*typing in module A*/")
+    }
+    assertEquals("A", assertThat(dirtyModules()).singleElement().actual())
     FileDocumentManager.getInstance().saveAllDocuments()
-    assertEquals("A", assertOneElement(dirtyModules()))
+    assertEquals("A", assertThat(dirtyModules()).singleElement().actual())
   }
 
-  fun testNoScopeRestrictionWhenMostModulesAreDirty() {
+  @Test
+  fun testNoScopeRestrictionWhenMostModulesAreDirty(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     val moduleC = PsiTestUtil.addModule(project, JavaModuleType.getModuleType(), "C", myFixture.tempDirFixture.findOrCreateDir("C"))
     IdeaTestUtil.setModuleLanguageLevel(moduleC, LanguageLevel.JDK_11)
     ModuleRootModificationUtil.setModuleSdk(moduleC, ModuleRootManager.getInstance(module).sdk)
@@ -103,30 +124,31 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
     val classC = addClass("C/ClassC.java", "public class ClassC implements BaseClass{}")
     val unrelatedB = addClass("B/UnrelatedB.java", "public class UnrelatedB {}")
     val textB = myFixture.addFileToProject("B/notes.txt", "BaseClass")
-    rebuildProject()
+    compiler.rebuildProject()
     val service = CompilerReferenceService.getInstance(project)
-    val baseClass = myFixture.findClass("BaseClass")
-    assertNotNull(service.getScopeWithCodeReferences(baseClass))
+    val baseClass = readAction { myFixture.findClass("BaseClass") }
+    assertNotNull(readAction { service.getScopeWithCodeReferences(baseClass) })
 
     edit(classA)
     assertEquals(setOf("A"), dirtyModules().toSet())
-    val scope = service.getScopeWithCodeReferences(baseClass)
-    assertNotNull("1 of 4 modules is dirty", scope)
-    assertTrue("dirty file", classA.virtualFile in scope!!)
-    assertTrue("clean file with a reference", classB.virtualFile in scope)
-    assertTrue("file that is not Java", textB.virtualFile in scope)
-    assertFalse("clean file without a reference", unrelatedB.virtualFile in scope)
+    val scope = readAction { service.getScopeWithCodeReferences(baseClass) }
+    assertNotNull(scope, "1 of 4 modules is dirty")
+    assertTrue(classA.virtualFile in scope!!, "dirty file")
+    assertTrue(classB.virtualFile in scope, "clean file with a reference")
+    assertTrue(textB.virtualFile in scope, "file that is not Java")
+    assertFalse(unrelatedB.virtualFile in scope, "clean file without a reference")
 
     edit(classB)
     assertEquals(setOf("A", "B"), dirtyModules().toSet())
-    assertNotNull("2 of 4 modules are dirty", service.getScopeWithCodeReferences(baseClass))
+    assertNotNull(readAction { service.getScopeWithCodeReferences(baseClass) }, "2 of 4 modules are dirty")
 
     edit(classC)
     assertEquals(setOf("A", "B", "C"), dirtyModules().toSet())
-    assertNull("3 of 4 modules are dirty", service.getScopeWithCodeReferences(baseClass))
+    assertNull(readAction { service.getScopeWithCodeReferences(baseClass) }, "3 of 4 modules are dirty")
   }
 
-  fun testNoScopeRestrictionAfterVfsChangesMakeMostModulesDirty() {
+  @Test
+  fun testNoScopeRestrictionAfterVfsChangesMakeMostModulesDirty(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     val moduleC = PsiTestUtil.addModule(project, JavaModuleType.getModuleType(), "C", myFixture.tempDirFixture.findOrCreateDir("C"))
     IdeaTestUtil.setModuleLanguageLevel(moduleC, LanguageLevel.JDK_11)
     ModuleRootModificationUtil.setModuleSdk(moduleC, ModuleRootManager.getInstance(module).sdk)
@@ -139,13 +161,13 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
         file
       }
     }
-    rebuildProject()
+    compiler.rebuildProject()
     val service = CompilerReferenceService.getInstance(project)
-    val baseClass = myFixture.findClass("BaseClass")
-    assertNotNull(service.getScopeWithCodeReferences(baseClass))
+    val baseClass = readAction { myFixture.findClass("BaseClass") }
+    assertNotNull(readAction { service.getScopeWithCodeReferences(baseClass) })
 
     // With a loaded document and PSI, a VFS change reloads the document. The PSI modification count changes only at the next commit.
-    val documents = runReadActionBlocking { files.map { PsiManager.getInstance(project).findFile(it)!!.viewProvider.document!! } }
+    val documents = readAction { files.map { PsiManager.getInstance(project).findFile(it)!!.viewProvider.document!! } }
     runWriteActionAndWait {
       for (file in files) {
         VfsUtil.saveText(file, VfsUtil.loadText(file) + "\n// Edited")
@@ -153,32 +175,40 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
     }
     assertTrue(documents.all { PsiDocumentManager.getInstance(project).isUncommited(it) })
     assertEquals(setOf("A", "B", "C"), dirtyModules().toSet())
-    assertNull("3 of 4 modules are dirty", service.getScopeWithCodeReferences(baseClass))
+    assertNull(readAction { service.getScopeWithCodeReferences(baseClass) }, "3 of 4 modules are dirty")
   }
 
-  private fun edit(file: PsiFile) {
-    myFixture.openFileInEditor(file.virtualFile)
-    myFixture.type("/*edit*/")
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
+  private suspend fun edit(file: PsiFile) {
+    withContext(Dispatchers.EDT) {
+      myFixture.openFileInEditor(file.virtualFile)
+      myFixture.type("/*edit*/")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+    }
   }
 
   private fun addClass(relativePath: String, @Language("JAVA") text: String) = myFixture.addFileToProject(relativePath, text)
 
-  fun testModulePathRename() {
+  @Test
+  fun testModulePathRename(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     addClass("A/Foo.java", "class Foo { void m() {System.out.println(123);} }")
-    rebuildProject()
-    val moduleARoot = PsiManager.getInstance(myFixture.project).findDirectory(myFixture.findFileInTempDir("A"))!!
-    myFixture.renameElement(moduleARoot, "XXX")
+    compiler.rebuildProject()
+    val moduleARoot = readAction { PsiManager.getInstance(myFixture.project).findDirectory(myFixture.findFileInTempDir("A"))!! }
+    withContext(Dispatchers.EDT) {
+      myFixture.renameElement(moduleARoot, "XXX")
+    }
     assertTrue(dirtyModules().contains("A"))
     addClass("XXX/Bar.java", "class Bar { void m() {System.out.println(123);} }")
-    rebuildProject()
-    assertEmpty(dirtyModules())
-    val javaLangSystem = myFixture.javaFacade.findClass("java.lang.System")!!
-    val referentFiles = (CompilerReferenceService.getInstance(myFixture.project) as CompilerReferenceServiceImpl).getReferentFilesForTests(javaLangSystem)!!
+    compiler.rebuildProject()
+    assertThat(dirtyModules()).isEmpty()
+    val referentFiles = readAction {
+      val javaLangSystem = myFixture.javaFacade.findClass("java.lang.System")!!
+      (CompilerReferenceService.getInstance(myFixture.project) as CompilerReferenceServiceImpl).getReferentFilesForTests(javaLangSystem)!!
+    }
     assertEquals(setOf("Foo.java", "Bar.java"), referentFiles.map { it.name }.toSet())
   }
 
-  fun testReparseDoesNotMarkModulesUnderReparsedFileDirty() {
+  @Test
+  fun testReparseDoesNotMarkModulesUnderReparsedFileDirty(): Unit = timeoutRunBlocking {
     val foo = addClass("A/Foo.java", "class Foo {}").virtualFile
     // A reparse event has the PROP_NAME property but does not rename the file.
     // The module file path is below the file path, so a module scan for this event marks module C dirty.
@@ -192,7 +222,8 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
     assertFalse(dirtyModules().contains("C"))
   }
 
-  fun testSymlinkRetargetFromDirectoryToDirectoryMarksModuleBelowLinkDirty() {
+  @Test
+  fun testSymlinkRetargetFromDirectoryToDirectoryMarksModuleBelowLinkDirty(): Unit = timeoutRunBlocking {
     IoTestUtil.assumeSymLinkCreationIsSupported()
     val root = Path.of(myFixture.tempDirPath)
     val link = Files.createSymbolicLink(root.resolve("link"), Files.createDirectories(root.resolve("dir1/inner")).parent)
@@ -203,7 +234,8 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
     assertEquals(setOf("C", "D"), dirtyModules().filter { it in setOf("C", "D", "E") }.toSet())
   }
 
-  fun testSymlinkRetargetFromFileToDirectoryIsDeleteAndCreate() {
+  @Test
+  fun testSymlinkRetargetFromFileToDirectoryIsDeleteAndCreate(): Unit = timeoutRunBlocking {
     IoTestUtil.assumeSymLinkCreationIsSupported()
     val root = Path.of(myFixture.tempDirPath)
     val link = Files.createSymbolicLink(root.resolve("link"), Files.createFile(root.resolve("file1")))
@@ -213,15 +245,16 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
     assertFalse(dirtyModules().contains("C"))
   }
 
-  fun testSymlinkRetargetFromFileToFileDoesNotMarkModuleBelowLinkDirty() {
+  @Test
+  fun testSymlinkRetargetFromFileToFileDoesNotMarkModuleBelowLinkDirty(): Unit = timeoutRunBlocking {
     IoTestUtil.assumeSymLinkCreationIsSupported()
     val root = Path.of(myFixture.tempDirPath)
     val link = Files.createSymbolicLink(root.resolve("link"), Files.createFile(root.resolve("file1")))
     addCleanModules("$link/C.iml")
     val events = retargetSymlink(link, Files.createFile(root.resolve("file2")))
     // The new target is a different file, so the refresh can also send a content change for the link.
-    assertContainsElements(events, VirtualFile.PROP_SYMLINK_TARGET)
-    assertDoesntContain(events, "delete", "create")
+    assertThat(events).contains(VirtualFile.PROP_SYMLINK_TARGET)
+    assertThat(events).doesNotContain("delete", "create")
     assertFalse(dirtyModules().contains("C"))
   }
 
@@ -229,14 +262,14 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
    * Adds a module for each of [moduleFilePaths]. The module name is the file name without the extension.
    * The modules are not dirty after the call.
    */
-  private fun addCleanModules(vararg moduleFilePaths: String) {
+  private suspend fun addCleanModules(vararg moduleFilePaths: String) {
     val modules = runWriteActionAndWait {
       moduleFilePaths.map { ModuleManager.getInstance(project).newModule(it, JavaModuleType.getModuleType().id) }
     }
     val dirtyScopeHolder = (CompilerReferenceService.getInstance(project) as CompilerReferenceServiceImpl).dirtyScopeHolder
     dirtyScopeHolder.compilerActivityStarted()
     dirtyScopeHolder.compilerActivityFinished(modules)
-    assertEmpty(dirtyModules().filter { name -> modules.any { it.name == name } })
+    assertThat(dirtyModules().filter { name -> modules.any { it.name == name } }).isEmpty()
   }
 
   /**
@@ -246,7 +279,7 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
   private fun retargetSymlink(link: Path, newTarget: Path): List<String> {
     val linkFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(link)!!
     val events = mutableListOf<String>()
-    ApplicationManager.getApplication().messageBus.connect(testRootDisposable).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+    ApplicationManager.getApplication().messageBus.connect(myFixture.testRootDisposable).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
       override fun before(vfsEvents: List<VFileEvent>) {
         for (event in vfsEvents.filter { it.path == linkFile.path }) {
           events += when (event) {
@@ -274,6 +307,7 @@ class CompilerReferencesMultiModuleTest : CompilerReferencesFixtureTestCase() {
     ModuleRootModificationUtil.addDependency(moduleB!!, module)
   }
 
-  private fun dirtyModules(): Collection<String> =
+  private suspend fun dirtyModules(): Collection<String> = readAction {
     (CompilerReferenceService.getInstance(project) as CompilerReferenceServiceImpl).dirtyScopeHolder.allDirtyModules.map { module -> module.name }
+  }
 }
