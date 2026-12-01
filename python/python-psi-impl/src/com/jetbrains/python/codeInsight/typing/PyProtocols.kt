@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.codeInsight.typing
 
-import com.intellij.psi.util.contextOfType
 import com.jetbrains.python.PyNames
+import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyKnownDecorator.TYPING_RUNTIME_CHECKABLE
@@ -83,11 +83,6 @@ private fun computeProtocolSubclass(
   val protocolMembers = protocol.getProtocolMembers(context)
 
   for (protocolMember in protocolMembers) {
-    val protocolElement = protocolMember.element ?: continue
-    if (protocolElement.contextOfType<PyFunction>()?.containingClass == protocol.pyClass) {
-      continue
-    }
-
     when (val name = protocolMember.name) {
       null -> continue
       PyNames.CALL -> {
@@ -162,6 +157,10 @@ fun PyClassLikeType.getProtocolMembers(context: TypeEvalContext): List<PyTypeMem
       }
     }
     if (protocolElement is PyTypeParameter) {
+      continue
+    }
+    // An attribute that a method assigns through `self` is not a protocol member
+    if (ScopeUtil.getScopeOwner(protocolElement) is PyFunction) {
       continue
     }
 
