@@ -75,7 +75,7 @@ class LocalTerminalTtyConnector internal constructor(
 
   /**
    * Terminates the underlying [ptyProcess] with [TerminalProcessHolder.terminate].
-   * It does nothing at a second call or when the process has already exited.
+   * When the process has already exited, it only closes the PTY. It does nothing at a second call.
    *
    * @throws LocalTtyConnectorClosingException if failed to perform the closing activities.
    */
@@ -85,7 +85,10 @@ class LocalTerminalTtyConnector internal constructor(
       return@withContext
     }
 
-    if (!ptyProcess.isAlive) return@withContext
+    if (!ptyProcess.isAlive) {
+      processHolder.closeLocalPty()
+      return@withContext
+    }
 
     processHolder.terminate()
   }
@@ -127,10 +130,25 @@ internal suspend fun TerminalProcessHolder.terminate(): Unit = withContext(Dispa
   }
 }
 
+/**
+ * Closes the PTY of a local Unix process, as the close of a terminal window does.
+ * On macOS, a process cannot exit while its PTY keeps output that nobody reads, and the close drops that output.
+ */
+private fun TerminalProcessHolder.closeLocalPty() {
+  val process = ptyProcess as? UnixPtyProcess ?: return
+  try {
+    process.inputStream.close()
+  }
+  catch (e: IOException) {
+    LOG.warn("Failed to close the PTY of ${processInfo(this)}", e)
+  }
+}
+
 private suspend fun terminateLocalPosixProcess(process: TerminalProcessHolder, ptyProcess: UnixPtyProcess) {
   LOG.debug { "Sending SIGHUP to ${processInfo(process)}" }
 
   ptyProcess.hangup()
+  process.closeLocalPty()
   if (ptyProcess.awaitExit(1.seconds) == null) {
     LOG.info("${processInfo(process)} hasn't been terminated by SIGHUP, performing default termination (SIGTERM)")
     ptyProcess.destroy()
