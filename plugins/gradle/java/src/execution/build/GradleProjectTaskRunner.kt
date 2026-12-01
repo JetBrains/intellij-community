@@ -8,6 +8,10 @@ import com.intellij.execution.configurations.ModuleBasedConfiguration
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.scratch.JavaScratchConfiguration
+import com.intellij.ide.soundSignals.IdeSoundSignals
+import com.intellij.ide.soundSignals.SoundSignalPlayer
+import com.intellij.ide.soundSignals.notificationSound
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.compiler.CompilerPaths
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.diagnostic.rethrowControlFlowException
@@ -36,6 +40,7 @@ import com.intellij.task.ProjectTaskRunner
 import com.intellij.task.TaskRunnerResults.FAILURE
 import com.intellij.task.TaskRunnerResults.SUCCESS
 import com.intellij.util.text.nullize
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.future.asCompletableFuture
@@ -81,6 +86,7 @@ class GradleProjectTaskRunner : ProjectTaskRunner() {
         catch (exception: Exception) {
           // Platform automatically converts only control flow exceptions
           rethrowControlFlowException(exception)
+          SoundSignalPlayer.getInstance().play(IdeSoundSignals.BUILD_FINISHED, notificationSound(NotificationType.ERROR))
           FAILURE
         }
       }
@@ -102,6 +108,7 @@ class GradleProjectTaskRunner : ProjectTaskRunner() {
         return
       }
 
+      val builds = ArrayList<Job>()
       coroutineScope {
         for (rootProjectPath in settings.rootPaths) {
           val tasksToExecute = settings.getTasksToExecute(rootProjectPath)
@@ -115,7 +122,7 @@ class GradleProjectTaskRunner : ProjectTaskRunner() {
             settings.addInitScripts(rootProjectPath, hotswapDetectionInitScript)
           }
 
-          launch {
+          builds += launch {
             TaskExecutionUtil.runTask(
               TaskExecutionSpec.create()
                 .withProject(project)
@@ -149,6 +156,9 @@ class GradleProjectTaskRunner : ProjectTaskRunner() {
         // refresh on output roots is required in order for the order enumerator to see all roots via VFS
         // have to refresh in case of errors too, because run configuration may be set to ignore errors
         CompilerUtil.refreshOutputRoots(affectedRoots)
+      }
+      if (builds.isNotEmpty() && builds.none { it.isCancelled }) {
+        SoundSignalPlayer.getInstance().play(IdeSoundSignals.BUILD_FINISHED, notificationSound(NotificationType.INFORMATION))
       }
     }
     finally {
