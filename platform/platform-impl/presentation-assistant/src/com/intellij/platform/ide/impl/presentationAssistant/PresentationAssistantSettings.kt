@@ -17,7 +17,6 @@ import com.intellij.platform.settings.v2.enumSerializer
 import com.intellij.platform.settings.v2.getValue
 import com.intellij.platform.settings.v2.mutate
 import com.intellij.platform.settings.v2.nullable
-import kotlinx.coroutines.Job
 
 /**
  * Holds the settings keys of the Presentation Assistant. Each key resolves only at the application context, and each
@@ -106,18 +105,10 @@ internal object PresentationAssistantSettings {
     if (SHOW_ALTERNATIVE_KEYMAP.getValue()) KeymapKind.from(ALTERNATIVE_KEYMAP_NAME.getValue()) else null
 
   /**
-   * Starts a batch of writes at the application context. The caller applies it, for example in [updateAsync]. The
+   * Starts a batch of writes at the application context. The caller applies it, for example with [SettingsMutationBuilder.applyAsync]. The
    * context of the batch pins the slot of the current OS, so a write of a key of [PER_OS_SETTINGS] lands there.
    */
   fun startChange(): SettingsMutationBuilder = SettingsContext.app().access(OS).mutate()
-
-  /**
-   * Launches an asynchronous update of the settings, for a caller that cannot suspend, such as an action on the EDT.
-   * [update] writes the keys, for example `KEY.setValue(value)`.
-   *
-   * @return the job of the update
-   */
-  fun updateAsync(update: suspend () -> Unit): Job = service<PresentationAssistant>().launchInServiceScope(update)
 }
 
 /**

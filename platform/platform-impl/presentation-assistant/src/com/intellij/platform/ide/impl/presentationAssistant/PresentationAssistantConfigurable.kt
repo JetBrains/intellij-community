@@ -184,7 +184,7 @@ internal class PresentationAssistantConfigurable: DslConfigurableBase(), Configu
     finally {
       pendingChange = null
     }
-    PresentationAssistantSettings.updateAsync { change.apply() }
+    change.applyAsync()
   }
 
   /**

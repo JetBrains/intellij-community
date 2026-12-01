@@ -13,7 +13,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.platform.settings.v2.getValue
-import com.intellij.platform.settings.v2.setValue
+import com.intellij.platform.settings.v2.setAsync
 import java.util.function.Supplier
 
 class PresentationAssistantQuickSettingsGroup: DefaultActionGroup(), DumbAware {
@@ -43,9 +43,7 @@ internal class PresentationAssistantQuickSettingsSize(val size: PresentationAssi
 
   override fun setSelected(e: AnActionEvent, state: Boolean) {
     if (state) {
-      PresentationAssistantSettings.updateAsync {
-        PresentationAssistantSettings.POPUP_SIZE.setValue(size)
-      }
+      PresentationAssistantSettings.POPUP_SIZE.setAsync(size)
     }
   }
 }
@@ -67,9 +65,7 @@ internal class PresentationAssistantQuickSettingsPosition(val position: Presenta
   override fun setSelected(e: AnActionEvent, state: Boolean) {
     if (state) {
       service<PresentationAssistant>().configuration.resetDelta()
-      PresentationAssistantSettings.updateAsync {
-        PresentationAssistantSettings.POPUP_ALIGNMENT.setValue(position)
-      }
+      PresentationAssistantSettings.POPUP_ALIGNMENT.setAsync(position)
     }
   }
 }
@@ -89,9 +85,7 @@ internal class PresentationAssistantQuickSettingsTheme(val theme: PresentationAs
 
   override fun setSelected(e: AnActionEvent, state: Boolean) {
     if (state) {
-      PresentationAssistantSettings.updateAsync {
-        PresentationAssistantSettings.THEME.setValue(theme)
-      }
+      PresentationAssistantSettings.THEME.setAsync(theme)
     }
   }
 }

@@ -33,7 +33,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.xmlb.XmlSerializerUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.TestOnly
@@ -206,14 +205,6 @@ class PresentationAssistant(private val coroutineScope: CoroutineScope) : Persis
       }
     }
   }
-
-  /**
-   * Launches [action] in the coroutine scope of this service, in the modality of the caller.
-   *
-   * @return the job of [action]
-   */
-  internal fun launchInServiceScope(action: suspend () -> Unit): Job =
-    coroutineScope.launch(ModalityState.defaultModalityState().asContextElement()) { action() }
 
   /** Tells whether the presenter exists, that is whether the popup shows the actions. Call it on the EDT. */
   @get:TestOnly

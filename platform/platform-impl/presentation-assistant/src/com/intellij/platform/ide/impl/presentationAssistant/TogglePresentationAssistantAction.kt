@@ -6,7 +6,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.KeepPopupOnPerform
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.platform.settings.v2.getValue
-import com.intellij.platform.settings.v2.setValue
+import com.intellij.platform.settings.v2.setAsync
 
 internal class TogglePresentationAssistantAction : DumbAwareToggleAction() {
   init {
@@ -18,8 +18,6 @@ internal class TogglePresentationAssistantAction : DumbAwareToggleAction() {
   override fun isSelected(e: AnActionEvent): Boolean = PresentationAssistantSettings.SHOW_ACTION_DESCRIPTIONS.getValue()
 
   override fun setSelected(e: AnActionEvent, state: Boolean) {
-    PresentationAssistantSettings.updateAsync {
-      PresentationAssistantSettings.SHOW_ACTION_DESCRIPTIONS.setValue(state)
-    }
+    PresentationAssistantSettings.SHOW_ACTION_DESCRIPTIONS.setAsync(state)
   }
 }

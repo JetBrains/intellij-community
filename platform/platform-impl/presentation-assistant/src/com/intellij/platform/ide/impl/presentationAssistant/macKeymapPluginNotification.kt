@@ -9,7 +9,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.installAndEnable
-import com.intellij.platform.settings.v2.setValue
+import com.intellij.platform.settings.v2.setAsync
 
 fun showInstallMacKeymapPluginNotification(pluginId: PluginId) {
   val title = IdeBundle.message("presentation.assistant.notification.title")
@@ -22,9 +22,7 @@ fun showInstallMacKeymapPluginNotification(pluginId: PluginId) {
   })
   notification.addAction(object : AnAction(IdeBundle.message("presentation.assistant.notification.action.hide")) {
     override fun actionPerformed(e: AnActionEvent) {
-      PresentationAssistantSettings.updateAsync {
-        PresentationAssistantSettings.SHOW_ALTERNATIVE_KEYMAP.setValue(false)
-      }
+      PresentationAssistantSettings.SHOW_ALTERNATIVE_KEYMAP.setAsync(false)
       notification.expire()
     }
   })

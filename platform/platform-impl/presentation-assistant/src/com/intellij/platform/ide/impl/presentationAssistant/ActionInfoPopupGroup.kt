@@ -18,7 +18,7 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.wm.WindowManager
 import com.intellij.platform.settings.v2.SettingsContext
 import com.intellij.platform.settings.v2.getValue
-import com.intellij.platform.settings.v2.setValue
+import com.intellij.platform.settings.v2.setAsync
 import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.JBColor
 import com.intellij.ui.ScreenUtil
@@ -277,10 +277,7 @@ internal class ActionInfoPopupGroup(private val project: Project, textFragments:
 
   /** Saves the alignment that a drag gave to the popups. The presenter stays as it is, so the popups stay shown. */
   private fun savePlacement() {
-    val alignment = popupAlignment
-    PresentationAssistantSettings.updateAsync {
-      PresentationAssistantSettings.POPUP_ALIGNMENT.setValue(alignment)
-    }
+    PresentationAssistantSettings.POPUP_ALIGNMENT.setAsync(popupAlignment)
   }
 
   private fun validateAndFixLocationDelta(project: Project) {
