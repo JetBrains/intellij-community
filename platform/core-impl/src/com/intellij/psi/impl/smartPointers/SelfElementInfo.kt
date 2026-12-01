@@ -5,6 +5,7 @@ import com.intellij.codeInsight.multiverse.CodeInsightContext
 import com.intellij.codeInsight.multiverse.withAllowedIrrelevantContexts
 import com.intellij.lang.Language
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.FrozenDocument
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -20,6 +21,8 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.PsiDocumentManagerEx
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
+import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference
 import org.jetbrains.annotations.ApiStatus
 import kotlin.concurrent.Volatile
 
@@ -46,20 +49,26 @@ open class SelfElementInfo internal constructor(
    * This field is used when the referenced element permits anchors, thus making the smart pointer more resilient to document commit.
    * If this field is not used, then no semantical changes to a smart pointer will happen -- it would just behave worse on reparse.
    *
+   * Stored in a [VersionedPsiReference] so switching an element's range/anchor in a forked timeline does not break restoration on the main timeline.
+   *
    * Invariant: `anchorIdentikit.elementInfo === elementIdentikit`
    */
-  @Volatile
+  private val _anchorIdentikit: VersionedPsiReference<Identikit.ByAnchor> = VersionedPsiReference()
+
   private var anchorIdentikit: Identikit.ByAnchor?
+    get() = _anchorIdentikit.get()
+    set(value) {
+      _anchorIdentikit.set(value)
+    }
 
   init {
     when (identikit) {
       is Identikit.ByType -> {
         elementIdentikit = identikit
-        anchorIdentikit = null
       }
       is Identikit.ByAnchor -> {
         elementIdentikit = identikit.elementInfo
-        anchorIdentikit = identikit
+        _anchorIdentikit.set(identikit)
       }
       else -> error("Unexpected type of identikit: $identikit")
     }
@@ -71,11 +80,13 @@ open class SelfElementInfo internal constructor(
   override val virtualFile: VirtualFile
     get() = fileHolder.virtualFile
 
-  var psiStartOffset: Int = 0
-    private set
+  private val _psiRange: VersionedPsiReference<TextRange> = VersionedPsiReference()
 
-  var psiEndOffset: Int = 0
-    private set
+  var psiRange: TextRange?
+    get() = _psiRange.get()
+    private set(value) {
+      _psiRange.set(value)
+    }
 
   init {
     setRange(range)
@@ -97,6 +108,10 @@ open class SelfElementInfo internal constructor(
       return
     }
 
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      // this code executes during document commit. In isolated timelines, we avoid transition to anchors, thus obtaining better isolation
+      thisLogger().error("Switching to anchorIdentikit is not permitted in isolated timelines")
+    }
     assert(anchorWithElement.identikit.elementInfo === elementIdentikit)
     anchorIdentikit = anchorWithElement.identikit
     setRange(anchorWithElement.anchorElement.textRange)
@@ -114,16 +129,14 @@ open class SelfElementInfo internal constructor(
 
   fun setRange(range: Segment?) {
     if (range == null) {
-      psiStartOffset = -1
-      psiEndOffset = -1
+      psiRange = null
     }
     else {
-      psiStartOffset = range.startOffset
-      psiEndOffset = range.endOffset
+      psiRange = UnfairTextRange(range.startOffset, range.endOffset)
     }
   }
 
-  fun hasRange(): Boolean = this.psiStartOffset >= 0
+  fun hasRange(): Boolean = this.psiRange != null
 
   private val actualIdentikit: Identikit
     get() = anchorIdentikit ?: elementIdentikit
@@ -142,14 +155,16 @@ open class SelfElementInfo internal constructor(
 
   override fun getPsiRange(manager: SmartPointerManagerEx): TextRange? = calcPsiRange()
 
-  private fun calcPsiRange(): TextRange? =
-    if (hasRange()) UnfairTextRange(psiStartOffset, psiEndOffset) else null
+  private fun calcPsiRange(): TextRange? = psiRange
 
   override fun restoreFile(manager: SmartPointerManagerEx): PsiFile? {
     val language = elementIdentikit.fileLanguage ?: return null
     val holder = fileHolder
-    val vfile = restoreVFile(holder.virtualFile)
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return restoreFileInVersionedEnvironment(holder, manager.project, language)
+    }
 
+    val vfile = restoreVFile(holder.virtualFile)
     val tracker = SmartPointerManagerEx.getInstanceEx(manager.project).getTracker(holder.virtualFile)
 
     if (vfile == null) {
@@ -172,10 +187,16 @@ open class SelfElementInfo internal constructor(
     }
     if (virtualFile != other.virtualFile || elementIdentikit !== other.elementIdentikit) return false
 
-    return runReadActionBlocking {
+    val checkRanges: () -> Boolean = {
       val range1 = getPsiRange(manager)
       val range2 = other.getPsiRange(manager)
       range1 != null && range2 != null && range1.startOffset == range2.startOffset && range1.endOffset == range2.endOffset
+    }
+
+    return if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      checkRanges()
+    } else {
+      runReadActionBlocking { checkRanges() }
     }
   }
 
@@ -251,12 +272,31 @@ open class SelfElementInfo internal constructor(
       }
     }
 
+    @JvmStatic
+    internal fun restoreFileInVersionedEnvironment(
+      fileHolder: FileHolder,
+      project: Project,
+      language: Language,
+    ): PsiFile? {
+      if (project.isDisposed()) return null
+      val context = fileHolder.context ?: return null
+      val viewProvider = withAllowedIrrelevantContexts {
+        PsiManager.getInstance(project).findViewProvider(fileHolder.virtualFile, context)
+      } ?: return null
+      val effectiveLanguage = if (language === Language.ANY) viewProvider.baseLanguage else language
+      return viewProvider.getPsi(effectiveLanguage)
+    }
+
     /**
      * The range of the whole text of [virtualFile], or null for an invalid file or a file with no document.
      */
     @JvmStatic
     @ApiStatus.Internal
     fun fileRange(virtualFile: VirtualFile): Segment? {
+      if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+        val document = FileDocumentManager.getInstance().getCachedDocument(virtualFile) ?: return null
+        return TextRange.from(0, document.textLength)
+      }
       if (!virtualFile.isValid()) return null
 
       val document = FileDocumentManager.getInstance().getDocument(virtualFile) ?: return null
@@ -285,6 +325,10 @@ open class SelfElementInfo internal constructor(
     }
 
     internal fun restoreVFile(virtualFile: VirtualFile): VirtualFile? {
+      if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+        // no access to VFS inside versioning
+        return virtualFile
+      }
       if (virtualFile.isValid()) {
         return virtualFile
       }

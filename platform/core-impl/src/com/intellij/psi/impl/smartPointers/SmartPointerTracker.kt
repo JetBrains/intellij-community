@@ -10,6 +10,7 @@ import com.intellij.openapi.util.LowMemoryWatcher
 import com.intellij.openapi.util.Segment
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.util.CommonProcessors
 import com.intellij.util.Processor
 import com.intellij.util.SmartList
@@ -117,7 +118,8 @@ class SmartPointerTracker(initialModCount: Long) {
   @Synchronized
   internal fun updateMarkers(frozen: FrozenDocument, events: List<DocumentEvent>) {
     val stillSorted = markerCache.updateMarkers(frozen, events)
-    if (!stillSorted) {
+    // A versioned reader does not sort the shared list, so its ranges do not change the order of the main timeline.
+    if (!stillSorted && !InternalPsiVersioning.isInsideVersioningButNotLocks()) {
       mySorted = false
     }
   }
@@ -200,10 +202,17 @@ class SmartPointerTracker(initialModCount: Long) {
     }
   }
 
-  /** Returns the self-pointer infos that have a range, sorted by [MarkerCache.INFO_COMPARATOR]. */
+  /**
+   * Returns the self-pointer infos that have a range, sorted by [MarkerCache.INFO_COMPARATOR].
+   * The ranges are versioned. A versioned reader (frozen snapshot or forked timeline) sorts a copy by its own ranges,
+   * and the order of the shared list stays as it is.
+   */
   @JvmName("getSortedInfos")
   @Synchronized
   internal fun getSortedInfos(): List<SelfElementInfo> {
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return getSortedInfosNoPersisting()
+    }
     ensureSorted()
 
     val infos = ArrayList<SelfElementInfo>(selfInfoList.size)
@@ -214,6 +223,23 @@ class SmartPointerTracker(initialModCount: Long) {
       infos.add(info)
       true
     }
+    return infos
+  }
+
+  /**
+   * Same as [getSortedInfos], but does not forcefully sort the list.
+   * The overhead on repeated sorting is not significant, as the list is close to linear
+   */
+  private fun getSortedInfosNoPersisting(): List<SelfElementInfo> {
+    val infos = ArrayList<SelfElementInfo>(selfInfoList.size)
+    selfInfoList.processAlivePointers { pointer ->
+      val info = pointer.selfInfo
+      if (info.hasRange()) {
+        infos.add(info)
+      }
+      true
+    }
+    infos.sortWith(MarkerCache.INFO_COMPARATOR)
     return infos
   }
 

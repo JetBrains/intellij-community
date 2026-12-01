@@ -8,6 +8,7 @@ import com.intellij.openapi.util.Segment
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import kotlin.concurrent.Volatile
 
 /**
@@ -30,7 +31,12 @@ internal class FileElementInfo(file: PsiFile, manager: SmartPointerManagerEx) : 
 
   override fun restoreElement(manager: SmartPointerManagerEx): PsiElement? {
     val language = Language.findLanguageByID(myLanguageId) ?: return null
-    val file = SelfElementInfo.restoreFileFromVirtual(::fileHolder, myProject, language, manager.getTracker(virtualFile)) ?: return null
+    val file = if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      SelfElementInfo.restoreFileInVersionedEnvironment(fileHolder, myProject, language)
+    }
+    else {
+      SelfElementInfo.restoreFileFromVirtual(::fileHolder, myProject, language, manager.getTracker(virtualFile))
+    } ?: return null
     return if (file.javaClass.name == myFileClassName) file else null
   }
 

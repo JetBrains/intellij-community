@@ -33,6 +33,7 @@ import com.intellij.psi.impl.FreeThreadedFileViewProvider;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference;
 import com.intellij.psi.stubs.LanguageStubDescriptor;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -48,7 +49,7 @@ import java.lang.ref.WeakReference;
 public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPointerEx<E> {
   private static final Logger LOG = Logger.getInstance(SmartPsiElementPointerImpl.class);
 
-  private Reference<E> myElement;
+  private final @NotNull VersionedPsiReference<Reference<E>> myElement = new VersionedPsiReference<>();
   private final SmartPointerElementInfo myElementInfo;
   protected final SmartPointerManagerEx myManager;
   private byte myReferenceCount = 1;
@@ -115,14 +116,18 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
 
   @VisibleForTesting
   public void cacheElement(@Nullable E element) {
-    myElement = element == null ? null :
-                PsiManagerEx.getInstanceEx(getProject()).isBatchFilesProcessingMode() ? new WeakReference<>(element) :
-                new SoftReference<>(element);
+    if (element == null) {
+      myElement.set(null);
+    } else if (PsiManagerEx.getInstanceEx(getProject()).isBatchFilesProcessingMode()) {
+      myElement.set(new WeakReference<>(element));
+    } else {
+      myElement.set(new SoftReference<>(element));
+    }
   }
 
   @Override
   public E getCachedElement() {
-    return com.intellij.reference.SoftReference.dereference(myElement);
+    return com.intellij.reference.SoftReference.dereference(myElement.get());
   }
 
   @Override

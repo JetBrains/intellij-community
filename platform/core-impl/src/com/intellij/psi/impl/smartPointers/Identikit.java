@@ -7,6 +7,7 @@ import com.intellij.psi.AbstractFileViewProvider;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.IFileElementType;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -78,13 +79,15 @@ public abstract class Identikit {
   /**
    * Attempts to create a {@link ByAnchor} identikit by querying registered
    * {@link SmartPointerAnchorProvider}s for an anchor element.
+   * <p>
+   * In versioned environment, anchors are disabled.
    *
    * @return a pair of the interned {@code ByAnchor} and the anchor element,
    * or {@code null} if no provider applies
    */
   static @Nullable AnchorWithElement withAnchor(@NotNull PsiElement element, @NotNull Language fileLanguage) {
     PsiUtilCore.ensureValid(element);
-    if (element.isPhysical()) {
+    if (element.isPhysical() && !InternalPsiVersioning.isInsideVersioningButNotLocks()) {
       for (SmartPointerAnchorProvider provider : SmartPointerAnchorProvider.EP_NAME.getExtensionList()) {
         PsiElement anchor = provider.getAnchor(element);
         if (anchor != null && anchor.isPhysical() && provider.restoreElement(anchor) == element) {

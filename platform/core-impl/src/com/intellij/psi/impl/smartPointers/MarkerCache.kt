@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.impl.event.DocumentEventImpl
 import com.intellij.openapi.util.Segment
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.UnfairTextRange
+import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference
 
 /**
  * A utility class responsible for caching and updating text ranges in response to document changes.
@@ -19,30 +20,32 @@ internal class MarkerCache(
 
   /**
    * temporary cache of ranges that is recreated and dropped on each document commit.
+   * The cache is versioned, because a forked timeline has its own committed ranges and events.
    */
-  private var myMarkerRanges: MarkerRanges? = null
+  private val myMarkerRanges = VersionedPsiReference<MarkerRanges>()
 
   private fun getUpdatedMarkers(frozen: FrozenDocument, events: List<DocumentEventImpl>): MarkerRanges {
     val eventCount = events.size
     assert(eventCount > 0)
 
-    val cache = myMarkerRanges
-    if (cache != null && cache.myEventCount == eventCount) return cache
+    val cache = myMarkerRanges.get()
+    val validCache = cache != null && cache.myInitialFrozen === frozen
+    if (validCache && cache.myEventCount == eventCount) return cache
 
-    val answer = if (cache != null && cache.myEventCount < eventCount) {
+    val answer = if (validCache && cache.myEventCount < eventCount) {
       // apply only the new events
       cache.applyEvents(events.subList(cache.myEventCount, eventCount))
     }
     else {
-      // cache is either missing or corresponds to a newer event (contains "future").
+      // cache is missing, built for a different baseline, or ahead of eventCount.
       // apply all events from scratch.
       val infos = myPointers.getSortedInfos()
       val markers = createMarkers(infos)
-      val initial = MarkerRanges(0, frozen, infos, markers)
+      val initial = MarkerRanges(0, frozen, frozen, infos, markers)
       initial.applyEvents(events)
     }
 
-    myMarkerRanges = answer
+    myMarkerRanges.set(answer)
     return answer
   }
 
@@ -59,7 +62,7 @@ internal class MarkerCache(
       }
     }
 
-    myMarkerRanges = null
+    myMarkerRanges.set(null)
     return sorted
   }
 
@@ -74,7 +77,7 @@ internal class MarkerCache(
   }
 
   fun rangeChanged() {
-    myMarkerRanges = null
+    myMarkerRanges.set(null)
   }
 
   /**
@@ -86,6 +89,10 @@ internal class MarkerCache(
      * Zero corresponds to the currently committed document.
      */
     val myEventCount: Int,
+    /**
+     * The initial committed document baseline from which [myResultDocument] was computed.
+     */
+    val myInitialFrozen: FrozenDocument,
     /**
      * The document state after applying [myEventCount] events.
      */
@@ -131,7 +138,7 @@ internal class MarkerCache(
           }
         }
       }
-      return MarkerRanges(myEventCount + events.size, frozen, mySortedInfos, resultMarkers)
+      return MarkerRanges(myEventCount + events.size, myInitialFrozen, frozen, mySortedInfos, resultMarkers)
     }
 
     /**
@@ -154,14 +161,16 @@ internal class MarkerCache(
    */
   private class SelfElementInfoComparator : Comparator<SelfElementInfo> {
     override fun compare(info1: SelfElementInfo, info2: SelfElementInfo): Int {
-      var o1 = info1.psiStartOffset
-      var o2 = info2.psiStartOffset
-      if (o1 < 0 || o2 < 0) return if (o1 >= 0) -1 else if (o2 >= 0) 1 else 0 // infos without range go after infos with range
+      val r1 = info1.psiRange
+      val r2 = info2.psiRange
+      if (r1 == null || r2 == null) return if (r1 != null) -1 else if (r2 != null) 1 else 0 // infos without range go after infos with range
+      var o1 = r1.startOffset
+      var o2 = r2.startOffset
 
       if (o1 != o2) return if (o1 > o2) 1 else -1
 
-      o1 = info1.psiEndOffset
-      o2 = info2.psiEndOffset
+      o1 = r1.endOffset
+      o2 = r2.endOffset
       if (o1 != o2) return if (o1 > o2) 1 else -1
 
       return (if (info1.isGreedy) 1 else 0) - (if (info2.isGreedy) 1 else 0)
@@ -177,8 +186,8 @@ internal class MarkerCache(
       while (i < markers.size) {
         val info = infos[i]
         val greedy = info.isGreedy
-        val start = info.psiStartOffset
-        val end = info.psiEndOffset
+        val start = info.psiRange?.startOffset ?: -1
+        val end = info.psiRange?.endOffset ?: -1
         markers[i] = ManualRangeMarker(start, end, greedy, greedy, !greedy, null)
 
         i++
@@ -191,7 +200,7 @@ internal class MarkerCache(
     }
 
     private fun rangeEquals(info: SelfElementInfo, start: Int, end: Int, greedy: Boolean): Boolean {
-      return start == info.psiStartOffset && end == info.psiEndOffset && greedy == info.isGreedy
+      return start == (info.psiRange?.startOffset ?: -1) && end == (info.psiRange?.endOffset ?: -1) && greedy == info.isGreedy
     }
 
     /**
