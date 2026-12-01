@@ -54,4 +54,9 @@
   <extensions defaultExtensionNs="org.jetbrains.plugins.terminal">
     <shellsDetector implementation="com.intellij.terminal.backend.WslProjectShellsDetector"/>
   </extensions>
+
+  <applicationListeners>
+    <listener class="com.intellij.terminal.backend.persistentSessions.TerminalPersistentSessionsCloseListener"
+              topic="com.intellij.openapi.project.ProjectCloseListener"/>
+  </applicationListeners>
 </idea-plugin>
