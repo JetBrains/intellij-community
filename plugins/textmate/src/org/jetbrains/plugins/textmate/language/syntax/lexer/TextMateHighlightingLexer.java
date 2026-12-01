@@ -94,7 +94,7 @@ public class TextMateHighlightingLexer extends LexerBase implements RestartableL
   private static @NotNull TextMateSyntaxMatcher defaultSyntaxMatcher() {
     RegexProvider regexProvider = new CaffeineCachingRegexProvider(new RememberingLastMatchRegexFactory(new JoniRegexFactory()));
     TextMateSelectorWeigher weigher = TextMateCachingSelectorWeigherKt.caching(new TextMateSelectorWeigherImpl());
-    return TextMateCachingSyntaxMatcherCoreKt.caching(new TextMateSyntaxMatcherImpl(regexProvider, weigher));
+    return new TextMateSyntaxMatcherImpl(regexProvider, weigher);
   }
 
   @Override

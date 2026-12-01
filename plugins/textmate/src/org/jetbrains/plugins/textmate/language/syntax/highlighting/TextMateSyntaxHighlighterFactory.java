@@ -11,7 +11,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.textmate.TextMateService;
 import org.jetbrains.plugins.textmate.language.TextMateLanguageDescriptor;
-import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateCachingSyntaxMatcherCoreKt;
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateHighlightingLexer;
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateSyntaxMatcher;
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateSyntaxMatcherImpl;
@@ -48,6 +47,6 @@ public class TextMateSyntaxHighlighterFactory extends SyntaxHighlighterFactory {
   private static class Inner {
     private static final RegexProvider regexProvider = new CaffeineCachingRegexProvider(new RememberingLastMatchRegexFactory(new JoniRegexFactory()));
     private static final TextMateSelectorWeigher weigher = TextMateCachingSelectorWeigherKt.caching(new TextMateSelectorWeigherImpl());
-    private static final TextMateSyntaxMatcher syntaxMatcher = TextMateCachingSyntaxMatcherCoreKt.caching(new TextMateSyntaxMatcherImpl(regexProvider, weigher));
+    private static final TextMateSyntaxMatcher syntaxMatcher = new TextMateSyntaxMatcherImpl(regexProvider, weigher);
   }
 }
