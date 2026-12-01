@@ -18,6 +18,9 @@ import org.kodein.di.bindSingleton
  *
  * [DockerizedStarterListener] calls this for every test run that has this module on the classpath.
  * Code that builds its own DI on top calls it too, so the result doesn't depend on the order of the listeners.
+ *
+ * It overrides the bindings of [IdeDistributionFactory] and [IDEProcess], and it replaces the DI snapshot.
+ * So code that binds its own [IDEProcess] or [IdeDistributionFactory] binds it after this call, with `overrides = true`.
  */
 fun initStarterDockerizedDI() {
   di = DI {
