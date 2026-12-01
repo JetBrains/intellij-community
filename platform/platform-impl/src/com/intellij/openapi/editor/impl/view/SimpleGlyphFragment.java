@@ -21,11 +21,17 @@ import java.util.function.Consumer;
  */
 @ApiStatus.Internal
 public final class SimpleGlyphFragment extends GlyphFragment {
+  private static final int MAX_SPACED_GLYPHS = 8;
+
   private final char @NotNull [] myText;
   private final @NotNull Font myFont;
   private final float myLetterSpacing;
   private final float @Nullable [] myCharSpacing; // the letter spacing of each char, or null when each char has myLetterSpacing
-  private volatile @Nullable SpacedGlyphs mySpacedGlyphs; // the glyphs of the last drawSpaced
+  /**
+   * The glyphs of the last ranges that {@link #drawSpaced} drew, the newest first, all for one render context.
+   * A draw never changes an array, so a draw on another thread sees a complete one.
+   */
+  private volatile SpacedGlyphs @Nullable [] mySpacedGlyphs;
 
   @VisibleForTesting
   public SimpleGlyphFragment(
@@ -90,19 +96,35 @@ public final class SimpleGlyphFragment extends GlyphFragment {
 
   /**
    * Draws each char in the middle of its cell, which is its advance and its letter spacing.
-   * It keeps the glyphs of the last range and render context, because a repaint usually draws the same range again.
    */
   private void drawSpaced(@NotNull Graphics2D g, int start, int end, float x, float y) {
-    FontRenderContext context = g.getFontRenderContext();
-    SpacedGlyphs cached = mySpacedGlyphs;
-    GlyphVector glyphs;
-    if (cached != null && cached.start() == start && cached.end() == end && cached.context().equals(context)) {
-      glyphs = cached.glyphs();
-    } else {
-      glyphs = createSpacedGlyphs(context, start, end);
-      mySpacedGlyphs = new SpacedGlyphs(start, end, context, glyphs);
+    g.drawGlyphVector(spacedGlyphs(g.getFontRenderContext(), start, end), x, y);
+  }
+
+  /**
+   * Returns the glyphs of the chars from {@code start} to {@code end}. It keeps the glyphs of the last
+   * {@link #MAX_SPACED_GLYPHS} ranges, because a repaint usually draws the same ranges again.
+   * A selection or a background highlighter splits a fragment into several ranges in each paint.
+   * A draw with another render context drops the glyphs of the old one.
+   */
+  private @NotNull GlyphVector spacedGlyphs(@NotNull FontRenderContext context, int start, int end) {
+    SpacedGlyphs[] cache = mySpacedGlyphs;
+    if (cache != null) {
+      for (SpacedGlyphs cached : cache) {
+        if (cached.start() == start && cached.end() == end && cached.context().equals(context)) {
+          return cached.glyphs();
+        }
+      }
     }
-    g.drawGlyphVector(glyphs, x, y);
+    GlyphVector glyphs = createSpacedGlyphs(context, start, end);
+    int kept = cache == null || !cache[0].context().equals(context) ? 0 : Math.min(cache.length, MAX_SPACED_GLYPHS - 1);
+    SpacedGlyphs[] newCache = new SpacedGlyphs[kept + 1];
+    newCache[0] = new SpacedGlyphs(start, end, context, glyphs);
+    if (kept > 0) {
+      System.arraycopy(cache, 0, newCache, 1, kept);
+    }
+    mySpacedGlyphs = newCache;
+    return glyphs;
   }
 
   /**
