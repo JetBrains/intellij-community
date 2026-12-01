@@ -1036,15 +1036,17 @@ f:com.intellij.ide.browsers.firefox.FirefoxSettings
 - setProfilesIniPath(java.lang.String):V
 c:com.intellij.ide.browsers.firefox.FirefoxSettingsConfigurable
 - com.intellij.openapi.options.Configurable
-- $$$getRootComponent$$$():javax.swing.JComponent
+- sf:Companion:com.intellij.ide.browsers.firefox.FirefoxSettingsConfigurable$Companion
 - <init>(com.intellij.ide.browsers.firefox.FirefoxSettings):V
 - apply():V
 - createComponent():javax.swing.JComponent
-- s:createProfilesIniChooserDescriptor():com.intellij.openapi.fileChooser.FileChooserDescriptor
+- sf:createProfilesIniChooserDescriptor():com.intellij.openapi.fileChooser.FileChooserDescriptor
 - getDisplayName():java.lang.String
 - getHelpTopic():java.lang.String
 - isModified():Z
 - reset():V
+f:com.intellij.ide.browsers.firefox.FirefoxSettingsConfigurable$Companion
+- f:createProfilesIniChooserDescriptor():com.intellij.openapi.fileChooser.FileChooserDescriptor
 f:com.intellij.ide.browsers.firefox.FirefoxUtil
 - sf:PROFILES_INI_FILE:java.lang.String
 - s:computeProfiles(java.io.File):java.util.List
