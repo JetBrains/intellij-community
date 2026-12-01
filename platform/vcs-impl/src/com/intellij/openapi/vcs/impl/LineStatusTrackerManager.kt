@@ -26,7 +26,6 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.CommandEvent
 import com.intellij.openapi.command.CommandListener
 import com.intellij.openapi.command.CommandProcessor
-import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
@@ -596,7 +595,7 @@ class LineStatusTrackerManager(
     log("Refresh queued", tracker.virtualFile)
   }
 
-  private inner class MyBaseRevisionLoader : SingleThreadLoader<RefreshRequest, RefreshData>() {
+  private inner class MyBaseRevisionLoader : SingleThreadLoader<RefreshRequest, RefreshData>(coroutineScope) {
     fun hasRequestFor(document: Document): Boolean {
       return hasRequest { it.document == document }
     }
@@ -1292,7 +1291,7 @@ class LineStatusTrackerManager(
  * - Allows to check whether request is scheduled or is waiting for completion.
  * - Notifies callbacks when queue is exhausted.
  */
-private abstract class SingleThreadLoader<Request: Any, T> : Disposable {
+private abstract class SingleThreadLoader<Request : Any, T>(parentScope: CoroutineScope) : Disposable {
   companion object {
     private val LOG = logger<SingleThreadLoader<*, *>>()
   }
@@ -1307,8 +1306,7 @@ private abstract class SingleThreadLoader<Request: Any, T> : Disposable {
   private var isScheduled: Boolean = false
   private var isDisposed: Boolean = false
 
-  @Suppress("DEPRECATION")
-  private val scope = (ApplicationManager.getApplication() as ComponentManagerEx).getCoroutineScope().childScope()
+  private val scope = parentScope.childScope(this::class.java.name)
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   protected abstract fun loadRequest(request: Request): Result<T>
