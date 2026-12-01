@@ -5629,10 +5629,10 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_foundation-foundation-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "foundation-desktop-1.13.0-beta01.jar",
-    sha256 = "dee25871c8bb55b25525145ac6dbd1e43c082bf87bb1225aba7dda86eeda828a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/foundation/foundation-desktop/1.13.0-beta01/foundation-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_foundation-foundation-desktop-1_13_0_http",
+    downloaded_file_path = "foundation-desktop-1.13.0.jar",
+    sha256 = "7942d12e715ddfac601df2e994addef958915665cd2feb36ccc0074297e01c38",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/foundation/foundation-desktop/1.13.0/foundation-desktop-1.13.0.jar",
 )
 
 http_file(
@@ -5643,52 +5643,52 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_animation-animation-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "animation-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_animation-animation-desktop-1_13_0_http",
+    downloaded_file_path = "animation-desktop-1.13.0.jar",
     sha256 = "528f62670ac244cd73677bc7bc499b185a6c4fe67358c4b40e5ce0699a94c2a0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/animation/animation-desktop/1.13.0-beta01/animation-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/animation/animation-desktop/1.13.0/animation-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_animation-animation-core-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "animation-core-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_animation-animation-core-desktop-1_13_0_http",
+    downloaded_file_path = "animation-core-desktop-1.13.0.jar",
     sha256 = "5813734d596bff434ce2d4350afed30870d708a423e9871e0bf63e48491e4344",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/animation/animation-core-desktop/1.13.0-beta01/animation-core-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/animation/animation-core-desktop/1.13.0/animation-core-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-geometry-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-geometry-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-geometry-desktop-1_13_0_http",
+    downloaded_file_path = "ui-geometry-desktop-1.13.0.jar",
     sha256 = "2e8fabd49660ca72835679b6227cc3257cb2ccb4d3a611e1749ce00eda3992bb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-geometry-desktop/1.13.0-beta01/ui-geometry-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-geometry-desktop/1.13.0/ui-geometry-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-graphics-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-graphics-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-graphics-desktop-1_13_0_http",
+    downloaded_file_path = "ui-graphics-desktop-1.13.0.jar",
     sha256 = "f07735f0407ff1c320b0c470b86a64f7367b3edc3c1b69e4eda5e53134102bd3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-graphics-desktop/1.13.0-beta01/ui-graphics-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-graphics-desktop/1.13.0/ui-graphics-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_foundation-foundation-layout-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "foundation-layout-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_foundation-foundation-layout-desktop-1_13_0_http",
+    downloaded_file_path = "foundation-layout-desktop-1.13.0.jar",
     sha256 = "43da49b9520b1ba4b6f4b608e2ff68e2dddfeee8721fa1c4972f448a12a8fc4b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/foundation/foundation-layout-desktop/1.13.0-beta01/foundation-layout-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/foundation/foundation-layout-desktop/1.13.0/foundation-layout-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-unit-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-unit-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-unit-desktop-1_13_0_http",
+    downloaded_file_path = "ui-unit-desktop-1.13.0.jar",
     sha256 = "18aed0065bc9e36100cd98a713ac9547994e334fb7e0016f46631d854bd3d015",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-unit-desktop/1.13.0-beta01/ui-unit-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-unit-desktop/1.13.0/ui-unit-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-desktop-1.13.0-beta01.jar",
-    sha256 = "17039f8f4847426ae15e95c54064518513e65a3773d404a7b5f0cca8cef76578",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-desktop/1.13.0-beta01/ui-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-desktop-1_13_0_http",
+    downloaded_file_path = "ui-desktop-1.13.0.jar",
+    sha256 = "d939767df8875027498ec809fc832cb3735c8d741c5074b50c4e725d45ea8605",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-desktop/1.13.0/ui-desktop-1.13.0.jar",
 )
 
 http_file(
@@ -5720,24 +5720,24 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-skiko-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-skiko-desktop-1.13.0-beta01.jar",
-    sha256 = "66601299ad8eebb65d9677281a877f3e2edf3989600ffdcf0d5ac0279409be8a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-skiko-desktop/1.13.0-beta01/ui-skiko-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-skiko-desktop-1_13_0_http",
+    downloaded_file_path = "ui-skiko-desktop-1.13.0.jar",
+    sha256 = "ad4a2b0e8c74cb62503d01453c5bd3d05fc29f803ebc7e24c7235d7acf24b6f2",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-skiko-desktop/1.13.0/ui-skiko-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-text-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-text-desktop-1.13.0-beta01.jar",
-    sha256 = "63fa8dbffb635fa43236a06e16357f698dec4e8be2ba60a3e316dce6b4a82dbf",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-text-desktop/1.13.0-beta01/ui-text-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-text-desktop-1_13_0_http",
+    downloaded_file_path = "ui-text-desktop-1.13.0.jar",
+    sha256 = "f39e48ec0c896b502187bef8c707ef6c8922f63c46d2d47045f94f8575669315",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-text-desktop/1.13.0/ui-text-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-util-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-util-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-util-desktop-1_13_0_http",
+    downloaded_file_path = "ui-util-desktop-1.13.0.jar",
     sha256 = "24835324992e80e395d44844ab3c04cab48ca8a6fec132f3de18096d94db6e8c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-util-desktop/1.13.0-beta01/ui-util-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-util-desktop/1.13.0/ui-util-desktop-1.13.0.jar",
 )
 
 http_file(
@@ -5748,10 +5748,10 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_foundation-foundation-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "foundation-desktop-1.13.0-beta01-sources.jar",
-    sha256 = "49287cd3aadb89358ee8d3534ba0f2aed39b2f00ca82aaad1d8406841fc6cffd",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/foundation/foundation-desktop/1.13.0-beta01/foundation-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_foundation-foundation-desktop-1_13_0-sources_http",
+    downloaded_file_path = "foundation-desktop-1.13.0-sources.jar",
+    sha256 = "809e1293b9a4e390511105b66e7e488a28c1539761b779480882990a2427fc3c",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/foundation/foundation-desktop/1.13.0/foundation-desktop-1.13.0-sources.jar",
 )
 
 http_file(
@@ -5762,52 +5762,52 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_animation-animation-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "animation-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_animation-animation-desktop-1_13_0-sources_http",
+    downloaded_file_path = "animation-desktop-1.13.0-sources.jar",
     sha256 = "12234e0387f222361c2a45660c8d96105b5db4108333621bb0d88e877b75900e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/animation/animation-desktop/1.13.0-beta01/animation-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/animation/animation-desktop/1.13.0/animation-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_animation-animation-core-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "animation-core-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_animation-animation-core-desktop-1_13_0-sources_http",
+    downloaded_file_path = "animation-core-desktop-1.13.0-sources.jar",
     sha256 = "918e25ceaa46e5899bc40dd89e340eb90969f56a636d841416723dfd7a234387",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/animation/animation-core-desktop/1.13.0-beta01/animation-core-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/animation/animation-core-desktop/1.13.0/animation-core-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-geometry-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-geometry-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-geometry-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-geometry-desktop-1.13.0-sources.jar",
     sha256 = "723c977721c40c5eafc7661e0267e692350d804a293ed4c442c316d68deeea55",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-geometry-desktop/1.13.0-beta01/ui-geometry-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-geometry-desktop/1.13.0/ui-geometry-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-graphics-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-graphics-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-graphics-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-graphics-desktop-1.13.0-sources.jar",
     sha256 = "381b5f0de9f76ed4e0e34bb2d39aecbf140e99ca37667a9e60a90293c6940957",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-graphics-desktop/1.13.0-beta01/ui-graphics-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-graphics-desktop/1.13.0/ui-graphics-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_foundation-foundation-layout-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "foundation-layout-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_foundation-foundation-layout-desktop-1_13_0-sources_http",
+    downloaded_file_path = "foundation-layout-desktop-1.13.0-sources.jar",
     sha256 = "01486f28279776b4c3b3463a4e8ebc50afb3e3f7ee735fdfcdaa64589929d5c7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/foundation/foundation-layout-desktop/1.13.0-beta01/foundation-layout-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/foundation/foundation-layout-desktop/1.13.0/foundation-layout-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-unit-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-unit-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-unit-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-unit-desktop-1.13.0-sources.jar",
     sha256 = "7c8ed8959b8af902d733ebf4be39990a106bc0f962efef88647115d1efd76974",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-unit-desktop/1.13.0-beta01/ui-unit-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-unit-desktop/1.13.0/ui-unit-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-desktop-1.13.0-beta01-sources.jar",
-    sha256 = "fccf8ca96369a0b5cd98e3122a80333280e89e1efc7686df2e90d8cfdb58d38f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-desktop/1.13.0-beta01/ui-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-desktop-1.13.0-sources.jar",
+    sha256 = "9edde6f7dab67be9fd31c856ecfefd0359112385aa5e8658dabe5fb71d60ff5b",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-desktop/1.13.0/ui-desktop-1.13.0-sources.jar",
 )
 
 http_file(
@@ -5839,24 +5839,24 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-skiko-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-skiko-desktop-1.13.0-beta01-sources.jar",
-    sha256 = "6234a492375d2850a3362b4117e4498e751db837960289a1dd2e409f6051a1d5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-skiko-desktop/1.13.0-beta01/ui-skiko-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-skiko-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-skiko-desktop-1.13.0-sources.jar",
+    sha256 = "3051ba1ec6ddc4c0563c2f2dd5bd09a6201ce4d126f9a3fae2e60461b138d737",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-skiko-desktop/1.13.0/ui-skiko-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-text-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-text-desktop-1.13.0-beta01-sources.jar",
-    sha256 = "aff05f421f468c7afccafcb8738843dd8c54ddc12bbdd6f789680b1cacbfcf2a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-text-desktop/1.13.0-beta01/ui-text-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-text-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-text-desktop-1.13.0-sources.jar",
+    sha256 = "35570d8e4e376e05882edf35323d50cf1295efa776a1433edc20c162f28914b8",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-text-desktop/1.13.0/ui-text-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-util-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-util-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-util-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-util-desktop-1.13.0-sources.jar",
     sha256 = "d075e12be83f24c403dd4b59133fec18d24d8ab72adc21a1feaf5f9d48fe627c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-util-desktop/1.13.0-beta01/ui-util-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-util-desktop/1.13.0/ui-util-desktop-1.13.0-sources.jar",
 )
 
 http_file(
@@ -5867,80 +5867,80 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-test-junit4-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-test-junit4-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-test-junit4-desktop-1_13_0_http",
+    downloaded_file_path = "ui-test-junit4-desktop-1.13.0.jar",
     sha256 = "8f74143564422e63a521e7954096466efa1b7d2eb07d7bf32e425710605c3f32",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-test-junit4-desktop/1.13.0-beta01/ui-test-junit4-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-test-junit4-desktop/1.13.0/ui-test-junit4-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-test-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "ui-test-desktop-1.13.0-beta01.jar",
-    sha256 = "73c085d8e75a991642e37dbbbdaa6f86db278121b7293d27fe0a645a84fa9616",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-test-desktop/1.13.0-beta01/ui-test-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_ui-ui-test-desktop-1_13_0_http",
+    downloaded_file_path = "ui-test-desktop-1.13.0.jar",
+    sha256 = "73bcc56e59641a9748fc2855dd55e6ad2ca4bcb889cd9456e0a13af0043376c2",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-test-desktop/1.13.0/ui-test-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-test-junit4-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-test-junit4-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-test-junit4-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-test-junit4-desktop-1.13.0-sources.jar",
     sha256 = "74f796d735e09150f11fea3dff2cee552e414755be7b7ab6b545bd50f8d3364d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-test-junit4-desktop/1.13.0-beta01/ui-test-junit4-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-test-junit4-desktop/1.13.0/ui-test-junit4-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_ui-ui-test-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "ui-test-desktop-1.13.0-beta01-sources.jar",
-    sha256 = "a47206e0078d69f66cb9db6a6f1932ef9ecb814080c710254b8ffa686b42a701",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/ui/ui-test-desktop/1.13.0-beta01/ui-test-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_ui-ui-test-desktop-1_13_0-sources_http",
+    downloaded_file_path = "ui-test-desktop-1.13.0-sources.jar",
+    sha256 = "23be31053c06a6fcc490a584973cfad598bbf8b404c4ed8ba250843c0a88eab3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/ui/ui-test-desktop/1.13.0/ui-test-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "runtime-desktop-1.13.0-beta01.jar",
-    sha256 = "1f4c7f9a349c84a9c93d42b6149c867aa3141367c5b583b8430b0720e33e14c5",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.0-beta01/runtime-desktop-1.13.0-beta01.jar",
+    name = "androidx_compose_runtime-runtime-desktop-1_13_0_http",
+    downloaded_file_path = "runtime-desktop-1.13.0.jar",
+    sha256 = "b40c6e62669a9e7408183d7f3485531c51e873cd8cdfbde6df9494097f27c16d",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-annotation-jvm-1_13_0-beta01_http",
-    downloaded_file_path = "runtime-annotation-jvm-1.13.0-beta01.jar",
+    name = "androidx_compose_runtime-runtime-annotation-jvm-1_13_0_http",
+    downloaded_file_path = "runtime-annotation-jvm-1.13.0.jar",
     sha256 = "d5afbc509919492ddfbb7dddd480a0fbcb5ed1e641a2c3fb52d17d1789921b89",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-jvm/1.13.0-beta01/runtime-annotation-jvm-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-jvm/1.13.0/runtime-annotation-jvm-1.13.0.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "runtime-desktop-1.13.0-beta01-sources.jar",
-    sha256 = "43c0102e3de638807dc912ff312ca1e9f2ae31022321fba84c82d84686baf216",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.0-beta01/runtime-desktop-1.13.0-beta01-sources.jar",
+    name = "androidx_compose_runtime-runtime-desktop-1_13_0-sources_http",
+    downloaded_file_path = "runtime-desktop-1.13.0-sources.jar",
+    sha256 = "319e70f0f9303b78e3c048cdfefb8907bea14c75719b03b7a3580cfee170ac07",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-annotation-jvm-1_13_0-beta01-sources_http",
-    downloaded_file_path = "runtime-annotation-jvm-1.13.0-beta01-sources.jar",
+    name = "androidx_compose_runtime-runtime-annotation-jvm-1_13_0-sources_http",
+    downloaded_file_path = "runtime-annotation-jvm-1.13.0-sources.jar",
     sha256 = "272b2b47cf1d938a66fa4c92e73ab8820c91f9c0d07208050aa5986988bc73b9",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-jvm/1.13.0-beta01/runtime-annotation-jvm-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-jvm/1.13.0/runtime-annotation-jvm-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-retain-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "runtime-retain-desktop-1.13.0-beta01.jar",
+    name = "androidx_compose_runtime-runtime-retain-desktop-1_13_0_http",
+    downloaded_file_path = "runtime-retain-desktop-1.13.0.jar",
     sha256 = "7bdca5d4fb5eeb8940ef2105da33a3e50624e4a1460e27f78b04cd9d98261f28",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-desktop/1.13.0-beta01/runtime-retain-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-desktop/1.13.0/runtime-retain-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-retain-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "runtime-retain-desktop-1.13.0-beta01-sources.jar",
+    name = "androidx_compose_runtime-runtime-retain-desktop-1_13_0-sources_http",
+    downloaded_file_path = "runtime-retain-desktop-1.13.0-sources.jar",
     sha256 = "098e81ea4b28936d558396443bac8bcc3a5474312338855207f42dda394cca41",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-desktop/1.13.0-beta01/runtime-retain-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-desktop/1.13.0/runtime-retain-desktop-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-saveable-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "runtime-saveable-desktop-1.13.0-beta01.jar",
+    name = "androidx_compose_runtime-runtime-saveable-desktop-1_13_0_http",
+    downloaded_file_path = "runtime-saveable-desktop-1.13.0.jar",
     sha256 = "9e3c5b17c993b10bc082c277c5074b632e57701cbec2ea8b8aac6a98896bf7aa",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-desktop/1.13.0-beta01/runtime-saveable-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-desktop/1.13.0/runtime-saveable-desktop-1.13.0.jar",
 )
 
 http_file(
@@ -5993,10 +5993,10 @@ http_file(
 )
 
 http_file(
-    name = "androidx_compose_runtime-runtime-saveable-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "runtime-saveable-desktop-1.13.0-beta01-sources.jar",
+    name = "androidx_compose_runtime-runtime-saveable-desktop-1_13_0-sources_http",
+    downloaded_file_path = "runtime-saveable-desktop-1.13.0-sources.jar",
     sha256 = "c08e8b61071d882ef81569c842766889c903fe632a59fd487795b820ffbfabd1",
-    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-desktop/1.13.0-beta01/runtime-saveable-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-desktop/1.13.0/runtime-saveable-desktop-1.13.0-sources.jar",
 )
 
 http_file(
@@ -11481,31 +11481,31 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_skiko-skiko-awt-0_156_0_http",
-    downloaded_file_path = "skiko-awt-0.156.0.jar",
-    sha256 = "7bb718a195b97feca245036c2d8806e1a1433854d7d9f57e2656ceb93aa3eb9a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt/0.156.0/skiko-awt-0.156.0.jar",
+    name = "org_jetbrains_skiko-skiko-awt-0_156_1_http",
+    downloaded_file_path = "skiko-awt-0.156.1.jar",
+    sha256 = "7a86a4b649127c944a0e3117b9115f5ff256162b84a768019665bbac1aa38322",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt/0.156.1/skiko-awt-0.156.1.jar",
 )
 
 http_file(
-    name = "org_jetbrains_skiko-skiko-awt-0_156_0-sources_http",
-    downloaded_file_path = "skiko-awt-0.156.0-sources.jar",
-    sha256 = "cb6d11364368aa25cab800e1949ca0dcd06599510fd756813501aaccb83fb746",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt/0.156.0/skiko-awt-0.156.0-sources.jar",
+    name = "org_jetbrains_skiko-skiko-awt-0_156_1-sources_http",
+    downloaded_file_path = "skiko-awt-0.156.1-sources.jar",
+    sha256 = "17663952ac7f541f74a8afc1a0f510add74739602a3276771701829eaa2290c5",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt/0.156.1/skiko-awt-0.156.1-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_skiko-skiko-awt-runtime-all-0_156_0_http",
-    downloaded_file_path = "skiko-awt-runtime-all-0.156.0.jar",
-    sha256 = "66e831ce38c7f143257791e9407b499776b26abb6e0a442b8817d649fb273089",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt-runtime-all/0.156.0/skiko-awt-runtime-all-0.156.0.jar",
+    name = "org_jetbrains_skiko-skiko-awt-runtime-all-0_156_1_http",
+    downloaded_file_path = "skiko-awt-runtime-all-0.156.1.jar",
+    sha256 = "a8d2777686c6de7ad7855e877b7b95b593b0b9f31db9c416f180f24d01659eb9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt-runtime-all/0.156.1/skiko-awt-runtime-all-0.156.1.jar",
 )
 
 http_file(
-    name = "org_jetbrains_skiko-skiko-awt-runtime-all-0_156_0-sources_http",
-    downloaded_file_path = "skiko-awt-runtime-all-0.156.0-sources.jar",
+    name = "org_jetbrains_skiko-skiko-awt-runtime-all-0_156_1-sources_http",
+    downloaded_file_path = "skiko-awt-runtime-all-0.156.1-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt-runtime-all/0.156.0/skiko-awt-runtime-all-0.156.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/skiko/skiko-awt-runtime-all/0.156.1/skiko-awt-runtime-all-0.156.1-sources.jar",
 )
 
 http_file(
@@ -15282,31 +15282,31 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_components-components-resources-1_13_0-beta01_http",
-    downloaded_file_path = "components-resources-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_components-components-resources-1_13_0_http",
+    downloaded_file_path = "components-resources-1.13.0.jar",
     sha256 = "63c777699dc28656258024ae3d26e02df5abd91f8c013c8c6657647b91194525",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/components/components-resources/1.13.0-beta01/components-resources-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/components/components-resources/1.13.0/components-resources-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_components-components-resources-1_13_0-beta01-sources_http",
-    downloaded_file_path = "components-resources-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_components-components-resources-1_13_0-sources_http",
+    downloaded_file_path = "components-resources-1.13.0-sources.jar",
     sha256 = "70d65ccfe1f830d81bc3c01e3201fe71e1a6f1adc23ef90e82c4d39797e94ebc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/components/components-resources/1.13.0-beta01/components-resources-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/components/components-resources/1.13.0/components-resources-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_components-components-resources-desktop-1_13_0-beta01_http",
-    downloaded_file_path = "components-resources-desktop-1.13.0-beta01.jar",
+    name = "org_jetbrains_compose_components-components-resources-desktop-1_13_0_http",
+    downloaded_file_path = "components-resources-desktop-1.13.0.jar",
     sha256 = "50250413b91dd1393d9562e4578c66c08bf7802d54bb815bdc5bf0274a9b639e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/components/components-resources-desktop/1.13.0-beta01/components-resources-desktop-1.13.0-beta01.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/components/components-resources-desktop/1.13.0/components-resources-desktop-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_components-components-resources-desktop-1_13_0-beta01-sources_http",
-    downloaded_file_path = "components-resources-desktop-1.13.0-beta01-sources.jar",
+    name = "org_jetbrains_compose_components-components-resources-desktop-1_13_0-sources_http",
+    downloaded_file_path = "components-resources-desktop-1.13.0-sources.jar",
     sha256 = "e12212896ed9d25915d060424edb1c81853fe2647c5517942f9e0c247681f79c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/compose/components/components-resources-desktop/1.13.0-beta01/components-resources-desktop-1.13.0-beta01-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/components/components-resources-desktop/1.13.0/components-resources-desktop-1.13.0-sources.jar",
 )
 
 http_file(

@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="androidx.compose.runtime.desktop" type="repository">
-        <properties maven-id="androidx.compose.runtime:runtime-desktop:1.13.0-beta01">
+        <properties maven-id="androidx.compose.runtime:runtime-desktop:1.13.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-desktop/1.13.0-beta01/runtime-desktop-1.13.0-beta01.jar">
-              <sha256sum>1f4c7f9a349c84a9c93d42b6149c867aa3141367c5b583b8430b0720e33e14c5</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0.jar">
+              <sha256sum>b40c6e62669a9e7408183d7f3485531c51e873cd8cdfbde6df9494097f27c16d</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/androidx/collection/collection-jvm/1.6.0/collection-jvm-1.6.0.jar">
               <sha256sum>839fcec147704611a222159fa84e3e062f68eee80caa549ddd1222d5210a13df</sha256sum>
@@ -20,7 +20,7 @@
             <artifact url="file://$MAVEN_REPOSITORY$/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar">
               <sha256sum>1e343917ebf27ba96fe4dc52b1cad7fd32b738fbc6355bb6cd5b3b305d7212d0</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-annotation-jvm/1.13.0-beta01/runtime-annotation-jvm-1.13.0-beta01.jar">
+            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-annotation-jvm/1.13.0/runtime-annotation-jvm-1.13.0.jar">
               <sha256sum>d5afbc509919492ddfbb7dddd480a0fbcb5ed1e641a2c3fb52d17d1789921b89</sha256sum>
             </artifact>
           </verification>
@@ -33,25 +33,25 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-desktop/1.13.0-beta01/runtime-desktop-1.13.0-beta01.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/collection/collection-jvm/1.6.0/collection-jvm-1.6.0.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-annotation-jvm/1.13.0-beta01/runtime-annotation-jvm-1.13.0-beta01.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-annotation-jvm/1.13.0/runtime-annotation-jvm-1.13.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-desktop/1.13.0-beta01/runtime-desktop-1.13.0-beta01-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/collection/collection-jvm/1.6.0/collection-jvm-1.6.0-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-annotation-jvm/1.13.0-beta01/runtime-annotation-jvm-1.13.0-beta01-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-annotation-jvm/1.13.0/runtime-annotation-jvm-1.13.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="androidx.compose.runtime.saveable.desktop" type="repository">
-        <properties maven-id="androidx.compose.runtime:runtime-saveable-desktop:1.13.0-beta01">
+        <properties maven-id="androidx.compose.runtime:runtime-saveable-desktop:1.13.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-saveable-desktop/1.13.0-beta01/runtime-saveable-desktop-1.13.0-beta01.jar">
+            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-saveable-desktop/1.13.0/runtime-saveable-desktop-1.13.0.jar">
               <sha256sum>9e3c5b17c993b10bc082c277c5074b632e57701cbec2ea8b8aac6a98896bf7aa</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/androidx/savedstate/savedstate-compose-desktop/1.5.0/savedstate-compose-desktop-1.5.0.jar">
@@ -87,7 +87,7 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-saveable-desktop/1.13.0-beta01/runtime-saveable-desktop-1.13.0-beta01.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-saveable-desktop/1.13.0/runtime-saveable-desktop-1.13.0.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/savedstate/savedstate-compose-desktop/1.5.0/savedstate-compose-desktop-1.5.0.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/savedstate/savedstate-desktop/1.5.0/savedstate-desktop-1.5.0.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/lifecycle/lifecycle-runtime-compose-desktop/2.10.0/lifecycle-runtime-compose-desktop-2.10.0.jar!/" />
@@ -100,7 +100,7 @@
           <root url="jar://$MAVEN_REPOSITORY$/androidx/annotation/annotation/1.1.0/annotation-1.1.0-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-saveable-desktop/1.13.0-beta01/runtime-saveable-desktop-1.13.0-beta01-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-saveable-desktop/1.13.0/runtime-saveable-desktop-1.13.0-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/savedstate/savedstate-compose-desktop/1.5.0/savedstate-compose-desktop-1.5.0-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/savedstate/savedstate-desktop/1.5.0/savedstate-desktop-1.5.0-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/lifecycle/lifecycle-runtime-compose-desktop/2.10.0/lifecycle-runtime-compose-desktop-2.10.0-sources.jar!/" />
@@ -113,19 +113,19 @@
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="androidx.compose.runtime.retain.desktop" type="repository">
-        <properties include-transitive-deps="false" maven-id="androidx.compose.runtime:runtime-retain-desktop:1.13.0-beta01">
+        <properties include-transitive-deps="false" maven-id="androidx.compose.runtime:runtime-retain-desktop:1.13.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-retain-desktop/1.13.0-beta01/runtime-retain-desktop-1.13.0-beta01.jar">
+            <artifact url="file://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-retain-desktop/1.13.0/runtime-retain-desktop-1.13.0.jar">
               <sha256sum>7bdca5d4fb5eeb8940ef2105da33a3e50624e4a1460e27f78b04cd9d98261f28</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-retain-desktop/1.13.0-beta01/runtime-retain-desktop-1.13.0-beta01.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-retain-desktop/1.13.0/runtime-retain-desktop-1.13.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-retain-desktop/1.13.0-beta01/runtime-retain-desktop-1.13.0-beta01-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/androidx/compose/runtime/runtime-retain-desktop/1.13.0/runtime-retain-desktop-1.13.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
