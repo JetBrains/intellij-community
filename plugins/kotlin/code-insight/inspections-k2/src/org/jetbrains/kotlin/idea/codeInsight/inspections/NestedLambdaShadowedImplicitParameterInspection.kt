@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.codeInsight.inspections
 
@@ -16,6 +16,8 @@ import com.intellij.psi.createSmartPointer
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.findTopmostParentInFile
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.resolution.symbols
+import org.jetbrains.kotlin.analysis.api.resolution.tryResolveSymbols
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
@@ -28,6 +30,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.isCallingAnyOf
 import org.jetbrains.kotlin.idea.codeinsight.utils.scopeFunctionsList
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
@@ -103,15 +106,15 @@ internal class NestedLambdaShadowedImplicitParameterInspection :
         val ownerLambda = getOwnerLambdaExpression(enclosingLambdaImplicitItSymbol) ?: return null
         if (ownerLambda.isAllowedScopeFunctionLambdaArgument()) return null
 
-        val outermostLambdaWithoutParams = ownerLambda.findTopmostParentInFile {
-            it is KtLambdaExpression && it.valueParameters.isEmpty()
+        val outermostLambdaWithItParameter = ownerLambda.findTopmostParentInFile {
+            it is KtLambdaExpression && it.hasItParameter()
         } as? KtLambdaExpression ?: return null
 
-        val anotherItReferenceOutside = outermostLambdaWithoutParams.findDescendantOfType<KtNameReferenceExpression> { refExpression ->
-            isShadowedImplicitItOfAnotherLambda(refExpression, ownerLambda, enclosingLambdaImplicitItSymbol)
+        val anotherItReferenceOutside = outermostLambdaWithItParameter.findDescendantOfType<KtNameReferenceExpression> { refExpression ->
+            isShadowedItOfAnotherLambda(refExpression, ownerLambda, enclosingLambdaImplicitItSymbol)
         }
 
-        return anotherItReferenceOutside?.getImplicitLambdaParameterSymbol()?.let(::getOwnerLambdaExpression)?.let { outerLambda ->
+        return anotherItReferenceOutside?.getItParameterSymbol()?.let(::getOwnerLambdaExpression)?.let { outerLambda ->
             Context(ownerLambda.createSmartPointer(), outerLambda.createSmartPointer())
         }
     }
@@ -123,8 +126,29 @@ internal class NestedLambdaShadowedImplicitParameterInspection :
         return qualifiedExpression.callExpression?.isCallingAnyOf(*scopeFunctionsList) == true
     }
 
+    /**
+     * Returns true if the lambda has the implicit `it` parameter or one explicit parameter with the name `it`.
+     */
+    private fun KtLambdaExpression.hasItParameter(): Boolean {
+        val parameter = valueParameters.singleOrNull() ?: return valueParameters.isEmpty()
+        return parameter.destructuringDeclaration == null && parameter.nameAsName == StandardNames.IMPLICIT_LAMBDA_PARAMETER_NAME
+    }
+
+    /**
+     * Returns the implicit `it` parameter, or an explicit lambda parameter with the name `it`, that the reference resolves to.
+     */
     context(_: KaSession)
-    private fun isShadowedImplicitItOfAnotherLambda(
+    private fun KtNameReferenceExpression.getItParameterSymbol(): KaValueParameterSymbol? {
+        if (getReferencedNameAsName() != StandardNames.IMPLICIT_LAMBDA_PARAMETER_NAME) return null
+        getImplicitLambdaParameterSymbol()?.let { return it }
+        val parameterSymbol = tryResolveSymbols()?.symbols?.singleOrNull() as? KaValueParameterSymbol ?: return null
+        val parameter = parameterSymbol.psi as? KtParameter ?: return null
+        val lambda = parameter.getStrictParentOfType<KtLambdaExpression>() ?: return null
+        return parameterSymbol.takeIf { parameter in lambda.valueParameters }
+    }
+
+    context(_: KaSession)
+    private fun isShadowedItOfAnotherLambda(
         refExpression: KtNameReferenceExpression,
         primaryLambda: KtLambdaExpression,
         primaryLambdaItSymbol: KaValueParameterSymbol,
@@ -132,7 +156,7 @@ internal class NestedLambdaShadowedImplicitParameterInspection :
         if (refExpression.getReferencedNameAsName() != StandardNames.IMPLICIT_LAMBDA_PARAMETER_NAME) return false
         // Not interested in `it` refs inside the primary lambda
         if (PsiTreeUtil.isAncestor(primaryLambda, refExpression, false)) return false
-        val otherItSymbol = refExpression.getImplicitLambdaParameterSymbol() ?: return false
+        val otherItSymbol = refExpression.getItParameterSymbol() ?: return false
         if (otherItSymbol == primaryLambdaItSymbol) return false
         // If an outer `it`'s owner lambda is not an ancestor of the primary lambda, then this `it` is not shadowed
         return PsiTreeUtil.isAncestor(getOwnerLambdaExpression(otherItSymbol), primaryLambda, false)
@@ -155,7 +179,7 @@ private class RenameLambdaParameterFix(
         updater: ModPsiUpdater
     ) {
         val lambdaExpression = lambdaExpressionReference.dereference()?.let(updater::getWritable) ?: return
-        val lambdaParameter = lambdaExpression.addExplicitItParameter()
+        val lambdaParameter = lambdaExpression.valueParameters.singleOrNull() ?: lambdaExpression.addExplicitItParameter()
         updater.rename(lambdaParameter, listOf())
     }
 }

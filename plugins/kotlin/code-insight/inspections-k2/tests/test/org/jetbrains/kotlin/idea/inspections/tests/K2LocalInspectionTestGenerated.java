@@ -26947,6 +26947,26 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/explicit.kt");
         }
 
+        @TestMetadata("explicitItParent.kt")
+        public void testExplicitItParent() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/explicitItParent.kt");
+        }
+
+        @TestMetadata("explicitItParentNotUsed.kt")
+        public void testExplicitItParentNotUsed() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/explicitItParentNotUsed.kt");
+        }
+
+        @TestMetadata("explicitItParentOuterFix.kt")
+        public void testExplicitItParentOuterFix() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/explicitItParentOuterFix.kt");
+        }
+
+        @TestMetadata("explicitItParentScopeFunction.kt")
+        public void testExplicitItParentScopeFunction() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/explicitItParentScopeFunction.kt");
+        }
+
         @TestMetadata("explicitParent.kt")
         public void testExplicitParent() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/explicitParent.kt");
