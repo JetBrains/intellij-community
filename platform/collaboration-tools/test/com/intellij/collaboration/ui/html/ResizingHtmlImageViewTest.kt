@@ -16,9 +16,12 @@ import java.awt.Rectangle
 import java.awt.Shape
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
+import java.awt.image.ImageObserver
 import java.awt.image.MemoryImageSource
 import java.util.Hashtable
+import javax.swing.JComponent
 import javax.swing.JEditorPane
+import javax.swing.RepaintManager
 import javax.swing.text.GlyphView
 import javax.swing.text.SimpleAttributeSet
 import javax.swing.text.View
@@ -151,6 +154,48 @@ internal class ResizingHtmlImageViewTest {
     }
   }
 
+  @Test
+  fun `animation frame of an inline image repaints only the image`(): Unit = timeoutRunBlocking {
+    val source = MemoryImageSource(16, 16, IntArray(16 * 16), 0, 16).apply { setAnimated(true) }
+    val image = Toolkit.getDefaultToolkit().createImage(source)
+    val layout = renderImage(Dimension(16, 16), image = image)
+    awaitFirstFrame(image)
+    // The frame updates block until the view handles them on the EDT.
+    withContext(Dispatchers.Default) { source.newPixels() }
+
+    val regions = ArrayList<Rectangle>()
+    val originalManager = withContext(Dispatchers.UI) {
+      layout.pane.render()
+      RepaintManager.currentManager(layout.pane).also {
+        RepaintManager.setCurrentManager(object : RepaintManager() {
+          override fun addDirtyRegion(c: JComponent, x: Int, y: Int, w: Int, h: Int) {
+            if (c === layout.pane) regions.add(Rectangle(x, y, w, h))
+          }
+        })
+      }
+    }
+    try {
+      withContext(Dispatchers.Default) { source.newPixels() }
+    }
+    finally {
+      withContext(Dispatchers.UI) { RepaintManager.setCurrentManager(originalManager) }
+    }
+
+    assertThat(regions).containsExactly(layout.image)
+  }
+
+  private suspend fun awaitFirstFrame(image: Image) {
+    val frame = CompletableDeferred<Unit>()
+    val toolkit = Toolkit.getDefaultToolkit()
+    val observer = ImageObserver { _, flags, _, _, _, _ ->
+      if (flags and ImageObserver.FRAMEBITS != 0) frame.complete(Unit)
+      !frame.isCompleted
+    }
+    toolkit.prepareImage(image, -1, -1, observer)
+    if (toolkit.checkImage(image, -1, -1, null) and ImageObserver.FRAMEBITS != 0) frame.complete(Unit)
+    frame.await()
+  }
+
   private suspend fun renderImage(
     imageSize: Dimension, paneWidth: Int = 400, attributes: String = "", image: Image? = null,
     afterFirstLayout: ((JEditorPane) -> Unit)? = null,
@@ -196,7 +241,7 @@ internal class ResizingHtmlImageViewTest {
         }
       }
       visit(pane.ui.getRootView(pane), Rectangle(pane.width, pane.height))
-      Layout(checkNotNull(imageBounds), baselines, textTops)
+      Layout(pane, checkNotNull(imageBounds), baselines, textTops)
     }
   }
 
@@ -211,5 +256,5 @@ internal class ResizingHtmlImageViewTest {
     }
   }
 
-  private data class Layout(val image: Rectangle, val textBaselines: List<Int>, val textTops: List<Int>)
+  private data class Layout(val pane: JEditorPane, val image: Rectangle, val textBaselines: List<Int>, val textTops: List<Int>)
 }

@@ -132,7 +132,10 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
     when (val state = currentLoader.state) {
       ImageLoader.State.NotLoaded -> notLoadedIcon.paintIcon(null, g, rect.x, rect.y)
       is ImageLoader.State.Loading -> loadingIcon.paintIcon(null, g, rect.x, rect.y)
-      is ImageLoader.State.Loaded -> StartupUiUtil.drawImage(g, state.image, rect, null)
+      is ImageLoader.State.Loaded -> {
+        StartupUiUtil.drawImage(g, state.image, rect, null)
+        lastPaintedRectangle = Rectangle(rect)
+      }
     }
   }
 
@@ -203,7 +206,7 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
     override fun paint(g: Graphics, allocation: Shape) {
       val rect = if (allocation is Rectangle) allocation else allocation.bounds
       StartupUiUtil.drawImage(g, image, rect, null)
-      lastPaintedRectangle = rect
+      lastPaintedRectangle = Rectangle(rect)
     }
 
     override fun getAlignment(axis: Int): Float =

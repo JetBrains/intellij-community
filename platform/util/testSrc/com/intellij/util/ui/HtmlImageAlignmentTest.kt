@@ -142,6 +142,17 @@ internal class HtmlImageAlignmentTest {
 
   @ParameterizedTest
   @EnumSource(Renderer::class)
+  fun `images do not inherit alignment from an inline parent`(renderer: Renderer): Unit = timeoutRunBlocking {
+    val body: (String) -> String = { "<p>before <span style='vertical-align: middle'>$it</span> after</p>" }
+    val inherited = renderImage(renderer, body = body)
+    val own = renderImage(renderer, "style='vertical-align: text-top'", body = body)
+
+    assertThat(inherited.textBaselines).hasSize(2).containsOnly(inherited.image.y + inherited.image.height)
+    assertThat(own.textTops).hasSize(2).containsOnly(own.image.y)
+  }
+
+  @ParameterizedTest
+  @EnumSource(Renderer::class)
   fun `image stylesheet alignment takes precedence over cell alignment`(renderer: Renderer): Unit = timeoutRunBlocking {
     val layout = renderImage(renderer, "class='badge'", body = {
       "<table><tr><td style='vertical-align: top'>before $it after</td></tr></table>"

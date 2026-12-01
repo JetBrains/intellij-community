@@ -356,8 +356,22 @@ public class JBHtmlEditorKit extends HTMLEditorKit {
 
       @Override
       protected void addSpecialElement(HTML.Tag t, MutableAttributeSet a) {
+        // HTMLReader copies the character attributes of the inline parents into the image. CSS does not inherit vertical-align.
+        Object parentAlignment = t == HTML.Tag.IMG && charAttr.isDefined(CSS.Attribute.VERTICAL_ALIGN)
+                                 ? charAttr.getAttribute(CSS.Attribute.VERTICAL_ALIGN)
+                                 : null;
+        if (parentAlignment != null) {
+          charAttr.removeAttribute(CSS.Attribute.VERTICAL_ALIGN);
+        }
         int lastSize = parseBuffer.size();
-        super.addSpecialElement(t, a);
+        try {
+          super.addSpecialElement(t, a);
+        }
+        finally {
+          if (parentAlignment != null) {
+            charAttr.addAttribute(CSS.Attribute.VERTICAL_ALIGN, parentAlignment);
+          }
+        }
         if (lastSize != parseBuffer.size()) {
           if (t == HTML.Tag.BR) {
             var elementSpec = parseBuffer.lastElement();
