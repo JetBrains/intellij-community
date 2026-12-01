@@ -624,6 +624,7 @@ class NestedLocksThreadingSupport : ThreadingSupport {
       is WriteIntentPermit -> {
         // we are attempting to share a write-intent lock
         // it means that we are entering a new level of locking
+        fireBeforeWriteIntentLockParallelizationStarts()
         val [newComputationState, cleanup] = currentComputationState.parallelizeWriteIntent(currentPermit)
         statesOfWIThread.set(statesOfWIThread.get() ?: mutableListOf())
         statesOfWIThread.get()?.add(newComputationState)
@@ -641,28 +642,18 @@ class NestedLocksThreadingSupport : ThreadingSupport {
         myWriteIntentAcquired.set(false)
 
         return ComputationStateContextElement(newComputationState) to {
+          // This thread is still on the new level of locking here, so the listeners can run a write action.
+          val pendingWaArray = myWriteActionPending.get()
+          fireBeforeWriteLockParallelizationEnds(pendingWaArray[pendingWaArray.size - 2].get() > 0)
           myWriteIntentAcquired.set(true)
-          var isWriteActionPendingOnCurrentLevel: Boolean
           do {
             val currentPendingWaArray = myWriteActionPending.get()
 
             @Suppress("ReplaceJavaStaticMethodWithKotlinAnalog") // the suggested method adds useless nullability
             val newArray = Arrays.copyOf(currentPendingWaArray, currentPendingWaArray.size - 1)
-
-            isWriteActionPendingOnCurrentLevel = newArray.last().get() > 0
           }
           while (!myWriteActionPending.compareAndSet(currentPendingWaArray, newArray))
 
-          try {
-            myWriteIntentActionListeners.forEachGuaranteed { it.beforeWriteLockParallelizationEnds(isWriteActionPendingOnCurrentLevel) }
-          } catch (e: Throwable) {
-            try {
-              errorHandler?.handleError(e)
-            }
-            catch (_: Throwable) {
-              // swallowing error :(
-            }
-          }
           statesOfWIThread.get()?.removeLast()
           cleanup.finish()
         }
@@ -1831,6 +1822,28 @@ class NestedLocksThreadingSupport : ThreadingSupport {
     }
   }
 
+  private fun fireBeforeWriteIntentLockParallelizationStarts() {
+    fireParallelizationListeners { it.beforeWriteIntentLockParallelizationStarts() }
+  }
+
+  private fun fireBeforeWriteLockParallelizationEnds(isWriteActionPending: Boolean) {
+    fireParallelizationListeners { it.beforeWriteLockParallelizationEnds(isWriteActionPending) }
+  }
+
+  private inline fun fireParallelizationListeners(crossinline action: (WriteIntentReadActionListener) -> Unit) {
+    try {
+      myWriteIntentActionListeners.forEachGuaranteed { action(it) }
+    }
+    catch (e: Throwable) {
+      try {
+        errorHandler?.handleError(e)
+      }
+      catch (_: Throwable) {
+        // swallowing error :(
+      }
+    }
+  }
+
   private fun checkWriteFromRead(whatIsCalled: String, permitUsed: String) {
     if (!reportInvalidActionChains) {
       return
@@ -1853,6 +1866,7 @@ class NestedLocksThreadingSupport : ThreadingSupport {
     if (permit !is WriteIntentPermit) {
       throw IllegalStateException("This function expects the Write-Intent read action to be acquired; current permit: $permit")
     }
+    fireBeforeWriteIntentLockParallelizationStarts()
     // for now, we release only the top-level WI lock.
     // There is no evidence that this method is called in deep parallelization stacks
     state.releaseWriteIntentPermit(permit)
@@ -1864,6 +1878,8 @@ class NestedLocksThreadingSupport : ThreadingSupport {
       return action()
     }
     finally {
+      // This thread has no lock here, so the listeners can run a write action.
+      fireBeforeWriteLockParallelizationEnds(false)
       myWriteIntentAcquired.set(true)
       // non-cancellable section here because we need to prohibit prompt cancellation of lock acquisition in this `finally`
       // otherwise the outer release in `runWriteIntentReadAction` would fail with NPE
@@ -1871,17 +1887,6 @@ class NestedLocksThreadingSupport : ThreadingSupport {
         state.acquireWriteIntentPermit()
       }
       myTopmostReadAction.set(currentTopmostReadAction)
-
-      try {
-        myWriteIntentActionListeners.forEachGuaranteed { it.beforeWriteLockParallelizationEnds(false) }
-      } catch (e: Throwable) {
-        try {
-          errorHandler?.handleError(e)
-        }
-        catch (_: Throwable) {
-          // swallowing error :(
-        }
-      }
     }
   }
 

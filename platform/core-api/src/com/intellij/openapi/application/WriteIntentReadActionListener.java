@@ -35,6 +35,21 @@ public interface WriteIntentReadActionListener extends EventListener {
   }
 
 
+  /**
+   * Is called before the current thread shares its write-intent read lock with other computations.
+   * The current thread still holds the lock exclusively at this point.
+   * Each call has a matching call of {@link #beforeWriteLockParallelizationEnds}.
+   */
+  @ApiStatus.Internal
+  default void beforeWriteIntentLockParallelizationStarts() {
+  }
+
+  /**
+   * Is called before the current thread takes its write-intent read lock back from the other computations.
+   * The other computations do not use the lock anymore at this point, and the current thread can run a write action here.
+   *
+   * @param isWriteActionPending whether a write action waits for the lock that the current thread takes back
+   */
   @ApiStatus.Internal
   default void beforeWriteLockParallelizationEnds(boolean isWriteActionPending) {
   }
