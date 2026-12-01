@@ -17,7 +17,9 @@ import com.intellij.psi.PsiLiteralExpression;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.SmartPsiFileRange;
+import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.impl.smartPointers.SmartPointerManagerImpl;
+import com.intellij.psi.impl.smartPointers.SmartPsiElementPointerImpl;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.xml.XmlAttributeValue;
 import com.intellij.psi.xml.XmlFile;
@@ -29,10 +31,13 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.util.Set;
+
 import static com.intellij.java.injection.InjectedLanguageFixtureKt.injectedLanguageFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaTestDescriptor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -187,6 +192,31 @@ public class JavaSmartPointersInInjectedLanguageTest {
 
       assertNull(pointer.getElement(), "The pointer must not resolve after its injection host is removed");
       assertNull(pointer.getRange(), "The range must die with the injection");
+    });
+  }
+
+  @Test
+  public void testCanRestoreEverything() {
+    daemonFixture.get().configureByFile("/injection/CanRestoreEverything.java");
+    LightJavaCodeInsightTestFixture myFixture = getFixture();
+
+    ReadAction.runBlocking(() -> {
+      Set<PsiElement> injectedFiles = SyntaxTraverser.psiTraverser(myFixture.getFile())
+        .filter(PsiLanguageInjectionHost.class)
+        .flatten(InjectedLanguageManager.getInstance(myFixture.getProject())::getInjectedPsiFiles)
+        .map(p -> p.first)
+        .toSet();
+
+      assertFalse(injectedFiles.isEmpty());
+
+      for (PsiElement injectedFile : injectedFiles) {
+        for (PsiElement element : SyntaxTraverser.psiTraverser(injectedFile)) {
+          SmartPsiElementPointer<PsiElement> pointer = getSPManager(myFixture.getProject()).createSmartPsiElementPointer(element);
+          assertEquals(element, pointer.getElement());
+          ((SmartPsiElementPointerImpl<PsiElement>)pointer).cacheElement(null);
+          assertEquals(element, pointer.getElement());
+        }
+      }
     });
   }
 }
