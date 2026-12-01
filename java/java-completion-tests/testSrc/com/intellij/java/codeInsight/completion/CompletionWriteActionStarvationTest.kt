@@ -148,7 +148,7 @@ class CompletionWriteActionStarvationTest {
    * non-write-priority read lock across the `Synchronous` window. It releases the lock as soon as the indicator is
    * cancelled, which is what the fix triggers.
    *
-   * [DumbAware] so it also runs (and the test reproduces) in the dumb indexing modes that `JavaCompletionTestSuite`
+   * [DumbAware] so it also runs (and the test reproduces) in the dumb indexing modes that `JavaDumbCompletionTestSuite`
    * exercises — non-dumb-aware contributors are filtered out in dumb mode and would never hold the read lock.
    */
   private class StarvingContributor : CompletionContributor(), DumbAware {

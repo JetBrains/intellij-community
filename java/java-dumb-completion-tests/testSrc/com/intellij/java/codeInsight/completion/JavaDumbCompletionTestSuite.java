@@ -12,7 +12,7 @@ import org.junit.platform.suite.api.Suite;
  * Runs the {@link IndexingModeTemplate} classes of the Java completion tests in the dumb indexing modes.
  * A normal run of these classes runs them only in the smart mode.
  * <p>
- * The suite runs only in the "Java Dumb Completion Tests" build, as {@link JavaCompletionTestSuite} does.
+ * The suite runs only in the "Java Dumb Completion Tests" build.
  * To run it locally, add the system property {@code -Dintellij.test.indexing.modes=dumb}.
  * The same property runs one class in the dumb modes.
  */

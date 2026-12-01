@@ -47,7 +47,6 @@ jvm_library(
         # do not sort,
         "//platform/testFramework",
         "//java/java-completion-tests:completion-tests_test_lib",
-        "//libraries/junit4",
         "//libraries/junit6-suites",
         "//platform/testFramework/junit5/codeInsight",
         "//platform/core-api:core",

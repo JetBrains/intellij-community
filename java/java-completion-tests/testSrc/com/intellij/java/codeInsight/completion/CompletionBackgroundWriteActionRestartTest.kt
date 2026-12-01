@@ -137,7 +137,7 @@ class CompletionBackgroundWriteActionRestartTest {
   /**
    * On the first pass, adds no item and runs until the cancellation. On the restart pass, adds [RESTART_ITEM].
    *
-   * It is [DumbAware], so it also runs in the dumb modes of `JavaCompletionTestSuite`.
+   * It is [DumbAware], so it also runs in the dumb modes of `JavaDumbCompletionTestSuite`.
    */
   private class BlockingContributor : CompletionContributor(), DumbAware {
     override fun fillCompletionVariants(parameters: CompletionParameters, result: CompletionResultSet) {

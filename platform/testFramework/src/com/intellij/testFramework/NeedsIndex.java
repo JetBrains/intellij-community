@@ -12,7 +12,7 @@ public interface NeedsIndex {
      * Used to mark those completion tests that are not expected to work in dumb mode even with full indices.
      * Please also provide reason the test fails when you use this annotation.
      *
-     * @see com.intellij.java.codeInsight.completion.JavaCompletionTestSuite
+     * @see com.intellij.java.codeInsight.completion.JavaDumbCompletionTestSuite
      */
     @Retention(RetentionPolicy.RUNTIME)
     @Target({ElementType.METHOD, ElementType.TYPE})
@@ -24,7 +24,7 @@ public interface NeedsIndex {
      * Used to mark those completion tests that are not expected to work in dumb mode
      * with runtime-only indices (of JDK, php standard libraries, etc.), but work with full indices
      *
-     * @see com.intellij.java.codeInsight.completion.JavaCompletionTestSuite
+     * @see com.intellij.java.codeInsight.completion.JavaDumbCompletionTestSuite
      */
     @Retention(RetentionPolicy.RUNTIME)
     @Target({ElementType.METHOD, ElementType.TYPE})
@@ -36,7 +36,7 @@ public interface NeedsIndex {
      * Used to mark those completion tests that are not expected to work in dumb mode with empty indices,
      * but works with indices of standard library only (of JDK, php standard libraries, etc.)
      *
-     * @see com.intellij.java.codeInsight.completion.JavaCompletionTestSuite
+     * @see com.intellij.java.codeInsight.completion.JavaDumbCompletionTestSuite
      */
     @Retention(RetentionPolicy.RUNTIME)
     @Target({ElementType.METHOD, ElementType.TYPE})
