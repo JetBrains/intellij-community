@@ -215,7 +215,7 @@ class MigrationRedirectTest {
     assertNotNull("the copy passes the check of the SVG size", content)
 
     var isWindowShown = false
-    val choice = show(content!!) { _, _, _ ->
+    val choice = show(content!!) { _, _, _, _ ->
       isWindowShown = true
       MigrationRedirectChoice.EXIT
     }
@@ -230,7 +230,7 @@ class MigrationRedirectTest {
     writeState(MigrationStatus.MOVED)
     writeContent()
     var isClosed = false
-    val choice = show(loadContent(), setLookAndFeel = { AutoCloseable { isClosed = true } }) { _, _, _ ->
+    val choice = show(loadContent(), setLookAndFeel = { AutoCloseable { isClosed = true } }) { _, _, _, _ ->
       throw IllegalStateException("the window cannot show")
     }
     assertEquals(MigrationRedirectChoice.LAUNCH, choice)
@@ -248,7 +248,7 @@ class MigrationRedirectTest {
       calls.add("look and feel")
       AutoCloseable { calls.add("close") }
     }
-    show(loadContent(), setLookAndFeel) { _, _, _ ->
+    show(loadContent(), setLookAndFeel) { _, _, _, _ ->
       calls.add("window")
       MigrationRedirectChoice.EXIT
     }
@@ -260,7 +260,7 @@ class MigrationRedirectTest {
     writeState(MigrationStatus.MOVED)
     writeContent()
     val failingClose = AutoCloseable { throw IllegalStateException("the look and feel cannot be restored") }
-    val choice = show(loadContent(), setLookAndFeel = { failingClose }) { _, _, _ -> MigrationRedirectChoice.EXIT }
+    val choice = show(loadContent(), setLookAndFeel = { failingClose }) { _, _, _, _ -> MigrationRedirectChoice.EXIT }
     assertEquals("a failure of the cleanup does not change the choice", MigrationRedirectChoice.EXIT, choice)
     assertTrue(contentFile.exists())
   }
@@ -270,7 +270,7 @@ class MigrationRedirectTest {
     writeState(MigrationStatus.MOVED)
     writeContent()
     var isWindowShown = false
-    val choice = show(loadContent(), setLookAndFeel = { throw IllegalStateException("the look and feel cannot be set") }) { _, _, _ ->
+    val choice = show(loadContent(), setLookAndFeel = { throw IllegalStateException("the look and feel cannot be set") }) { _, _, _, _ ->
       isWindowShown = true
       MigrationRedirectChoice.EXIT
     }
@@ -285,9 +285,45 @@ class MigrationRedirectTest {
     writeState(MigrationStatus.MOVED)
     writeContent()
     val before = Files.readString(stateFile)
-    assertEquals(MigrationRedirectChoice.EXIT, show(loadContent()) { _, _, _ -> MigrationRedirectChoice.EXIT })
+    assertEquals(MigrationRedirectChoice.EXIT, show(loadContent()) { _, _, _, _ -> MigrationRedirectChoice.EXIT })
     assertEquals(before, Files.readString(stateFile))
     assertTrue(contentFile.exists())
+  }
+
+  @Test
+  fun `window shows once and asks for the title bar of the runtime`() {
+    writeState(MigrationStatus.MOVED)
+    writeContent()
+    val calls = ArrayList<Boolean>()
+    val choice = show(loadContent()) { _, _, _, customHeader ->
+      calls.add(customHeader)
+      MigrationRedirectChoice.EXIT
+    }
+    assertEquals(MigrationRedirectChoice.EXIT, choice)
+    assertEquals(listOf(true), calls)
+  }
+
+  @Test
+  fun `title bar failure shows the window again with the native title bar and keeps the copy`() {
+    writeState(MigrationStatus.MOVED)
+    writeContent()
+    val calls = ArrayList<String>()
+    val choice = show(loadContent()) { _, _, _, customHeader ->
+      calls.add("start $customHeader")
+      try {
+        if (customHeader) {
+          throw IllegalStateException("the title bar of the runtime cannot show")
+        }
+        MigrationRedirectChoice.EXIT
+      }
+      finally {
+        calls.add("end $customHeader")
+      }
+    }
+    assertEquals("the choice of the second window, not the launch of a failure", MigrationRedirectChoice.EXIT, choice)
+    assertEquals("the first window ends before the second one starts", listOf("start true", "end true", "start false", "end false"), calls)
+    assertTrue(contentFile.exists())
+    assertTrue(stateFile.exists())
   }
 
   @Test
@@ -541,7 +577,7 @@ class MigrationRedirectTest {
     content: MigrationRedirectContent,
     // the test JVM keeps its look and feel
     setLookAndFeel: () -> AutoCloseable = { AutoCloseable {} },
-    showWindow: (MigrationRedirectContent, Icon, Icon) -> MigrationRedirectChoice,
+    showWindow: (MigrationRedirectContent, Icon, Icon, customHeader: Boolean) -> MigrationRedirectChoice,
   ): MigrationRedirectChoice = runInEdtAndGet {
     showMigrationRedirect(content, stateFile, setLookAndFeel, showWindow)
   }
