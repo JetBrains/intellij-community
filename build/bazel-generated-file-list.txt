@@ -816,6 +816,7 @@ platform/consoleView/impl intellij.platform.consoleView.impl
 platform/container-engine intellij.platform.containerEngine intellij.platform.containerEngine.tests
 platform/container-engine/docker intellij.platform.containerEngine.docker intellij.platform.containerEngine.docker.tests
 platform/container-engine/podman intellij.platform.containerEngine.podman intellij.platform.containerEngine.podman.tests
+platform/container-engine/settings intellij.platform.containerEngine.settings intellij.platform.containerEngine.settings.tests
 platform/container-engine/testFramework intellij.platform.containerEngine.testFramework
 platform/core-api intellij.platform.core
 platform/core-impl intellij.platform.core.impl intellij.platform.core.impl.tests

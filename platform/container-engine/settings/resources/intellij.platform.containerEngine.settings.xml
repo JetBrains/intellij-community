@@ -1,0 +1,15 @@
+<idea-plugin visibility="internal">
+  <dependencies>
+    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+    <module name="intellij.libraries.kotlinx.coroutines.core"/>
+    <module name="intellij.platform.backend.baseline"/>
+    <module name="intellij.platform.containerEngine"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.projectModel"/>
+    <!-- endregion -->
+  </dependencies>
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService serviceInterface="com.intellij.platform.containerEngine.EngineConnectionList"
+                        serviceImplementation="com.intellij.platform.containerEngine.settings.EngineConnectionStore"/>
+  </extensions>
+</idea-plugin>

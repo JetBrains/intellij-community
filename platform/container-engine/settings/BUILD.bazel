@@ -1,0 +1,111 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+# The tests route the root path of a fake Eel environment through the multi-routing file system.
+jps_test(
+    name = "containerEngine-settings-tests_test",
+    jvm_flags = MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS,
+    runtime_deps = [":containerEngine-settings-tests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.containerEngine.settings.tests`
+
+### auto-generated section `build intellij.platform.containerEngine.settings` start
+create_kotlinc_options(
+    name = "custom_settings",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "settings",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_settings",
+    module_name = "intellij.platform.containerEngine.settings",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/backend/baseline"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/container-engine",
+        "//platform/eel",
+        "//platform/eel-nioFs",
+        "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util",
+    ],
+)
+### auto-generated section `build intellij.platform.containerEngine.settings` end
+
+### auto-generated section `iml intellij.platform.containerEngine.settings` start
+jps_module(
+    name = "intellij.platform.containerEngine.settings",
+    descriptors = ["resources/intellij.platform.containerEngine.settings.xml"],
+    target = "settings",
+)
+### auto-generated section `iml intellij.platform.containerEngine.settings` end
+
+### auto-generated section `build intellij.platform.containerEngine.settings.tests` start
+create_kotlinc_options(
+    name = "custom_containerEngine-settings-tests",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "containerEngine-settings-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "tests/**/*.kt",
+            "tests/**/*.java",
+            "tests/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//platform/container-engine/settings"],
+    kotlinc_opts = ":custom_containerEngine-settings-tests",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/testFramework",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/container-engine",
+        "//platform/eel",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util",
+        "//platform/util/jdom",
+        "//libraries/junit6",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/eel",
+    ],
+)
+### auto-generated section `build intellij.platform.containerEngine.settings.tests` end
+
+### auto-generated section `iml intellij.platform.containerEngine.settings.tests` start
+jps_module(
+    name = "intellij.platform.containerEngine.settings.tests",
+    resources = False,
+    target = "containerEngine-settings-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.containerEngine.settings.tests` end
