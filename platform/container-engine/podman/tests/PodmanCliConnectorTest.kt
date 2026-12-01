@@ -7,13 +7,11 @@ import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
-import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.testFramework.EngineCliContractTest
 import com.intellij.platform.containerEngine.testFramework.FixtureCliLauncher
 import com.intellij.platform.containerEngine.testFramework.TestAccessEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -36,23 +34,6 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
     PodmanConnectionParameters(executable = "/opt/podman", connection = "podman-machine-default").toMap()
   override val selectorKey: String = PodmanConnectionParameters.CONNECTION_KEY
   override fun parametersRoundTrip(parameters: Map<String, String>): Map<String, String> = PodmanConnectionParameters.of(parameters).toMap()
-
-  @Test
-  fun `instance ID is the host name and the storage root of podman info`() {
-    val launcher = FixtureCliLauncher("info-json")
-    val result = operations(launcher).run { runBlocking { instanceId() } }
-    assertEquals(listOf("podman", "info", "--format", "json"), launcher.calls.single())
-    assertEquals("localhost.localdomain:/var/lib/containers/storage", success(result).value.value)
-  }
-
-  @Test
-  fun `instance ID of an unknown connection is a missing prerequisite`() {
-    val launcher = FixtureCliLauncher("connection-missing-ps")
-    val parameters = PodmanConnectionParameters(connection = "no-such-connection").toMap()
-    val result = operations(launcher, parameters).run { runBlocking { instanceId() } }
-    assertEquals(listOf("podman", "--connection", "no-such-connection", "info", "--format", "json"), launcher.calls.single())
-    assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
-  }
 
   @Test
   fun `exec with user, working directory and environment`() {

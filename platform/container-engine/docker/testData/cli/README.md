@@ -30,5 +30,4 @@ The format of each line is: stem, argv, CLI version, scenario.
 - `context-inspect-missing` | `docker context inspect no-such-context` | Docker 29.9.2 | Inspect of a context that does not exist fails.
 - `container-inspect-missing` | `docker container inspect no-such-container` | Docker 29.9.2 | Inspect of a container that does not exist fails. The connector uses this argv form.
 - `context-colima-container-inspect` | `docker --context colima container inspect no-such-container` | Docker 29.9.2 | Inspect against the colima context, whose engine does not run, fails and prints `[]`.
-- `context-colima-info` | `docker --context colima info --format json` | Docker 29.9.2 | Engine info against the colima context, whose engine does not run, fails and prints the client part.
 - `ps-all-empty` | `docker ps -a --no-trunc --filter name=ijpl-263058-no-such- --format json` | Docker 29.9.2 | No container matches the filter; the output is empty.

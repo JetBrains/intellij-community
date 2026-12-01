@@ -5,7 +5,6 @@ import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.EngineCliDialect
 import com.intellij.platform.containerEngine.EngineCliOutput
-import com.intellij.platform.containerEngine.EngineInstanceId
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.cliContainerState
@@ -25,9 +24,6 @@ internal data class DockerContext(
   @SerialName("Description") val description: String = "",
   @SerialName("DockerEndpoint") val dockerEndpoint: String = "",
 )
-
-@Serializable
-private data class DockerInfo(@SerialName("ID") val id: String = "")
 
 /** One line of `docker ps --format json`. */
 @Serializable
@@ -80,12 +76,6 @@ internal object DockerCli : EngineCliDialect {
     }
     val context = CONTEXT_NOT_FOUND_REGEX.find(stderr) ?: return null
     return EngineResult.MissingPrerequisite(ContainerEngineDockerBundle.message("docker.context.not.found", context.groupValues[1]))
-  }
-
-  /** Reads the `ID` of `docker info`. The engine creates it once, so it stays the same after a restart. */
-  override fun parseInstanceId(output: EngineCliOutput): EngineResult<EngineInstanceId> = parseOutput(output) {
-    val id = json.decodeFromString(DockerInfo.serializer(), it).id
-    if (id.isBlank()) EngineResult.Failure(output.exitCode, "docker info has no ID") else EngineResult.Success(EngineInstanceId(id))
   }
 
   override fun parseList(output: EngineCliOutput): EngineResult<List<ContainerSnapshot>> = parseOutput(output) { stdout ->

@@ -5,7 +5,6 @@ import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.EngineCliDialect
 import com.intellij.platform.containerEngine.EngineCliOutput
-import com.intellij.platform.containerEngine.EngineInstanceId
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.cliContainerState
@@ -25,19 +24,6 @@ internal data class PodmanSystemConnection(
   @SerialName("Default") val default: Boolean = false,
   @SerialName("IsMachine") val isMachine: Boolean = false,
 )
-
-/** The part of `podman info --format json` that identifies the engine instance. */
-@Serializable
-private data class PodmanInfo(
-  @SerialName("host") val host: Host,
-  @SerialName("store") val store: Store,
-) {
-  @Serializable
-  data class Host(@SerialName("hostname") val hostname: String = "")
-
-  @Serializable
-  data class Store(@SerialName("graphRoot") val graphRoot: String = "")
-}
 
 /** One element of the array of `podman ps --format json`. */
 @Serializable
@@ -87,21 +73,6 @@ internal object PodmanCli : EngineCliDialect {
     }
     val connection = CONNECTION_NOT_FOUND_REGEX.find(stderr) ?: return null
     return EngineResult.MissingPrerequisite(ContainerEnginePodmanBundle.message("podman.connection.not.found", connection.groupValues[1]))
-  }
-
-  /**
-   * Builds the identity from the host name and the storage root of `podman info`.
-   *
-   * Podman reports no ID of the engine. The storage root tells a root engine from a rootless engine on the same host.
-   */
-  override fun parseInstanceId(output: EngineCliOutput): EngineResult<EngineInstanceId> = parseOutput(output) {
-    val info = json.decodeFromString(PodmanInfo.serializer(), it)
-    if (info.host.hostname.isBlank() || info.store.graphRoot.isBlank()) {
-      EngineResult.Failure(output.exitCode, "podman info has no host name or storage root")
-    }
-    else {
-      EngineResult.Success(EngineInstanceId("${info.host.hostname}:${info.store.graphRoot}"))
-    }
   }
 
   override fun parseList(output: EngineCliOutput): EngineResult<List<ContainerSnapshot>> = parseOutput(output) { stdout ->

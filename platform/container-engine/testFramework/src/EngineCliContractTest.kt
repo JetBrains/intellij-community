@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
  * The contract that the CLI connector and the provider of each engine pass on the recorded output of the engine CLI.
  *
  * The recorded containers are the same for each engine: five containers with the prefix `ijpl-263058-`, and one of them exited.
- * A subclass gives the engine-specific values. It also tests the global arguments and the instance identity of its engine.
+ * A subclass gives the engine-specific values. It also tests the global arguments of its engine.
  */
 abstract class EngineCliContractTest {
   protected abstract val providerId: EngineProviderId

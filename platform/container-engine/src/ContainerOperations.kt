@@ -5,11 +5,6 @@ import com.intellij.platform.eel.EelProcess
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 
-/** The identity of one engine instance, as the engine reports it. It detects that a connection now reaches another instance. */
-@ApiStatus.Internal
-@JvmInline
-value class EngineInstanceId(val value: String)
-
 /**
  * An opaque reference to a container.
  *
@@ -55,8 +50,6 @@ data class ContainerExecRequest(
  */
 @ApiStatus.Internal
 interface ContainerOperations {
-  suspend fun instanceId(): EngineResult<EngineInstanceId>
-
   suspend fun list(): EngineResult<List<ContainerSnapshot>>
 
   suspend fun inspect(container: ContainerRef): EngineResult<ContainerSnapshot>

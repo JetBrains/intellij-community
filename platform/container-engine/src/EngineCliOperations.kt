@@ -18,8 +18,6 @@ interface EngineCliDialect {
   /** Returns the result for an error text of the tool that means an absent prerequisite, or null when no rule matches [stderr]. */
   fun missingPrerequisite(stderr: String): EngineResult.MissingPrerequisite?
 
-  fun parseInstanceId(output: EngineCliOutput): EngineResult<EngineInstanceId>
-
   fun parseList(output: EngineCliOutput): EngineResult<List<ContainerSnapshot>>
 
   fun parseInspect(output: EngineCliOutput): EngineResult<ContainerSnapshot>
@@ -38,9 +36,6 @@ class EngineCliOperations(
   private val executable: String,
   private val globalArguments: List<String>,
 ) : ContainerOperations {
-  override suspend fun instanceId(): EngineResult<EngineInstanceId> =
-    run(listOf("info", "--format", "json"), dialect::parseInstanceId)
-
   override suspend fun list(): EngineResult<List<ContainerSnapshot>> =
     run(listOf("ps", "-a", "--no-trunc", "--format", "json"), dialect::parseList)
 

@@ -7,13 +7,11 @@ import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
-import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.testFramework.EngineCliContractTest
 import com.intellij.platform.containerEngine.testFramework.FixtureCliLauncher
 import com.intellij.platform.containerEngine.testFramework.TestAccessEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -35,22 +33,6 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   override val fullParameters: Map<String, String> = DockerConnectionParameters(executable = "/opt/docker", context = "colima").toMap()
   override val selectorKey: String = DockerConnectionParameters.CONTEXT_KEY
   override fun parametersRoundTrip(parameters: Map<String, String>): Map<String, String> = DockerConnectionParameters.of(parameters).toMap()
-
-  @Test
-  fun `instance ID is the ID of docker info`() {
-    val launcher = FixtureCliLauncher("info-json")
-    val result = operations(launcher).run { runBlocking { instanceId() } }
-    assertEquals(listOf("docker", "info", "--format", "json"), launcher.calls.single())
-    assertEquals("5c2ac7c8-88ce-4395-87d4-ebf836bf23dd", success(result).value.value)
-  }
-
-  @Test
-  fun `instance ID of an engine that does not run is a missing prerequisite`() {
-    val launcher = FixtureCliLauncher("context-colima-info")
-    val result = operations(launcher, DockerConnectionParameters(context = "colima").toMap()).run { runBlocking { instanceId() } }
-    assertEquals(listOf("docker", "--context", "colima", "info", "--format", "json"), launcher.calls.single())
-    assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
-  }
 
   @Test
   fun `exec with user, working directory and environment`() {
