@@ -8,6 +8,11 @@ import com.intellij.codeHighlighting.TextEditorHighlightingPassFactory
 import com.intellij.codeHighlighting.TextEditorHighlightingPassFactoryRegistrar
 import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar
 import com.intellij.ide.trustedProjects.TrustedProjectsListener
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.AnActionResult
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.ex.AnActionListener
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Editor
@@ -15,10 +20,12 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,6 +91,21 @@ internal suspend fun Editor.publishCurrentLivePreviewSpecs(force: Boolean = fals
   withContext(Dispatchers.EDT) {
     if (!specSet.documentVersion.matches(document, project)) return@withContext
     if (force) livePreviewSpecSetFlow().value = specSet else publishLivePreviewSpecs(specSet)
+  }
+}
+
+private val LIVE_PREVIEW_PUBLICATION: Key<Job> = Key.create("markdown.live.preview.publication")
+
+internal class MarkdownLivePreviewActionListener : AnActionListener {
+  override fun afterActionPerformed(action: AnAction, event: AnActionEvent, result: AnActionResult) {
+    if (IdeProductMode.isFrontend && !IdeProductMode.isLight) return
+    val editor = event.getData(CommonDataKeys.EDITOR) ?: return
+    val project = editor.project ?: return
+    if (editor.computedLivePreviewConfiguration() == null || editor.hasCurrentLivePreviewSpecs(project)) return
+    PsiDocumentManager.getInstance(project).performForCommittedDocument(editor.document) {
+      editor.getUserData(LIVE_PREVIEW_PUBLICATION)?.cancel()
+      editor.putUserData(LIVE_PREVIEW_PUBLICATION, MarkdownPluginScope.scope(project).launch { editor.publishCurrentLivePreviewSpecs() })
+    }
   }
 }
 

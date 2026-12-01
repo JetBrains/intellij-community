@@ -393,6 +393,8 @@
               class="org.intellij.plugins.markdown.settings.MarkdownSettingsCompatibilityListener"/>
     <listener topic="org.intellij.plugins.markdown.settings.MarkdownSettings$ChangeListener"
               class="org.intellij.plugins.markdown.injection.MarkdownCodeFenceErrorHighlightingIntention$CodeAnalyzerRestartListener"/>
+    <listener topic="com.intellij.openapi.actionSystem.ex.AnActionListener"
+              class="org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewActionListener"/>
   </applicationListeners>
 
   <extensions defaultExtensionNs="org.intellij.markdown">

@@ -1318,6 +1318,60 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
+  fun testTabAndShiftTabUpdateTheBulletWithoutHighlightingPass(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      configure("- parent\n- child\n\ntail")
+      val steps = listOf(
+        IdeActions.ACTION_EDITOR_TAB to listOf("-" to "•", "-" to "◦"),
+        IdeActions.ACTION_EDITOR_TAB to listOf("-" to "•"),
+        IdeActions.ACTION_EDITOR_UNINDENT_SELECTION to listOf("-" to "•", "-" to "◦"),
+        IdeActions.ACTION_EDITOR_UNINDENT_SELECTION to listOf("-" to "•", "-" to "•"),
+      )
+      for ((action, expected) in steps) {
+        moveCaretTo(myFixture.editor.document.text.indexOf("child"))
+        myFixture.performEditorAction(action)
+        waitForCurrentSpecs()
+        moveCaretTo(myFixture.editor.document.textLength)
+        assertEquals(expected, concealedWithPlaceholders(), action)
+      }
+    }
+  }
+
+  @Test
+  fun testRapidActionsPublishTheLastState(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      configure("- parent\n- child\n\ntail")
+      moveCaretTo(myFixture.editor.document.text.indexOf("child"))
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_TAB)
+      waitForCurrentSpecs()
+      moveCaretTo(myFixture.editor.document.textLength)
+      assertEquals(listOf("-" to "•", "-" to "◦"), concealedWithPlaceholders())
+    }
+  }
+
+  @Test
+  fun testEnterAndBackspaceUpdateTheBulletsWithoutHighlightingPass(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      configure("- parent\n\ntail")
+      moveCaretTo("- par".length)
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForCurrentSpecs()
+      moveCaretTo(myFixture.editor.document.textLength)
+      assertEquals("- par\n- ent\n\ntail", myFixture.editor.document.text)
+      assertEquals(listOf("-" to "•", "-" to "•"), concealedWithPlaceholders())
+
+      moveCaretTo(myFixture.editor.document.text.indexOf("ent"))
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_BACKSPACE)
+      waitForCurrentSpecs()
+      moveCaretTo(myFixture.editor.document.textLength)
+      assertEquals("- par\nent\n\ntail", myFixture.editor.document.text)
+      assertEquals(listOf("-" to "•"), concealedWithPlaceholders())
+    }
+  }
+
+  @Test
   fun testNestedElementRevealsItsAncestor(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val content = "**bold *and italic* here**"
