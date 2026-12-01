@@ -17,6 +17,12 @@ internal interface TerminalPersistentSessionsPolicy {
    */
   fun shouldUsePersistentSessions(emulatorType: TerminalEmulatorType?): Boolean
 
+  /**
+   * Returns true when a backend can run the persistent sessions of the stored tabs, also when [shouldUsePersistentSessions] is false
+   * now, for example after the user turns off the registry key. Then the frontend ends a stored session that it does not use.
+   */
+  fun canReachPersistentSessions(): Boolean
+
   companion object {
     fun getInstance(): TerminalPersistentSessionsPolicy = service()
   }
@@ -28,11 +34,13 @@ internal interface TerminalPersistentSessionsPolicy {
  */
 internal class TerminalPersistentSessionsPolicyImpl : TerminalPersistentSessionsPolicy {
   override fun shouldUsePersistentSessions(emulatorType: TerminalEmulatorType?): Boolean {
-    if (!IdeProductMode.isFrontend || IdeProductMode.isLight) return false
+    if (!canReachPersistentSessions()) return false
     val isGhostty = when (emulatorType ?: TerminalEmulatorType.default) {
       TerminalEmulatorType.Ghostty -> true
       TerminalEmulatorType.JediTerm -> false
     }
     return isGhostty && RegistryManager.getInstance().`is`("terminal.persistent.sessions")
   }
+
+  override fun canReachPersistentSessions(): Boolean = IdeProductMode.isFrontend && !IdeProductMode.isLight
 }
