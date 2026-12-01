@@ -7,10 +7,13 @@ import com.intellij.ide.startup.impl.StartupManagerImpl
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.startup.StartupManager
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vcs.VcsBundle
+import com.intellij.openapi.vcs.configurable.ShelfProjectConfigurable
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
@@ -19,15 +22,19 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.replaceService
 import com.intellij.util.io.createDirectories
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import javax.swing.JButton
 import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.seconds
 
@@ -96,6 +103,29 @@ class ShelveChangesManagerUntrustedProjectTest {
       init.await()
     }
     assertThat(manager.shelvedChangeLists).extracting<String> { it.description }.containsExactly("probe")
+  }
+
+  @Test
+  fun `the shelf location can change only after the load`() {
+    val project = openProject()
+    assertThat(changeLocationButton(project).isEnabled).describedAs("before the trust").isFalse()
+    assertThat(changeLocationButton(project).toolTipText).isEqualTo(VcsBundle.message("settings.change.shelves.location.unavailable.tooltip"))
+
+    timeoutRunBlocking {
+      TrustedProjects.setProjectTrusted(project, true)
+      ShelveChangesManager.getInstance(project).init()
+    }
+
+    assertThat(changeLocationButton(project).isEnabled).describedAs("after the load").isTrue()
+    assertThat(changeLocationButton(project).toolTipText).isNull()
+  }
+
+  private fun changeLocationButton(project: Project): JButton = timeoutRunBlocking {
+    withContext(Dispatchers.UI) {
+      val panel = ShelfProjectConfigurable(project).createPanel()
+      val text = VcsBundle.message("settings.change.shelves.location")
+      UIUtil.findComponentsOfType(panel, JButton::class.java).single { it.text == text }
+    }
   }
 
   private fun openProject(): Project {

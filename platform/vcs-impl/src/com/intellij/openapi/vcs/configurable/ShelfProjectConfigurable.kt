@@ -1,10 +1,12 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs.configurable
 
+import com.intellij.ide.setToolTipText
 import com.intellij.openapi.options.BoundSearchableConfigurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
@@ -41,11 +43,16 @@ class ShelfProjectConfigurable(val project: Project) : BoundSearchableConfigurab
           .applyToComponent { setMnemonic('b') }
       }
       row {
+        val shelfLoaded = shelveManager.isShelfLoaded
         button(VcsBundle.message("settings.change.shelves.location")) {
           if (ShelfStorageConfigurationDialog(project).showAndGet()) {
             shelfLocation.text = createPresentableShelfLocation()
           }
-        }.enabled(!project.isDefault)
+        }.enabled(!project.isDefault && shelfLoaded).applyToComponent {
+          if (!project.isDefault && !shelfLoaded) {
+            setToolTipText(HtmlChunk.text(VcsBundle.message("settings.change.shelves.location.unavailable.tooltip")))
+          }
+        }
 
         shelfLocation = comment(createPresentableShelfLocation(), maxLineLength = MAX_LINE_LENGTH_NO_WRAP).component
       }

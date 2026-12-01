@@ -153,6 +153,8 @@ class ShelveChangesManager @Internal constructor(
   private var schemeManager: SchemeManager<ShelvedChangeList>
   private var shelvingFilesCache: MutableSet<VirtualFile>? = null
   private val deferredInit: Deferred<Unit>
+  internal val isShelfLoaded: Boolean
+    get() = deferredInit.isCompleted
 
   init {
     val vcsConfiguration: VcsConfiguration = VcsConfiguration.getInstance(project)
