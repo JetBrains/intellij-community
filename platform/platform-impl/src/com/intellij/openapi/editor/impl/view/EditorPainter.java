@@ -114,6 +114,10 @@ public final class EditorPainter implements TextDrawingCallback {
 
   private static final Logger LOG = Logger.getInstance(EditorPainter.class);
   private static final Object ourCachedDot = ObjectUtils.sentinel("space symbol");
+  /**
+   * Limits the first capacity of the list of text tasks. A larger paint grows its list as usual.
+   */
+  private static final int MAX_TEXT_TASKS_CAPACITY = 1 << 16;
 
   @ApiStatus.Internal
   public static final Stroke IME_COMPOSED_TEXT_UNDERLINE_STROKE = new BasicStroke(1, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{0, 2, 0, 2}, 0);
@@ -188,6 +192,15 @@ public final class EditorPainter implements TextDrawingCallback {
    * Shares the attributes of equal steps across the iterations of one paint. Each paint clears it at its end.
    */
   private final IterationState.AttributesCache myAttributesCache = new IterationState.AttributesCache();
+  /**
+   * Gives the text tasks for each visual line of the last wide paint, rounded up, or zero before the first one.
+   * The next wide paint sizes its list of text tasks with it.
+   * <p>
+   * A wide paint has a clip at least half as wide as the viewport. A paint of the viewport is wide, and so is a paint of
+   * the lines that scrolling shows. A narrow paint, such as a caret repaint, queues only the fragments near its clip.
+   * So it neither changes nor uses this value, and its list starts empty.
+   */
+  private int myTextTasksPerLine;
 
   EditorPainter(
     @NotNull EditorView view,
@@ -205,7 +218,9 @@ public final class EditorPainter implements TextDrawingCallback {
       myCaretPainter.paintCaret(g, 0);
     } else {
       try {
-        new Session(myView, myCache, myCaretPainter, myAttributesCache, g).paint();
+        Session session = new Session(myView, myCache, myCaretPainter, myAttributesCache, myTextTasksPerLine, g);
+        session.paint();
+        myTextTasksPerLine = session.myTextTasksPerLine;
       }
       finally {
         myAttributesCache.clear();
@@ -330,6 +345,11 @@ public final class EditorPainter implements TextDrawingCallback {
      * Shares the attributes of equal steps across the iterations of this paint, see {@link #iterationState}.
      */
     private final IterationState.AttributesCache myIterationAttributesCache;
+    /**
+     * Gives the text tasks for each visual line of the last wide paint, see {@link EditorPainter#myTextTasksPerLine}.
+     * A wide paint changes it in {@link #paintBackgroundsAndQueueText}.
+     */
+    private int myTextTasksPerLine;
     private final int myFillStartX;
     private final int myFillEndX;
     /**
@@ -357,12 +377,14 @@ public final class EditorPainter implements TextDrawingCallback {
       EditorPainterCache cache,
       EditorCaretPainter caretPainter,
       IterationState.AttributesCache attributesCache,
+      int textTasksPerLine,
       Graphics2D g
     ) {
       myView = view;
       myCache = cache;
       myCaretPainter = caretPainter;
       myIterationAttributesCache = attributesCache;
+      myTextTasksPerLine = textTasksPerLine;
       myEditor = myView.getEditor();
       myViewSnapshot = myView.getSnapshot();
       myRegistry = EditorRegistry.current();
@@ -626,7 +648,10 @@ public final class EditorPainter implements TextDrawingCallback {
       MarginPositions marginPositions = calculateMarginWidths
                                         ? new MarginPositions(Math.min(myEndVisualLine, lineCount - 1) - myStartVisualLine + 2)
                                         : null;
-      List<Consumer<Graphics2D>> textTasks = new ArrayList<>();
+      int clipLines = Math.max(1, myEndVisualLine - myStartVisualLine + 1);
+      boolean widePaint = 2 * myClip.width >= myEditor.getScrollPane().getViewport().getWidth();
+      int expectedTextTasks = widePaint ? (int)Math.min(MAX_TEXT_TASKS_CAPACITY, (long)clipLines * myTextTasksPerLine) : 0;
+      List<Consumer<Graphics2D>> textTasks = expectedTextTasks > 10 ? new ArrayList<>(expectedTextTasks) : new ArrayList<>();
       List<Runnable> afterLineEndEffects = new ArrayList<>();
       Int2ObjectMap<TextAttributes> betweenLinesAttributes = new Int2ObjectOpenHashMap<>();
       LineWhitespacePaintingStrategy whitespacePaintingStrategy = new LineWhitespacePaintingStrategy(mySettings);
@@ -813,6 +838,9 @@ public final class EditorPainter implements TextDrawingCallback {
       if (calculateMarginWidths && myEndVisualLine >= lineCount - 1) {
         int length = marginPositions.y().length;
         marginPositions.y()[length - 1] = marginPositions.y()[length - 2] + myLineHeight;
+      }
+      if (widePaint) {
+        myTextTasksPerLine = (textTasks.size() + clipLines - 1) / clipLines;
       }
       return new BackgroundPass(textTasks, afterLineEndEffects, betweenLinesAttributes, marginPositions);
     }
