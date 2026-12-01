@@ -109,6 +109,7 @@ import com.jetbrains.python.psi.types.PyConcatenateType
 import com.jetbrains.python.psi.types.PyDescriptorTypeUtil.getExpectedValueTypeForDunderSet
 import com.jetbrains.python.psi.types.PyLiteralType.Companion.promoteToLiteral
 import com.jetbrains.python.psi.types.PyLiteralType.Companion.upcastLiteralToClass
+import com.jetbrains.python.psi.types.PyNarrowedType
 import com.jetbrains.python.psi.types.PyNeverType
 import com.jetbrains.python.psi.types.PyParamSpecType
 import com.jetbrains.python.psi.types.PyPositionalVariadicType
@@ -2321,6 +2322,9 @@ open class PyTypeCheckerInspection : PyInspection() {
     companion object {
       fun getExpectedReturnStatementType(function: PyFunction, typeEvalContext: TypeEvalContext): PyType? {
         val returnType = typeEvalContext.getReturnType(function)
+        if (returnType is PyNarrowedType) {
+          return PyBuiltinCache.getInstance(function).boolType
+        }
         if (function.isGenerator) {
           val generatorDesc = fromGeneratorOrProtocol(returnType, typeEvalContext)
           if (generatorDesc != null) {
