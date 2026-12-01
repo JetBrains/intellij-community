@@ -509,8 +509,8 @@ private fun checkPlacement(
  * content module of [entry] states, because the bridge copies exactly those. The copies of a content module go below
  * `modules/<module>/`, as `ij_plugin` places them. The comparison is file by file: a tree
  * copy stands for each file below its directory, and a directory with a `BUILD.bazel` of its own is another package.
- * A file of a tree copy of the plan keeps its source mode. A directory artifact, an executable pattern, a copy of a
- * target, a copy from another repository and an unread `non_classpath_data` entry are deviations, because the
+ * A mode comes from the declared data alone, never from the disk. A directory artifact, an executable pattern, a copy
+ * of a target, a copy from another repository and an unread `non_classpath_data` entry are deviations, because the
  * generator cannot compare them.
  */
 private fun checkCopies(
@@ -565,8 +565,8 @@ private fun checkCopies(
   if (unread.isNotEmpty()) {
     add(IjPluginDeviation.UNREAD_COPIES, unread.joinToString())
   }
-  val plannedFiles = expandCopies(planned, keepSourceModes = true)
-  val declaredFiles = expandCopies(declared, keepSourceModes = false)
+  val plannedFiles = expandCopies(planned)
+  val declaredFiles = expandCopies(declared)
   if (plannedFiles != declaredFiles) {
     val plannedOnly = (plannedFiles - declaredFiles).map { it.toString() }.sorted()
     val declaredOnly = (declaredFiles - plannedFiles).map { it.toString() }.sorted()
@@ -579,10 +579,9 @@ private const val SHOWN_COPIES = 3
 
 /**
  * Each file that [copies] place, as a file copy. A tree copy takes each regular file below its directory and stops at a
- * directory with a `BUILD.bazel` or a `BUILD` of its own. With [keepSourceModes], a file of a tree takes `0755` when its
- * source is executable, else the mode of the copy.
+ * directory with a `BUILD.bazel` or a `BUILD` of its own. Each file of a tree takes the mode of the tree copy.
  */
-private fun expandCopies(copies: Collection<IjPluginCopy>, keepSourceModes: Boolean): Set<IjPluginCopy> {
+private fun expandCopies(copies: Collection<IjPluginCopy>): Set<IjPluginCopy> {
   val result = HashSet<IjPluginCopy>()
   for (copy in copies) {
     if (!copy.directory) {
@@ -602,8 +601,7 @@ private fun expandCopies(copies: Collection<IjPluginCopy>, keepSourceModes: Bool
         if (attrs.isRegularFile) {
           val relative = copy.source.relativize(file).toString().replace('\\', '/')
           val destination = if (copy.destination.isEmpty()) relative else "${copy.destination}/$relative"
-          val mode = if (keepSourceModes && Files.isExecutable(file)) 493 else copy.mode
-          result.add(IjPluginCopy(destination = destination, source = file.normalize(), directory = false, mode = mode))
+          result.add(IjPluginCopy(destination = destination, source = file.normalize(), directory = false, mode = copy.mode))
         }
         return java.nio.file.FileVisitResult.CONTINUE
       }

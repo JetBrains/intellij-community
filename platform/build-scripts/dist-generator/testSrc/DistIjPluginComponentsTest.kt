@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * The `ij_plugin` conformance of a plugin layout, the allowlist of the plugins whose component is their `ij_plugin`
@@ -133,6 +134,21 @@ class DistIjPluginComponentsTest {
     Files.createFile(source)
     val packaging = packaging(files = mapOf("images" to "@community//plugins/c:dist_resources"), filePrefixes = mapOf("images" to "plugins/c/assets"))
     val file = IjPluginCopy(destination = "images/image.png", source = source, directory = false, mode = 420)
+
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(file))).conforming).isTrue()
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(file.copy(mode = 493)))).deviations.map { it.deviation })
+      .containsExactly(IjPluginDeviation.COPIES_DIFFER)
+  }
+
+  @Test
+  fun `a file of a tree takes the mode of the tree copy, not the mode on the disk`() {
+    val source = Files.createDirectories(dir.resolve("plugins/c/server/bin")).resolve("server")
+    Files.createFile(source)
+    if ("posix" in source.fileSystem.supportedFileAttributeViews()) {
+      Files.setPosixFilePermissions(source, PosixFilePermissions.fromString("rwxr-xr-x"))
+    }
+    val packaging = packaging(files = mapOf("server" to "//plugins/c:dist_resources"), filePrefixes = mapOf("server" to "plugins/c/server"))
+    val file = IjPluginCopy(destination = "server/bin/server", source = source, directory = false, mode = 420)
 
     assertThat(check(packaging, moduleFacts = facts(copies = listOf(file))).conforming).isTrue()
     assertThat(check(packaging, moduleFacts = facts(copies = listOf(file.copy(mode = 493)))).deviations.map { it.deviation })
