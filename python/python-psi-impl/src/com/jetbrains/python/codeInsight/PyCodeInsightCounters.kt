@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.LongAdder
  * For the constraint solver of the native type inference, it counts the constraint problems built
  * and the inference variables added to them, which tell a larger problem from a problem built more than once.
  * For the modifier of a function, it counts the siblings visited in the search for an assignment such as `f = staticmethod(f)`.
+ * For the Celery support, it counts the string searches for the task names of a function.
  * [Counter] is a closed set, so the counters of a plugin that builds on the Python support are here too.
  *
  * The counting is off by default. Then each hook costs one volatile read. A test turns the counting on with [enable],
@@ -57,6 +58,7 @@ object PyCodeInsightCounters {
     CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
     PYTEST_FIXTURE_SCANS("testing.pytest.fixtureScans"),
     FIXTURE_INDEX_SCANS("pytest.fixture.indexScans"),
+    CELERY_TASK_NAME_SEARCHES("celery.taskName.searches"),
   }
 
   /** The counter values at one moment. */
