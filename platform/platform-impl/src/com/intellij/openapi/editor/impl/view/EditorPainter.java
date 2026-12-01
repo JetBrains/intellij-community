@@ -472,18 +472,17 @@ public final class EditorPainter implements TextDrawingCallback {
         return;
       }
 
-      LaterCustomRenderers laterCustomRenderers = paintCustomRenderersBeforeBackground();
+      HighlighterPass highlighterPass = paintHighlightersBeforeBackground();
       BackgroundPass backgroundPass = paintBackgroundsAndQueueText();
       paintRightMargin(backgroundPass.marginPositions());
-      paintCustomRenderers(laterCustomRenderers.afterBackground());
+      paintCustomRenderers(highlighterPass.afterBackground());
       paintLineMarkersSeparators(myDocMarkup);
       paintLineMarkersSeparators(myEditorMarkup);
       paintTextWithEffects(backgroundPass.textTasks());
       backgroundPass.afterLineEndEffects().forEach(Runnable::run);
       paintBorderEffect(myView.getHighlighter());
-      paintBorderEffect(myDocMarkup);
-      paintBorderEffect(myEditorMarkup);
-      paintCustomRenderers(laterCustomRenderers.afterText());
+      paintBorderEffects(highlighterPass.borderEffects());
+      paintCustomRenderers(highlighterPass.afterText());
       paintBlockInlays(backgroundPass.betweenLinesAttributes());
       paintCaret();
       paintComposedTextDecoration();
@@ -508,9 +507,23 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     /**
-     * The custom renderers that paint after the backgrounds, and the ones that paint after the text.
+     * What the pass over the highlighters of the clip gives the later steps of the paint.
+     *
+     * @param afterBackground the highlighters whose custom renderers paint after the backgrounds
+     * @param afterText the highlighters whose custom renderers paint after the text
+     * @param borderEffects the border effects of the highlighters, in the order of their markup models and of the highlighters
      */
-    private record LaterCustomRenderers(List<RangeHighlighter> afterBackground, List<RangeHighlighter> afterText) {
+    private record HighlighterPass(
+      List<RangeHighlighter> afterBackground,
+      List<RangeHighlighter> afterText,
+      List<BorderEffect> borderEffects
+    ) {
+    }
+
+    /**
+     * The border effect of a highlighter over its affected area.
+     */
+    private record BorderEffect(int startOffset, int endOffset, EffectDescriptor descriptor) {
     }
 
     private boolean paintPlaceholderText() {
@@ -1211,16 +1224,17 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     /**
-     * Paints the custom renderers of the clip that paint before the background, and gives the other ones.
+     * Paints the custom renderers of the clip that paint before the background.
+     * Gives the other custom renderers and the border effects of the highlighters.
      */
-    private @NotNull LaterCustomRenderers paintCustomRenderersBeforeBackground() {
-      LaterCustomRenderers later = new LaterCustomRenderers(new SmartList<>(), new SmartList<>());
-      paintCustomRenderersBeforeBackground(myDocMarkup, later);
-      paintCustomRenderersBeforeBackground(myEditorMarkup, later);
-      return later;
+    private @NotNull HighlighterPass paintHighlightersBeforeBackground() {
+      HighlighterPass pass = new HighlighterPass(new SmartList<>(), new SmartList<>(), new SmartList<>());
+      paintHighlightersBeforeBackground(myDocMarkup, pass);
+      paintHighlightersBeforeBackground(myEditorMarkup, pass);
+      return pass;
     }
 
-    private void paintCustomRenderersBeforeBackground(MarkupModelEx markupModel, LaterCustomRenderers later) {
+    private void paintHighlightersBeforeBackground(MarkupModelEx markupModel, HighlighterPass pass) {
       myGraphics.translate(0, myYShift);
       markupModel.processRangeHighlightersOverlappingWith(myStartOffset, myEndOffset, highlighter -> {
         CustomHighlighterRenderer customRenderer = highlighter.getCustomRenderer();
@@ -1228,10 +1242,16 @@ public final class EditorPainter implements TextDrawingCallback {
           if (myClipDetector.rangeCanBeVisible(highlighter.getStartOffset(), highlighter.getEndOffset())) {
             switch (customRenderer.getOrder()) {
               case BEFORE_BACKGROUND -> customRenderer.paint(myEditor, highlighter, myGraphics);
-              case AFTER_BACKGROUND -> later.afterBackground().add(highlighter);
-              case AFTER_TEXT -> later.afterText().add(highlighter);
+              case AFTER_BACKGROUND -> pass.afterBackground().add(highlighter);
+              case AFTER_TEXT -> pass.afterText().add(highlighter);
             }
           }
+        }
+        EffectDescriptor borderDescriptor = getBorderDescriptor(highlighter.getTextAttributes(myColorsScheme));
+        if (borderDescriptor != null) {
+          int start = highlighter.getAffectedAreaStartOffset();
+          int end = highlighter.getAffectedAreaEndOffset();
+          pass.borderEffects().add(new BorderEffect(start, end, borderDescriptor));
         }
         return true;
       });
@@ -1632,15 +1652,10 @@ public final class EditorPainter implements TextDrawingCallback {
       }
     }
 
-    private void paintBorderEffect(MarkupModelEx markupModel) {
-      markupModel.processRangeHighlightersOverlappingWith(myStartOffset, myEndOffset, rangeHighlighter -> {
-        TextAttributes attributes = rangeHighlighter.getTextAttributes(myColorsScheme);
-        EffectDescriptor borderDescriptor = getBorderDescriptor(attributes);
-        if (borderDescriptor != null) {
-          paintBorderEffect(rangeHighlighter.getAffectedAreaStartOffset(), rangeHighlighter.getAffectedAreaEndOffset(), borderDescriptor);
-        }
-        return true;
-      });
+    private void paintBorderEffects(List<BorderEffect> effects) {
+      for (BorderEffect effect : effects) {
+        paintBorderEffect(effect.startOffset(), effect.endOffset(), effect.descriptor());
+      }
     }
 
     /**
