@@ -134,14 +134,20 @@ private suspend fun warmUpHandlerDelegates() {
   }
 }
 
-/** Creates the extensions of the first copy, paste and template expansion. */
+/** Creates the extensions and loads the settings of the first copy, paste and template expansion. */
 private suspend fun warmUpActionExtensions() {
   span("typing warm-up: copy-paste processors") {
     warmUp("copy-paste pre-processors") { CopyPastePreProcessor.EP_NAME.extensionList }
     warmUp("copy-paste post-processors") { CopyPastePostProcessor.EP_NAME.extensionList }
   }
   span("typing warm-up: live template extensions") {
-    warmUp("custom live templates") { CustomLiveTemplate.EP_NAME.extensionList }
+    val customLiveTemplates = warmUp("custom live templates") { CustomLiveTemplate.EP_NAME.extensionList }.orEmpty()
+    for (customLiveTemplate in customLiveTemplates) {
+      // a custom live template reads its settings service for the shortcut, see `TemplateManagerImpl.prepareTemplate`
+      launch {
+        warmUp("shortcut of ${customLiveTemplate.javaClass.name}") { customLiveTemplate.shortcut }
+      }
+    }
     warmUp("template substitutors") { TemplateSubstitutor.EP_NAME.extensionList }
     warmUp("template context types") { TemplateManagerImpl.getAllContextTypes() }
     warmUp("live template settings") { serviceAsync<TemplateSettings>() }
