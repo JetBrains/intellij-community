@@ -101,13 +101,19 @@ internal object UISettingsKeys {
   /**
    * Queues a write of [value] for [key] and returns, for a caller that cannot suspend, such as an action on the EDT. The
    * writes apply one by one, in the order of the calls. A write stores nothing when [key] resolves to [value] both at
-   * the call and at its turn, so it never stores a value that the key already has, such as its default. The check at
-   * the call counts, because the setter of [UISettings] writes the component, which the default reads, before the turn.
+   * the call and at its turn, so it never stores a value that the key already has, such as its default.
+   *
+   * The check at the call counts, because the setter of [UISettings] writes the component, which the default reads,
+   * before the turn. So at the turn the key already reads [value], and a plain write stores nothing (ADR 00OKD4). A
+   * value that differs at the call is stored in any case, through [SettingsKey.store].
    */
   fun <T> setAsync(key: SettingsKey<T>, value: T) {
     val valueAtCall = key.getValue()
     service<UISettingsKeysScope>().writes.trySend {
-      if (valueAtCall != value || key.getValue() != value) {
+      if (valueAtCall != value) {
+        key.store(SettingsContext.app(), value)
+      }
+      else {
         key.setValue(value)
       }
     }
