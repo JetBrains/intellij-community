@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jdom.Element
+import org.jetbrains.annotations.ApiStatus
 
 private const val TOOL_WINDOW_EDITOR_TAB_EDITOR_TYPE_ID: String = "ToolWindowEditorTabFileEditor"
 
@@ -97,7 +98,8 @@ internal class ToolWindowEditorTabFileEditorProvider : AsyncFileEditorProvider {
  *
  * @param contentState the provider-specific serialized state of the tool window content
  */
-internal class ToolWindowEditorTabState(val contentState: Element) : FileEditorState {
+@ApiStatus.Internal
+class ToolWindowEditorTabState(val contentState: Element) : FileEditorState {
   override fun canBeMergedWith(otherState: FileEditorState, level: FileEditorStateLevel): Boolean = false
 }
 

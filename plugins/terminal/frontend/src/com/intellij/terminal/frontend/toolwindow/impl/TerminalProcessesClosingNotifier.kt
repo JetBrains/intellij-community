@@ -18,6 +18,7 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabFile
 import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabManager
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.terminal.frontend.deserializePersistedTab
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.shouldConfirmClosingOfStoredTab
 import com.intellij.ui.content.Content
@@ -79,14 +80,13 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
 
     // canClose() is invoked on EDT during project close, so reading the tool window tabs here is safe.
     val terminalTabs = collectTerminalTabs(project)
-    val pendingTabs = collectPendingTabs(project)
-    if (terminalTabs.isEmpty() && pendingTabs.isEmpty()) {
+    if (terminalTabs.isEmpty()) {
       return true
     }
 
     val tabTitlesToConfirm = try {
       runWithModalProgressBlocking(project, TerminalBundle.message("checking.running.terminal.processes.progress")) {
-        collectTabTitlesToConfirm(project, terminalTabs, pendingTabs)
+        collectTabTitlesToConfirm(project, terminalTabs)
       }
     }
     catch (_: CancellationException) {
@@ -110,26 +110,17 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
   }
 
   override suspend fun needsConfirmationToClose(project: Project): Boolean {
-    val (terminalTabs, pendingTabs) = withContext(Dispatchers.EDT) {
-      if (project.isDisposed) emptyList<TerminalTabContent>() to emptyList() else collectTerminalTabs(project) to collectPendingTabs(project)
+    val terminalTabs = withContext(Dispatchers.EDT) {
+      if (project.isDisposed) emptyList() else collectTerminalTabs(project)
     }
-    return collectTabTitlesToConfirm(project, terminalTabs, pendingTabs).isNotEmpty()
+    return terminalTabs.isNotEmpty() && collectTabTitlesToConfirm(project, terminalTabs).isNotEmpty()
   }
 
-  private fun collectTerminalTabs(project: Project): List<TerminalTabContent> {
-    val contents = getTerminalToolWindowContents(project) + getTerminalEditorTabContents(project)
-    val tabs = contents.mapNotNull { it.toTerminalTabContentOrNull() }
+  /** The initialized and the pending terminal tabs of the tool window and of the editor, whose processes end with the project. */
+  private fun collectTerminalTabs(project: Project): List<TerminalTabToClose> {
+    val tabs = getTerminalToolWindowTabs(project) + getTerminalEditorTabs(project)
     // The process of a persistent session ends only with the backend project.
     return if (isBackendProjectClosing()) tabs else tabs.filter { !it.hasPersistentSession(project) }
-  }
-
-  /**
-   * The stored tabs of the pending tool window tabs whose persistent sessions end with the project, as [collectTerminalTabs] decides.
-   * A pending tab with a stored id has no view, but the backend runs its process.
-   */
-  private fun collectPendingTabs(project: Project): List<TerminalSessionPersistedTab> {
-    if (!isBackendProjectClosing()) return emptyList()
-    return getTerminalToolWindowContents(project).mapNotNull { it.getPendingTerminalTab()?.takeIf { tab -> tab.persistentSessionId != null } }
   }
 
   /**
@@ -140,24 +131,15 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
     return !ApplicationManager.getApplication().isExitInProgress && ProjectManager.getInstance().openProjects.size > 1
   }
 
-  private fun TerminalTabContent.hasPersistentSession(project: Project): Boolean {
-    return when (this) {
-      is TerminalTabContent.Reworked -> {
-        val session = view.sessionDeferred.getNow() ?: return false
-        TerminalSessionsManager.getInstance(project).isPersistentSession(session)
-      }
-      is TerminalTabContent.Classic -> false
-    }
-  }
-
-  private fun getTerminalToolWindowContents(project: Project): List<Content> {
+  private fun getTerminalToolWindowTabs(project: Project): List<TerminalTabToClose> {
     val terminalToolWindow = ToolWindowManager.getInstance(project).getToolWindow(TerminalToolWindowFactory.TOOL_WINDOW_ID)
                              ?: return emptyList()
     // Use `contentManagerIfCreated` to avoid initializing the tool window if it is not yet created.
-    return terminalToolWindow.contentManagerIfCreated?.contentsRecursively ?: emptyList()
+    val contents = terminalToolWindow.contentManagerIfCreated?.contentsRecursively ?: emptyList()
+    return contents.mapNotNull { it.toTabToClose()  }
   }
 
-  private fun getTerminalEditorTabContents(project: Project): List<Content> {
+  private fun getTerminalEditorTabs(project: Project): List<TerminalTabToClose> {
     // Use `serviceIfCreated` to avoid initializing the services if they are not yet created.
     val fileEditorManager = project.serviceIfCreated<FileEditorManager>()
     val editorTabsManager = project.serviceIfCreated<ToolWindowEditorTabManager>()
@@ -170,29 +152,67 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
       .asSequence()
       .filterIsInstance<ToolWindowEditorTabFile>()
       .filter { file -> file.toolWindowId == TerminalToolWindowFactory.TOOL_WINDOW_ID }
-      .mapNotNull { file -> editorTabsManager.getSession(file) }
-      .map { session -> session.content }
+      .mapNotNull { file ->
+        val session = editorTabsManager.getSession(file)
+        // An editor tab that was not shown yet has no content, only its stored tab.
+        if (session != null) session.content.toTabToClose()
+        else editorTabsManager.getPendingState(file)?.let { deserializePersistedTab(it.contentState).toPendingTabToClose() }
+      }
       .toList()
   }
 
-  private suspend fun collectTabTitlesToConfirm(
-    project: Project,
-    tabs: List<TerminalTabContent>,
-    pendingTabs: List<TerminalSessionPersistedTab>,
-  ): List<String> = coroutineScope {
+  private suspend fun collectTabTitlesToConfirm(project: Project, tabs: List<TerminalTabToClose>): List<String> = coroutineScope {
     val tasks = tabs.map {
       async {
-        it.getClosingConfirmationDetails()?.fullTitle
+        it.titleToConfirm(project)
       }
     }
-    val pendingTasks = pendingTabs.map { storedTab ->
-      async {
-        // The tabs restore puts the resolved name of the tab into the stored tab.
-        if (shouldConfirmClosingOfStoredTab(project, storedTab)) storedTab.name.orEmpty() else null
-      }
-    }
-    (tasks + pendingTasks).awaitAll().filterNotNull()
+    tasks.awaitAll().filterNotNull()
   }
+}
+
+/** A terminal tab whose process the close of the project can end. */
+private sealed interface TerminalTabToClose {
+  /** True when the backend runs the process of the tab. Then only the close of the backend project ends the process. */
+  fun hasPersistentSession(project: Project): Boolean
+
+  /** The title of the tab for the confirmation dialog, or `null` when the close of the tab needs no confirmation. */
+  suspend fun titleToConfirm(project: Project): String?
+
+  class Initialized(private val tab: TerminalTabContent) : TerminalTabToClose {
+    override fun hasPersistentSession(project: Project): Boolean {
+      return when (tab) {
+        is TerminalTabContent.Reworked -> {
+          val session = tab.view.sessionDeferred.getNow() ?: return false
+          TerminalSessionsManager.getInstance(project).isPersistentSession(session)
+        }
+        is TerminalTabContent.Classic -> false
+      }
+    }
+
+    override suspend fun titleToConfirm(project: Project): String? = tab.getClosingConfirmationDetails()?.fullTitle
+  }
+
+  /** A tab with no view yet. [storedTab] has the id of a persistent session, so the backend can run the process of the tab. */
+  class Pending(private val storedTab: TerminalSessionPersistedTab) : TerminalTabToClose {
+    override fun hasPersistentSession(project: Project): Boolean = true
+
+    // The stored tab has the resolved name of the tab.
+    override suspend fun titleToConfirm(project: Project): String? {
+      return if (shouldConfirmClosingOfStoredTab(project, storedTab)) storedTab.name.orEmpty() else null
+    }
+  }
+}
+
+/** Returns `null` for a content that is not a terminal tab. */
+private fun Content.toTabToClose(): TerminalTabToClose? {
+  toTerminalTabContentOrNull()?.let { return TerminalTabToClose.Initialized(it) }
+  return getPendingTerminalTab()?.toPendingTabToClose()
+}
+
+/** Returns `null` for a stored tab with no persistent session: such a pending tab has no process. */
+private fun TerminalSessionPersistedTab.toPendingTabToClose(): TerminalTabToClose? {
+  return if (persistentSessionId != null) TerminalTabToClose.Pending(this) else null
 }
 
 internal class TerminalProcessesClosingNotifierInstaller(private val coroutineScope: CoroutineScope) : AppLifecycleListener,
