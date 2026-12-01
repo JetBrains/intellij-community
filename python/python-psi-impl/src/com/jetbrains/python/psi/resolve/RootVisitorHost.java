@@ -22,10 +22,12 @@ import com.intellij.psi.PsiFile;
 import com.jetbrains.python.PythonRuntimeService;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectKt;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -76,12 +78,38 @@ public final class RootVisitorHost {
       enumerator = enumerator.satisfying(entry -> !PyInterpreterLibraryKt.isIgnoredInterpreterEntry(entry) &&
                                                   !isInterpreterLibraryOfDependencyModule(entry, module));
     }
+    Set<VirtualFile> visitedRoots = new HashSet<>();
+    boolean[] stopped = {false};
+    RootVisitor recordingVisitor = (root, rootModule, isModuleSource) -> {
+      visitedRoots.add(root);
+      stopped[0] = !visitor.visitRoot(root, rootModule, isModuleSource);
+      return !stopped[0];
+    };
     enumerator.forEach(orderEntry -> {
       if (orderEntry instanceof ModuleSourceOrderEntry) {
-        return visitModuleContentEntries(((ModuleSourceOrderEntry)orderEntry).getRootModel(), visitor);
+        return visitModuleContentEntries(((ModuleSourceOrderEntry)orderEntry).getRootModel(), recordingVisitor);
       }
-      return visitOrderEntryRoots(visitor, orderEntry);
+      return visitOrderEntryRoots(recordingVisitor, orderEntry);
     });
+    if (processModuleDeps && !stopped[0]) {
+      visitPyProjectDependencies(module, visitedRoots, visitor);
+    }
+  }
+
+  /**
+   * Visits the source roots of the Python projects that [module] depends on, also through other projects. The
+   * pyproject.toml model writes no module dependency by default, so the order entries miss these projects. A root that
+   * the order entries gave is not visited again.
+   */
+  @SuppressWarnings("deprecation") // A visitor takes the module of a root.
+  private static void visitPyProjectDependencies(@NotNull Module module, @NotNull Set<VirtualFile> visitedRoots, @NotNull RootVisitor visitor) {
+    PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+    if (pyProject == null) return;
+    for (PyProject dependency : PyProjectRootsKt.getAllDependencies(pyProject)) {
+      for (VirtualFile root : PyProjectRootsKt.sourceRoots(dependency, false)) {
+        if (visitedRoots.add(root) && !visitor.visitRoot(root, dependency.getResidesOnModule(), false)) return;
+      }
+    }
   }
 
   /**

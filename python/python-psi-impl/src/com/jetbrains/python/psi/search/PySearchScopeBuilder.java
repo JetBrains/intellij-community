@@ -12,6 +12,8 @@ import com.intellij.psi.util.QualifiedName;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
+import com.jetbrains.python.project.PyProject;
+import com.jetbrains.python.project.PyProjectRootsKt;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.jetbrains.python.psi.resolve.MainPythonSdkKt;
@@ -116,6 +118,14 @@ public final class PySearchScopeBuilder {
       Module module = moduleAndProject.getModule();
       scope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module)
         .union(module.getModuleContentWithDependenciesScope());
+      PyProject pyProject = PyProjectRootsKt.getPyProject(module);
+      if (pyProject != null) {
+        // The pyproject.toml model writes no module dependency by default, so the module scopes miss its dependencies.
+        for (PyProject dependency : PyProjectRootsKt.getAllDependencies(pyProject)) {
+          VirtualFile[] roots = PyProjectRootsKt.getContentRoots(dependency).toArray(VirtualFile.EMPTY_ARRAY);
+          scope = scope.union(GlobalSearchScopesCore.directoriesScope(project, true, roots));
+        }
+      }
     }
     else {
       scope = GlobalSearchScope.allScope(project);

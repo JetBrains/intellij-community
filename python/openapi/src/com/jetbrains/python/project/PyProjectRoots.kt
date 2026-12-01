@@ -61,6 +61,21 @@ fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileInde
 @get:RequiresReadLock(generateAssertion = false)
 val PyProject.dependencies: List<PyProject> get() = service.getDependencies(this)
 
+/** The [dependencies] of this project, and their dependencies in turn. Each project comes once, and this project not. */
+@get:ApiStatus.Internal
+@get:RequiresReadLock(generateAssertion = false)
+val PyProject.allDependencies: List<PyProject>
+  get() {
+    val found = LinkedHashMap<String, PyProject>()
+    val queue = ArrayDeque(dependencies)
+    while (queue.isNotEmpty()) {
+      val next = queue.removeFirst()
+      if (next.name == name || found.putIfAbsent(next.name, next) != null) continue
+      queue += next.dependencies
+    }
+    return found.values.toList()
+  }
+
 /** The root manager of the module of this project, or `null` when the module is gone. */
 private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUnless { it.isDisposed }?.let(ModuleRootManager::getInstance)
 
