@@ -122,6 +122,13 @@ class StatusBarWidgetsManager(
     }
   }
 
+  /**
+   * Adds or removes the widget of [factory] by its applicability, its settings and [StatusBarWidgetFactory.isAvailable].
+   *
+   * A call before [init] of the status bar of the project does nothing, because [init] reads the availability of each factory
+   * itself. So a factory whose widget must show from the start answers [StatusBarWidgetFactory.isAvailable] from a ready state.
+   * It does not depend on a call of this method while the project opens.
+   */
   @JvmOverloads
   fun updateWidget(factory: StatusBarWidgetFactory, coroutineContext: CoroutineContext = Dispatchers.EDT) {
     // the declaration of the factory gives the module that decides the applicability, and the order of the widget
