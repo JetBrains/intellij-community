@@ -28,6 +28,11 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlin.gradle.plugin.idea" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="kotlin.gradle.gradle-java" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.core" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.projectModel" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.externalSystem" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.kotlin.base.platforms" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.util" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="kotlin.gradle.gradle-java" />
 </module>

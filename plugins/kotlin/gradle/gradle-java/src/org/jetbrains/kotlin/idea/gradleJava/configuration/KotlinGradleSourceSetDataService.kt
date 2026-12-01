@@ -192,8 +192,13 @@ class KotlinGradleLibraryDataService : AbstractProjectDataService<LibraryData, V
         val anyNonJvmModules = moduleDataNodes
             .any { node -> detectPlatformKindByPlugin(node)?.takeIf { !it.isJvm } != null }
 
+        val librariesByName = HashMap<String, Library>()
+        for (library in modelsProvider.allLibraries) {
+            librariesByName.putIfAbsent(ExternalSystemApiUtil.getLibraryName(library), library)
+        }
+
         for (libraryDataNode in toImport) {
-            val ideLibrary = modelsProvider.findIdeLibrary(libraryDataNode.data) ?: continue
+            val ideLibrary = librariesByName[libraryDataNode.data.internalName] ?: continue
 
             val modifiableModel = modelsProvider.getModifiableLibraryModel(ideLibrary) as LibraryEx.ModifiableModelEx
             if (anyNonJvmModules || ideLibrary.looksAsNonJvmLibrary()) {

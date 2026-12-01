@@ -188,6 +188,11 @@ jvm_library(
         "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core",
         "//libraries/kotlin/gradle-plugin-idea:libraries-kotlin-gradle-plugin-idea",
         "//libraries/junit6",
+        "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/external-system-api:externalSystem",
+        "//plugins/kotlin/base/platforms",
+        "//platform/util",
     ],
 )
 ### auto-generated section `build kotlin.gradle.gradle-java.tests` end
