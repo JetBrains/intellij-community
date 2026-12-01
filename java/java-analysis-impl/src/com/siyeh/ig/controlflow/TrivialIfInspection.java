@@ -89,7 +89,7 @@ public final class TrivialIfInspection extends BaseInspection implements Cleanup
     List<LocalQuickFix> fixes = new SmartList<>(new TrivialIfFix());
     String turnOffOption = (String)infos[0];
     if (turnOffOption != null) {
-      OptCheckbox checkbox = (OptCheckbox)Objects.requireNonNull(getOptionsPane().findControl(turnOffOption));
+      OptCheckbox checkbox = (OptCheckbox)getOptionsPane().findControls(turnOffOption).getFirst();
       String message = StringUtil.unescapeXmlEntities(checkbox.label().label());
       fixes.add(LocalQuickFix.from(new UpdateInspectionOptionFix(this, turnOffOption, message, true)));
     }

@@ -49,9 +49,9 @@ public interface OptionController {
    * Information about control UI
    * 
    * @param pane a pane that contains a particular control
-   * @param control a control itself
+   * @param controls list of controls (normally, one element, could be several for radio buttons)
    */
-  record OptionControlInfo(@NotNull OptPane pane, @NotNull OptControl control) {}
+  record OptionControlInfo(@NotNull OptPane pane, @NotNull List<OptControl> controls) {}
 
   /**
    * @param bindId control ID to lookup
@@ -314,9 +314,9 @@ public interface OptionController {
       @Override
       public @Nullable OptionControlInfo findControl(@NotNull String bindId) {
         OptPane optPane = paneSupplier.get();
-        OptControl control = optPane.findControl(bindId);
-        if (control == null) return null;
-        return new OptionControlInfo(optPane, control);
+        List<OptControl> controls = optPane.findControls(bindId);
+        if (controls.isEmpty()) return null;
+        return new OptionControlInfo(optPane, controls);
       }
     };
   }

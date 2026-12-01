@@ -66,20 +66,19 @@ public record OptPane(@NotNull List<@NotNull OptRegularComponent> components, @N
   public @NotNull OptPane withHelpId(@Nullable String helpId) {
     return new OptPane(components(), helpId);
   }
-  
+
   /**
    * @param bindId ID to find
-   * @return control with given ID; null if none
+   * @return controls with a given ID; empty list of none. Normally, you can get multiple controls only if request a radio-button
    */
-  public @Nullable OptControl findControl(@NotNull String bindId) {
+  public List<OptControl> findControls(@NotNull String bindId) {
     var processor = new Predicate<OptComponent>() {
-      OptControl found = null;
+      final List<OptControl> found = new ArrayList<>();
 
       @Override
       public boolean test(OptComponent cmp) {
         if (cmp instanceof OptControl ctl && ctl.bindId().equals(bindId)) {
-          found = ctl;
-          return false;
+          found.add(ctl);
         }
         return true;
       }

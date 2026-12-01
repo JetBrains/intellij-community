@@ -9,6 +9,7 @@ import static com.intellij.codeInspection.options.OptPane.number;
 import static com.intellij.codeInspection.options.OptPane.pane;
 import static com.intellij.codeInspection.options.OptPane.tabs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,9 +34,9 @@ public class OptPaneTest {
       checkbox("two", "Two",
                checkbox("three", "Three"),
                number("four", "Four", 0, 10)));
-    OptControl four = pane.findControl("four");
-    assertTrue(four instanceof OptNumber);
-    OptControl three = pane.findControl("three");
+    OptControl four = pane.findControls("four").getFirst();
+    assertInstanceOf(OptNumber.class, four);
+    OptControl three = pane.findControls("three").getFirst();
     assertTrue(three instanceof OptCheckbox checkbox && checkbox.label().label().equals("Three"));
   }
   
@@ -49,7 +50,7 @@ public class OptPaneTest {
       pane1.asTab("Tab1"),
       pane2.asTab("Tab2")
     ));
-    OptControl three = result.findControl("three");
+    OptControl three = result.findControls("three").getFirst();
     assertTrue(three instanceof OptCheckbox checkbox && checkbox.label().label().equals("Three"));
   }
   
@@ -57,6 +58,6 @@ public class OptPaneTest {
   public void asCheckbox() {
     OptPane pane = pane(checkbox("nested", "Nested"));
     OptPane outer = pane(pane.asCheckbox("outer", "Outer"));
-    assertTrue(outer.findControl("nested") instanceof OptCheckbox checkbox && checkbox.label().label().equals("Nested"));
+    assertTrue(outer.findControls("nested").getFirst() instanceof OptCheckbox checkbox && checkbox.label().label().equals("Nested"));
   }
 }

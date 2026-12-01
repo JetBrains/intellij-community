@@ -182,9 +182,8 @@ public final class GenerateConstructorModCommandActionTest {
     fixture.configureByText("Point.java", RECORD);
     ReadAction.runBlocking(() -> {
       ModEditOptions<?> editOptions = Objects.requireNonNull(findEditOptions(perform(fixture)));
-      List<OptRadioButton> radioButtons = editOptions.containerSupplier().get().getOptionsPane().components().stream()
-        .map(c -> assertInstanceOf(OptRadioButton.class, c))
-        .toList();
+      List<OptRadioButton> radioButtons = ContainerUtil.map(editOptions.containerSupplier().get().getOptionsPane().components(),
+                                                            c -> assertInstanceOf(OptRadioButton.class, c));
       assertEquals(List.of("COMPACT", "CANONICAL", "CUSTOM"), ContainerUtil.map(radioButtons, OptRadioButton::key));
       OptMultiSelector fields = assertInstanceOf(OptMultiSelector.class, radioButtons.getLast().children().getFirst());
       assertEquals("fields", fields.bindId());
@@ -268,7 +267,8 @@ public final class GenerateConstructorModCommandActionTest {
   }
 
   private static @NotNull OptMultiSelector findSelector(@NotNull ModEditOptions<?> editOptions, @NotNull String bindId) {
-    return assertInstanceOf(OptMultiSelector.class, editOptions.containerSupplier().get().getOptionsPane().findControl(bindId));
+    return assertInstanceOf(OptMultiSelector.class,
+                            ContainerUtil.getOnlyItem(editOptions.containerSupplier().get().getOptionsPane().findControls(bindId)));
   }
 
   /**

@@ -332,7 +332,7 @@ public sealed interface ModPlanQuestion {
       if (valueRow != null) {
         return Objects.requireNonNullElse(values.valueOf(textOption, valueRow.key()), "");
       }
-      if (form.pane().findControl(id) instanceof OptMultiSelector selector && option.getType() == String.class) {
+      if (ContainerUtil.getOnlyItem(form.pane().findControls(id)) instanceof OptMultiSelector selector && option.getType() == String.class) {
         @SuppressWarnings("unchecked") Set<String> keys = values.chosenKeys((ModPlanOption<String>)option);
         return new ArrayList<>(ContainerUtil.filter(selector.elements(),
                                                     element -> element instanceof Choice choice && keys.contains(choice.key())));
@@ -359,7 +359,7 @@ public sealed interface ModPlanQuestion {
       if (valueRow != null && value instanceof String keyValue) {
         return values.withValue(textOption, valueRow.key(), values.isChosen(textOption, valueRow.key()), keyValue);
       }
-      if (form.pane().findControl(id) instanceof OptMultiSelector selector && option.getType() == String.class &&
+      if (ContainerUtil.getOnlyItem(form.pane().findControls(id)) instanceof OptMultiSelector selector && option.getType() == String.class &&
           value instanceof List<?> elements) {
         List<String> askedKeys = ContainerUtil.mapNotNull(selector.elements(), element -> element instanceof Choice choice ? choice.key() : null);
         List<String> chosenKeys = ContainerUtil.mapNotNull(elements, element -> element instanceof Choice choice ? choice.key() : null);

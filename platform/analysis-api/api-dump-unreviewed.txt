@@ -923,7 +923,7 @@ f:com.intellij.codeInspection.options.OptPane
 - s:dropdown(java.lang.String,java.lang.String,com.intellij.codeInspection.options.OptDropdown$Option[]):com.intellij.codeInspection.options.OptDropdown
 - f:equals(java.lang.Object):Z
 - s:expandableString(java.lang.String,java.lang.String,java.lang.String):com.intellij.codeInspection.options.OptExpandableString
-- findControl(java.lang.String):com.intellij.codeInspection.options.OptControl
+- findControls(java.lang.String):java.util.List
 - s:group(java.lang.String,com.intellij.codeInspection.options.OptRegularComponent[]):com.intellij.codeInspection.options.OptGroup
 - f:hashCode():I
 - helpId():java.lang.String
@@ -1028,8 +1028,8 @@ f:com.intellij.codeInspection.options.OptTableColumn
 - validator():com.intellij.codeInspection.options.StringValidator
 f:com.intellij.codeInspection.options.OptionController$OptionControlInfo
 - java.lang.Record
-- <init>(com.intellij.codeInspection.options.OptPane,com.intellij.codeInspection.options.OptControl):V
-- control():com.intellij.codeInspection.options.OptControl
+- <init>(com.intellij.codeInspection.options.OptPane,java.util.List):V
+- controls():java.util.List
 - f:equals(java.lang.Object):Z
 - f:hashCode():I
 - pane():com.intellij.codeInspection.options.OptPane
