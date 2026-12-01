@@ -157,6 +157,23 @@ class ShelveChangesManager @Internal constructor(
         if (vcsConfiguration.USE_CUSTOM_SHELF_PATH) vcsConfiguration.CUSTOM_SHELF_PATH else null
       )
 
+    launchPeriodicCleanup()
+    deferredInit = coroutineScope.async(start = CoroutineStart.DEFAULT) {
+      try {
+        schemeManager.loadSchemes()
+        //workaround for ignoring not valid patches, because readScheme doesn't support nullable value as it should be
+        filterNonValidShelvedChangeLists()
+        markDeletedSystemUnshelved()
+        cleanDeletedOlderOneWeek()
+        notifyStateChanged()
+      }
+      catch (e: Exception) {
+        LOG.error("Couldn't read shelf information", e)
+      }
+    }
+  }
+
+  private fun launchPeriodicCleanup() {
     coroutineScope.launch(CoroutineName("ShelveChangesManager cleanup")) {
       delay(1.days)
       while (isActive) {
@@ -170,19 +187,6 @@ class ShelveChangesManager @Internal constructor(
           LOG.error("Couldn't clean deleted shelves", t)
         }
         delay(1.days)
-      }
-    }
-    deferredInit = coroutineScope.async(start = CoroutineStart.DEFAULT) {
-      try {
-        schemeManager.loadSchemes()
-        //workaround for ignoring not valid patches, because readScheme doesn't support nullable value as it should be
-        filterNonValidShelvedChangeLists()
-        markDeletedSystemUnshelved()
-        cleanDeletedOlderOneWeek()
-        notifyStateChanged()
-      }
-      catch (e: Exception) {
-        LOG.error("Couldn't read shelf information", e)
       }
     }
   }
