@@ -45,43 +45,69 @@ public class PathImageResourceLocation(public val path: String, public val class
      * `_dark` variant would come back with colors it does not know and would be left in its authored color instead of
      * being recolored.
      *
-     * A dark icon prefers its `_dark` file and falls back to the base file for the icons that ship no dark artwork.
+     * A dark icon without its own `_dark` file takes the base file, as the legacy icons do.
      */
     internal fun resolve(stroked: Boolean, isDark: Boolean): ResolvedImageResource {
         if (stroked) {
-            val strokePath = applyPathModifiers(path, AUTHORED_STROKE_VARIANT_SUFFIX)
-            val strokeData = readOrNull(strokePath)
+            val strokeData = resolveStrokeVariant()
             if (strokeData != null) return ResolvedImageResource(strokeData, isAuthoredStrokeVariant = true)
         }
 
-        val basePath = applyPathModifiers(path, "")
-        val darkData = if (isDark && !stroked) readOrNull(applyPathModifiers(path, "_dark")) else null
-        val data = darkData ?: readOrNull(basePath) ?: error("Resource not found: $basePath")
+        if (isDark && !stroked) {
+            val darkData = readOrNull(variantPath(DARK_SUFFIX))
+            if (darkData != null) return ResolvedImageResource(darkData, isAuthoredStrokeVariant = false)
+        }
+        val data = readOrNull(path) ?: error("Resource not found: $path")
         return ResolvedImageResource(data, isAuthoredStrokeVariant = false)
     }
 
-    private fun applyPathModifiers(path: String, suffix: String): String = buildString {
-        append(path.substringBeforeLast('/', ""))
-        append('/')
-        append(path.substringBeforeLast('.').substringAfterLast('/'))
-        append(suffix)
-        append('.')
-        append(path.substringAfterLast('.'))
+    /** Reads the hand-authored stroke variant of this location, or gives `null` if it does not exist. */
+    internal fun resolveStrokeVariant(): ByteArray? = readOrNull(variantPath(AUTHORED_STROKE_VARIANT_SUFFIX))
+
+    /**
+     * Resolves the bitmap files of this location for a normal and a retina display, in the order of the legacy icon
+     * loader (`ImageDescriptor.kt`). A retina display prefers a `@2x` file, and a normal display prefers a file without
+     * `@2x`. A dark icon prefers a dark file and falls back to a light file. This function reads each file one time at
+     * most.
+     *
+     * The retina bitmap is only a `@2x` file of a normal bitmap that is not `@2x`. Thus a dark icon with a `_dark` file
+     * and only a light `@2x` file has no retina bitmap, and the paint does not mix dark and light artwork.
+     *
+     * @return `null` if no file exists
+     */
+    internal fun resolveBitmaps(isDark: Boolean): ResolvedBitmaps? {
+        // a file that does not exist is kept as null, so it is not read again
+        val reads = HashMap<String, ByteArray?>()
+        fun read(suffix: String): ByteArray? =
+            if (suffix in reads) reads[suffix] else readOrNull(variantPath(suffix)).also { reads[suffix] = it }
+
+        fun first(suffixes: List<String>): ResolvedBitmap? =
+            suffixes.firstNotNullOfOrNull { suffix ->
+                read(suffix)?.let { ResolvedBitmap(it, scale = if (RETINA_SUFFIX in suffix) 2 else 1) }
+            }
+
+        val normalDark = listOf(DARK_SUFFIX, DARK_SUFFIX + RETINA_SUFFIX, RETINA_SUFFIX + DARK_SUFFIX)
+        val retinaDark = listOf(RETINA_SUFFIX + DARK_SUFFIX, DARK_SUFFIX + RETINA_SUFFIX, DARK_SUFFIX)
+        val normalLight = listOf("", RETINA_SUFFIX)
+        val retinaLight = listOf(RETINA_SUFFIX, "")
+        val normal = first(if (isDark) normalDark + normalLight else normalLight) ?: return null
+        val retina =
+            if (normal.scale == 1)
+                first(if (isDark) retinaDark + retinaLight else retinaLight)?.takeIf { it.scale == 2 }
+            else null
+        return ResolvedBitmaps(normal, retina)
     }
 
     /**
-     * Resolves the file that [imageModifiers] call for, as [resolve] does. A dark image without its own `_dark` file
-     * takes the base file instead of failing, as the legacy icons do.
+     * The path of the variant of this location with [suffix] before the extension, for example `icons/run_dark.png` for
+     * `icons/run.png`. An empty [suffix] gives [path] as it is. A path in the root of the class loader stays without a
+     * leading slash, because a class loader does not find a resource path with a leading slash.
      */
-    internal fun resolveOrBase(imageModifiers: ImageModifiers?): ResolvedImageResource {
-        val knownMods = imageModifiers as? DefaultImageModifiers ?: return resolve(imageModifiers)
-        if (knownMods.isDark && knownMods.stroke == null) {
-            readOrNull(applyPathModifiers(path, "_dark"))?.let {
-                return ResolvedImageResource(it, isAuthoredStrokeVariant = false)
-            }
-            return resolve(stroked = false, isDark = false)
-        }
-        return resolve(stroked = knownMods.stroke != null, isDark = knownMods.isDark)
+    private fun variantPath(suffix: String): String {
+        if (suffix.isEmpty()) return path
+        val nameStart = path.lastIndexOf('/') + 1
+        val dot = path.lastIndexOf('.')
+        return if (dot < nameStart) path + suffix else path.substring(0, dot) + suffix + path.substring(dot)
     }
 
     /** Whether the base file of this location exists. A `_dark` or `_stroke` variant of it is not checked. */
@@ -101,3 +127,15 @@ public class PathImageResourceLocation(public val path: String, public val class
 
 /** The bytes a [PathImageResourceLocation] resolved to, and which of its files they came from. */
 internal class ResolvedImageResource(val data: ByteArray, val isAuthoredStrokeVariant: Boolean)
+
+/** The bytes of a bitmap file and its [scale]: 2 for a `@2x` file, 1 for another file. */
+internal class ResolvedBitmap(val data: ByteArray, val scale: Int)
+
+/** The [normal] bitmap of a location, and its [retina] bitmap, or `null` if it has none. */
+internal class ResolvedBitmaps(val normal: ResolvedBitmap, val retina: ResolvedBitmap?)
+
+/** The suffix of the file name of a dark variant, for example `run_dark.svg`. */
+internal const val DARK_SUFFIX: String = "_dark"
+
+/** The suffix of the file name of a bitmap for a retina display, for example `run@2x.png`. */
+internal const val RETINA_SUFFIX: String = "@2x"

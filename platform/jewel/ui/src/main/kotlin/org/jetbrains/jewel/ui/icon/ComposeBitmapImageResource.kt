@@ -8,6 +8,7 @@ import com.intellij.platform.icons.impl.rendering.CachedGPUImageResourceHolder
 import com.intellij.platform.icons.rendering.BitmapImageResource
 import com.intellij.platform.icons.rendering.Bounds
 import com.intellij.platform.icons.rendering.Dimensions
+import com.intellij.platform.icons.rendering.ImageModifiers
 import com.intellij.platform.icons.rendering.RescalableImageResource
 import com.intellij.platform.icons.rendering.lowlevel.GPUImageResourceHolder
 import com.intellij.platform.icons.scale.IconScale
@@ -17,9 +18,17 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.impl.BufferUtil
 
+/**
+ * A bitmap image file without a `@2x` file, for example an image file of the user.
+ *
+ * @param imageBitmap the bitmap of the image
+ * @param modifiers the image modifiers of the load, or `null` for none
+ */
 @Suppress("RedundantVisibilityModifier")
-internal class ComposeBitmapImageResource(public val imageBitmap: ImageBitmap) :
-    BitmapImageResource, CachedGPUImageResourceHolder() {
+internal class ComposeBitmapImageResource(
+    public val imageBitmap: ImageBitmap,
+    override val modifiers: ImageModifiers? = null,
+) : BitmapImageResource, ComposeImageResource, CachedGPUImageResourceHolder() {
     override fun getRGBPixels(): IntArray {
         val skia = imageBitmap.asSkiaBitmap()
         val pixelsNativePointer = skia.peekPixels()?.addr ?: error("Failed to get pixels from skiko.")
@@ -41,6 +50,33 @@ internal class ComposeBitmapImageResource(public val imageBitmap: ImageBitmap) :
 
     override val width: Int = imageBitmap.width
     override val height: Int = imageBitmap.height
+}
+
+/**
+ * A bitmap image file with an optional `@2x` file for a retina display. The size of the image is the size of [bitmap]
+ * divided by [bitmapScale].
+ *
+ * @param bitmap the bitmap of a normal display
+ * @param bitmapScale 2 if [bitmap] is a `@2x` file, else 1
+ * @param retinaBitmap the `@2x` bitmap, or `null` if the image has none or [bitmap] is one
+ * @param modifiers the image modifiers of the load, or `null` for none
+ */
+internal class ComposeScaledBitmapImageResource(
+    val bitmap: ImageBitmap,
+    val bitmapScale: Int,
+    val retinaBitmap: ImageBitmap?,
+    override val modifiers: ImageModifiers?,
+) : ComposeImageResource {
+    override val width: Int = bitmap.width / bitmapScale
+    override val height: Int = bitmap.height / bitmapScale
+
+    /**
+     * The bitmap for a paint of [width] x [height] device pixels and its scale. The `@2x` bitmap is taken when the
+     * paint is larger than the image, for example at the density 2.
+     */
+    fun bitmapFor(width: Int, height: Int): Pair<ImageBitmap, Int> =
+        if (retinaBitmap != null && (width > this.width || height > this.height)) retinaBitmap to 2
+        else bitmap to bitmapScale
 }
 
 internal fun BitmapImageResource.composeBitmap(): ImageBitmap {

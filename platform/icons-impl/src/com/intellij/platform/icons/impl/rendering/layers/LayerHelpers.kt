@@ -12,10 +12,15 @@ import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 import com.intellij.platform.icons.impl.rendering.DefaultRenderingContext
 import com.intellij.platform.icons.impl.rendering.darkState
 import com.intellij.platform.icons.impl.rendering.legacyImageModifiers
+import com.intellij.platform.icons.design.Color
 import com.intellij.platform.icons.layers.IconLayer
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
+import com.intellij.platform.icons.rendering.Bounds
+import com.intellij.platform.icons.rendering.DrawMode
+import com.intellij.platform.icons.rendering.LayerPaintingContext
 import com.intellij.platform.icons.rendering.ScalingContext
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * The image modifiers of this layer: its own modifiers, else the ones it inherits from [renderingContext].
@@ -54,4 +59,21 @@ fun ScalingContext.applyTo(px: Double): Int = ceil(px * displayDensity * context
 fun ScalingContext.applyTo(px: Int?): Int? {
     if (px == null) return null
     return applyTo(px)
+}
+
+/**
+ * Clears the rectangle of [bounds] grown by [margin] pixels on each side: the cutout of a layer. A [margin] of 0 or less
+ * clears nothing. The clear mode ignores [color].
+ */
+internal fun LayerPaintingContext.clearCutout(color: Color, bounds: Bounds, margin: Float) {
+    if (margin <= 0f) return
+    drawRect(
+        color,
+        bounds.x - margin.roundToInt(),
+        bounds.y - margin.roundToInt(),
+        bounds.width + (margin + margin).roundToInt(),
+        bounds.height + (margin + margin).roundToInt(),
+        1f,
+        DrawMode.Clear,
+    )
 }
