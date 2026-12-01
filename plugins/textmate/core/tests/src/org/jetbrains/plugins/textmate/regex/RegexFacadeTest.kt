@@ -97,6 +97,19 @@ abstract class RegexFacadeTest {
     }
   }
 
+  @Test
+  fun matchStartResetAfterLaterSearchStart() {
+    withRegex("a\\Kb") { regex ->
+      withString("ab") { string ->
+        val fromStart = regex.match(string, 0.byteOffset(), matchBeginPosition = true, matchBeginString = true, null)
+        assertEquals(TextMateCharRange(1.charOffset(), 2.charOffset()), fromStart.charRange(string))
+
+        val fromMatchStart = regex.match(string, 1.byteOffset(), matchBeginPosition = true, matchBeginString = true, null)
+        assertFalse(fromMatchStart.matched)
+      }
+    }
+  }
+
   private fun withRegex(pattern: String, body: (RegexFacade) -> Unit) {
     return withRegexProvider {
       it.withRegex(pattern, body)
