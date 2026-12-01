@@ -1,0 +1,190 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.containerEngine
+
+import com.intellij.platform.eel.EelApi
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelProcess
+import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.eel.ExecuteProcessException
+import com.intellij.platform.eel.ReadResult
+import com.intellij.platform.eel.SafeDeferred
+import com.intellij.platform.eel.channels.EelReceiveChannel
+import com.intellij.platform.eel.channels.EelReceiveChannelException
+import com.intellij.platform.eel.provider.toEelApi
+import com.intellij.platform.eel.provider.withEelApi
+import com.intellij.platform.eel.spawnProcess
+import com.intellij.platform.eel.where
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+
+// We chose 16 MiB at random. It is far above the JSON output of a list or an inspect operation,
+// and it stops a broken tool before it fills the heap. You can change this value freely.
+internal const val STDOUT_LIMIT: Int = 16 * 1024 * 1024
+
+// We chose 16 KiB at random. It holds the error message of a tool, which is at the end of the error output.
+// You can change this value freely.
+internal const val STDERR_TAIL_LIMIT: Int = 16 * 1024
+
+/**
+ * Runs the command line tool of an engine with [EelApi.exec].
+ *
+ * The executable is a bare name, which the launcher finds in the `PATH` of the access environment, or an absolute path there.
+ */
+@ApiStatus.Internal
+object EelEngineCliLauncher : EngineCliLauncher {
+  /**
+   * Holds a lease on [accessEnvironment] with [withEelApi] until the process ends. The process ends before the call returns.
+   *
+   * The launcher closes the standard input and reads both output streams at the same time.
+   * Cancellation of the call kills the process.
+   */
+  override suspend fun run(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EngineCliOutput> =
+    unavailableAsFailure {
+      accessEnvironment.withEelApi { api ->
+        when (val outcome = spawn(api, executable, arguments)) {
+          is SpawnOutcome.Started -> collect(outcome.process)
+          is SpawnOutcome.Refused -> outcome.result
+        }
+      }
+    }
+
+  /**
+   * Gets the API of [accessEnvironment] with [toEelApi] and holds no lease, because the process lives after the call returns.
+   * The lease of [withEelApi] ends with its block and can close the session under the running process.
+   * The owner of the access environment keeps it available, for example an open project.
+   */
+  override suspend fun start(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EelProcess> =
+    unavailableAsFailure {
+      when (val outcome = spawn(accessEnvironment.toEelApi(), executable, arguments)) {
+        is SpawnOutcome.Started -> EngineResult.Success(outcome.process)
+        is SpawnOutcome.Refused -> outcome.result
+      }
+    }
+}
+
+private sealed interface SpawnOutcome {
+  class Started(val process: EelProcess) : SpawnOutcome
+  class Refused(val result: EngineResult<Nothing>) : SpawnOutcome
+}
+
+private suspend fun <T> unavailableAsFailure(block: suspend () -> EngineResult<T>): EngineResult<T> =
+  try {
+    block()
+  }
+  catch (e: EelUnavailableException) {
+    EngineResult.Failure(null, e.message)
+  }
+
+private suspend fun spawn(api: EelApi, executable: String, arguments: List<String>): SpawnOutcome {
+  val path = api.exec.where(executable) ?: return SpawnOutcome.Refused(missingExecutable(api, executable))
+  return try {
+    SpawnOutcome.Started(api.exec.spawnProcess(path).args(arguments).eelIt())
+  }
+  catch (e: ExecuteProcessException) {
+    when (api.exec.where(executable)) {
+      null -> SpawnOutcome.Refused(missingExecutable(api, executable))
+      else -> SpawnOutcome.Refused(EngineResult.Failure(null, e.message))
+    }
+  }
+}
+
+private fun missingExecutable(api: EelApi, executable: String): EngineResult.MissingPrerequisite =
+  EngineResult.MissingPrerequisite(ContainerEngineBundle.message("engine.cli.executable.not.found", executable, api.descriptor.name))
+
+private suspend fun collect(process: EelProcess): EngineResult<EngineCliOutput> = coroutineScope {
+  var ended = false
+  try {
+    process.stdin.close(null)
+    val stderr = async(Dispatchers.IO) { readTail(process.stderr) }
+    val stdout = withContext(Dispatchers.IO) { readBounded(process.stdout) }
+    when (stdout) {
+      null -> {
+        stderr.cancel()
+        EngineResult.Failure(null, "The standard output is longer than $STDOUT_LIMIT bytes")
+      }
+      else -> try {
+        val exitCode = process.exitCode.await()
+        ended = true
+        EngineResult.Success(EngineCliOutput(exitCode, stdout, stderr.await()))
+      }
+      catch (e: SafeDeferred.DeferredException) {
+        EngineResult.Failure(null, e.message.orEmpty())
+      }
+    }
+  }
+  finally {
+    if (!ended) {
+      withContext(NonCancellable) {
+        killQuietly(process)
+      }
+    }
+  }
+}
+
+private suspend fun killQuietly(process: EelProcess) {
+  try {
+    process.kill()
+  }
+  catch (_: EelUnavailableException) {
+    // The environment is gone, and the process is gone with it.
+  }
+}
+
+/** Returns null when [channel] gives more than [STDOUT_LIMIT] bytes. */
+private suspend fun readBounded(channel: EelReceiveChannel): ByteArray? {
+  val output = ByteArrayOutputStream()
+  val buffer = ByteBuffer.allocate(DEFAULT_BUFFER_SIZE)
+  while (receive(channel, buffer)) {
+    buffer.flip()
+    if (output.size() + buffer.remaining() > STDOUT_LIMIT) {
+      return null
+    }
+    output.write(buffer.array(), buffer.arrayOffset() + buffer.position(), buffer.remaining())
+    buffer.clear()
+  }
+  return output.toByteArray()
+}
+
+/** Reads [channel] to its end and returns the last [STDERR_TAIL_LIMIT] bytes, decoded as UTF-8. */
+private suspend fun readTail(channel: EelReceiveChannel): String {
+  val output = ByteArrayOutputStream()
+  val buffer = ByteBuffer.allocate(DEFAULT_BUFFER_SIZE)
+  var truncated = false
+  while (receive(channel, buffer)) {
+    buffer.flip()
+    output.write(buffer.array(), buffer.arrayOffset() + buffer.position(), buffer.remaining())
+    buffer.clear()
+    if (output.size() > 2 * STDERR_TAIL_LIMIT) {
+      val tail = output.toByteArray().copyOfRange(output.size() - STDERR_TAIL_LIMIT, output.size())
+      output.reset()
+      output.write(tail)
+      truncated = true
+    }
+  }
+  var bytes = output.toByteArray()
+  if (bytes.size > STDERR_TAIL_LIMIT) {
+    bytes = bytes.copyOfRange(bytes.size - STDERR_TAIL_LIMIT, bytes.size)
+    truncated = true
+  }
+  // A cut can split a UTF-8 sequence. Skip its continuation bytes, which have the form 10xxxxxx.
+  val start = if (truncated) bytes.indexOfFirst { it.toInt() and 0xC0 != 0x80 }.coerceAtLeast(0) else 0
+  return bytes.decodeToString(startIndex = start)
+}
+
+/** Returns false at the end of [channel]. A receive error is the end of the stream, as [EelReceiveChannel.receive] permits. */
+private suspend fun receive(channel: EelReceiveChannel, buffer: ByteBuffer): Boolean =
+  try {
+    when (channel.receive(buffer)) {
+      ReadResult.EOF -> false
+      ReadResult.NOT_EOF -> true
+    }
+  }
+  catch (_: EelReceiveChannelException) {
+    false
+  }
