@@ -26,6 +26,11 @@ public abstract class KotlinGotoImplementationMultifileTestGenerated extends Abs
             KotlinTestUtils.runTest(this::doJavaKotlinTest, this, testDataFilePath);
         }
 
+        @TestMetadata("AnonymousObjectWithSuperclass.kt")
+        public void testAnonymousObjectWithSuperclass() throws Exception {
+            runTest("../../idea/tests/testData/navigation/implementations/multifile/javaKotlin/AnonymousObjectWithSuperclass.kt");
+        }
+
         @TestMetadata("ImplementJavaInnerInterface.kt")
         public void testImplementJavaInnerInterface() throws Exception {
             runTest("../../idea/tests/testData/navigation/implementations/multifile/javaKotlin/ImplementJavaInnerInterface.kt");

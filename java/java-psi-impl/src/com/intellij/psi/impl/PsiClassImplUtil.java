@@ -847,7 +847,7 @@ public final class PsiClassImplUtil {
       return resolveClassReferenceList(extendsListTypes, psiClass, true);
     }
 
-    if (psiClass instanceof PsiAnonymousClass) {
+    if (psiClass instanceof PsiAnonymousClass && psiClass.getImplementsListTypes().length == 0) {
       PsiAnonymousClass psiAnonymousClass = (PsiAnonymousClass)psiClass;
       PsiClassType baseClassReference = psiAnonymousClass.getBaseClassType();
       PsiClass baseClass = baseClassReference.resolve();
@@ -883,7 +883,7 @@ public final class PsiClassImplUtil {
   }
 
   public static PsiClassType @NotNull [] getSuperTypes(@NotNull PsiClass psiClass) {
-    if (psiClass instanceof PsiAnonymousClass) {
+    if (psiClass instanceof PsiAnonymousClass && psiClass.getImplementsListTypes().length == 0) {
       PsiClassType baseClassType = ((PsiAnonymousClass)psiClass).getBaseClassType();
       PsiClass baseClass = baseClassType.resolve();
       if (baseClass == null || !baseClass.isInterface()) {
@@ -960,7 +960,7 @@ public final class PsiClassImplUtil {
       return resolveClassReferenceList(psiClass.getExtendsListTypes(), psiClass, false);
     }
 
-    if (psiClass instanceof PsiAnonymousClass) {
+    if (psiClass instanceof PsiAnonymousClass && psiClass.getImplementsListTypes().length == 0) {
       PsiClassType baseClassReference = ((PsiAnonymousClass)psiClass).getBaseClassType();
       PsiClass baseClass = baseClassReference.resolve();
       return baseClass != null && baseClass.isInterface() ? new PsiClass[]{baseClass} : PsiClass.EMPTY_ARRAY;
