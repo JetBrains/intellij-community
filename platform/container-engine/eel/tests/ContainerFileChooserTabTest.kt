@@ -1,0 +1,276 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.containerEngine.eel.impl
+
+import com.intellij.icons.AllIcons
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.MountStatus
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Presentation
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Root
+import com.intellij.platform.containerEngine.ContainerExecRequest
+import com.intellij.platform.containerEngine.ContainerOperations
+import com.intellij.platform.containerEngine.ContainerRef
+import com.intellij.platform.containerEngine.ContainerSnapshot
+import com.intellij.platform.containerEngine.ContainerState
+import com.intellij.platform.containerEngine.EngineConnection
+import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineProviderId
+import com.intellij.platform.containerEngine.EngineResult
+import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
+import com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
+import com.intellij.platform.containerEngine.docker.eel.DockerEndpointSelector
+import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
+import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
+import com.intellij.platform.eel.EelProcess
+import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The "Containers" tab with fake engine connections.
+ *
+ * The machines are real [ContainerEelMachine]s with a fake session starter. The list fakes fail on each operation except `list`,
+ * so a test that lists the roots also proves that the listing inspects no container and starts no process.
+ */
+class ContainerFileChooserTabTest {
+  private val scope = CoroutineScope(Job())
+
+  @AfterEach
+  fun tearDown() {
+    scope.cancel()
+  }
+
+  private val dockerConnection = EngineConnection(EngineConnectionId("docker-1"), "Local Docker", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+  private val podmanConnection = EngineConnection(EngineConnectionId("podman-1"), "Podman machine", PODMAN_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+
+  private val dockerWeb = container(DOCKER_PROVIDER_ID, "a1b2c3d4e5f6", "web", ContainerState.RUNNING)
+  private val dockerStopped = container(DOCKER_PROVIDER_ID, "0f0f0f0f0f0f", "stopped-db", ContainerState.NOT_RUNNING)
+  private val podmanApi = container(PODMAN_PROVIDER_ID, "fedcba987654", "Api", ContainerState.RUNNING)
+  private val podmanStopped = container(PODMAN_PROVIDER_ID, "111111111111", "old", ContainerState.NOT_RUNNING)
+
+  private fun container(providerId: EngineProviderId, shortId: String, name: String, state: ContainerState) =
+    ContainerSnapshot(ContainerRef(providerId, shortId + "0".repeat(52)), name, state, "alpine:latest")
+
+  /** Answers only `list`. Each other operation fails the test. */
+  private class ListOnlyOperations(private val list: suspend () -> EngineResult<List<ContainerSnapshot>>) : ContainerOperations {
+    val listCalls = AtomicInteger()
+
+    override suspend fun list(): EngineResult<List<ContainerSnapshot>> {
+      listCalls.incrementAndGet()
+      return list.invoke()
+    }
+
+    override suspend fun inspect(container: ContainerRef): EngineResult<ContainerSnapshot> = throw AssertionError("Unexpected inspect of $container")
+
+    override suspend fun exec(container: ContainerRef, request: ContainerExecRequest): EngineResult<EelProcess> =
+      throw AssertionError("Unexpected exec in $container")
+  }
+
+  /** Answers `list` with [listed] and `inspect` with the listed snapshot of the short ID. It records each `exec`. */
+  private class DeployableOperations(private val listed: List<ContainerSnapshot>) : ContainerOperations {
+    val execCalls = AtomicInteger()
+
+    override suspend fun list(): EngineResult<List<ContainerSnapshot>> = EngineResult.Success(listed)
+
+    override suspend fun inspect(container: ContainerRef): EngineResult<ContainerSnapshot> =
+      listed.firstOrNull { it.ref.nativeKey.startsWith(container.nativeKey) }?.let { EngineResult.Success(it) } ?: EngineResult.MissingContainer
+
+    override suspend fun exec(container: ContainerRef, request: ContainerExecRequest): EngineResult<EelProcess> {
+      execCalls.incrementAndGet()
+      return EngineResult.Success(fakeProcess)
+    }
+  }
+
+  /** The sessions of real machines of [ContainerEelMachines]. */
+  private class MachineSessions(private val machines: ContainerEelMachines) : ContainerChooserSessions {
+    override fun isConnected(descriptor: ContainerEelDescriptor): Boolean = machines.machine(descriptor)!!.isConnected
+
+    override suspend fun connect(descriptor: ContainerEelDescriptor) {
+      machines.machine(descriptor)!!.toEelApi(descriptor)
+    }
+  }
+
+  private fun tab(
+    environment: ContainerDeployEnvironment,
+    starter: ContainerSessionStarter = failingStarter,
+    timeout: Duration = 5.seconds,
+  ): ContainerFileChooserTab =
+    ContainerFileChooserTab(environment, MachineSessions(ContainerEelMachines(scope, environment, starter)), timeout)
+
+  private fun twoConnections(): FakeEnvironment = FakeEnvironment(
+    listOf(dockerConnection, podmanConnection),
+    FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerWeb, dockerStopped)) }) },
+    FakeProvider(PODMAN_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(podmanStopped, podmanApi)) }) },
+  )
+
+  private fun rootPathOf(connection: EngineConnection, snapshot: ContainerSnapshot): String =
+    ContainerEelRoots.descriptorOf(connection.providerId, snapshot.ref.nativeKey, connection.id)!!.rootPathString
+
+  @Test
+  fun `the roots are the running containers of all connections`(): Unit = timeoutRunBlocking {
+    val tab = tab(twoConnections())
+
+    val roots = tab.getRoots()
+
+    assertEquals(listOf("Api", "web"), roots.map { it.presentation.presentableName })
+    assertEquals(listOf("Podman machine", "Local Docker"), roots.map { it.presentation.comment })
+    assertEquals(listOf(rootPathOf(podmanConnection, podmanApi), rootPathOf(dockerConnection, dockerWeb)), roots.map { it.id })
+    assertEquals("/\$podman.ij/fedcba987654@c~podman-1", roots[0].id.replace("//podman.ij/", "/\$podman.ij/"))
+    assertTrue(roots.all { it.presentation.icon === AllIcons.FileTypes.Docker })
+    // No session exists, so each root is virtual. The fakes prove that no inspect and no exec ran, and the starter that no deployment ran.
+    assertTrue(roots.all { it.path == null }, "$roots")
+
+    // The ID is stable: the next listing gives the same roots.
+    assertEquals(roots, tab.getRoots())
+  }
+
+  @Test
+  fun `a failing and a hanging connection do not block the other connections`(): Unit = timeoutRunBlocking {
+    val failing = EngineConnection(EngineConnectionId("failing"), "Failing", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+    val throwing = EngineConnection(EngineConnectionId("throwing"), "Throwing", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+    val hanging = EngineConnection(EngineConnectionId("hanging"), "Hanging", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+    val noProvider = EngineConnection(EngineConnectionId("other"), "Other", EngineProviderId("other"), FakeAccessEnvironment, emptyMap())
+    val docker = FakeProvider(DOCKER_PROVIDER_ID) { connection ->
+      when (connection.id) {
+        failing.id -> EngineResult.Success(ListOnlyOperations { EngineResult.Failure(1, "Cannot connect to the Docker daemon") })
+        throwing.id -> throw IllegalStateException("A broken connector")
+        hanging.id -> EngineResult.Success(ListOnlyOperations { awaitCancellation() })
+        else -> EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerWeb)) })
+      }
+    }
+    val environment = FakeEnvironment(listOf(failing, hanging, throwing, noProvider, dockerConnection), docker)
+    val tab = tab(environment, timeout = 200.milliseconds)
+
+    val roots = tab.getRoots()
+
+    assertEquals(listOf(rootPathOf(dockerConnection, dockerWeb)), roots.map { it.id })
+  }
+
+  @Test
+  fun `the tab owns only the paths of this module`() {
+    val tab = tab(FailingEnvironment)
+    val docker = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!.rootPathString
+    val podman = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!.rootPathString
+    val id = DockerEelPathFormat.ContainerIdentifier.Id(SHORT_ID)
+    val endpoint = DockerEelPathFormat.Standard().buildRootPath(id, DockerEndpointSelector.Endpoint("tcp://192.168.1.10:2375")).toString()
+    val default = DockerEelPathFormat.Standard().buildRootPath(id, DockerEndpointSelector.Default).toString()
+    val devcontainer = DockerEelPathFormat.Devcontainer()
+      .buildRootPath(DockerEelPathFormat.ContainerIdentifier.DevcontainerId(SHORT_ID), DockerEndpointSelector.Connection(CONNECTION_ID)).toString()
+
+    assertTrue(tab.ownsPath(Path.of(docker)))
+    assertTrue(tab.ownsPath(Path.of(docker, "etc", "os-release")))
+    assertTrue(tab.ownsPath(Path.of(podman, "tmp")))
+    assertFalse(tab.ownsPath(Path.of(endpoint, "etc")), endpoint)
+    assertFalse(tab.ownsPath(Path.of(default, "etc")), default)
+    assertFalse(tab.ownsPath(Path.of(devcontainer, "workspace")), devcontainer)
+    assertFalse(tab.ownsPath(Path.of(System.getProperty("user.home"))))
+    assertFalse(tab.ownsPath(Path.of("relative")))
+  }
+
+  @Test
+  fun `a mount of a virtual root deploys once and makes the root real`(): Unit = timeoutRunBlocking {
+    val operations = DeployableOperations(listOf(dockerWeb))
+    val environment = FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
+    val starts = AtomicInteger()
+    val session = FakeSession()
+    val tab = tab(environment, shellOpeningStarter { starts.incrementAndGet(); session.session })
+
+    val virtual = tab.getRoots().single()
+    assertNull(virtual.path)
+    assertEquals(0, starts.get())
+
+    val mounted = tab.mountVirtualRoot(virtual)
+
+    assertEquals(Path.of(virtual.id), mounted)
+    assertEquals(1, starts.get())
+    assertEquals(1, operations.execCalls.get())
+    val real = tab.getRoots().single()
+    assertEquals(virtual.id, real.id)
+    assertEquals(mounted, real.path)
+    assertEquals("Local Docker", real.presentation.comment)
+    assertEquals(MountStatus.Mounted, tab.getMountStatus(real.path!!))
+
+    // A second mount reuses the session.
+    tab.mount(real.path!!)
+    assertEquals(1, starts.get())
+
+    session.isRunning = false
+    assertEquals(MountStatus.Unmounted, tab.getMountStatus(real.path!!))
+    assertNull(tab.getRoots().single().path)
+  }
+
+  @Test
+  fun `a failed mount shows the localized reason on the next listing`(): Unit = timeoutRunBlocking {
+    // The list shows a running container, and then the container stops before the deployment inspects it.
+    val stopped = dockerWeb.copy(state = ContainerState.NOT_RUNNING)
+    val operations = object : ContainerOperations {
+      override suspend fun list(): EngineResult<List<ContainerSnapshot>> = EngineResult.Success(listOf(dockerWeb))
+      override suspend fun inspect(container: ContainerRef): EngineResult<ContainerSnapshot> = EngineResult.Success(stopped)
+      override suspend fun exec(container: ContainerRef, request: ContainerExecRequest): EngineResult<EelProcess> =
+        throw AssertionError("Unexpected exec")
+    }
+    val environment = FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
+    val tab = tab(environment, shellOpeningStarter { throw AssertionError("Unexpected start") })
+    val expected = ContainerEngineEelBundle.message("container.not.running", "web", "Local Docker")
+
+    val virtual = tab.getRoots().single()
+    assertNull(tab.mountVirtualRoot(virtual))
+
+    val failed = tab.getRoots().single()
+    assertNull(failed.path)
+    assertEquals(expected, failed.presentation.comment)
+    assertSame(AllIcons.General.Error, failed.presentation.icon)
+
+    // The failure shows once. A new dialog lists the root with its usual comment.
+    assertEquals("Local Docker", tab.getRoots().single().presentation.comment)
+
+    // A mount of a real root throws, and the chooser shows the message of the exception on the root.
+    val error = assertThrows<ContainerEelUnavailableException> { tab.mount(Path.of(virtual.id)) }
+    assertEquals(ContainerEelUnavailableException.Reason.NOT_RUNNING, error.reason)
+    assertEquals(expected, error.localizedMessage)
+  }
+
+  @Test
+  fun `a root that the module does not serve mounts nothing`(): Unit = timeoutRunBlocking {
+    val tab = tab(FailingEnvironment)
+    assertNull(tab.mountVirtualRoot(Root("/home/user", Presentation("user"))))
+    tab.mount(Path.of("/home/user"))
+    assertEquals(MountStatus.Unmounted, tab.getMountStatus(Path.of("/home/user")))
+  }
+
+  @Test
+  fun `the no-entries text depends on the saved connections`() {
+    val noService = FakeEnvironment(null)
+    val noConnections = FakeEnvironment(emptyList())
+    val withConnections = FakeEnvironment(listOf(dockerConnection))
+
+    val addConnection = ContainerEngineEelBundle.message("file.chooser.no.connections")
+    assertEquals(addConnection, tab(noService).getNoEntriesText())
+    assertEquals(addConnection, tab(noConnections).getNoEntriesText())
+    assertTrue(addConnection.contains("Container Engines"), addConnection)
+    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.running.containers"), tab(withConnections).getNoEntriesText())
+    assertEquals("Containers", tab(noService).tabTitle)
+  }
+
+  @Test
+  fun `the filtered roots are the root of the container of the path`(): Unit = timeoutRunBlocking {
+    val tab = tab(twoConnections())
+    val webRoot = rootPathOf(dockerConnection, dockerWeb)
+
+    assertEquals(listOf(webRoot), tab.getFilteredRoots(Path.of(webRoot, "workspace")).map { it.id })
+    assertEquals(emptyList<Root>(), tab.getFilteredRoots(Path.of("/home/user")))
+  }
+}

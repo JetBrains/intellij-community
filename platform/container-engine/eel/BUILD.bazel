@@ -47,6 +47,8 @@ jvm_library(
         "//platform/util/base",
         "//platform/util/coroutines",
         "//platform/util/annotations",
+        "//platform/ide-core",
+        "//platform/util:util-ui",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.eel` end
@@ -93,6 +95,8 @@ jvm_library(
         "//libraries/junit6-params",
         "//libraries/kotlinx/coroutines/core",
         "//platform/testFramework/common",
+        "//platform/ide-core",
+        "//platform/util:util-ui",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.eel.tests` end

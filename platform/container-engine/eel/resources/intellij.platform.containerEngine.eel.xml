@@ -9,10 +9,12 @@
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.eel.impl"/>
     <module name="intellij.platform.eel.nioFs.impl"/>
+    <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ijent"/>
     <module name="intellij.platform.ijent.community.impl"/>
     <module name="intellij.platform.util.annotations"/>
     <module name="intellij.platform.util.coroutines"/>
+    <module name="intellij.platform.util.ui"/>
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
@@ -20,5 +22,7 @@
     <eelMachineNioFsUriProvider implementation="com.intellij.platform.containerEngine.eel.impl.ContainerEelMachineNioFsUriProvider"/>
     <multiRoutingFileSystemBackend implementation="com.intellij.platform.containerEngine.eel.impl.ContainerEelMrfsBackend"/>
     <eelEnvironmentInitializer implementation="com.intellij.platform.containerEngine.eel.impl.ContainerEelEnvironmentInitializer"/>
+    <universalFileChooserContributor id="containerEngine"
+                                     implementation="com.intellij.platform.containerEngine.eel.impl.ContainerFileChooserContributor"/>
   </extensions>
 </idea-plugin>

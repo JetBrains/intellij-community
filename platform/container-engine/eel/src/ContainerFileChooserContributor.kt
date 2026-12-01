@@ -1,0 +1,260 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.containerEngine.eel.impl
+
+import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.icons.AllIcons
+import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.fileChooser.universal.FileWatcherAdapter
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.MountStatus
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Presentation
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Root
+import com.intellij.platform.containerEngine.ContainerSnapshot
+import com.intellij.platform.containerEngine.ContainerState
+import com.intellij.platform.containerEngine.EngineConnection
+import com.intellij.platform.containerEngine.EngineResult
+import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
+import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.eel.impl.fileChooser.EelFileWatcherAdapter
+import com.intellij.platform.eel.provider.getResolvedEelMachine
+import com.intellij.platform.eel.provider.toEelApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.annotations.Nls
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+import javax.swing.Icon
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The extension `com.intellij.universalFileChooserContributor`: the "Containers" tab of the universal file chooser.
+ *
+ * The tab shows the running containers of the saved engine connections, see [ContainerFileChooserTab].
+ *
+ * Known limitation: when the Docker plugin is loaded, a container can appear in the Docker tab and in this tab.
+ * The two tabs give different root paths for the same container. The Docker tab uses a path of the Docker plugin,
+ * and this tab uses a path with a [com.intellij.platform.containerEngine.eel.EngineConnectionSelector].
+ */
+internal class ContainerFileChooserContributor : UniversalFileChooserContributor by ContainerFileChooserTab(
+  PlatformContainerDeployEnvironment,
+  PlatformContainerChooserSessions,
+  CONTAINER_LIST_TIMEOUT,
+)
+
+/**
+ * The IJent sessions of the container roots. Production code uses [PlatformContainerChooserSessions]. A test gives a fake.
+ */
+internal interface ContainerChooserSessions {
+  /** Returns true when the machine of [descriptor] has a running session. The function does no I/O and deploys no IJent. */
+  fun isConnected(descriptor: ContainerEelDescriptor): Boolean
+
+  /**
+   * Deploys IJent in the container of [descriptor], or reuses the running session.
+   *
+   * @throws EelUnavailableException when the deployment fails.
+   */
+  suspend fun connect(descriptor: ContainerEelDescriptor)
+}
+
+/** Uses the machine of the Eel machine resolver, see [ContainerEelMachineResolver]. */
+internal object PlatformContainerChooserSessions : ContainerChooserSessions {
+  override fun isConnected(descriptor: ContainerEelDescriptor): Boolean = descriptor.getResolvedEelMachine()?.isConnected == true
+
+  override suspend fun connect(descriptor: ContainerEelDescriptor) {
+    descriptor.toEelApi()
+  }
+}
+
+/**
+ * The roots of the "Containers" tab: one root for each running container of each saved engine connection.
+ *
+ * [getRoots] lists the containers of all connections at the same time, with [com.intellij.platform.containerEngine.ContainerOperations.list].
+ * Each listing has the limit [listTimeout]. A connection that fails or does not answer in time gives no roots and a log line.
+ * The function does no other engine operation and deploys no IJent. It lists again on each call, so a new dialog shows new roots.
+ *
+ * A container whose machine has a running session is a real root with its root path.
+ * Each other container is a virtual root, so the tab opens without a deployment of IJent.
+ * [mountVirtualRoot] and [mount] deploy IJent in the container.
+ *
+ * The chooser shows no error of [mountVirtualRoot] to the user. So when the deployment fails, [mountVirtualRoot] keeps the
+ * message of the failure, and the next [getRoots] shows it as the comment of the root with an error icon.
+ * After that call, the root shows its usual comment again.
+ *
+ * The root ID is the root path of the container, see [ContainerEelRoots.descriptorOf].
+ */
+internal class ContainerFileChooserTab(
+  private val environment: ContainerDeployEnvironment,
+  private val sessions: ContainerChooserSessions,
+  private val listTimeout: Duration,
+) : UniversalFileChooserContributor {
+  /** The key is the root ID. The value is the message of the last failed deployment of [mountVirtualRoot]. */
+  private val mountFailures = ConcurrentHashMap<String, @Nls String>()
+
+  override val tabTitle: String
+    get() = ContainerEngineEelBundle.message("file.chooser.tab.title")
+
+  override suspend fun getRoots(): List<Root> = withContext(Dispatchers.IO) {
+    val connections = environment.connections().orEmpty()
+    val failures = takeMountFailures()
+    val containers = coroutineScope {
+      connections.map { connection -> async { runningContainers(connection) } }.awaitAll()
+    }
+    containers.flatten()
+      .map { container -> container.toRoot(failures[container.descriptor.rootPathString]) }
+      .sortedWith(ROOT_ORDER)
+  }
+
+  override suspend fun getFilteredRoots(path: Path): List<Root> {
+    val descriptor = descriptorOrNull(path) ?: return emptyList()
+    return getRoots().filter { it.id == descriptor.rootPathString }
+  }
+
+  override fun ownsPath(path: Path): Boolean = descriptorOrNull(path) != null
+
+  override suspend fun getMountStatus(path: Path): MountStatus {
+    val descriptor = descriptorOrNull(path) ?: return MountStatus.Unmounted
+    return if (sessions.isConnected(descriptor)) MountStatus.Mounted else MountStatus.Unmounted
+  }
+
+  /** @throws EelUnavailableException when the deployment fails. The chooser shows the message on the root. */
+  override suspend fun mount(path: Path) {
+    val descriptor = descriptorOrNull(path) ?: return
+    sessions.connect(descriptor)
+  }
+
+  override suspend fun mountVirtualRoot(virtualRoot: Root): Path? {
+    val descriptor = ContainerEelRoots.descriptorOfPath(virtualRoot.id) ?: return null
+    mountFailures.remove(virtualRoot.id)
+    try {
+      sessions.connect(descriptor)
+    }
+    catch (e: EelUnavailableException) {
+      LOG.info("Cannot open the container root ${virtualRoot.id}", e)
+      mountFailures[virtualRoot.id] = e.localizedMessage ?: e.message
+      return null
+    }
+    return Path.of(descriptor.rootPathString)
+  }
+
+  override fun getFileWatcherAdapter(): FileWatcherAdapter = EelFileWatcherAdapter()
+
+  override fun getCustomLoadingText(): @Nls String = ContainerEngineEelBundle.message("file.chooser.loading")
+
+  override fun getNoEntriesText(): @Nls String =
+    if (environment.connections().isNullOrEmpty()) ContainerEngineEelBundle.message("file.chooser.no.connections")
+    else ContainerEngineEelBundle.message("file.chooser.no.running.containers")
+
+  /** Returns the messages of [mountFailures] and removes them. */
+  private fun takeMountFailures(): Map<String, @Nls String> {
+    val result = HashMap<String, @Nls String>()
+    for (id in mountFailures.keys) {
+      mountFailures.remove(id)?.let { result[id] = it }
+    }
+    return result
+  }
+
+  private class ListedContainer(val connection: EngineConnection, val snapshot: ContainerSnapshot, val descriptor: ContainerEelDescriptor)
+
+  /** Returns the running containers of [connection]. A failure gives an empty list and a log line. */
+  private suspend fun runningContainers(connection: EngineConnection): List<ListedContainer> {
+    val provider = environment.findProvider(connection.providerId)
+    if (provider == null) {
+      LOG.debug { "The IDE has no provider ${connection.providerId} for the connection ${connection.id}" }
+      return emptyList()
+    }
+    val result = try {
+      withTimeoutOrNull(listTimeout) {
+        when (val operations = provider.operations(connection)) {
+          is EngineResult.Success -> operations.value.list()
+          EngineResult.Unsupported -> EngineResult.Unsupported
+          is EngineResult.MissingPrerequisite -> operations
+          EngineResult.MissingContainer -> EngineResult.MissingContainer
+          is EngineResult.Failure -> operations
+        }
+      }
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      LOG.warn("Cannot list the containers of the connection ${connection.id}", e)
+      return emptyList()
+    }
+    when (result) {
+      null -> {
+        LOG.warn("The connection ${connection.id} did not list its containers in $listTimeout")
+        return emptyList()
+      }
+      is EngineResult.Success -> return result.value.mapNotNull { snapshot -> listed(connection, snapshot) }
+      EngineResult.Unsupported, is EngineResult.MissingPrerequisite, EngineResult.MissingContainer, is EngineResult.Failure -> {
+        LOG.debug { "Cannot list the containers of the connection ${connection.id}: ${describe(result)}" }
+        return emptyList()
+      }
+    }
+  }
+
+  private fun listed(connection: EngineConnection, snapshot: ContainerSnapshot): ListedContainer? {
+    when (snapshot.state) {
+      ContainerState.RUNNING -> Unit
+      ContainerState.NOT_RUNNING -> return null
+    }
+    val descriptor = ContainerEelRoots.descriptorOf(connection.providerId, snapshot.ref.nativeKey, connection.id) ?: return null
+    return ListedContainer(connection, snapshot, descriptor)
+  }
+
+  private fun ListedContainer.toRoot(failure: @Nls String?): Root {
+    val rootPath = descriptor.rootPathString
+    val name = snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId }
+    val icon: Icon = if (failure != null) AllIcons.General.Error else CONTAINER_ICON
+    return Root(
+      id = rootPath,
+      presentation = Presentation(presentableName = name, icon = icon, comment = failure ?: connection.name),
+      path = if (sessions.isConnected(descriptor)) Path.of(rootPath) else null,
+    )
+  }
+
+  private companion object {
+    private val LOG = logger<ContainerFileChooserTab>()
+
+    /** The order of the roots: by the container name, and then by the connection name. Both comparisons ignore the case. */
+    private val ROOT_ORDER: Comparator<Root> =
+      compareBy<Root, String>(String.CASE_INSENSITIVE_ORDER) { it.presentation.presentableName }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.presentation.comment.orEmpty() }
+
+    /** The platform has no icon of a Podman container. The Docker file type icon is the closest container icon of the platform. */
+    private val CONTAINER_ICON: Icon get() = AllIcons.FileTypes.Docker
+
+    /** Returns the descriptor of the root of [path] when this module serves it, else null. The function does no I/O and never throws. */
+    private fun descriptorOrNull(path: Path): ContainerEelDescriptor? =
+      try {
+        ContainerEelRoots.descriptorOfPath(path.invariantSeparatorsPathString)
+      }
+      catch (e: Exception) {
+        rethrowControlFlowException(e)
+        null
+      }
+
+    private fun describe(result: EngineResult<*>): String =
+      when (result) {
+        is EngineResult.Success -> "success"
+        EngineResult.Unsupported -> "the list operation is not supported"
+        is EngineResult.MissingPrerequisite -> result.reason
+        EngineResult.MissingContainer -> "no container"
+        is EngineResult.Failure -> "exit code ${result.exitCode}: ${result.stderr.trim()}"
+      }
+  }
+}
+
+/**
+ * The limit of one list operation of [ContainerFileChooserTab.getRoots].
+ *
+ * We chose 10 seconds at random. A local engine lists its containers in less than one second.
+ * An engine on a remote host or in a stopped virtual machine can take some seconds or never answer.
+ * The limit keeps such an engine from blocking the tab. No benchmark backs this value, so you can change it freely.
+ */
+internal val CONTAINER_LIST_TIMEOUT: Duration = 10.seconds
