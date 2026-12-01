@@ -232,6 +232,18 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return myMapper.offsetToVisualLine(document, offset, beforeSoftWrap);
   }
 
+  /**
+   * Gives the result of {@link #offsetToVisualLine(int, boolean)} for an offset on the logical line {@code logicalLine}.
+   * The offset must be inside that line of the current document text.
+   */
+  @RequiresEdt
+  int offsetToVisualLine(int offset, int logicalLine, boolean beforeSoftWrap) {
+    assertNotInBulkMode();
+    getSoftWrapModel().prepareToMapping();
+    DocumentText document = myDocument.getDocumentText();
+    return myMapper.offsetToVisualLine(document, offset, logicalLine, beforeSoftWrap);
+  }
+
   @RequiresEdt
   public int visualLineToOffset(int visualLine) {
     assertNotInBulkMode();

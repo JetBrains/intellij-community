@@ -193,7 +193,7 @@ class LineChunk {
     fragments = laidOut;
     fontFamiliesAscent = maxAscent;
     fontFamiliesDescent = maxDescent;
-    view.getSizeManager().textLayoutPerformed(start, end);
+    view.getSizeManager().textLayoutPerformed(line, start, end);
     return laidOut;
   }
 

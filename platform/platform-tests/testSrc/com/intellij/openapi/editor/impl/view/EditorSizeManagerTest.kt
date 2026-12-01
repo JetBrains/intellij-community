@@ -1,0 +1,152 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:Suppress("SuspiciousPackagePrivateAccess")
+
+package com.intellij.openapi.editor.impl.view
+
+import com.intellij.openapi.editor.impl.EditorImpl
+import com.intellij.openapi.editor.impl.EditorModelFixture
+import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.SURROGATE_PAIR
+import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_CHAR_WIDTH
+import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_DESCENT
+import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_LINE_HEIGHT
+import com.intellij.openapi.editor.impl.editorModelFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.MockFontLayoutService
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
+import java.util.function.IntToDoubleFunction
+
+/**
+ * Gives the number of letters `i` on the last line of [NARROW_LAST_LINE_TEXT].
+ */
+private const val NARROW_LETTERS = 12
+
+/**
+ * The text of the width tests. The caret is on the first line, so the editor estimates the width of the other lines.
+ */
+private val NARROW_LAST_LINE_TEXT = "<caret>aaaa\nbbbb\ncccc\n" + "i".repeat(NARROW_LETTERS)
+
+/**
+ * The width of the last line of [NARROW_LAST_LINE_TEXT] that the editor estimates from the widest letter.
+ */
+private const val ESTIMATED_WIDTH = NARROW_LETTERS * TEST_CHAR_WIDTH
+
+/**
+ * The width of the last line of [NARROW_LAST_LINE_TEXT] after its layout. A letter `i` is half as wide as the other letters.
+ */
+private const val EXACT_WIDTH = ESTIMATED_WIDTH / 2
+
+@TestApplication
+internal class EditorSizeManagerTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by editorModelFixture(codeInsightModuleFixture(projectFixture))
+
+  @Test
+  fun `a layout of a line replaces its estimated width`(): Unit = fixture.runTest {
+    initNarrowLastLineText()
+    assertEquals(ESTIMATED_WIDTH, preferredWidth())
+
+    layOutLastLine()
+
+    assertEquals(EXACT_WIDTH, preferredWidth())
+  }
+
+  @Test
+  fun `a layout of a line below a collapsed fold region replaces its estimated width`(): Unit = fixture.runTest {
+    initNarrowLastLineText()
+    addCollapsedFoldRegion(7, 12, ".")
+    assertEquals(ESTIMATED_WIDTH, preferredWidth())
+
+    layOutLastLine()
+
+    assertEquals(EXACT_WIDTH, preferredWidth())
+  }
+
+  @Test
+  fun `a layout in a batch folding operation replaces the estimated width at the end of the operation`(): Unit = fixture.runTest {
+    initNarrowLastLineText()
+    assertEquals(ESTIMATED_WIDTH, preferredWidth())
+
+    runFoldingOperation {
+      val region = editor.foldingModel.addFoldRegion(1, 3, ".")!!
+      region.isExpanded = false
+      layOutLastLine()
+    }
+
+    assertEquals(EXACT_WIDTH, preferredWidth())
+  }
+
+  @Test
+  fun `the visual line of an offset on a known logical line with soft wraps`(): Unit = fixture.runTest {
+    initText("abc def ghi\n${SURROGATE_PAIR}jk lmn opq\nrs\ntuv wxy z")
+    configureSoftWraps(4)
+
+    assertVisualLinesOfKnownLogicalLines()
+  }
+
+  @Test
+  fun `the visual line of an offset on a known logical line with fold regions and soft wraps`(): Unit = fixture.runTest {
+    initText("abc def\nghi\njkl mno\npqr\nstu\nvw${SURROGATE_PAIR}x yz\nyz")
+    addCollapsedFoldRegion(1, 3, ".")
+    addCollapsedFoldRegion(9, 14, "..")
+    addCustomFoldRegion(3, 4)
+    configureSoftWraps(5)
+
+    assertVisualLinesOfKnownLogicalLines()
+  }
+
+  @Test
+  fun `the visual line of an offset inside a surrogate pair after a soft wrap`(): Unit = fixture.runTest {
+    initText("abcd${SURROGATE_PAIR}efgh")
+    configureSoftWraps(4)
+    assertNotNull(editor.softWrapModel.getSoftWrap(4))
+
+    assertVisualLinesOfKnownLogicalLines()
+  }
+
+  private fun EditorModelFixture.initNarrowLastLineText() {
+    val charWidth = IntToDoubleFunction { codePoint ->
+      if (codePoint == 'i'.code) {
+        TEST_CHAR_WIDTH / 2.0
+      }
+      else {
+        TEST_CHAR_WIDTH.toDouble()
+      }
+    }
+    FontLayoutService.setInstance(MockFontLayoutService(charWidth, TEST_LINE_HEIGHT, TEST_DESCENT))
+    initText(NARROW_LAST_LINE_TEXT)
+    editor.settings.additionalColumnsCount = 0
+    editor.settings.additionalLinesCount = 0
+  }
+
+  private fun EditorModelFixture.layOutLastLine() {
+    val document = editor.document
+    editor.offsetToXY(document.getLineStartOffset(document.lineCount - 1) + 1)
+  }
+
+  private fun EditorModelFixture.preferredWidth(): Int {
+    return editor.contentComponent.preferredSize.width
+  }
+
+  private fun EditorModelFixture.assertVisualLinesOfKnownLogicalLines() {
+    val view = (editor as EditorImpl).view
+    val document = editor.document
+    for (line in 0 until document.lineCount) {
+      for (offset in document.getLineStartOffset(line)..document.getLineEndOffset(line)) {
+        for (beforeSoftWrap in listOf(false, true)) {
+          val expected = view.offsetToVisualLine(offset, beforeSoftWrap)
+          val actual = view.offsetToVisualLine(offset, line, beforeSoftWrap)
+          assertEquals(expected, actual) {
+            "offset $offset, logical line $line, before soft wrap $beforeSoftWrap"
+          }
+        }
+      }
+    }
+  }
+}

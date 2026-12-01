@@ -33,7 +33,6 @@ import com.intellij.openapi.editor.impl.softwrap.SoftWrapEx;
 import com.intellij.openapi.editor.impl.softwrap.mapping.IncrementalCacheUpdateEvent;
 import com.intellij.openapi.editor.impl.softwrap.mapping.SoftWrapParsingListener;
 import com.intellij.openapi.util.Ref;
-import com.intellij.openapi.util.TextRange;
 import com.intellij.util.DocumentEventUtil;
 import com.intellij.util.IntPair;
 import com.intellij.util.ui.JBUI;
@@ -92,7 +91,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
                            // is kept until soft wraps will be recalculated and size calculations will become possible
   private boolean myAfterLineEndInlayUpdated;
 
-  private final List<TextRange> myDeferredRanges = new ArrayList<>();
+  private final List<DeferredLayout> myDeferredLayouts = new ArrayList<>();
 
   private boolean myWidestBlockInlayValid;
   private Inlay<?> myWidestBlockInlay;
@@ -209,10 +208,10 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     myFoldingChangeStartOffset = Integer.MAX_VALUE;
     myFoldingChangeEndOffset = Integer.MIN_VALUE;
 
-    for (TextRange range : myDeferredRanges) {
-      onTextLayoutPerformed(range.getStartOffset(), range.getEndOffset());
+    for (DeferredLayout layout : myDeferredLayouts) {
+      onTextLayoutPerformed(layout.logicalLine(), layout.startOffset(), layout.endOffset());
     }
-    myDeferredRanges.clear();
+    myDeferredLayouts.clear();
     invalidateCachedBlockInlayWidth();
     assertValidState();
   }
@@ -663,21 +662,24 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     myWidestBlockInlay = null;
   }
 
-  void textLayoutPerformed(int startOffset, int endOffset) {
+  /**
+   * Takes the new layout of the text from {@code startOffset} to {@code endOffset} on the logical line {@code logicalLine}.
+   */
+  void textLayoutPerformed(int logicalLine, int startOffset, int endOffset) {
     assert 0 <= startOffset && startOffset < endOffset && endOffset <= myDocument.getTextLength()
       : "startOffset=" + startOffset + ", endOffset=" + endOffset;
     if (myDocument.isInBulkUpdate() || myInlayModel.isInBatchMode()) {
       return;
     }
     if (myFoldingModel.isInBatchFoldingOperation()) {
-      myDeferredRanges.add(new TextRange(startOffset, endOffset));
+      myDeferredLayouts.add(new DeferredLayout(logicalLine, startOffset, endOffset));
     }
     else {
-      onTextLayoutPerformed(startOffset, endOffset);
+      onTextLayoutPerformed(logicalLine, startOffset, endOffset);
     }
   }
 
-  private void onTextLayoutPerformed(int startOffset, int endOffset) {
+  private void onTextLayoutPerformed(int logicalLine, int startOffset, int endOffset) {
     if (checkDirty()) {
       return;
     }
@@ -686,8 +688,16 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     myEditor.setPurePaintingMode(false);
     myFoldingModel.setFoldingEnabled(true);
     try {
-      int startVisualLine = myView.offsetToVisualLine(startOffset, false);
-      int endVisualLine = myView.offsetToVisualLine(endOffset, true);
+      int startVisualLine;
+      int endVisualLine;
+      if (isOnLine(logicalLine, startOffset, endOffset)) {
+        startVisualLine = myView.offsetToVisualLine(startOffset, logicalLine, false);
+        endVisualLine = myView.offsetToVisualLine(endOffset, logicalLine, true);
+      }
+      else {
+        startVisualLine = myView.offsetToVisualLine(startOffset, false);
+        endVisualLine = myView.offsetToVisualLine(endOffset, true);
+      }
       boolean sizeInvalidated = false;
       for (int i = startVisualLine; i <= endVisualLine; i++) {
         if (myLineWidths.getInt(i) < 0) {
@@ -704,6 +714,18 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
       myEditor.setPurePaintingMode(purePaintingMode);
       myFoldingModel.setFoldingEnabled(foldingEnabled);
     }
+  }
+
+  /**
+   * Says whether the text from {@code startOffset} to {@code endOffset} is on the logical line {@code logicalLine}
+   * of the current document text.
+   */
+  private boolean isOnLine(int logicalLine, int startOffset, int endOffset) {
+    DocumentText document = myDocument.getDocumentText();
+    return logicalLine >= 0 &&
+           logicalLine < document.lineCount() &&
+           document.lineStartOffset(logicalLine) <= startOffset &&
+           endOffset <= document.lineEndOffset(logicalLine);
   }
 
   /**
@@ -819,5 +841,15 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   void validateState() {
     assertValidState();
     assertCorrectCachedWidths();
+  }
+
+  /**
+   * A text layout that the size manager takes at the end of the batch folding operation.
+   *
+   * @param logicalLine the logical line of the laid out text
+   * @param startOffset the start of the laid out text
+   * @param endOffset the end of the laid out text
+   */
+  private record DeferredLayout(int logicalLine, int startOffset, int endOffset) {
   }
 }

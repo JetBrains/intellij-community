@@ -274,11 +274,32 @@ final class EditorCoordinateMapper {
       offset = outermostCollapsed.getStartOffset();
       beforeSoftWrap = false;
     }
+    return visualLineOf(document.lineNumber(offset), offset, beforeSoftWrap);
+  }
+
+  /**
+   * Gives the result of {@link #offsetToVisualLine(DocumentText, int, boolean)} for an offset on the logical line {@code logicalLine}.
+   * The offset must be inside that line of {@code document}.
+   */
+  int offsetToVisualLine(DocumentText document, int offset, int logicalLine, boolean beforeSoftWrap) {
+    offset = DocumentTextUtil.alignToCodePointBoundary(document, offset);
+    FoldRegion outermostCollapsed = myFoldingModel.getCollapsedRegionAtOffset(offset);
+    if (outermostCollapsed != null && offset > outermostCollapsed.getStartOffset()) {
+      return offsetToVisualLine(document, offset, beforeSoftWrap);
+    }
+    return visualLineOf(logicalLine, offset, beforeSoftWrap);
+  }
+
+  /**
+   * Gives the visual line of an offset on the logical line {@code logicalLine}.
+   * The offset must be outside the collapsed fold regions, or at the start of one.
+   */
+  private int visualLineOf(int logicalLine, int offset, boolean beforeSoftWrap) {
     int wrapIndex = mySoftWrapModel.getSoftWrapIndex(offset);
     int softWrapsBeforeOrAtOffset = wrapIndex < 0
                                     ? (-wrapIndex - 1)
                                     : wrapIndex + (beforeSoftWrap ? 0 : 1);
-    return document.lineNumber(offset)
+    return logicalLine
            - myFoldingModel.getFoldedLinesCountBefore(offset)
            + softWrapsBeforeOrAtOffset;
   }
