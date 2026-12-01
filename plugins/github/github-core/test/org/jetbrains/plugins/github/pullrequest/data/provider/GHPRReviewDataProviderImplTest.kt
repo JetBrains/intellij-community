@@ -14,7 +14,6 @@ import kotlinx.coroutines.test.runTest
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewState
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 import org.jetbrains.plugins.github.pullrequest.data.service.GHPRReviewService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -136,11 +135,11 @@ class GHPRReviewDataProviderImplTest {
 
   @Test
   fun testCachingThreadsLoad() = runTest {
-    val result = mockk<List<GHPullRequestReviewThreadDTO>>()
-    coEvery { reviewService.loadReviewThreads(PR_ID) } returns result
+    coEvery { reviewService.loadReviewThreads(PR_ID) } returns emptyList()
     coEvery { reviewService.getReviewParticipantsBatchesFlow(eq(PR_ID)) } returns mockk()
 
     val prv = createProvider()
+    val result = prv.loadThreads()
     assertEquals(prv.loadThreads(), result)
     assertEquals(prv.loadThreads(), result)
 

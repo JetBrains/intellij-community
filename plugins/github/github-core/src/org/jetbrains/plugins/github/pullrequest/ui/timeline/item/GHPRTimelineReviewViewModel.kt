@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.update
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewState
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.pullrequest.comment.convertToHtml
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRReviewDataProvider
 import org.jetbrains.plugins.github.pullrequest.data.provider.threadsComputationFlow
@@ -118,7 +118,7 @@ internal class UpdateableGHPRTimelineReviewViewModel internal constructor(
       map { threads -> threads.filter { it.reviewId == id } }.mapDataToModel({ it.id }, { createThread(it) }, { update(it) })
     }
 
-  private fun CoroutineScope.createThread(data: GHPullRequestReviewThreadDTO): UpdateableGHPRTimelineThreadViewModel {
+  private fun CoroutineScope.createThread(data: GHPRReviewThread): UpdateableGHPRTimelineThreadViewModel {
     val threadVm = UpdateableGHPRTimelineThreadViewModel(project, this, dataContext, dataProvider, viewModelWithTextCompletion, data)
     launchNow {
       threadVm.showDiffRequests.collect(showDiffRequests)

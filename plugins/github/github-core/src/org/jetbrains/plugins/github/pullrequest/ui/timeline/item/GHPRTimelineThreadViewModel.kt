@@ -37,12 +37,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.github.api.data.GHActor
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentState
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadSubjectType
 import org.jetbrains.plugins.github.pullrequest.comment.ui.GHPRNewThreadCommentViewModel
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewComment
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRReviewDataProvider
 import org.jetbrains.plugins.github.pullrequest.data.provider.changesComputationState
@@ -88,7 +88,7 @@ internal class UpdateableGHPRTimelineThreadViewModel internal constructor(
   private val dataContext: GHPRDataContext,
   private val dataProvider: GHPRDataProvider,
   private val viewModelWithTextCompletion: GHViewModelWithTextCompletion,
-  initialData: GHPullRequestReviewThreadDTO,
+  initialData: GHPRReviewThread,
 ) : GHPRTimelineThreadViewModel {
   private val cs = parentCs.childScope("GitHub Pull Request Timeline Thread View Model")
   private val reviewData: GHPRReviewDataProvider = dataProvider.reviewData
@@ -205,11 +205,11 @@ internal class UpdateableGHPRTimelineThreadViewModel internal constructor(
     showDiffRequests.tryEmit(selection)
   }
 
-  fun update(data: GHPullRequestReviewThreadDTO) {
+  fun update(data: GHPRReviewThread) {
     dataState.value = data
   }
 
-  private fun calcDiffWithAnchor(thread: GHPullRequestReviewThreadDTO): Pair<PatchHunk, LineRange?>? {
+  private fun calcDiffWithAnchor(thread: GHPRReviewThread): Pair<PatchHunk, LineRange?>? {
     // GitHub returns an empty diff hunk for file-level comments and some outdated threads: there is nothing to anchor a diff to.
     if (thread.diffHunk.isBlank()) return null
 
@@ -246,7 +246,7 @@ internal class UpdateableGHPRTimelineThreadViewModel internal constructor(
     return truncatedHunk to anchorRange
   }
 
-  private fun CoroutineScope.createComment(comment: IndexedValue<GHPullRequestReviewCommentDTO>): UpdateableGHPRReviewThreadCommentViewModel =
+  private fun CoroutineScope.createComment(comment: IndexedValue<GHPRReviewComment>): UpdateableGHPRReviewThreadCommentViewModel =
     UpdateableGHPRReviewThreadCommentViewModel(project, this, dataContext, dataProvider,
                                                viewModelWithTextCompletion, comment,
                                                id, isResolved)

@@ -38,11 +38,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.api.data.GHUser
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
-import org.jetbrains.plugins.github.api.data.pullrequest.isVisible
-import org.jetbrains.plugins.github.api.data.pullrequest.mapToRange
 import org.jetbrains.plugins.github.pullrequest.config.GithubPullRequestsProjectUISettings
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewThread
+import org.jetbrains.plugins.github.pullrequest.data.isVisible
+import org.jetbrains.plugins.github.pullrequest.data.mapToRange
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
 import org.jetbrains.plugins.github.pullrequest.data.provider.threadsComputationFlow
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewCommentLocation
@@ -144,7 +144,7 @@ internal class GHPRDiffViewModelImpl(
 
   private val changeVmsMap = mutableMapOf<RefComparisonChange, StateFlow<GHPRDiffReviewViewModelImpl?>>()
 
-  private val threads: StateFlow<ComputedResult<List<GHPullRequestReviewThreadDTO>>> =
+  private val threads: StateFlow<ComputedResult<List<GHPRReviewThread>>> =
     reviewDataProvider.threadsComputationFlow.stateInNow(cs, ComputedResult.loading())
 
   private val _discussionsViewOption: MutableStateFlow<DiscussionsViewOption> = MutableStateFlow(settings.editorReviewViewOption)
@@ -252,11 +252,11 @@ internal class GHPRDiffViewModelImpl(
 }
 
 private fun mapThreadsToChanges(
-  threadsData: List<GHPullRequestReviewThreadDTO>,
+  threads: List<GHPRReviewThread>,
   viewOption: DiscussionsViewOption,
   changeVms: List<GHPRDiffChangeViewModel>,
 ): Map<String, GHPRReviewThreadDiffViewModel.MappingData> =
-  threadsData.asSequence().mapNotNull {
+  threads.asSequence().mapNotNull {
     val changeVm = findChangeVmForThread(changeVms, it) ?: return@mapNotNull null
     it to changeVm
   }.associate { (threadData, changeVm) ->
@@ -266,22 +266,22 @@ private fun mapThreadsToChanges(
 
 private fun findChangeVmForThread(
   changeVms: List<GHPRDiffChangeViewModel>,
-  threadData: GHPullRequestReviewThreadDTO,
+  thread: GHPRReviewThread,
 ): GHPRDiffChangeViewModel? {
-  val filePath = threadData.path
-  val commitSha = threadData.commit?.oid ?: return null
+  val filePath = thread.path
+  val commitSha = thread.commit?.oid ?: return null
   return changeVms.find { it.diffData?.contains(commitSha, filePath) == true }
 }
 
 private fun mapThreadToChange(
-  threadData: GHPullRequestReviewThreadDTO,
+  thread: GHPRReviewThread,
   viewOption: DiscussionsViewOption,
   changeVm: GHPRDiffChangeViewModel,
 ): GHPRReviewThreadDiffViewModel.MappingData {
   val change = changeVm.change
-  val isVisible = threadData.isVisible(viewOption)
+  val isVisible = thread.isVisible(viewOption)
   val diffData = changeVm.diffData ?: return GHPRReviewThreadDiffViewModel.MappingData(isVisible, change, null)
-  val sideToRange = threadData.mapToRange(diffData) ?: return GHPRReviewThreadDiffViewModel.MappingData(isVisible, change, null)
+  val sideToRange = thread.mapToRange(diffData) ?: return GHPRReviewThreadDiffViewModel.MappingData(isVisible, change, null)
   val startLineLocation = sideToRange.first
   val endLineLocation = sideToRange.second
   val location = if (sideToRange.let { startLineLocation.second == endLineLocation.second }) {

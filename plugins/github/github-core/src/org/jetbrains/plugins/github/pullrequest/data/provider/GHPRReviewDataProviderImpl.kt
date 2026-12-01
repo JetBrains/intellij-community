@@ -1,7 +1,6 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.github.pullrequest.data.provider
 
-import com.intellij.collaboration.api.dto.GraphQLNodesDTO
 import com.intellij.collaboration.async.BatchesLoader
 import com.intellij.collaboration.async.LoaderWithMutableCache
 import com.intellij.diff.util.Side
@@ -26,6 +25,8 @@ import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComm
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewComment
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPullRequestPendingReview
 import org.jetbrains.plugins.github.pullrequest.data.service.GHPRReviewService
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewCommentLocation
@@ -45,10 +46,10 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
 
   override fun canComment() = reviewService.canComment()
 
-  private val threadsLoader = LoaderWithMutableCache(cs) { reviewService.loadReviewThreads(pullRequestId) }
+  private val threadsLoader = LoaderWithMutableCache(cs) { reviewService.loadReviewThreads(pullRequestId).map { it.toModel() } }
   override val threadsNeedReloadSignal = threadsLoader.updatedSignal
 
-  override suspend fun loadThreads(): List<GHPullRequestReviewThreadDTO> = threadsLoader.load()
+  override suspend fun loadThreads(): List<GHPRReviewThread> = threadsLoader.load()
 
   override suspend fun signalThreadsNeedReload() {
     threadsLoader.clearCache()
@@ -134,7 +135,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     commitSha: String,
     fileName: String,
     location: GHPRReviewCommentLocation,
-  ): GHPullRequestReviewCommentDTO {
+  ): GHPRReviewComment {
     /*
     The GraphQL threads API doesn't allow specifying the commit
     (https://docs.github.com/en/graphql/reference/input-objects#addpullrequestreviewthreadinput)
@@ -156,11 +157,11 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
       signalThreadsNeedReload()
       messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
-    return comment
+    return comment.toModel()
   }
 
   // TODO: add comment to a loaded thread
-  override suspend fun addComment(replyToCommentId: String, body: String): GHPullRequestReviewCommentDTO {
+  override suspend fun addComment(replyToCommentId: String, body: String): GHPRReviewComment {
     val reviewId = loadPendingReview()?.id
     val comment = if (reviewId == null) {
       // not having a review will produce a security error
@@ -180,7 +181,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
       signalThreadsNeedReload()
       messageBus.syncPublisher(GHPRDataOperationsListener.TOPIC).onReviewsChanged()
     }
-    return comment
+    return comment.toModel()
   }
 
   override suspend fun deleteComment(commentId: String) {
@@ -193,8 +194,8 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     }
   }
 
-  override suspend fun updateComment(commentId: String, newText: String): GHPullRequestReviewCommentDTO {
-    val comment = reviewService.updateComment(pullRequestId, commentId, newText)
+  override suspend fun updateComment(commentId: String, newText: String): GHPRReviewComment {
+    val comment = reviewService.updateComment(pullRequestId, commentId, newText).toModel()
     withContext(NonCancellable) {
       updateThreads { updateCommentBody(it, commentId, comment.body) }
     }
@@ -202,9 +203,9 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   }
 
   override suspend fun createThread(reviewId: String, body: String, line: Int, side: Side, startLine: Int, startSide: Side, fileName: String)
-    : GHPullRequestReviewThreadDTO {
+    : GHPRReviewThread {
     try {
-      val thread = reviewService.addThread(reviewId, body, line, side, startLine, startSide, fileName)
+      val thread = reviewService.addThread(reviewId, body, line, side, startLine, startSide, fileName).toModel()
       withContext(NonCancellable) {
         updateThreads { it + thread }
         updateReview(reviewId) { it.copy(commentsCount = it.commentsCount + 1) }
@@ -216,16 +217,16 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     }
   }
 
-  override suspend fun resolveThread(id: String): GHPullRequestReviewThreadDTO {
-    val thread = reviewService.resolveThread(pullRequestId, id)
+  override suspend fun resolveThread(id: String): GHPRReviewThread {
+    val thread = reviewService.resolveThread(pullRequestId, id).toModel()
     withContext(NonCancellable) {
       updateThreads { list -> list.map { if (it.id == thread.id) thread else it } }
     }
     return thread
   }
 
-  override suspend fun unresolveThread(id: String): GHPullRequestReviewThreadDTO {
-    val thread = reviewService.unresolveThread(pullRequestId, id)
+  override suspend fun unresolveThread(id: String): GHPRReviewThread {
+    val thread = reviewService.unresolveThread(pullRequestId, id).toModel()
     withContext(NonCancellable) {
       updateThreads { list -> list.map { if (it.id == thread.id) thread else it } }
     }
@@ -248,7 +249,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     updateReview { if (it?.id == reviewId) updater(it) else it }
   }
 
-  private suspend fun updateThreads(updater: (List<GHPullRequestReviewThreadDTO>) -> List<GHPullRequestReviewThreadDTO>) {
+  private suspend fun updateThreads(updater: (List<GHPRReviewThread>) -> List<GHPRReviewThread>) {
     threadsLoader.updateLoaded {
       try {
         updater(it)
@@ -265,20 +266,56 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
 internal fun GHPullRequestPendingReviewDTO.toModel(): GHPullRequestPendingReview =
   GHPullRequestPendingReview(id, state, comments.totalCount)
 
-private fun updateCommentBody(threads: List<GHPullRequestReviewThreadDTO>, commentId: String, newBody: String) =
+private fun GHPullRequestReviewThreadDTO.toModel(): GHPRReviewThread =
+  GHPRReviewThread(
+    id = id,
+    isResolved = isResolved,
+    isOutdated = isOutdated,
+    path = path,
+    subjectType = subjectType,
+    side = side,
+    line = line,
+    originalLine = originalLine,
+    startSide = startSide,
+    startLine = startLine,
+    originalStartLine = originalStartLine,
+    comments = comments.map { it.toModel() },
+    viewerCanReply = viewerCanReply,
+    viewerCanResolve = viewerCanResolve,
+    viewerCanUnresolve = viewerCanUnresolve,
+  )
+
+private fun GHPullRequestReviewCommentDTO.toModel(): GHPRReviewComment =
+  GHPRReviewComment(
+    id = id,
+    author = author,
+    body = body,
+    createdAt = createdAt,
+    state = state,
+    commit = commit,
+    originalCommit = originalCommit,
+    diffHunk = diffHunk,
+    reviewId = reviewId,
+    viewerCanDelete = viewerCanDelete,
+    viewerCanUpdate = viewerCanUpdate,
+    viewerCanReact = viewerCanReact,
+    reactions = reactions.nodes,
+  )
+
+private fun updateCommentBody(threads: List<GHPRReviewThread>, commentId: String, newBody: String) =
   threads.map {
-    it.copy(commentsNodes = GraphQLNodesDTO(it.comments.map { comment ->
+    it.copy(comments = it.comments.map { comment ->
       if (comment.id == commentId) comment.copy(body = newBody) else comment
-    }))
+    })
   }
 
 private fun removeComment(
-  threads: List<GHPullRequestReviewThreadDTO>,
+  threads: List<GHPRReviewThread>,
   commentId: String,
-): List<GHPullRequestReviewThreadDTO> = threads.mapNotNull {
+): List<GHPRReviewThread> = threads.mapNotNull {
   val comments = it.comments.filter { comment -> comment.id != commentId }
   if (comments.isEmpty())
     null
   else
-    it.copy(commentsNodes = GraphQLNodesDTO(comments))
+    it.copy(comments = comments)
 }

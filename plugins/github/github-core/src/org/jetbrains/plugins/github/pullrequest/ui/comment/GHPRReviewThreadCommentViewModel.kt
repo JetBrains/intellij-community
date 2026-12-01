@@ -19,10 +19,10 @@ import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.GHReaction
 import org.jetbrains.plugins.github.api.data.GHReactionContent
 import org.jetbrains.plugins.github.api.data.GHUser
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentState
 import org.jetbrains.plugins.github.pullrequest.comment.ui.GHPRReviewCommentBodyViewModel
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
+import org.jetbrains.plugins.github.pullrequest.data.GHPRReviewComment
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
 import org.jetbrains.plugins.github.pullrequest.ui.emoji.GHReactionViewModelImpl
 import org.jetbrains.plugins.github.pullrequest.ui.emoji.GHReactionsViewModel
@@ -59,7 +59,7 @@ internal class UpdateableGHPRReviewThreadCommentViewModel(
   dataContext: GHPRDataContext,
   dataProvider: GHPRDataProvider,
   viewModelWithTextCompletion: GHViewModelWithTextCompletion,
-  initialDataWithIndex: IndexedValue<GHPullRequestReviewCommentDTO>,
+  initialDataWithIndex: IndexedValue<GHPRReviewComment>,
   threadId: String,
   threadIsResolvedFlow: StateFlow<Boolean>,
 ) : GHPRReviewThreadCommentViewModel, GHViewModelWithTextCompletion by viewModelWithTextCompletion {
@@ -95,7 +95,7 @@ internal class UpdateableGHPRReviewThreadCommentViewModel(
   private val _editVm = MutableStateFlow<EditViewModel?>(null)
   override val editVm: StateFlow<CodeReviewTextEditingViewModel?> = _editVm.asStateFlow()
 
-  private val reactions: StateFlow<List<GHReaction>> = dataState.mapState { it.value.reactions.nodes }
+  private val reactions: StateFlow<List<GHReaction>> = dataState.mapState { it.value.reactions }
   override val reactionsVm: GHReactionsViewModel = GHReactionViewModelImpl(
     cs, id, reactions, currentUser, dataContext.reactionsService, reactionIconsProvider
   )
@@ -122,7 +122,7 @@ internal class UpdateableGHPRReviewThreadCommentViewModel(
     }
   }
 
-  fun update(data: IndexedValue<GHPullRequestReviewCommentDTO>) {
+  fun update(data: IndexedValue<GHPRReviewComment>) {
     dataState.value = data
   }
 
