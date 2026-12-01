@@ -31,7 +31,7 @@
       "name": "air-slow",
       "axis": "category",
       "excludedFromBroadRuns": "fast-lane",
-      "description": "An IDE-free target that is slow by nature: it sweeps many cases through the platform editor of an open project, it creates the production preview of each entry of the showcase catalog, it starts many processes, it starts a real Git process, it checks many generated seeds through a durable store, it measures the cost of many calls and checks no time, or it bounds the work, the heap, or the loaded classes of a large input or of a cold JVM. Only `BT --lane fast` leaves it out. A directory run, `BT --lane all`, and the CI configurations run it."
+      "description": "An IDE-free target that is slow by nature: the cost is the point of its tests. Such a test sweeps many cases, measures a cost, bounds a large input or a cold JVM, or starts real processes such as Git. A wait on a real timer is no such cost; virtual time fixes it. Only `BT --lane fast` leaves the target out. A directory run, `BT --lane all`, and the CI configurations run it. A slow class in a module of the fast lane carries the JUnit tag `air-slow`."
     },
     {
       "name": "air-integration-ui-flow",
