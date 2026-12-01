@@ -60,8 +60,9 @@ class ProjectRootManagerImplTest {
           """.trimIndent())
       }
 
+      // the write action that applies the new SDK name also fires the event, and a read action cannot run in the middle of it
       waitUntil {
-        "corretto-17" == ProjectRootManagerEx.getInstanceEx(project).projectSdkName
+        readAction { "corretto-17" == ProjectRootManagerEx.getInstanceEx(project).projectSdkName }
       }
 
       Assertions.assertThat(count).hasValue(1)
@@ -106,9 +107,5 @@ class ProjectRootManagerImplTest {
 
       Assertions.assertThat(count).hasValue(0)
     }
-  }
-
-  private suspend fun awaitWriteActions() {
-    readAction { } // custom read action in order to dispatch pending WAs; it will execute after all pending WAs
   }
 }
