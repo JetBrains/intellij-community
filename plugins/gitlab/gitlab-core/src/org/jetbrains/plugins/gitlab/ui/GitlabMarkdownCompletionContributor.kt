@@ -8,6 +8,7 @@ import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.completion.PrioritizedLookupElement
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
+import com.intellij.collaboration.api.HttpStatusErrorException
 import com.intellij.collaboration.ui.codereview.avatar.Avatar
 import com.intellij.collaboration.util.ComputedResult
 import com.intellij.collaboration.util.onFailure
@@ -26,9 +27,11 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
+import org.jetbrains.plugins.gitlab.api.GitLabApiUtil
 import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.exception.GitLabRateLimitErrorUtil
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
+import java.io.IOException
 import javax.swing.Icon
 
 
@@ -137,14 +140,14 @@ internal class GitlabMarkdownCompletionContributor : CompletionContributor(), Du
   }.collect()
 
   /**
-   * A rate limit error is no defect of the IDE, so it gets a notification instead of an error report.
+   * An API error is no defect of the IDE, so it doesn't get an error report.
    */
   private fun reportError(project: Project?, vmCompletion: GitLabViewModelWithTextCompletion, errorMessage: String, error: Throwable) {
-    if (error is GitLabRateLimitExceededException) {
-      if (project != null && vmCompletion.shouldWarnAboutRateLimit(error)) GitLabRateLimitErrorUtil.notifyCompletionFailed(project, error)
-    }
-    else {
-      LOG.error(errorMessage, error)
+    when {
+      error is GitLabRateLimitExceededException ->
+        if (project != null && vmCompletion.shouldWarnAboutRateLimit(error)) GitLabRateLimitErrorUtil.notifyCompletionFailed(project, error)
+      error is IOException || error is HttpStatusErrorException || GitLabApiUtil.isAuthorizationError(error) -> LOG.warn(errorMessage, error)
+      else -> LOG.error(errorMessage, error)
     }
   }
 

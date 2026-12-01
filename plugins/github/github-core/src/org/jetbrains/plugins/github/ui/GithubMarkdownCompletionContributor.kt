@@ -8,6 +8,7 @@ import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.completion.PrioritizedLookupElement
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
+import com.intellij.collaboration.api.graphql.GraphQLFileNotFoundException
 import com.intellij.collaboration.ui.codereview.avatar.Avatar
 import com.intellij.collaboration.util.IncrementallyComputedValue
 import com.intellij.collaboration.util.consumeIncrementally
@@ -17,8 +18,10 @@ import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.DumbAware
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.plugins.github.api.data.GHUser
+import org.jetbrains.plugins.github.exceptions.GithubJsonException
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHViewModelWithTextCompletion
 import org.jetbrains.plugins.github.ui.icons.GHAvatarIconsProvider
+import java.io.IOException
 
 private val LOG: Logger = logger<GithubMarkdownCompletionContributor>()
 
@@ -54,8 +57,20 @@ internal class GithubMarkdownCompletionContributor : CompletionContributor(), Du
       batchConsumer = { users ->
         customResult.addAllElements(users.map { createLookupElement(avatarIconsProvider, it, priority) })
       },
-      onError = { LOG.error("Error fetching GitHub users for completion", it) },
+      onError = ::reportError,
     )
+  }
+
+  /**
+   * An API error is no defect of the IDE, so it doesn't get an error report.
+   */
+  private fun reportError(error: Throwable) {
+    val message = "Error fetching GitHub users for completion"
+    when (error) {
+      is GraphQLFileNotFoundException, is GithubJsonException -> LOG.error(message, error)
+      is IOException -> LOG.warn(message, error)
+      else -> LOG.error(message, error)
+    }
   }
 
   private fun createLookupElement(
