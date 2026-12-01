@@ -30,7 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
@@ -316,6 +316,20 @@ internal class GhosttyTerminalSessionSnapshotTest {
       assertThat(collector.documentText()).isBlank()
     }
 
+  @Test
+  fun `a failure of the output of the connector ends the session`() =
+    runSnapshotTest { session, connector, collector ->
+      connector.send(TerminalProcessOutput.Text("before"))
+      collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("before") }
+
+      connector.fail(IllegalStateException("The test fails the read"))
+
+      // Not `TerminalSessionTerminatedEvent`: the end cancels the scope of the collector, so the collector can miss the event.
+      while (!session.isClosed) {
+        delay(10.milliseconds)
+      }
+    }
+
   /**
    * Starts a [GhosttyTerminalSession] over a [ScriptedConnector] with a persistent output collector, and runs [test].
    * The session scope runs on [Dispatchers.Default], so that a wait of [test] does not stop the session.
@@ -352,14 +366,14 @@ internal class GhosttyTerminalSessionSnapshotTest {
 }
 
 /**
- * A connector of a persistent process that the test drives. [send] adds an item to [output].
+ * A connector that the test drives. [send] adds an item to [output], and [fail] fails the current collection of [output].
  * [nextCall] gives the writes, the resizes and the clears of the buffer, in the order of the calls.
  *
  * TODO: generalize this approach of mocking [TerminalProcessConnector]
  *  and replace [com.intellij.terminal.tests.reworked.util.LoopbackTtyConnector] in tests?
  */
 private class ScriptedConnector : TerminalProcessConnector {
-  private val items = Channel<TerminalProcessOutput>(Channel.UNLIMITED)
+  private val items = Channel<Result<TerminalProcessOutput>>(Channel.UNLIMITED)
   private val calls = Channel<ConnectorCall>(Channel.UNLIMITED)
 
   override val processInfo: TerminalProcessInfo = object : TerminalProcessInfo {
@@ -371,10 +385,17 @@ private class ScriptedConnector : TerminalProcessConnector {
     override suspend fun currentWorkingDirectory(): String? = null
   }
 
-  override val output: Flow<TerminalProcessOutput> = items.receiveAsFlow()
+  override val output: Flow<TerminalProcessOutput> = flow {
+    for (item in items) emit(item.getOrThrow())
+  }
 
   fun send(item: TerminalProcessOutput) {
-    items.trySend(item).getOrThrow()
+    items.trySend(Result.success(item)).getOrThrow()
+  }
+
+  /** The current collection of [output] throws [cause]. */
+  fun fail(cause: Throwable) {
+    items.trySend(Result.failure(cause)).getOrThrow()
   }
 
   /** The next call of the session, or null if no call comes in time. */

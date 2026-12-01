@@ -96,6 +96,9 @@ internal class TerminalPersistentSession private constructor(
   /** Used only on [inputDispatcher]. */
   private var ptyGridSize: TerminalGridSize = options.geometry.gridSize
 
+  /** True after the first failure of [mirror]. Guarded by [mutex]. */
+  private var isMirrorFailureLogged: Boolean = false
+
   private val isReadLoopStarted = AtomicBoolean(false)
   private val isTerminating = AtomicBoolean(false)
   private val terminated = CompletableDeferred<Unit>()
@@ -231,10 +234,10 @@ internal class TerminalPersistentSession private constructor(
     val snapshot = try {
       mirror.cut() ?: return false
     }
-    catch (e: Exception) {
-      rethrowControlFlowException(e)
+    catch (t: Throwable) {
+      rethrowControlFlowException(t)
       // A cut again can fail the same way. So the attach continues without a snapshot.
-      LOG.error("Failed to take a snapshot of the persistent session $id. The client keeps its terminal state", e)
+      LOG.error("Failed to take a snapshot of the persistent session $id. The client keeps its terminal state", t)
       TerminalPersistentSessionOutputEvent.SnapshotFailed
     }
     if (snapshot is TerminalPersistentSessionOutputEvent.Snapshot) {
@@ -247,7 +250,7 @@ internal class TerminalPersistentSession private constructor(
 
   /** Call under [mutex]. */
   private fun resizeMirror(geometry: TerminalGridGeometryDto) {
-    if (mirror.resize(geometry.toEmulatorGeometry())) {
+    if (withMirror(onFailure = false) { it.resize(geometry.toEmulatorGeometry()) }) {
       LOG.debug { "The mirror of the persistent session $id gets the size ${geometry.gridSize}" }
     }
     mirrorGeometry = geometry
@@ -280,7 +283,7 @@ internal class TerminalPersistentSession private constructor(
         if (isResized) resizePty()
       }
       TerminalPersistentSessionInputEvent.ClearBuffer -> mutex.withLock {
-        if (!isClosed && mirror.clearBuffer()) {
+        if (!isClosed && withMirror(onFailure = false) { it.clearBuffer() }) {
           LOG.debug { "The persistent session $id cleared the history of its mirror" }
         }
       }
@@ -317,7 +320,7 @@ internal class TerminalPersistentSession private constructor(
 
   private suspend fun onText(text: String) {
     val target = mutex.withLock {
-      mirror.write(text)
+      withMirror(onFailure = Unit) { it.write(text) }
       val attach = currentAttach
       if (attach != null && !attach.isCut && !attach.end.isCompleted) {
         // The text is in the mirror, so the snapshot of a successful cut has it.
@@ -331,6 +334,28 @@ internal class TerminalPersistentSession private constructor(
     // Outside the mutex: a new attach must not wait while a slow client holds this send.
     if (target != null && !target.send(TerminalPersistentSessionOutputEvent.Output(text)) && target.end.complete(AttachEnd.Lagging)) {
       LOG.info("The client of the persistent session $id took no output for $LAGGING_CLIENT_TIMEOUT. Ending the attach")
+    }
+  }
+
+  /**
+   * Returns the result of [operation] on [mirror], or [onFailure] when the mirror fails. Call under [mutex].
+   * A failure does not end the session, and the mirror takes the next output, as the emulator of the client does.
+   * Logs the first failure only, because a broken mirror can fail at each output.
+   */
+  private inline fun <T> withMirror(onFailure: T, operation: (TerminalMirrorEmulatorHolder) -> T): T {
+    return try {
+      operation(mirror)
+    }
+    catch (t: Throwable) {
+      rethrowControlFlowException(t)
+      if (!isMirrorFailureLogged) {
+        isMirrorFailureLogged = true
+        LOG.error("The mirror of the persistent session $id failed. The session continues. The next failures go to the debug log", t)
+      }
+      else {
+        LOG.debug("The mirror of the persistent session $id failed", t)
+      }
+      onFailure
     }
   }
 
