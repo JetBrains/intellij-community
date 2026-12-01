@@ -72,12 +72,13 @@ public abstract class JavaIntroduceVariableModCommandService {
   public final @NotNull ModCommand introduceVariableCommand(@NotNull ActionContext context,
                                                             @NotNull IntroduceSite site,
                                                             @NotNull ToVariableContext analysis,
-                                                            @Nls @Nullable String familyName) {
-    return introduceVariableCommand(context, site, analysis, familyName, null);
+                                                            @Nls @Nullable String familyName,
+                                                            @NotNull RenameMode renameMode) {
+    return introduceVariableCommand(context, site, analysis, familyName, renameMode, null);
   }
 
   /**
-   * The same command as {@link #introduceVariableCommand(ActionContext, IntroduceSite, ToVariableContext, String)},
+   * The same command as {@link #introduceVariableCommand(ActionContext, IntroduceSite, ToVariableContext, String, RenameMode)},
    * but with an explicit type for the new variable.
    *
    * @param declaredTypeFqn the qualified name of the type to declare the variable with, {@code null} to keep the type
@@ -87,6 +88,7 @@ public abstract class JavaIntroduceVariableModCommandService {
                                                                @NotNull IntroduceSite site,
                                                                @NotNull ToVariableContext analysis,
                                                                @Nls @Nullable String familyName,
+                                                               @NotNull RenameMode renameMode,
                                                                @Nullable String declaredTypeFqn);
 
   /** What a command does when nothing can be extracted: tells the user why, or nothing at all if there is nothing to tell. */
@@ -94,6 +96,14 @@ public abstract class JavaIntroduceVariableModCommandService {
     return analysis instanceof ToVariableContext.Error(@NlsContexts.DialogMessage String message) && message != null
            ? ModCommand.error(message)
            : ModCommand.nop();
+  }
+
+  /** The way in which the command of {@link #introduceVariableCommand} renames the variable that it creates. */
+  public enum RenameMode {
+    /** Invokes inline rename */
+    INLINE,
+    /** Invokes rename in template */
+    TEMPLATE
   }
 
   /**

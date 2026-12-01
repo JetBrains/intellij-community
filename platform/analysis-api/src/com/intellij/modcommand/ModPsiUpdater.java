@@ -18,6 +18,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -135,6 +136,20 @@ public interface ModPsiUpdater extends ModNavigator {
    * @return a builder that allows you to create a template.
    */
   @NotNull ModTemplateBuilder templateBuilder();
+
+  /**
+   * Starts a template that renames {@code element} in the editor, as an alternative to {@link #rename(PsiNameIdentifierOwner, List)}.
+   * The name of {@code element} and each of {@code references} are the fields of the template, so that every reference follows the
+   * name while the user types.
+   *
+   * @param element    the declaration to rename; it must have a name identifier.
+   * @param references the references to {@code element} in the files of this updater; the caller finds them.
+   * @param suggestedNames the suggested names for the rename.
+   */
+  @ApiStatus.Experimental
+  void renameInTemplate(@NotNull PsiNameIdentifierOwner element,
+                        @NotNull Collection<? extends PsiElement> references,
+                        @NotNull List<@NotNull String> suggestedNames);
   
   /**
    * Cancels any changes done previously, displaying an error message with the given text instead.

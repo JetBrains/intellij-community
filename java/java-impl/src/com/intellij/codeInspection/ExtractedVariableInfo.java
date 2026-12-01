@@ -1,9 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection;
 
-import com.intellij.codeInsight.template.impl.ConstantNode;
 import com.intellij.modcommand.ModPsiUpdater;
-import com.intellij.modcommand.ModTemplateBuilder;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.GenericsUtil;
 import com.intellij.psi.JavaPsiFacade;
@@ -31,7 +29,6 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * A local variable extracted from an expression, so that a generated check may test the variable instead of the original
@@ -131,11 +128,6 @@ record ExtractedVariableInfo(PsiLocalVariable variable,
   void templateRename(ModPsiUpdater updater) {
     PsiLocalVariable variable = variable();
     List<PsiReferenceExpression> refs = VariableAccessUtils.getVariableReferences(variable);
-    ModTemplateBuilder builder = updater.templateBuilder();
-    builder.field(Objects.requireNonNull(variable.getNameIdentifier()), "var",
-                  new ConstantNode(variable.getName()).withLookupStrings(names()));
-    for (PsiReferenceExpression ref : refs) {
-      builder.field(ref, "var", "var", false);
-    }
+    updater.renameInTemplate(variable, refs, names());
   }
 }
