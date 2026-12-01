@@ -32,13 +32,17 @@ fun PyClassLikeType.isProtocol(context: TypeEvalContext): Boolean = containsProt
 fun PyClass.isProtocol(context: TypeEvalContext): Boolean = containsProtocol(getSuperClassTypes(context))
 
 /** Whether this type is a callback protocol: a protocol whose only member is `__call__`. */
-fun PyClassLikeType.isCallbackProtocol(context: TypeEvalContext): Boolean {
-  if (!isProtocol(context)) return false
+fun PyClassLikeType.isCallbackProtocol(context: TypeEvalContext): Boolean =
+  isProtocol(context) && getAllProtocolMembers(context).map { it.name }.toSet() == setOf(PyNames.CALL)
+
+/** The protocol members of this protocol and of each protocol ancestor, one member for each name. */
+internal fun PyClassLikeType.getAllProtocolMembers(context: TypeEvalContext): List<PyTypeMember> =
   // getProtocolMembers looks only one level up, so read the members of each protocol ancestor too
-  val protocols = sequenceOf(this) + getAncestorTypes(context).asSequence().filterNotNull().filter { it.isProtocol(context) }
-  val memberNames = protocols.flatMap { it.getProtocolMembers(context) }.map { it.name }.toSet()
-  return memberNames == setOf(PyNames.CALL)
-}
+  getProtocolChain(context).flatMap { it.getProtocolMembers(context) }.distinctBy { it.name }.toList()
+
+/** This type and each of its ancestors that is a protocol. */
+internal fun PyClassLikeType.getProtocolChain(context: TypeEvalContext): Sequence<PyClassLikeType> =
+  sequenceOf(this) + getAncestorTypes(context).asSequence().filterNotNull().filter { it.isProtocol(context) }
 
 /**
  * Whether this type is an instance of a [callback protocol][isCallbackProtocol] with one signature. An overloaded

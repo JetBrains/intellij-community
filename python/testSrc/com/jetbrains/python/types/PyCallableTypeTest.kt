@@ -4156,6 +4156,122 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       y: Callback = f
       #             └ WARNING Expected type 'Callback', got 'def f(arg: int) -> int' instead
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `function against protocol with call and function attributes`() = test("""
+      from types import CodeType
+      from typing import Any, Protocol
+
+      class WithFunctionAttributes(Protocol):
+          __defaults__: tuple[Any, ...] | None
+          __doc__: str | None
+          __code__: CodeType
+          def __call__(self, arg: int) -> int: ...
+
+      class WithWrongAttributeType(Protocol):
+          __defaults__: int
+          def __call__(self, arg: int) -> int: ...
+
+      class WithOtherAttribute(Protocol):
+          __wrapped__: Any
+          def __call__(self, arg: int) -> int: ...
+
+      def f(arg: int) -> int: ...
+      def g(arg: str) -> int: ...
+
+      x: WithFunctionAttributes = f
+      y: WithFunctionAttributes = g
+      #                           └ WARNING Expected type 'WithFunctionAttributes', got 'def g(arg: str) -> int' instead
+      z: WithWrongAttributeType = f
+      #                           └ WARNING Expected type 'WithWrongAttributeType', got 'def f(arg: int) -> int' instead
+      w: WithOtherAttribute = f
+      #                       └ WARNING Expected type 'WithOtherAttribute', got 'def f(arg: int) -> int' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `function against protocol that inherits call`() = test("""
+      from typing import Any, Protocol
+
+      class Base(Protocol):
+          def __call__(self, x: int) -> int: ...
+
+      class InheritedCall(Base, Protocol):
+          pass
+
+      class InheritedCallDefaults(Base, Protocol):
+          __defaults__: tuple[Any, ...] | None
+
+      class InheritedCallDefault(Base, Protocol):
+          def default(self) -> None: ...
+
+      def f(x: int) -> int: ...
+      def g(x: str) -> int: ...
+
+      a: InheritedCall = f
+      b: InheritedCallDefaults = f
+      c: InheritedCall = g
+      #                  └ WARNING Expected type 'InheritedCall', got 'def g(x: str) -> int' instead
+      d: InheritedCallDefault = f
+      #                         └ WARNING Expected type 'InheritedCallDefault', got 'def f(x: int) -> int' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `function against protocol with call declared in a method`() = test("""
+      from typing import Protocol
+
+      class Outer:
+          def test_it(self) -> None:
+              class Named(Protocol):
+                  name: str
+                  def __call__(self) -> None: ...
+
+              def f() -> None: ...
+
+              x: Named = f
+      #                  └ WARNING Expected type 'Named', got 'def f() -> None' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `function against protocol with call that assigns an attribute through self`() = test("""
+      from typing import Protocol
+
+      class Callback(Protocol):
+          def __call__(self, arg: int) -> None:
+              self.x = 1
+
+      def f(arg: int) -> None: ...
+
+      x: Callback = f
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93247"])
+    fun `overloaded function against protocol with call and another member`() = test("""
+      from typing import Protocol, overload
+
+      class WithDefault(Protocol):
+          def __call__(self, x: int) -> int: ...
+          def default(self) -> None: ...
+
+      class WithDefaults(Protocol):
+          __defaults__: tuple[int, ...] | None
+          def __call__(self, x: int) -> int: ...
+
+      @overload
+      def h(x: int) -> int: ...
+      @overload
+      def h(x: str) -> str: ...
+      def h(x: int | str) -> int | str:
+          return x
+
+      x: WithDefault = h
+      #                └ WARNING Expected type 'WithDefault', got 'Overload[def h(x: int) -> int, def h(x: str) -> str]' instead
+      y: WithDefaults = h
+      """.trimIndent())
   }
 
   @Nested
