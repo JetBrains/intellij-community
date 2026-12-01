@@ -13,6 +13,7 @@ import com.intellij.lang.ASTNode;
 import com.intellij.lang.folding.FoldingBuilder;
 import com.intellij.lang.folding.FoldingDescriptor;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.util.TextRange;
@@ -42,6 +43,7 @@ public final class JsonFoldingBuilder implements FoldingBuilder, DumbAware {
   private static void collectDescriptorsRecursively(@NotNull ASTNode node,
                                                     @NotNull Document document,
                                                     @NotNull List<FoldingDescriptor> descriptors) {
+    ProgressManager.checkCanceled();
     final IElementType type = node.getElementType();
     if ((type == JsonElementTypes.OBJECT || type == JsonElementTypes.ARRAY) && spanMultipleLines(node, document)) {
       descriptors.add(new FoldingDescriptor(node, node.getTextRange()));
