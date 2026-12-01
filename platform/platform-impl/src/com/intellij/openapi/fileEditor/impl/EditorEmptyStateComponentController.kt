@@ -10,6 +10,7 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.editor.impl.awaitEditorClassesPreparation
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.toolWindow.InternalDecoratorImpl
@@ -479,6 +480,8 @@ internal class EditorEmptyStateComponentController(
           }
           // the gate may also have been closed after this creation started, so it is awaited whether it was held at that point or not
           awaitPresentationAllowed()
+          // component can create an editor during mount, let's avoid doing it from EDT
+          awaitEditorClassesPreparation()
         }
         // `Dispatchers.EDT`, not `Dispatchers.UI`: mounting takes the write-intent lock (see [mount]), and the strict UI dispatcher
         // forbids taking it outright. `ModalityState.any()`, like the hold hops in `IdeProjectFrameAllocator`, so a modal dialog

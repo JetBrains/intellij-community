@@ -31,6 +31,9 @@ interface EditorEmptyStateComponentProvider {
    *
    * The component is not necessarily shown as soon as it is returned — the host may be holding presentation back while startup still
    * decides what the editor area will show.
+   *
+   * The host shows a [Kind.RICH] component after the BG preparation of the editor classes.
+   * Thus, the component can create an editor when it enters the hierarchy.
    */
   suspend fun createComponent(splitters: EditorsSplitters): JComponent?
 
