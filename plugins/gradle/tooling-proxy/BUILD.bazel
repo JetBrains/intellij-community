@@ -77,7 +77,6 @@ jvm_library(
         "//libraries/gradle",
         "@lib//:kotlin-stdlib",
         "//plugins/gradle/tooling-extension-api:toolingExtension",
-        "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
         "//plugins/gradle/tooling-proxy",
         "//libraries/assertj-core",
         "//libraries/junit6",

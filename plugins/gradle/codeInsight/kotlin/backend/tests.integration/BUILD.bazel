@@ -43,7 +43,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//plugins/gradle/codeInsight",
         "//plugins/gradle/codeInsight/backend",
         "//plugins/gradle/codeInsight/kotlin",
         "//plugins/gradle/codeInsight/kotlin/backend",

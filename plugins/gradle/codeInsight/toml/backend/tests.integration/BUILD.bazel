@@ -36,11 +36,7 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//plugins/gradle/codeInsight",
-        "//plugins/gradle/codeInsight/backend",
-        "//plugins/gradle/codeInsight/toml",
         "//plugins/gradle/codeInsight/toml/backend",
-        "//libraries/junit6",
         "//libraries/junit6-params",
         "//plugins/gradle",
         "//plugins/gradle/testFramework",

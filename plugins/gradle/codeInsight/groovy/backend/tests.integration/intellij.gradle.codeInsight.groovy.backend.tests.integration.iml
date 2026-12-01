@@ -8,12 +8,10 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="library" scope="TEST" name="kotlin-stdlib" level="project" />
-    <orderEntry type="module" module-name="intellij.gradle.codeInsight" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.codeInsight.backend" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.codeInsight.groovy" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.codeInsight.groovy.backend" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.assertj.core" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.java" scope="TEST" />
@@ -24,8 +22,6 @@
     <orderEntry type="module" module-name="intellij.java.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.groovy" scope="TEST" />
     <orderEntry type="module" module-name="intellij.groovy.testFramework" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.properties" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.properties.backend" scope="TEST" />
     <orderEntry type="module" module-name="intellij.gradle.java.toml" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.gradle.java.groovy" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.toml" scope="RUNTIME" />

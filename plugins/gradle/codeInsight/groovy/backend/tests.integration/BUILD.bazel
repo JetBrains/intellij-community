@@ -39,12 +39,10 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//plugins/gradle/codeInsight",
         "//plugins/gradle/codeInsight/backend",
         "//plugins/gradle/codeInsight/groovy",
         "//plugins/gradle/codeInsight/groovy/backend",
         "//libraries/assertj-core",
-        "//libraries/junit6",
         "//libraries/junit6-params",
         "//plugins/gradle",
         "//plugins/gradle/java",
@@ -55,8 +53,6 @@ jvm_library(
         "//java/testFramework",
         "//plugins/groovy",
         "//plugins/groovy/testFramework",
-        "//plugins/properties/properties-common:properties",
-        "//plugins/properties:properties-backend",
     ],
 )
 ### auto-generated section `build intellij.gradle.codeInsight.groovy.backend.tests.integration` end

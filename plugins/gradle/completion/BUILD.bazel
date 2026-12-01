@@ -126,7 +126,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "@lib//:kotlin-stdlib",
         "//platform/analysis-api:analysis",
-        "//platform/analysis-impl",
         "//platform/util/text-matching",
         "//plugins/gradle/completion",
         "//plugins/repository-search/completion",

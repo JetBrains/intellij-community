@@ -154,33 +154,6 @@
         </SOURCES>
       </library>
     </orderEntry>
-    <orderEntry type="module-library" scope="TEST">
-      <library name="com.google.inject:guice-no_aop:4.0" type="repository">
-        <properties maven-id="com.google.inject:guice:4.0">
-          <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/google/inject/guice/4.0/guice-4.0.jar">
-              <sha256sum>b378ffc35e7f7125b3c5f3a461d4591ae1685e3c781392f0c854ed7b7581d6d2</sha256sum>
-            </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/javax/inject/javax.inject/1/javax.inject-1.jar">
-              <sha256sum>91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff</sha256sum>
-            </artifact>
-          </verification>
-          <exclude>
-            <dependency maven-id="aopalliance:aopalliance" />
-            <dependency maven-id="com.google.guava:guava" />
-          </exclude>
-        </properties>
-        <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/inject/guice/4.0/guice-4.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/javax/inject/javax.inject/1/javax.inject-1.jar!/" />
-        </CLASSES>
-        <JAVADOC />
-        <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/inject/guice/4.0/guice-4.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/javax/inject/javax.inject/1/javax.inject-1-sources.jar!/" />
-        </SOURCES>
-      </library>
-    </orderEntry>
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.maven.server.eventListener" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.maven.resolver.provider" scope="TEST" />
