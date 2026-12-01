@@ -106,11 +106,11 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
   }
 
   /**
-   * The first lex of a large Kotlin file, the case of IJPL-263626. JetBrains Light highlights Kotlin with the bundled grammar,
-   * and the editor waits for this lex before it shows the file.
+   * The lex of a large Kotlin file with empty caches, the case of IJPL-263626.
+   * JetBrains Light highlights Kotlin with the bundled grammar. The editor waits for this lex before it shows the file.
    *
-   * Each attempt wires a new matcher as `TextMateSyntaxHighlighterFactory` wires it, so the regex and match-rule caches
-   * start empty, as at the first open of the file.
+   * Each attempt wires a new matcher as `TextMateSyntaxHighlighterFactory` wires it, so the regex and match-rule caches start empty.
+   * The editor shares one matcher across all files, so the caches are empty only at the first TextMate lex after the start.
    */
   fun testPerformanceKotlinFirstLex() {
     val file = File(PlatformTestUtil.getCommunityPath() + "/platform/platform-impl/src/com/intellij/openapi/fileEditor/impl/FileEditorManagerImpl.kt")

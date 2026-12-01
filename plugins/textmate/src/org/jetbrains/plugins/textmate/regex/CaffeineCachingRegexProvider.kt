@@ -16,9 +16,12 @@ class CaffeineCachingRegexProvider(private val regexFactory: RegexFactory) : Reg
     regexFactory.regex(pattern)
   }
 
+  /**
+   * The size bound alone limits the cache. It has no expiry by time.
+   * The lexer reads the cache once per child rule per offset, and an expiry policy adds a clock read to each read.
+   */
   private val REGEX_CACHE: LoadingCache<CharSequence, RegexFacade> = Caffeine.newBuilder()
     .maximumSize(1000)
-    .expireAfterAccess(1, TimeUnit.MINUTES)
     .removalListener { _: CharSequence?, v: RegexFacade?, _ -> v?.close() }
     .executor(Dispatchers.Default.asExecutor())
     .build(regexLoader)

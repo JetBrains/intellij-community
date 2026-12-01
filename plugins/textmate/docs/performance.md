@@ -97,3 +97,34 @@ so the cost is quadratic in the line length, like the hash in the previous secti
 The long-line case drops by almost half, and even `testPerformancePowerShell` gains a little,
 because the fast path removes the scans on every line. The control case swings by more than
 30 % between runs in every measurement set, so its movement here carries no signal.
+
+### The regex cache has no expiry by time (December 2026)
+
+**What the code did.** `CaffeineCachingRegexProvider` kept the compiled regexes in a Caffeine cache with
+`maximumSize(1000)` and `expireAfterAccess(1 min)`. The matcher reads the cache once per child rule
+per lexer step.
+
+**Why it was slow.** The expiry policy reads the clock, checks the expiry and writes the access time on each read.
+IJPL-263626 shows the cost in JetBrains Light. A synchronous open of `FileEditorManagerImpl.kt` (3260 lines) waits
+for the first lex of the file. The IDE spends 1.5 to 4.7 s in that lex. In a test JVM the same lex takes about 2 s
+with `-Xint`. So the slow IDE lex is probably interpreted code shortly after the start.
+A JFR profile of that `-Xint` lex gives 14 % to the Caffeine bookkeeping and 11 % to joni.
+An idle minute also expired every regex, and the next lex compiled them again.
+
+**The change.** The size bound alone limits the cache. The removal listener still closes an evicted facade.
+
+**Measured effect** (`testPerformanceKotlinFirstLex`, three runs). The `-Xint` row is the first lex in a new JVM.
+It is measured outside the benchmark, because the benchmark framework does not start with `-Xint`.
+
+| Case | Before | After |
+|---|---|---|
+| first attempt, JIT on (warmup.attempt) | 157 to 184 ms | 129 to 131 ms (−20 %) |
+| attempt.median, JIT on | 30 to 33 ms | 25 to 27 ms (−17 %) |
+| first lex, `-Xint` | 1986 to 2045 ms | 1434 to 1448 ms (−28 %) |
+
+Three ideas were measured and rejected for this case:
+
+- A `ConcurrentHashMap` regex cache: −35 % with `-Xint`, but it has no size bound.
+- The SLRU regex provider of the core: −25 % with `-Xint`, and it takes one global lock for each read.
+- A same-thread Caffeine executor, a lazy `TextMateLexerState` hash, and an index loop over the child rules.
+  All three stay inside the noise.
