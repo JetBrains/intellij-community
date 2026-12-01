@@ -25,5 +25,4 @@ The rest: `accio trace Name` and `accio impact Name` walk the call graph, `accio
 
 - accio indexes the files that git tracks, dot-directories such as `.agents/` included.
 - A `--scope` that names a git-ignored file or a directory under it is read from the working tree, for example `--scope out/air/`. A directory outside the repository is read from disk.
-- `--mode regex` has no look-around. Use `rg.cmd --pcre2` for it.
 - For dead code, use `accio unused` with the `duplicate-and-dead-code` skill.
