@@ -78,7 +78,7 @@ internal class FakeToolWindowEditorTabSupport(
  * A configurable [ToolWindowEditorTabPersistenceProvider] used by the `tabInEditor` tests.
  *
  * [canSerializeResult] controls the [canSerialize] behavior. A test can change it after a tab is created
- * to emulate content that can no longer be serialized.
+ * to emulate content that can no longer be serialized. [canClosePendingStates] controls [filterPendingStatesToClose].
  * [serializeAction] and [deserializeAction] can emulate specific conversion logic and return custom results.
  * [serializeInvocations], [deserializeInvocations] and [releasePendingStateInvocations] record the arguments passed to the provider,
  * allowing tests to verify that the platform attempts to save/restore the correct contents.
@@ -92,6 +92,8 @@ internal class FakeToolWindowEditorTabPersistenceProvider(
   val serializeInvocations: MutableList<Content> = mutableListOf()
   val deserializeInvocations: MutableList<Element> = mutableListOf()
   val releasePendingStateInvocations: MutableList<Element> = mutableListOf()
+  var canClosePendingStates: Boolean = true
+  val filterPendingStatesToCloseInvocations: MutableList<List<Element>> = mutableListOf()
 
   override fun canSerialize(content: Content): Boolean {
     return canSerializeResult
@@ -109,6 +111,11 @@ internal class FakeToolWindowEditorTabPersistenceProvider(
 
   override fun releasePendingState(project: Project, element: Element) {
     releasePendingStateInvocations += element
+  }
+
+  override fun filterPendingStatesToClose(project: Project, states: List<Element>): List<Element> {
+    filterPendingStatesToCloseInvocations += states
+    return if (canClosePendingStates) states else emptyList()
   }
 }
 
