@@ -5,7 +5,6 @@ import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.asObservableIn
 import com.intellij.collaboration.ui.codereview.list.error.ErrorStatusPanelFactory
-import com.intellij.collaboration.ui.util.bindComboBoxTextIn
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.collaboration.ui.util.bindValidationOnApplyIn
 import com.intellij.icons.AllIcons
@@ -26,6 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginErrorStatusPresenter
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JLabel
+import javax.swing.JTextField
 
 internal object GitLabOAuthLoginInputPanelFactory {
   fun createIn(
@@ -44,15 +44,18 @@ internal object GitLabOAuthLoginInputPanelFactory {
         comboBox(vm.servers)
           .applyToComponent {
             isEditable = true
+            val editorField = editor.editorComponent as? JTextField ?: return@applyToComponent
+            editorField.bindTextIn(cs, vm.serverUri.valueFlow) { vm.serverUri.value = it }
           }
-          .bindComboBoxTextIn(cs, vm.serverUri.valueFlow) { vm.serverUri.value = it }
           .bindValidationOnApplyIn(cs, vm.serverUri)
           .align(AlignX.FILL)
           .resizableColumn().enabledIf(editable.mapState { it && !serverFieldDisabled }.asObservableIn(cs))
       }
       row(GitLabBundle.message("account.oauth.client.id.label")) {
         textField()
-          .bindTextIn(cs, vm.clientId.valueFlow) { vm.clientId.value = it }
+          .applyToComponent {
+            bindTextIn(cs, vm.clientId.valueFlow) { vm.clientId.value = it }
+          }
           .bindValidationOnApplyIn(cs, vm.clientId)
           .comment(GitLabBundle.message("account.oauth.client.id.empty"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
           .align(AlignX.FILL)

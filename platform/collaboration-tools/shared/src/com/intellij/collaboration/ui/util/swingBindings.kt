@@ -16,7 +16,6 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.Disposer
@@ -24,7 +23,6 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.ui.CollectionListModel
 import com.intellij.ui.MutableCollectionComboBoxModel
 import com.intellij.ui.components.JBList
-import com.intellij.ui.components.JBTextField
 import com.intellij.ui.components.panels.Wrapper
 import com.intellij.ui.dsl.builder.Cell
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -54,7 +52,6 @@ import javax.swing.JComponent
 import javax.swing.JEditorPane
 import javax.swing.JLabel
 import javax.swing.JPanel
-import javax.swing.JTextField
 import javax.swing.JToggleButton
 import javax.swing.ListModel
 import javax.swing.border.Border
@@ -496,16 +493,6 @@ fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: StateFlow<Bo
 }
 
 @RequiresEdt
-fun Cell<JToggleButton>.bindSelectedIn(
-  scope: CoroutineScope,
-  isSelected: StateFlow<Boolean>,
-  onSelected: (selected: Boolean) -> Unit,
-): Cell<JToggleButton> =
-  applyToComponent {
-    bindSelectedIn(scope, isSelected, onSelected)
-  }
-
-@RequiresEdt
 fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: StateFlow<T?>, onSelected: (T?) -> Unit) {
   @Suppress("UNCHECKED_CAST")
   addSelectionChangeListenerIn(scope) { onSelected(selectedItem as T?) }
@@ -516,29 +503,6 @@ fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: StateFl
     }
   }
 }
-
-@RequiresEdt
-fun Cell<JBTextField>.bindTextIn(cs: CoroutineScope, flow: StateFlow<String>, onTextChange: (String) -> Unit): Cell<JBTextField> =
-  applyToComponent {
-    this@applyToComponent.bindTextIn(cs, flow, onTextChange)
-  }
-
-@RequiresEdt
-fun Cell<ComboBox<String>>.bindComboBoxTextIn(
-  cs: CoroutineScope,
-  flow: StateFlow<String>,
-  onTextChange: (String) -> Unit,
-): Cell<ComboBox<String>> =
-  applyToComponent {
-    val editorField = editor.editorComponent as? JTextField ?: return@applyToComponent
-    editorField.bindTextIn(cs, flow, onTextChange)
-  }
-
-@RequiresEdt
-fun <T> Cell<ComboBox<T>>.bindSelectedItemIn(scope: CoroutineScope, flow: StateFlow<T?>, onSelected: (T?) -> Unit): Cell<ComboBox<T>> =
-  applyToComponent {
-    model.bindSelectedItemIn(scope, flow, onSelected)
-  }
 
 @ApiStatus.Internal
 @RequiresEdt

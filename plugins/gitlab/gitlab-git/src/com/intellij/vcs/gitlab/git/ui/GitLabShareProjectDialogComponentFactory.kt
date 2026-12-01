@@ -62,7 +62,9 @@ internal object GitLabShareProjectDialogComponentFactory {
             else JLabel("${value.server.toURI().host} - ${value.name}")
           })
             .label(GitLabBundle.message("share.dialog.account.label"), LabelPosition.TOP)
-            .bindSelectedItemIn(cs, vm.account.valueFlow) { vm.account.value = it }
+            .applyToComponent {
+              model.bindSelectedItemIn(cs, vm.account.valueFlow) { vm.account.value = it }
+            }
             .bindValidationOnApplyIn(cs, vm.account)
             .align(AlignX.FILL).resizableColumn()
 
@@ -106,7 +108,9 @@ internal object GitLabShareProjectDialogComponentFactory {
                 else -> JLabel(GitLabBundle.message("share.dialog.namespace.none"))
               }
             }).label(GitLabBundle.message("share.dialog.namespace.label"), LabelPosition.TOP)
-              .bindSelectedItemIn(cs, vm.namespace.valueFlow) { vm.namespace.value = it }
+              .applyToComponent {
+                model.bindSelectedItemIn(cs, vm.namespace.valueFlow) { vm.namespace.value = it }
+              }
               .bindValidationOnApplyIn(cs, vm.namespace)
               .align(AlignX.FILL).resizableColumn()
               .applyToComponent {
@@ -130,19 +134,25 @@ internal object GitLabShareProjectDialogComponentFactory {
             row {
               textField()
                 .label(GitLabBundle.message("share.dialog.repositoryName.label"), LabelPosition.TOP)
-                .bindTextIn(cs, vm.repositoryName.valueFlow) { vm.repositoryName.value = it }
+                .applyToComponent {
+                  bindTextIn(cs, vm.repositoryName.valueFlow) { vm.repositoryName.value = it }
+                }
                 .bindValidationOnApplyIn(cs, vm.repositoryName)
                 .align(AlignX.FILL)
 
               checkBox(GitLabBundle.message("share.dialog.private.label"))
                 .selected(true)
-                .bindSelectedIn(cs, vm.isPrivate) { vm.isPrivate.value = it }
+                .applyToComponent {
+                  bindSelectedIn(cs, vm.isPrivate) { vm.isPrivate.value = it }
+                }
             }
 
             row {
               textField()
                 .label(GitLabBundle.message("share.dialog.remoteName.label"), LabelPosition.TOP)
-                .bindTextIn(cs, vm.remoteName.valueFlow) { vm.remoteName.value = it }
+                .applyToComponent {
+                  bindTextIn(cs, vm.remoteName.valueFlow) { vm.remoteName.value = it }
+                }
                 .bindValidationOnApplyIn(cs, vm.remoteName)
                 .align(AlignX.FILL)
             }
@@ -150,7 +160,9 @@ internal object GitLabShareProjectDialogComponentFactory {
             row {
               expandableTextField()
                 .label(GitLabBundle.message("share.dialog.description.label"), LabelPosition.TOP)
-                .bindTextIn(cs, vm.description) { vm.description.value = it }
+                .applyToComponent {
+                  bindTextIn(cs, vm.description) { vm.description.value = it }
+                }
                 .align(AlignX.FILL)
             }
           }
