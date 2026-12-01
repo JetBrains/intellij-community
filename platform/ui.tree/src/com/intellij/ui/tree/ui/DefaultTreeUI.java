@@ -226,6 +226,7 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
   }
 
   private final AtomicBoolean painting = new AtomicBoolean();
+  private boolean cachedRenderersRemovalScheduled;
   private final DispatchThreadValidator validator = new DispatchThreadValidator();
 
   private @Nullable JTree getTree() {
@@ -281,6 +282,19 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
   private void removeCachedRenderers() {
     CellRendererPane pane = painting.get() ? null : rendererPane;
     if (pane != null) pane.removeAll();
+  }
+
+  /**
+   * Removes the cached renderers in a separate AWT event, after the current event.
+   * Rows that share a renderer component then add it to the pane and remove it once per event, not once per row.
+   */
+  private void removeCachedRenderersLater() {
+    if (cachedRenderersRemovalScheduled) return;
+    cachedRenderersRemovalScheduled = true;
+    EdtInvocationManager.getInstance().invokeLater(() -> {
+      cachedRenderersRemovalScheduled = false;
+      removeCachedRenderers();
+    });
   }
 
   @Override
@@ -740,7 +754,7 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
           if (component != null) {
             component.validate();
             size = component.getPreferredSize();
-            removeCachedRenderers();
+            removeCachedRenderersLater();
           }
         }
 
