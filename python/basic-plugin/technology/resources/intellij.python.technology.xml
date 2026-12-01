@@ -3,7 +3,7 @@
     <plugin id="com.intellij.modules.jetbrains.unified"/>
   </dependencies>
   <resource-bundle>messages.PythonTechnologyBundle</resource-bundle>
-  <technology id="python"/>
+  <technology id="python" installPluginIds="Pythonid"/>
 
   <extensions defaultExtensionNs="com.intellij">
     <technology.openedFileDetector technology="python" fileType="Python"/>
