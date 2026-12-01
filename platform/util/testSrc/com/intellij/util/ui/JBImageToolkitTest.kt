@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test
 import java.awt.Image
 import java.awt.MediaTracker
 import java.awt.image.BufferedImage
+import java.awt.image.ImageObserver
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import javax.swing.ImageIcon
 import kotlin.math.roundToInt
@@ -18,18 +21,29 @@ import kotlin.math.roundToInt
 internal class JBImageToolkitTest {
   @Test
   fun `SVG keeps its raster pixels and reports its scale`() {
-    val bytes = """
-      <svg xmlns="http://www.w3.org/2000/svg" width="17" height="13">
-        <rect width="17" height="13" fill="red"/>
-      </svg>
-    """.trimIndent().toByteArray()
     forEachScale { scale ->
-      val icon = ImageIcon(JBImageToolkit.createImage(bytes))
+      val icon = ImageIcon(JBImageToolkit.createImage(svgBytes))
 
       assertThat(icon.imageLoadStatus).isEqualTo(MediaTracker.COMPLETE)
       assertThat(icon.iconWidth).isEqualTo((17 * scale).roundToInt())
       assertThat(icon.iconHeight).isEqualTo((13 * scale).roundToInt())
       assertThat(icon.image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isEqualTo(scale.toDouble())
+    }
+  }
+
+  @Test
+  fun `SVG reports its scale before its dimensions`() {
+    forEachScale { scale ->
+      val image = JBImageToolkit.createImage(svgBytes)
+      val scaleAtDimensions = CompletableFuture<Any?>()
+      JBImageToolkit.prepareImage(image, -1, -1) { img, flags, _, _, _, _ ->
+        if (flags and (ImageObserver.WIDTH or ImageObserver.HEIGHT) != 0) {
+          scaleAtDimensions.complete(img.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null))
+        }
+        flags and (ImageObserver.ALLBITS or ImageObserver.ERROR or ImageObserver.ABORT) == 0
+      }
+
+      assertThat(scaleAtDimensions.get(10, TimeUnit.SECONDS)).isEqualTo(scale.toDouble())
     }
   }
 
@@ -47,6 +61,12 @@ internal class JBImageToolkitTest {
       assertThat(icon.image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isSameAs(Image.UndefinedProperty)
     }
   }
+
+  private val svgBytes = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="13">
+      <rect width="17" height="13" fill="red"/>
+    </svg>
+  """.trimIndent().toByteArray()
 
   private fun forEachScale(test: (Float) -> Unit) {
     val originalScale = JBUIScale.sysScale()

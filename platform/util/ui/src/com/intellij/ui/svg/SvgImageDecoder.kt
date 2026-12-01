@@ -37,10 +37,11 @@ class SvgImageDecoder(
       val colorModel = image.colorModel
       val scale = (image as? JBHiDPIScaledImage)?.scale ?: 1.0
 
-      setDimensions(rasterWidth, rasterHeight)
+      // An observer reads the scale when it gets the dimensions.
       setProperties(Hashtable<String, Double>(2).apply {
         put(JBImageToolkit.IMAGE_SCALE_PROPERTY, scale)
       })
+      setDimensions(rasterWidth, rasterHeight)
       setColorModel(colorModel)
 
       val pixels = image.raster.getDataElements(0, 0, rasterWidth, rasterHeight, null) as IntArray

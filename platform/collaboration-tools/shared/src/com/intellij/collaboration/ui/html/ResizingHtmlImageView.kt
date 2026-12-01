@@ -339,7 +339,7 @@ private class ImageLoader(
       state = State.Loaded(img, dim)
     }
     else if (state !is State.Loaded) {
-      state = State.Loading(dimension.takeIf { width >= 0 && height >= 0 })
+      state = State.Loading(dimension.takeIf { it.width >= 0 && it.height >= 0 }?.let { getUserSize(img, it.width, it.height) })
     }
 
     return flags and ImageObserver.ALLBITS == 0
@@ -349,9 +349,11 @@ private class ImageLoader(
     loadingJob?.cancel()
   }
 
-  private fun getImageSize(image: Image): Dimension {
+  private fun getImageSize(image: Image): Dimension = getUserSize(image, ImageUtil.getUserWidth(image), ImageUtil.getUserHeight(image))
+
+  private fun getUserSize(image: Image, width: Int, height: Int): Dimension {
     val scale = image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null) as? Double ?: 1.0
-    return Dimension((ImageUtil.getUserWidth(image) / scale).roundToInt(), (ImageUtil.getUserHeight(image) / scale).roundToInt())
+    return Dimension((width / scale).roundToInt(), (height / scale).roundToInt())
   }
 
   sealed interface State {

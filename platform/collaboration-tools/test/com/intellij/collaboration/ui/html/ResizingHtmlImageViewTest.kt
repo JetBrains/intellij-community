@@ -16,7 +16,9 @@ import java.awt.Rectangle
 import java.awt.Shape
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
+import java.awt.image.ImageConsumer
 import java.awt.image.ImageObserver
+import java.awt.image.ImageProducer
 import java.awt.image.MemoryImageSource
 import java.util.Hashtable
 import javax.swing.JComponent
@@ -160,6 +162,26 @@ internal class ResizingHtmlImageViewTest {
       val layout = renderImage(Dimension(17, 13), image = Toolkit.getDefaultToolkit().createImage(source))
 
       assertThat(layout.image.size).isEqualTo(Dimension(17, 13))
+    }
+  }
+
+  @Test
+  fun `loading image reserves its size in image coordinates`(): Unit = timeoutRunBlocking {
+    for (scale in listOf(1.0, 1.5, 2.0)) {
+      // The producer sends no pixels, so the image stays in the loading state.
+      val producer = object : ImageProducer {
+        override fun addConsumer(ic: ImageConsumer) {}
+        override fun isConsumer(ic: ImageConsumer): Boolean = false
+        override fun removeConsumer(ic: ImageConsumer) {}
+        override fun requestTopDownLeftRightResend(ic: ImageConsumer) {}
+        override fun startProduction(ic: ImageConsumer) {
+          ic.setProperties(Hashtable<String, Any>().apply { put("JBImageToolkit.scale", scale) })
+          ic.setDimensions((17 * scale).roundToInt(), (13 * scale).roundToInt())
+        }
+      }
+      val layout = renderImage(Dimension(17, 13), image = Toolkit.getDefaultToolkit().createImage(producer))
+
+      assertThat(layout.image.size).describedAs("scale %s", scale).isEqualTo(Dimension(17, 13))
     }
   }
 
