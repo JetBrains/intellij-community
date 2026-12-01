@@ -23,6 +23,7 @@ import org.jetbrains.annotations.NonNls
 @VisibleToClasses(
   "com.intellij.openapi.fileChooser.impl.LocalFileChooserFactory",
   "com.intellij.platform.containerEngine.docker.eel.DockerEelDescriptor",
+  "com.intellij.platform.containerEngine.podman.eel.PodmanEelDescriptor",
   "com.intellij.platform.eel.tcp.TcpEelDescriptor",
   "com.intellij.platform.ide.impl.wsl.WslEelDescriptor",
   "com.intellij.platform.ijent.ssh.SshEelDescriptor",
@@ -60,6 +61,7 @@ enum class SshForwardingConsentPolicy {
 @ApiStatus.Internal
 @VisibleToClasses(
   "com.intellij.platform.containerEngine.docker.eel.DockerEelDescriptor",
+  "com.intellij.platform.containerEngine.podman.eel.PodmanEelDescriptor",
   "com.intellij.platform.ijent.ssh.SshEelDescriptor",
   "com.intellij.platform.ijent.ssh.impl.IjentSshAgentForwardingService",
   "com.intellij.platform.ijent.ssh.impl.IjentSshAgentForwardingServiceTest",
