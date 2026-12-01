@@ -5,56 +5,75 @@ import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInsight.intention.IntentionActionDelegate;
 import com.intellij.codeInspection.ex.QuickFixWrapper;
+import com.intellij.compiler.CompilerReferenceService;
 import com.intellij.compiler.inspection.ChangeSuperClassFix;
 import com.intellij.compiler.inspection.FrequentlyUsedInheritorInspection;
-import com.intellij.java.compiler.CompilerReferencesTestBase;
 import com.intellij.openapi.util.Pair;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.SkipSlowTestLocally;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
+import com.intellij.testFramework.fixtures.CompilerAwareCodeInsightFixture;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-@SkipSlowTestLocally
-public class FrequentlyUsedInheritorInspectionTest extends CompilerReferencesTestBase {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    installCompiler();
-    myFixture.enableInspections(FrequentlyUsedInheritorInspection.class);
-  }
+import static com.intellij.testFramework.fixtures.CompilerAwareCodeInsightFixtureKt.compilerAwareCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath() + "/inspection/smartInheritance/";
+@SkipSlowTestLocally
+@TestApplication
+public class FrequentlyUsedInheritorInspectionTest {
+  private final TestFixture<CompilerAwareCodeInsightFixture> compiler =
+    compilerAwareCodeInsightFixture(JavaTestUtil.getJavaTestDataPath() + "/inspection/smartInheritance/", LanguageLevel.JDK_1_8);
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+    CompilerReferenceService.getInstance(compiler.get().getFixture().getProject());
+    compiler.get().installCompiler();
+    compiler.get().getFixture().enableInspections(FrequentlyUsedInheritorInspection.class);
   }
 
   //test inspection
 
+  @Test
   public void testRelevantClassShowed() {
     doTest(Pair.create("B", 12));
   }
 
+  @Test
   public void testAnonymousClasses() {
     doTest(Pair.create("B", 7));
   }
 
+  @Test
   public void testAnonymousClassesInStats() {
     doTest(Pair.create("A", 6));
   }
 
+  @Test
   public void testAbstractClass() {
     doTest(Pair.create("B", 7));
   }
 
-  public void  testNoCompletionForAbstractClasses() {
+  @Test
+  public void testNoCompletionForAbstractClasses() {
     assertEmptyResult();
   }
 
+  @Test
   public void testNoMoreThanMaxCountIntentions() {
     doTest(FrequentlyUsedInheritorInspection.MAX_RESULT);
   }
@@ -65,21 +84,25 @@ public class FrequentlyUsedInheritorInspectionTest extends CompilerReferencesTes
 
   //test fixes
 
+  @Test
   public void testFixClassAndClass() {
     doTestQuickFix("extends 'B'");
   }
 
+  @Test
   public void testFixClassAndClass2() {
     doTestQuickFix("extends 'B'");
   }
 
+  @Test
   public void testFixClassAndInterface() {
     doTestQuickFix("extends 'B'");
   }
 
   private void doTest(final Pair<String, Integer>... expectedResults) {
-    myFixture.configureByFile(getTestName(false) + ".java");
-    rebuildProject();
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
+    myFixture.configureByFile(testName + ".java");
+    compiler.get().rebuildProject();
 
     final Set<Pair<String, Integer>> actualSet = new HashSet<>();
 
@@ -96,8 +119,9 @@ public class FrequentlyUsedInheritorInspectionTest extends CompilerReferencesTes
   }
 
   private void doTest(final int expectedSize) {
-    myFixture.configureByFile(getTestName(false) + ".java");
-    rebuildProject();
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
+    myFixture.configureByFile(testName + ".java");
+    compiler.get().rebuildProject();
 
     List<IntentionAction> actions = myFixture.filterAvailableIntentions("Make extends '");
 
@@ -105,17 +129,13 @@ public class FrequentlyUsedInheritorInspectionTest extends CompilerReferencesTes
   }
 
   private void doTestQuickFix(String hintSuffix) {
-    myFixture.configureByFile(getTestName(false) + ".java");
-    rebuildProject();
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
+    myFixture.configureByFile(testName + ".java");
+    compiler.get().rebuildProject();
 
     List<IntentionAction> fixes = myFixture.filterAvailableIntentions("Make " + hintSuffix);
-    IntentionAction fix = assertOneElement(fixes);
-    myFixture.launchAction(fix);
-    myFixture.checkResultByFile(getTestName(false) + "_after.java");
-  }
-
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
-    moduleBuilder.setLanguageLevel(LanguageLevel.JDK_1_8);
+    IntentionAction fix = assertThat(fixes).singleElement().actual();
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.launchAction(fix));
+    myFixture.checkResultByFile(testName + "_after.java");
   }
 }

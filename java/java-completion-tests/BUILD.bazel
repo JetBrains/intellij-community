@@ -96,7 +96,6 @@ jvm_library(
         "//java/java-psi-api:psi",
         "//java/java-psi-impl:psi-impl",
         "//java/testFramework/backend",
-        "//libraries/junit4",
         "//libraries/junit6-params",
         "//platform/util/jdom",
         "//platform/testFramework/junit5",

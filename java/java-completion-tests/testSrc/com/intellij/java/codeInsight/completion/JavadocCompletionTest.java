@@ -43,7 +43,6 @@ import java.util.Objects;
 
 import static com.intellij.codeInsight.completion.LightCompletionFixtureKt.lightCompletionFixture;
 import static com.intellij.codeInsight.completion.LightCompletionFixtureKt.lightCompletionProjectFixture;
-import static com.intellij.testFramework.UsefulTestCase.assertOneElement;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -1136,7 +1135,7 @@ public class JavadocCompletionTest {
       /// {@link #equals(Foo<caret>)}
       class Foo {}""");
     myFixture.completeBasic();
-    assertOneElement(myFixture.getLookupElements());
+    assertThat(myFixture.getLookupElements()).hasSize(1);
     assertEquals("Foo", myFixture.getLookupElements()[0].getLookupString());
     });
   }

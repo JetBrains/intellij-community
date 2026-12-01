@@ -11,257 +11,318 @@ import com.intellij.compiler.chainsSearch.ChainRelevance;
 import com.intellij.compiler.chainsSearch.ChainSearchMagicConstants;
 import com.intellij.compiler.chainsSearch.completion.MethodChainCompletionContributor;
 import com.intellij.compiler.chainsSearch.completion.lookup.JavaRelevantChainLookupElement;
-import com.intellij.openapi.util.registry.Registry;
+import com.intellij.openapi.project.Project;
+import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.NeedsIndex;
 import com.intellij.testFramework.SkipSlowTestLocally;
+import com.intellij.testFramework.fixtures.CompilerAwareCodeInsightFixture;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.RegistryKey;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.SmartList;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-import java.io.IOException;
 import java.util.List;
 
+import static com.intellij.testFramework.fixtures.CompilerAwareCodeInsightFixtureKt.compilerAwareCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
 @SkipSlowTestLocally
+@TestApplication
+@IndexingModeTemplate
+@RegistryKey(key = MethodChainCompletionContributor.REGISTRY_KEY, value = "true")
 @NeedsIndex.Full
-public class MethodChainsCompletionTest extends AbstractCompilerAwareTest {
+public class MethodChainsCompletionTest {
   private final static String TEST_INDEX_FILE_NAME = "TestIndex.java";
   private final static String TEST_COMPLETION_FILE_NAME = "TestCompletion.java";
   private final static String BEFORE_COMPLETION_FILE = "BeforeCompletion.java";
   private final static String AFTER_COMPLETION_FILE = "AfterCompletion.java";
+  private final TestFixture<CompilerAwareCodeInsightFixture> compiler =
+    compilerAwareCodeInsightFixture(JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/methodChains/");
   private boolean myDefaultAutoCompleteOnCodeCompletion;
+  private String testName;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    installCompiler();
-    Registry.get(MethodChainCompletionContributor.REGISTRY_KEY).setValue(true, myFixture.getTestRootDisposable());
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = testInfo.getTestMethod().orElseThrow().getName();
+    compiler.get().installCompiler();
     myDefaultAutoCompleteOnCodeCompletion = CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION;
     CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_SMART_TYPE_COMPLETION = false;
-    IdeaTestUtil.setProjectLanguageLevel(getProject(), LanguageLevel.JDK_1_8);
-    CompilerReferenceService.getInstanceIfEnabled(getProject());
+    Project project = compiler.get().getFixture().getProject();
+    IdeaTestUtil.setProjectLanguageLevel(project, LanguageLevel.JDK_1_8);
+    CompilerReferenceService.getInstanceIfEnabled(project);
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_SMART_TYPE_COMPLETION = myDefaultAutoCompleteOnCodeCompletion;
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_SMART_TYPE_COMPLETION = myDefaultAutoCompleteOnCodeCompletion;
   }
 
-  @Override
-  protected String getTestDataPath() {
-    return JavaTestUtil.getJavaTestDataPath() + "/codeInsight/completion/methodChains/";
+  @Test
+  public void testOneRelevantMethod() {
+    assertAdvisorLookupElementEquals("e.getProject", 0, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void testOneRelevantMethod() throws IOException {
-    assertAdvisorLookupElementEquals("e.getProject", 0, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  public void testCyclingMethodsNotShowed() {
+    assertThat(doCompletion()).isEmpty();
   }
 
-  public void testCyclingMethodsNotShowed() throws IOException {
-    assertEmpty(doCompletion());
-  }
-
-  public void testStaticMethod() throws IOException {
+  @Test
+  public void testStaticMethod() {
     List<JavaRelevantChainLookupElement> elements = doCompletion();
-    assertSize(2, elements);
+    assertThat(elements).hasSize(2);
     assertAdvisorLookupElementEquals("getInstance", 0, 1, 0, elements.get(0));
   }
 
-  public void testStaticMethodAndMethod() throws IOException {
+  @Test
+  public void testStaticMethodAndMethod() {
     List<JavaRelevantChainLookupElement> elements = doCompletion();
-    assertEquals(String.valueOf(elements), 2, elements.size());
+    assertEquals(2, elements.size(), String.valueOf(elements));
     assertAdvisorLookupElementEquals("findClass", 1, 1, 0, elements.get(1));
     assertAdvisorLookupElementEquals("m.getContainingClass", 0, 1, 0, elements.get(0));
   }
 
-  public void testOneChainContainsOther() throws IOException {
-    assertAdvisorLookupElementEquals("p.getBaseDir", 0, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  public void testOneChainContainsOther() {
+    assertAdvisorLookupElementEquals("p.getBaseDir", 0, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void _testOneChainContainsOther2() throws IOException {
-    assertLookupElementStringEquals(assertOneElement(doCompletion()), "psiElement.getManager");
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testOneChainContainsOther2() {
+    assertLookupElementStringEquals(assertThat(doCompletion()).singleElement().actual(), "psiElement.getManager");
   }
 
-  public void testTwoVariablesWithOneTypeOrSuperType() throws IOException {
-    assertAdvisorLookupElementEquals("c.getProject", 0, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  public void testTwoVariablesWithOneTypeOrSuperType() {
+    assertAdvisorLookupElementEquals("c.getProject", 0, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void testSuperClassMethodsCallings() throws IOException {
-    assertAdvisorLookupElementEquals("m.getProject", 0, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  public void testSuperClassMethodsCallings() {
+    assertAdvisorLookupElementEquals("m.getProject", 0, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void testMethodsWithParametersInContext() throws IOException {
+  @Test
+  public void testMethodsWithParametersInContext() {
     assertAdvisorLookupElementEquals("getInstance().findFile().findElementAt", 1, 3, 0, doCompletion().get(0));
   }
 
-  public void testChainsWithIndependentCallings() throws IOException {
-    assertSize(2, doCompletion());
+  @Test
+  public void testChainsWithIndependentCallings() {
+    assertThat(doCompletion()).hasSize(2);
   }
 
-  public void _testMethodReturnsSubclassOfTargetClassShowed2() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testMethodReturnsSubclassOfTargetClassShowed2() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void _testResultsForSuperClassesShowed() throws IOException {
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testResultsForSuperClassesShowed() {
     // if no other elements found we search by super classes
-    assertOneElement(doCompletion());
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void _testInnerClasses() throws IOException {
-    assertAdvisorLookupElementEquals("j.getEntry", 0, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testInnerClasses() {
+    assertAdvisorLookupElementEquals("j.getEntry", 0, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void testMethodsWithSameName() throws IOException {
-    assertAdvisorLookupElementEquals("f.createType", 1, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  public void testMethodsWithSameName() {
+    assertAdvisorLookupElementEquals("f.createType", 1, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void testBigrams2() throws IOException {
+  @Test
+  public void testBigrams2() {
     List<JavaRelevantChainLookupElement> collection = doCompletion();
-    assertAdvisorLookupElementEquals("e.getContainingFile().getVirtualFile", 0, 2, 0, assertOneElement(collection));
+    assertAdvisorLookupElementEquals("e.getContainingFile().getVirtualFile", 0, 2, 0, assertThat(collection).singleElement().actual());
   }
 
-  public void _testBigrams3() throws IOException {
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testBigrams3() {
     List<JavaRelevantChainLookupElement> elements = doCompletion();
-    assertSize(1, elements);
+    assertThat(elements).hasSize(1);
     assertAdvisorLookupElementEquals("getInstance().findFile", 2, 2, 0, elements.get(0));
   }
 
-  public void testMethodWithNoQualifiedVariableInContext() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  public void testMethodWithNoQualifiedVariableInContext() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void testMethodIsNotRelevantForField() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  public void testMethodIsNotRelevantForField() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void testNotRelevantMethodsFilteredInResult() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  public void testNotRelevantMethodsFilteredInResult() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void testGetterInContext() throws IOException {
-    assertAdvisorLookupElementEquals("getMyElement().getProject", 0, 1, 0, assertOneElement(doCompletion()));
+  @Test
+  public void testGetterInContext() {
+    assertAdvisorLookupElementEquals("getMyElement().getProject", 0, 1, 0, assertThat(doCompletion()).singleElement().actual());
   }
 
-  public void _testMethodParameterCompletion() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testMethodParameterCompletion() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void testNoWayToObtainVariableExplicitly() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  public void testNoWayToObtainVariableExplicitly() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void _testCyclingInstancesObtaining() throws IOException {
-    assertEmpty(doCompletion());
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testCyclingInstancesObtaining() {
+    assertThat(doCompletion()).isEmpty();
   }
 
-  public void testCyclingInstancesObtaining2() throws IOException {
-    assertOneElement(doCompletion());
+  @Test
+  public void testCyclingInstancesObtaining2() {
+    assertThat(doCompletion()).hasSize(1);
   }
 
-  public void testMethodsWithSameNameWithoutSameParent() throws IOException {
-    assertSize(2, doCompletion());
+  @Test
+  public void testMethodsWithSameNameWithoutSameParent() {
+    assertThat(doCompletion()).hasSize(2);
   }
 
-  public void _testResultQualifierNotSameWithTarget() throws IOException {
-    assertEmpty(doCompletion());
+  @Test
+  @Disabled("The method chain search does not give the expected chains")
+  public void testResultQualifierNotSameWithTarget() {
+    assertThat(doCompletion()).isEmpty();
   }
 
-  public void testPreferGetterToMethodChain() throws IOException {
+  @Test
+  public void testPreferGetterToMethodChain() {
     compileAndComplete();
-    myFixture.assertPreferredCompletionItems(0, "getEditor", "getInstance().getEditor");
+    compiler.get().getFixture().assertPreferredCompletionItems(0, "getEditor", "getInstance().getEditor");
   }
 
-  public void testResultOrdering() throws IOException {
+  @Test
+  public void testResultOrdering() {
     List<JavaRelevantChainLookupElement> lookupElements = doCompletion();
-    assertSize(4, lookupElements);
+    assertThat(lookupElements).hasSize(4);
     assertLookupElementStringEquals(lookupElements.get(0), "f.createFileFromText");
     assertLookupElementStringEquals(lookupElements.get(1), "getInstance().getPsiFile");
     assertLookupElementStringEquals(lookupElements.get(2), "getInstance().findFile");
     assertLookupElementStringEquals(lookupElements.get(3), "psiClass.getContainingClass");
   }
 
-  public void testResultRelevance() throws IOException {
+  @Test
+  public void testResultRelevance() {
     List<JavaRelevantChainLookupElement> javaRelevantChainLookupElements = doCompletion();
-    assertSize(1, javaRelevantChainLookupElements);
+    assertThat(javaRelevantChainLookupElements).hasSize(1);
     //assertEquals("e.getContainingClass", weightableChainLookupElements.get(0).getLookupString());
     assertEquals("getInstance().findClass", javaRelevantChainLookupElements.get(0).getLookupString());
   }
 
-  public void testResultRelevance3() throws IOException {
+  @Test
+  public void testResultRelevance3() {
     List<JavaRelevantChainLookupElement> javaRelevantChainLookupElements = doCompletion();
-    assertSize(2, javaRelevantChainLookupElements);
+    assertThat(javaRelevantChainLookupElements).hasSize(2);
     assertEquals("e.getProject1", javaRelevantChainLookupElements.get(0).getLookupString());
     assertEquals("psiManager.getProject", javaRelevantChainLookupElements.get(1).getLookupString());
   }
 
-  public void testRenderingVariableInContextAndNotInContext() throws IOException {
+  @Test
+  public void testRenderingVariableInContextAndNotInContext() {
     doTestRendering();
   }
 
-  public void testRenderingStaticMethods() throws IOException {
+  @Test
+  public void testRenderingStaticMethods() {
     doTestRendering();
   }
 
-  public void testRenderingIntroduceVariable() throws IOException {
+  @Test
+  public void testRenderingIntroduceVariable() {
     doTestRendering();
   }
 
-  public void testMethodQualifierClass() throws IOException {
+  @Test
+  public void testMethodQualifierClass() {
     doTestRendering();
   }
 
-  public void testArray() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testArray() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("c.getMethods", element.getLookupString());
   }
 
-  public void testCollection() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testCollection() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("c.getMethods", element.getLookupString());
   }
 
-  public void testReturnStatement() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testReturnStatement() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("f.createClass", element.getLookupString());
   }
 
-  public void testMethodCallInFieldInitializer() throws IOException {
+  @Test
+  public void testMethodCallInFieldInitializer() {
     doTestRendering();
   }
 
-  public void testDoNotSuggestUninitializedVariable() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testDoNotSuggestUninitializedVariable() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("psiElement.getProject", element.getLookupString());
   }
 
-  public void testChainWithCastOnContextVariable() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testChainWithCastOnContextVariable() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("(EditorEx)editor.getMarkupModel", element.toString());
   }
 
-  public void testChainWithCastOnVariableOutsideContext() throws IOException {
-    assertEmpty(doCompletion());
+  @Test
+  public void testChainWithCastOnVariableOutsideContext() {
+    assertThat(doCompletion()).isEmpty();
   }
 
-  public void testChainWithCastOnStaticMethod() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testChainWithCastOnStaticMethod() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("(InspectionManagerEx)getInstance().createContext", element.toString());
   }
 
-  public void testChainEndedWithCast() throws IOException {
-    JavaRelevantChainLookupElement element = assertOneElement(doCompletion());
+  @Test
+  public void testChainEndedWithCast() {
+    JavaRelevantChainLookupElement element = assertThat(doCompletion()).singleElement().actual();
     assertEquals("(InspectionManagerEx)getInstance", element.toString());
   }
 
-  public void testLongChainWithCast() throws IOException {
-    assertEquals("the test should be modified when MAX_CHAIN_SIZE is changed", 4, ChainSearchMagicConstants.MAX_CHAIN_SIZE);
-    assertEquals("a.getB().getC().getD", assertOneElement(doCompletion()).toString());
+  @Test
+  public void testLongChainWithCast() {
+    assertEquals(4, ChainSearchMagicConstants.MAX_CHAIN_SIZE, "the test should be modified when MAX_CHAIN_SIZE is changed");
+    assertEquals("a.getB().getC().getD", assertThat(doCompletion()).singleElement().actual().toString());
   }
 
   public void assertAdvisorLookupElementEquals(String lookupText,
@@ -286,21 +347,24 @@ public class MethodChainsCompletionTest extends AbstractCompilerAwareTest {
     assertEquals(parametersInContext, chainRelevance.getParametersInContext());
   }
 
-  private void doTestRendering() throws IOException {
-    compileAndIndexData(TEST_INDEX_FILE_NAME);
+  private void doTestRendering() {
+    compiler.get().compileAndIndexData(TEST_INDEX_FILE_NAME);
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
     myFixture.configureByFiles(getBeforeCompletionFilePath());
-    for (LookupElement element : myFixture.complete(CompletionType.SMART)) {
-      if (element instanceof JavaRelevantChainLookupElement) {
-        myFixture.getLookup().setCurrentItem(element);
-        myFixture.finishLookup(Lookup.AUTO_INSERT_SELECT_CHAR);
-        myFixture.checkResultByFile(getAfterCompletionFilePath());
-        return;
+    EdtTestUtil.runInEdtAndWait(() -> {
+      for (LookupElement element : myFixture.complete(CompletionType.SMART)) {
+        if (element instanceof JavaRelevantChainLookupElement) {
+          myFixture.getLookup().setCurrentItem(element);
+          myFixture.finishLookup(Lookup.AUTO_INSERT_SELECT_CHAR);
+          myFixture.checkResultByFile(getAfterCompletionFilePath());
+          return;
+        }
       }
-    }
-    fail("relevant method chain isn't found");
+      fail("relevant method chain isn't found");
+    });
   }
 
-  private List<JavaRelevantChainLookupElement> doCompletion() throws IOException {
+  private List<JavaRelevantChainLookupElement> doCompletion() {
     LookupElement[] allLookupElements = compileAndComplete();
     List<JavaRelevantChainLookupElement> targetLookupElements = new SmartList<>();
     for (LookupElement lookupElement : allLookupElements) {
@@ -311,22 +375,23 @@ public class MethodChainsCompletionTest extends AbstractCompilerAwareTest {
     return targetLookupElements;
   }
 
-  private LookupElement[] compileAndComplete() throws IOException {
-    compileAndIndexData(TEST_INDEX_FILE_NAME);
+  private LookupElement[] compileAndComplete() {
+    compiler.get().compileAndIndexData(TEST_INDEX_FILE_NAME);
+    JavaCodeInsightTestFixture myFixture = compiler.get().getFixture();
     myFixture.configureByFiles(getTestCompletionFilePath());
     LookupElement[] lookupElements = myFixture.complete(CompletionType.SMART);
     return lookupElements == null ? LookupElement.EMPTY_ARRAY : lookupElements;
   }
 
   private String getTestCompletionFilePath() {
-    return getName() + "/" + TEST_COMPLETION_FILE_NAME;
+    return testName + "/" + TEST_COMPLETION_FILE_NAME;
   }
 
   private String getBeforeCompletionFilePath() {
-    return getName() + "/" + BEFORE_COMPLETION_FILE;
+    return testName + "/" + BEFORE_COMPLETION_FILE;
   }
 
   private String getAfterCompletionFilePath() {
-    return getName() + "/" + AFTER_COMPLETION_FILE;
+    return testName + "/" + AFTER_COMPLETION_FILE;
   }
 }
