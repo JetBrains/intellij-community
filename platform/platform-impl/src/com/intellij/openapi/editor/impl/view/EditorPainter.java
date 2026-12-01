@@ -2298,7 +2298,20 @@ public final class EditorPainter implements TextDrawingCallback {
       IterationState state = myFullLineState;
       if (state == null || offset < state.getStartOffset() || state.atEnd()) {
         int end = Math.max(offset, myView.visualLineToOffset(myLastVisitedLine + 1));
-        state = new IterationState(myEditor, offset, end, myCaretData, true, false, false, false);
+        state = new IterationState(
+          myEditor,
+          myDocument,
+          myView.getHighlighter(),
+          offset,
+          end,
+          myCaretData,
+          true,
+          false,
+          false,
+          false,
+          myIterationAppearance,
+          myIterationAttributesCache
+        );
         myFullLineState = state;
       }
       while (state.getEndOffset() <= offset && !state.atEnd()) {
