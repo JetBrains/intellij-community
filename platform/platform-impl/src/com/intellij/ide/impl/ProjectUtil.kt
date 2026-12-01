@@ -454,10 +454,12 @@ object ProjectUtil {
 
   fun findProject(file: Path): Project? = getOpenProjects().firstOrNull { isSameProject(file, it) }
 
+  /** Brings the window of the open project of [file] to the front, and tells each [AlreadyOpenProjectListener]. */
   @JvmStatic
   fun findAndFocusExistingProjectForPath(file: Path): Project? {
     val project = findProject(file) ?: return null
     focusProjectWindow(project = project)
+    ApplicationManager.getApplication().messageBus.syncPublisher(AlreadyOpenProjectListener.TOPIC).openRequested(project)
     return project
   }
 

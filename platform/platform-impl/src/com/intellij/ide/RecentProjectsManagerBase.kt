@@ -5,6 +5,7 @@ package com.intellij.ide
 
 import com.intellij.configurationStore.ProjectStorePathManager
 import com.intellij.ide.RecentProjectsManager.RecentProjectsChange
+import com.intellij.ide.impl.AlreadyOpenProjectListener
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.impl.ProjectUtil.isSameProject
@@ -507,6 +508,7 @@ open class RecentProjectsManagerBase(coroutineScope: CoroutineScope) :
         withContext(Dispatchers.EDT) {
           ProjectUtilService.getInstance(project).focusProjectWindow()
         }
+        ApplicationManager.getApplication().messageBus.syncPublisher(AlreadyOpenProjectListener.TOPIC).openRequested(project)
         return project
       }
       return projectManager.openProjectAsync(projectFile, effectiveOptions)
