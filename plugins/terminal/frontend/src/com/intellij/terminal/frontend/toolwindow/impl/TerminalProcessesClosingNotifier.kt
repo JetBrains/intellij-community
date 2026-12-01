@@ -19,6 +19,7 @@ import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabFile
 import com.intellij.openapi.wm.impl.tabInEditor.ToolWindowEditorTabManager
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.terminal.frontend.session.TerminalSessionsManager
+import com.intellij.terminal.frontend.session.shouldConfirmClosingOfStoredTab
 import com.intellij.ui.content.Content
 import com.intellij.util.asDisposable
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
 import org.jetbrains.plugins.terminal.util.getNow
 import java.time.LocalDateTime
 
@@ -77,13 +79,14 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
 
     // canClose() is invoked on EDT during project close, so reading the tool window tabs here is safe.
     val terminalTabs = collectTerminalTabs(project)
-    if (terminalTabs.isEmpty()) {
+    val pendingTabs = collectPendingTabs(project)
+    if (terminalTabs.isEmpty() && pendingTabs.isEmpty()) {
       return true
     }
 
     val tabTitlesToConfirm = try {
       runWithModalProgressBlocking(project, TerminalBundle.message("checking.running.terminal.processes.progress")) {
-        collectTabTitlesToConfirm(terminalTabs)
+        collectTabTitlesToConfirm(project, terminalTabs, pendingTabs)
       }
     }
     catch (_: CancellationException) {
@@ -107,10 +110,10 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
   }
 
   override suspend fun needsConfirmationToClose(project: Project): Boolean {
-    val terminalTabs = withContext(Dispatchers.EDT) {
-      if (project.isDisposed) emptyList() else collectTerminalTabs(project)
+    val (terminalTabs, pendingTabs) = withContext(Dispatchers.EDT) {
+      if (project.isDisposed) emptyList<TerminalTabContent>() to emptyList() else collectTerminalTabs(project) to collectPendingTabs(project)
     }
-    return terminalTabs.isNotEmpty() && collectTabTitlesToConfirm(terminalTabs).isNotEmpty()
+    return collectTabTitlesToConfirm(project, terminalTabs, pendingTabs).isNotEmpty()
   }
 
   private fun collectTerminalTabs(project: Project): List<TerminalTabContent> {
@@ -118,6 +121,15 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
     val tabs = contents.mapNotNull { it.toTerminalTabContentOrNull() }
     // The process of a persistent session ends only with the backend project.
     return if (isBackendProjectClosing()) tabs else tabs.filter { !it.hasPersistentSession(project) }
+  }
+
+  /**
+   * The stored tabs of the pending tool window tabs whose persistent sessions end with the project, as [collectTerminalTabs] decides.
+   * A pending tab with a stored id has no view, but the backend runs its process.
+   */
+  private fun collectPendingTabs(project: Project): List<TerminalSessionPersistedTab> {
+    if (!isBackendProjectClosing()) return emptyList()
+    return getTerminalToolWindowContents(project).mapNotNull { it.getPendingTerminalTab()?.takeIf { tab -> tab.persistentSessionId != null } }
   }
 
   /**
@@ -163,13 +175,23 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
       .toList()
   }
 
-  private suspend fun collectTabTitlesToConfirm(tabs: List<TerminalTabContent>): List<String> = coroutineScope {
+  private suspend fun collectTabTitlesToConfirm(
+    project: Project,
+    tabs: List<TerminalTabContent>,
+    pendingTabs: List<TerminalSessionPersistedTab>,
+  ): List<String> = coroutineScope {
     val tasks = tabs.map {
       async {
-        it.getClosingConfirmationDetails()
+        it.getClosingConfirmationDetails()?.fullTitle
       }
     }
-    tasks.awaitAll().mapNotNull { it?.fullTitle }
+    val pendingTasks = pendingTabs.map { storedTab ->
+      async {
+        // The tabs restore puts the resolved name of the tab into the stored tab.
+        if (shouldConfirmClosingOfStoredTab(project, storedTab)) storedTab.name.orEmpty() else null
+      }
+    }
+    (tasks + pendingTasks).awaitAll().filterNotNull()
   }
 }
 

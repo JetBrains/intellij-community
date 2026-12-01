@@ -3,6 +3,7 @@ package com.intellij.terminal.tests.reworked.frontend.session.persistentSessions
 
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.wm.RegisterToolWindowTask
@@ -87,6 +88,7 @@ import org.junit.jupiter.api.condition.OS
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createFile
 import kotlin.io.path.exists
 import kotlin.time.Duration
@@ -306,24 +308,70 @@ internal class TerminalPersistentSessionStartTest {
   }
 
   @Test
-  fun `the close of a pending tab ends its persistent session and its process`() = runTest {
+  fun `the close of a pending tab asks about its running process, and the confirmed close ends its persistent session`() = runTest {
     allowPersistentSessions(scope.asDisposable())
     val running = startLoopback()
     running.awaitReady()
     // As after a reopen of the project: the persistent session runs with no frontend session.
     running.detach()
+    val questions = AtomicInteger()
 
     withContext(Dispatchers.EDT) {
       val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(running.id))
       withTerminalToolWindowManager(project) {
         val pending = toolWindow.contentManager.contents[1]
         assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(running.id.uid)
+        TestDialogManager.setTestDialog({ questions.incrementAndGet(); Messages.OK }, scope.asDisposable())
         toolWindow.contentManager.removeContent(pending, true)
       }
     }
 
+    assertThat(questions.get()).isEqualTo(1)
     running.assertExited()
     assertThat(managerApi().getSession(project.projectId(), running.id)).isNull()
+  }
+
+  @Test
+  fun `a pending tab whose close the user declines stays, and its process continues to run`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
+    val running = startLoopback()
+    running.awaitReady()
+    running.detach()
+
+    withContext(Dispatchers.EDT) {
+      // The first tab is selected, so it is built. The second one stays pending.
+      val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(running.id))
+      withTerminalToolWindowManager(project) {
+        val pending = toolWindow.contentManager.contents[1]
+        assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(running.id.uid)
+        // Not the first button: the user leaves the process running.
+        TestDialogManager.setTestDialog({ Messages.CANCEL }, scope.asDisposable())
+        assertThat(toolWindow.contentManager.removeContent(pending, true)).isFalse()
+        assertThat(toolWindow.contentManager.contents).contains(pending)
+      }
+    }
+
+    assertThat(managerApi().getSession(project.projectId(), running.id)?.processId).isEqualTo(running.processId)
+    assertThat(running.process.isAlive).isTrue()
+  }
+
+  @Test
+  fun `the close of a restored editor tab before its first show asks about its running process`() = runTest {
+    allowPersistentSessions(scope.asDisposable())
+    val running = startLoopback()
+    running.awaitReady()
+    running.detach()
+    val runningState = XmlSerializer.serialize(storedTab(running.id))
+    val exitedState = XmlSerializer.serialize(storedTab(newId()))
+
+    val statesToClose = withContext(Dispatchers.EDT) {
+      TestDialogManager.setTestDialog({ Messages.CANCEL }, scope.asDisposable())
+      TerminalToolWindowEditorTabPersistenceProvider().filterPendingStatesToClose(project, listOf(runningState, exitedState))
+    }
+
+    // The user leaves the running process: only the tab of a session that does not run closes.
+    assertThat(statesToClose).containsExactly(exitedState)
+    assertThat(running.process.isAlive).isTrue()
   }
 
   @Test

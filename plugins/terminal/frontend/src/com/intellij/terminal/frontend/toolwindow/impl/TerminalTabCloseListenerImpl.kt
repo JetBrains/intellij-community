@@ -2,6 +2,7 @@ package com.intellij.terminal.frontend.toolwindow.impl
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.terminal.frontend.session.shouldConfirmClosingOfStoredTab
 import com.intellij.terminal.frontend.toolwindow.getTerminalTab
 import com.intellij.terminal.frontend.view.TerminalView
 import com.intellij.terminal.frontend.view.TerminalViewSessionState
@@ -18,9 +19,16 @@ internal class TerminalTabCloseListenerImpl private constructor(
 ) : TerminalTabCloseListener(content, project, parentDisposable) {
   override fun shouldConfirmClosing(content: Content): CloseCheckResult {
     val terminalView = content.getTerminalTab()?.view
-                       ?: return CloseCheckResult.CAN_CLOSE_SILENTLY
+    if (terminalView != null) {
+      return runCloseCheckBlocking {
+        shouldConfirmClosing(terminalView)
+      }
+    }
+    // A pending tab has no view, but the backend can run the process of its stored tab.
+    val storedTab = content.getPendingTerminalTab()?.takeIf { it.persistentSessionId != null }
+                    ?: return CloseCheckResult.CAN_CLOSE_SILENTLY
     return runCloseCheckBlocking {
-      shouldConfirmClosing(terminalView)
+      shouldConfirmClosingOfStoredTab(myProject, storedTab)
     }
   }
 

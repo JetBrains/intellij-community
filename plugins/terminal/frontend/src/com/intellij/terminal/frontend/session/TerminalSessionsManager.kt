@@ -1,5 +1,6 @@
 package com.intellij.terminal.frontend.session
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -26,8 +27,12 @@ import org.jetbrains.plugins.terminal.TerminalBundle
 import org.jetbrains.plugins.terminal.TerminalProcessConnector
 import org.jetbrains.plugins.terminal.TerminalProcessInfo
 import org.jetbrains.plugins.terminal.block.reworked.session.rpc.TerminalSessionId
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionApi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionId
+import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
+import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.util.CONNECTOR_CLOSING_TIMEOUT
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -161,6 +166,30 @@ class TerminalSessionsManager(private val project: Project) {
 internal fun terminatePersistentSessionOfClosedTab(project: Project, id: TerminalPersistentSessionId) {
   if (isProjectClosing(project) || !TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return
   terminatePersistentSession(project.projectId(), id)
+}
+
+/**
+ * True when the close of a tab with [storedTab] and no connector must ask the user, because the backend session of the tab runs a command.
+ * As for a tab with a connector, a process that is not a shell always needs the question.
+ * False when the close ends nothing, as [terminatePersistentSessionOfClosedTab] decides it.
+ */
+internal suspend fun shouldConfirmClosingOfStoredTab(project: Project, storedTab: TerminalSessionPersistedTab): Boolean {
+  val id = storedTab.persistentSessionId?.let(::TerminalPersistentSessionId) ?: return false
+  if (!TerminalPersistentSessionsPolicy.getInstance().shouldUsePersistentSessions(null)) return false
+  val projectId = project.projectId()
+  return try {
+    if (storedTab.processType == TerminalProcessType.NON_SHELL) {
+      TerminalPersistentSessionsManagerApi.getInstance().getSession(projectId, id) != null
+    }
+    else {
+      TerminalPersistentSessionApi.getInstance().hasRunningCommands(projectId, id)
+    }
+  }
+  catch (e: Exception) {
+    rethrowControlFlowException(e)
+    logger<TerminalSessionsManager>().warn("Failed to check the running commands of the persistent session $id", e)
+    false
+  }
 }
 
 /**
