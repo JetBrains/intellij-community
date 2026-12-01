@@ -15,5 +15,7 @@
     <orderEntry type="module" module-name="intellij.platform.testExtensions" />
     <orderEntry type="module" module-name="intellij.platform.testFramework" />
     <orderEntry type="module" module-name="intellij.platform.util" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.junit5" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6" />
   </component>
 </module>

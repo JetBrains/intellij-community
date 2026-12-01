@@ -28,6 +28,8 @@ import com.intellij.platform.testFramework.plugins.dependsIntellijModulesLang
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.testFramework.PlatformTestUtil.useAppConfigDir
 import com.intellij.testFramework.PlatformTestUtil.withSystemProperty
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.http.url
 import com.intellij.testFramework.replaceService
 import com.intellij.util.SystemProperties
@@ -38,8 +40,8 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Condition
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
@@ -65,7 +67,13 @@ import kotlin.io.path.writeText
 private val LOG = logger<ConfigImportHelperTest>()
 
 @OptIn(ExperimentalPathApi::class, LowLevelLocalMachineAccess::class)
-class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
+@TestApplication
+class ConfigImportHelperTest {
+  private val configImport by configImportFixture()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   val options = ConfigImportOptions(LOG).apply { headless = true }
 
   @Test fun `config directory is valid for import`() {
@@ -85,68 +93,68 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `find pre-migration config directory`() {
-    val cfg201 = createConfigDir("2020.1", modern = false)
-    val newConfigPath = createConfigDir("2020.1", modern = true)
-    assertThat(findConfigDirectories(newConfigPath).paths).containsExactly(cfg201)
+    val cfg201 = configImport.createConfigDir("2020.1", modern = false)
+    val newConfigPath = configImport.createConfigDir("2020.1", modern = true)
+    assertThat(configImport.findConfigDirectories(newConfigPath).paths).containsExactly(cfg201)
   }
 
   @Test fun `find both historic and current config directories`() {
-    val cfg15 = createConfigDir("15", storageTS = LocalDateTime.of(2015, 12, 1, 10, 0))
-    val cfg193 = createConfigDir("2019.1", storageTS = LocalDateTime.of(2019, 11, 27, 10, 0))
-    val cfg201 = createConfigDir("2020.1", storageTS = LocalDateTime.of(2020, 4, 1, 10, 0))
+    val cfg15 = configImport.createConfigDir("15", storageTS = LocalDateTime.of(2015, 12, 1, 10, 0))
+    val cfg193 = configImport.createConfigDir("2019.1", storageTS = LocalDateTime.of(2019, 11, 27, 10, 0))
+    val cfg201 = configImport.createConfigDir("2020.1", storageTS = LocalDateTime.of(2020, 4, 1, 10, 0))
 
-    val newConfigPath = createConfigDir("2020.2")
-    assertThat(findConfigDirectories(newConfigPath).paths).containsExactly(cfg201, cfg193, cfg15)
+    val newConfigPath = configImport.createConfigDir("2020.2")
+    assertThat(configImport.findConfigDirectories(newConfigPath).paths).containsExactly(cfg201, cfg193, cfg15)
   }
 
   @Test fun `find recent config directory`() {
     val now = LocalDateTime.now()
-    val cfg201 = createConfigDir("2020.1", storageTS = now.minusSeconds(3))
-    val cfg211 = createConfigDir("2021.1", storageTS = now.minusSeconds(2))
-    val cfg221 = createConfigDir("2022.1", storageTS = now.minusSeconds(1))
+    val cfg201 = configImport.createConfigDir("2020.1", storageTS = now.minusSeconds(3))
+    val cfg211 = configImport.createConfigDir("2021.1", storageTS = now.minusSeconds(2))
+    val cfg221 = configImport.createConfigDir("2022.1", storageTS = now.minusSeconds(1))
 
-    val newConfigPath = createConfigDir("2022.3")
-    assertThat(findConfigDirectories(newConfigPath).paths).containsExactly(cfg221, cfg211, cfg201)
+    val newConfigPath = configImport.createConfigDir("2022.3")
+    assertThat(configImport.findConfigDirectories(newConfigPath).paths).containsExactly(cfg221, cfg211, cfg201)
 
-    writeStorageFile(cfg211, now)
-    assertThat(findConfigDirectories(newConfigPath).paths).containsExactly(cfg211, cfg221, cfg201)
+    configImport.writeStorageFile(cfg211, now)
+    assertThat(configImport.findConfigDirectories(newConfigPath).paths).containsExactly(cfg211, cfg221, cfg201)
   }
 
   @Test fun `sort if no anchor files`() {
-    val cfg201 = createConfigDir("2020.1")
-    val cfg211 = createConfigDir("2021.1")
-    val cfg221 = createConfigDir("2022.1")
+    val cfg201 = configImport.createConfigDir("2020.1")
+    val cfg211 = configImport.createConfigDir("2021.1")
+    val cfg221 = configImport.createConfigDir("2022.1")
 
-    val newConfigPath = createConfigDir("2022.3")
-    assertThat(findConfigDirectories(newConfigPath).paths).containsExactly(cfg221, cfg211, cfg201)
+    val newConfigPath = configImport.createConfigDir("2022.3")
+    assertThat(configImport.findConfigDirectories(newConfigPath).paths).containsExactly(cfg221, cfg211, cfg201)
   }
 
   @Test fun `sort some real historic config dirs`() {
-    val cfg10 = createConfigDir("10", product = "DataGrip", storageTS = LocalDateTime.of(2016, 2, 9, 17, 24))
-    val cfg162 = createConfigDir("2016.2", product = "DataGrip", storageTS = LocalDateTime.of(2016, 6, 19, 16, 14))
-    val cfg161 = createConfigDir("2016.1", product = "DataGrip", storageTS = LocalDateTime.of(2017, 1, 26, 20, 58))
-    val cfg171 = createConfigDir("2017.1", product = "DataGrip", storageTS = LocalDateTime.of(2017, 8, 17, 23, 52))
-    val cfg172 = createConfigDir("2017.2", product = "DataGrip", storageTS = LocalDateTime.of(2017, 11, 16, 22, 8))
-    val cfg163 = createConfigDir("2016.3", product = "DataGrip", storageTS = LocalDateTime.of(2018, 3, 12, 16, 36))
-    val cfg181 = createConfigDir("2018.1", product = "DataGrip", storageTS = LocalDateTime.of(2018, 7, 10, 17, 54))
-    val cfg183 = createConfigDir("2018.3", product = "DataGrip", storageTS = LocalDateTime.of(2018, 12, 26, 18, 23))
-    val cfg182 = createConfigDir("2018.2", product = "DataGrip", storageTS = LocalDateTime.of(2019, 1, 21, 14, 17))
-    val cfg191 = createConfigDir("2019.1", product = "DataGrip", storageTS = LocalDateTime.of(2019, 1, 23, 7, 38))
-    val cfg173 = createConfigDir("2017.3", product = "DataGrip", storageTS = LocalDateTime.of(2019, 2, 2, 8, 52))
+    val cfg10 = configImport.createConfigDir("10", product = "DataGrip", storageTS = LocalDateTime.of(2016, 2, 9, 17, 24))
+    val cfg162 = configImport.createConfigDir("2016.2", product = "DataGrip", storageTS = LocalDateTime.of(2016, 6, 19, 16, 14))
+    val cfg161 = configImport.createConfigDir("2016.1", product = "DataGrip", storageTS = LocalDateTime.of(2017, 1, 26, 20, 58))
+    val cfg171 = configImport.createConfigDir("2017.1", product = "DataGrip", storageTS = LocalDateTime.of(2017, 8, 17, 23, 52))
+    val cfg172 = configImport.createConfigDir("2017.2", product = "DataGrip", storageTS = LocalDateTime.of(2017, 11, 16, 22, 8))
+    val cfg163 = configImport.createConfigDir("2016.3", product = "DataGrip", storageTS = LocalDateTime.of(2018, 3, 12, 16, 36))
+    val cfg181 = configImport.createConfigDir("2018.1", product = "DataGrip", storageTS = LocalDateTime.of(2018, 7, 10, 17, 54))
+    val cfg183 = configImport.createConfigDir("2018.3", product = "DataGrip", storageTS = LocalDateTime.of(2018, 12, 26, 18, 23))
+    val cfg182 = configImport.createConfigDir("2018.2", product = "DataGrip", storageTS = LocalDateTime.of(2019, 1, 21, 14, 17))
+    val cfg191 = configImport.createConfigDir("2019.1", product = "DataGrip", storageTS = LocalDateTime.of(2019, 1, 23, 7, 38))
+    val cfg173 = configImport.createConfigDir("2017.3", product = "DataGrip", storageTS = LocalDateTime.of(2019, 2, 2, 8, 52))
 
-    val newConfigPath = createConfigDir("2020.1", product = "DataGrip")
-    assertThat(findConfigDirectories(newConfigPath).paths).containsExactly(
+    val newConfigPath = configImport.createConfigDir("2020.1", product = "DataGrip")
+    assertThat(configImport.findConfigDirectories(newConfigPath).paths).containsExactly(
       cfg173, cfg191, cfg182, cfg183, cfg181, cfg163, cfg172, cfg171, cfg161, cfg162, cfg10)
   }
 
   @Test fun `find config directories of a product in the given homes`() {
-    val home = newTempDir("host")
+    val home = configImport.newTempDir("host")
     val now = LocalDateTime.now()
-    val cfg241 = home.resolve("IntelliJIdea2024.1").createDirectories().also { writeStorageFile(it, now.minusSeconds(2)) }
-    val cfg243 = home.resolve("IntelliJIdea2024.3").createDirectories().also { writeStorageFile(it, now.minusSeconds(1)) }
-    home.resolve("IntelliJIdea2025.1-go").createDirectories().also { writeStorageFile(it, now) }
-    home.resolve("IntelliJIdeaCE2025.1").createDirectories().also { writeStorageFile(it, now) }
-    home.resolve("PyCharm2025.1").createDirectories().also { writeStorageFile(it, now) }
+    val cfg241 = home.resolve("IntelliJIdea2024.1").createDirectories().also { configImport.writeStorageFile(it, now.minusSeconds(2)) }
+    val cfg243 = home.resolve("IntelliJIdea2024.3").createDirectories().also { configImport.writeStorageFile(it, now.minusSeconds(1)) }
+    home.resolve("IntelliJIdea2025.1-go").createDirectories().also { configImport.writeStorageFile(it, now) }
+    home.resolve("IntelliJIdeaCE2025.1").createDirectories().also { configImport.writeStorageFile(it, now) }
+    home.resolve("PyCharm2025.1").createDirectories().also { configImport.writeStorageFile(it, now) }
 
     val prefix = ConfigImportHelper.getPrefixFromSelector("IntelliJIdea2025.1")!!
     assertThat(prefix).isEqualTo("IntelliJIdea")
@@ -154,7 +162,7 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `find no config directories in a missing home`() {
-    val home = newTempDir("host").resolve("missing")
+    val home = configImport.newTempDir("host").resolve("missing")
     assertThat(ConfigImportHelper.findConfigDirectories(listOf(home), "IntelliJIdea").paths).isEmpty()
   }
 
@@ -169,10 +177,10 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   private fun doKeyMapTest(version: String, isMigrationExpected: Boolean) {
-    assumeTrue("macOS-only", OS.CURRENT == OS.macOS)
+    assumeTrue(OS.CURRENT == OS.macOS, "macOS-only")
 
-    val oldConfigDir = createConfigDir(version, product = "DataGrip")
-    val newConfigDir = createConfigDir("2019.2", product = "DataGrip")
+    val oldConfigDir = configImport.createConfigDir(version, product = "DataGrip")
+    val newConfigDir = configImport.createConfigDir("2019.2", product = "DataGrip")
     ConfigImportHelper.setKeymapIfNeeded(oldConfigDir, newConfigDir, LOG)
 
     val optionFile = newConfigDir.resolve("${PathManager.OPTIONS_DIRECTORY}/${getPerOsSettingsStorageFolderName()}/keymap.xml")
@@ -191,15 +199,15 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `filtering unwanted files`() {
-    val oldConfigDir = createConfigDir("2021.2")
-    val newConfigDir = createConfigDir("2021.3")
+    val oldConfigDir = configImport.createConfigDir("2021.2")
+    val newConfigDir = configImport.createConfigDir("2021.3")
 
     val jdkFile = oldConfigDir.resolve("${ApplicationNamesInfo.getInstance().scriptName}.jdk").apply { writeText("...") }
     val migrationOptionFile = CustomConfigMigrationOption.getCustomConfigMarkerFilePath(oldConfigDir).createFile()
     val lockFile = oldConfigDir.resolve(SpecialConfigFiles.LOCK_FILE).apply { writeText("...") }
     val otherFile =oldConfigDir.resolve("other.xml").apply { writeText("...") }
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(newConfigDir.resolve(jdkFile.fileName)).doesNotExist()
     assertThat(newConfigDir.resolve(migrationOptionFile.fileName)).doesNotExist()
@@ -208,14 +216,14 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `migration files are not imported`() {
-    val oldConfigDir = createConfigDir("2026.3")
-    val newConfigDir = createConfigDir("2027.1")
+    val oldConfigDir = configImport.createConfigDir("2026.3")
+    val newConfigDir = configImport.createConfigDir("2027.1")
 
     val stateFile = oldConfigDir.resolve("migration.json").apply { writeText("{}") }
     val contentFile = oldConfigDir.resolve("migration-redirect.json").apply { writeText("{}") }
     val otherFile = oldConfigDir.resolve("other.xml").apply { writeText("...") }
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(newConfigDir.resolve(stateFile.fileName)).doesNotExist()
     assertThat(newConfigDir.resolve(contentFile.fileName)).doesNotExist()
@@ -223,8 +231,8 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `nested files should be passed to the settings filter`() {
-    val oldConfigDir = createConfigDir("2022.3")
-    val newConfigDir = createConfigDir("2023.1")
+    val oldConfigDir = configImport.createConfigDir("2022.3")
+    val newConfigDir = configImport.createConfigDir("2023.1")
 
     val subdir = oldConfigDir.resolve("subdir").createDirectories()
     listOf(
@@ -235,7 +243,7 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
     options.importSettings = object : ConfigImportSettings {
       override fun shouldSkipPath(path: Path) = path.endsWith("file1.txt")
     }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(newConfigDir.resolve("subdir")).isDirectory()
     assertThat(newConfigDir.resolve("subdir/file1.txt")).doesNotExist()
@@ -243,63 +251,63 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `migrate plugins to empty directory`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
     plugin("my-plugin") { dependsIntellijModulesLang() }.buildMainJar(oldPluginsDir.resolve("my-plugin.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin.jar" }
   }
 
   @Test fun `download incompatible plugin`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
     plugin("my-plugin") {
       dependsIntellijModulesLang()
       untilBuild = "193.1"
     }.buildMainJar(oldPluginsDir.resolve("my-plugin.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
     Registry.get("marketplace.certificate.signature.check").setValue(false, testRootDisposable) // skip verifying plugin certificates
     options.compatibleBuildNumber = BuildNumber.fromString("201.1")
     options.downloadService = object : MarketplacePluginDownloadService() {
       override fun downloadPlugin(pluginUrl: String, indicator: ProgressIndicator?): Path {
-        val path = newTempDir("pluginTemp").resolve("my-plugin-new.jar")
+        val path = configImport.newTempDir("pluginTemp").resolve("my-plugin-new.jar")
         plugin("my-plugin") { dependsIntellijModulesLang() }.buildMainJar(path)
         return path
       }
     }
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin-new.jar" }
   }
 
   @Test fun `keep incompatible plugin if can't download compatible`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
     plugin("my-plugin") {
       dependsIntellijModulesLang()
       untilBuild = "193.1"
     }.buildMainJar(oldPluginsDir.resolve("my-plugin.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
     options.compatibleBuildNumber = BuildNumber.fromString("201.1")
     options.downloadService = object : MarketplacePluginDownloadService() {
       override fun downloadPlugin(pluginUrl: String, indicator: ProgressIndicator?) = throw IOException("404")
     }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin.jar" }
   }
 
   @Test fun `skip bundled plugins`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
-    val oldBundledPluginsDir = newTempDir("oldBundled")
+    val oldBundledPluginsDir = configImport.newTempDir("oldBundled")
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.1" }.buildMainJar(oldBundledPluginsDir.resolve("my-plugin-bundled.jar"))
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.0" }.buildMainJar(oldPluginsDir.resolve("my-plugin.jar"))
     plugin("my-plugin") {
@@ -308,7 +316,7 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       untilBuild = "193.1"
     }.buildMainJar(oldPluginsDir.resolve("my-plugin-incompatible.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
     options.bundledPluginPath = oldBundledPluginsDir
@@ -317,27 +325,27 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       assertThat(pluginIds).doesNotContain(PluginId.getId("my-plugin"))
       null
     }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).doesNotExist()
   }
 
   @Test fun `skip broken plugins`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.0" }.buildMainJar(oldPluginsDir.resolve("my-plugin.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
     ConfigImportHelper.testBrokenPluginsFetcherStub = Function { mapOf(PluginId.getId("my-plugin") to setOf("1.0")) }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).doesNotExist()
   }
 
   @Test fun `skip pending upgrades`() {
-    val oldConfigDir = newTempDir("old/config")
+    val oldConfigDir = configImport.newTempDir("old/config")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
-    val oldPluginsTempDir = newTempDir("old/system/plugins")
+    val oldPluginsTempDir = configImport.newTempDir("old/system/plugins")
 
     val tempPath = oldPluginsTempDir.resolve("my-plugin.jar")
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.1" }.buildMainJar(tempPath)
@@ -347,19 +355,19 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
 
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.0" }.buildMainJar(oldPluginsDir.resolve("my-plugin-1.0.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir)
       .isDirectoryContaining { it.name == "my-plugin-1.1.jar" }
       .isDirectoryNotContaining { it.name == "my-plugin-1.0.jar" }
   }
 
   @Test fun `do not download updates for plugins with pending updates`() {
-    val oldConfigDir = newTempDir("old/config")
+    val oldConfigDir = configImport.newTempDir("old/config")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
-    val oldPluginsTempDir = newTempDir("old/system/plugins")
+    val oldPluginsTempDir = configImport.newTempDir("old/system/plugins")
 
     val tempPath = oldPluginsTempDir.resolve("my-plugin.jar")
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.1" }.buildMainJar(tempPath)
@@ -373,7 +381,7 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       untilBuild = "193.1"
     }.buildMainJar(oldPluginsDir.resolve("my-plugin-1.0.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
     options.compatibleBuildNumber = BuildNumber.fromString("201.1")
@@ -381,16 +389,16 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       override fun downloadPlugin(pluginUrl: String, indicator: ProgressIndicator?) =
         throw AssertionError("No file download should be requested")
     }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir)
       .isDirectoryContaining { it.name == "my-plugin-1.1.jar" }
       .isDirectoryNotContaining { it.name == "my-plugin-1.0.jar" }
   }
 
   @Test fun `skip pending upgrades for plugin zips`() {
-    val oldConfigDir = newTempDir("old/config")
+    val oldConfigDir = configImport.newTempDir("old/config")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
-    val oldPluginsTempDir = newTempDir("old/system/plugins")
+    val oldPluginsTempDir = configImport.newTempDir("old/system/plugins")
 
     val tempPath = oldPluginsTempDir.resolve("my-plugin.zip")
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.1" }.buildZip(tempPath)
@@ -400,25 +408,25 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
 
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.0" }.buildMainJar(oldPluginsDir.resolve("my-plugin-1.0.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir)
       .isDirectoryContaining { it.name == "my-plugin" && it.isDirectory() }
       .isDirectoryNotContaining { it.name == "my-plugin-1.0.jar" }
   }
 
   @Test fun `do not migrate plugins to existing directory`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
     val oldPluginZip = oldPluginsDir.resolve("old-plugin.zip").createFile()
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins").createDirectories()
     val newPluginZip = newPluginsDir.resolve("new-plugin.zip").createFile()
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(newPluginsDir)
       .isDirectoryContaining { it.fileName == newPluginZip.fileName }
@@ -426,14 +434,14 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `filtering custom VM options`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val outlaws = listOf(
       "-XX:MaxJavaStackTraceDepth=-1", "-Xverify:none", "-noverify", "-agentlib:yjpagent=opts", "-agentpath:/path/to/lib-yjpagent.so=opts"
     )
     oldConfigDir.resolve(VMOptions.getFileName()).writeLines(outlaws)
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(newConfigDir.resolve(VMOptions.getFileName())).hasContent("-XX:MaxJavaStackTraceDepth=10000")
   }
@@ -446,62 +454,62 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       "-ea", "-Dsun.io.useCanonCaches=false", "-Djdk.http.auth.tunneling.disabledSchemes=\"\"", "-Djdk.attach.allowAttachSelf=true",
       "-Djdk.module.illegalAccess.silent=true", "-Dkotlinx.coroutines.debug=off")
 
-    memoryFs.fs.getPath(VMOptions.getPlatformOptionsFile().toString())
+    configImport.fs.getPath(VMOptions.getPlatformOptionsFile().toString())
       .createParentDirectories()
       .writeLines(platformOptions + commonOptions)
 
-    val oldConfigDir = createConfigDir("2021.2")
+    val oldConfigDir = configImport.createConfigDir("2021.2")
     oldConfigDir.resolve(VMOptions.getFileName()).writeLines(userOptions + commonOptions)
-    val newConfigDir = createConfigDir("2021.3")
+    val newConfigDir = configImport.createConfigDir("2021.3")
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(newConfigDir.resolve(VMOptions.getFileName())).hasContent("-Xms512m\n-Xmx2g\n-XX:+UseZGC")
   }
 
   @Test fun `filtering FLS VM option when importing from CE`() {
-    val oldICConfigDir = createConfigDir(version = "2025.2", product = "IdeaIC")
-    val oldIUConfigDir = createConfigDir(version = "2025.2", product = "IntelliJIdea")
+    val oldICConfigDir = configImport.createConfigDir(version = "2025.2", product = "IdeaIC")
+    val oldIUConfigDir = configImport.createConfigDir(version = "2025.2", product = "IntelliJIdea")
     listOf(oldICConfigDir, oldIUConfigDir).forEach {
       it.resolve(VMOptions.getFileName())
         .createParentDirectories()
         .writeLines(listOf("-Dsome.random.properrty=xyz", "-DJETBRAINS_LICENSE_SERVER=host.domain"))
     }
 
-    val newConfigDir = createConfigDir(version = "2025.3")
+    val newConfigDir = configImport.createConfigDir(version = "2025.3")
     val importedFile = newConfigDir.resolve(VMOptions.getFileName())
 
     newConfigDir.apply { deleteRecursively() }.createDirectories()
-    doImport(oldICConfigDir, newConfigDir, options)
+    configImport.doImport(oldICConfigDir, newConfigDir, options)
     assertThat(importedFile).content().doesNotContain("JETBRAINS_LICENSE_SERVER")
 
     newConfigDir.apply { deleteRecursively() }.createDirectories()
-    doImport(oldIUConfigDir, newConfigDir, options)
+    configImport.doImport(oldIUConfigDir, newConfigDir, options)
     assertThat(importedFile).content().contains("JETBRAINS_LICENSE_SERVER")
   }
 
   @Test fun `finding related directories`() {
     fun populate(config: Path, plugins: Path?, system: Path?, logs: Path?) {
-      writeStorageFile(config, LocalDateTime.now())
+      configImport.writeStorageFile(config, LocalDateTime.now())
       plugins?.createDirectories()
       system?.createDirectories()
       logs?.createDirectories()
     }
 
-    val cfg191 = createConfigDir("2019.1")
+    val cfg191 = configImport.createConfigDir("2019.1")
     populate(cfg191, null, null, null)
     if (OS.CURRENT != OS.macOS) {
       cfg191.resolveSibling("some_file.txt").writeText("...")
     }
 
-    val cfg192 = createConfigDir("2019.2")
+    val cfg192 = configImport.createConfigDir("2019.2")
     populate(cfg192, null, null, null)
     val expected192 = when (OS.CURRENT) {
       OS.macOS -> listOf(cfg192)
       else -> listOf(cfg192.parent)
     }
 
-    val cfg193 = createConfigDir("2019.3")
+    val cfg193 = configImport.createConfigDir("2019.3")
     val plugins193 = when (OS.CURRENT) {
       OS.macOS -> cfg193.parent.resolveSibling("Application Support").resolve(cfg193.fileName)
       else -> cfg193.resolve("plugins")
@@ -524,14 +532,14 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       else -> listOf(sys193)
     }
 
-    val cfg201 = createConfigDir("2020.1")
+    val cfg201 = configImport.createConfigDir("2020.1")
     populate(cfg201, null, null, null)
 
-    val cfg202 = createConfigDir("2020.2")
+    val cfg202 = configImport.createConfigDir("2020.2")
     val sys202 = cfg202.fileSystem.getPath(PathManager.getDefaultSystemPathFor(cfg202.name))
     populate(cfg202, null, sys202, null)
 
-    val cfg203 = createConfigDir("2020.3")
+    val cfg203 = configImport.createConfigDir("2020.3")
     val sys203 = cfg203.fileSystem.getPath(PathManager.getDefaultSystemPathFor(cfg203.name))
     val plugins203 = cfg203.fileSystem.getPath(PathManager.getDefaultPluginPathFor(cfg203.name))
     val logs203 = cfg203.fileSystem.getPath(PathManager.getDefaultLogPathFor(cfg203.name))
@@ -546,8 +554,8 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       else -> listOf(sys203)
     }
 
-    val current = createConfigDir("2021.2")
-    val result = findConfigDirectories(current)
+    val current = configImport.createConfigDir("2021.2")
+    val result = configImport.findConfigDirectories(current)
     assertThat(result.paths).containsExactlyInAnyOrder(cfg191, cfg192, cfg193, cfg201, cfg202, cfg203)
 
     val related = result.paths.map { result.findRelatedDirectories(it, false) }
@@ -561,71 +569,71 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
 
   @Test fun `default project directory is excluded`() {
     val defaultProjectPath = "${SystemProperties.getUserHome()}/PhpstormProjects"
-    memoryFs.fs.getPath(defaultProjectPath).createDirectories()
-    val current = createConfigDir("2021.2", product = "PhpStorm")
-    assertThat(findConfigDirectories(current).paths).isEmpty()
+    configImport.fs.getPath(defaultProjectPath).createDirectories()
+    val current = configImport.createConfigDir("2021.2", product = "PhpStorm")
+    assertThat(configImport.findConfigDirectories(current).paths).isEmpty()
   }
 
   @Test fun `suffix-less directories are excluded`() {
-    createConfigDir(product = "Rider", version = "", modern = true)
-    val current = createConfigDir(product = "Rider", version = "2022.1")
-    assertThat(findConfigDirectories(current).paths).isEmpty()
+    configImport.createConfigDir(product = "Rider", version = "", modern = true)
+    val current = configImport.createConfigDir(product = "Rider", version = "2022.1")
+    assertThat(configImport.findConfigDirectories(current).paths).isEmpty()
   }
 
   @Test fun `suffix-less directories are excluded case-insensitively`() {
-    createConfigDir(product = "RIDER", version = "", modern = true)
-    val current = createConfigDir(product = "Rider", version = "2022.1")
-    assertThat(findConfigDirectories(current).paths).isEmpty()
+    configImport.createConfigDir(product = "RIDER", version = "", modern = true)
+    val current = configImport.createConfigDir(product = "Rider", version = "2022.1")
+    assertThat(configImport.findConfigDirectories(current).paths).isEmpty()
   }
 
   @Test fun `non-versioned directories are excluded_Rider`() {
-    createConfigDir(product = "RiderFlow", version = "", modern = true)
-    createConfigDir(product = "RiderRemoteDebugger", version = "", modern = true)
-    val current = createConfigDir(product = "Rider", version = "2023.2")
-    assertThat(findConfigDirectories(current).paths).isEmpty()
+    configImport.createConfigDir(product = "RiderFlow", version = "", modern = true)
+    configImport.createConfigDir(product = "RiderRemoteDebugger", version = "", modern = true)
+    val current = configImport.createConfigDir(product = "Rider", version = "2023.2")
+    assertThat(configImport.findConfigDirectories(current).paths).isEmpty()
   }
 
   @Test fun `non-versioned directories are excluded_CLion`() {
-    createConfigDir(product = ".clion-vcpkg", version = "", modern = false) // was created at the user dir by older versions
-    createConfigDir(product = "CLionNova", version = "2023.2", modern = true) // "CLion" + RADLER_SUFFIX = "CLionNova"
-    val current = createConfigDir(product = "CLion", version = "2023.2")
-    assertThat(findConfigDirectories(current).paths).isEmpty()
+    configImport.createConfigDir(product = ".clion-vcpkg", version = "", modern = false) // was created at the user dir by older versions
+    configImport.createConfigDir(product = "CLionNova", version = "2023.2", modern = true) // "CLion" + RADLER_SUFFIX = "CLionNova"
+    val current = configImport.createConfigDir(product = "CLion", version = "2023.2")
+    assertThat(configImport.findConfigDirectories(current).paths).isEmpty()
   }
 
   @Test fun `flavor directories of the same product are excluded`() {
-    createConfigDir(product = "JetBrainsLight", version = "2027.1-go")
-    createConfigDir(product = "JetBrainsLight", version = "2027.1-rust")
-    val cfg271 = createConfigDir(product = "JetBrainsLight", version = "2027.1")
-    val current = createConfigDir(product = "JetBrainsLight", version = "2027.2")
-    assertThat(findConfigDirectories(current).paths).containsExactly(cfg271)
+    configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1-go")
+    configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1-rust")
+    val cfg271 = configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1")
+    val current = configImport.createConfigDir(product = "JetBrainsLight", version = "2027.2")
+    assertThat(configImport.findConfigDirectories(current).paths).containsExactly(cfg271)
   }
 
   @Test fun `merging VM options`() {
-    val oldConfigDir = createConfigDir(version = "2023.1")
+    val oldConfigDir = configImport.createConfigDir(version = "2023.1")
     val oldVmOptionsFile = oldConfigDir.resolve(VMOptions.getFileName()).writeLines(listOf("-Xmx4g", "-Dsome.prop=old.val"))
-    val newConfigDir = createConfigDir(version = "2023.2")
+    val newConfigDir = configImport.createConfigDir(version = "2023.2")
     val newVmOptionsFile = newConfigDir.resolve(VMOptions.getFileName()).writeLines(listOf("-Xmx2048m", "-Dsome.prop=new.val"))
     options.mergeVmOptions = true
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newVmOptionsFile.readLines()).containsExactly("-Xmx4g", "-Dsome.prop=new.val")
 
     oldVmOptionsFile.writeLines(listOf("-Xmx1g"))
     newVmOptionsFile.writeLines(listOf("-Xmx2048m", "-Dunique.prop=some.val"))
 
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newVmOptionsFile.readLines()).containsExactly("-Xmx2048m", "-Dunique.prop=some.val")
   }
 
   @TestFor(issues = ["IDEA-341860"])
   @Test fun `don't ask for VM options restart, if they are actual`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     oldConfigDir.resolve(PathManager.OPTIONS_DIRECTORY + '/' + StoragePathMacros.NON_ROAMABLE_FILE)
       .createParentDirectories()
       .writeLines(listOf("a-a-a-a"))
     oldConfigDir.resolve(VMOptions.getFileName()).writeLines(listOf("-Xmx2048m", "-Dsome.prop=old.val"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newVmOptionsFile = newConfigDir.resolve(VMOptions.getFileName()).writeLines(listOf("-Xmx3G", "-Dsome.prop=new.val"))
 
     newConfigDir.fileSystem.getPath(VMOptions.getPlatformOptionsFile().toString())
@@ -638,20 +646,20 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `finding inherited directory`() {
-    val oldConfigDir = createConfigDir("2025.2", storageTS = LocalDateTime.now())
-    val newConfigDir = newTempDir("newConfig")
+    val oldConfigDir = configImport.createConfigDir("2025.2", storageTS = LocalDateTime.now())
+    val newConfigDir = configImport.newTempDir("newConfig")
 
-    assertThat(findInheritedDirectory(newConfigDir, null)).isNull()
-    assertThat(findInheritedDirectory(newConfigDir, newConfigDir.toString())).isNull()
-    assertThat(findInheritedDirectory(newConfigDir, newConfigDir.resolveSibling("_missing").toString())).isNull()
+    assertThat(configImport.findInheritedDirectory(newConfigDir, null)).isNull()
+    assertThat(configImport.findInheritedDirectory(newConfigDir, newConfigDir.toString())).isNull()
+    assertThat(configImport.findInheritedDirectory(newConfigDir, newConfigDir.resolveSibling("_missing").toString())).isNull()
 
-    assertThat(findInheritedDirectory(newConfigDir, oldConfigDir.toString())).isEqualTo(oldConfigDir)
+    assertThat(configImport.findInheritedDirectory(newConfigDir, oldConfigDir.toString())).isEqualTo(oldConfigDir)
   }
 
   @Test fun `automatic import`() {
-    val oldConfigDir = createConfigDir("2025.2", storageTS = LocalDateTime.now())
+    val oldConfigDir = configImport.createConfigDir("2025.2", storageTS = LocalDateTime.now())
     val markerFile = createTempFile(oldConfigDir.resolve(PathManager.OPTIONS_DIRECTORY), "test.", ".xml")
-    val newConfigDir = createConfigDir(version = "2025.3")
+    val newConfigDir = configImport.createConfigDir(version = "2025.3")
 
     withSystemProperty<RuntimeException>(PathManager.PROPERTY_CONFIG_PATH, null) {
       ConfigImportHelper.importConfigsTo(newConfigDir, emptyList())
@@ -661,8 +669,8 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `skipping automatic import into custom directory`() {
-    createConfigDir("2025.2", storageTS = LocalDateTime.now())
-    val newConfigDir = createConfigDir(version = "", modern = true, product = "newConfig")
+    configImport.createConfigDir("2025.2", storageTS = LocalDateTime.now())
+    val newConfigDir = configImport.createConfigDir(version = "", modern = true, product = "newConfig")
 
     withSystemProperty<RuntimeException>(PathManager.PROPERTY_CONFIG_PATH, newConfigDir.toString()) {
       ConfigImportHelper.importConfigsTo(newConfigDir, emptyList())
@@ -672,8 +680,8 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `skipping automatic import from an old directory`() {
-    createConfigDir("2024.2", storageTS = LocalDateTime.now().minusYears(1))
-    val newConfigDir = createConfigDir(version = "2025.3")
+    configImport.createConfigDir("2024.2", storageTS = LocalDateTime.now().minusYears(1))
+    val newConfigDir = configImport.createConfigDir(version = "2025.3")
 
     withSystemProperty<RuntimeException>(PathManager.PROPERTY_CONFIG_PATH, null) {
       ConfigImportHelper.importConfigsTo(newConfigDir, emptyList())
@@ -683,12 +691,12 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
   }
 
   @Test fun `uses broken plugins from marketplace by default`() {
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
     plugin("my-plugin") { dependsIntellijModulesLang(); version = "1.0" }.buildMainJar(oldPluginsDir.resolve("my-plugin.jar"))
     plugin("my-plugin-2") { dependsIntellijModulesLang(); version = "1.0" }.buildMainJar(oldPluginsDir.resolve("my-plugin-2.jar"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
     val brokenPluginsDownloaded = AtomicInteger()
@@ -711,12 +719,12 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       override fun getPluginHomepageUrl(pluginId: PluginId): String  = throw AssertionError("unexpected")
     }, testRootDisposable)
 
-    configImportMarketplaceStub.unset() // enable marketplace fetching
+    configImport.unsetMarketplaceStub() // enable marketplace fetching
     val options = ConfigImportOptions(LOG).apply {
       headless = true
       compatibleBuildNumber = BuildNumber.fromString("201.1")
     }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(brokenPluginsDownloaded).hasValue(1)
     assertThat(newPluginsDir).exists()
@@ -724,15 +732,15 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       .isDirectoryNotContaining { it.name == "my-plugin.jar" }
   }
 
-  @Test fun `update only incompatible plugins`() = updatePlugins(updateIncompatibleOnly = true)
+  @Test fun `update only incompatible plugins`(): Unit = updatePlugins(updateIncompatibleOnly = true)
 
-  @Test fun `update all plugins`() = updatePlugins(updateIncompatibleOnly = false)
+  @Test fun `update all plugins`(): Unit = updatePlugins(updateIncompatibleOnly = false)
 
   private fun updatePlugins(updateIncompatibleOnly: Boolean) {
     // com.intellij.openapi.application.ConfigImportHelper.UPDATE_INCOMPATIBLE_PLUGINS_PROPERTY
     setSystemProperty("idea.config.import.update.incompatible.plugins.only", updateIncompatibleOnly.toString(), testRootDisposable)
 
-    val oldConfigDir = newTempDir("oldConfig")
+    val oldConfigDir = configImport.newTempDir("oldConfig")
     val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
 
     fun spec(id: String, version: String) = plugin(id) { dependsIntellijModulesLang(); this@plugin.version = version }
@@ -741,14 +749,14 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
     spec("migrate", "1.0").buildMainJar(oldPluginsDir.resolve("migrate.jar"))
     spec("disabled", "1.0").buildMainJar(oldPluginsDir.resolve("disabled.jar"))
 
-    val repoDir = newTempDir("repo")
+    val repoDir = configImport.newTempDir("repo")
     spec("broken", "1.1").buildMainJar(repoDir.resolve("broken.jar"))
     spec("update", "1.1").buildMainJar(repoDir.resolve("update.jar"))
     spec("disabled", "1.1").buildMainJar(repoDir.resolve("disabled.jar"))
 
     saveDisabledPluginsAndInvalidate(oldConfigDir, listOf("disabled"))
 
-    val newConfigDir = newTempDir("newConfig")
+    val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
     val updateRequests = AtomicInteger()
@@ -806,12 +814,12 @@ class ConfigImportHelperTest : ConfigImportHelperBaseTest() {
       testRootDisposable
     )
 
-    configImportMarketplaceStub.unset() // enable marketplace fetching
+    configImport.unsetMarketplaceStub() // enable marketplace fetching
     val options = ConfigImportOptions(LOG).apply {
       headless = true
       compatibleBuildNumber = BuildNumber.fromString("201.1")
     }
-    doImport(oldConfigDir, newConfigDir, options)
+    configImport.doImport(oldConfigDir, newConfigDir, options)
 
     assertThat(updateRequests).hasValue(if (updateIncompatibleOnly) 0 else 1)
     assertThat(metadataRequests).hasValue(0)

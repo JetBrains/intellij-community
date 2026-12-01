@@ -24,6 +24,8 @@ jvm_library(
         "//platform/testFramework/extensions:testExtensions",
         "//platform/testFramework",
         "//platform/util",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.ide.initialConfigImport.testFramework` end

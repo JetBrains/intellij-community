@@ -1,12 +1,13 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.application
 
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.write
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -20,13 +21,16 @@ import kotlin.io.path.writeText
 
 private const val CONFIG_PREFIX = "IntelliJIdea2020.3"
 
-class ConfigBackupTest : ConfigImportHelperBaseTest() {
+@TestApplication
+class ConfigBackupTest {
+  private val configImport by configImportFixture()
+
   private lateinit var dirToBackup: Path
   private lateinit var configDir: Path
   private lateinit var backupDir: Path
 
-  @Before fun setup() {
-    dirToBackup = newTempDir("temp-settings").apply { resolve("options/config.xml").write("config data") }
+  @BeforeEach fun setup() {
+    dirToBackup = configImport.newTempDir("temp-settings").apply { resolve("options/config.xml").write("config data") }
     configDir = dirToBackup.resolveSibling(CONFIG_PREFIX)
     backupDir = dirToBackup.resolveSibling("${CONFIG_PREFIX}-backup")
   }
@@ -34,19 +38,19 @@ class ConfigBackupTest : ConfigImportHelperBaseTest() {
   @Test fun `next backup path`() {
     val now = LocalDateTime.now()
     val date = getDateFormattedForBackupDir(now)
-    val dir = memoryFs.fs.getPath("${PathManager.getConfigDir()}-backup").resolve(date)
+    val dir = configImport.fs.getPath("${PathManager.getConfigDir()}-backup").resolve(date)
 
-    val path = ConfigBackup.getNextBackupPath(memoryFs.fs.getPath(PathManager.getConfigDir().toString()), now)
-    assertEquals("Next backup path is incorrect", dir, path)
+    val path = ConfigBackup.getNextBackupPath(configImport.fs.getPath(PathManager.getConfigDir().toString()), now)
+    assertEquals(dir, path, "Next backup path is incorrect")
   }
 
   @Test fun `make simple backup`() {
     moveDirToBackup()
 
-    assertTrue("Backup dir doesn't exist", backupDir.exists())
+    assertTrue(backupDir.exists(), "Backup dir doesn't exist")
     val child = backupDir.getSingleChild()
     val backedUpDir = child.getSingleChild()
-    assertEquals("Wrong backed up dir", "options", backedUpDir.name)
+    assertEquals("options", backedUpDir.name, "Wrong backed up dir")
     val backedUpFile = backedUpDir.getSingleChild()
     assertFile(backedUpFile, "config.xml", "config data")
   }
@@ -60,22 +64,22 @@ class ConfigBackupTest : ConfigImportHelperBaseTest() {
     moveDirToBackup()
 
     val children = backupDir.listDirectoryEntries().sortedBy { it.name }
-    assertEquals("Unexpected number of entries inside $backupDir: $children", 2, children.size)
-    assertEquals("Wrong folder name", "1970-01-01-00-00", children[0].name)
+    assertEquals(2, children.size, "Unexpected number of entries inside $backupDir: $children")
+    assertEquals("1970-01-01-00-00", children[0].name, "Wrong folder name")
 
     val migratedChildren = children[0].listDirectoryEntries().sortedBy { it.name }
     val migratedInspections = migratedChildren[0]
-    assertEquals("Wrong migrated folder name", "inspections", migratedInspections.name)
+    assertEquals("inspections", migratedInspections.name, "Wrong migrated folder name")
     val migratedInspectionsFile = migratedInspections.getSingleChild()
     assertFile(migratedInspectionsFile, "Default.xml", "old content")
 
     val migratedOptions = migratedChildren[1]
-    assertEquals("Wrong migrated folder name", "options", migratedOptions.name)
+    assertEquals("options", migratedOptions.name, "Wrong migrated folder name")
     val migratedOptionsFile = migratedOptions.getSingleChild()
     assertFile(migratedOptionsFile, "other.xml", "old content")
 
     val backedUpDir = children[1].getSingleChild()
-    assertEquals("Wrong backed up dir", "options", backedUpDir.name)
+    assertEquals("options", backedUpDir.name, "Wrong backed up dir")
     val backedUpFile = backedUpDir.getSingleChild()
     assertFile(backedUpFile, "config.xml", "config data")
   }
@@ -90,9 +94,9 @@ class ConfigBackupTest : ConfigImportHelperBaseTest() {
     moveDirToBackup()
 
     val children = backupDir.listDirectoryEntries().sortedBy { it.name }
-    assertEquals("Unexpected number of entries inside $backupDir: $children", ConfigBackup.MAX_BACKUPS_NUMBER, children.size)
+    assertEquals(ConfigBackup.MAX_BACKUPS_NUMBER, children.size, "Unexpected number of entries inside $backupDir: $children")
     val oldestDate = getDateFormattedForBackupDir(now.minusDays(ConfigBackup.MAX_BACKUPS_NUMBER.toLong()))
-    assertFalse("The oldest dir should have been deleted", children.any { it.name == oldestDate })
+    assertFalse(children.any { it.name == oldestDate }, "The oldest dir should have been deleted")
   }
 
   @Test fun `create backup with index if there is already folder with current date`() {
@@ -110,10 +114,10 @@ class ConfigBackupTest : ConfigImportHelperBaseTest() {
     moveDirToBackup()
 
     val children = backupDir.listDirectoryEntries().sortedBy { it.name }
-    assertEquals("Unexpected number of entries inside $backupDir: $children", 4, children.size)
+    assertEquals(4, children.size, "Unexpected number of entries inside $backupDir: $children")
     val createdDir = children.find { it.name !in dates }!!
     val backedUpDir = createdDir.getSingleChild()
-    assertEquals("Wrong backed up dir", "options", backedUpDir.name)
+    assertEquals("options", backedUpDir.name, "Wrong backed up dir")
     val backedUpFile = backedUpDir.getSingleChild()
     assertFile(backedUpFile, "config.xml", "config data")
   }
@@ -129,12 +133,12 @@ class ConfigBackupTest : ConfigImportHelperBaseTest() {
 
   private fun Path.getSingleChild(): Path {
     val children = this.listDirectoryEntries()
-    assertEquals("Unexpected number of entries inside $this: $children", 1, children.size)
+    assertEquals(1, children.size, "Unexpected number of entries inside $this: $children")
     return children[0]
   }
 
   private fun assertFile(actualFile: Path, expectedFileName: String, expectedContent: String) {
-    assertEquals("Wrong config file", expectedFileName, actualFile.name)
-    assertEquals("Wrong config file content", expectedContent, actualFile.readText())
+    assertEquals(expectedFileName, actualFile.name, "Wrong config file")
+    assertEquals(expectedContent, actualFile.readText(), "Wrong config file content")
   }
 }

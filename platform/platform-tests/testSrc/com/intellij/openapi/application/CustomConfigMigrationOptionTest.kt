@@ -1,13 +1,17 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.application
 
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 
-class CustomConfigMigrationOptionTest : ConfigImportHelperBaseTest() {
+@TestApplication
+class CustomConfigMigrationOptionTest {
+  private val configImport by configImportFixture()
+
   @Test
   fun `empty marker file indicates clean config`() {
     val configDir = createMarkerFile("")
@@ -19,18 +23,18 @@ class CustomConfigMigrationOptionTest : ConfigImportHelperBaseTest() {
   @Test
   fun `marker file with import path`() {
     val path = PathManager.getDefaultConfigPathFor("IntelliJIdea2019.3")
-    Files.createDirectories(memoryFs.fs.getPath(path))
+    Files.createDirectories(configImport.fs.getPath(path))
     val configDir = createMarkerFile("import $path")
 
     val option = readOption(configDir)
     assertThat(option).isInstanceOf(CustomConfigMigrationOption.MigrateFromCustomPlace::class.java)
-    assertEquals("Import path parsed incorrectly", path, (option as CustomConfigMigrationOption.MigrateFromCustomPlace).location.toString())
+    assertEquals(path, (option as CustomConfigMigrationOption.MigrateFromCustomPlace).location.toString(), "Import path parsed incorrectly")
   }
   
   @Test
   fun `marker file with migrate plugins path`() {
     val path = PathManager.getDefaultConfigPathFor("IntelliJIdea2019.3")
-    Files.createDirectories(memoryFs.fs.getPath(path))
+    Files.createDirectories(configImport.fs.getPath(path))
     val configDir = createMarkerFile("migrate-plugins $path")
 
     val option = readOption(configDir)
@@ -46,7 +50,7 @@ class CustomConfigMigrationOptionTest : ConfigImportHelperBaseTest() {
 
     val option = readOption(configDir)
     assertThat(option).isInstanceOf(CustomConfigMigrationOption.SetProperties::class.java)
-    assertEquals("Properties parsed incorrectly", expectedProperties, (option as CustomConfigMigrationOption.SetProperties).properties)
+    assertEquals(expectedProperties, (option as CustomConfigMigrationOption.SetProperties).properties, "Properties parsed incorrectly")
   }
 
   @Test
@@ -62,7 +66,7 @@ class CustomConfigMigrationOptionTest : ConfigImportHelperBaseTest() {
 
     val option = readOption(configDir)
     assertThat(option).isInstanceOf(CustomConfigMigrationOption.SetProperties::class.java)
-    assertEquals("Properties parsed incorrectly", properties, (option as CustomConfigMigrationOption.SetProperties).properties)
+    assertEquals(properties, (option as CustomConfigMigrationOption.SetProperties).properties, "Properties parsed incorrectly")
   }
 
   @Test
@@ -88,7 +92,7 @@ class CustomConfigMigrationOptionTest : ConfigImportHelperBaseTest() {
 
   private fun createMarkerFile(content: String): Path {
     val configPath = PathManager.getDefaultConfigPathFor("IntelliJIdea2020.1")
-    val configDir = Files.createDirectories(memoryFs.fs.getPath(configPath).normalize())
+    val configDir = Files.createDirectories(configImport.fs.getPath(configPath).normalize())
     Files.writeString(CustomConfigMigrationOption.getCustomConfigMarkerFilePath(configDir), content)
     return configDir
   }
