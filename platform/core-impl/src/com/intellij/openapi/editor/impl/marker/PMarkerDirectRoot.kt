@@ -680,7 +680,10 @@ class PMarkerDirectRoot private constructor(
     operator fun get(id: Long): Long =
       if (id == firstId) firstResolution else completeResolutions?.get(id) ?: additionalResolutions?.get(id) ?: PMarkerResolution.UNRESOLVED
 
-    /** Allocates a concurrent cache when a marker needs an entry beyond the first cached resolution. */
+    /**
+     * Allocates a concurrent cache when a marker needs an entry beyond the first cached resolution.
+     * A cached resolution never changes, so a marker that the cache already has needs no write.
+     */
     fun put(id: Long, resolution: Long) {
       if (id == firstId || allMarkersCached) return
       var cache = additionalResolutions
@@ -689,6 +692,9 @@ class PMarkerDirectRoot private constructor(
         if (!ADDITIONAL_RESOLUTIONS_UPDATER.compareAndSet(this, null, cache)) {
           cache = additionalResolutions
         }
+      }
+      else if (cache[id] != PMarkerResolution.UNRESOLVED) {
+        return
       }
       cache!!.putIfAbsent(id, resolution)
     }
