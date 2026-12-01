@@ -33,7 +33,7 @@ import com.jetbrains.python.packaging.toolwindow.model.UndeclaredPackagesGroup
 import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
-import com.jetbrains.python.project.moduleDependencyNames
+import com.jetbrains.python.project.dependencies
 import com.jetbrains.python.project.name
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.findPyProject
@@ -362,4 +362,4 @@ internal suspend fun computeModuleAliasNames(project: Project): Set<WorkspaceMem
   project.getPyProjects().mapTo(HashSet()) { WorkspaceMemberName(it.name) }
 
 internal fun collectJpsModuleDependencyNames(pyProject: PyProject?): List<ModuleDepName> =
-  pyProject?.moduleDependencyNames.orEmpty().map(::ModuleDepName)
+  pyProject?.dependencies.orEmpty().map { ModuleDepName(it.name) }

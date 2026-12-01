@@ -29,6 +29,9 @@ interface PyProjectService {
    */
   fun isPyProject(module: Module): Boolean
 
+  /** See [com.jetbrains.python.project.dependencies]. */
+  fun getDependencies(pyProject: PyProject): List<PyProject>
+
   /** See [com.jetbrains.python.project.pyProjectChanges]. */
   fun pyProjectChanges(project: Project): Flow<Unit>
 }

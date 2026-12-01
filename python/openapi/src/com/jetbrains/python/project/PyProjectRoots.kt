@@ -8,7 +8,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
@@ -55,22 +54,12 @@ val PyProject.sourceAndContentRoots: Set<VirtualFile> get() = LinkedHashSet(sour
 fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileIndex?.isInContent(file) == true
 
 /**
- * The names of the modules that this project depends on in the project model. A Python project or another module can be
- * such a dependency. A dependency on a module that is gone has no name here.
+ * The Python projects that this project depends on directly, as they are now: the dependencies that its
+ * `pyproject.toml` declares, and the project links that the user set. Empty for a project whose module is gone.
  */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PyProject.moduleDependencyNames: List<String>
-  get() = rootManager()?.orderEntries.orEmpty().filterIsInstance<ModuleOrderEntry>().mapNotNull { it.module?.name }
-
-/**
- * The content roots of the modules that this project depends on directly in the project model. A Python project or
- * another module can be such a dependency.
- */
-@get:ApiStatus.Internal
-@get:RequiresReadLock(generateAssertion = false)
-val PyProject.moduleDependencyContentRoots: List<VirtualFile>
-  get() = rootManager()?.dependencies.orEmpty().flatMap { ModuleRootManager.getInstance(it).contentRoots.asList() }
+val PyProject.dependencies: List<PyProject> get() = service.getDependencies(this)
 
 /** The root manager of the module of this project, or `null` when the module is gone. */
 private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUnless { it.isDisposed }?.let(ModuleRootManager::getInstance)

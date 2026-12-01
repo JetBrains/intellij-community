@@ -66,7 +66,7 @@ import com.jetbrains.python.console.pydev.ConsoleCommunicationListener
 import com.jetbrains.python.debugger.settings.PyDebuggerSettings
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.moduleDependencyContentRoots
+import com.jetbrains.python.project.dependencies
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.run.AbstractPythonRunConfiguration
 import com.jetbrains.python.run.CommandLinePatcher
@@ -628,7 +628,7 @@ open class PyDebugRunner : AsyncProgramRunner<RunnerSettings>() {
 
     private fun addProjectRootsToEnv(module: Module, environment: EnvironmentController) {
       val pyProject = module.pyProject
-      val contentRoots = pyProject?.contentRoots.orEmpty() + pyProject?.moduleDependencyContentRoots.orEmpty()
+      val contentRoots = pyProject?.contentRoots.orEmpty() + pyProject?.dependencies.orEmpty().flatMap { it.contentRoots }
       environment.putTargetPathsValue(IDE_PROJECT_ROOTS, contentRoots.map { it.path })
     }
 

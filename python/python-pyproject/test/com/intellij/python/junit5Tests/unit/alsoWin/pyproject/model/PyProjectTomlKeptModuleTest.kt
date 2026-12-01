@@ -4,6 +4,7 @@ package com.intellij.python.junit5Tests.unit.alsoWin.pyproject.model
 import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.DependencyScope
@@ -21,6 +22,9 @@ import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.utils.vfs.createDirectory
+import com.jetbrains.python.project.dependencies
+import com.jetbrains.python.project.findPyProjectByName
+import com.jetbrains.python.project.name
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
@@ -94,6 +98,8 @@ internal class PyProjectTomlKeptModuleTest {
 
     assertThat(f.writtenModuleDeps("app")).describedAs("The module gets no module dependency").isEmpty()
     assertThat(f.tomlDeps("app")).describedAs("The record holds the dependency").containsExactly("lib")
+    val app = requireNotNull(f.project.findPyProjectByName("app"))
+    assertThat(readAction { app.dependencies.map { it.name } }).describedAs("The Python project depends on the record").containsExactly("lib")
   }
 
   /** Two `pyproject.toml` files: `app` depends on `lib` by its path. */
