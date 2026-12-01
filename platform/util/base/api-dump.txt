@@ -73,6 +73,9 @@ c:com.intellij.openapi.util.TextRange
 - subSequence(java.lang.CharSequence):java.lang.CharSequence
 - substring(java.lang.String):java.lang.String
 - union(com.intellij.openapi.util.TextRange):com.intellij.openapi.util.TextRange
+f:com.intellij.openapi.util.TextRangesKt
+- sf:toIntRange(com.intellij.openapi.util.TextRange):kotlin.ranges.IntRange
+- sf:toTextRange(kotlin.ranges.IntRange):com.intellij.openapi.util.TextRange
 f:com.intellij.openapi.util.text.Formats
 - <init>():V
 - s:formatDuration(J):java.lang.String
