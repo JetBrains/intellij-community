@@ -168,6 +168,7 @@ class KotlinNoActualForExpectInspection : AbstractKotlinInspection() {
 
                 val actualDeclarations = allModulesCapableOfProvidingActuals.mapNotNull { actualModule ->
                     val sourceSet = KotlinBuildSystemFacade.getInstance().findSourceSet(actualModule) ?: return@mapNotNull null
+                    if (sourceSet.sourceDirectories.isEmpty()) return@mapNotNull null
                     val actualDeclaration = actualDeclaration ?: return@mapNotNull null
                     ActualDeclaration(actualModule, actualDeclaration, sourceSet)
                 }
