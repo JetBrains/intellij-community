@@ -544,4 +544,43 @@ class TextMateLexerCoreTest {
       source.test: [1, 2], {b}
     """.trimIndent())
   }
+
+  @Test
+  fun `a rule matches again on a later line that holds its first character`() {
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [
+          { "match": "#\\w+", "name": "tag" },
+          { "match": "(?<=x)y", "name": "after.x" }
+        ]
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "plain\nsome #tag xy\n", """
+      source.test: [0, 6], {plain
+      }
+      source.test: [6, 11], {some }
+      source.test tag: [11, 15], {#tag}
+      source.test: [15, 17], { x}
+      source.test after.x: [17, 18], {y}
+      source.test: [18, 19], {
+      }
+    """.trimIndent())
+  }
+
+  @Test
+  fun `a lone surrogate in a pattern matches a question mark`() {
+    // a lone surrogate encodes to `?` in UTF-8, so the regex matches `?` and the first bytes of the pattern are unknown
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [ { "match": "[\uD800]", "name": "lone" } ]
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "a?b", """
+      source.test: [0, 1], {a}
+      source.test lone: [1, 2], {?}
+      source.test: [2, 3], {b}
+    """.trimIndent())
+  }
 }

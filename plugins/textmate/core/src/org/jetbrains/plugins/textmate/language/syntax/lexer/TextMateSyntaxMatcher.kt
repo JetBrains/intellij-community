@@ -13,6 +13,7 @@ import org.jetbrains.plugins.textmate.regex.RegexFactory
 import org.jetbrains.plugins.textmate.regex.RegexProvider
 import org.jetbrains.plugins.textmate.regex.TextMateByteOffset
 import org.jetbrains.plugins.textmate.regex.TextMateString
+import org.jetbrains.plugins.textmate.regex.TextMateStringImpl
 
 interface TextMateSyntaxMatcher {
   fun matchRule(
@@ -242,6 +243,13 @@ class TextMateSyntaxMatcherImpl(
   }
 
   private fun searchLeaf(leaf: TextMateCompiledRule.Leaf, string: TextMateString, byteOffset: TextMateByteOffset, flags: Int): MatchData {
+    if (string is TextMateStringImpl) {
+      val firstBytes = leaf.firstBytes
+      if (firstBytes != null && !firstBytes.intersects(string.byteSet())) {
+        // the line holds no byte that can start a match
+        return MatchData.NOT_MATCHED
+      }
+    }
     return regexProvider.withRegex(leaf.pattern) { regex ->
       regex.match(string = string,
                   byteOffset = byteOffset,

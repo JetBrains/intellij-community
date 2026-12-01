@@ -6,6 +6,8 @@ import org.jetbrains.plugins.textmate.createTextMateThreadLocal
 import org.jetbrains.plugins.textmate.language.syntax.SyntaxNodeDescriptor
 import org.jetbrains.plugins.textmate.regex.MatchData
 import org.jetbrains.plugins.textmate.regex.RegexAnchors
+import org.jetbrains.plugins.textmate.regex.RegexFirstBytes
+import org.jetbrains.plugins.textmate.regex.TextMateByteSet
 
 /**
  * The child rules of one syntax node, in the form that [TextMateSyntaxMatcherImpl.matchRule] walks at each lexer step.
@@ -35,6 +37,8 @@ internal class TextMateCompiledRule private constructor(
     val hasBeginPositionAnchor: Boolean,
     val hasBeginStringAnchor: Boolean,
     val hasMatchStartReset: Boolean,
+    /** The bytes that can start a match, see [RegexFirstBytes]. Null when any byte can start a match. */
+    val firstBytes: TextMateByteSet?,
   )
 
   /** A child that only groups other rules. Its entries are matched like the entries of the compiled rule. */
@@ -112,7 +116,8 @@ internal class TextMateCompiledRule private constructor(
                       hasBegin = hasBegin,
                       hasBeginPositionAnchor = same.hasBeginPositionAnchor,
                       hasBeginStringAnchor = same.hasBeginStringAnchor,
-                      hasMatchStartReset = same.hasMatchStartReset)
+                      hasMatchStartReset = same.hasMatchStartReset,
+                      firstBytes = same.firstBytes)
         }
         val anchors = RegexAnchors.of(pattern)
         return Leaf(node = child,
@@ -121,7 +126,8 @@ internal class TextMateCompiledRule private constructor(
                     hasBegin = hasBegin,
                     hasBeginPositionAnchor = anchors.hasBeginPositionAnchor,
                     hasBeginStringAnchor = anchors.hasBeginStringAnchor,
-                    hasMatchStartReset = anchors.hasMatchStartReset).also {
+                    hasMatchStartReset = anchors.hasMatchStartReset,
+                    firstBytes = RegexFirstBytes.of(pattern)).also {
           patterns[patternString] = it
           slotPatterns.add(patternString)
         }

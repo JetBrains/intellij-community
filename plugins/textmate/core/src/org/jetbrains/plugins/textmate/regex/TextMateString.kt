@@ -63,6 +63,17 @@ class TextMateStringImpl private constructor(val bytes: ByteArray): TextMateStri
     return TextMateCharRange(startCharOffset.charOffset(), endCharOffset.charOffset())
   }
 
+  /**
+   * The set of the bytes of the string, computed on the first call.
+   * A racing call computes an equal set, and the field holds one complete set at any time.
+   */
+  @Volatile
+  private var byteSet: TextMateByteSet? = null
+
+  internal fun byteSet(): TextMateByteSet {
+    return byteSet ?: TextMateByteSet.of(bytes).also { byteSet = it }
+  }
+
   private fun isAllAscii(): Boolean {
     var a = allAscii
     if (a < 0) {
