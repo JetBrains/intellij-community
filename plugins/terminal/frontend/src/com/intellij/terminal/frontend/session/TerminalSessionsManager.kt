@@ -209,6 +209,7 @@ internal class TerminalProjectClosingListener : ProjectCloseListener {
 
 private val PROJECT_CLOSING_KEY: Key<Boolean> = Key.create("TerminalProjectClosing")
 
+/** TODO: looks like it is worth adding this API to the platform to not repeat the pattern */
 private fun isProjectClosing(project: Project): Boolean = project.getUserData(PROJECT_CLOSING_KEY) == true
 
 @ApiStatus.Internal

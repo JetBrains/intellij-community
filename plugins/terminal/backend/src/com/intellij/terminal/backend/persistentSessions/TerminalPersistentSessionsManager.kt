@@ -4,11 +4,12 @@ package com.intellij.terminal.backend.persistentSessions
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectManager
-import com.intellij.openapi.project.ProjectManagerListener
+import com.intellij.openapi.project.ProjectCloseListener
+import com.intellij.openapi.util.Key
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.findProjectOrNull
@@ -48,22 +49,6 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
   /** Guards the get-or-start of [startSession] and the end of all sessions at the project close. */
   private val mutex = Mutex()
 
-  /** Guarded by [mutex]. */
-  private var isProjectClosing: Boolean = false
-
-  init {
-    project.messageBus.connect(coroutineScope).subscribe(ProjectManager.TOPIC, object : ProjectManagerListener {
-      override fun projectClosing(project: Project) {
-        if (project != this@TerminalPersistentSessionsManager.project) {
-          return
-        }
-        runWithModalProgressBlocking(project, TerminalBundle.message("closing.terminal.processes.progress")) {
-          terminateAllSessions()
-        }
-      }
-    })
-  }
-
   /**
    * Idempotent: for an id that runs or starts, returns its session and starts nothing.
    * The start runs in the scope of the manager, so the cancellation of a call does not stop it.
@@ -94,7 +79,8 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     id: TerminalPersistentSessionId,
     options: TerminalPersistentSessionStartOptions,
   ): Deferred<TerminalPersistentSession> {
-    check(!isProjectClosing) { "The project closes: $project" }
+    // The close marks the project, then ends all sessions under the mutex. So this start sees the mark, or that end sees this start.
+    check(project.getUserData(PROJECT_CLOSING_KEY) != true) { "The project closes: $project" }
     LOG.info("Starting the persistent session $id")
     val start = CompletableDeferred<TerminalPersistentSession>()
     sessions[id] = start
@@ -116,9 +102,8 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     return start
   }
 
-  private suspend fun terminateAllSessions() {
+  suspend fun terminateAllSessions() {
     val toTerminate = mutex.withLock {
-      isProjectClosing = true
       sessions.values.toList().also { sessions.clear() }
     }
     // Each session ends in parallel, because one at a time can take much more time.
@@ -146,6 +131,23 @@ internal class TerminalPersistentSessionsManager(private val project: Project, p
     }
   }
 }
+
+/**
+ * Ends the persistent sessions at the close of the project. It is declared, so it also marks a project that has no manager yet.
+ * A manager that a later call creates then starts no session, because the project of the session closes.
+ */
+internal class TerminalPersistentSessionsCloseListener : ProjectCloseListener {
+  override fun projectClosing(project: Project) {
+    project.putUserData(PROJECT_CLOSING_KEY, true)
+    val manager = project.serviceIfCreated<TerminalPersistentSessionsManager>() ?: return
+    runWithModalProgressBlocking(project, TerminalBundle.message("closing.terminal.processes.progress")) {
+      manager.terminateAllSessions()
+    }
+  }
+}
+
+/** TODO: looks like it is worth adding this API to the platform to not repeat the pattern */
+private val PROJECT_CLOSING_KEY: Key<Boolean> = Key.create("TerminalPersistentSessionsProjectClosing")
 
 /** Waits for the start. Returns null when the start failed. */
 private suspend fun Deferred<TerminalPersistentSession>.awaitStarted(): TerminalPersistentSession? {
