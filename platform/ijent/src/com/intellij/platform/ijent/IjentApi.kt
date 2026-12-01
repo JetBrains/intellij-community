@@ -60,6 +60,12 @@ sealed interface IjentApi : EelApi, AutoCloseable {
   @ApiStatus.Internal
   suspend fun testRequest(data: String = ""): String
 
+  @ApiStatus.Internal
+  fun addGrpcChannel(input: EelReceiveChannel, output: EelSendChannel)
+
+  @ApiStatus.Internal
+  fun addSpecialChannel(input: EelReceiveChannel, output: EelSendChannel)
+
   /** Docs: [com.intellij.platform.eel.EelExecApi] */
   override val exec: EelExecApi
 
@@ -77,12 +83,6 @@ interface IjentPosixApi : IjentApi, EelPosixApi {
   suspend fun requestUnixSockets(): IjentTransportUnixSockets?
 
   class IjentTransportUnixSockets(val grpcSocketPath: EelPath, val binarySocketPath: EelPath?)  // TODO Rename
-
-  @ApiStatus.Internal
-  fun addGrpcChannel(input: EelReceiveChannel, output: EelSendChannel)
-
-  @ApiStatus.Internal
-  fun addSpecialChannel(input: EelReceiveChannel, output: EelSendChannel)
 }
 
 interface IjentWindowsApi : IjentApi, EelWindowsApi {
