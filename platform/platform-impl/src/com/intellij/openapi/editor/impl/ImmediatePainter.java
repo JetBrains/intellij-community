@@ -579,7 +579,7 @@ public final class ImmediatePainter {
     Color background = null;
     Color effect = null;
     EffectType effectType = null;
-    int fontType = 0;
+    int fontType = Font.PLAIN;
     FontFamilies fontFamilies = null;
 
     for (int i = 0; i < cachedAttributes.size(); i++) {
