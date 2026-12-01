@@ -27,6 +27,7 @@ internal class FontFallbackIteratorImpl private constructor(
   private var end: Int = 0
   private var fontInfo: FontInfo? = null
   private var nextFontInfo: FontInfo? = null
+  private var rangeIsPrintableAscii: Boolean = false
 
   constructor(
     preferences: FontPreferences,
@@ -138,6 +139,11 @@ internal class FontFallbackIteratorImpl private constructor(
     }
   }
 
+  /**
+   * Tells whether the current range has only printable ASCII chars.
+   */
+  fun isPrintableAscii(): Boolean = rangeIsPrintableAscii
+
   fun getStart(): Int {
     return start
   }
@@ -176,6 +182,7 @@ internal class FontFallbackIteratorImpl private constructor(
     copy.end = end
     copy.fontInfo = fontInfo
     copy.nextFontInfo = nextFontInfo
+    copy.rangeIsPrintableAscii = rangeIsPrintableAscii
     return copy
   }
 
@@ -195,9 +202,11 @@ internal class FontFallbackIteratorImpl private constructor(
   ) {
     this.textAsCharSequence = textAsCharSequence
     this.textAsArray = textAsArray
+    rangeIsPrintableAscii = false
     if (printableAscii && rangeStart < rangeEnd) {
       val font = fontLookup.printableAsciiFont(fontStyle, fontRenderContext)
       if (font != null) {
+        rangeIsPrintableAscii = true
         startOneRange(rangeStart, rangeEnd, font)
         return
       }

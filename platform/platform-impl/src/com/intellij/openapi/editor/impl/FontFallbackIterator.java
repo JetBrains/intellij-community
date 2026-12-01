@@ -118,6 +118,14 @@ public final class FontFallbackIterator {
     return impl.getFontInfo();
   }
 
+  /**
+   * Tells whether the current range has only printable ASCII chars.
+   */
+  @ApiStatus.Internal
+  public boolean isPrintableAscii() {
+    return impl.isPrintableAscii();
+  }
+
   public @NotNull Font getFont() {
     return impl.getFont();
   }

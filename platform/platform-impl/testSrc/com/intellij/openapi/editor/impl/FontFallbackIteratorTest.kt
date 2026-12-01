@@ -48,6 +48,18 @@ internal class FontFallbackIteratorTest {
   }
 
   @Test
+  fun `a new font style keeps the printable ASCII range`() {
+    val iterator = FontFallbackIterator(TwoFontsLookup(asciiFont), context, Font.PLAIN)
+    iterator.start("ab".toCharArray(), 0, 2)
+    assertThat(iterator.isPrintableAscii()).isTrue()
+
+    iterator.setFontStyle(Font.BOLD)
+
+    assertThat(iterator.isPrintableAscii()).isTrue()
+    assertThat(collect(iterator)).containsExactly(FontRange(0, 2, asciiFont))
+  }
+
+  @Test
   fun `an empty range has no ranges`() {
     val lookup = TwoFontsLookup(asciiFont)
     assertThat(ranges(lookup, "")).isEmpty()

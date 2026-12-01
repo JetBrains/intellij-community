@@ -74,7 +74,7 @@ final class LineFragmentBuilder {
       FontInfo fontInfo = ffi.getFontInfo();
       if (start0 < end0) {
         assert fontInfo != null;
-        createGlyphFragments(fragments, text, start0, end0, isRtl, fontInfo, viewSnapshot);
+        createGlyphFragments(fragments, text, start0, end0, isRtl, fontInfo, ffi.isPrintableAscii(), viewSnapshot);
       }
     }
   }
@@ -86,6 +86,7 @@ final class LineFragmentBuilder {
     int end,
     boolean isRtl,
     FontInfo fontInfo,
+    boolean printableAscii,
     EditorViewSnapshot viewSnapshot
   ) {
     CharacterGridSpec gridSpec = viewSnapshot.gridSpec();
@@ -96,7 +97,7 @@ final class LineFragmentBuilder {
     }
     boolean needsLayout = isRtl || fontInfo.getFont().hasLayoutAttributes();
     boolean nonLatinText = false;
-    if (!needsLayout) {
+    if (!needsLayout && !printableAscii) {
       if (containsSurrogatePairs(lineChars, start, end - 1) || // no need to check last character for high surrogate
           Font.textRequiresLayout(lineChars, start, end)) {
         needsLayout = true;
