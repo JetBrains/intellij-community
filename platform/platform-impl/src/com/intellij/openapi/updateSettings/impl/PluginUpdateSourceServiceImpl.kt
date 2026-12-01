@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.updateSettings.impl
 
+import com.intellij.configurationStore.ForeignStateReader
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.RepositoryHelper
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
+import java.io.IOException
 import java.util.Random
 
 internal const val REGISTRY_KEY_DISABLE_UPDATE_SOURCES_FOR_INTERNAL_USERS =
@@ -50,6 +52,22 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
 
   companion object {
     fun getImplInstance(): PluginUpdateSourceServiceImpl = PluginUpdateSourceService.getInstance() as PluginUpdateSourceServiceImpl
+
+    /**
+     * Reads plugin update sources before [PluginUpdateSourceService] is available.
+     * Use this only during early startup. Normal code should use [PluginUpdateSourceService].
+     *
+     * Returns an empty map if the file or component is missing.
+     */
+    @JvmStatic
+    @Throws(IOException::class)
+    fun readEarly(): Map<PluginId, PluginUpdateSource> {
+      val state = ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java)
+                  ?: return emptyMap()
+      return state.sources.entries.associate { entry ->
+        PluginId.getId(entry.key) to entry.value.toPluginSourceId()
+      }
+    }
   }
 
   override fun getPluginUpdateSourceId(pluginId: PluginId): PluginUpdateSource? {
