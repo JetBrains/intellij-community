@@ -620,6 +620,11 @@
 
   <extensions defaultExtensionNs="Pythonid">
     <customPackageIdentifier implementation="com.intellij.python.community.impl.PyiCustomPackageIdentifier"/>
+    <projectSdkConfigurationExtension
+      implementation="com.jetbrains.python.venv.sdk.configuration.PyRequirementsTxtOrSetupPySdkConfiguration"
+      id="requirementsTxtOrSetupPy" order="before uv"/>
+    <projectSdkConfigurationExtension implementation="com.jetbrains.python.venv.sdk.configuration.PyVenvSdkConfiguration"
+                                      id="venv" order="last"/>
     <pyRunToolProvider implementation="com.jetbrains.python.sdk.uv.run.UvRunToolProvider"/>
     <pythonDebugBackendRunner implementation="com.jetbrains.python.debugger.PydevdDebugBackendRunner"/>
     <pythonAttachToProcessBackend implementation="com.jetbrains.python.debugger.attach.PydevdAttachToProcessBackend"/>

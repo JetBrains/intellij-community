@@ -2,17 +2,17 @@
 package com.jetbrains.python.venv.sdk.configuration
 
 import com.intellij.openapi.application.readAction
-import com.intellij.python.sdk.backend.writeRequirementsPath
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.writeRequirementsPath
 import com.intellij.python.venv.PY_REQ_TOOL_ID
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.PyNames.SETUP_DOT_PY
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.packaging.PyPackageUtil
 import com.jetbrains.python.packaging.management.PythonPackageManager
-import com.jetbrains.python.packaging.setupPy.SetupPyHelpers.SETUP_PY
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.project
 import com.jetbrains.python.projectCreation.createVenvAndSdk
@@ -30,7 +30,7 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
 
   override val toolId: ToolId = PY_REQ_TOOL_ID // This is nonsense, but will be dropped soon
 
-  override val potentialDependencyFiles: Set<String> = setOf(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.fileName.toString(), SETUP_PY)
+  override val potentialDependencyFiles: Set<String> = setOf(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.fileName.toString(), SETUP_DOT_PY)
 
   override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =
     prepareSdkCreator(
@@ -56,7 +56,7 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
       return PyResult.success(pythonInterpreter)
     }
 
-    val isRequirements = requirementsTxtOrSetupPyFile.name != SETUP_PY
+    val isRequirements = requirementsTxtOrSetupPyFile.name != SETUP_DOT_PY
 
     if (isRequirements) {
       pythonInterpreter.writeRequirementsPath(requirementsTxtOrSetupPyFile.toNioPath())
