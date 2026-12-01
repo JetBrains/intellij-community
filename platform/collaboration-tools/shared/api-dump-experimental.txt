@@ -596,13 +596,11 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 - f:getSubmitHint():kotlinx.coroutines.flow.StateFlow
 *f:com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
 - *sf:Companion:com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder$Companion
-- <init>(com.intellij.openapi.project.Project,com.intellij.collaboration.ui.SingleValueModel):V
+- <init>(com.intellij.collaboration.ui.SingleValueModel):V
 - f:create():javax.swing.JComponent
 - f:installPopupActions(com.intellij.openapi.actionSystem.ActionGroup,java.lang.String):com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
-- f:onCommitSelected(kotlin.jvm.functions.Function1):com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
 - f:setCustomCommitRenderer(javax.swing.ListCellRenderer):com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
 - f:setEmptyCommitListText(java.lang.String):com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
-- f:showCommitDetails(Z):com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
 *f:com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder$Companion
 - f:getCOMMITS_LIST_KEY():com.intellij.openapi.util.Key
 *f:com.intellij.collaboration.ui.codereview.commits.CommitsUtilKt

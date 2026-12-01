@@ -52,7 +52,7 @@ internal object GitLabMergeRequestCreateComponentFactory {
     }
 
     val directionSelector = createDirectionSelector(directionModel)
-    val commitsLoadingPanel = createCommitsPanel(project, cs, createVm)
+    val commitsLoadingPanel = createCommitsPanel(cs, createVm)
     val textPanel = cs.createTextPanel(project, createVm)
     val metadataPanel = createMetadataPanel(createVm)
     val togglesPanel = createTogglesPanel(createVm)
@@ -151,13 +151,12 @@ internal object GitLabMergeRequestCreateComponentFactory {
     ).create()
   }
 
-  private fun createCommitsPanel(project: Project, cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
+  private fun createCommitsPanel(cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
     val commitsModel = SingleValueModel(emptyList<VcsCommitMetadata>()).apply {
       bindValueIn(cs, createVm.commits.filterNotNull().map { result -> result.getOrDefault(emptyList()) })
     }
-    val commitsPanel = CommitsBrowserComponentBuilder(project, commitsModel)
+    val commitsPanel = CommitsBrowserComponentBuilder(commitsModel)
       .setCustomCommitRenderer(CodeReviewCreateReviewUIUtil.createCommitListCellRenderer())
-      .showCommitDetails(false)
       .setEmptyCommitListText(GitLabBundle.message("merge.request.create.commits.empty.text"))
       .create()
 
