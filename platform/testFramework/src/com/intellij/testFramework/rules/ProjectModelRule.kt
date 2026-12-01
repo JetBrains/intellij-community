@@ -3,41 +3,45 @@ package com.intellij.testFramework.rules
 
 import com.intellij.facet.Facet
 import com.intellij.facet.FacetConfiguration
-import com.intellij.facet.FacetManager
 import com.intellij.facet.FacetType
-import com.intellij.facet.impl.FacetUtil
-import com.intellij.ide.impl.runUnderModalProgressIfIsEdt
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadAction
-import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.EmptyModuleType
 import com.intellij.openapi.module.ModifiableModuleModel
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkModificator
 import com.intellij.openapi.projectRoots.SdkTypeId
 import com.intellij.openapi.projectRoots.SimpleJavaSdkType
-import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.impl.libraries.LibraryTableImplUtil
 import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
-import com.intellij.openapi.util.Ref
-import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.impl.VirtualFilePointerTracker
 import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.RuleChain
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addFacet
+import com.intellij.testFramework.addLibraryToTable
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.addSourceFolder
 import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.common.testWorkspaceModelLeak
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.createSdk
+import com.intellij.testFramework.modifySdk
+import com.intellij.testFramework.removeLibraryOnDispose
+import com.intellij.testFramework.removeModule
+import com.intellij.testFramework.setUnloadedModules
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.AfterEachCallback
@@ -49,7 +53,6 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import java.nio.file.Path
-import kotlin.io.path.invariantSeparatorsPathString
 
 open class ProjectModelRule : TestRule {
   val baseProjectDir: TempDirectory = TempDirectory()
@@ -90,13 +93,7 @@ open class ProjectModelRule : TestRule {
 
   @JvmOverloads
   fun createModule(name: String = "module", moduleBaseDir: Path = projectRootDir): Module {
-    val imlFile = generateImlPath(name, moduleBaseDir)
-    val manager = moduleManager
-    return runWriteActionAndWait {
-      manager.newModule(imlFile, EmptyModuleType.EMPTY_MODULE)
-    }.also {
-      IndexingTestUtil.waitUntilIndexesAreReady(project)
-    }
+    return project.createModule(name, moduleBaseDir)
   }
 
   fun createModule(name: String, moduleModel: ModifiableModuleModel): Module {
@@ -107,13 +104,7 @@ open class ProjectModelRule : TestRule {
 
   fun addSourceRoot(module: Module, relativePath: String, rootType: JpsModuleSourceRootType<*>): VirtualFile {
     val srcRoot = baseProjectDir.newVirtualDirectory("${module.name}/$relativePath")
-    ModuleRootModificationUtil.updateModel(module) { model ->
-      val contentRootUrl = VfsUtil.pathToUrl(projectRootDir.resolve(module.name).invariantSeparatorsPathString)
-      val contentEntry = model.contentEntries.find { it.url == contentRootUrl } ?: model.addContentEntry(contentRootUrl)
-      require(contentEntry.sourceFolders.none { it.url == srcRoot.url }) { "Source folder $srcRoot already exists" }
-      contentEntry.addSourceFolder(srcRoot, rootType)
-    }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    module.addSourceFolder(srcRoot, projectRootDir, rootType)
     return srcRoot
   }
 
@@ -122,84 +113,43 @@ open class ProjectModelRule : TestRule {
   }
 
   fun createSdk(name: String = "sdk", setup: (SdkModificator) -> Unit = {}): Sdk {
-    val sdk = ProjectJdkTable.getInstance(project).createSdk(name, sdkType)
-    modifySdk(sdk, setup)
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
-    return sdk
+    return project.createSdk(name, setup)
   }
 
   fun modifySdk(sdk: Sdk, setup: (SdkModificator) -> Unit) {
-    val sdkModificator = sdk.sdkModificator
-    try {
-      setup(sdkModificator)
-    }
-    finally {
-      val application = ApplicationManager.getApplication()
-      val runnable = { sdkModificator.commitChanges() }
-      if (application.isDispatchThread) {
-        runWriteAction(runnable)
-      } else {
-        application.invokeAndWait { runWriteAction(runnable) }
-      }
-    }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    project.modifySdk(sdk, setup)
   }
 
   fun addSdk(name: String = "sdk", setup: (SdkModificator) -> Unit = {}): Sdk {
-    val sdk = createSdk(name, setup)
-    addSdk(sdk)
-    return sdk
+    return project.addSdk(name, disposableRule.disposable, setup)
   }
 
   fun addSdk(sdk: Sdk) {
-    runWriteActionAndWait {
-      ProjectJdkTable.getInstance(project).addJdk(sdk, disposableRule.disposable)
-    }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    project.addSdk(sdk, disposableRule.disposable)
   }
 
   fun addProjectLevelLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit = {}): LibraryEx {
-    return addLibrary(name, projectLibraryTable, setup)
+    return project.addProjectLevelLibrary(name, setup)
   }
 
   fun addModuleLevelLibrary(module: Module, name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit = {}): LibraryEx {
-    val library = Ref.create<LibraryEx>()
-    ModuleRootModificationUtil.updateModel(module) { model ->
-      library.set(addLibrary(name, model.moduleLibraryTable, setup))
-    }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
-    return library.get()
+    return module.addModuleLevelLibrary(name, setup)
   }
 
   fun addLibrary(name: String, libraryTable: LibraryTable, setup: (LibraryEx.ModifiableModelEx) -> Unit = {}): LibraryEx {
-    val model = libraryTable.modifiableModel
-    val library = model.createLibrary(name) as LibraryEx
-    val libraryModel = library.modifiableModel
-    setup(libraryModel)
-    runWriteActionAndWait {
-      libraryModel.commit()
-      model.commit()
-    }
+    val library = project.addLibraryToTable(name, libraryTable, setup)
     if (libraryTable.tableLevel !in setOf(LibraryTableImplUtil.MODULE_LEVEL, LibraryTablesRegistrar.PROJECT_LEVEL)) {
       disposeOnTearDown(library)
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
     return library
   }
 
   fun addApplicationLevelLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit = {}): LibraryEx {
-    val libraryTable = LibraryTablesRegistrar.getInstance().libraryTable
-    return addLibrary(name, libraryTable, setup)
+    return project.addApplicationLevelLibrary(name, disposableRule.disposable, setup)
   }
 
   private fun disposeOnTearDown(library: LibraryEx) {
-    disposableRule.register {
-      runWriteActionAndWait {
-        if (!library.isDisposed && library.table.getLibraryByName(library.name!!) == library) {
-          library.table.removeLibrary(library)
-        }
-      }
-    }
+    removeLibraryOnDispose(library, disposableRule.disposable)
   }
 
   fun createLibraryAndDisposeOnTearDown(name: String, model: LibraryTable.ModifiableModel): LibraryEx {
@@ -229,30 +179,19 @@ open class ProjectModelRule : TestRule {
   }
 
   fun removeModule(module: Module) {
-    runWriteActionAndWait { moduleManager.disposeModule(module) }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    project.removeModule(module)
   }
 
   fun setUnloadedModules(vararg moduleName: String) {
-    runUnderModalProgressIfIsEdt(project) {
-      moduleManager.setUnloadedModules(moduleName.toList())
-    }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    project.setUnloadedModules(*moduleName)
   }
 
   fun <F: Facet<C>, C: FacetConfiguration> addFacet(module: Module, type: FacetType<F, C>, configuration: C = type.createDefaultConfiguration()): F {
-    val facetManager = FacetManager.getInstance(module)
-    val model = facetManager.createModifiableModel()
-    val facet = facetManager.createFacet(type, type.defaultFacetName, configuration, null)
-    model.addFacet(facet)
-    runWriteActionAndWait { model.commit() }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
-    return facet
+    return module.addFacet(type, configuration)
   }
 
   fun removeFacet(facet: Facet<*>) {
-    FacetUtil.deleteFacet(facet)
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    com.intellij.testFramework.removeFacet(facet)
   }
 
   protected fun setUp(methodName: String) {

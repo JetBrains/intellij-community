@@ -446,7 +446,28 @@ fun createProjectAndUseInLoadComponentStateMode(
   useDefaultProjectSettings: Boolean = true,
   task: (Project) -> Unit,
 ) {
-  val file = tempDirManager.newPath("test${if (directoryBased) "" else ProjectFileType.DOT_DEFAULT_EXTENSION}", refreshVfs = true)
+  val file = tempDirManager.newPath(testProjectFileName(directoryBased), refreshVfs = true)
+  openNewProjectAndUseInLoadComponentStateMode(file, useDefaultProjectSettings, task)
+}
+
+/**
+ * Creates a project with a unique name in [tempDir], and runs [task] in the load component state mode.
+ * [tempDir] is a directory that the test owns and deletes, for example the path of `tempPathFixture()`.
+ */
+fun createProjectAndUseInLoadComponentStateMode(
+  tempDir: Path,
+  directoryBased: Boolean = false,
+  useDefaultProjectSettings: Boolean = true,
+  task: (Project) -> Unit,
+) {
+  val file = TemporaryDirectory.generateTemporaryPath(testProjectFileName(directoryBased), tempDir)
+  file.refreshVfs()
+  openNewProjectAndUseInLoadComponentStateMode(file, useDefaultProjectSettings, task)
+}
+
+private fun testProjectFileName(directoryBased: Boolean): String = "test${if (directoryBased) "" else ProjectFileType.DOT_DEFAULT_EXTENSION}"
+
+private fun openNewProjectAndUseInLoadComponentStateMode(file: Path, useDefaultProjectSettings: Boolean, task: (Project) -> Unit) {
   val options = createTestOpenProjectOptions()
   val project = ProjectManagerEx.getInstanceEx().openProject(file, options.copy(
     isNewProject = true,
@@ -466,6 +487,18 @@ suspend fun loadAndUseProjectInLoadComponentStateMode(
   task: suspend (Project) -> Unit,
 ) {
   createOrLoadProject(tempDirManager, projectCreator, directoryBased = false, loadComponentState = true, task = task)
+}
+
+/**
+ * Loads the project that [projectCreator] creates in a new unique subdirectory of [tempDir], and runs [task] in the load component state mode.
+ * [tempDir] is a directory that the test owns and deletes, for example the path of `tempPathFixture()`.
+ */
+suspend fun loadAndUseProjectInLoadComponentStateMode(
+  tempDir: Path,
+  projectCreator: ((VirtualFile) -> Path)? = null,
+  task: suspend (Project) -> Unit,
+) {
+  createOrLoadProject(tempDir, projectCreator, directoryBased = false, loadComponentState = true, task = task)
 }
 
 fun refreshProjectConfigDir(project: Project) {
@@ -493,6 +526,33 @@ suspend fun createOrLoadProject(
   runPostStartUpActivities: Boolean = false,
   task: suspend (Project) -> Unit,
 ) {
+  val options = createOrLoadProjectOptions(projectCreator, loadComponentState, useDefaultProjectSettings, runPostStartUpActivities)
+  createOrLoadProject(tempDirManager, options, projectCreator, directoryBased, task = task)
+}
+
+/**
+ * Creates a project with a unique name in [tempDir], or loads the project that [projectCreator] creates in a new unique subdirectory of [tempDir].
+ * [tempDir] is a directory that the test owns and deletes, for example the path of `tempPathFixture()`.
+ */
+suspend fun createOrLoadProject(
+  tempDir: Path,
+  projectCreator: ((VirtualFile) -> Path)? = null,
+  directoryBased: Boolean = true,
+  loadComponentState: Boolean = false,
+  useDefaultProjectSettings: Boolean = true,
+  runPostStartUpActivities: Boolean = false,
+  task: suspend (Project) -> Unit,
+) {
+  val options = createOrLoadProjectOptions(projectCreator, loadComponentState, useDefaultProjectSettings, runPostStartUpActivities)
+  createOrLoadProject(tempDir, options, projectCreator, directoryBased, task = task)
+}
+
+private fun createOrLoadProjectOptions(
+  projectCreator: ((VirtualFile) -> Path)?,
+  loadComponentState: Boolean,
+  useDefaultProjectSettings: Boolean,
+  runPostStartUpActivities: Boolean,
+): OpenProjectTask {
   var options = createTestOpenProjectOptions(runPostStartUpActivities).copy(
     useDefaultProjectAsTemplate = useDefaultProjectSettings,
     isNewProject = projectCreator == null,
@@ -500,7 +560,7 @@ suspend fun createOrLoadProject(
   if (loadComponentState) {
     options = options.copy(beforeInitTasks = options.beforeInitTasks + { it.putUserData(LISTEN_SCHEME_VFS_CHANGES_IN_TEST_MODE, true) })
   }
-  createOrLoadProject(tempDirManager, options, projectCreator, directoryBased, task = task)
+  return options
 }
 
 suspend fun createOrLoadProject(
@@ -512,17 +572,44 @@ suspend fun createOrLoadProject(
   task: suspend (Project) -> Unit,
 ) {
   val projectPath = if (projectCreator == null) {
-    tempDirManager.newPath("test${if (directoryBased) "" else ProjectFileType.DOT_DEFAULT_EXTENSION}", refreshVfs = false)
+    tempDirManager.newPath(testProjectFileName(directoryBased), refreshVfs = false)
   }
   else {
-    val dir = tempDirManager.createVirtualDir()
-    withContext(Dispatchers.EDT) {
-      runNonUndoableWriteAction(dir) {
-        projectCreator(dir)
-      }
-    }
+    createProjectFiles(tempDirManager.createVirtualDir(), projectCreator)
   }
   createOrLoadProject(projectPath, loadComponentState, options, task)
+}
+
+/**
+ * Creates a project with a unique name in [tempDir], or loads the project that [projectCreator] creates in a new unique subdirectory of [tempDir].
+ * [tempDir] is a directory that the test owns and deletes, for example the path of `tempPathFixture()`.
+ */
+suspend fun createOrLoadProject(
+  tempDir: Path,
+  options: OpenProjectTask,
+  projectCreator: ((VirtualFile) -> Path)? = null,
+  directoryBased: Boolean = true,
+  loadComponentState: Boolean = false,
+  task: suspend (Project) -> Unit,
+) {
+  val projectPath = if (projectCreator == null) {
+    TemporaryDirectory.generateTemporaryPath(testProjectFileName(directoryBased), tempDir)
+  }
+  else {
+    val dir = Files.createDirectories(TemporaryDirectory.generateTemporaryPath("", tempDir))
+    @Suppress("SplitModeApiUsage")
+    val virtualDir = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(dir) ?: throw IllegalStateException("Cannot find virtual file by $dir")
+    createProjectFiles(virtualDir, projectCreator)
+  }
+  createOrLoadProject(projectPath, loadComponentState, options, task)
+}
+
+private suspend fun createProjectFiles(dir: VirtualFile, projectCreator: (VirtualFile) -> Path): Path {
+  return withContext(Dispatchers.EDT) {
+    runNonUndoableWriteAction(dir) {
+      projectCreator(dir)
+    }
+  }
 }
 
 private fun Project.saveWorkspaceModel() {
@@ -565,7 +652,26 @@ suspend fun loadProjectAndCheckResults(
   beforeOpen: Consumer<Project>? = null,
   checkProject: suspend (Project) -> Unit,
 ) {
-  val projectCreator = fun(targetDir: VirtualFile): Path {
+  createOrLoadProject(tempDirectory, loadProjectOptions(beforeOpen), copyProjectFiles(projectPaths), isDirectoryBased(projectPaths),
+                      loadComponentState = true, task = checkProject)
+}
+
+/**
+ * Copy files from [projectPaths] directories to a new unique subdirectory of [tempDir], load a project from it and pass it to [checkProject].
+ * [tempDir] is a directory that the test owns and deletes, for example the path of `tempPathFixture()`.
+ */
+suspend fun loadProjectAndCheckResults(
+  projectPaths: List<Path>,
+  tempDir: Path,
+  beforeOpen: Consumer<Project>? = null,
+  checkProject: suspend (Project) -> Unit,
+) {
+  createOrLoadProject(tempDir, loadProjectOptions(beforeOpen), copyProjectFiles(projectPaths), isDirectoryBased(projectPaths),
+                      loadComponentState = true, task = checkProject)
+}
+
+private fun copyProjectFiles(projectPaths: List<Path>): (VirtualFile) -> Path {
+  return fun(targetDir: VirtualFile): Path {
     val projectDir = targetDir.toNioPath()
     var projectFileName: String? = null
     for (projectPath in projectPaths) {
@@ -581,14 +687,17 @@ suspend fun loadProjectAndCheckResults(
     VfsUtil.markDirtyAndRefresh(false, true, true, targetDir)
     return if (projectFileName == null) projectDir else projectDir.resolve(projectFileName)
   }
-  val directoryBased = projectPaths.all { Files.isDirectory(it) }
-  var options = createTestOpenProjectOptions(beforeOpen = beforeOpen)
-  options = options.copy(
+}
+
+private fun isDirectoryBased(projectPaths: List<Path>): Boolean = projectPaths.all { Files.isDirectory(it) }
+
+private fun loadProjectOptions(beforeOpen: Consumer<Project>?): OpenProjectTask {
+  val options = createTestOpenProjectOptions(beforeOpen = beforeOpen)
+  return options.copy(
     useDefaultProjectAsTemplate = false,
     isNewProject = false,
     beforeInitTasks = options.beforeInitTasks + { it.putUserData(LISTEN_SCHEME_VFS_CHANGES_IN_TEST_MODE, true) }
   )
-  createOrLoadProject(tempDirectory, options, projectCreator, directoryBased, loadComponentState = true, task = checkProject)
 }
 
 open class DisposableRule : ExternalResource() {
