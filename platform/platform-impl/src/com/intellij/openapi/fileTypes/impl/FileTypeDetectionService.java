@@ -73,7 +73,9 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -121,7 +123,12 @@ public final class FileTypeDetectionService {
   private final ConcurrentPackedBitsArray packedFlags = ConcurrentPackedBitsArray.create(4);
 
   private int cachedDetectFileBufferSize = -1;
-  private volatile boolean myCanUseCachedDetectedFileType = true;
+  /**
+   * The files that a VFS event batch changes now.
+   * Their cached file type describes the old content, and their re-detection is not in the queue yet.
+   * The value is the file type that the service detected for the file during the batch.
+   */
+  private final Map<VirtualFile, DetectedFileType> filesInVfsChange = new ConcurrentHashMap<>();
   private final FileTypeManagerImpl myFileTypeManager;
   private final CoroutineScope scope;
 
@@ -195,7 +202,9 @@ public final class FileTypeDetectionService {
       return new AsyncFileListener.ChangeApplier() {
         @Override
         public void beforeVfsChange() {
-          myCanUseCachedDetectedFileType = false;
+          for (VirtualFile file : files) {
+            filesInVfsChange.put(file, DetectedFileType.NONE);
+          }
         }
 
         @Override
@@ -208,7 +217,7 @@ public final class FileTypeDetectionService {
             }
           }
           finally {
-            myCanUseCachedDetectedFileType = true;
+            filesInVfsChange.keySet().removeAll(files);
           }
         }
       };
@@ -241,14 +250,9 @@ public final class FileTypeDetectionService {
       return UnknownFileType.INSTANCE;
     }
 
-    // while vfs events are processing do not access cache, it can be in invalid state;
-    if (!myCanUseCachedDetectedFileType) {
-      try {
-        return detectFromContent(file, getFirstBytes(file, content), fileTypeByName, true);
-      }
-      catch (IOException e) {
-        return UnknownFileType.INSTANCE;
-      }
+    DetectedFileType detected = filesInVfsChange.get(file);
+    if (detected != null) {
+      return detectDuringVfsChange(file, content, fileTypeByName, detected);
     }
 
     finishRedetectionIfEnqueued(file);
@@ -300,6 +304,39 @@ public final class FileTypeDetectionService {
     }
 
     return fileType;
+  }
+
+  private @NotNull FileType detectDuringVfsChange(@NotNull VirtualFile file,
+                                                 byte @Nullable [] content,
+                                                 @Nullable FileType fileTypeByName,
+                                                 @NotNull DetectedFileType known) {
+    // a file outside the persistent VFS can have no modification stamp
+    boolean canRemember = content == null && file instanceof VirtualFileWithId;
+    long modificationStamp = canRemember ? file.getModificationStamp() : -1;
+    String fileName = canRemember ? file.getName() : null;
+    FileType knownType = known.fileType();
+    boolean isUnchanged = known.modificationStamp() == modificationStamp && Objects.equals(known.fileName(), fileName);
+    if (canRemember && knownType != null && isUnchanged) {
+      return knownType;
+    }
+    try {
+      FileType fileType = detectFromContent(file, getFirstBytes(file, content), fileTypeByName, true);
+      if (canRemember) {
+        // adds nothing when VFS event is already over
+        filesInVfsChange.replace(file, known, new DetectedFileType(modificationStamp, fileName, fileType));
+      }
+      return fileType;
+    }
+    catch (IOException e) {
+      return UnknownFileType.INSTANCE;
+    }
+  }
+
+  /**
+   * The file type of a file in a VFS change. It is valid while the file keeps the content and the name.
+   */
+  private record DetectedFileType(long modificationStamp, @Nullable String fileName, @Nullable FileType fileType) {
+    static final DetectedFileType NONE = new DetectedFileType(-1, null, null);
   }
 
   private static FileType preferDetectedByContent(@NotNull FileType fromContent, @Nullable FileType fileTypeByName) {

@@ -72,14 +72,18 @@ import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.VirtualFileSystem;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManagerImpl;
+import com.intellij.openapi.vfs.newvfs.BulkFileListener;
 import com.intellij.openapi.vfs.newvfs.RefreshQueue;
 import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent;
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
 import com.intellij.openapi.vfs.newvfs.impl.CachedFileType;
 import com.intellij.openapi.vfs.newvfs.impl.FakeVirtualFile;
 import com.intellij.psi.PsiBinaryFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPlainTextFile;
+import com.intellij.psi.PsiTreeChangeAdapter;
+import com.intellij.psi.PsiTreeChangeEvent;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.HeavyPlatformTestCase;
@@ -111,6 +115,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.Reference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.nio.charset.Charset;
@@ -129,6 +134,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -2274,6 +2280,113 @@ public class FileTypesTest extends HeavyPlatformTestCase {
     finally {
       myFileTypeManager.getExtensionMap().removeHashBangPattern("myhash", xmlType);
     }
+  }
+
+  public void testChangedFileIsDetectedOncePerContentDuringVfsEvents() throws IOException {
+    FileType moduleType = myFileTypeManager.findFileTypeByName("IDEA_MODULE");
+    AtomicInteger detectorCalls = new AtomicInteger();
+    runWithDetector(countingDetector(detectorCalls, moduleType), () -> {
+      VirtualFile file = getVirtualFile(createTempFile("xx.asf_das_dfs", "text"));
+      assertEquals(PlainTextFileType.INSTANCE, getFileType(file));
+
+      List<Object> seen = new ArrayList<>();
+      runDuringVfsEvents(file, _ -> {
+        detectorCalls.set(0);
+        seen.add(getFileType(file));
+        seen.add(getFileType(file));
+        seen.add(detectorCalls.get());
+      });
+      setBinaryContent(file, "MODULE".getBytes(StandardCharsets.UTF_8));
+
+      assertEquals(List.of(PlainTextFileType.INSTANCE, PlainTextFileType.INSTANCE, 1, moduleType, moduleType, 1), seen);
+      myFileTypeManager.drainReDetectQueue();
+      assertEquals(moduleType, getFileType(file));
+    });
+  }
+
+  public void testUnchangedFileKeepsCachedFileTypeDuringVfsEvents() throws IOException {
+    AtomicInteger detectorCalls = new AtomicInteger();
+    runWithDetector(countingDetector(detectorCalls, myFileTypeManager.findFileTypeByName("IDEA_MODULE")), () -> {
+      VirtualFile changed = getVirtualFile(createTempFile("xx.asf_das_dfs", "text"));
+      VirtualFile unchanged = getVirtualFile(createTempFile("yy.asf_das_dfs", "text"));
+      assertEquals(PlainTextFileType.INSTANCE, getFileType(changed));
+      assertEquals(PlainTextFileType.INSTANCE, getFileType(unchanged));
+
+      List<Object> seen = new ArrayList<>();
+      runDuringVfsEvents(changed, _ -> {
+        detectorCalls.set(0);
+        seen.add(getFileType(unchanged));
+        seen.add(detectorCalls.get());
+      });
+      setBinaryContent(changed, "other text".getBytes(StandardCharsets.UTF_8));
+
+      assertEquals(List.of(PlainTextFileType.INSTANCE, 0, PlainTextFileType.INSTANCE, 0), seen);
+    });
+  }
+
+  public void testPsiListenerDoesNotDetectFileTypeAgainDuringRefresh() throws IOException {
+    FileTypeManagerImpl applicationManager = (FileTypeManagerImpl)FileTypeManagerEx.getInstanceEx();
+    applicationManager.reDetectAsync(true);
+    Disposer.register(getTestRootDisposable(), () -> applicationManager.reDetectAsync(false));
+
+    AtomicInteger detectorCalls = new AtomicInteger();
+    runWithDetector(countingDetector(detectorCalls, myFileTypeManager.findFileTypeByName("IDEA_MODULE")), () -> {
+      File ioFile = createTempFile("xx.asf_das_dfs", "text");
+      VirtualFile file = getVirtualFile(ioFile);
+      PsiFile psiFile = getPsiManager().findFile(file);
+      // PSI clears `VirtualFileSystemEntry.cachedFileType`
+      getPsiManager().addPsiTreeChangeListener(new PsiTreeChangeAdapter() {
+        @Override
+        public void childrenChanged(@NotNull PsiTreeChangeEvent event) {
+          file.getFileType();
+        }
+      }, getTestRootDisposable());
+
+      detectorCalls.set(0);
+      FileUtil.writeToFile(ioFile, "other text");
+      RefreshQueue.getInstance().refresh(false, false, null, List.of(file));
+
+      int calls = detectorCalls.get();
+      assertTrue("detector calls: " + calls, calls == 1 || calls == 2);
+      Reference.reachabilityFence(psiFile);
+    });
+  }
+
+  /**
+   * Counts the calls on the test thread only, because the application file type manager runs the same detector in the background.
+   */
+  private static @NotNull FileTypeDetector countingDetector(@NotNull AtomicInteger calls, @NotNull FileType typeOfModuleText) {
+    Thread testThread = Thread.currentThread();
+    return (_, _, text) -> {
+      if (Thread.currentThread() == testThread) {
+        calls.incrementAndGet();
+      }
+      return text != null && StringUtil.startsWith(text, "MODULE") ? typeOfModuleText : null;
+    };
+  }
+
+  /**
+   * Gives the event batch to {@code consumer} in the `before` and in the `after` VFS listener of each content change of {@code file}.
+   */
+  private void runDuringVfsEvents(@NotNull VirtualFile file, @NotNull Consumer<? super List<? extends VFileEvent>> consumer) {
+    BulkFileListener listener = new BulkFileListener() {
+      @Override
+      public void before(@NotNull List<? extends @NotNull VFileEvent> events) {
+        runIfContentChanges(events);
+      }
+
+      @Override
+      public void after(@NotNull List<? extends @NotNull VFileEvent> events) {
+        runIfContentChanges(events);
+      }
+
+      private void runIfContentChanges(@NotNull List<? extends VFileEvent> events) {
+        if (ContainerUtil.exists(events, event -> event instanceof VFileContentChangeEvent && file.equals(event.getFile()))) {
+          consumer.accept(events);
+        }
+      }
+    };
+    ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable()).subscribe(VirtualFileManager.VFS_CHANGES, listener);
   }
 
   public void testReparseLaterPreparesAsyncListenersBeforeWriteAction() throws IOException {
