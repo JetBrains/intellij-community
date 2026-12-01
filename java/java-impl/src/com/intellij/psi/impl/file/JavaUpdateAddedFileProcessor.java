@@ -22,9 +22,11 @@ import org.jetbrains.annotations.Nullable;
  * @author Maxim.Mossienko
  */
 public final class JavaUpdateAddedFileProcessor extends UpdateAddedFileProcessor {
+  /** A file of a template language, such as JSP, has no package to update. */
   @Override
   public boolean canProcessElement(final @NotNull PsiFile file) {
-    return file instanceof PsiClassOwner && !JavaProjectRootsUtil.isOutsideJavaSourceRoot(file);
+    return file instanceof PsiClassOwner && !JavaProjectRootsUtil.isOutsideJavaSourceRoot(file) &&
+           !(file.getViewProvider() instanceof TemplateLanguageFileViewProvider);
   }
 
   /**
@@ -41,7 +43,7 @@ public final class JavaUpdateAddedFileProcessor extends UpdateAddedFileProcessor
 
   @Override
   public void update(final PsiFile element, PsiFile originalElement) throws IncorrectOperationException {
-    if (element.getViewProvider() instanceof TemplateLanguageFileViewProvider || PsiUtil.isModuleFile(element)) {
+    if (PsiUtil.isModuleFile(element)) {
       return;
     }
 

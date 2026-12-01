@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.groovy.refactoring;
 
 import com.intellij.openapi.roots.ProjectRootManager;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.intellij.refactoring.modplan.ModPlanRefactoringListener;
@@ -37,12 +38,26 @@ public final class GroovyModPlanImportOptimizerListener implements ModPlanRefact
     if (!(copy instanceof GroovyFile groovyFile)) return;
     VirtualFile originalFile = copy.getOriginalFile().getVirtualFile();
     if (originalFile == null || !ProjectRootManager.getInstance(copy.getProject()).getFileIndex().isInSource(originalFile)) return;
+    removeUnusedImports(groovyFile);
+  }
+
+  /**
+   * Removes the unused imports of {@code groovyFile}, except the ones that resolve to nothing, and the imports of a class of its own package,
+   * which are never needed: an import of the copy of a class that is not created yet resolves to nothing.
+   */
+  public static void removeUnusedImports(@NotNull GroovyFile groovyFile) {
     Set<GrImportStatement> usedImports = usedImports(groovyFile);
     for (GrImportStatement importStatement : PsiUtil.getValidImportStatements(groovyFile)) {
-      if (!usedImports.contains(importStatement) && !resolvesToNothing(importStatement)) {
+      if (!usedImports.contains(importStatement) && !resolvesToNothing(importStatement) || isOfOwnPackage(importStatement, groovyFile)) {
         groovyFile.removeImport(importStatement);
       }
     }
+  }
+
+  private static boolean isOfOwnPackage(@NotNull GrImportStatement importStatement, @NotNull GroovyFile groovyFile) {
+    String importedName = importStatement.getImportFqn();
+    return importedName != null && !importStatement.isOnDemand() && !importStatement.isStatic() && !importStatement.isAliasedImport() &&
+           StringUtil.getPackageName(importedName).equals(groovyFile.getPackageName());
   }
 
   private static boolean resolvesToNothing(@NotNull GrImportStatement importStatement) {

@@ -47,6 +47,10 @@ public class CopyTest {
     doTest();
   }
 
+  protected void copy(PsiElement[] elements, PsiDirectory targetDirectory) {
+    CopyHandler.doCopy(elements, targetDirectory);
+  }
+
   private void doTest() throws Exception {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyDirectoryToProject(myFixture.getTestName(true), "");
@@ -73,7 +77,7 @@ public class CopyTest {
     PsiPackage pack2 = myFixture.findPackage("pack2");
     final PsiDirectory targetDirectory = pack2.getDirectories()[0];
     EdtTestUtil.runInEdtAndWait(() -> {
-      CopyHandler.doCopy(new PsiElement[]{containingFile}, targetDirectory);
+      copy(new PsiElement[]{containingFile}, targetDirectory);
 
       VirtualFile fileAfter = root.findFileByRelativePath("pack2/Klass.java");
       VirtualFile fileExpected = root.findFileByRelativePath("pack2/Klass.expected.java");
@@ -105,7 +109,7 @@ public class CopyTest {
     final PsiDirectory targetDirectory = ReadAction.computeBlocking(() -> PsiManager.getInstance(myFixture.getProject()).findDirectory(toDir));
 
     EdtTestUtil.runInEdtAndWait(() -> {
-      CopyHandler.doCopy(new PsiElement[]{firstPsi, secondPsi, javaPsi}, targetDirectory);
+      copy(new PsiElement[]{firstPsi, secondPsi, javaPsi}, targetDirectory);
 
       assertNotNull(root.findFileByRelativePath("to/1.txt"));
       assertNotNull(root.findFileByRelativePath("to/2.txt"));
@@ -132,7 +136,7 @@ public class CopyTest {
     final PsiDirectory targetDirectory = ReadAction.computeBlocking(() -> PsiManager.getInstance(myFixture.getProject()).findDirectory(toDir));
 
     EdtTestUtil.runInEdtAndWait(() -> {
-      CopyHandler.doCopy(new PsiElement[]{firstPsi}, targetDirectory);
+      copy(new PsiElement[]{firstPsi}, targetDirectory);
 
       final VirtualFile dest = root.findFileByRelativePath("to/package-info.java");
       assertNotNull(dest);

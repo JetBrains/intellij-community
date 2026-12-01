@@ -48,6 +48,7 @@ import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.refactoring.MoveDestination;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.SkipOverwriteChoice;
+import com.intellij.refactoring.modplan.copy.impl.ModPlanCopyFlow;
 import com.intellij.refactoring.move.moveClassesOrPackages.MoveDirectoryWithClassesProcessor;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
@@ -195,6 +196,7 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
   @Override
   public void doCopy(PsiElement[] elements, PsiDirectory defaultTargetDirectory) {
     FeatureUsageTracker.getInstance().triggerFeatureUsed("refactoring.copyClass");
+    if (elements.length > 0 && ModPlanCopyFlow.run(elements[0].getProject(), elements, defaultTargetDirectory)) return;
     final HashMap<PsiFile, String> relativePathsMap = new HashMap<>();
     final Map<PsiFile, PsiClass[]> classes = convertToTopLevelClasses(elements, false, "", relativePathsMap);
     assert classes != null;
@@ -499,7 +501,7 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
     return createdFiles;
   }
 
-  private static boolean isSynthetic(PsiClass aClass) {
+  static boolean isSynthetic(PsiClass aClass) {
     return aClass instanceof SyntheticElement || !aClass.isPhysical();
   }
 
@@ -547,7 +549,7 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
     return current;
   }
 
-  private static PsiClass copy(@NotNull PsiClass aClass, @NotNull String name) {
+  static PsiClass copy(@NotNull PsiClass aClass, @NotNull String name) {
     final PsiClass classNavigationElement = (PsiClass)aClass.getNavigationElement();
     final PsiClass classCopy = (PsiClass)classNavigationElement.copy();
     classCopy.setName(name);
@@ -578,7 +580,7 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
   }
 
 
-  private static void decodeRefs(@NotNull PsiElement element,
+  static void decodeRefs(@NotNull PsiElement element,
                                  final Map<PsiClass, PsiClass> oldToNewMap,
                                  final Set<? super PsiElement> rebindExpressions) {
     final Map<PsiJavaCodeReferenceElement, PsiElement> rebindMap = new LinkedHashMap<>();

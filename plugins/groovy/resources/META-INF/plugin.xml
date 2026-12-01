@@ -592,6 +592,7 @@
     <refactoring.modPlanRenameProvider implementation="org.jetbrains.plugins.groovy.refactoring.rename.ModPlanGroovyRenameProvider$ModPlanGroovyVariableRenameProvider"/>
     <refactoring.modPlanRenameProvider implementation="org.jetbrains.plugins.groovy.refactoring.rename.ModPlanGroovyRenameProvider$ModPlanGroovyPlainRenameProvider"/>
     <refactoring.modPlanRenameSupportedLanguage language="Groovy"/>
+    <refactoring.modPlanCopyProvider implementation="org.jetbrains.plugins.groovy.refactoring.copy.ModPlanGroovyCopyProvider"/>
 
     <automaticRenamerFactory implementation="org.jetbrains.plugins.groovy.refactoring.rename.GroovyAutomaticOverloadsRenamerFactory"/>
     <automaticRenamerFactory implementation="org.jetbrains.plugins.groovy.refactoring.rename.GroovyAutomaticParametersRenamerFactory"/>

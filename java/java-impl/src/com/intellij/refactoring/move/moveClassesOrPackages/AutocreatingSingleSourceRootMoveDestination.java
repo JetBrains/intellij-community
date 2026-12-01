@@ -36,6 +36,10 @@ public class AutocreatingSingleSourceRootMoveDestination extends AutocreatingMov
     return myPackage;
   }
 
+  public @NotNull VirtualFile getSourceRoot() {
+    return mySourceRoot;
+  }
+
   @Override
   public PsiDirectory getTargetIfExists(PsiDirectory source) {
     return CommonJavaRefactoringUtil.findPackageDirectoryInSourceRoot(myPackage, mySourceRoot);

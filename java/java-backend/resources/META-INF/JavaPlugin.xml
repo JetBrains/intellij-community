@@ -645,6 +645,7 @@
     <refactoring.modPlanSafeDeleteProvider implementation="com.intellij.refactoring.safeDelete.ModPlanJavaSafeDeleteProvider"/>
     <refactoring.modPlanMoveProvider implementation="com.intellij.refactoring.move.moveClassesOrPackages.ModPlanJavaMoveProvider"
                                      order="first"/>
+    <refactoring.modPlanCopyProvider implementation="com.intellij.refactoring.copy.ModPlanJavaCopyProvider"/>
     <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.rename.RenameJavaClassProcessor$ModPlanJavaClassRenameProvider"/>
     <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.rename.RenameJavaMethodProcessor$ModPlanJavaMethodRenameProvider"/>
     <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.rename.RenameJavaVariableProcessor$ModPlanJavaVariableRenameProvider"/>

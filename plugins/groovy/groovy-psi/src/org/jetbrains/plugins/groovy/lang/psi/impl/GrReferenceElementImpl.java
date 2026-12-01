@@ -11,12 +11,14 @@ import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.lang.parser.GroovyElementTypes;
 import org.jetbrains.plugins.groovy.lang.psi.GrReferenceElement;
 import org.jetbrains.plugins.groovy.lang.psi.GroovyPsiElementFactory;
+import org.jetbrains.plugins.groovy.lang.psi.api.toplevel.imports.GrImportStatement;
 import org.jetbrains.plugins.groovy.lang.psi.api.types.GrTypeArgumentList;
 import org.jetbrains.plugins.groovy.lang.psi.api.types.GrTypeElement;
 
@@ -103,8 +105,13 @@ public abstract class GrReferenceElementImpl<Q extends PsiElement> extends Groov
         setQualifier(null);
         final GrReferenceElementImpl newElement = ((GrReferenceElementImpl)handleElementRename(newName));
 
-        if (newElement.isReferenceTo(element) || qualifiedName == null || JavaPsiFacade.getInstance(getProject()).findClass(qualifiedName, getResolveScope()) == null) {
+        if (newElement.isReferenceTo(element) || qualifiedName == null) {
           return newElement;
+        }
+        if (JavaPsiFacade.getInstance(getProject()).findClass(qualifiedName, getResolveScope()) == null) {
+          // A class in no index, such as the copy of a class that is not created yet: an import keeps the qualified name
+          if (PsiTreeUtil.getParentOfType(newElement, GrImportStatement.class) == null) return newElement;
+          return newElement.bindWithQualifiedRef(qualifiedName);
         }
       }
 
