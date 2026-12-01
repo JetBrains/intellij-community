@@ -20,6 +20,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.runSuppressing
 import kotlinx.coroutines.ThreadContextElement
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.TestOnly
@@ -475,8 +476,7 @@ object InternalPsiVersioning {
 
     fun incrementVersion(expected: Long) {
       val nextVersion = expected + MAIN_TIMELINE_DELTA
-      // the published version is always frozen, we have no right to remove it until it ends
-      frozenPsiVersionsRegistry[nextVersion] = 1
+      // the published version is always frozen: the reference that the write action holds now belongs to the publication
       val versionAdvanced = version.compareAndSet(expected, nextVersion)
       assert(versionAdvanced) {
         "Version modification failed: could not increment the version with $expected, because global version version is ${version.get()}"
@@ -696,16 +696,23 @@ object InternalPsiVersioning {
       val existingVersion = psiVersionRegistry.latestPublishedVersion
       val newVersion = existingVersion + MAIN_TIMELINE_DELTA
       val currentlyModifiedCleanables = CurrentlyModifiedCleanables()
+      // the cleanup must keep the values that the write action stores before it publishes them
+      psiVersionRegistry.rememberFrozenVersionUnsafe(newVersion)
       @Suppress("DEPRECATION")
       val threadContextInstallation = installThreadContext(context + PsiVersionWriteContextElement(newVersion, currentlyModifiedCleanables), true)
       threadLocalVersioningTracker.set(newVersion)
       object : AccessToken() {
         override fun finish() {
-          psiVersionRegistry.registerCleanablesForVersion(newVersion, currentlyModifiedCleanables.drain())
-          threadContextInstallation.finish()
-          threadLocalVersioningTracker.remove()
-          val latestVersion = psiVersionRegistry.latestPublishedVersion
-          psiVersionRegistry.incrementVersion(latestVersion)
+          runSuppressing({
+            psiVersionRegistry.registerCleanablesForVersion(newVersion, currentlyModifiedCleanables.drain())
+          }, {
+            threadContextInstallation.finish()
+          }, {
+            threadLocalVersioningTracker.remove()
+          }, {
+            val latestVersion = psiVersionRegistry.latestPublishedVersion
+            psiVersionRegistry.incrementVersion(latestVersion)
+          })
         }
       }
     } else if (context[PsiVersionWriteContextElement.Key] == null) {
