@@ -48,10 +48,7 @@ import com.intellij.psi.PsiCompiledElement;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiLanguageInjectionHost;
-import com.intellij.psi.util.CachedValue;
-import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.util.ArrayUtil;
-import com.intellij.util.CachedValueImpl;
 import com.intellij.util.FileContentUtil;
 import com.intellij.util.PairProcessor;
 import com.intellij.util.containers.ConcurrentFactoryMap;
@@ -303,13 +300,13 @@ public class Configuration extends SimpleModificationTracker implements Persiste
     return injections;
   }
 
-  private final CachedValue<MultiMap<String, BaseInjection>> myInjectionsById = new CachedValueImpl<>(() -> {
+  private final ConfigurationCache<MultiMap<String, BaseInjection>> myInjectionsById = new ConfigurationCache<>(this, () -> {
     MultiMap<String, BaseInjection> map = new MultiMap<>();
     for (BaseInjection injection : getAllInjections()) {
       if (InjectorUtils.findInjectionSupport(injection.getSupportId()) == null) continue;
       map.putValue(injection.getInjectedLanguageId(), injection);
     }
-    return CachedValueProvider.Result.create(map, this);
+    return map;
   });
 
   public Configuration() {
