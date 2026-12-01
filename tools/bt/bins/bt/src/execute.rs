@@ -358,7 +358,10 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let class_time_budget = class_time_budget_config.filter(|_| all_classes);
     let bazel_args = build_bazel_args(&plan);
     let command = bazel_command(runtime.repo_root(), runtime.platform(), &bazel_args);
-    let build_only = lane.and_then(|(area, spec)| spec.build_only_args(area.lanes()));
+    let build_only = match lane {
+        Some((area, spec)) => spec.build_only_args(runtime, area)?,
+        None => None,
+    };
 
     if args.shared.dry_run {
         return Ok(Outcome {

@@ -54,8 +54,10 @@ impl<'t> RuleCall<'t> {
     }
 
     /// The Bazel tags that the call states. A macro adds its own, such as `external`, which the call does not show.
+    ///
+    /// The pattern is compiled once, because a scan of every `BUILD.bazel` of an area asks each call for its tags.
     pub fn tags(&self) -> Vec<String> {
-        self.strings("tags")
+        quoted_strings(regex!(r"(?:^|[(,\n])\s*tags\s*=\s*\[([^\]]*)\]"), self.block)
     }
 
     /// The value of a key of the `env` dict, with the escapes of Starlark read, or `None` when the call states no
@@ -70,9 +72,14 @@ impl<'t> RuleCall<'t> {
 /// The strings of the list attribute `attribute` in the text of a rule call, in declaration order. Empty when the
 /// text states no literal list of that name.
 pub fn list_strings(block: &str, attribute: &str) -> Vec<String> {
-    let Ok(list) = regex::Regex::new(&format!(r"(?:^|[(,\n])\s*{}\s*=\s*\[([^\]]*)\]", regex::escape(attribute))) else {
-        return Vec::new();
-    };
+    match regex::Regex::new(&format!(r"(?:^|[(,\n])\s*{}\s*=\s*\[([^\]]*)\]", regex::escape(attribute))) {
+        Ok(list) => quoted_strings(&list, block),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// The strings of the list that the first group of `list` captures in `block`.
+fn quoted_strings(list: &regex::Regex, block: &str) -> Vec<String> {
     list.captures(block).and_then(|found| found.get(1)).map_or_else(Vec::new, |items| {
         regex!(r#""([^"]+)""#)
             .captures_iter(items.as_str())

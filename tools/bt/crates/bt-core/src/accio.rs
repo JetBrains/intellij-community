@@ -1,4 +1,5 @@
-//! The answers of accio that bt reads: `accio symbol` and `accio modules`, as `--format json` prints them.
+//! The answers of accio that bt reads: `accio symbol`, `accio modules` and `accio files`, as `--format json` prints
+//! them.
 //!
 //! Only the fields that bt acts on are read, and every other field is ignored. The source of the shapes is
 //! `crates/core/src/module_graph.rs` and the `symbol` answer of accio. [`crate::runtime::Runtime::accio`] runs the
@@ -226,6 +227,41 @@ pub struct Dependency {
 pub struct DependencyTarget {
     pub root: String,
     pub name: String,
+}
+
+/// The answer of `accio files` for one pattern.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct FilesAnswer {
+    /// The repo-relative paths of the files.
+    #[serde(default)]
+    pub hits: Vec<String>,
+    /// `false` when the limit cut the hits.
+    #[serde(default)]
+    pub complete: bool,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    available: Option<bool>,
+}
+
+/// The files of one `accio files <pattern>` call. accio prints an array of one answer. An answer that accio marks
+/// `available: false`, a cut answer and a text that is no answer are refused.
+pub fn parse_files(text: &str) -> Result<Vec<String>, Refusal> {
+    let answers: Vec<FilesAnswer> =
+        serde_json::from_str(text).map_err(|error| accio_failed(format!("accio files printed an answer that bt cannot read: {error}")))?;
+    let [answer] = <[FilesAnswer; 1]>::try_from(answers)
+        .map_err(|answers| accio_failed(format!("accio files answered {} objects for one pattern", answers.len())))?;
+    if answer.available == Some(false) {
+        return Err(unavailable_refusal("files", answer.note.as_deref()));
+    }
+    if !answer.complete {
+        return Err(accio_failed(format!(
+            "accio files cut its answer at {} files: {}",
+            answer.hits.len(),
+            answer.note.as_deref().unwrap_or("accio gave no reason")
+        )));
+    }
+    Ok(answer.hits)
 }
 
 /// The answers of one `accio symbol <name>...` call, one per name in the order of the names.
