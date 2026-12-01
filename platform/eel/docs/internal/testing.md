@@ -73,6 +73,10 @@ Facts about a run, taken from `runTest` in `ijentFixtureTestFactory.kt`:
 
 Integration tests that use `EelFixture` live in `intellij.platform.ijent.integrationTests`. See `EelExecuteProcessTest` and `EelFileSystemTest2` in `platform/ijent/integrationTests/testSrc/` for larger examples. Run them with `./tests.cmd --module intellij.platform.ijent.integrationTests --test <FQN or wildcard>`.
 
+## Testing the Rust Agent
+
+In general, do not write tests in Rust for IJent. Verify IJent behavior with Kotlin integration tests instead. See [Testing the Rust Agent](../../../../../platform/ijent/docs/internal/testing-in-rust.md) in an ultimate checkout.
+
 ## Regenerate Builders
 
 Run `./tests.cmd --module intellij.platform.eel.codegen --test com.intellij.platform.eel.codegen.BuildersGeneratorTest` after you change a method with a `@GeneratedBuilder` argument. Commit the new files in `community/platform/eel/gen-builders/`.
