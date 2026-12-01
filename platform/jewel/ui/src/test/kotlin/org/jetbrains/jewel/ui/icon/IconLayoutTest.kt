@@ -16,13 +16,16 @@ import androidx.compose.ui.unit.IntSize
 import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.IconIdentifier
 import com.intellij.platform.icons.IconManager
+import com.intellij.platform.icons.design.IconAlign
 import com.intellij.platform.icons.design.IconDesigner
 import com.intellij.platform.icons.impl.DefaultIconManager
 import com.intellij.platform.icons.impl.DefaultLayeredIconDescriptor
 import com.intellij.platform.icons.impl.DefaultUnitsFactory
 import com.intellij.platform.icons.impl.DeferredIconResolverService
 import com.intellij.platform.icons.impl.IconAnimationFrame
+import com.intellij.platform.icons.impl.UrlImageResourceLocation
 import com.intellij.platform.icons.impl.layers.AnimatedIconLayer
+import com.intellij.platform.icons.impl.layers.ImageIconLayer
 import com.intellij.platform.icons.impl.layers.LayoutIconLayer
 import com.intellij.platform.icons.impl.layers.NestedIconLayer
 import com.intellij.platform.icons.impl.layers.ShapeIconLayer
@@ -35,6 +38,8 @@ import com.intellij.platform.icons.impl.rendering.layers.LayerLayout
 import com.intellij.platform.icons.impl.rendering.layers.compoundSize
 import com.intellij.platform.icons.layers.IconLayer
 import com.intellij.platform.icons.modifiers.IconModifier
+import com.intellij.platform.icons.modifiers.align
+import com.intellij.platform.icons.modifiers.cutoutMargin
 import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.rendering.ImageModifiers
 import com.intellij.platform.icons.rendering.LayerPaintingContext
@@ -42,6 +47,7 @@ import com.intellij.platform.icons.rendering.MutableIconUpdateFlow
 import com.intellij.platform.icons.rendering.RenderingContext
 import com.intellij.platform.icons.rendering.ThemeContext
 import com.intellij.platform.icons.scale.fillArea
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -51,10 +57,14 @@ import org.jetbrains.jewel.BasicJewelUiTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** A Compose icon measures and clips its content as a Swing icon does. */
 internal class IconLayoutTest : BasicJewelUiTest() {
+    @get:Rule val temporaryFolder = TemporaryFolder()
+
     private var previousManager: IconRendererManager? = null
     private var previousLayerManager: IconLayerManager? = null
     private var previousIconManager: IconManager? = null
@@ -122,6 +132,77 @@ internal class IconLayoutTest : BasicJewelUiTest() {
         }
     }
 
+    /** The red 4x4 image clears a ring of 2 px around it in the blue square, as a shape does. */
+    @Test
+    fun `an image clears its cutout in Compose`() {
+        val flow = TestUpdateFlow()
+        val image =
+            ImageIconLayer(
+                PathImageResourceLocation("icons/bitmap.png", javaClass.classLoader),
+                IconModifier.align(IconAlign.Center).cutoutMargin(DefaultUnitsFactory.dp(2.0)),
+            )
+        val descriptor =
+            DefaultLayeredIconDescriptor(
+                listOf(
+                    LayoutIconLayer(
+                        listOf(square(BLUE.toIconColor(), 16), image),
+                        LayoutIconLayer.LayoutDirection.Box,
+                        IconModifier,
+                    )
+                )
+            )
+        val renderer = manager.createRenderer(descriptor, manager.createRenderingContext(flow, null))
+
+        runComposeTest({
+            val size = with(LocalDensity.current) { 16.toDp() }
+            Box(Modifier.testTag(PARENT_TAG).requiredSize(size)) {
+                Box(Modifier.testTag(ICON_TAG).iconRender(renderer, 1f, null, flow))
+            }
+        }) {
+            waitForIdle()
+            val pixels = onNodeWithTag(PARENT_TAG).captureToImage().toPixelMap()
+            assertEquals("outside the cutout", BLUE.toArgbString(), pixels[1, 1].toArgbString())
+            assertEquals("in the cutout", Color.Transparent.toArgbString(), pixels[5, 5].toArgbString())
+            assertEquals("in the image", RED.toArgbString(), pixels[7, 7].toArgbString())
+        }
+    }
+
+    /** An image that fails to load has no size, so it clears no cutout in the blue square. */
+    @Test
+    fun `an image that fails to load clears no cutout in Compose`() {
+        val flow = TestUpdateFlow()
+        val missing = File(temporaryFolder.root, "missing.svg").toURI().toString()
+        val image =
+            ImageIconLayer(
+                UrlImageResourceLocation(missing),
+                IconModifier.align(IconAlign.Center).cutoutMargin(DefaultUnitsFactory.dp(2.0)),
+            )
+        val descriptor =
+            DefaultLayeredIconDescriptor(
+                listOf(
+                    LayoutIconLayer(
+                        listOf(square(BLUE.toIconColor(), 16), image),
+                        LayoutIconLayer.LayoutDirection.Box,
+                        IconModifier,
+                    )
+                )
+            )
+        val renderer = manager.createRenderer(descriptor, manager.createRenderingContext(flow, null))
+
+        runComposeTest({
+            val size = with(LocalDensity.current) { 16.toDp() }
+            Box(Modifier.testTag(PARENT_TAG).requiredSize(size)) {
+                Box(Modifier.testTag(ICON_TAG).iconRender(renderer, 1f, null, flow))
+            }
+        }) {
+            waitForIdle()
+            val pixels = onNodeWithTag(PARENT_TAG).captureToImage().toPixelMap()
+            for (point in listOf(7 to 7, 8 to 8, 6 to 9)) {
+                assertEquals("the pixel $point", BLUE.toArgbString(), pixels[point.first, point.second].toArgbString())
+            }
+        }
+    }
+
     /** A layer deep in a nested icon, alone or in a frame of an animation, changes its size. */
     @Test
     fun `a layer that changes its size at any depth measures the Compose icon again`() {
@@ -184,12 +265,10 @@ internal class IconLayoutTest : BasicJewelUiTest() {
     private fun ComposeContentTestRule.iconSize(tag: String = ICON_TAG): IntSize =
         onNodeWithTag(tag).fetchSemanticsNode().size
 
-    private fun square(color: com.intellij.platform.icons.design.Color): IconLayer =
-        ShapeIconLayer(
-            color,
-            DefaultUnitsFactory.rectangle(DefaultUnitsFactory.dp(8.0), DefaultUnitsFactory.dp(8.0)),
-            IconModifier,
-        )
+    private fun square(color: com.intellij.platform.icons.design.Color, size: Int = 8): IconLayer {
+        val side = DefaultUnitsFactory.dp(size.toDouble())
+        return ShapeIconLayer(color, DefaultUnitsFactory.rectangle(side, side), IconModifier)
+    }
 
     private fun Color.toIconColor(): com.intellij.platform.icons.design.Color =
         DefaultUnitsFactory.sRGB(red, green, blue, alpha)

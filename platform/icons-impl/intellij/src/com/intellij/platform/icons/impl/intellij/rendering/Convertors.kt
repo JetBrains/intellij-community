@@ -5,6 +5,7 @@ import com.intellij.ui.svg.SvgAttributePatcher
 import com.intellij.util.SVGLoader
 import com.intellij.platform.icons.design.BlendMode
 import com.intellij.platform.icons.filters.ColorFilter
+import com.intellij.platform.icons.impl.filters.TintBlend
 import com.intellij.platform.icons.impl.filters.TintColorFilter
 import com.intellij.platform.icons.impl.patchers.AUTHORED_STROKE_VARIANT_SUFFIX
 import com.intellij.platform.icons.impl.patchers.DefaultSvgPatcher
@@ -12,15 +13,13 @@ import com.intellij.platform.icons.impl.patchers.SvgPatchOperation
 import com.intellij.platform.icons.impl.patchers.authoredStrokeSvgPatcher
 import com.intellij.platform.icons.impl.patchers.strokeSvgPatcher
 import com.intellij.platform.icons.impl.patchers.writeSvgAttribute
-import com.intellij.platform.icons.swing.toAwtColor
-import java.awt.Color
 import java.awt.image.RGBImageFilter
 import com.intellij.platform.icons.design.Color as DesignColor
 
 internal fun ColorFilter.toAwtFilter(): RGBImageFilter {
   return when (this) {
     is TintColorFilter -> {
-      AwtColorFilter.fromColorAndBlendMode(color, blendMode)
+      AwtColorFilter(color, blendMode)
     }
     else -> error("Unsupported color filter: $this")
   }
@@ -113,42 +112,9 @@ private class ProxySvgAttributePatcher(
   }
 }
 
-private class AwtColorFilter(color: Color, val keepGray: Boolean, val keepBrightness: Boolean) : RGBImageFilter() {
-  private val base = Color.RGBtoHSB(color.red, color.green, color.blue, null)
+/** Tints each pixel by [TintBlend]. An [RGBImageFilter] gets the pixels with straight alpha, as [TintBlend] needs. */
+private class AwtColorFilter(color: DesignColor, blendMode: BlendMode) : RGBImageFilter() {
+  private val tint = TintBlend(color, blendMode)
 
-  override fun filterRGB(x: Int, y: Int, rgba: Int): Int {
-    val r = rgba shr 16 and 0xff
-    val g = rgba shr 8 and 0xff
-    val b = rgba and 0xff
-    val hsb = FloatArray(3)
-    Color.RGBtoHSB(r, g, b, hsb)
-    val rgb = Color.HSBtoRGB(base[0],
-                             base[1] * if (keepGray) hsb[1] else 1.0f,
-                             base[2] * if (keepBrightness) hsb[2] else 1.0f)
-    return rgba and -0x1000000 or (rgb and 0xffffff)
-  }
-
-  companion object {
-    fun fromColorAndBlendMode(color: DesignColor, blendMode: BlendMode): AwtColorFilter {
-      var keepGray = true
-      var keepBrightness = true
-      when (blendMode) {
-        BlendMode.Hue -> {
-         keepGray = false
-         keepBrightness = false
-        }
-        BlendMode.Saturation -> {
-          keepGray = false
-        }
-        else -> {
-          // Do nothing
-        }
-      }
-      return AwtColorFilter(
-        color.toAwtColor(),
-        keepGray,
-        keepBrightness
-      )
-    }
-  }
+  override fun filterRGB(x: Int, y: Int, rgba: Int): Int = tint.apply(rgba)
 }

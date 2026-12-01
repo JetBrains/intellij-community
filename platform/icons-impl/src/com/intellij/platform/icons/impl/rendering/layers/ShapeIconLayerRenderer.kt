@@ -59,18 +59,7 @@ class ShapeIconLayerRenderer(val layer: ShapeIconLayer, val renderingContext: Re
                 }
             }
             is Rectangle -> {
-                if (cutoutMargin > 0f) {
-                    val cutoutMargin2 = cutoutMargin + cutoutMargin
-                    paintingContext.drawRect(
-                        layer.color,
-                        bounds.x - cutoutMargin.roundToInt(),
-                        bounds.y - cutoutMargin.roundToInt(),
-                        bounds.width + cutoutMargin2.roundToInt(),
-                        bounds.height + cutoutMargin2.roundToInt(),
-                        1f,
-                        DrawMode.Clear,
-                    )
-                }
+                paintingContext.clearCutout(layer.color, bounds, cutoutMargin)
                 paintingContext.withClip(placement.clip) {
                     paintingContext.drawRect(layer.color, bounds.x, bounds.y, bounds.width, bounds.height, 1f)
                 }

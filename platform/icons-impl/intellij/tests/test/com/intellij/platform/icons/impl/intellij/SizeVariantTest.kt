@@ -2,13 +2,11 @@
 package com.intellij.platform.icons.impl.intellij
 
 import com.intellij.openapi.util.IconLoader
-import com.intellij.platform.icons.IconManager
 import com.intellij.platform.icons.imageIconDescriptor
 import com.intellij.platform.icons.impl.DefaultLayeredIconDescriptor
 import com.intellij.platform.icons.impl.intellij.rendering.SwingIcon
 import com.intellij.platform.icons.impl.layers.SwingIconLayer
 import com.intellij.platform.icons.modifiers.IconModifier
-import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.createSwingIcon
 import com.intellij.testFramework.junit5.TestApplication
@@ -20,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.util.zip.CRC32
@@ -34,26 +33,21 @@ import javax.swing.Icon
  */
 @TestApplication
 class SizeVariantTest {
-  private var previousIconManager: IconManager? = null
-  private var previousRendererManager: IconRendererManager? = null
+  @JvmField
+  @RegisterExtension
+  val iconManagers: IntelliJIconManagerExtension = IntelliJIconManagerExtension(legacyIconLoader = true)
+
   private var previousZoom = 1f
   private val classLoader: ClassLoader = SizeVariantTest::class.java.classLoader
 
   @BeforeEach
-  fun setUp() {
-    previousIconManager = runCatching { IconManager.getInstance() }.getOrNull()
-    previousRendererManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
+  fun saveZoom() {
     previousZoom = JBUIScale.scale(1f)
-    IntelliJIconManager.activate()
-    IconLoader.activate()
   }
 
   @AfterEach
-  fun tearDown() {
+  fun restoreZoom() {
     JBUIScale.setUserScaleFactorForTest(previousZoom)
-    IconLoader.deactivate()
-    previousIconManager?.let { IconManager.activate(it) }
-    previousRendererManager?.let { IconRendererManager.activate(it) }
   }
 
   @Test

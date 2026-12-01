@@ -203,6 +203,41 @@ class ScaleModifierTest {
     }
   }
 
+  /** The fill factor covers the area at the density 2: max(48 / 32, 40 / 32) = 1.5. */
+  @Test
+  fun `a fill covers its area at the density 2`() {
+    testIcons {
+      val a = testImage(16, 16)
+      val fill = fillArea(24.dp, 20.dp)
+
+      assertEquals(1.5f, fill.toFactor(2f, 32, 32, 1f))
+      val result = pretendToRender(iconDescriptor { image(a, IconModifier.scale(fill)) }, density = 2f)
+
+      result.assertSize(48, 40)
+      result.assertImage(0, -4, 48, 48, a)
+      result.assertClip(0, 0, 48, 40)
+    }
+  }
+
+  /** A factor below 1 on a row or a column places each layer at its scaled space. */
+  @Test
+  fun `a row and a column with a factor below 1 place their layers at the scaled space`() {
+    testIcons {
+      val a = testImage(16, 16)
+      val b = testImage(16, 16)
+
+      val row = pretendToRender(iconDescriptor { row(IconModifier.scale(factor(0.5f))) { image(a); image(b) } })
+      row.assertSize(16, 8)
+      row.assertImage(0, 0, 8, 8, a)
+      row.assertImage(8, 0, 8, 8, b)
+
+      val column = pretendToRender(iconDescriptor { column(IconModifier.scale(factor(0.5f))) { image(a); image(b) } })
+      column.assertSize(8, 16)
+      column.assertImage(0, 0, 8, 8, a)
+      column.assertImage(0, 8, 8, 8, b)
+    }
+  }
+
   @Test
   fun `a fill enlarges smaller content to its area`() {
     testIcons {

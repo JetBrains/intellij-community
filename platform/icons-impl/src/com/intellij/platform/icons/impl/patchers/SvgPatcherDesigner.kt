@@ -36,7 +36,7 @@ class DefaultSvgPatcherDesigner : SvgPatcherDesigner {
     }
 
     override fun set(name: String, value: String) {
-        operations.add(SvgPatchOperation(name, value, false, false, null, SvgPatchOperation.Operation.Add))
+        operations.add(SvgPatchOperation(name, value, false, false, null, SvgPatchOperation.Operation.Set))
     }
 
     override fun add(name: String, value: String) {
