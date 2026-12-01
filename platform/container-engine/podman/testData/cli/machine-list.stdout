@@ -1,0 +1,20 @@
+[
+    {
+        "Name": "podman-machine-default",
+        "Default": false,
+        "Created": "2026-08-11T14:11:43.906154+02:00",
+        "Running": true,
+        "Starting": false,
+        "LastUp": "0001-01-01T00:00:00Z",
+        "Stream": "default",
+        "VMType": "libkrun",
+        "CPUs": 6,
+        "Memory": "3999268864",
+        "Swap": "0",
+        "DiskSize": "89120571392",
+        "Port": 53786,
+        "RemoteUsername": "core",
+        "IdentityPath": "/Users/user/.local/share/containers/podman/machine/machine",
+        "UserModeNetworking": true
+    }
+]

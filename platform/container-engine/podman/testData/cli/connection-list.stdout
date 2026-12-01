@@ -1,0 +1,18 @@
+[
+    {
+        "Name": "podman-machine-default",
+        "URI": "ssh://core@127.0.0.1:53786/run/user/502/podman/podman.sock",
+        "Identity": "/Users/user/.local/share/containers/podman/machine/machine",
+        "IsMachine": true,
+        "Default": false,
+        "ReadWrite": true
+    },
+    {
+        "Name": "podman-machine-default-root",
+        "URI": "ssh://root@127.0.0.1:53786/run/podman/podman.sock",
+        "Identity": "/Users/user/.local/share/containers/podman/machine/machine",
+        "IsMachine": true,
+        "Default": true,
+        "ReadWrite": true
+    }
+]

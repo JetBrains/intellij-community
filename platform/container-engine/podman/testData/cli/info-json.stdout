@@ -1,0 +1,178 @@
+{
+  "host": {
+    "arch": "arm64",
+    "buildahVersion": "1.44.1",
+    "cgroupManager": "systemd",
+    "cgroupVersion": "v2",
+    "cgroupControllers": [
+      "cpuset",
+      "cpu",
+      "io",
+      "memory",
+      "pids",
+      "rdma",
+      "misc",
+      "dmem"
+    ],
+    "cdiSpecDirs": [
+      "/etc/cdi",
+      "/var/run/cdi"
+    ],
+    "conmon": {
+      "package": "conmon-2.2.1-2.fc44.aarch64",
+      "path": "/usr/bin/conmon",
+      "version": "conmon version 2.2.1, commit: "
+    },
+    "cpus": 6,
+    "cpuUtilization": {
+      "userPercent": 0.44,
+      "systemPercent": 0.45,
+      "idlePercent": 99.11
+    },
+    "databaseBackend": "sqlite",
+    "distribution": {
+      "distribution": "fedora",
+      "variant": "podman-machine-os",
+      "version": "44"
+    },
+    "eventLogger": "journald",
+    "freeLocks": 2041,
+    "hostname": "localhost.localdomain",
+    "idMappings": {
+      "gidmap": null,
+      "uidmap": null
+    },
+    "kernel": "7.1.3-200.fc44.aarch64",
+    "logDriver": "journald",
+    "memFree": 2953084928,
+    "memTotal": 3783520256,
+    "networkBackend": "netavark",
+    "networkBackendInfo": {
+      "backend": "netavark",
+      "version": "netavark 2.0.0",
+      "package": "netavark-2.0.0-2.fc44.aarch64",
+      "path": "/usr/libexec/podman/netavark",
+      "dns": {
+        "version": "aardvark-dns 2.0.0",
+        "package": "aardvark-dns-2.0.0-1.fc44.aarch64",
+        "path": "/usr/libexec/podman/aardvark-dns"
+      },
+      "defaultNetwork": "podman"
+    },
+    "ociRuntime": {
+      "name": "crun",
+      "package": "crun-1.28-1.fc44.aarch64",
+      "path": "/usr/bin/crun",
+      "version": "crun version 1.28\ncommit: 54f16ffbefcd022bf032af768b5c5ce075c18bfc\nrundir: /run/crun\nspec: 1.0.0\n+SYSTEMD +SELINUX +APPARMOR +CAP +SECCOMP +EBPF +CRIU +LIBKRUN +WASM:wasmedge +JSON_C"
+    },
+    "os": "linux",
+    "remoteSocket": {
+      "path": "unix:///run/podman/podman.sock",
+      "exists": true
+    },
+    "rootlessNetworkCmd": "pasta",
+    "rootlessPortForwarder": "rootlessport",
+    "serviceIsRemote": true,
+    "security": {
+      "apparmorEnabled": false,
+      "capabilities": "CAP_CHOWN,CAP_DAC_OVERRIDE,CAP_FOWNER,CAP_FSETID,CAP_KILL,CAP_NET_BIND_SERVICE,CAP_SETFCAP,CAP_SETGID,CAP_SETPCAP,CAP_SETUID,CAP_SYS_CHROOT",
+      "rootless": false,
+      "seccompEnabled": true,
+      "seccompProfilePath": "/usr/share/containers/seccomp.json",
+      "selinuxEnabled": true
+    },
+    "pasta": {
+      "executable": "/usr/bin/pasta",
+      "package": "passt-0^20260611.ga9c61ff-1.fc44.aarch64",
+      "version": "pasta 0^20260611.ga9c61ff-1.fc44.aarch64-pasta\nCopyright Red Hat\nGNU General Public License, version 2 or later\n  \u003chttps://www.gnu.org/licenses/old-licenses/gpl-2.0.html\u003e\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n"
+    },
+    "swapFree": 0,
+    "swapTotal": 0,
+    "uptime": "0h 3m 58.00s",
+    "variant": "v8",
+    "linkmode": "dynamic",
+    "emulatedArchitectures": [
+      "linux/386",
+      "linux/amd64",
+      "linux/arm64be"
+    ]
+  },
+  "store": {
+    "containerStore": {
+      "number": 6,
+      "paused": 0,
+      "running": 4,
+      "stopped": 2
+    },
+    "graphDriverName": "overlay",
+    "graphOptions": {
+      "additionalImageStores": [
+  "/usr/lib/containers/storage"
+],
+      "imagestore": "/usr/lib/containers/storage",
+      "overlay.mountopt": "nodev,metacopy=on"
+    },
+    "graphRoot": "/var/lib/containers/storage",
+    "graphRootAllocated": 88425037824,
+    "graphRootUsed": 4065644544,
+    "graphStatus": {
+      "Backing Filesystem": "xfs",
+      "Native Overlay Diff": "false",
+      "Supports d_type": "true",
+      "Supports shifting": "true",
+      "Supports volatile": "true",
+      "Using metacopy": "true"
+    },
+    "imageCopyTmpDir": "/var/tmp",
+    "imageStore": {
+      "number": 10
+    },
+    "runRoot": "/run/containers/storage",
+    "volumePath": "/var/lib/containers/storage/volumes",
+    "transientStore": false
+  },
+  "registries": {
+    "search": [
+  "docker.io"
+]
+  },
+  "plugins": {
+    "volume": [
+      "local"
+    ],
+    "network": [
+      "bridge",
+      "macvlan",
+      "ipvlan"
+    ],
+    "log": [
+      "k8s-file",
+      "none",
+      "passthrough",
+      "journald"
+    ],
+    "authorization": null
+  },
+  "version": {
+    "APIVersion": "6.0.2",
+    "Version": "6.0.2",
+    "GoVersion": "go1.26.5-X:nodwarf5",
+    "GitCommit": "b28edb9ad70ce4317dc762ee9ce0a6d081d154e9",
+    "BuiltTime": "Tue Jul 21 02:00:00 2026",
+    "Built": 1784592000,
+    "BuildOrigin": "Copr: packit/podman-container-tools-podman-29249",
+    "OsArch": "linux/arm64",
+    "Os": "linux"
+  },
+  "Client": {
+    "APIVersion": "6.0.2",
+    "Version": "6.0.2",
+    "GoVersion": "go1.26.5",
+    "GitCommit": "b28edb9ad70ce4317dc762ee9ce0a6d081d154e9",
+    "BuiltTime": "Wed Jul 22 04:55:39 2026",
+    "Built": 1784688939,
+    "BuildOrigin": "pkginstaller",
+    "OsArch": "darwin/arm64",
+    "Os": "darwin"
+  }
+}
