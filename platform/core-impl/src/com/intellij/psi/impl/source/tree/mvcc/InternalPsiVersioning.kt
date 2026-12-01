@@ -33,6 +33,12 @@ import java.util.function.Supplier
 import kotlin.coroutines.CoroutineContext
 
 // object is used for namespace qualification
+/**
+ * Low-level access to the PSI versions and the forked PSI timelines.
+ *
+ * To keep a separate value for each PSI version or timeline, use [VersionedPsiReference].
+ * Do not use [getCurrentPsiVersion] or [isInForkedTimeline] as a key to separate the timelines.
+ */
 @Internal
 object InternalPsiVersioning {
 
@@ -40,8 +46,8 @@ object InternalPsiVersioning {
   private const val NESTED_LOCKS_THREADING_SUPPORT_CLASS_NAME = "com.intellij.platform.locking.impl.NestedLocksThreadingSupport"
   private const val SUSPENDING_WRITE_ACTION_METHOD_NAME = "executeSuspendingWriteAction"
 
-  private const val LOCK_PROHIBITION_FREEZE_PSI_VERSION_ADVICE = "Lock usage is forbidden by `PsiVersioningService#freezePsiVersion`. It is not allowed to use locks while PSI snapshot is frozen"
-  private const val LOCK_PROHIBITION_FORKED_TIMELINE_ADVICE = "Lock usage is forbidden by `PsiVersioningService#executeWithTimeline`. It is not allowed to use locks while computation in a forked timeline is running"
+  private const val LOCK_PROHIBITION_FREEZE_PSI_VERSION_ADVICE = "Lock usage is forbidden by `PsiVersioningService#freezePsiVersion`. It is not allowed to use locks while PSI snapshot is frozen."
+  private const val LOCK_PROHIBITION_FORKED_TIMELINE_ADVICE = "Lock usage is forbidden by `PsiVersioningService#executeWithTimeline`. It is not allowed to use locks while computation in a forked timeline is running."
 
   /**
    * PSI Versions are represented as a [Long].
@@ -120,13 +126,15 @@ object InternalPsiVersioning {
 
 
   fun <T> exclusivePsiModificationScopeWithExplicitVersion(version: Long, action: () -> T): T {
-    if (ApplicationManager.getApplication().isWriteAccessAllowed || ApplicationManager.getApplication().isWriteIntentLockAcquired) {
+    val applicationEx = ApplicationManagerEx.getApplicationEx()
+    if (applicationEx.isWriteAccessAllowed || applicationEx.isWriteIntentLockAcquired) {
       return action()
     }
     require(version % MAIN_TIMELINE_DELTA != 0L) {
       "Cannot execute exclusive modification scope with version $version. The scope must be forked with `forkTimeline`"
     }
-    return ApplicationManagerEx.getApplicationEx().withLocksProhibited(LOCK_PROHIBITION_FORKED_TIMELINE_ADVICE) {
+    val existingAdvice = applicationEx.lockProhibitedAdvice
+    return applicationEx.withLocksProhibited(LOCK_PROHIBITION_FORKED_TIMELINE_ADVICE + if (existingAdvice == null) "" else "\nPrevious reason: $existingAdvice") {
       initFreezePsiVersionSection(true, version).use {
         action()
       }
@@ -204,12 +212,21 @@ object InternalPsiVersioning {
    * Checks whether the current computation runs in [com.intellij.psi.util.PsiVersioningService.doExecuteWithTimeline]
    *
    * It is better to avoid branching on this condition. It is intended to be used only in low-level Platform code that needs to react to isolated execution.
+   *
+   * To keep a separate value for each PSI version or timeline, use [VersionedPsiReference].
+   * Do not use this method or [getCurrentPsiVersion] as a key to separate the timelines.
    */
   @JvmStatic
   fun isInForkedTimeline(): Boolean {
     return getCurrentPsiVersion() % MAIN_TIMELINE_DELTA != 0L
   }
 
+  /**
+   * Returns the PSI version of the current computation.
+   *
+   * To keep a separate value for each PSI version or timeline, use [VersionedPsiReference].
+   * Do not use this version as a key to separate the timelines.
+   */
   @JvmStatic
   fun getCurrentPsiVersion(): Long {
     val tlValue = threadLocalVersioningTracker.get()
