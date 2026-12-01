@@ -39,12 +39,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @Timeout(value = 30, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @SuppressWarnings("UseOptimizedEelFunctions")
-public abstract sealed class DirectoryLockTest {
+abstract sealed class DirectoryLockTest {
   static {
     Logger.setFactory(TestLoggerFactory.class);
   }
 
-  public static final class StandardModeTest extends DirectoryLockTest {
+  static final class StandardModeTest extends DirectoryLockTest {
     @Override
     protected Path getTestDir() throws IOException {
       var testDir = tempDir;
@@ -56,7 +56,7 @@ public abstract sealed class DirectoryLockTest {
     }
   }
 
-  public static final class RedirectedModeTest extends DirectoryLockTest {
+  static final class RedirectedModeTest extends DirectoryLockTest {
     @Override
     protected Path getTestDir() throws IOException {
       var testDir = tempDir;
@@ -68,7 +68,7 @@ public abstract sealed class DirectoryLockTest {
     }
   }
 
-  public static final class FallbackModeTest extends DirectoryLockTest {
+  static final class FallbackModeTest extends DirectoryLockTest {
     @RegisterExtension public final InMemoryFsExtension memoryFs = new InMemoryFsExtension(OS.CURRENT);
 
     @Override
@@ -78,21 +78,19 @@ public abstract sealed class DirectoryLockTest {
     }
   }
 
-  @TempDir public Path tempDir;
+  @TempDir Path tempDir;
 
   private Path testDir;
   private final List<DirectoryLock> activeLocks = new ArrayList<>();
   private final Path currentDir = Path.of("");
 
-  @BeforeEach
-  public void setUp() throws Exception {
+  @BeforeEach void setUp() throws IOException {
     testDir = getTestDir();
   }
 
   protected abstract Path getTestDir() throws IOException;
 
-  @AfterEach
-  public void tearDown() throws Exception {
+  @AfterEach void tearDown() {
     Suppressions.runSuppressing(
       () -> activeLocks.forEach(DirectoryLock::dispose),
       () -> activeLocks.clear(),
@@ -100,7 +98,8 @@ public abstract sealed class DirectoryLockTest {
         if (testDir != tempDir) {
           NioFiles.deleteRecursively(testDir);
         }
-      });
+      }
+    );
   }
 
   private DirectoryLock createLock(Path configPath, Path systemPath) {
@@ -109,21 +108,18 @@ public abstract sealed class DirectoryLockTest {
     return lock;
   }
 
-  @Test
-  public void pathCollision() {
+  @Test void pathCollision() {
     var path = testDir.resolve("same");
     var lock = createLock(path, path);
     assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(DirectoryLock.DirectoryConfigurationException.class);
   }
 
-  @Test
-  public void lockingNonExistingDirectories() throws Exception {
+  @Test void lockingNonExistingDirectories() throws Exception {
     var lock = createLock(testDir.resolve("c"), testDir.resolve("s"));
     assertNull(lock.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void socketFileIsOwnerOnly() throws Exception {
+  @Test void socketFileIsOwnerOnly() throws Exception {
     assumeTrue(!(this instanceof FallbackModeTest));
     assumeTrue(Files.getFileAttributeView(testDir, PosixFileAttributeView.class) != null);
 
@@ -137,14 +133,12 @@ public abstract sealed class DirectoryLockTest {
       .isEqualTo(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
   }
 
-  @Test
-  public void lockingVacantDirectories() throws Exception {
+  @Test void lockingVacantDirectories() throws Exception {
     var lock = createLock(Files.createDirectories(testDir.resolve("c")), Files.createDirectories(testDir.resolve("s")));
     assertNull(lock.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void lockingReadOnlyDirectory() throws Exception {
+  @Test void lockingReadOnlyDirectory() throws Exception {
     assumeTrue(OS.CURRENT != OS.Windows);
     var configDir = Files.createDirectories(testDir.resolve("c"));
     NioFiles.setReadOnly(configDir, true);
@@ -152,8 +146,7 @@ public abstract sealed class DirectoryLockTest {
     assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(IOException.class);
   }
 
-  @Test
-  public void lockIndependence() throws Exception {
+  @Test void lockIndependence() throws Exception {
     var lock1 = createLock(testDir.resolve("c1"), testDir.resolve("s1"));
     assertNull(lock1.lockOrActivate(currentDir, List.of()));
     var lock2 = createLock(testDir.resolve("c2"), testDir.resolve("s2"));
@@ -164,8 +157,7 @@ public abstract sealed class DirectoryLockTest {
     assertNotNull(lock2copy.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void releasingDirectories() throws Exception {
+  @Test void releasingDirectories() throws Exception {
     var configDir = testDir.resolve("c");
     var systemDir = testDir.resolve("s");
     var lock1 = createLock(configDir, systemDir);
@@ -179,8 +171,7 @@ public abstract sealed class DirectoryLockTest {
     assertThat(systemDir).isEmptyDirectory();
   }
 
-  @Test
-  public void activatingViaCaseMismatchingPath() throws Exception {
+  @Test void activatingViaCaseMismatchingPath() throws Exception {
     var configDir1 = Files.createDirectories(testDir.resolve("c"));
     var configDir2 = Files.createDirectories(testDir.resolve("C"));
     assumeTrue(Files.isSameFile(configDir1, configDir2), "case-insensitive system-only");
@@ -191,8 +182,7 @@ public abstract sealed class DirectoryLockTest {
     assertNotNull(lock2.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void activatingViaSymlinkedPath() throws Exception {
+  @Test void activatingViaSymlinkedPath() throws Exception {
     var dir = Files.createDirectories(testDir.resolve("dir"));
     var link = Files.createSymbolicLink(testDir.resolve("link"), dir);
     var lock1 = createLock(dir.resolve("c"), dir.resolve("s"));
@@ -201,8 +191,7 @@ public abstract sealed class DirectoryLockTest {
     assertNotNull(lock2.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void symlinkPathCollision() throws Exception {
+  @Test void symlinkPathCollision() throws Exception {
     var dir = Files.createDirectories(testDir.resolve("dir"));
     var configLink = Files.createSymbolicLink(testDir.resolve("c"), dir);
     var systemLink = Files.createSymbolicLink(testDir.resolve("s"), dir);
@@ -210,8 +199,7 @@ public abstract sealed class DirectoryLockTest {
     assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(DirectoryLock.DirectoryConfigurationException.class);
   }
 
-  @Test
-  public void configDirectoryCannotBeShared() throws Exception {
+  @Test void configDirectoryCannotBeShared() throws Exception {
     var configDir = Files.createDirectories(testDir.resolve("c"));
     var systemDir1 = Files.createDirectories(testDir.resolve("s1"));
     var systemDir2 = Files.createDirectories(testDir.resolve("s2"));
@@ -222,8 +210,7 @@ public abstract sealed class DirectoryLockTest {
     assertThatThrownBy(() -> lock2.lockOrActivate(currentDir, List.of())).isInstanceOf(CannotActivateException.class);
   }
 
-  @Test
-  public void deletingStalePortFile() throws Exception {
+  @Test void deletingStalePortFile() throws Exception {
     var systemDir = Files.createDirectories(testDir.resolve("s"));
     var lock = createLock(testDir.resolve("c"), systemDir);
     Files.createFile(systemDir.resolve(SpecialConfigFiles.PORT_FILE));
@@ -233,8 +220,7 @@ public abstract sealed class DirectoryLockTest {
     assertNull(lock.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void deletingRealStalePortFile() throws Exception {
+  @Test void deletingRealStalePortFile() throws Exception {
     assumeTrue(this instanceof StandardModeTest);
     var systemDir = Files.createDirectories(testDir.resolve("s"));
     var lock = createLock(testDir.resolve("c"), systemDir);
@@ -249,16 +235,14 @@ public abstract sealed class DirectoryLockTest {
     assertNull(lock.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void deletingStaleLockFile() throws Exception {
+  @Test void deletingStaleLockFile() throws Exception {
     var configDir = Files.createDirectories(testDir.resolve("c"));
     Files.writeString(configDir.resolve(SpecialConfigFiles.LOCK_FILE), "---");
     var lock = createLock(configDir, testDir.resolve("s"));
     assertNull(lock.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void deletingStaleLockFileWithRecycledPid() throws Exception {
+  @Test void deletingStaleLockFileWithRecycledPid() throws Exception {
     @SuppressWarnings("OptionalGetWithoutIsPresent")
     var command = ProcessHandle.current().info().command().get();
     var nonIdeProcess = ProcessHandle.allProcesses()
@@ -271,16 +255,14 @@ public abstract sealed class DirectoryLockTest {
     assertNull(lock.lockOrActivate(currentDir, List.of()));
   }
 
-  @Test
-  public void preservingActiveLockFile() throws Exception {
+  @Test void preservingActiveLockFile() throws Exception {
     var configDir = Files.createDirectories(testDir.resolve("c"));
     Files.writeString(configDir.resolve(SpecialConfigFiles.LOCK_FILE), Long.toString(ProcessHandle.current().pid()));
     var lock = createLock(configDir, testDir.resolve("s"));
     assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(CannotActivateException.class);
   }
 
-  @Test
-  public void activatingWithDelayedExitingProcess() throws Exception {
+  @Test void activatingWithDelayedExitingProcess() throws Exception {
     var configDir = Files.createDirectories(testDir.resolve("c"));
     var systemDir = Files.createDirectories(testDir.resolve("s"));
     var process = DummyProcess.start(500);
@@ -294,16 +276,14 @@ public abstract sealed class DirectoryLockTest {
     }
   }
 
-  @Test
-  public void activatingWithHungProcessTimesOut() throws Exception {
+  @Test void activatingWithHungProcessTimesOut() throws Exception {
     var configDir = Files.createDirectories(testDir.resolve("c"));
     var systemDir = Files.createDirectories(testDir.resolve("s"));
     var process = DummyProcess.start(5000);
     try {
       Files.writeString(configDir.resolve(SpecialConfigFiles.LOCK_FILE), Long.toString(process.pid()));
       var lock = createLock(configDir, systemDir);
-      assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of()))
-        .isInstanceOf(CannotActivateException.class);
+      assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(CannotActivateException.class);
     }
     finally {
       process.destroyForcibly();
