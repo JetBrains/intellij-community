@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.actions.CaretStopOptions;
 import com.intellij.openapi.editor.actions.CaretStopOptionsTransposed;
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.BeforeEach;
@@ -163,7 +164,10 @@ public class AccessibleTextTest {
 
     var editor = myFixture.getEditor();
     editor.getSettings().setCamelWords(isCamel);
-    EditorSettingsExternalizable.getInstance().setCaretStopOptions(stopOptions);
+    var settings = EditorSettingsExternalizable.getInstance();
+    var savedStopOptions = settings.getCaretStopOptions();
+    settings.setCaretStopOptions(stopOptions);
+    Disposer.register(myFixture.getTestRootDisposable(), () -> settings.setCaretStopOptions(savedStopOptions));
     return editor;
   }
 
