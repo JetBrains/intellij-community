@@ -414,7 +414,7 @@ abstract class ProjectFrameHelper internal constructor(
       }
 
       val builder = StringBuilder()
-      appendTitlePart(builder, title)
+      appendTitlePart(builder, projectTitle())
       appendTitlePart(builder, fileTitle)
       if (project != null) {
         for (extension in titleInfoProviders) {
@@ -433,6 +433,16 @@ abstract class ProjectFrameHelper internal constructor(
     finally {
       isUpdatingTitle.set(false)
     }
+  }
+
+  /**
+   * The project part of the title: [title], the title of the frame owner. While the title shows a file of a frame guest,
+   * it is the title of that guest, see [IdeFrameGuests.titleProjectOf].
+   */
+  private fun projectTitle(): String? {
+    val frameOwner = project ?: return title
+    val named = IdeFrameGuests.titleProjectOf(frameOwner, showsFile = fileTitle != null)
+    return if (named === frameOwner) title else FrameTitleBuilder.getInstance().getProjectTitle(named)
   }
 
   fun updateView() {

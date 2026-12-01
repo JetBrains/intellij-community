@@ -78,6 +78,13 @@ object IdeFrameGuests {
     return if (active === project || active.isInitialized) active else record.getFrameOwner(project)
   }
 
+  /**
+   * The project that the title of the frame of [frameOwner] names. While the title shows a file, this is the active project
+   * of the frame, because the file is a file of that project. A title without a file names [frameOwner].
+   */
+  @JvmStatic
+  fun titleProjectOf(frameOwner: Project, showsFile: Boolean): Project = if (showsFile) activeProjectOf(frameOwner) else frameOwner
+
   private fun windowManager(): WindowManagerEx? {
     return ApplicationManager.getApplication()?.serviceIfCreated<WindowManager>() as? WindowManagerEx
   }
