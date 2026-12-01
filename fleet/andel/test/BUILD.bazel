@@ -1,23 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
-load("@community//fleet/build:fleet.bzl", "fleet_wasmjs_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
-
-fleet_wasmjs_module(
-    name = "wasmjs_module",
-    kotlinc_opts = "@rules_jvm//:default-kotlinc-opts",
-    module_name = "fleet.andel.test",
-    test_deps = [
-        "@community//fleet/andel:wasmjs_module_lib",
-        "@community//fleet/test-runtime:wasmjs_module_lib",
-        "@community//fleet/util/codepoints:wasmjs_module_lib",
-        "@kmp_deps_wasmjs//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@kmp_deps_wasmjs//:org_jetbrains_kotlinx_kotlinx_serialization_core",
-        "@kmp_deps_wasmjs//:org_jetbrains_kotlinx_kotlinx_serialization_json",
-    ],
-    test_exported_deps = ["@community//fleet/util/core:wasmjs_module_lib"],
-    visibility = ["//visibility:public"],
-)
 
 # Clojure casts the URL connection of a jar resource to JarURLConnection, and the class loader of the runner gives one only with this flag.
 jps_test(
