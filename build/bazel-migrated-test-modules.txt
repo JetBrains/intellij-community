@@ -379,6 +379,7 @@ intellij.searchEverywhereMl.ranking.core.tests
 intellij.searchEverywhereMl.tests
 intellij.searchEverywhereMl.typos.tests
 intellij.settingsRepository.tests
+intellij.settingsSync.core.tests
 intellij.settingsSync.tests
 intellij.sh.terminal.frontend.tests
 intellij.sh.tests
