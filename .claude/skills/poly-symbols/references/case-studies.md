@@ -137,7 +137,7 @@ guaranteed fallback (lines 235-236). Standard property/pseudo-class/function kno
 catch-all class pattern) — it does **not** enumerate the standard CSS property list.
 
 **Plain JS/TS resolution is still the classic engine**: `TypeScriptReferenceExpressionResolver.resolve()`
-(`plugins/JavaScriptLanguage/js-analysis-impl/.../TypeScriptReferenceExpressionResolver.kt:47-96`)
+(`plugins/JavaScriptLanguage/javascript-backend/.../TypeScriptReferenceExpressionResolver.kt:47-96`)
 consults PolySymbols in exactly one narrow branch — unqualified references inside injected/embedded
 expression hosts (`JSEmbeddedContent`, i.e. framework template expressions), lines 59-63. Everything
 else — qualified access, calls, ordinary property lookup — goes through
