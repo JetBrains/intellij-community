@@ -7,6 +7,7 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfoType;
 import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lexer.Lexer;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.HighlighterColors;
 import com.intellij.openapi.editor.colors.ColorKey;
 import com.intellij.openapi.editor.colors.EditorColors;
@@ -16,6 +17,9 @@ import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter;
+import com.intellij.openapi.editor.highlighter.EditorHighlighter;
+import com.intellij.openapi.editor.highlighter.HighlighterClient;
+import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.view.CaretData;
 import com.intellij.openapi.editor.impl.view.BackgroundLayer;
 import com.intellij.openapi.editor.impl.view.IterationState;
@@ -689,6 +693,85 @@ public class IterationStateTest {
       assertEquals(6, it.getStartOffset());
       assertEquals(8, it.getEndOffset());
       assertEquals(Color.red, it.getMergedAttributes().getBackgroundColor());
+    });
+  }
+
+  @Test
+  public void testTokenWithNullAttributesEndsStepOfTokensThatAddNothing() {
+    myFixture.runTest(() -> {
+      init("ab cd ef");
+      TextAttributes empty = new TextAttributes();
+      setTokenHighlighter(new int[]{3, 6, 8}, new TextAttributes[]{empty, null, empty});
+      IterationState it = new IterationState((EditorEx)myFixture.getEditor(), 0, 8, null, false, false, false, false);
+      assertEquals(3, it.getEndOffset());
+      it.advance();
+      assertEquals(6, it.getEndOffset());
+      it.advance();
+      assertEquals(8, it.getEndOffset());
+    });
+  }
+
+  /**
+   * Sets a highlighter whose token {@code i} ends at {@code ends[i]} and has {@code attributes[i]}.
+   */
+  private void setTokenHighlighter(int[] ends, TextAttributes[] attributes) {
+    EditorEx editor = (EditorEx)myFixture.getEditor();
+    Document document = editor.getDocument();
+    editor.setHighlighter(new EditorHighlighter() {
+      @Override
+      public @NotNull HighlighterIterator createIterator(int startOffset) {
+        HighlighterIterator iterator = new HighlighterIterator() {
+          private int myIndex;
+
+          @Override
+          public TextAttributes getTextAttributes() {
+            return attributes[myIndex];
+          }
+
+          @Override
+          public int getStart() {
+            return myIndex == 0 ? 0 : ends[myIndex - 1];
+          }
+
+          @Override
+          public int getEnd() {
+            return ends[myIndex];
+          }
+
+          @Override
+          public IElementType getTokenType() {
+            return CustomHighlighterTokenType.IDENTIFIER;
+          }
+
+          @Override
+          public void advance() {
+            myIndex++;
+          }
+
+          @Override
+          public void retreat() {
+            myIndex--;
+          }
+
+          @Override
+          public boolean atEnd() {
+            return myIndex < 0 || myIndex >= ends.length;
+          }
+
+          @Override
+          public Document getDocument() {
+            return document;
+          }
+        };
+        while (!iterator.atEnd() && iterator.getEnd() <= startOffset) {
+          iterator.advance();
+        }
+        return iterator;
+      }
+
+      @Override
+      public void setEditor(@NotNull HighlighterClient editor) {
+      }
     });
   }
 

@@ -694,7 +694,7 @@ public final class IterationState {
       if (isAhead(end, start)) {
         mySyntaxRunStart = tokenStart(iterator);
         mySyntaxRunAttributes = iterator.getTextAttributes();
-        mySyntaxRunEnd = addsNothing(mySyntaxRunAttributes) ? extendSyntaxRun(iterator, end) : end;
+        mySyntaxRunEnd = addsNothing(mySyntaxRunAttributes) ? extendSyntaxRun(iterator, end, mySyntaxRunAttributes) : end;
         return mySyntaxRunEnd;
       }
       step(iterator);
@@ -704,15 +704,24 @@ public final class IterationState {
 
   /**
    * Moves the iterator over the next lexer tokens whose attributes add nothing to a step, and gives the end of the last of them.
-   * The given end is the end of the current token. The scan stops at the first token that reaches the end of the iteration.
+   * The given end is the end of the current token, and {@code tokenAttributes} are its attributes, which add nothing.
+   * The scan stops at the first token that reaches the end of the iteration.
    * The result is not inside a surrogate pair.
    */
-  private int extendSyntaxRun(@NotNull HighlighterIterator iterator, int end) {
+  private int extendSyntaxRun(@NotNull HighlighterIterator iterator, int end, TextAttributes tokenAttributes) {
     int runEnd = end;
+    TextAttributes otherAttributes = tokenAttributes; // tokenAttributes or the last other attributes that add nothing, so never null
     while (isAhead(myEnd, runEnd)) {
       step(iterator);
-      if (iterator.atEnd() || !addsNothing(iterator.getTextAttributes())) {
+      if (iterator.atEnd()) {
         break;
+      }
+      TextAttributes attributes = iterator.getTextAttributes();
+      if (attributes != tokenAttributes && attributes != otherAttributes) {
+        if (!addsNothing(attributes)) {
+          break;
+        }
+        otherAttributes = attributes;
       }
       runEnd = tokenEnd(iterator);
     }
