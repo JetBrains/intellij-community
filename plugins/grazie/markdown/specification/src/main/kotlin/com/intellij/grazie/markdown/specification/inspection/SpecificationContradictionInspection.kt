@@ -15,6 +15,7 @@ import com.intellij.grazie.markdown.specification.inspection.quickfix.Specificat
 import com.intellij.grazie.markdown.specification.search.SpecificationFileSelector
 import com.intellij.grazie.markdown.specification.search.SpecificationFileSelector.MAX_FILES_PER_SEARCH_TERM
 import com.intellij.grazie.markdown.specification.utils.SpecificationUtils.getSkillFiles
+import com.intellij.grazie.markdown.specification.utils.SpecificationUtils.getSkillName
 import com.intellij.grazie.markdown.specification.utils.SpecificationUtils.getSpecificationLikePattern
 import com.intellij.grazie.markdown.specification.utils.SpecificationUtils.isSkillFile
 import com.intellij.grazie.markdown.specification.utils.SpecificationUtils.isSpecificationLikeFile
@@ -130,16 +131,21 @@ open class SpecificationContradictionInspection : SpecificationBaseInspection<Co
   private companion object {
     /** A file with more linked files than this does not get similar files. */
     private const val MAX_LINKED_FILES = 20
+    /** A dependency set with more files than this is not analyzed. */
+    private const val MAX_FILES = 100
   }
 
   override fun getAnalyzer(file: PsiFile): LlmAnalyzer<Contradiction> = ContradictionAnalyzer()
-  override fun getDependencies(root: PsiFile): Set<PsiFile> = getAndCacheDependencies(root)
-    .asSequence()
-    .mapNotNull { root.manager.findFile(it) }
-    .filter { isDependency(it) }
-    .toSet()
+  override fun getDependencies(root: PsiFile): Set<PsiFile>? {
+    val files = getAndCacheDependencies(root) ?: return null
+    return files
+      .asSequence()
+      .mapNotNull { root.manager.findFile(it) }
+      .filter { isDependency(it) }
+      .toSet()
+  }
 
-  private fun getAndCacheDependencies(root: PsiFile): Set<VirtualFile> {
+  private fun getAndCacheDependencies(root: PsiFile): Set<VirtualFile>? {
     val project = root.project
     val rootFile = root.virtualFile ?: throw IllegalStateException("Virtual file for a file was not found")
     val cache = CachedValuesManager.getManager(project).getCachedValue(
@@ -155,8 +161,14 @@ open class SpecificationContradictionInspection : SpecificationBaseInspection<Co
       false,
     )
 
-    cache[rootFile]?.let { return it }
+    val cached = cache[rootFile]
+    if (cached != null) return cached.ifEmpty { null }
+
     val files = collectDependencies(root)
+    if (files == null) {
+      cache.putIfAbsent(rootFile, emptySet())
+      return null
+    }
     for (file in files) {
       cache.putIfAbsent(file, files)
     }
@@ -167,37 +179,59 @@ open class SpecificationContradictionInspection : SpecificationBaseInspection<Co
    * Returns the connected component of [root].
    * Two files are connected when one links to the other, when they belong to one skill, or when they are similar.
    * The component does not depend on the start file, so every file in it gets the same set.
+   *
+   * The component keeps one `SKILL.md` file for each skill name. The copies of a skill in other directories are left out.
+   * Returns `null` when the component has more than [MAX_FILES] files.
+   * It also returns `null` when a file or a similar file has more linked files than that.
    */
-  private fun collectDependencies(root: PsiFile): Set<VirtualFile> {
+  private fun collectDependencies(root: PsiFile): Set<VirtualFile>? {
     val project = root.project
     val psiManager = PsiManager.getInstance(project)
+    val specificationPattern = getSpecificationLikePattern()
     val linkedFiles = HashMap<VirtualFile, Set<VirtualFile>>()
-    fun getLinkedFiles(file: PsiFile): Set<VirtualFile> = linkedFiles.getOrPut(file.virtualFile) {
-      val linked = MarkdownFileGraphUtils.getDependencySet(file) { isDependency(it) }
-      linked.forEach { linkedFiles[it] = linked }
-      linked
-    }
-    fun hasFewLinkedFiles(file: VirtualFile): Boolean {
-      val psiFile = psiManager.findFile(file) ?: return false
-      return getLinkedFiles(psiFile).size <= MAX_LINKED_FILES
+
+    fun getLinkedFiles(file: PsiFile): Set<VirtualFile>? {
+      val linked = linkedFiles.getOrPut(file.virtualFile) {
+        val dependencySet = MarkdownFileGraphUtils
+          .getDependencySet(file, MAX_FILES) { isDependency(it, specificationPattern) }
+          .orEmpty()
+        dependencySet.forEach { linkedFiles[it] = dependencySet }
+        dependencySet
+      }
+      return linked.ifEmpty { null }
     }
 
     val termSearcher = TermSearcher(project)
     val result = LinkedHashSet<VirtualFile>()
-    val queue = ArrayDeque<VirtualFile>()
-    fun enqueue(files: Collection<VirtualFile>) {
-      files.filter { result.add(it) }.forEach { queue.add(it) }
-    }
+    val skillNames = HashSet<String>()
+    val queue = ArrayDeque<Pair<VirtualFile, Boolean>>()
 
-    enqueue(listOf(root.virtualFile))
+    queue.add(root.virtualFile to false)
     while (queue.isNotEmpty()) {
       ProgressManager.checkCanceled()
-      val file = queue.removeFirst()
+      val (file, isSimilar) = queue.removeFirst()
+      if (file in result) continue
+
+      val skillName = getSkillName(file)
+      if (skillName != null && skillName in skillNames) continue
+
       val psiFile = psiManager.findFile(file) ?: continue
-      enqueue(getLinkedFiles(psiFile))
-      enqueue(getSkillFiles(file))
-      if (hasFewLinkedFiles(file)) {
-        enqueue(findSimilarFiles(psiFile, termSearcher).filter(::hasFewLinkedFiles))
+      val linked = getLinkedFiles(psiFile) ?: return null
+      val hasLotOfLinkedFiles = linked.size > MAX_LINKED_FILES
+      if (isSimilar && hasLotOfLinkedFiles) continue
+
+      result.add(file)
+      if (skillName != null) skillNames.add(skillName)
+      if (result.size > MAX_FILES) return null
+
+      for (linkedFile in linked + getSkillFiles(file)) {
+        queue.add(linkedFile to false)
+      }
+
+      if (!hasLotOfLinkedFiles) {
+        for (similar in findSimilarFiles(psiFile, termSearcher)) {
+          queue.add(similar to true)
+        }
       }
     }
     return result

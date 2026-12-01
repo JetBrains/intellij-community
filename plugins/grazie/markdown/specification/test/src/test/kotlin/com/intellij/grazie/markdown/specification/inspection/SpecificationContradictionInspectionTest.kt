@@ -5,6 +5,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 internal class SpecificationContradictionInspectionTest : BasePlatformTestCase() {
@@ -116,6 +117,42 @@ internal class SpecificationContradictionInspectionTest : BasePlatformTestCase()
     )
   }
 
+  fun testSkipsCopiesOfOneSkill() {
+    val skill = myFixture.addFileToProject("agents/skills/notebook-for-experiment/SKILL.md", "# Notebook for experiment")
+    val copy = myFixture.addFileToProject("claude/skills/notebook-for-experiment/SKILL.md", "# Notebook for experiment")
+
+    assertEquals(setOf(relativePath(skill)), computeDependencies(skill))
+    assertFalse((copy as PsiFileImpl).isContentsLoaded)
+  }
+
+  fun testDoesNotLoadFilesThatAreNotDependencies() {
+    val skill = myFixture.addFileToProject("skills/notebook-for-experiment/SKILL.md", "# Notebook for experiment")
+    val agents = myFixture.addFileToProject("AGENTS.md", "See [the notebook](skills/notebook-for-experiment/SKILL.md).")
+    val readme = myFixture.addFileToProject("notes/README.md", "Every skill has a SKILL.md file.")
+
+    assertEquals(setOf(relativePath(skill), relativePath(agents)), computeDependencies(skill))
+    assertFalse((readme as PsiFileImpl).isContentsLoaded)
+  }
+
+  fun testSkipsTooLargeDependencySet() {
+    val agents = myFixture.addFileToProject("AGENTS.md", (1..100).joinToString("\n") { "[Part $it](part$it/SKILL.md)" })
+    for (part in 1..100) {
+      myFixture.addFileToProject("part$part/SKILL.md", "# Part $part")
+    }
+
+    assertNull(SpecificationContradictionInspection().getDependencies(agents))
+  }
+
+  fun testSkipsSetWithTooLargeSimilarFile() {
+    val fileA = myFixture.addFileToProject("a/AGENTS.md", "bridgeab alphaonly")
+    myFixture.addFileToProject("b/AGENTS.md", "bridgeab gammaonly")
+    for (part in 1..100) {
+      myFixture.addFileToProject("part$part/SKILL.md", "[B](../b/AGENTS.md)")
+    }
+
+    assertNull(SpecificationContradictionInspection().getDependencies(fileA))
+  }
+
   /** Computes the dependency set again. A new file changes the VFS structure, and this clears the cache. */
   private fun computeDependencies(file: PsiFile): Set<String> {
     myFixture.addFileToProject("cache-reset-${cacheResets++}.txt", "")
@@ -127,7 +164,7 @@ internal class SpecificationContradictionInspectionTest : BasePlatformTestCase()
     return PsiManager.getInstance(project).findFile(virtualFile) ?: error("PSI file not found: $path")
   }
 
-  private fun dependencyPaths(files: Set<PsiFile>): Set<String> = files.mapTo(HashSet(), ::relativePath)
+  private fun dependencyPaths(files: Set<PsiFile>?): Set<String> = checkNotNull(files).mapTo(HashSet(), ::relativePath)
 
   private fun relativePath(file: PsiFile): String = relativePath(file.virtualFile)
 

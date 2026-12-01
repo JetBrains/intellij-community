@@ -83,6 +83,11 @@ internal object SpecificationUtils {
     return references + skillFile
   }
 
+  internal fun getSkillName(file: VirtualFile): String? {
+    if (!file.name.equals(SKILL_FILE_NAME, ignoreCase = true)) return null
+    return file.parent?.name
+  }
+
   private fun findSkillFile(file: VirtualFile): VirtualFile? {
     if (file.name.equals(SKILL_FILE_NAME, ignoreCase = true)) return file
     val directory = file.parent ?: return null

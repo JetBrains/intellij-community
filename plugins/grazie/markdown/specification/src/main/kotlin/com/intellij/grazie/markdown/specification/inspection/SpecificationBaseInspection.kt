@@ -53,8 +53,9 @@ abstract class SpecificationBaseInspection<T> : LocalInspectionTool() {
 
   /**
    * Returns the dependency set for a given file. The resulting set must always contain [root].
+   * Returns `null` when the dependency set shouldn't be analyzed.
    */
-  open fun getDependencies(root: PsiFile): Set<PsiFile> = setOf(root)
+  open fun getDependencies(root: PsiFile): Set<PsiFile>? = setOf(root)
 
   abstract fun getAnalyzer(file: PsiFile): LlmAnalyzer<T>
 
@@ -84,7 +85,7 @@ abstract class SpecificationBaseInspection<T> : LocalInspectionTool() {
           return
         }
         val analyzer = getAnalyzer(file)
-        val dependencies = getDependencies(file)
+        val dependencies = getDependencies(file) ?: return
         val issues = SpecificationAnalyzer.analyze(analyzer, file, dependencies, api)
         reportProblems(holder, file, dependencies, issues)
       }
