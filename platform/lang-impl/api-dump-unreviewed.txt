@@ -7756,6 +7756,7 @@ f:com.intellij.terminal.TerminalUtils
 - s:hasSelectionInTerminal(java.awt.Component):Z
 c:com.intellij.testIntegration.GotoTestOrCodeAction
 - p:getHandler():com.intellij.codeInsight.CodeInsightActionHandler
+- isDumbAware():Z
 - update(com.intellij.openapi.actionSystem.AnActionEvent):V
 c:com.intellij.testIntegration.GotoTestOrCodeHandler
 - p:getAdText(com.intellij.psi.PsiElement,I):java.lang.String

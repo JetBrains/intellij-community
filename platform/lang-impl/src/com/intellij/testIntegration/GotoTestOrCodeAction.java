@@ -15,6 +15,12 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiUtilBase;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
+/**
+ * Go to Test or Go to Test Subject. The action is dumb aware when a {@link TestFinder} is dumb aware. While the project is dumb, it asks
+ * only the dumb-aware finders, see {@link TestFinderHelper}.
+ */
 public class GotoTestOrCodeAction extends BaseCodeInsightAction {
   @Override
   protected @NotNull CodeInsightActionHandler getHandler(){
@@ -22,27 +28,32 @@ public class GotoTestOrCodeAction extends BaseCodeInsightAction {
   }
 
   @Override
+  public boolean isDumbAware() {
+    return super.isDumbAware() || TestFinderHelper.hasDumbAwareFinders();
+  }
+
+  @Override
   public void update(@NotNull AnActionEvent e) {
     final Presentation presentation = e.getPresentation();
     presentation.setEnabledAndVisible(false);
-    if (TestFinderHelper.getFinders().isEmpty()) {
-      return;
-    }
 
     Project project = e.getProject();
     Editor editor = e.getData(CommonDataKeys.EDITOR);
     if (editor == null || project == null) return;
+    // while dumb, the action system guards an action that is not dumb aware and shows its warning, so its update asks all finders
+    List<TestFinder> finders = isDumbAware() ? TestFinderHelper.getFinders(project) : TestFinderHelper.getFinders();
+    if (finders.isEmpty()) return;
 
     PsiFile psiFile = PsiUtilBase.getPsiFileInEditor(editor, project);
     if (psiFile == null) return;
 
     PsiElement element = GotoTestOrCodeHandler.getSelectedElement(editor, psiFile);
 
-    if (TestFinderHelper.findSourceElement(element) == null) return;
+    if (TestFinderHelper.findSourceElement(element, finders) == null) return;
 
     presentation.setEnabledAndVisible(true);
     boolean useShortName = e.isFromMainMenu() || e.isFromContextMenu();
-    if (TestFinderHelper.isTest(element)) {
+    if (TestFinderHelper.isTest(element, finders)) {
       presentation.setText(useShortName ? ActionsBundle.messagePointer("action.GotoTestSubject.MainMenu.text") : ActionsBundle.messagePointer("action.GotoTestSubject.text"));
       presentation.setDescription(ActionsBundle.messagePointer("action.GotoTestSubject.description"));
     } else {

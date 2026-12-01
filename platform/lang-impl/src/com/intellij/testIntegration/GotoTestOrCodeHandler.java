@@ -12,6 +12,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.pom.Navigatable;
@@ -70,7 +71,8 @@ public class GotoTestOrCodeHandler extends GotoTargetHandler {
       }
 
       if (!navigateToTestImmediatelyRef.get()) {
-        for (TestCreator creator : LanguageTestCreators.INSTANCE.allForLanguage(file.getLanguage())) {
+        List<TestCreator> creators = LanguageTestCreators.INSTANCE.allForLanguage(file.getLanguage());
+        for (TestCreator creator : DumbService.getInstance(file.getProject()).filterByDumbAwareness(creators)) {
           if (!creator.isAvailable(file.getProject(), editor, file)) continue;
           actions.add(new AdditionalAction() {
             @Override

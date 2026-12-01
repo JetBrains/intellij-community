@@ -3,6 +3,8 @@
 package com.intellij.testIntegration;
 
 import com.intellij.lang.LangBundle;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Pair;
@@ -23,9 +25,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Asks the {@link TestFinder} extensions. While the project of the element is dumb, each method asks only the dumb-aware finders.
+ */
 public final class TestFinderHelper {
   public static PsiElement findSourceElement(final @NotNull PsiElement from) {
-    for (TestFinder each : getFinders()) {
+    return findSourceElement(from, getFinders(from));
+  }
+
+  static PsiElement findSourceElement(@NotNull PsiElement from, @NotNull List<? extends TestFinder> finders) {
+    for (TestFinder each : finders) {
       PsiElement result = each.findSourceElement(from);
       if (result != null) return result;
     }
@@ -34,7 +43,7 @@ public final class TestFinderHelper {
 
   public static Collection<PsiElement> findTestsForClass(final @NotNull PsiElement element) {
     Collection<PsiElement> result = new LinkedHashSet<>();
-    for (TestFinder each : getFinders()) {
+    for (TestFinder each : getFinders(element)) {
       result.addAll(each.findTestsForClass(element));
     }
     return result;
@@ -42,7 +51,7 @@ public final class TestFinderHelper {
 
   public static Collection<PsiElement> findClassesForTest(final @NotNull PsiElement element) {
     Collection<PsiElement> result = new LinkedHashSet<>();
-    for (TestFinder each : getFinders()) {
+    for (TestFinder each : getFinders(element)) {
       result.addAll(each.findClassesForTest(element));
     }
     return result;
@@ -50,7 +59,11 @@ public final class TestFinderHelper {
 
   public static boolean isTest(PsiElement element) {
     if (element == null) return false;
-    for (TestFinder each : getFinders()) {
+    return isTest(element, getFinders(element));
+  }
+
+  static boolean isTest(@NotNull PsiElement element, @NotNull List<? extends TestFinder> finders) {
+    for (TestFinder each : finders) {
       if (each.isTest(element)) return true;
     }
     return false;
@@ -58,7 +71,7 @@ public final class TestFinderHelper {
 
   @ApiStatus.Experimental
   public static boolean navigateToTestImmediately(@NotNull PsiElement element) {
-    for (TestFinder each : getFinders()) {
+    for (TestFinder each : getFinders(element)) {
       if (each.navigateToTestImmediately(element)) {
         return true;
       }
@@ -67,19 +80,37 @@ public final class TestFinderHelper {
   }
 
   public static @NotNull @NlsContexts.ProgressTitle String getSearchingForTestsForClassProgressTitle(@NotNull PsiElement element) {
-    List<TestFinder> finders = getFinders();
+    List<TestFinder> finders = getFinders(element);
     Set<String> titles = ContainerUtil.map2SetNotNull(finders, finder -> finder.getSearchingForTestsForClassProgressTitle(element));
     return ContainerUtil.getOnlyItem(titles, LangBundle.message("progress.title.searching.for.tests.for.class"));
   }
 
   public static @NotNull @NlsContexts.ProgressTitle String getSearchingForClassesForTestProgressTitle(@NotNull PsiElement element) {
-    List<TestFinder> finders = getFinders();
+    List<TestFinder> finders = getFinders(element);
     Set<String> titles = ContainerUtil.map2SetNotNull(finders, finder -> finder.getSearchingForClassesForTestProgressTitle(element));
     return ContainerUtil.getOnlyItem(titles, LangBundle.message("progress.title.searching.for.classes.for.test"));
   }
 
   public static List<TestFinder> getFinders() {
     return TestFinder.EP_NAME.getExtensionList();
+  }
+
+  /**
+   * The finders that can run in {@code project} now: all of them in smart mode, and only the dumb-aware ones while the project is dumb.
+   */
+  static @NotNull List<TestFinder> getFinders(@NotNull Project project) {
+    return DumbService.getInstance(project).filterByDumbAwareness(getFinders());
+  }
+
+  /**
+   * True when a finder is dumb aware, so Go to Test can run while the project is dumb.
+   */
+  static boolean hasDumbAwareFinders() {
+    return ContainerUtil.exists(getFinders(), DumbService::isDumbAware);
+  }
+
+  private static @NotNull List<TestFinder> getFinders(@NotNull PsiElement element) {
+    return getFinders(element.getProject());
   }
 
   public static Integer calcTestNameProximity(final String className, final String testName) {

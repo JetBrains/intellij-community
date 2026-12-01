@@ -333,6 +333,7 @@ jvm_library(
         "//platform/bazel-runfiles",
         "//platform/testFramework/junit5/codeInsight",
         "//platform/execution/testFramework",
+        "//platform/testIntegration",
     ],
 )
 ### auto-generated section `build intellij.platform.lang.tests` end
