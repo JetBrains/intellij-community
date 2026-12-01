@@ -123,6 +123,10 @@ internal fun LspClientImpl.supportsDocumentHighlights(file: VirtualFile): Boolea
 internal fun LspClientImpl.supportsGoToSymbol(): Boolean = serverCapabilities?.workspaceSymbolProvider?.let { it.left ?: true } == true
                                                            || dynamicCapabilities.hasCapability(LspDynamicCapabilities.symbol)
 
+internal fun LspClientImpl.supportsWorkspaceSymbolResolve(): Boolean =
+  serverCapabilities?.workspaceSymbolProvider?.right?.resolveProvider == true ||
+  dynamicCapabilities.getCapabilityRegistrationOptions(LspDynamicCapabilities.symbol).any { it.resolveProvider == true }
+
 internal fun LspClientImpl.supportsSignatureHelp(file: VirtualFile): Boolean =
   serverCapabilities?.signatureHelpProvider != null ||
   hasDynamicCapabilityToHandleThisFile(file, LspDynamicCapabilities.signatureHelp)

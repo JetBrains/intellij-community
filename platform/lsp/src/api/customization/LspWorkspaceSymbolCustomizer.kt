@@ -19,7 +19,8 @@ open class LspWorkspaceSymbolSupport : LspWorkspaceSymbolCustomizer() {
    * Creates a NavigationItem for an LSP Workspace Symbol entry that will be displayed in Search Everywhere / Go To Class / Go To Symbol.
    *
    * The default implementation produces an instance of
-   * [LspWorkspaceSymbolNavigationItem].
+   * [LspWorkspaceSymbolNavigationItem]. This item supports the
+   * [workspaceSymbol/resolve](https://microsoft.github.io/language-server-protocol/specification/#workspace_symbolResolve) request.
    * Implementors may override this method to customize the item’s presentation, icon, or navigation target
    * (e.g., to return a custom NavigationItem subtype).
    *

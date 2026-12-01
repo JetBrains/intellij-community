@@ -74,6 +74,7 @@ import org.eclipse.lsp4j.WindowClientCapabilities
 import org.eclipse.lsp4j.WindowShowMessageRequestCapabilities
 import org.eclipse.lsp4j.WorkspaceClientCapabilities
 import org.eclipse.lsp4j.WorkspaceEditCapabilities
+import org.eclipse.lsp4j.WorkspaceSymbolResolveSupportCapabilities
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 
 internal fun createClientCapabilities(lspCustomization: LspCustomization): ClientCapabilities = ClientCapabilities().apply {
@@ -108,6 +109,7 @@ internal fun createClientCapabilities(lspCustomization: LspCustomization): Clien
       symbolKind = SymbolKindCapabilities().apply {
         valueSet = lspCustomization.symbolKindCustomizer.supportedKinds
       }
+      resolveSupport = WorkspaceSymbolResolveSupportCapabilities(listOf("location.range"))
     }
     fileOperations = FileOperationsWorkspaceCapabilities().apply {
       dynamicRegistration = true

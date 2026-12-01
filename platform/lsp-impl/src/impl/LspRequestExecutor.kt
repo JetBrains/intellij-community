@@ -31,6 +31,7 @@ import org.eclipse.lsp4j.Hover
 import org.eclipse.lsp4j.HoverParams
 import org.eclipse.lsp4j.ImplementationParams
 import org.eclipse.lsp4j.LocationLink
+import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.SelectionRange
 import org.eclipse.lsp4j.SelectionRangeParams
 import org.eclipse.lsp4j.SignatureHelp
@@ -40,6 +41,7 @@ import org.eclipse.lsp4j.WorkspaceSymbol
 import org.eclipse.lsp4j.WorkspaceSymbolParams
 import org.jetbrains.annotations.ApiStatus
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 
 @ApiStatus.Internal
 class LspRequestExecutor(
@@ -53,6 +55,9 @@ class LspRequestExecutor(
   private val definitionCache = register(LspDefinitionCache(lspClient.project))
   private val typeDefinitionCache = register(LspDefinitionCache(lspClient.project))
   private val workspaceSymbolCache = register(LspSingleSlotCache<String, List<WorkspaceSymbol>>(lspClient.project))
+  // The ranges from `workspaceSymbol/resolve` for the symbols of the list in `workspaceSymbolCache`.
+  // The symbols stay as the server sent them, because a navigation item uses its symbol in `equals` and `hashCode`.
+  private val resolvedWorkspaceSymbolRanges = ConcurrentHashMap<WorkspaceSymbol, Range>()
   // documentSymbol and selectionRange results depend only on the requested document,
   // so a change in another file must not evict them.
   private val documentSymbolCache = register(LspPerFileCache<Unit, List<DocumentSymbol>>(lspClient.project, invalidateOnlyOnDocumentChange = true))
@@ -73,6 +78,7 @@ class LspRequestExecutor(
   /** Drops every cached response, so the next reader asks the server again. */
   internal fun clearCaches() {
     allCaches.forEach { it.clearCache() }
+    resolvedWorkspaceSymbolRanges.clear()
   }
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
@@ -182,8 +188,25 @@ class LspRequestExecutor(
       val params = WorkspaceSymbolParams(query)
       val response = sendRequestSync(timeoutMs) { it.workspaceService.symbol(params) }
                      ?: return@getOrCompute null
+      // The ranges of a new list can differ.
+      resolvedWorkspaceSymbolRanges.clear()
       response.map({ items -> items.map { it.toWorkspaceSymbol() } }, { it })
     }
+  }
+
+  /**
+   * Returns the range of [workspaceSymbol] from the `workspaceSymbol/resolve` request.
+   * Sends the request one time for a symbol of the cached symbol list.
+   * The caller checks that the server supports the request.
+   */
+  internal suspend fun resolveWorkspaceSymbolRangeCaching(workspaceSymbol: WorkspaceSymbol): Range? {
+    val cached = resolvedWorkspaceSymbolRanges[workspaceSymbol]
+    if (cached != null) return cached
+    val resolved = sendRequest { it.workspaceService.resolveWorkspaceSymbol(workspaceSymbol) }
+    val range = resolved?.location?.left?.range
+    if (range == null) return null
+    resolvedWorkspaceSymbolRanges[workspaceSymbol] = range
+    return range
   }
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
