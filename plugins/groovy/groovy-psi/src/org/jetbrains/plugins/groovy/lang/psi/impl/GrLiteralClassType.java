@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.psi.impl;
 
 import com.intellij.openapi.project.Project;
@@ -14,6 +14,7 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypeParameter;
+import com.intellij.psi.PsiTypes;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.util.Function;
 import org.jetbrains.annotations.NonNls;
@@ -168,11 +169,12 @@ public abstract class GrLiteralClassType extends PsiClassType {
   protected @NotNull PsiType getLeastUpperBound(PsiType... psiTypes) {
     PsiType result = null;
     final PsiManager manager = getPsiManager();
-    for (final PsiType other : psiTypes) {
+    for (PsiType other : psiTypes) {
       result = TypesUtil.getLeastUpperBoundNullable(result, other, manager);
     }
-    return result == null ? LazyFqnClassType
-      .getLazyType(CommonClassNames.JAVA_LANG_OBJECT, getLanguageLevel(), getResolveScope(), myFacade) : result;
+    return result == null || PsiTypes.nullType().equals(result)
+           ? LazyFqnClassType.getLazyType(CommonClassNames.JAVA_LANG_OBJECT, getLanguageLevel(), getResolveScope(), myFacade)
+           : result;
   }
 
   protected PsiManager getPsiManager() {

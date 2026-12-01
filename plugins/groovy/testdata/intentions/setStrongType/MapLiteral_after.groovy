@@ -1,0 +1,1 @@
+LinkedHashMap<String, Object> testMap = [someKey: null]

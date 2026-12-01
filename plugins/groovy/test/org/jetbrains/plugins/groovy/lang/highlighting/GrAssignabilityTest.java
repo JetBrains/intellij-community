@@ -92,8 +92,8 @@ public class GrAssignabilityTest {
   @Test
   public void testByteArrayArgument() { highlighting.get().doTest(); }
 
-  @Test
-  public void testPutValueToEmptyMap() { highlighting.get().doTest(); }
+  @Test public void testPutValueToEmptyMap() { highlighting.get().doTest(); }
+  @Test public void testPutValueToMap() { highlighting.get().doTest(); }
 
   public void _testPutIncorrectValueToMap() { highlighting.get().doTest(); }
 

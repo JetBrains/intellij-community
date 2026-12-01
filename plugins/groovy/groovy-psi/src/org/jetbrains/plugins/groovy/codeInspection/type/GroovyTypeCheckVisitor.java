@@ -500,7 +500,7 @@ public class GroovyTypeCheckVisitor extends BaseInspectionVisitor {
     final GrExpression rValue = assignment.getRValue();
     if (rValue == null) return;
 
-    if (lValue instanceof GrReferenceExpression && ((GrReferenceExpression)lValue).resolve() instanceof GrReferenceExpression) {
+    if (lValue instanceof GrReferenceExpression ref && ref.resolve() instanceof GrReferenceExpression) {
       //lvalue is not-declared variable
       return;
     }
@@ -508,7 +508,7 @@ public class GroovyTypeCheckVisitor extends BaseInspectionVisitor {
     PsiType lValueNominalType = lValue.getNominalType();
     final PsiType targetType = PsiImplUtil.isSpreadAssignment(lValue) ? extractIterableTypeParameter(lValueNominalType, false)
                                                                       : lValueNominalType;
-    if (targetType == null) return;
+    if (targetType == null || PsiTypes.nullType().equals(targetType)) return;
     processAssignment(targetType, rValue, lValue, assignment);
   }
 

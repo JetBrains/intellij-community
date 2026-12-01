@@ -53,7 +53,7 @@ public class TypeInferenceTest {
     GrReferenceExpression ref = (GrReferenceExpression)inference.get().configureByFile("tryFinallyFlow/A.groovy").getElement();
     ReadAction.runBlocking(() -> {
       final PsiType type = ref.getType();
-      assertTrue(type instanceof PsiIntersectionType);
+      assertInstanceOf(PsiIntersectionType.class, type);
       final PsiType[] conjuncts = ((PsiIntersectionType)type).getConjuncts();
       assertEquals(2, conjuncts.length);
     });
@@ -839,7 +839,7 @@ public class TypeInferenceTest {
       }
       """, JAVA_LANG_STRING);
   }
-  
+
   @Test
   public void testInstanceOfOrNullOnField() {
     inference.get().doTest(
@@ -1259,7 +1259,8 @@ public class TypeInferenceTest {
 
   @Test
   public void testListLiteralType() {
-    inference.get().doExprTest("[null]", "java.util.ArrayList");
+    inference.get().doExprTest("[]", "java.util.ArrayList");
+    inference.get().doExprTest("[null]", "java.util.ArrayList<java.lang.Object>");
     inference.get().doExprTest("[\"foo\", \"bar\"]", "java.util.ArrayList<" + JAVA_LANG_STRING + ">");
     inference.get().doExprTest("[\"${foo}\", \"${bar}\"]", "java.util.ArrayList<groovy.lang.GString>");
     inference.get().doExprTest("[1, \"a\"]", "java.util.ArrayList<java.io.Serializable>");
@@ -1267,7 +1268,8 @@ public class TypeInferenceTest {
 
   @Test
   public void testListLiteralTypeCS() {
-    inference.get().doCSExprTest("[null]", "java.util.List");
+    inference.get().doCSExprTest("[]", "java.util.List<java.lang.Object>");
+    inference.get().doCSExprTest("[null]", "java.util.List<java.lang.Object>");
     inference.get().doCSExprTest("[\"foo\", \"bar\"]", "java.util.List<" + JAVA_LANG_STRING + ">");
     inference.get().doCSExprTest("[\"${foo}\", \"${bar}\"]", "java.util.List<groovy.lang.GString>");
     inference.get().doCSExprTest("[1, \"a\"]", "java.util.List<java.io.Serializable>");
@@ -1279,8 +1281,8 @@ public class TypeInferenceTest {
     inference.get().doExprTest("[1: 'foo']", "java.util.LinkedHashMap<java.lang.Integer, " + JAVA_LANG_STRING + ">");
     inference.get().doExprTest("[1L: 'foo']", "java.util.LinkedHashMap<java.lang.Long, " + JAVA_LANG_STRING + ">");
     inference.get().doExprTest("[null: 'foo']", "java.util.LinkedHashMap<" + JAVA_LANG_STRING + ", " + JAVA_LANG_STRING + ">");
-    inference.get().doExprTest("[(null): 'foo']", "java.util.LinkedHashMap<null, " + JAVA_LANG_STRING + ">");
-    inference.get().doExprTest("[foo: null]", "java.util.LinkedHashMap<" + JAVA_LANG_STRING + ", null>");
+    inference.get().doExprTest("[(null): 'foo']", "java.util.LinkedHashMap<java.lang.Object, java.lang.String>");
+    inference.get().doExprTest("[foo: null]", "java.util.LinkedHashMap<java.lang.String, java.lang.Object>");
     inference.get().doExprTest("[(null): 'foo', bar: null]", "java.util.LinkedHashMap<" + JAVA_LANG_STRING + ", " + JAVA_LANG_STRING + ">");
     inference.get().doExprTest("[foo: 'bar', 2: 'goo']", "java.util.LinkedHashMap<java.io.Serializable, " + JAVA_LANG_STRING + ">");
   }

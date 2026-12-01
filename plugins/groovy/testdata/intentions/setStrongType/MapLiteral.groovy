@@ -1,0 +1,1 @@
+def testMap<caret> = [someKey: null]
