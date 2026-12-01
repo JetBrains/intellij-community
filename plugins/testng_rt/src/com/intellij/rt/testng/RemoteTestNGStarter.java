@@ -44,9 +44,20 @@ public final class RemoteTestNGStarter {
         continue;
       }
       else if (arg.startsWith(SOCKET)) {
-        final int port = Integer.parseInt(arg.substring(SOCKET.length()));
+        final String socketValue = arg.substring(SOCKET.length());
+        final String host;
+        final int port;
+        int index = socketValue.lastIndexOf(':');
+        if (index == -1) {
+          host = "127.0.0.1";
+          port = Integer.parseInt(socketValue);
+        }
+        else {
+          host = socketValue.substring(0, index);
+          port = Integer.parseInt(socketValue.substring(index + 1));
+        }
         try {
-          final Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), port);  //start collecting tests
+          final Socket socket = new Socket(InetAddress.getByName(host), port);  //start collecting tests
           try (DataInputStream os = new DataInputStream(socket.getInputStream())) {
             os.readBoolean();//wait for ready flag
           }
