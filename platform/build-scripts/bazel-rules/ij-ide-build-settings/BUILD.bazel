@@ -7,7 +7,7 @@ load(":defs.bzl", _ide_build_number = "ide_build_number", _ide_stability_level =
 _ide_build_number(
     name = "ide_build_number",
     build_setting_default = "",
-    visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
+    visibility = ["//visibility:public"],
 )
 
 # Specifies the version of plugins built by `ij_plugin` rule. Must follow the SemVer format.
@@ -23,7 +23,7 @@ _ij_plugin_version(
 _ide_stability_level(
     name = "ide_stability_level",
     build_setting_default = "snapshot",
-    visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
+    visibility = ["//visibility:public"],
 )
 
 # If set, forces `ij_plugin` rule to set `until-build` attribute to the same value as `since-build`.
