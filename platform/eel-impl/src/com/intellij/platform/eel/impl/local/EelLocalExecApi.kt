@@ -412,7 +412,7 @@ private suspend fun startProcessImpl(
 
   try {
     // Inherit env vars because lack of `PATH` might break things
-    val environment = EnvironmentUtil.getEnvironmentMap().toMutableMap()
+    val environment = System.getenv().toMutableMap()
     environment.putAll(builder.env)
     val platform = Platform.current()
     val escapedCommandLine = CommandLineUtil.toCommandLine(builder.exe, builder.args, platform)
