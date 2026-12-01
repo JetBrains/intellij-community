@@ -2143,6 +2143,7 @@
       <module fileurl="file://$PROJECT_DIR$/platform/testRunner/intellij.platform.testRunner.tests.iml" filepath="$PROJECT_DIR$/platform/testRunner/intellij.platform.testRunner.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/platform-tests/intellij.platform.tests.iml" filepath="$PROJECT_DIR$/platform/platform-tests/intellij.platform.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/platform-tests/concurrency-tests/intellij.platform.tests.concurrency.iml" filepath="$PROJECT_DIR$/platform/platform-tests/concurrency-tests/intellij.platform.tests.concurrency.iml" />
+      <module fileurl="file://$PROJECT_DIR$/platform/platform-tests/concurrency-tests/disabled/intellij.platform.tests.concurrency.disabled.iml" filepath="$PROJECT_DIR$/platform/platform-tests/concurrency-tests/disabled/intellij.platform.tests.concurrency.disabled.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/platform-tests/debugger/intellij.platform.tests.debugger.iml" filepath="$PROJECT_DIR$/platform/platform-tests/debugger/intellij.platform.tests.debugger.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/platform-tests/editorStress/intellij.platform.tests.editorStress.iml" filepath="$PROJECT_DIR$/platform/platform-tests/editorStress/intellij.platform.tests.editorStress.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/platform-tests/eelLocalApi/intellij.platform.tests.eelLocalApi.iml" filepath="$PROJECT_DIR$/platform/platform-tests/eelLocalApi/intellij.platform.tests.eelLocalApi.iml" />
