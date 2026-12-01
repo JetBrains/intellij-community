@@ -162,12 +162,6 @@ class Py3StringFormatInspectionTest {
 
   @TestFor(issues = ["PY-51322"])
   @Test
-  fun `test zero padding on str`(): Unit = inspection.doTestByText("""
-    f'{'':<warning descr="Format code '0' not supported for 'str'">0</warning>}'
-    """.trimIndent())
-
-  @TestFor(issues = ["PY-51322"])
-  @Test
   fun `test width on str`(): Unit = inspection.doTestByText("f'{'':10}'")
 
   @TestFor(issues = ["PY-51322"])

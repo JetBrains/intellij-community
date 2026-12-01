@@ -187,4 +187,196 @@ class PyStringFormatInspectionTest : PyCodeInsightTestCase() {
     t'{A():d}'
     t'{1:{2:Q}}' # WARNING Invalid format specifier 'Q'
     """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec that ends with a valid type char`() = test("""
+    data = 1
+    f'{1.5:kkf}' # WARNING Invalid format specifier 'kkf'
+    f'{1.5:kk5}' # WARNING Invalid format specifier 'kk5'
+    f'{1.5:kkk}' # WARNING Invalid format specifier 'kkk'
+    f'{data:%FOOBAR%}' # WARNING Invalid format specifier '%FOOBAR%'
+    f'{data:??AMONGUS??}' # WARNING Invalid format specifier '??AMONGUS??'
+    f'{1:asdf}' # WARNING Invalid format specifier 'asdf'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec for None`() = test("""
+    f'{None:asdf}' # WARNING Format spec is not supported for 'None' ('object.__format__' only accepts empty string)
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with a precision for int`() = test("""
+    f'{1:.2}' # WARNING Precision not supported for 'int'
+    f'{1:.2d}' # WARNING Precision not supported for 'int'
+    f'{True:.2x}' # WARNING Precision not supported for 'bool'
+    f'{1:.2f}'
+    f'{1:.2%}'
+    f'{1:.,}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with z for int and str`() = test("""
+    f'{1:z}' # WARNING Format code 'z' not supported for 'int'
+    f'{1:zd}' # WARNING Format code 'z' not supported for 'int'
+    f'{"a":z}' # WARNING Format code 'z' not supported for 'str'
+    f'{1:zf}'
+    f'{1.5:z}'
+    f'{1j:z}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with an option that the c type char rejects`() = test("""
+    f'{65:+c}' # WARNING Format code '+' not supported with the presentation type 'c'
+    f'{65:#c}' # WARNING Format code '\#' not supported with the presentation type 'c'
+    f'{65:,c}' # WARNING Format code ',' not supported with the presentation type 'c'
+    f'{65:_c}' # WARNING Format code '_' not supported with the presentation type 'c'
+    f'{65:>5c}'
+    f'{65:.,c}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with a comma and an integer type char`() = test("""
+    f'{1:,b}' # WARNING Format code ',' not supported with the presentation type 'b'
+    f'{1:,o}' # WARNING Format code ',' not supported with the presentation type 'o'
+    f'{1:,x}' # WARNING Format code ',' not supported with the presentation type 'x'
+    f'{1:,X}' # WARNING Format code ',' not supported with the presentation type 'X'
+    f'{1:_b}'
+    f'{1:_x}'
+    f'{1:.,x}'
+    f'{1:,d}'
+    f'{1:_d}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with a grouping and the n type char`() = test("""
+    f'{1:,n}' # WARNING Format code ',' not supported with the presentation type 'n'
+    f'{1:_n}' # WARNING Format code '_' not supported with the presentation type 'n'
+    f'{1.5:,n}' # WARNING Format code ',' not supported with the presentation type 'n'
+    f'{1.5:.2_n}' # WARNING Format code '_' not supported with the presentation type 'n'
+    f'{1j:_n}' # WARNING Format code '_' not supported with the presentation type 'n'
+    f'{1:.,n}' # WARNING Format code ',' not supported with the presentation type 'n'
+    f'{1.5:,f}'
+    f'{1.5:#n}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec that complex rejects`() = test("""
+    f'{1j:05}' # WARNING Format code '0' not supported for 'complex'
+    f'{1j:>05}' # WARNING Format code '0' not supported for 'complex'
+    f'{1j:=5}' # WARNING Format code '=' not supported for 'complex'
+    f'{1j:0=5}' # WARNING Format code '=' not supported for 'complex'
+    f'{1j:0<5}' # WARNING Format code '0' not supported for 'complex'
+    f'{1j:x<05}'
+    f'{1j:+#,.2f}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec that str rejects`() = test("""
+    f'{"a":=5}' # WARNING Format code '=' not supported for 'str'
+    f'{"a":x=5}' # WARNING Format code '=' not supported for 'str'
+    f'{"a":_}' # WARNING Format code '_' not supported for 'str'
+    f'{"a":x<5}'
+    f'{"a":.2s}'
+    f'{"abc":.2_}'
+    f'{"abc":.2,}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with zero padding for str`() = test("""
+    f'{"a":0}'
+    f'{"a":05}'
+    f'{"a":<05}'
+    f'{"a":010s}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec with a numeric-only option and a type char`() = test("""
+    f'{"a":+s}' # WARNING Format code '+' not supported for 'str'
+    f'{"a":#s}' # WARNING Format code '\#' not supported for 'str'
+    f'{"a":,s}' # WARNING Format code ',' not supported for 'str'
+    f'{1!s:+s}' # WARNING Format code '+' not supported for 'str'
+    f'{1!r:=5}' # WARNING Format code '=' not supported for 'str'
+    f'{1:+d}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec that a builtin member of a union rejects`() = test("""
+    class WeirdInt(int):
+        def __format__(self, spec: str) -> str:
+            return ""
+
+    def f(a: int | complex, b: int | str, c: int | WeirdInt):
+        f'{a:.2}' # WARNING Precision not supported for 'int'
+        f'{b:z}' # WARNING Format code 'z' not supported for 'int | str'
+        f'{c:.2}' # WARNING Precision not supported for 'int'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec that a builtin subclass rejects`() = test("""
+    from decimal import Decimal
+
+    class MyInt(int): ...
+
+    class WeirdInt(int):
+        def __format__(self, spec: str) -> str:
+            return ""
+
+    f'{MyInt():.2}' # WARNING Precision not supported for 'MyInt'
+    f'{WeirdInt():.2}'
+    f'{Decimal(1):.2}'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec for an enum with a mixin`() = test("""
+    from enum import Enum, IntEnum, StrEnum
+
+    class Color(int, Enum):
+        A = 65
+
+    class Number(IntEnum):
+        A = 1
+
+    class Name(StrEnum):
+        A = "a"
+
+    f'{Color.A:.2}'
+    f'{Number.A:.2}' # WARNING Precision not supported for 'Number'
+    f'{Name.A:=5}' # WARNING Format code '=' not supported for 'Name'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec for a NewType of int`() = test("""
+    from typing import NewType
+
+    UserId = NewType("UserId", int)
+
+    def f(user_id: UserId):
+        f'{user_id:.2}' # WARNING Precision not supported for 'UserId'
+    """.trimIndent())
+
+  @TestFor(issues = ["PY-90927"])
+  @Test
+  fun `f-string format spec warning covers the option that the builtin rejects`() = test("""
+    f'{1:.2d}'
+    #    ^^ WARNING Precision not supported for 'int'
+    f'{1j:0<5}'
+    #     └ WARNING Format code '0' not supported for 'complex'
+    f'{"a":\x3d5}'
+    #      ^^^^ WARNING Format code '=' not supported for 'str'
+    """.trimIndent())
 }
