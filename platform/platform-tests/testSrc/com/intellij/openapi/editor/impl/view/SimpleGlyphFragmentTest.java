@@ -53,6 +53,32 @@ public class SimpleGlyphFragmentTest {
   }
 
   @Test
+  public void testFragmentOfInnerRangeDrawsItsOwnChars() {
+    char[] lineChars = "xyabcd".toCharArray();
+    SimpleGlyphFragment plain = new SimpleGlyphFragment(lineChars, 2, 6, createFontInfo(0));
+    SimpleGlyphFragment spaced = new SimpleGlyphFragment(lineChars, 2, 6, createFontInfo(2));
+    List<String> drawn = new ArrayList<>();
+    Graphics2DDelegate recorder = new Graphics2DDelegate(graphics) {
+      @Override
+      public void drawChars(char[] data, int offset, int length, int x, int y) {
+        drawn.add(new String(data, offset, length));
+      }
+
+      @Override
+      public void drawGlyphVector(GlyphVector glyphVector, float x, float y) {
+        StringBuilder glyphs = new StringBuilder();
+        for (int i = 0; i < glyphVector.getNumGlyphs(); i++) {
+          glyphs.append((char)glyphVector.getGlyphCode(i));
+        }
+        drawn.add(glyphs.toString());
+      }
+    };
+    plain.draw(0, 15, 1, 3).accept(recorder);
+    spaced.draw(0, 15, 1, 3).accept(recorder);
+    assertEquals(List.of("bc", "bc"), drawn);
+  }
+
+  @Test
   public void testLetterSpacingDrawsEachGlyphAtItsPosition() {
     SimpleGlyphFragment fragment = new SimpleGlyphFragment("abcd".toCharArray(), 0, 4, createFontInfo(2));
     List<Double> positions = new ArrayList<>();
