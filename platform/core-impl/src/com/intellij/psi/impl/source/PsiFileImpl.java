@@ -579,6 +579,9 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
 
   @Override
   public @Nullable PsiDirectory getContainingDirectory() {
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return null;
+    }
     VirtualFile file = getViewProvider().getVirtualFile();
     VirtualFile parentFile = file.getParent();
     if (parentFile == null) return null;
