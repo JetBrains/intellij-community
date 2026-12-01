@@ -62,13 +62,13 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSyntheticJavaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.fakeOverrideOriginal
-import org.jetbrains.kotlin.analysis.api.symbols.isSubClassOf
 import org.jetbrains.kotlin.analysis.api.symbols.receiverType
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaErrorType
 import org.jetbrains.kotlin.analysis.api.types.KaIntersectionType
 import org.jetbrains.kotlin.analysis.api.types.KaStandardTypeClassIds
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.allSupertypes
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.defaultType
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
@@ -502,8 +502,9 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
             forRuntimeType = forRuntimeType
         )
         if (forRuntimeType) {
+            val declaredClasses = receiverType.classesWithSupertypes()
             yieldAll(
-                callablesWithMetadata.filterNot { it.signature.symbol.isOrOverridesMemberOf(receiverType) }
+                callablesWithMetadata.filterNot { it.signature.symbol.isOrOverridesMemberOf(declaredClasses) }
             )
         } else {
             yieldAll(callablesWithMetadata)
@@ -564,16 +565,20 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
     }
 
     /**
-     * Returns true if [this] member of the runtime type is, or overrides, a member of the class of [declaredType].
+     * Returns the class of [this] type and the classes of all its supertypes.
+     * For a type parameter type, the supertypes include the upper bounds of the type parameter.
      */
     context(_: KaSession)
-    private fun KaCallableSymbol.isOrOverridesMemberOf(declaredType: KaType): Boolean {
+    private fun KaType.classesWithSupertypes(): Set<KaClassSymbol> =
+        (sequenceOf(this) + allSupertypes).mapNotNullTo(mutableSetOf()) { it.lowerBoundIfFlexible().expandedSymbol }
+
+    /**
+     * Returns true if [this] member of the runtime type is, or overrides any member of [declaredClasses].
+     */
+    context(_: KaSession)
+    private fun KaCallableSymbol.isOrOverridesMemberOf(declaredClasses: Set<KaClassSymbol>): Boolean {
         if (isExtension) return false
-        val declaredClass = declaredType.lowerBoundIfFlexible().expandedSymbol ?: return false
-        return allOverriddenSymbolsWithSelf.any { symbol ->
-            val containingClass = symbol.containingSymbol as? KaClassSymbol ?: return@any false
-            containingClass == declaredClass || declaredClass.isSubClassOf(containingClass)
-        }
+        return allOverriddenSymbolsWithSelf.any { symbol -> symbol.containingSymbol in declaredClasses }
     }
 
     context(_: KaSession, context: K2CompletionSectionContext<P>)

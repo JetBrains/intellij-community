@@ -157,7 +157,7 @@ internal object CallableMetadataProvider {
         val actualReceiverTypes = if (replaceTypeArguments) {
             // replace type arguments to correctly compare actual types with built expected type
             flattenedActualReceiverTypes.map { typeConjuncts ->
-                typeConjuncts.mapNotNull { it.replaceTypeArgumentsWithStarProjections() }
+                typeConjuncts.map { it.replaceTypeArgumentsWithStarProjections() ?: it }
             }
         } else flattenedActualReceiverTypes
 
