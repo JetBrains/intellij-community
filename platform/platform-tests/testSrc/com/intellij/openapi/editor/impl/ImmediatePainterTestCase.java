@@ -25,6 +25,9 @@ import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.EditorTestFixture;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.ui.Graphics2DDelegate;
+import com.intellij.ui.paint.PaintUtil;
+import com.intellij.ui.scale.ScaleContext;
 import com.intellij.util.ui.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -36,11 +39,18 @@ import javax.swing.JComponent;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Image;
 import java.awt.KeyboardFocusManager;
+import java.awt.Shape;
+import java.awt.font.GlyphVector;
 import java.awt.image.BufferedImage;
+import java.awt.image.ImageObserver;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.intellij.openapi.editor.impl.EditorModelFixtureKt.editorModelFixture;
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightModuleFixture;
@@ -125,7 +135,7 @@ public abstract class ImmediatePainterTestCase {
    * Sets the editor antialiasing through {@link UISettings}, and waits on the EDT until it reads it. The setter launches
    * a write of a settings key, which applies later. The events of the wait let the editors react to the change.
    */
-  private static void setEditorAntialiasing(@NotNull AntialiasingType antialiasing) {
+  protected static void setEditorAntialiasing(@NotNull AntialiasingType antialiasing) {
     UISettings.getInstance().setEditorAAType(antialiasing);
     PlatformTestUtil.waitWithEventsDispatching("UISettings reads the editor antialiasing " + antialiasing,
                                                () -> UISettings.getInstance().getEditorAAType() == antialiasing, 10);
@@ -136,17 +146,105 @@ public abstract class ImmediatePainterTestCase {
   }
 
   protected void assertRenderedCorrectly(int offset, char c) throws IOException {
+    Dimension size = prepareTyping(offset);
+    BufferedImage image = ImageUtil.createImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
+    assertRenderedCorrectly(c, image, image.createGraphics());
+  }
+
+  /**
+   * Types {@code c} at {@code offset} at once on a graphics with the device scale {@code scale}, first directly and then
+   * through the buffer. Asserts that the direct paint changes pixels, and that the buffer gives the pixels of the direct paint.
+   */
+  protected void assertBufferedLikeDirect(int offset, char c, double scale) throws IOException {
+    Dimension size = prepareTyping(offset);
+    EditorImpl editor = (EditorImpl)myFixture.getEditor();
+    BufferedImage image = createDeviceImage(size, scale);
+    Graphics2D graphics = image.createGraphics();
+    try {
+      graphics.scale(scale, scale);
+      editor.getContentComponent().paint(graphics);
+      BufferedImage before = copy(image);
+      BufferedImage direct = paintImmediately(editor, graphics, image, before, c, false);
+      BufferedImage buffered = paintImmediately(editor, graphics, image, before, c, true);
+      if (hasSameContents(direct, before)) {
+        fail("Nothing painted at once", before, direct);
+      }
+      assertEqual(buffered, direct);
+    }
+    finally {
+      graphics.dispose();
+      setDoubleBufferingEnabled(true);
+    }
+  }
+
+  /**
+   * Puts {@code before} into {@code image}, types {@code c} at once with or without the double buffering, and gives a copy
+   * of {@code image}.
+   */
+  private static @NotNull BufferedImage paintImmediately(
+    @NotNull EditorImpl editor,
+    @NotNull Graphics2D graphics,
+    @NotNull BufferedImage image,
+    @NotNull BufferedImage before,
+    char c,
+    boolean buffered
+  ) {
+    setDoubleBufferingEnabled(buffered);
+    image.setData(before.getRaster());
+    editor.processKeyTypedImmediately(c, graphics, editor.getDataContext());
+    return copy(image);
+  }
+
+  /**
+   * Types {@code c} at {@code offset} at once on a graphics with the device scale {@code scale}. Gives the names of the text
+   * draws, the fills and the image draws that reach this graphics.
+   */
+  protected @NotNull List<String> recordImmediateDraws(int offset, char c, double scale) {
+    Dimension size = prepareTyping(offset);
+    EditorImpl editor = (EditorImpl)myFixture.getEditor();
+    BufferedImage image = createDeviceImage(size, scale);
+    Graphics2D graphics = image.createGraphics();
+    List<String> draws = new ArrayList<>();
+    try {
+      graphics.scale(scale, scale);
+      editor.getContentComponent().paint(graphics);
+      editor.processKeyTypedImmediately(c, new DrawRecorder(graphics, draws), editor.getDataContext());
+    }
+    finally {
+      graphics.dispose();
+    }
+    return draws;
+  }
+
+  /**
+   * Puts the caret at {@code offset}, gives the focus to the editor, and gives the size of the editor component.
+   */
+  private @NotNull Dimension prepareTyping(int offset) {
     Editor editor = myFixture.getEditor();
     editor.getCaretModel().getPrimaryCaret().moveToOffset(offset);
-
     JComponent editorComponent = editor.getContentComponent();
     Dimension size = editorComponent.getPreferredSize();
     editorComponent.setSize(size);
-
     KeyboardFocusManager.setCurrentKeyboardFocusManager(new MockFocusManager(editorComponent));
+    return size;
+  }
 
-    BufferedImage image = ImageUtil.createImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
-    Graphics2D graphics = image.createGraphics();
+  /**
+   * Creates an image of the device pixels that the component of {@code size} covers fully at the device scale {@code scale}.
+   */
+  private static @NotNull BufferedImage createDeviceImage(@NotNull Dimension size, double scale) {
+    return ImageUtil.createImage(
+      ScaleContext.createIdentity(),
+      size.width * scale,
+      size.height * scale,
+      BufferedImage.TYPE_INT_RGB,
+      PaintUtil.RoundingMode.FLOOR
+    );
+  }
+
+  private void assertRenderedCorrectly(char c, BufferedImage image, Graphics2D graphics) throws IOException {
+    Editor editor = myFixture.getEditor();
+    JComponent editorComponent = editor.getContentComponent();
 
     BufferedImage immediateImage;
 
@@ -197,13 +295,23 @@ public abstract class ImmediatePainterTestCase {
     if (expectedImage.getHeight() != actualImage.getHeight()) {
       fail("Unexpected image height", expectedImage, actualImage);
     }
+    if (!hasSameContents(actualImage, expectedImage)) {
+      fail("Unexpected image contents", expectedImage, actualImage);
+    }
+  }
+
+  /**
+   * Whether each pixel of {@code expectedImage} has the color of the same pixel of {@code actualImage}.
+   */
+  private static boolean hasSameContents(@NotNull BufferedImage actualImage, @NotNull BufferedImage expectedImage) {
     for (int i = 0; i < expectedImage.getWidth(); i++) {
       for (int j = 0; j < expectedImage.getHeight(); j++) {
         if (expectedImage.getRGB(i, j) != actualImage.getRGB(i, j)) {
-          fail("Unexpected image contents", expectedImage, actualImage);
+          return false;
         }
       }
     }
+    return true;
   }
 
   private void fail(@NotNull String message,
@@ -312,5 +420,64 @@ public abstract class ImmediatePainterTestCase {
   @NotNull
   protected static TextAttributes foreground(Color color) {
     return new TextAttributes(color, null, null, null, Font.PLAIN);
+  }
+
+  /**
+   * Records the names of the text draws, the fills and the image draws that reach it or a copy of it.
+   */
+  private static final class DrawRecorder extends Graphics2DDelegate {
+    private final List<String> draws;
+
+    DrawRecorder(Graphics2D delegate, List<String> draws) {
+      super(delegate);
+      this.draws = draws;
+    }
+
+    @Override
+    public @NotNull Graphics create() {
+      return new DrawRecorder((Graphics2D)getDelegate().create(), draws);
+    }
+
+    @Override
+    public void drawString(String s, float x, float y) {
+      draws.add("drawString");
+      super.drawString(s, x, y);
+    }
+
+    @Override
+    public void drawString(String str, int x, int y) {
+      draws.add("drawString");
+      super.drawString(str, x, y);
+    }
+
+    @Override
+    public void drawChars(char[] data, int offset, int length, int x, int y) {
+      draws.add("drawChars");
+      super.drawChars(data, offset, length, x, y);
+    }
+
+    @Override
+    public void drawGlyphVector(GlyphVector g, float x, float y) {
+      draws.add("drawGlyphVector");
+      super.drawGlyphVector(g, x, y);
+    }
+
+    @Override
+    public void fill(Shape s) {
+      draws.add("fill");
+      super.fill(s);
+    }
+
+    @Override
+    public void fillRect(int x, int y, int width, int height) {
+      draws.add("fillRect");
+      super.fillRect(x, y, width, height);
+    }
+
+    @Override
+    public boolean drawImage(Image img, int x, int y, ImageObserver observer) {
+      draws.add("drawImage");
+      return super.drawImage(img, x, y, observer);
+    }
   }
 }

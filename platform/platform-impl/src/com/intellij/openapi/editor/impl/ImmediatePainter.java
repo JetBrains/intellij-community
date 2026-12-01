@@ -34,6 +34,7 @@ import com.intellij.ui.IslandsState;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.paint.PaintUtil;
 import com.intellij.ui.scale.JBUIScale;
+import com.intellij.ui.scale.ScaleContext;
 import com.intellij.util.Processor;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.ImageUtil;
@@ -52,6 +53,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Toolkit;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -72,6 +74,7 @@ public final class ImmediatePainter {
 
   private final EditorImpl myEditor;
   private Image myImage;
+  private BufferedImage myDeviceImage;
 
   ImmediatePainter(EditorImpl editor) {
     myEditor = editor;
@@ -80,6 +83,9 @@ public final class ImmediatePainter {
       () -> {
         if (myImage != null) {
           myImage.flush();
+        }
+        if (myDeviceImage != null) {
+          myDeviceImage.flush();
         }
       }
     );
@@ -214,11 +220,17 @@ public final class ImmediatePainter {
     final Rectangle2D caretRectangle = new Rectangle2D.Float(p2x + width2 - caretShift, p2y - topOverhang,
                                                              caretWidth, caretHeight);
 
+    // a buffer has no pixels of the window, so the backgrounds must cover each pixel of the clip.
+    // the clip starts at the previous character or to its right, and the backgrounds start at the clip or to its left.
+    final float clipStart = Math.max(p2x > editor.getContentInsets().left ? p2x - caretShift : p2x, p2x - width1);
+    final float clipStartX = (float)PaintUtil.alignToInt(clipStart, g, PaintUtil.RoundingMode.FLOOR);
+    final float backgroundStartX = Math.min(p2x - width1, clipStartX);
+
     final float rectangle2End = (float)PaintUtil.alignToInt(p2x + width2 + caretWidth - caretShift, g, PaintUtil.RoundingMode.CEIL);
-    final Rectangle2D rectangle1 = new Rectangle2D.Float(p2x - width1, p2y, width1, lineHeight);
+    final Rectangle2D rectangle1 = new Rectangle2D.Float(backgroundStartX, p2y, p2x - backgroundStartX, lineHeight);
     final Rectangle2D rectangle2 = new Rectangle2D.Float(p2x, p2y, width2, lineHeight);
     final Rectangle2D afterLineEndRectangle = new Rectangle2D.Float(p2x + width2, p2y, rectangle2End - p2x - width2, lineHeight);
-    final Rectangle2D backgroundRectangle = new Rectangle2D.Float(p2x - width1, p2y, rectangle2End - p2x + width1, lineHeight);
+    final Rectangle2D backgroundRectangle = new Rectangle2D.Float(backgroundStartX, p2y, rectangle2End - backgroundStartX, lineHeight);
 
     final Consumer<Graphics2D> paintCaret = graphics -> {
       if (isBlockCursor) {
@@ -250,8 +262,6 @@ public final class ImmediatePainter {
 
     final Shape originalClip = g.getClip();
 
-    float clipStartX = (float)PaintUtil.alignToInt(p2x > editor.getContentInsets().left ? p2x - caretShift : p2x,
-                                                   g, PaintUtil.RoundingMode.FLOOR);
     float clipEndX = (float)PaintUtil.alignToInt(p2x + width2 - caretShift + caretWidth,
                                                  g, PaintUtil.RoundingMode.CEIL);
     if (clipEndX > editor.getContentComponent().getWidth()) {
@@ -261,10 +271,8 @@ public final class ImmediatePainter {
 
     g.setClip(new Rectangle2D.Float(clipStartX, p2y, clipEndX - clipStartX, lineHeight));
     EditorRegistry registry = EditorRegistry.current();
-    // at the moment, lines in editor are not aligned to dev pixel grid along Y axis, when fractional scale is used,
-    // so double buffering is disabled (as it might not produce the same result as direct painting, and will case text jitter)
-    if (registry.isZeroLatencyDoubleBufferingEnabled() && !PaintUtil.isFractionalScale(g.getTransform())) {
-      paintWithDoubleBuffering(g, painter);
+    if (registry.isZeroLatencyDoubleBufferingEnabled()) {
+      paintBuffered(g, painter);
     }
     else {
       painter.accept(g);
@@ -331,17 +339,68 @@ public final class ImmediatePainter {
   private record AfterLineEnd(Color background, boolean exactRangeBackground) {
   }
 
-  private void paintWithDoubleBuffering(final Graphics2D graphics, final Consumer<? super Graphics2D> painter) {
-    final Rectangle bounds = graphics.getClipBounds();
-
+  /**
+   * Paints through a buffer. Java2D paints into the buffer with the pipeline that it uses for the Swing back buffer of the
+   * normal paint. Paints directly at a fractional scale when the pipeline of the editor is accelerated.
+   */
+  private void paintBuffered(Graphics2D graphics, Consumer<? super Graphics2D> painter) {
+    Rectangle bounds = graphics.getClipBounds();
     createOrUpdateImageBuffer(myEditor.getComponent(), graphics, bounds.getSize());
+    if (!PaintUtil.isFractionalScale(graphics.getTransform())) {
+      paintWithDoubleBuffering(graphics, bounds, painter);
+    }
+    else if (isAccelerated(myImage)) {
+      // the lines are not aligned to device pixels along the Y axis, so a buffer in user space shifts the text,
+      // and a buffer in device pixels paints with the software pipeline
+      painter.accept(graphics);
+    }
+    else {
+      paintWithDeviceBuffering(graphics, painter);
+    }
+  }
 
+  private void paintWithDoubleBuffering(Graphics2D graphics, Rectangle bounds, Consumer<? super Graphics2D> painter) {
     PaintUtil.use((Graphics2D)myImage.getGraphics(), imageGraphics -> {
       imageGraphics.translate(-bounds.x, -bounds.y);
       painter.accept(imageGraphics);
     });
-
     StartupUiUtil.drawImage(graphics, myImage, bounds.x, bounds.y, null);
+  }
+
+  /**
+   * Paints into an opaque buffer in device pixels, and copies the buffer to {@code graphics}. Only the copy reaches
+   * {@code graphics}. Java2D paints into the buffer with the software pipeline. It uses the same pipeline for the Swing back
+   * buffer when the pipeline of the editor is not accelerated.
+   */
+  private void paintWithDeviceBuffering(Graphics2D graphics, Consumer<? super Graphics2D> painter) {
+    AffineTransform transform = graphics.getTransform();
+    Rectangle bounds = transform.createTransformedShape(graphics.getClip()).getBounds();
+    if (myDeviceImage == null || !isLargeEnough(myDeviceImage, bounds.getSize())) {
+      myDeviceImage = ImageUtil.createImage(
+        ScaleContext.createIdentity(),
+        bounds.width,
+        bounds.height,
+        BufferedImage.TYPE_INT_RGB,
+        PaintUtil.RoundingMode.ROUND
+      );
+    }
+    BufferedImage image = myDeviceImage;
+    PaintUtil.use(image.createGraphics(), imageGraphics -> {
+      imageGraphics.translate(-bounds.x, -bounds.y);
+      imageGraphics.transform(transform);
+      painter.accept(imageGraphics);
+    });
+    PaintUtil.useCopy(graphics, deviceGraphics -> {
+      deviceGraphics.setTransform(new AffineTransform());
+      deviceGraphics.drawImage(image, bounds.x, bounds.y, null);
+    });
+  }
+
+  /**
+   * Whether Java2D paints into {@code image} with an accelerated pipeline.
+   */
+  private static boolean isAccelerated(Image image) {
+    return image instanceof VolatileImage volatileImage && volatileImage.getCapabilities().isAccelerated();
   }
 
   private void createOrUpdateImageBuffer(final JComponent component, final Graphics2D graphics, final Dimension size) {
