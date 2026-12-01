@@ -32,6 +32,7 @@ import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.ClipDetector;
 import com.intellij.openapi.editor.impl.EditorComponentImpl;
+import com.intellij.openapi.editor.impl.EditorFilteringMarkupModelEx;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.FocusModeModel;
@@ -289,8 +290,6 @@ public final class EditorPainter implements TextDrawingCallback {
     private final int myEndVisualLine;
     private final int myStartOffset;
     private final int myEndOffset;
-    private final int mySeparatorHighlightersStartOffset;
-    private final int mySeparatorHighlightersEndOffset;
     private final ClipDetector myClipDetector;
     private final CaretData myCaretData;
     /**
@@ -311,7 +310,7 @@ public final class EditorPainter implements TextDrawingCallback {
     private final DefaultBackgrounds myDefaultBackgrounds;
     private final Color myBackgroundColor;
     private final int myMarginColumns;
-    private final ScaleContext myScaleContext;
+    private @Nullable ScaleContext myScaleContext; // null before the first pixel rounding
     private final CaretDataInView myCaretDataInView;
     private final boolean myRoundedHighlighting;
     /**
@@ -355,8 +354,9 @@ public final class EditorPainter implements TextDrawingCallback {
     private final int myFillEndX;
     /**
      * Gives the width of the stub. The stub shows that a hugging background covers a line break.
+     * It is NaN before the first stub, see {@link #stubWidth}.
      */
-    private final float myStubWidth;
+    private float myStubWidth = Float.NaN;
     private final BackgroundFill myBackgroundFill;
     /**
      * Gives the background of the selection, or null when the selection sets no background.
@@ -410,8 +410,6 @@ public final class EditorPainter implements TextDrawingCallback {
       myEndVisualLine = myView.yToVisualLine(myClip.y + myClip.height - 1);
       myStartOffset = myView.visualLineToOffset(myStartVisualLine);
       myEndOffset = myView.visualLineToOffset(myEndVisualLine + 1);
-      mySeparatorHighlightersStartOffset = DocumentTextUtil.getLineStartOffsetAt(myDocument, myView.visualLineToOffset(myStartVisualLine - 1));
-      mySeparatorHighlightersEndOffset = DocumentTextUtil.getLineEndOffsetAt(myDocument, myView.visualLineToOffset(myEndVisualLine + 2));
       myClipDetector = new ClipDetector(myView, myDocument, myFoldingModel, myClip, ClipDetector.isDisabled(myEditor));
       boolean selectionPainted = myEditor.isPaintSelection(myState);
       myCaretData = selectionPainted ? CaretData.createCaretData(myDocument, myCaretModel) : null;
@@ -422,7 +420,6 @@ public final class EditorPainter implements TextDrawingCallback {
       myBackgroundColor = myEditor.getBackgroundColor(myState);
       myDefaultBackgrounds = DefaultBackgrounds.of(myEditor, myBackgroundColor);
       myMarginColumns = mySettings.getRightMargin();
-      myScaleContext = ScaleContext.create(myGraphics);
       myCaretDataInView = selectionPainted ? new CaretDataInView(myCaretModel, myStartOffset, myEndOffset) : null;
       myRoundedHighlighting = myEditor.isRoundedHighlighting();
       myDryRunRows = myRoundedHighlighting && !myEditor.isStickyLinePainting();
@@ -442,13 +439,13 @@ public final class EditorPainter implements TextDrawingCallback {
       myIterationAppearance = IterationState.Appearance.of(myEditor);
       myFillStartX = fillStartX();
       myFillEndX = fillEndX();
-      myStubWidth = stubWidth();
       if (myRoundedHighlighting) {
         myBackgroundFill = new HighlighterVisualModel(myYShift);
       } else {
         myBackgroundFill = new DirectBackgroundFill(myGraphics, myDefaultBackgrounds);
       }
-      Color selectionColor = mySelectionModel.getTextAttributes().getBackgroundColor();
+      TextAttributes selectionAttributes = myIterationAppearance.selectionAttributes();
+      Color selectionColor = selectionAttributes != null ? selectionAttributes.getBackgroundColor() : null;
       if (selectionColor != null) {
         mySelectionLayer = BackgroundLayer.selection(selectionColor, myRoundedHighlighting, myHuggingHighlighting);
       } else {
@@ -477,8 +474,7 @@ public final class EditorPainter implements TextDrawingCallback {
       BackgroundPass backgroundPass = paintBackgroundsAndQueueText();
       paintRightMargin(backgroundPass.marginPositions());
       paintCustomRenderers(highlighterPass.afterBackground());
-      paintLineMarkersSeparators(myDocMarkup);
-      paintLineMarkersSeparators(myEditorMarkup);
+      paintLineMarkersSeparators();
       paintTextWithEffects(backgroundPass.textTasks());
       backgroundPass.afterLineEndEffects().forEach(Runnable::run);
       paintBorderEffect(myView.getHighlighter());
@@ -571,7 +567,7 @@ public final class EditorPainter implements TextDrawingCallback {
       if (!(myGraphics.getStroke() instanceof BasicStroke stroke)) {
         return false;
       }
-      double devicePixel = 1 / PaintUtil.devValue(1, myScaleContext);
+      double devicePixel = 1 / PaintUtil.devValue(1, scaleContext());
       double reach = Math.ceil(stroke.getLineWidth()) + Math.max(1, devicePixel);
       return x + reach <= myClip.x || x - reach >= myClip.x + myClip.width;
     }
@@ -658,13 +654,16 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     private float stubWidth() {
-      // We need a singular width since otherwise end-of-line selections don't align
-      // Choose `M` as it is generally considered the widest letter of the font
-      // https://en.wikipedia.org/wiki/Em_(typography)
-      return FontLayoutService.getInstance().charWidth2D(
-        myEditor.getFontMetrics(Font.PLAIN),
-        'M'
-      );
+      if (Float.isNaN(myStubWidth)) {
+        // We need a singular width since otherwise end-of-line selections don't align
+        // Choose `M` as it is generally considered the widest letter of the font
+        // https://en.wikipedia.org/wiki/Em_(typography)
+        myStubWidth = FontLayoutService.getInstance().charWidth2D(
+          myEditor.getFontMetrics(Font.PLAIN),
+          'M'
+        );
+      }
+      return myStubWidth;
     }
 
     /**
@@ -1145,8 +1144,9 @@ public final class EditorPainter implements TextDrawingCallback {
      * In a right-aligned editor, that side is the left one.
      */
     private @NotNull Rectangle2D withStub(float start, float end, int y, int height) {
-      float left = myState.isRightAligned() ? start - myStubWidth : start;
-      return new Rectangle2D.Double(left, y, end - start + myStubWidth, height);
+      float stubWidth = stubWidth();
+      float left = myState.isRightAligned() ? start - stubWidth : start;
+      return new Rectangle2D.Double(left, y, end - start + stubWidth, height);
     }
 
     private void paintVirtualSelectionIfNecessary(int visualLine, int columnStart, float xStart, int y) {
@@ -1300,11 +1300,33 @@ public final class EditorPainter implements TextDrawingCallback {
       }
     }
 
-    private void paintLineMarkersSeparators(MarkupModelEx markupModel) {
-      try (MarkupIterator<RangeHighlighterEx> iterator = markupModel.overlappingLineSeparatorIterator(
-        mySeparatorHighlightersStartOffset,
-        mySeparatorHighlightersEndOffset
-      )) {
+    /**
+     * Paints the line separators of the document markup, then the ones of the editor markup.
+     * It finds the offsets around the clip only when a markup model has a line separator.
+     */
+    private void paintLineMarkersSeparators() {
+      if (!hasLineSeparators(myDocMarkup) && !hasLineSeparators(myEditorMarkup)) {
+        return;
+      }
+      int startOffset = DocumentTextUtil.getLineStartOffsetAt(myDocument, myView.visualLineToOffset(myStartVisualLine - 1));
+      int endOffset = DocumentTextUtil.getLineEndOffsetAt(myDocument, myView.visualLineToOffset(myEndVisualLine + 2));
+      paintLineMarkersSeparators(myDocMarkup, startOffset, endOffset);
+      paintLineMarkersSeparators(myEditorMarkup, startOffset, endOffset);
+    }
+
+    /**
+     * Says whether a markup model has a line separator.
+     * For a filtered markup model, it also counts the line separators that the filter hides.
+     */
+    private static boolean hasLineSeparators(MarkupModelEx markupModel) {
+      MarkupModelEx model = markupModel instanceof EditorFilteringMarkupModelEx filtering ? filtering.getDelegate() : markupModel;
+      try (MarkupIterator<RangeHighlighterEx> iterator = model.overlappingLineSeparatorIterator(0, Integer.MAX_VALUE)) {
+        return iterator.hasNext();
+      }
+    }
+
+    private void paintLineMarkersSeparators(MarkupModelEx markupModel, int startOffset, int endOffset) {
+      try (MarkupIterator<RangeHighlighterEx> iterator = markupModel.overlappingLineSeparatorIterator(startOffset, endOffset)) {
         while (iterator.hasNext()) {
           paintLineMarkerSeparator(iterator.next());
         }
@@ -1455,8 +1477,18 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     private float roundToPixelCenter(double value) {
-      double devPixel = 1 / PaintUtil.devValue(1, myScaleContext);
-      return (float)(PaintUtil.alignToInt(value, myScaleContext, PaintUtil.RoundingMode.FLOOR, null) + devPixel / 2);
+      ScaleContext scaleContext = scaleContext();
+      double devPixel = 1 / PaintUtil.devValue(1, scaleContext);
+      return (float)(PaintUtil.alignToInt(value, scaleContext, PaintUtil.RoundingMode.FLOOR, null) + devPixel / 2);
+    }
+
+    private @NotNull ScaleContext scaleContext() {
+      ScaleContext scaleContext = myScaleContext;
+      if (scaleContext == null) {
+        scaleContext = ScaleContext.create(myGraphics);
+        myScaleContext = scaleContext;
+      }
+      return scaleContext;
     }
 
     private void paintWhitespace(
