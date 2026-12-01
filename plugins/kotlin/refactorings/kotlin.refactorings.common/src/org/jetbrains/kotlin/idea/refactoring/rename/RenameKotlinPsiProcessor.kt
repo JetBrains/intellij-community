@@ -24,6 +24,7 @@ import com.intellij.refactoring.rename.RenameUtil
 import com.intellij.refactoring.util.MoveRenameUsageInfo
 import com.intellij.refactoring.util.RefactoringUtil
 import com.intellij.usageView.UsageInfo
+import com.intellij.util.Processors
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.asJava.classes.KtLightClass
@@ -84,10 +85,12 @@ abstract class RenameKotlinPsiProcessor : RenamePsiElementProcessor() {
         element: PsiElement,
         searchParameters: KotlinReferencesSearchParameters
     ): Collection<PsiReference> {
-        val references = ReferencesSearch.search(searchParameters).asIterable().toMutableSet()
+        val references = mutableSetOf<PsiReference>()
+        val processor = Processors.cancelableCollectProcessor(references)
+        ReferencesSearch.search(searchParameters).forEach(processor)
         if (element is KtNamedFunction || (element is KtProperty && !element.isLocal)) {
             // property accessors for parameters should be covered by KotlinReferencesSearcher.QueryProcessor.searchMethodAware
-            element.toLightMethods().flatMapTo(references) { method ->
+            element.toLightMethods().forEach { method ->
                 MethodReferencesSearch.search(
                     // ReferenceSearch, called MethodUsagesSearcher#processQuery would still start operator conventions search
                     // because kotlinOptions are lost during the call
@@ -100,7 +103,7 @@ abstract class RenameKotlinPsiProcessor : RenamePsiElementProcessor() {
                         ),
                         scope = searchParameters.effectiveSearchScope,
                     )
-                ).asIterable()
+                ).forEach(processor)
             }
         }
         return references.filter {
