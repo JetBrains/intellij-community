@@ -207,12 +207,7 @@ class GhosttyTerminalSession internal constructor(
     // ATOMIC: the loop also runs in a scope that is canceled before the start, so the finally block reports the end.
     coroutineScope.launch(readDispatcher + CoroutineName("GhosttyTerminalSession read loop"), start = CoroutineStart.ATOMIC) {
       try {
-        connector.output.collect { output ->
-          when (output) {
-            is TerminalProcessOutput.Text -> onText(output.text)
-            is TerminalProcessOutput.Snapshot -> onSnapshot(output)
-          }
-        }
+        readProcessOutput(connector.output)
       }
       catch (t: Throwable) {
         rethrowControlFlowException(t)
@@ -295,6 +290,30 @@ class GhosttyTerminalSession internal constructor(
     }
   }
 
+  private suspend fun readProcessOutput(output: Flow<TerminalProcessOutput>) {
+    var isOutputFailureLogged = false
+    output.collect { output ->
+      try {
+        when (output) {
+          is TerminalProcessOutput.Text -> onText(output.text)
+          is TerminalProcessOutput.Snapshot -> onSnapshot(output)
+        }
+      }
+      catch (t: Throwable) {
+        rethrowControlFlowException(t)
+        // A fault of the emulator does not end the session, so it does not end the process. The next output still goes into the emulator.
+        // Logs the first fault only, because a broken emulator can fail at each output. Call it in the read loop.
+        if (!isOutputFailureLogged) {
+          isOutputFailureLogged = true
+          LOG.error("Failed to write the output of the process to the terminal emulator. The session continues. The next failures go to the debug log", t)
+        }
+        else {
+          LOG.debug("Failed to write the output of the process to the terminal emulator", t)
+        }
+      }
+    }
+  }
+
   private fun onText(text: String) {
     var responses: List<ByteArray> = emptyList()
     // emitLock first: while an emission waits for the collector, the read loop stops reading the PTY.
@@ -353,7 +372,13 @@ class GhosttyTerminalSession internal constructor(
         batches = previous.takeBatches()
         // The new holder can have the size report of its resize.
         responses = previous.takeResponses() + holder.takeResponses()
-        previous.close()
+        try {
+          previous.close()
+        }
+        catch (t: Throwable) {
+          rethrowControlFlowException(t)
+          LOG.warn("Failed to close the terminal emulator that a snapshot replaces", t)
+        }
         // The sink projects each restored event in the new holder, so the event gets the cursor of the restored emulator.
         shellIntegrationController.restore(snapshot.shellIntegration)
         batches += holder.takeBatches()
