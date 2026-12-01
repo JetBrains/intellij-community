@@ -7,6 +7,8 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.project.IntelliJProjectConfiguration.Companion.getLocalMavenRepo
+import com.intellij.testFramework.common.BazelTestUtil
+import com.intellij.testFramework.reportSoftAssertFailure
 import com.intellij.util.PathUtil
 import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.jarRepository.JpsRemoteRepositoryDescription
@@ -109,6 +111,12 @@ class IntelliJProjectConfiguration {
 }
 
 fun loadIntelliJProject(projectHome: Path): JpsProject {
+  if (BazelTestUtil.isUnderBazelTest) {
+    reportSoftAssertFailure(
+      "Loading IntelliJ project configuration under Bazel",
+      AssertionError("Tests must declare their dependencies in Bazel instead of loading the IntelliJ project configuration."),
+    )
+  }
   val project = JpsSerializationManager.getInstance().loadProject(
     /* projectPath = */ projectHome,
     /* externalConfigurationDirectory = */ JpsProjectConfigurationLoading.getExternalConfigurationDirectoryFromSystemProperty(),
