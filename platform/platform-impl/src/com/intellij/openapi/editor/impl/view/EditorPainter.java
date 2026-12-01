@@ -562,6 +562,20 @@ public final class EditorPainter implements TextDrawingCallback {
       return true;
     }
 
+    /**
+     * Tells whether the vertical line of {@link LinePainter2D#paint(Graphics2D, double, double, double, double)} at {@code x}
+     * paints no pixel of the clip. The line stays within the stroke width and one more pixel on either side of {@code x}.
+     * That pixel is the larger of a user pixel and a device pixel.
+     */
+    private boolean isVerticalLineOutsideClip(int x) {
+      if (!(myGraphics.getStroke() instanceof BasicStroke stroke)) {
+        return false;
+      }
+      double devicePixel = 1 / PaintUtil.devValue(1, myScaleContext);
+      double reach = Math.ceil(stroke.getLineWidth()) + Math.max(1, devicePixel);
+      return x + reach <= myClip.x || x - reach >= myClip.x + myClip.width;
+    }
+
     private void paintRightMargin(@Nullable MarginPositions marginPositions) {
       if (myEditor.isStickyLinePainting()) {
         // suppress hard wrap and visual guides vertical lines on sticky lines panel
@@ -572,7 +586,9 @@ public final class EditorPainter implements TextDrawingCallback {
         if (visualGuidesColor != null) {
           myGraphics.setColor(visualGuidesColor);
           for (Integer marginX : myCorrector.softMarginsX()) {
-            LinePainter2D.paint(myGraphics, marginX, 0, marginX, myClip.height);
+            if (!isVerticalLineOutsideClip(marginX)) {
+              LinePainter2D.paint(myGraphics, marginX, 0, marginX, myClip.height);
+            }
           }
         }
       }
@@ -582,7 +598,9 @@ public final class EditorPainter implements TextDrawingCallback {
       float baseMarginWidth = getBaseMarginWidth(myViewSnapshot, mySettings);
       int baseMarginX = myCorrector.marginX(baseMarginWidth);
       if (marginPositions == null) {
-        LinePainter2D.paint(myGraphics, baseMarginX, 0, baseMarginX, myClip.height);
+        if (!isVerticalLineOutsideClip(baseMarginX)) {
+          LinePainter2D.paint(myGraphics, baseMarginX, 0, baseMarginX, myClip.height);
+        }
       }
       else {
         int displayedLinesCount = marginPositions.x().length - 1;

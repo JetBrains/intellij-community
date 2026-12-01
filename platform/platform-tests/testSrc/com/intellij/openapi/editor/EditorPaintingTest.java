@@ -239,6 +239,29 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testRightMarginAndVisualGuideInNarrowClip() {
+    myFixture.runTest(() -> {
+      myFixture.initText("abcdefgh\nij");
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      editor.getSettings().setRightMargin(6);
+      editor.getSettings().setSoftMargins(List.of(3));
+      editor.getColorsScheme().setColor(EditorColors.RIGHT_MARGIN_COLOR, Color.red);
+      editor.getColorsScheme().setColor(EditorColors.VISUAL_INDENT_GUIDE_COLOR, Color.blue);
+      BufferedImage image = paintEditor(false, null, null);
+      int marginX = firstColumnWithColor(image, Color.red);
+      int guideX = firstColumnWithColor(image, Color.blue);
+      assertNotEquals(-1, marginX);
+      assertNotEquals(-1, guideX);
+      for (int x = marginX - 3; x <= marginX + 3; x++) {
+        checkPartialRepaint(new Rectangle(x, 0, 1, image.getHeight()));
+      }
+      for (int x = guideX - 3; x <= guideX + 3; x++) {
+        checkPartialRepaint(new Rectangle(x, 0, 1, image.getHeight()));
+      }
+    });
+  }
+
+  @Test
   public void testIndentGuideAtCaret() {
     myFixture.runTest(() -> {
       myFixture.initText("  parent\n    child\n    child\n  next");
