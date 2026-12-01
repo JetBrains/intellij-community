@@ -13,12 +13,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import org.jetbrains.annotations.ApiStatus
 
-internal val PODMAN_PROVIDER_ID: EngineProviderId = EngineProviderId("podman")
+@ApiStatus.Internal
+val PODMAN_PROVIDER_ID: EngineProviderId = EngineProviderId("podman")
 
 /** One element of `podman system connection list --format json`. The fields follow `PodmanSystemConnection` of the Docker plugin. */
+@ApiStatus.Internal
 @Serializable
-internal data class PodmanSystemConnection(
+data class PodmanSystemConnection(
   @SerialName("Name") val name: String,
   @SerialName("URI") val uri: String = "",
   @SerialName("Default") val default: Boolean = false,
@@ -47,7 +50,8 @@ private data class PodmanInspectRow(
 }
 
 /** Builds the global arguments of the `podman` CLI and parses its output into the engine types. The functions do no I/O. */
-internal object PodmanCli : EngineCliDialect {
+@ApiStatus.Internal
+object PodmanCli : EngineCliDialect {
   const val DEFAULT_EXECUTABLE: String = "podman"
 
   private val json = Json { ignoreUnknownKeys = true }

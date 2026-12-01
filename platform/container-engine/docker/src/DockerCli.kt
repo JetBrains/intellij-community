@@ -13,12 +13,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import org.jetbrains.annotations.ApiStatus
 
-internal val DOCKER_PROVIDER_ID: EngineProviderId = EngineProviderId("docker")
+@ApiStatus.Internal
+val DOCKER_PROVIDER_ID: EngineProviderId = EngineProviderId("docker")
 
 /** One row of `docker context ls --format json`. The fields follow `DockerCli.Context` of the Docker plugin. */
+@ApiStatus.Internal
 @Serializable
-internal data class DockerContext(
+data class DockerContext(
   @SerialName("Name") val name: String,
   @SerialName("Current") val current: Boolean = false,
   @SerialName("Description") val description: String = "",
@@ -50,7 +53,8 @@ private data class DockerInspectRow(
 }
 
 /** Builds the global arguments of the `docker` CLI and parses its output into the engine types. The functions do no I/O. */
-internal object DockerCli : EngineCliDialect {
+@ApiStatus.Internal
+object DockerCli : EngineCliDialect {
   const val DEFAULT_EXECUTABLE: String = "docker"
 
   private val json = Json { ignoreUnknownKeys = true }

@@ -33,7 +33,7 @@ import java.util.UUID
   storages = [Storage(value = "containerEngines.xml", roamingType = RoamingType.DISABLED)],
 )
 internal class EngineConnectionStore
-  : SerializablePersistentStateComponent<EngineConnectionStoreState>(EngineConnectionStoreState()), EngineConnectionList {
+  : SerializablePersistentStateComponent<EngineConnectionStoreState>(EngineConnectionStoreState()), MutableEngineConnectionList {
 
   private val lock = Any()
 
@@ -53,7 +53,7 @@ internal class EngineConnectionStore
    *
    * @throws IllegalArgumentException when the store cannot save [accessEnvironment]. See [toSaved].
    */
-  fun add(name: @NlsSafe String, providerId: EngineProviderId, accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineConnection {
+  override fun add(name: @NlsSafe String, providerId: EngineProviderId, accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineConnection {
     val connection = EngineConnection(EngineConnectionId(UUID.randomUUID().toString()), name, providerId, accessEnvironment, parameters)
     val saved = connection.toSaved()
     edit { it + saved }
@@ -66,7 +66,7 @@ internal class EngineConnectionStore
    * @return false when no saved entry has this ID. The state does not change then.
    * @throws IllegalArgumentException when the store cannot save the access environment. See [toSaved].
    */
-  fun replace(connection: EngineConnection): Boolean {
+  override fun replace(connection: EngineConnection): Boolean {
     val saved = connection.toSaved()
     return edit { entries ->
       val index = entries.indexOfFirst { it.id == saved.id }
@@ -79,7 +79,7 @@ internal class EngineConnectionStore
    *
    * @return false when no saved entry has this ID.
    */
-  fun remove(id: EngineConnectionId): Boolean = edit { entries ->
+  override fun remove(id: EngineConnectionId): Boolean = edit { entries ->
     val remaining = entries.filter { it.id != id.value }
     if (remaining.size == entries.size) null else remaining
   }

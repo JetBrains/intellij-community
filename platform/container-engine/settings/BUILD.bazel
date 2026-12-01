@@ -47,6 +47,16 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/projectModel-api:projectModel",
         "//platform/util",
+        "//platform/container-engine/docker",
+        "//platform/container-engine/podman",
+        "//platform/eel-provider",
+        "//platform/platform-api:ide",
+        "//platform/ide-core",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/observable",
+        "//platform/core-ui",
+        "//platform/util:util-ui",
+        "//platform/util/coroutines",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.settings` end
@@ -98,6 +108,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/eel",
+        "//platform/testFramework/common",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.settings.tests` end
