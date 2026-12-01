@@ -130,10 +130,10 @@ it to the user. A change of the engine goes through a YouTrack issue and a discu
 
 ## Writes
 
-- A write suspends. A writer that cannot suspend, such as an action or a settings page on the EDT, launches the
-  write in a coroutine scope of the feature and returns. A feature has one such launcher, also when it has
-  several groups of keys. The platform has no helper for it yet (IJPL-261938), so the feature writes its own. Take
-  the shape from a reference migration.
+- A write suspends. A writer that cannot suspend, such as an action or a settings page on the EDT, uses the
+  asynchronous calls: `KEY.setAsync(value)` for one key at the application context, and
+  `context.mutate()…applyAsync()` for a batch. They return at once, and the writes land in the order of the calls.
+  Do not build a launcher or a write queue in the feature.
 - Values that belong together go in one batch (`SettingsContext.mutate()`), so a reader never sees a part of them.
 - An interface element shows the stored state. It can show the old value for a moment after a write. This is
   expected. Do not block the EDT to hide it.
@@ -168,7 +168,8 @@ with no writer of the feature, for example through a migration, a config file ed
 ## Settings page
 
 - An input shows the value of its keys.
-- `apply()` collects the writes of the changed inputs into one batch and launches it. It does not wait.
+- `apply()` collects the writes of the changed inputs into one batch and applies it with `applyAsync()`. It does
+  not wait.
 - An input follows its keys through a listener, and updates when the stored value changes. The update touches only
   that input, so the unsaved edits of the other inputs stay.
 - One binding function of the page does these three things for an input. It takes the key, a reader and a writer.
