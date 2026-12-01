@@ -40,8 +40,9 @@ class ProjectSteps(private val ideFrame: IdeaFrameUI) {
   fun createProject(type: String) {
     ideFrame.driver.withContext {
       step("Create $type project") {
-        ui.x("//div[@text='New']").waitFound(1.minutes).click()
+        // The 'New' popup lists its actions when it opens. During the IDE startup it can miss "Project…" or close at once.
         waitForIndicators(3.minutes)
+        ui.x("//div[@text='New']").waitFound(1.minutes).click()
         ui.popup().waitFound().waitOneText("Project…").click()
         newProjectDialog {
           waitFound(3.minutes)
