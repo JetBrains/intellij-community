@@ -24,7 +24,6 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
@@ -307,7 +306,7 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
 
         val searchScope = LocalSearchScope(arrayOf(containingFile), "", true)
         val targetProperty = getTargetProperty(ktProperty, containingFile)
-        return ReferencesSearch.search(targetProperty, searchScope).asIterable().asSequence().mapNotNull { psiReference ->
+        return ReferencesSearch.search(targetProperty, searchScope).mapNotNull { psiReference ->
             val element = psiReference.element as? KtElement ?: return@mapNotNull null
             findInjectionInfo(element, containingFile, configuration, false)
         }.firstOrNull()
@@ -618,14 +617,14 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         }
     }
 
-    private fun getInjectableTargetCallableNames(project: Project): CachedValue<Set<String>> =
-        CachedValuesManager.getManager(project).createCachedValue {
+    private fun getInjectableTargetCallableNames(project: Project): Set<String> =
+        CachedValuesManager.getManager(project).getCachedValue(project) {
             calculateInjectableTargetCallableNames(project)
         }
 
     private fun fastCheckInjectionsExists(
         callableName: String, project: Project
-    ): Boolean = callableName in getInjectableTargetCallableNames(project).value
+    ): Boolean = callableName in getInjectableTargetCallableNames(project)
 
     private fun getCallableShortName(annotationEntry: KtCallElement): String? {
         val referencedName = getNameReference(annotationEntry.calleeExpression)?.getReferencedName() ?: return null
