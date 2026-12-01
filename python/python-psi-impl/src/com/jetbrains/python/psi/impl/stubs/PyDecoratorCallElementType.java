@@ -54,6 +54,9 @@ public class PyDecoratorCallElementType extends PyStubElementFactory<PyDecorator
     if (qualifiedName != null) {
       sink.occurrence(PyDecoratorStubIndex.KEY, qualifiedName.toString());
     }
+    for (PyCustomDecoratorStubType<? extends PyCustomDecoratorStub> stubType : getExtensions()) {
+      stubType.indexStub(stub, sink);
+    }
   }
 
   @Override
