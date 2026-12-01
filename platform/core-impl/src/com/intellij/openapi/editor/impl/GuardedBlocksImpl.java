@@ -7,7 +7,6 @@ import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.openapi.editor.ex.RangeMarkerEx;
 import com.intellij.openapi.editor.ex.RangeMarkers;
 import com.intellij.openapi.util.Ref;
-import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
@@ -54,12 +53,24 @@ final class GuardedBlocksImpl implements GuardedBlocks {
   @Override
   public @NotNull @UnmodifiableView List<RangeMarker> getGuardedBlocks() {
     List<RangeMarker> cachedBlocks = myCachedGuardedBlocks;
-    if (cachedBlocks != null && ContainerUtil.all(cachedBlocks, block -> block.isValid())) {
+    if (cachedBlocks != null && areValid(cachedBlocks)) {
       return cachedBlocks;
     }
     List<RangeMarker> blocks = collectAllGuardedBlocks();
     myCachedGuardedBlocks = blocks;
     return blocks;
+  }
+
+  /**
+   * Tells whether every block of the list is valid.
+   */
+  private static boolean areValid(List<RangeMarker> blocks) {
+    for (int i = 0; i < blocks.size(); i++) {
+      if (!blocks.get(i).isValid()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @Override
