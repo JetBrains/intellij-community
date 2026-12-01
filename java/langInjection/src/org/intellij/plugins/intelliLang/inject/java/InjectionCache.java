@@ -7,7 +7,6 @@ import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.ModificationTracker;
-import com.intellij.patterns.ElementPattern;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -21,19 +20,15 @@ import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
-import com.intellij.util.PatternValuesIndex;
 import com.intellij.util.containers.ContainerUtil;
 import org.intellij.plugins.intelliLang.Configuration;
-import org.intellij.plugins.intelliLang.inject.config.BaseInjection;
-import org.intellij.plugins.intelliLang.inject.config.InjectionPlace;
+import org.intellij.plugins.intelliLang.inject.InjectorUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 @Service(Service.Level.PROJECT)
@@ -46,14 +41,7 @@ public final class InjectionCache {
     Configuration configuration = Configuration.getProjectInstance(project);
     myProject = project;
     myXmlIndex = CachedValuesManager.getManager(project).createCachedValue(() -> {
-      final Map<ElementPattern<?>, BaseInjection> map = new HashMap<>();
-      for (BaseInjection injection : configuration.getInjections(JavaLanguageInjectionSupport.JAVA_SUPPORT_ID)) {
-        for (InjectionPlace place : injection.getInjectionPlaces()) {
-          if (!place.isEnabled() || place.getElementPattern() == null) continue;
-          map.put(place.getElementPattern(), injection);
-        }
-      }
-      final Set<String> stringSet = PatternValuesIndex.buildStringIndex(map.keySet());
+      final Set<String> stringSet = InjectorUtils.buildPlaceStringIndex(configuration, JavaLanguageInjectionSupport.JAVA_SUPPORT_ID);
       return new CachedValueProvider.Result<>(stringSet, configuration);
     }, false);
 

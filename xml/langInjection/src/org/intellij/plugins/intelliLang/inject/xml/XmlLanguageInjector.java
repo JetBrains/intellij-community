@@ -22,7 +22,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.patterns.ElementPattern;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
@@ -35,14 +34,12 @@ import com.intellij.psi.xml.XmlText;
 import com.intellij.psi.xml.XmlToken;
 import com.intellij.psi.xml.XmlTokenType;
 import com.intellij.util.PairProcessor;
-import com.intellij.util.PatternValuesIndex;
 import org.intellij.plugins.intelliLang.Configuration;
 import org.intellij.plugins.intelliLang.inject.InjectedLanguage;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils.InjectionInfo;
 import org.intellij.plugins.intelliLang.inject.config.AbstractTagInjection;
 import org.intellij.plugins.intelliLang.inject.config.BaseInjection;
-import org.intellij.plugins.intelliLang.inject.config.InjectionPlace;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,9 +47,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
@@ -245,14 +240,7 @@ final class XmlLanguageInjector implements MultiHostInjector {
 
     XmlIndex index = myXmlIndex;
     if (index == null || configuration.getModificationCount() != index.modCount) {
-      final Map<ElementPattern<?>, BaseInjection> map = new HashMap<>();
-      for (BaseInjection injection : configuration.getInjections(XmlLanguageInjectionSupport.XML_SUPPORT_ID)) {
-        for (InjectionPlace place : injection.getInjectionPlaces()) {
-          if (!place.isEnabled() || place.getElementPattern() == null) continue;
-          map.put(place.getElementPattern(), injection);
-        }
-      }
-      final Collection<String> stringSet = PatternValuesIndex.buildStringIndex(map.keySet());
+      final Collection<String> stringSet = InjectorUtils.buildPlaceStringIndex(configuration, XmlLanguageInjectionSupport.XML_SUPPORT_ID);
       index = new XmlIndex(configuration.getModificationCount(), buildPattern(stringSet), stringSet);
       myXmlIndex = index;
     }

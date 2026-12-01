@@ -34,6 +34,12 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.CharArrayUtil;
 import com.intellij.util.text.StringSearcher;
 import org.intellij.plugins.intelliLang.Configuration;
+import java.util.Set;
+import java.util.HashSet;
+import org.jetbrains.annotations.ApiStatus;
+import com.intellij.patterns.ElementPattern;
+import com.intellij.util.PatternValuesIndex;
+import org.intellij.plugins.intelliLang.inject.config.InjectionPlace;
 import org.intellij.plugins.intelliLang.inject.config.BaseInjection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -487,5 +493,21 @@ public final class InjectorUtils {
     public @NotNull Map<String, String> getValues() {
       return myMap;
     }
+  }
+
+  /**
+   * Gives the strings that the enabled places of the injections of {@code injectorId} name.
+   * An injector checks a name against these strings before it matches the places.
+   */
+  @ApiStatus.Internal
+  public static @NotNull Set<String> buildPlaceStringIndex(@NotNull Configuration configuration, @NotNull String injectorId) {
+    Set<ElementPattern<?>> patterns = new HashSet<>();
+    for (BaseInjection injection : configuration.getInjections(injectorId)) {
+      for (InjectionPlace place : injection.getInjectionPlaces()) {
+        ElementPattern<?> pattern = place.getElementPattern();
+        if (place.isEnabled() && pattern != null) patterns.add(pattern);
+      }
+    }
+    return PatternValuesIndex.buildStringIndex(patterns);
   }
 }
