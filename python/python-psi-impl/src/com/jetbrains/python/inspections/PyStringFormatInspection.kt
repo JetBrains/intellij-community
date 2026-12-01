@@ -726,26 +726,97 @@ class PyStringFormatInspection : PyInspection() {
       }
 
       val type = components.firstOrNull { it.kind == PyFormatSpecComponentKind.TYPE }
+      val typeChar = type?.text?.singleOrNull()
       if (type != null) {
-        val typeChar = type.text.singleOrNull()
         val typeRange = decodedSpec.sourceRange(type)
-        if (typeChar != null && typeChar in NEW_STYLE_FORMAT_CONVERSIONS) {
-          checkFStringComponentType(node, expression, formatPart, typeChar, typeRange, allowedFormatOverrideQNames(typeChar))
+        if (typeChar == null || typeChar !in NEW_STYLE_FORMAT_CONVERSIONS) {
+          if (allMembersUseStandardGrammar) {
+            val message = PyPsiBundle.problemMessage("INSP.str.format.invalid.format.spec", type.text)
+            registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = typeRange)
+          }
+          return
         }
-        else if (allMembersUseStandardGrammar) {
-          val message = PyPsiBundle.problemMessage("INSP.str.format.invalid.format.spec", type.text)
-          registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = typeRange)
-        }
+        if (checkFStringComponentType(node, expression, formatPart, typeChar, typeRange, allowedFormatOverrideQNames(typeChar))) return
+      }
+
+      // The options that are valid for numeric values only (sign, alternate form, thousands separator). The grouping
+      // of the fractional part is valid for `str` since Python 3.14.
+      val numericOnlyOption = components
+        .takeWhile { it.kind != PyFormatSpecComponentKind.PRECISION_MARK }
+        .firstOrNull { it.kind in NUMERIC_ONLY_OPTION_KINDS || it.kind == PyFormatSpecComponentKind.GROUPING && it.text == "," }
+      if (numericOnlyOption != null &&
+          checkFStringComponentType(node, expression, formatPart, numericOnlyOption.text.single(),
+                                    decodedSpec.sourceRange(numericOnlyOption), KNOWN_COMPLEX_TYPES)) {
         return
       }
 
-      // No presentation type char. The only type-restricting parts left are the options that are valid
-      // for numeric values only (sign, alternate form, zero padding, thousands separator). The grouping
-      // of the fractional part is valid for `str` since Python 3.14.
-      val option = components
-        .takeWhile { it.kind != PyFormatSpecComponentKind.PRECISION_MARK }
-        .firstOrNull { it.kind in NUMERIC_ONLY_OPTION_KINDS || it.kind == PyFormatSpecComponentKind.GROUPING && it.text == "," } ?: return
-      checkFStringComponentType(node, expression, formatPart, option.text.single(), decodedSpec.sourceRange(option), KNOWN_COMPLEX_TYPES)
+      checkBuiltinFormatOptions(node, expression, formatPart, components, typeChar, decodedSpec)
+    }
+
+    /**
+     * Reports an option that `format()` of the builtin `int`, `float`, `complex` or `str` rejects, although the grammar
+     * and the type char allow it. For example, `int` rejects a precision, and `str` rejects the `=` alignment.
+     */
+    private fun checkBuiltinFormatOptions(
+      node: PyFStringFragment,
+      expression: PyExpression,
+      formatPart: PyFStringFragmentFormatPart,
+      components: List<PyFormatSpecComponent>,
+      typeChar: Char?,
+      decodedSpec: DecodedFormatSpec,
+    ) {
+      val actual = formattedValueType(node, expression) ?: return
+      var violation: BuiltinFormatViolation? = null
+      val violatingTypes = mutableListOf<PyType>()
+      for (member in actual.asUnionSequence().filterNotNull()) {
+        val formatOwner = member.builtinFormatOwner(expression, myTypeEvalContext) ?: continue
+        val memberViolation = findBuiltinFormatViolation(formatOwner, components, typeChar) ?: continue
+        if (violation == null) violation = memberViolation
+        if (memberViolation == violation) violatingTypes.add(member)
+      }
+      if (violation == null) return
+
+      val typeName by lazy {
+        violatingTypes.joinToString(" | ") {
+          PythonDocumentationProvider.getTypeName(PyLiteralType.upcastLiteralToClass(it), myTypeEvalContext)
+        }
+      }
+      val message = when (violation.kind) {
+        BuiltinFormatViolationKind.PRECISION -> PyPsiBundle.problemMessage("INSP.str.format.precision.not.supported", typeName)
+        BuiltinFormatViolationKind.OPTION -> PyPsiBundle.problemMessage("INSP.str.format.code.not.supported", violation.text, typeName)
+        BuiltinFormatViolationKind.OPTION_WITH_TYPE_CHAR ->
+          PyPsiBundle.problemMessage("INSP.str.format.code.not.supported.with.type", violation.text, typeChar.toString())
+      }
+      val range = decodedSpec.sourceRange(violation.startOffset, violation.endOffset)
+      registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = range)
+    }
+
+    /** The type that `format()` gets. A type conversion gives a `str`. */
+    private fun formattedValueType(node: PyFStringFragment, expression: PyExpression): PyType? =
+      if (node.typeConversion != null) {
+        PyLegacyDocstringTypeParser.getTypeByName(expression, PyNames.TYPE_STR, myTypeEvalContext)
+      }
+      else {
+        PyUnionType.toNonWeakType(myTypeEvalContext.getType(expression))
+      }
+
+    /**
+     * The builtin class whose `__format__` formats an instance of this type, or `null` when it is not one of [BUILTIN_FORMAT_OWNERS].
+     *
+     * Since Python 3.11, an enum with a mixin such as `int` gets the `__format__` of `Enum`, which formats `str(self)`.
+     * Only a [REPR_ENUM] keeps the `__format__` of its mixin. The stubs do not show this, so all other enums get `null`.
+     */
+    private fun PyType.builtinFormatOwner(location: PyExpression, context: TypeEvalContext): String? {
+      if (this !is PyClassType || isDefinition) return null
+      if (pyClass.isSubclass(PyNames.FQN.ENUM, context) && !pyClass.isSubclass(REPR_ENUM, context)) return null
+      return formatMethodOwners(location, context).firstOrNull()?.takeIf { it in BUILTIN_FORMAT_OWNERS }
+    }
+
+    /** The qualified names of the classes that declare the `__format__` of an instance of this type. */
+    private fun PyClassType.formatMethodOwners(location: PyExpression, context: TypeEvalContext): List<String> {
+      val resolveContext = PyResolveContext.defaultContext(context)
+      val results = resolveMember(PyNames.DUNDER_FORMAT, location, AccessDirection.READ, resolveContext) ?: return emptyList()
+      return results.mapNotNull { (it.element as? PyFunction)?.containingClass?.qualifiedName }
     }
 
     /**
@@ -753,6 +824,7 @@ class PyStringFormatInspection : PyInspection() {
      * presentation type chars and numeric-only options. [allowedQNames] are the fully qualified names of types whose
      * `__format__` override is trusted to accept the component (e.g. `decimal.Decimal`, numpy scalars).
      * The problem is highlighted at [reportRange] within the format part and names [reportChar].
+     * Returns true when it reports a problem.
      */
     private fun checkFStringComponentType(
       node: PyFStringFragment,
@@ -761,14 +833,8 @@ class PyStringFormatInspection : PyInspection() {
       reportChar: Char,
       reportRange: TextRange,
       allowedQNames: Set<String>,
-    ) {
-      val actual = if (node.typeConversion != null) {
-        PyLegacyDocstringTypeParser.getTypeByName(expression, PyNames.TYPE_STR, myTypeEvalContext)
-      }
-      else {
-        PyUnionType.toNonWeakType(myTypeEvalContext.getType(expression))
-      }
-      if (actual == null) return
+    ): Boolean {
+      val actual = formattedValueType(node, expression) ?: return false
 
       val incompatibleTypes = actual.asUnionSequence()
         .filter { member ->
@@ -778,12 +844,13 @@ class PyStringFormatInspection : PyInspection() {
           && !member.isAllowedFormatOverride(allowedQNames, myTypeEvalContext)
         }
         .toList()
-      if (incompatibleTypes.isEmpty()) return
+      if (incompatibleTypes.isEmpty()) return false
 
       val incompatibleTypeName =
         incompatibleTypes.joinToString(" | ") { PythonDocumentationProvider.getTypeName(PyLiteralType.upcastLiteralToClass(it), myTypeEvalContext) }
       val message = PyPsiBundle.problemMessage("INSP.str.format.code.not.supported", reportChar, incompatibleTypeName)
       registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = reportRange)
+      return true
     }
 
     /**
@@ -801,13 +868,7 @@ class PyStringFormatInspection : PyInspection() {
       if (this == null) return false
       if (this !is PyClassType) return false
       if (pyClass.qualifiedName in KNOWN_FORMAT_MINI_LANGUAGE_TYPES) return true
-      val resolveContext = PyResolveContext.defaultContext(context)
-      val results = this.resolveMember(PyNames.DUNDER_FORMAT, location, AccessDirection.READ, resolveContext)
-                    ?: return false
-      return results
-        .mapNotNull { it.element as? PyFunction }
-        .mapNotNull { it.containingClass?.qualifiedName }
-        .any { it in KNOWN_FORMAT_MINI_LANGUAGE_TYPES }
+      return formatMethodOwners(location, context).any { it in KNOWN_FORMAT_MINI_LANGUAGE_TYPES }
     }
 
     companion object {
@@ -903,11 +964,97 @@ private fun allowedFormatOverrideQNames(typeChar: Char): Set<String> = when (typ
   else -> emptySet()
 }
 
+/** Zero padding is not here, because `str` accepts it since Python 3.10. */
 private val NUMERIC_ONLY_OPTION_KINDS = setOf(
   PyFormatSpecComponentKind.SIGN,
   PyFormatSpecComponentKind.ALTERNATE_FORM,
-  PyFormatSpecComponentKind.ZERO_PADDING,
 )
+
+private val BUILTIN_FORMAT_OWNERS = setOf(PyNames.FQN.INT, PyNames.FQN.FLOAT, PyNames.FQN.COMPLEX, PyNames.FQN.STR)
+
+/** The type chars with which `int.__format__` formats the value as an integer. Without a type char, it also does so. */
+private const val INTEGER_TYPE_CHARS = "bcdoxXn"
+
+private const val REPR_ENUM = "enum.ReprEnum"
+
+private enum class BuiltinFormatViolationKind {
+  /** A precision for a type that rejects it. */
+  PRECISION,
+
+  /** An option that the type rejects. */
+  OPTION,
+
+  /** An option that the type accepts, but not together with the type char. */
+  OPTION_WITH_TYPE_CHAR,
+}
+
+/** A part of a spec that `format()` of a builtin rejects. [startOffset] and [endOffset] are offsets in the decoded spec. */
+private data class BuiltinFormatViolation(val kind: BuiltinFormatViolationKind, val text: String, val startOffset: Int, val endOffset: Int)
+
+/**
+ * Finds a part of [components] that `format()` of [formatOwner] rejects, or returns `null`.
+ * [formatOwner] is one of [BUILTIN_FORMAT_OWNERS]. [components] match the grammar, and [typeChar] is valid for the type.
+ * When the spec has more than one error, the result can be another error than the one that CPython reports first.
+ * Most checks ignore a grouping char after the precision mark, because CPython 3.14 ignores it there.
+ */
+private fun findBuiltinFormatViolation(
+  formatOwner: String,
+  components: List<PyFormatSpecComponent>,
+  typeChar: Char?,
+): BuiltinFormatViolation? {
+  val precisionMark = components.firstOrNull { it.kind == PyFormatSpecComponentKind.PRECISION_MARK }
+  val precision = components.firstOrNull { it.kind == PyFormatSpecComponentKind.PRECISION }
+  val precisionStart = precisionMark?.startOffset ?: Int.MAX_VALUE
+
+  fun option(kind: PyFormatSpecComponentKind, text: String?, beforePrecision: Boolean): PyFormatSpecComponent? =
+    components.firstOrNull {
+      it.kind == kind && (text == null || it.text == text) && !(beforePrecision && it.startOffset > precisionStart)
+    }
+
+  fun violation(kind: BuiltinFormatViolationKind, component: PyFormatSpecComponent) =
+    BuiltinFormatViolation(kind, component.text, component.startOffset, component.endOffset)
+
+  fun forType(kind: PyFormatSpecComponentKind, text: String? = null, beforePrecision: Boolean = false) =
+    option(kind, text, beforePrecision)?.let { violation(BuiltinFormatViolationKind.OPTION, it) }
+
+  fun withTypeChar(kind: PyFormatSpecComponentKind, text: String? = null, beforePrecision: Boolean = false) =
+    option(kind, text, beforePrecision)?.let { violation(BuiltinFormatViolationKind.OPTION_WITH_TYPE_CHAR, it) }
+
+  fun groupingWithLocaleType() = if (typeChar == 'n') withTypeChar(PyFormatSpecComponentKind.GROUPING) else null
+
+  fun precision(): BuiltinFormatViolation? {
+    if (precisionMark == null || precision == null) return null
+    return BuiltinFormatViolation(BuiltinFormatViolationKind.PRECISION, precisionMark.text + precision.text, precisionMark.startOffset,
+                                  precision.endOffset)
+  }
+
+  return when (formatOwner) {
+    PyNames.FQN.STR -> forType(PyFormatSpecComponentKind.ALIGN, "=")
+                       ?: forType(PyFormatSpecComponentKind.COERCE_NEGATIVE_ZERO)
+                       ?: forType(PyFormatSpecComponentKind.GROUPING, "_", beforePrecision = true)
+    // CPython takes a `0` fill for zero padding.
+    PyNames.FQN.COMPLEX -> forType(PyFormatSpecComponentKind.ALIGN, "=")
+                           ?: forType(PyFormatSpecComponentKind.ZERO_PADDING)
+                           ?: forType(PyFormatSpecComponentKind.FILL, "0")
+                           ?: groupingWithLocaleType()
+    PyNames.FQN.FLOAT -> groupingWithLocaleType()
+    PyNames.FQN.INT -> when {
+      // `int` formats the value as a `float` for a float type char, such as `f` or `%`.
+      typeChar != null && typeChar !in INTEGER_TYPE_CHARS -> null
+      else -> precision()
+              ?: forType(PyFormatSpecComponentKind.COERCE_NEGATIVE_ZERO)
+              ?: when (typeChar) {
+                'c' -> withTypeChar(PyFormatSpecComponentKind.SIGN)
+                       ?: withTypeChar(PyFormatSpecComponentKind.ALTERNATE_FORM)
+                       ?: withTypeChar(PyFormatSpecComponentKind.GROUPING, beforePrecision = true)
+                'n' -> groupingWithLocaleType()
+                'b', 'o', 'x', 'X' -> withTypeChar(PyFormatSpecComponentKind.GROUPING, ",", beforePrecision = true)
+                else -> null
+              }
+    }
+    else -> null
+  }
+}
 
 /**
  * The spec of a format part as `format()` gets it, after the decoding of the escapes of a non-raw f-string.
@@ -915,8 +1062,10 @@ private val NUMERIC_ONLY_OPTION_KINDS = setOf(
  */
 private class DecodedFormatSpec(val text: String, private val sourceStarts: IntArray, private val sourceEnds: IntArray) {
   /** The range in the format part of the source of [component]. An escape gives its whole source. */
-  fun sourceRange(component: PyFormatSpecComponent): TextRange =
-    TextRange(sourceStarts[component.startOffset], sourceEnds[component.endOffset - 1])
+  fun sourceRange(component: PyFormatSpecComponent): TextRange = sourceRange(component.startOffset, component.endOffset)
+
+  /** The range in the format part of the source of the decoded chars from [startOffset] to [endOffset]. */
+  fun sourceRange(startOffset: Int, endOffset: Int): TextRange = TextRange(sourceStarts[startOffset], sourceEnds[endOffset - 1])
 }
 
 /**
