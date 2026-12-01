@@ -1,0 +1,14 @@
+<idea-plugin visibility="internal">
+  <dependencies>
+    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+    <module name="intellij.libraries.kotlinx.serialization.core"/>
+    <module name="intellij.libraries.kotlinx.serialization.json"/>
+    <module name="intellij.platform.containerEngine"/>
+    <module name="intellij.platform.core"/>
+    <!-- endregion -->
+  </dependencies>
+  <extensions defaultExtensionNs="com.intellij.platform.containerEngine">
+    <provider implementation="com.intellij.platform.containerEngine.docker.DockerEngineProvider"/>
+    <connector implementation="com.intellij.platform.containerEngine.docker.DockerCliConnector"/>
+  </extensions>
+</idea-plugin>

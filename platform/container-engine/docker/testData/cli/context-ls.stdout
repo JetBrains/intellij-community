@@ -1,0 +1,4 @@
+{"Current":false,"Description":"colima","DockerEndpoint":"unix:///Users/user/.colima/default/docker.sock","Error":"","Name":"colima"}
+{"Current":false,"Description":"Current DOCKER_HOST based configuration","DockerEndpoint":"unix:///var/run/docker.sock","Error":"","Name":"default"}
+{"Current":true,"Description":"Docker Desktop","DockerEndpoint":"unix:///Users/user/.docker/run/docker.sock","Error":"","Name":"desktop-linux"}
+{"Current":false,"Description":"Podman","DockerEndpoint":"unix:///var/folders/r3/2cbybh8d1vz5dbr05v3ycv280000gp/T/podman/podman-machine-default-api.sock","Error":"","Name":"podman"}

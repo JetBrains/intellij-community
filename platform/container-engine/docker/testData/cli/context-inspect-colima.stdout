@@ -1,0 +1,19 @@
+[
+    {
+        "Name": "colima",
+        "Metadata": {
+            "Description": "colima"
+        },
+        "Endpoints": {
+            "docker": {
+                "Host": "unix:///Users/user/.colima/default/docker.sock",
+                "SkipTLSVerify": false
+            }
+        },
+        "TLSMaterial": {},
+        "Storage": {
+            "MetadataPath": "/Users/user/.docker/contexts/meta/f24fd3749c1368328e2b149bec149cb6795619f244c5b584e844961215dadd16",
+            "TLSPath": "/Users/user/.docker/contexts/tls/f24fd3749c1368328e2b149bec149cb6795619f244c5b584e844961215dadd16"
+        }
+    }
+]

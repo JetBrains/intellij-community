@@ -1,0 +1,23 @@
+[
+    {
+        "Name": "desktop-linux",
+        "Metadata": {
+            "Description": "Docker Desktop",
+            "GODEBUG": "x509negativeserial=1",
+            "otel": {
+                "OTEL_EXPORTER_OTLP_ENDPOINT": "unix:///Users/user/.docker/run/user-analytics.otlp.grpc.sock"
+            }
+        },
+        "Endpoints": {
+            "docker": {
+                "Host": "unix:///Users/user/.docker/run/docker.sock",
+                "SkipTLSVerify": false
+            }
+        },
+        "TLSMaterial": {},
+        "Storage": {
+            "MetadataPath": "/Users/user/.docker/contexts/meta/fe9c6bd7a66301f49ca9b6a70b217107cd1284598bfc254700c989b916da791e",
+            "TLSPath": "/Users/user/.docker/contexts/tls/fe9c6bd7a66301f49ca9b6a70b217107cd1284598bfc254700c989b916da791e"
+        }
+    }
+]

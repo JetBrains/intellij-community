@@ -1,0 +1,1 @@
+Failed to initialize: unable to resolve docker endpoint: context "no-such-context": context not found: open /Users/user/.docker/contexts/meta/c66b51a9c5ed268b54b7214ef09166adc4e615d4e7bc9fe13b8cf5f31233dfdd/meta.json: no such file or directory
