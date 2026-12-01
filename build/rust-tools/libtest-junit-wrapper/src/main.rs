@@ -160,11 +160,21 @@ fn run() -> Result<i32, Box<dyn Error>> {
     let started = Instant::now();
     let mut report = Report::new(suite);
     let mut code = 0;
-    for selection in &selections {
+    for (index, selection) in selections.iter().enumerate() {
+        let failed_before = failed(&report);
         let batch_code = run_batch(&test, &target_args, selection, &mut report)?;
         if code == 0 {
             code = batch_code;
         }
+        // A batch which aborts or overflows its stack ends the whole process, and every test which did finish
+        // passed. Without this case the report holds a green list of tests under a target which failed. The case
+        // belongs to its batch, so a failure in another batch hides no crash and a crash hides no failure.
+        let name = if selections.len() > 1 {
+            format!("{CRASH_CASE_NAME}_{}", index + 1)
+        } else {
+            CRASH_CASE_NAME.to_owned()
+        };
+        record_crash(&mut report, name, batch_code, failed_before);
     }
     let seconds = started.elapsed().as_secs_f64();
 
@@ -182,20 +192,6 @@ fn run() -> Result<i32, Box<dyn Error>> {
         return Ok(code);
     }
 
-    // A test which aborts or overflows its stack ends the whole process, and every test which did finish
-    // passed. Without this case the report holds a green list of tests under a target which failed.
-    let counts = report.counts();
-    if code != 0 && counts.failures + counts.errors == 0 {
-        let message = crash_message(code, &report.running());
-        report.record(Event::TestFinished(TestResult {
-            name: CRASH_CASE_NAME.to_owned(),
-            outcome: Outcome::Failed,
-            seconds: None,
-            message: Some(message),
-            stdout: None,
-        }));
-    }
-
     print_summary(&mut io::stdout().lock(), &report)?;
     if let Some(path) = &report_path {
         let mut file = File::create(path)?;
@@ -203,6 +199,28 @@ fn run() -> Result<i32, Box<dyn Error>> {
         file.flush()?;
     }
     Ok(code)
+}
+
+/// How many tests of `report` failed or timed out.
+fn failed(report: &Report) -> usize {
+    let counts = report.counts();
+    counts.failures + counts.errors
+}
+
+/// Records the case `name` for a batch that ended with `code` and reported no failure of its own, when the run
+/// started. `failed_before` is `failed(report)` before the batch. The tests that still ran belong to this batch alone.
+fn record_crash(report: &mut Report, name: String, code: i32, failed_before: usize) {
+    let message = crash_message(code, &report.running());
+    report.forget_running();
+    if report.started() && code != 0 && failed(report) == failed_before {
+        report.record(Event::TestFinished(TestResult {
+            name,
+            outcome: Outcome::Failed,
+            seconds: None,
+            message: Some(message),
+            stdout: None,
+        }));
+    }
 }
 
 /// Runs the test binary once with the arguments of the target and the tests of `selection`, records its events in

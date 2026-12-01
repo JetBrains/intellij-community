@@ -65,6 +65,11 @@ impl Report {
         names
     }
 
+    /// Forgets the tests which started and reported no result, so a later run names none of them.
+    pub(crate) fn forget_running(&mut self) {
+        self.running.clear();
+    }
+
     /// Adds one event. A second start event and a second result for the same test both come from a test
     /// which forks. The report then keeps the first start and the last result.
     pub(crate) fn record(&mut self, event: Event) {
