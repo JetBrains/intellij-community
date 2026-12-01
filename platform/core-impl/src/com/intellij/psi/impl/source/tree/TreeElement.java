@@ -123,6 +123,32 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
     }
   }
 
+  /**
+   * Atomically stores {@code payload} for {@code version} if no value is currently reachable for {@code version},
+   * and returns the stored value.
+   * In contrast to other fields in this class that are mutated in more transactional way, {@link CompositeElement#myWrapper}
+   * is populated in atomic-style manner, which makes us to enable a CAS operation.
+   * <p>Tree element fields are compacted by subsequent writes instead of being registered for asynchronous cleanup.
+   */
+  @ApiStatus.Internal
+  protected final @NotNull Object putVersionedFieldIfAbsent(@NotNull VarHandleWrapper wrapper, long version, @NotNull Object payload) {
+    long minVersion = PsiVersionRegistry.getInstance().minVersionForCleaning();
+    while (true) {
+      Object stored = wrapper.getVolatile(this);
+      Object existing = PsiVersionedField.get(stored, creationVersion, version);
+      if (existing != null) {
+        return existing;
+      }
+      Object updated = PsiVersionedField.craftNewValue(stored, creationVersion, version, payload, minVersion);
+      if (updated == stored) {
+        return payload;
+      }
+      if (wrapper.compareAndSet(this, stored, updated)) {
+        return payload;
+      }
+    }
+  }
+
   @ApiStatus.Internal
   protected final void cleanUpVersionedField(@NotNull VarHandleWrapper wrapper, @Nullable Object currentValue, long minVersion) {
     long ownerVersion = creationVersion;
