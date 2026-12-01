@@ -4,6 +4,7 @@ import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
 import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.codeInspection.InspectionProfileEntry
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ex.InspectionProfileImpl
 import com.intellij.idea.TestFor
@@ -220,11 +221,15 @@ abstract class PyCodeInsightTestCase {
   @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
   @Retention(AnnotationRetention.RUNTIME)
   annotation class TestInspections(
-    val enableInspections: Array<KClass<out LocalInspectionTool>> = [],
+    /**
+     * The inspections that the test adds to [defaultInspections].
+     * A global inspection, such as `RedundantSuppressInspection`, is allowed.
+     */
+    val enableInspections: Array<KClass<out InspectionProfileEntry>> = [],
     val disableInspections: Array<KClass<out LocalInspectionTool>> = [],
   )
 
-  private fun TestInspections.enableInspectionsAsClasses(): Set<Class<out LocalInspectionTool>> =
+  private fun TestInspections.enableInspectionsAsClasses(): Set<Class<out InspectionProfileEntry>> =
     this.enableInspections.mapTo(mutableSetOf()) { it.java }
 
   private fun TestInspections.disableInspectionsAsClasses(): Set<Class<out LocalInspectionTool>> =
