@@ -33,12 +33,15 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.impl.VirtualFilePointerTracker
+import com.intellij.platform.backend.workspace.WorkspaceEntityLifecycleSupporter
 import com.intellij.platform.backend.workspace.WorkspaceModelCache
+import com.intellij.platform.workspace.jps.entities.ProjectStoreDirectoryEntity
 import com.intellij.project.TestProjectManager
 import com.intellij.project.stateStore
 import com.intellij.testFramework.common.runAll
 import com.intellij.util.containers.forEachGuaranteed
 import com.intellij.util.io.sanitizeFileName
+import com.intellij.workspaceModel.ide.impl.WorkspaceEntityLifecycleSupporterUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -622,6 +625,7 @@ private fun Project.saveWorkspaceModel() {
 
 private suspend fun createOrLoadProject(projectPath: Path, loadComponentState: Boolean, options: OpenProjectTask, task: suspend (Project) -> Unit) {
   ProjectManagerEx.getInstanceEx().openProjectAsync(projectPath, options)!!.useProjectAsync { project ->
+    registerProjectStoreDirectory(project)
     if (loadComponentState) {
       project.runInLoadComponentStateMode {
         task(project)
@@ -631,6 +635,15 @@ private suspend fun createOrLoadProject(projectPath: Path, loadComponentState: B
       task(project)
     }
   }
+}
+
+/**
+ * The IDE adds the store directory of a project to the workspace in `WorkspaceEntitiesLifecycleActivity`, which does not run in tests.
+ * `JpsProjectModelSynchronizer` gets a change of a store file only when the file is in the workspace.
+ */
+private suspend fun registerProjectStoreDirectory(project: Project) {
+  val supporter = WorkspaceEntityLifecycleSupporter.EP_NAME.extensionList.first { it.getEntityClass() == ProjectStoreDirectoryEntity::class.java }
+  WorkspaceEntityLifecycleSupporterUtils.ensureEntitiesInWorkspaceAreAsProviderDefined(project, supporter)
 }
 
 suspend fun loadProject(projectPath: Path, beforeInit: (Project) -> Unit = {}, task: suspend (Project) -> Unit) {
