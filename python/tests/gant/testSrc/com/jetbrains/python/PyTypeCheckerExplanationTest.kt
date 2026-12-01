@@ -47,6 +47,82 @@ class PyTypeCheckerExplanationTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-93247"])
+  fun `a function against a call protocol with another method names the method`() = test("""
+    from typing import Protocol
+    class P(Protocol):
+        def __call__(self) -> None: ...
+        def default(self): ...
+    def f(): ...
+    p: P = f  # WARNING TOOLTIP def f() -> None has no method default
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-93247"])
+  fun `a function against a call protocol names only the members that a function does not have`() {
+    val tooltip = tooltipOf(PyTypeCheckerInspection(), "Expected type 'P'", """
+      from typing import Any, Protocol
+      class P(Protocol):
+          __name__: str
+          __defaults__: tuple[Any, ...] | None
+          def __call__(self) -> None: ...
+          def default(self): ...
+      def f() -> None: ...
+      p: P = f
+      """)
+    assertEquals(1, tooltip.occurrencesOf("has no"), tooltip)
+    assertTrue("default" in tooltip, tooltip)
+    assertFalse("__call__" in tooltip, tooltip)
+    assertFalse("__name__" in tooltip, tooltip)
+    assertFalse("__defaults__" in tooltip, tooltip)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-93247"])
+  fun `a function against a call protocol names each inherited attribute once`() {
+    val tooltip = tooltipOf(PyTypeCheckerInspection(), "Expected type 'P'", """
+      from typing import Protocol
+      class Base(Protocol):
+          a: int
+          b: int
+      class P(Base, Protocol):
+          b: int
+          def __call__(self) -> None: ...
+      def f() -> None: ...
+      p: P = f
+      """)
+    assertContainsOrdered(tooltip, "has no attribute", "b", "has no attribute", "a")
+    assertEquals(2, tooltip.occurrencesOf("has no attribute"), tooltip)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-93247"])
+  fun `a function against a call protocol with a function attribute of another type names the attribute`() = test("""
+    from typing import Protocol
+    class P(Protocol):
+        __defaults__: int
+        def __call__(self) -> None: ...
+    def f() -> None: ...
+    p: P = f  # WARNING TOOLTIP Attribute __defaults__ has an incompatible type \n Not all members of tuple[Any, ...] | None are assignable to int
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-93247"])
+  fun `an overloaded function against a call protocol with another method names the method`() = test("""
+    from typing import Protocol, overload
+    class P(Protocol):
+        def __call__(self, x: int) -> int: ...
+        def default(self) -> None: ...
+    @overload
+    def h(x: int) -> int: ...
+    @overload
+    def h(x: str) -> str: ...
+    def h(x: int | str) -> int | str:
+        return x
+    p: P = h  # WARNING TOOLTIP Overload[def h(x: int) -> int, def h(x: str) -> str] has no method default
+    """.trimIndent())
+
+  @Test
   fun `generic element mismatch is reported`() = test("""
     def get_ints() -> list[int]: ...
     x: list[str] = get_ints()  # WARNING TOOLTIP Type argument [1] is int, but str was expected FIXME Type parameter 1 \n not assignable # PY-89564
