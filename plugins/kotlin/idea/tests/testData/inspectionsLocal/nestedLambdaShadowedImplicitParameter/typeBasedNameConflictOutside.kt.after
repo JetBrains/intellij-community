@@ -1,0 +1,8 @@
+// WITH_STDLIB
+// FIX: Add explicit parameter name to outer lambda
+
+data class User(val name: String, val isActive: Boolean)
+
+fun foo(listOfUsers: List<List<User>>, users: Int) {
+    listOfUsers.map { users1 -> users1.map { it.name + users } }
+}

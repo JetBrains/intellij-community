@@ -4,8 +4,8 @@ fun foo(f: (String) -> Unit) {}
 fun bar(f: (Int) -> Unit) {}
 
 fun test() {
-    foo { it ->
-        val s: String = it
+    foo { string ->
+        val s: String = string
         bar {
             val i: Int = it
         }

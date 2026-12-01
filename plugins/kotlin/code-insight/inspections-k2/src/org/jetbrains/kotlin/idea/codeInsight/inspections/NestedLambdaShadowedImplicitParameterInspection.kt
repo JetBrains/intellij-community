@@ -20,6 +20,9 @@ import org.jetbrains.kotlin.analysis.api.resolution.symbols
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveSymbols
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.builtins.StandardNames
+import org.jetbrains.kotlin.idea.base.codeInsight.KotlinDeclarationNameValidator
+import org.jetbrains.kotlin.idea.base.codeInsight.KotlinNameSuggester
+import org.jetbrains.kotlin.idea.base.codeInsight.KotlinNameSuggestionProvider
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
@@ -31,8 +34,10 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.scopeFunctionsList
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtVisitor
+import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypesAndPredicate
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
@@ -42,8 +47,20 @@ import org.jetbrains.kotlin.psi.referenceExpressionVisitor
 internal class NestedLambdaShadowedImplicitParameterInspection :
     KotlinApplicableInspectionBase<KtNameReferenceExpression, NestedLambdaShadowedImplicitParameterInspection.Context>() {
     class Context(
-        val ownerLambdaPointer: SmartPsiElementPointer<KtLambdaExpression>,
-        val outerLambdaPointer: SmartPsiElementPointer<KtLambdaExpression>,
+        val ownerLambda: LambdaParameterRename,
+        val outerLambda: LambdaParameterRename,
+    )
+
+    /**
+     * Data of [RenameLambdaParameterFix] for one lambda.
+     *
+     * @property references the references to the `it` parameter of the lambda
+     * @property suggestedNames the names that come from the type of the `it` parameter, the first name is the default
+     */
+    class LambdaParameterRename(
+        val lambdaPointer: SmartPsiElementPointer<KtLambdaExpression>,
+        val references: List<SmartPsiElementPointer<KtNameReferenceExpression>>,
+        val suggestedNames: List<String>,
     )
 
     private fun getProblemDescription(): @InspectionMessage String {
@@ -64,11 +81,11 @@ internal class NestedLambdaShadowedImplicitParameterInspection :
             /* onTheFly = */ onTheFly,
             /* ...fixes = */
             RenameLambdaParameterFix(
-                context.ownerLambdaPointer,
+                context.ownerLambda,
                 KotlinBundle.message("replace.it.with.explicit.parameter"),
             ),
             RenameLambdaParameterFix(
-                context.outerLambdaPointer,
+                context.outerLambda,
                 KotlinBundle.message("add.explicit.parameter.to.outer.lambda.fix.text"),
             ),
         )
@@ -114,8 +131,42 @@ internal class NestedLambdaShadowedImplicitParameterInspection :
             isShadowedItOfAnotherLambda(refExpression, ownerLambda, enclosingLambdaImplicitItSymbol)
         }
 
-        return anotherItReferenceOutside?.getItParameterSymbol()?.let(::getOwnerLambdaExpression)?.let { outerLambda ->
-            Context(ownerLambda.createSmartPointer(), outerLambda.createSmartPointer())
+        val outerItSymbol = anotherItReferenceOutside?.getItParameterSymbol() ?: return null
+        val outerLambda = getOwnerLambdaExpression(outerItSymbol) ?: return null
+        return Context(
+            createLambdaParameterRename(ownerLambda, enclosingLambdaImplicitItSymbol),
+            createLambdaParameterRename(outerLambda, outerItSymbol),
+        )
+    }
+
+    context(_: KaSession)
+    private fun createLambdaParameterRename(
+        lambda: KtLambdaExpression,
+        itSymbol: KaValueParameterSymbol,
+    ): LambdaParameterRename {
+        val references = lambda.collectDescendantsOfType<KtNameReferenceExpression> { reference ->
+            reference.getItParameterSymbol() == itSymbol
+        }
+        return LambdaParameterRename(
+            lambda.createSmartPointer(),
+            references.map { it.createSmartPointer() },
+            suggestParameterNames(lambda, itSymbol),
+        )
+    }
+
+    context(_: KaSession)
+    private fun suggestParameterNames(lambda: KtLambdaExpression, itSymbol: KaValueParameterSymbol): List<String> {
+        val body = lambda.bodyExpression ?: return emptyList()
+        val nameValidator = KotlinDeclarationNameValidator(
+            visibleDeclarationsContext = body,
+            checkVisibleDeclarationsContext = true,
+            target = KotlinNameSuggestionProvider.ValidatorTarget.PARAMETER,
+        )
+        return with(KotlinNameSuggester()) {
+            suggestTypeNames(itSymbol.returnType)
+                .map { name -> KotlinNameSuggester.suggestNameByName(name) { nameValidator.validate(it) } }
+                .distinct()
+                .toList()
         }
     }
 
@@ -168,7 +219,7 @@ internal class NestedLambdaShadowedImplicitParameterInspection :
 }
 
 private class RenameLambdaParameterFix(
-    private val lambdaExpressionReference: SmartPsiElementPointer<KtLambdaExpression>,
+    private val lambdaParameterRename: NestedLambdaShadowedImplicitParameterInspection.LambdaParameterRename,
     private val familyName: @IntentionFamilyName String,
 ) : KotlinModCommandQuickFix<KtNameReferenceExpression>() {
     override fun getFamilyName(): @IntentionFamilyName String = familyName
@@ -178,8 +229,19 @@ private class RenameLambdaParameterFix(
         element: KtNameReferenceExpression,
         updater: ModPsiUpdater
     ) {
-        val lambdaExpression = lambdaExpressionReference.dereference()?.let(updater::getWritable) ?: return
+        val lambdaExpression = lambdaParameterRename.lambdaPointer.dereference()?.let(updater::getWritable) ?: return
+        val references = lambdaParameterRename.references.mapNotNull { pointer -> pointer.dereference()?.let(updater::getWritable) }
         val lambdaParameter = lambdaExpression.valueParameters.singleOrNull() ?: lambdaExpression.addExplicitItParameter()
-        updater.rename(lambdaParameter, listOf())
+        val itName = StandardNames.IMPLICIT_LAMBDA_PARAMETER_NAME.identifier
+        val suggestedNames = lambdaParameterRename.suggestedNames
+        val newName = suggestedNames.firstOrNull()
+        if (newName != null) {
+            lambdaParameter.setName(newName)
+            val psiFactory = KtPsiFactory(project)
+            for (reference in references) {
+                reference.getReferencedNameElement().replace(psiFactory.createNameIdentifier(newName))
+            }
+        }
+        updater.rename(lambdaParameter, (suggestedNames + itName).distinct())
     }
 }

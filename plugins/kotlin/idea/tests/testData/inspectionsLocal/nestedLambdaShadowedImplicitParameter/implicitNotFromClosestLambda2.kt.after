@@ -8,9 +8,9 @@ fun baz(d: (a: Any, b: Any) -> Unit) {}
 fun test() {
     foo {
         bar(it)
-        foo { it1 ->
+        foo { string ->
             baz { a, b ->
-                bar(it1)
+                bar(string)
             }
         }
     }

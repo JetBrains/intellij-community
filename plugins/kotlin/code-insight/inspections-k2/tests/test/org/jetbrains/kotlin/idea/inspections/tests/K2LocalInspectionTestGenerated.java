@@ -27096,6 +27096,31 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
         public void testScopeFunction5() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/scopeFunction5.kt");
         }
+
+        @TestMetadata("typeBasedNameConflictInside.kt")
+        public void testTypeBasedNameConflictInside() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/typeBasedNameConflictInside.kt");
+        }
+
+        @TestMetadata("typeBasedNameConflictOutside.kt")
+        public void testTypeBasedNameConflictOutside() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/typeBasedNameConflictOutside.kt");
+        }
+
+        @TestMetadata("typeBasedNameInnerFix.kt")
+        public void testTypeBasedNameInnerFix() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/typeBasedNameInnerFix.kt");
+        }
+
+        @TestMetadata("typeBasedNameOuterFix.kt")
+        public void testTypeBasedNameOuterFix() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/typeBasedNameOuterFix.kt");
+        }
+
+        @TestMetadata("typeBasedNameStringTemplate.kt")
+        public void testTypeBasedNameStringTemplate() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/nestedLambdaShadowedImplicitParameter/typeBasedNameStringTemplate.kt");
+        }
     }
 
     @RunWith(JUnit3RunnerWithInners.class)

@@ -4,7 +4,7 @@
 class Foo {
     fun test() {
         "".let {
-            "".let { it1 -> it1 }
+            "".let { string -> string }
             it
         }
     }

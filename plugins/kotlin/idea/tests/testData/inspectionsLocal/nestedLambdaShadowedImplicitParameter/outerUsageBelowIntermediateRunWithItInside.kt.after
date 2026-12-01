@@ -3,10 +3,10 @@
 
 class Foo {
     fun test() {
-        "".let { it ->
+        "".let { string ->
             run {
                 "".let { it }
-                it
+                string
             }
         }
     }

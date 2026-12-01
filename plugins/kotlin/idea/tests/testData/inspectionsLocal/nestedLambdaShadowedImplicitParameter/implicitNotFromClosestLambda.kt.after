@@ -6,8 +6,8 @@ fun bar(s: String) {}
 fun baz(d: (a: Any, b: Any) -> Unit) {}
 
 fun test() {
-    foo { it ->
-        bar(it)
+    foo { string ->
+        bar(string)
         foo {
             baz { a, b ->
                 bar(it)
