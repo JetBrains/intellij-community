@@ -7,13 +7,12 @@ import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.speedSearch.SpeedSearchUtil
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.components.BorderLayoutPanel
-import com.intellij.vcs.log.VcsCommitMetadata
 import com.intellij.vcs.log.graph.DefaultColorGenerator
 import java.awt.Component
 import javax.swing.JList
 import javax.swing.ListCellRenderer
 
-internal class CommitsListCellRenderer : ListCellRenderer<VcsCommitMetadata>, BorderLayoutPanel() {
+internal class CommitsListCellRenderer : ListCellRenderer<CodeReviewCommit>, BorderLayoutPanel() {
   private val nodeComponent = CommitNodeComponent().apply {
     foreground = service<DefaultColorGenerator>().getColor(1)
   }
@@ -24,8 +23,8 @@ internal class CommitsListCellRenderer : ListCellRenderer<VcsCommitMetadata>, Bo
     addToCenter(messageComponent)
   }
 
-  override fun getListCellRendererComponent(list: JList<out VcsCommitMetadata>,
-                                            value: VcsCommitMetadata?,
+  override fun getListCellRendererComponent(list: JList<out CodeReviewCommit>,
+                                            value: CodeReviewCommit?,
                                             index: Int,
                                             isSelected: Boolean,
                                             cellHasFocus: Boolean): Component {

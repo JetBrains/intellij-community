@@ -15,19 +15,18 @@ import com.intellij.ui.Side
 import com.intellij.ui.components.JBList
 import com.intellij.util.ui.ListUiUtil
 import com.intellij.util.ui.UIUtil
-import com.intellij.vcs.log.VcsCommitMetadata
 import javax.swing.JComponent
 import javax.swing.JList
 import javax.swing.ListCellRenderer
 import javax.swing.ListSelectionModel
 import javax.swing.ScrollPaneConstants
 
-class CommitsBrowserComponentBuilder(private val commitsModel: SingleValueModel<List<VcsCommitMetadata>>) {
-  private var commitRenderer: ListCellRenderer<VcsCommitMetadata> = CommitsListCellRenderer()
+class CommitsBrowserComponentBuilder(private val commitsModel: SingleValueModel<List<CodeReviewCommit>>) {
+  private var commitRenderer: ListCellRenderer<CodeReviewCommit> = CommitsListCellRenderer()
   private var emptyListText: String? = null
   private var popupActions: Pair<ActionGroup, String/* place */>? = null
 
-  fun setCustomCommitRenderer(customRenderer: ListCellRenderer<VcsCommitMetadata>): CommitsBrowserComponentBuilder {
+  fun setCustomCommitRenderer(customRenderer: ListCellRenderer<CodeReviewCommit>): CommitsBrowserComponentBuilder {
     commitRenderer = customRenderer
     return this
   }
@@ -93,6 +92,6 @@ class CommitsBrowserComponentBuilder(private val commitsModel: SingleValueModel<
   }
 
   companion object {
-    val COMMITS_LIST_KEY: Key<JList<VcsCommitMetadata>> = Key.create("COMMITS_LIST")
+    val COMMITS_LIST_KEY: Key<JList<CodeReviewCommit>> = Key.create("COMMITS_LIST")
   }
 }

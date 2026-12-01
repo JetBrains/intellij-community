@@ -22,6 +22,8 @@
 - com.intellij.openapi.ui.DialogWrapper
 - <init>(com.intellij.openapi.project.Project,java.lang.String,java.lang.String,java.lang.String):V
 - f:getMessage():java.lang.String
+*f:com.intellij.collaboration.ui.codereview.commits.CodeReviewCommitUtilKt
+- sf:toCodeReviewCommit(com.intellij.vcs.log.VcsCommitMetadata):com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 *:com.intellij.collaboration.ui.codereview.diff.DiffEditorGutterIconRendererFactory
 - a:createCommentRenderer(I):com.intellij.collaboration.ui.codereview.diff.AddCommentGutterIconRenderer
 *f:com.intellij.collaboration.ui.codereview.diff.EditorComponentInlaysManager

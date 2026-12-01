@@ -3,6 +3,7 @@ package com.intellij.collaboration.ui.codereview.create
 
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewMarkdownEditor
+import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.openapi.editor.Editor
@@ -15,7 +16,6 @@ import com.intellij.ui.components.JBLayeredPane
 import com.intellij.ui.components.JBTextArea
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
-import com.intellij.vcs.log.VcsCommitMetadata
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.Component
@@ -75,7 +75,7 @@ object CodeReviewCreateReviewUIUtil {
     scrollPane.verticalScrollBar?.background = editorBackground
   }
 
-  fun createCommitListCellRenderer(): ListCellRenderer<VcsCommitMetadata> = CodeReviewTwoLinesCommitRenderer()
+  fun createCommitListCellRenderer(): ListCellRenderer<CodeReviewCommit> = CodeReviewTwoLinesCommitRenderer()
 
   @ApiStatus.Internal
   fun createGenerationToolbarOverlay(editorPanel: JComponent, toolbar: ActionToolbar, getSpacerWidth: (() -> Int)? = null): JComponent {

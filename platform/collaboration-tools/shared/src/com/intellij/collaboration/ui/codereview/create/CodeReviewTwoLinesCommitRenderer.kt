@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.create
 
+import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.ui.codereview.commits.CommitNodeComponent
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.scale.JBUIScale
@@ -11,7 +12,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListUiUtil
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.components.BorderLayoutPanel
-import com.intellij.vcs.log.VcsCommitMetadata
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.Component
@@ -23,12 +23,12 @@ import javax.swing.ListCellRenderer
  * use [CodeReviewCreateReviewUIUtil.createCommitListCellRenderer] instead
  */
 @ApiStatus.Internal
-class CodeReviewTwoLinesCommitRenderer : ListCellRenderer<VcsCommitMetadata>, BorderLayoutPanel() {
+class CodeReviewTwoLinesCommitRenderer : ListCellRenderer<CodeReviewCommit>, BorderLayoutPanel() {
   private val nodeComponent: MyCommitNodeComponent = MyCommitNodeComponent().apply {
     foreground = JBUI.CurrentTheme.CustomFrameDecorations.separatorForeground()
   }
 
-  private val commitRenderer = TwoLinesCommitRenderer<VcsCommitMetadata>(
+  private val commitRenderer = TwoLinesCommitRenderer<CodeReviewCommit>(
     { it.subject },
     { "${it.author.name} ${DateFormatUtil.formatPrettyDateTime(it.commitTime)}" }
   ).apply {
@@ -41,8 +41,8 @@ class CodeReviewTwoLinesCommitRenderer : ListCellRenderer<VcsCommitMetadata>, Bo
     addToCenter(commitRenderer)
   }
 
-  override fun getListCellRendererComponent(list: JList<out VcsCommitMetadata>,
-                                            value: VcsCommitMetadata,
+  override fun getListCellRendererComponent(list: JList<out CodeReviewCommit>,
+                                            value: CodeReviewCommit,
                                             index: Int,
                                             isSelected: Boolean,
                                             cellHasFocus: Boolean): Component {

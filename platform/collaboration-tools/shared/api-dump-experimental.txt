@@ -594,6 +594,14 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 - f:getPrimaryAction():kotlinx.coroutines.flow.StateFlow
 - f:getSecondaryActions():kotlinx.coroutines.flow.StateFlow
 - f:getSubmitHint():kotlinx.coroutines.flow.StateFlow
+*:com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
+- *sf:Companion:com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit$Companion
+- a:getAuthor():com.intellij.vcs.log.VcsUser
+- a:getCommitTime():J
+- a:getHash():com.intellij.vcs.log.Hash
+- a:getSubject():java.lang.String
+*f:com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit$Companion
+- f:create(com.intellij.vcs.log.Hash,java.lang.String,com.intellij.vcs.log.VcsUser,J):com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 *f:com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
 - *sf:Companion:com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder$Companion
 - <init>(com.intellij.collaboration.ui.SingleValueModel):V
