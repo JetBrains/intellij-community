@@ -529,7 +529,14 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
   @ApiStatus.Internal
   @Override
   public boolean isEventSystemEnabled(@NotNull Document document) {
-    return ReadAction.computeBlocking(() -> isEventSystemEnabled0(document));
+    // read action here is needed because `getCachedViewProviders` attempts to reanimate.
+    // Hopefully with eager revalidation we can remove the branching logic
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      return isEventSystemEnabled0(document);
+    }
+    else {
+      return ReadAction.computeBlocking(() -> isEventSystemEnabled0(document));
+    }
   }
 
   private boolean isEventSystemEnabled0(@NotNull Document document) {
