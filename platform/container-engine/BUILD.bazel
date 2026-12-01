@@ -2,6 +2,11 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.containerEngine` start
+content_module_jar(module = ":container-engine")
+### auto-generated section `dev intellij.platform.containerEngine` end
 
 ### auto-generated section `build intellij.platform.containerEngine` start
 create_kotlinc_options(
@@ -36,6 +41,7 @@ jvm_library(
         "//platform/extensions",
         "//platform/core-api:core",
         "//platform/util",
+        "//platform/eel-nioFs",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine` end
@@ -83,6 +89,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//libraries/kotlinx/coroutines/test",
         "//platform/testFramework/junit5",
+        "//libraries/junit6-params",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.tests` end

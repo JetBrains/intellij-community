@@ -2,6 +2,11 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.containerEngine.docker` start
+content_module_jar(module = ":docker")
+### auto-generated section `dev intellij.platform.containerEngine.docker` end
 
 ### auto-generated section `build intellij.platform.containerEngine.docker` start
 create_kotlinc_options(
@@ -36,6 +41,7 @@ jvm_library(
         "//platform/util",
         "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",
+        "//platform/eel-nioFs",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.docker` end
@@ -82,6 +88,9 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/kotlinx/coroutines/core",
         "//platform/testFramework/junit5",
+        "//libraries/junit6-params",
+        "//libraries/kotlin/test:libraries-kotlinTest",
+        "//platform/eel-nioFs",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.docker.tests` end
