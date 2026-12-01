@@ -1,6 +1,13 @@
 package org.jetbrains.jewel.scripts.bazel
 
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ForkJoinPool
+import java.util.concurrent.TimeUnit
 import kotlin.system.measureTimeMillis
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -152,5 +159,217 @@ class JewelBazelScriptsUtilsTest {
     @Test
     fun `tokenizeCommand throws on an unterminated double quote`() {
         assertFailsWith<IllegalStateException> { tokenizeCommand("echo \"unterminated") }
+    }
+
+    @Test
+    fun `parseBazelOutputRoots reads both directories in any order and ignores other lines`() {
+        val roots =
+            parseBazelOutputRoots(
+                """
+                INFO: Invocation ID: 7d05ffb1
+                execution_root: /cache/bazel/execroot/_main
+                output_base: /cache/bazel
+                """
+                    .trimIndent()
+            )
+
+        assertEquals("/cache/bazel", roots.outputBase)
+        assertEquals("/cache/bazel/execroot/_main", roots.executionRoot)
+    }
+
+    @Test
+    fun `BazelOutputRoots resolves a fetched dependency under the output base`() {
+        val roots = BazelOutputRoots(outputBase = "/cache/bazel", executionRoot = "/cache/bazel/execroot/_main")
+
+        assertEquals("/cache/bazel/external/lib+/file/a.jar", roots.resolve("external/lib+/file/a.jar"))
+    }
+
+    @Test
+    fun `BazelOutputRoots resolves a generated file under the execution root`() {
+        val roots = BazelOutputRoots(outputBase = "/cache/bazel", executionRoot = "/cache/bazel/execroot/_main")
+
+        assertEquals(
+            "/cache/bazel/execroot/_main/bazel-out/jvm-fastbuild/bin/platform/jewel/ui/ui.abi.jar",
+            roots.resolve("bazel-out/jvm-fastbuild/bin/platform/jewel/ui/ui.abi.jar"),
+        )
+    }
+
+    @Test(timeout = 20_000)
+    fun `DefaultProcessRunner reads a large error output while the common pool is busy`() {
+        Assume.assumeFalse(isWindows)
+
+        // Each worker of the common pool waits, as it does when it reads the output of another process.
+        val release = CountDownLatch(1)
+        val pool = ForkJoinPool.commonPool()
+        val workerCount = pool.parallelism.coerceAtLeast(1)
+        val waiting = CountDownLatch(workerCount)
+        repeat(workerCount) {
+            pool.execute {
+                waiting.countDown()
+                release.await()
+            }
+        }
+
+        try {
+            assertTrue(waiting.await(10, TimeUnit.SECONDS), "each worker of the common pool must wait first")
+
+            // 200,000 characters do not fit in the pipe of the error stream, so the process waits for a reader.
+            val command = listOf("sh", "-c", "head -c 200000 /dev/zero | tr '\\0' 'e' >&2; echo done")
+
+            val output = DefaultProcessRunner.run(command, File("."))
+
+            assertEquals(0, output.exitCode)
+            assertEquals("done\n", output.stdout)
+            assertEquals(200_000, output.stderr.length)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    /** A process that is alive until [waitFor] returns or until it is destroyed. */
+    private class FakeProcess(
+        private val stdout: InputStream = "".byteInputStream(),
+        private val stderr: InputStream = "".byteInputStream(),
+        private val waitFailure: InterruptedException? = null,
+    ) : Process() {
+        private var alive = true
+        var isDestroyed = false
+            private set
+
+        override fun getOutputStream(): OutputStream = OutputStream.nullOutputStream()
+
+        override fun getInputStream(): InputStream = stdout
+
+        override fun getErrorStream(): InputStream = stderr
+
+        override fun waitFor(): Int {
+            waitFailure?.let { throw it }
+            alive = false
+            return 3
+        }
+
+        override fun exitValue(): Int = 3
+
+        override fun isAlive(): Boolean = alive
+
+        override fun destroy() {
+            isDestroyed = true
+            alive = false
+        }
+    }
+
+    private class TrackedStream(text: String) : ByteArrayInputStream(text.toByteArray()) {
+        var isClosed = false
+            private set
+
+        override fun close() {
+            isClosed = true
+        }
+    }
+
+    private fun failingStream(message: String): InputStream =
+        object : InputStream() {
+            override fun read(): Int = throw IOException(message)
+        }
+
+    @Test
+    fun `collectProcessOutput returns the exit code and both outputs, and closes both streams`() {
+        val stdout = TrackedStream("the result")
+        val stderr = TrackedStream("the progress")
+        val process = FakeProcess(stdout, stderr)
+
+        val output = collectProcessOutput(process)
+
+        assertEquals(3, output.exitCode)
+        assertEquals("the result", output.stdout)
+        assertEquals("the progress", output.stderr)
+        assertTrue(stdout.isClosed)
+        assertTrue(stderr.isClosed)
+        assertFalse(process.isDestroyed, "a process that ended must not be destroyed")
+    }
+
+    @Test
+    fun `collectProcessOutput throws the failure of the error stream reader`() {
+        val process = FakeProcess(stderr = failingStream("the error stream broke"))
+
+        val error = assertFailsWith<IOException> { collectProcessOutput(process) }
+
+        assertEquals("the error stream broke", error.message)
+    }
+
+    @Test
+    fun `collectProcessOutput stops the process when the output read fails, and keeps the reader failure`() {
+        val process =
+            FakeProcess(
+                stdout = failingStream("the output stream broke"),
+                stderr = failingStream("the error stream broke"),
+            )
+
+        val error = assertFailsWith<IOException> { collectProcessOutput(process) }
+
+        assertEquals("the output stream broke", error.message)
+        assertEquals(listOf("the error stream broke"), error.suppressed.map { it.message })
+        assertTrue(process.isDestroyed)
+    }
+
+    @Test
+    fun `collectProcessOutput stops the process when the wait is interrupted`() {
+        val process = FakeProcess(waitFailure = InterruptedException("interrupted"))
+
+        assertFailsWith<InterruptedException> { collectProcessOutput(process) }
+
+        assertTrue(process.isDestroyed)
+    }
+
+    @Test
+    fun `collectProcessOutput does not read the error stream that goes to the terminal`() {
+        val process = FakeProcess(stdout = "the result".byteInputStream(), stderr = failingStream("must not be read"))
+
+        val output = collectProcessOutput(process, readsErrorStream = false)
+
+        assertEquals("the result", output.stdout)
+        assertEquals("", output.stderr)
+    }
+
+    private fun workspaceWithFakeBazel(exitCode: Int): File {
+        val workspace = createSafeTempDir("fake-bazel-workspace").resolve("workspace-${System.nanoTime()}")
+        workspace.mkdirs()
+        workspace.resolve("bazel.cmd").apply {
+            writeText("#!/bin/sh\necho \"the result of $1\"\necho \"the progress of $1\" >&2\nexit $exitCode\n")
+            setExecutable(true)
+        }
+        return workspace
+    }
+
+    @Test
+    fun `a Bazel command returns the output stream without the progress of the error stream`() {
+        Assume.assumeFalse(isWindows)
+        val bazel = bazelCommandOf(workspaceWithFakeBazel(exitCode = 0))
+
+        assertEquals("the result of query\n", bazel("query", "//platform/jewel/..."))
+        assertEquals("the result of build\n", bazel("build", "//platform/jewel/ui"))
+    }
+
+    @Test
+    fun `a failed quiet Bazel command reports its error stream`() {
+        Assume.assumeFalse(isWindows)
+        val bazel = bazelCommandOf(workspaceWithFakeBazel(exitCode = 7))
+
+        val error = assertFailsWith<IllegalStateException> { bazel("query", "//platform/jewel/...") }
+
+        assertEquals(
+            "The Bazel command 'query //platform/jewel/...' failed with exit code 7:\nthe progress of query",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `a failed Bazel build reports only the exit code, because its progress went to the terminal`() {
+        Assume.assumeFalse(isWindows)
+        val bazel = bazelCommandOf(workspaceWithFakeBazel(exitCode = 1))
+
+        val error = assertFailsWith<IllegalStateException> { bazel("build", "//platform/jewel/ui") }
+
+        assertEquals("The Bazel command 'build //platform/jewel/ui' failed with exit code 1.", error.message)
     }
 }

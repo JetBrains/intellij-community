@@ -510,6 +510,30 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  build_script_tests:
+    name: Jewel build script tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        name: Check out repository
+
+      # The android checkout is not necessary here: no target of the build scripts loads the IntelliJ project model.
+      - name: Run the build script tests
+        run: ./bazel.cmd test //platform/jewel/build-scripts/bazel/... --build_tests_only --test_output=errors
+
+      - name: Upload Bazel test logs
+        uses: actions/upload-artifact@v7.0.1
+        if: failure()
+        with:
+          name: build-script-test-logs
+          path: out/bazel-testlogs/platform/jewel/build-scripts/**
+          retention-days: 7
+          if-no-files-found: ignore
+
   metalava:
     name: Check for breaking API changes with Metalava
     runs-on: ubuntu-latest
