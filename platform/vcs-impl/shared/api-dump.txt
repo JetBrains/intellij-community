@@ -171,6 +171,39 @@ a:com.intellij.openapi.vcs.changes.ui.AbstractChangesBrowserFilePathNode
 - p:setIcon(com.intellij.openapi.vcs.changes.ui.ChangesBrowserNodeRenderer,com.intellij.openapi.vcs.FilePath):V
 f:com.intellij.openapi.vcs.changes.ui.AbstractChangesBrowserFilePathNode$Companion
 - f:safeCastToFilePath(com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode):com.intellij.openapi.vcs.FilePath
+a:com.intellij.openapi.vcs.changes.ui.AsyncChangesBrowserBase
+- com.intellij.openapi.vcs.changes.ui.ChangesBrowserBase
+- <init>(com.intellij.openapi.project.Project,Z,Z):V
+- pf:buildTreeModel():javax.swing.tree.DefaultTreeModel
+- p:createTreeList(com.intellij.openapi.project.Project,Z,Z):com.intellij.openapi.vcs.changes.ui.AsyncChangesTree
+- pa:getChangesTreeModel():com.intellij.openapi.vcs.changes.ui.AsyncChangesTreeModel
+- getViewer():com.intellij.openapi.vcs.changes.ui.AsyncChangesTree
+- f:shutdown():V
+a:com.intellij.openapi.vcs.changes.ui.AsyncChangesTree
+- com.intellij.openapi.vcs.changes.ui.ChangesTree
+- sf:Companion:com.intellij.openapi.vcs.changes.ui.AsyncChangesTree$Companion
+- <init>(com.intellij.openapi.project.Project,Z,Z):V
+- <init>(com.intellij.openapi.project.Project,Z,Z,Z):V
+- f:getBusy():kotlinx.coroutines.flow.Flow
+- pa:getChangesTreeModel():com.intellij.openapi.vcs.changes.ui.AsyncChangesTreeModel
+- getFileColorForPath(javax.swing.tree.TreePath):java.awt.Color
+- getPreferredScrollableViewportSize():java.awt.Dimension
+- f:getScope():kotlinx.coroutines.CoroutineScope
+- f:getShouldShowBusyIconIfNeeded():Z
+- f:invokeAfterRefresh(java.lang.Runnable):V
+- p:isEmptyTextVisible():Z
+- rebuildTree():V
+- rebuildTree(com.intellij.openapi.vcs.changes.ui.ChangesTree$TreeStateStrategy):V
+- f:requestRefresh():V
+- requestRefresh(com.intellij.openapi.vcs.changes.ui.ChangesTree$TreeStateStrategy):V
+- f:requestRefresh(com.intellij.openapi.vcs.changes.ui.ChangesTree$TreeStateStrategy,java.lang.Runnable):V
+- f:requestRefresh(java.lang.Runnable):V
+- f:setShouldShowBusyIconIfNeeded(Z):V
+- p:shouldShowBusyIconIfNeeded():Z
+- f:shutdown():V
+f:com.intellij.openapi.vcs.changes.ui.AsyncChangesTree$Companion
+com.intellij.openapi.vcs.changes.ui.AsyncChangesTreeModel
+- a:buildTreeModel(com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicyFactory,kotlin.coroutines.Continuation):java.lang.Object
 a:com.intellij.openapi.vcs.changes.ui.BaseChangesGroupingPolicy
 - com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicy
 - sf:Companion:com.intellij.openapi.vcs.changes.ui.BaseChangesGroupingPolicy$Companion
@@ -193,6 +226,25 @@ f:com.intellij.openapi.vcs.changes.ui.BranchPresentation
 - sf:INSTANCE:com.intellij.openapi.vcs.changes.ui.BranchPresentation
 - sf:TEXT_COLOR:com.intellij.ui.JBColor
 - sf:getBranchPresentationBackground(java.awt.Color):java.awt.Color
+c:com.intellij.openapi.vcs.changes.ui.ChangeDiffRequestChain
+- com.intellij.openapi.util.UserDataHolderBase
+- com.intellij.diff.actions.impl.GoToChangePopupBuilder$Chain
+- com.intellij.diff.chains.DiffRequestSelectionChain
+- <init>(com.intellij.openapi.ListSelection):V
+- <init>(java.util.List,I):V
+- createGoToChangeAction(com.intellij.util.Consumer,I):com.intellij.openapi.actionSystem.AnAction
+- getListSelection():com.intellij.openapi.ListSelection
+- getRequests():java.util.List
+a:com.intellij.openapi.vcs.changes.ui.ChangeDiffRequestChain$Async
+- com.intellij.diff.chains.AsyncDiffRequestChain
+- com.intellij.diff.actions.impl.GoToChangePopupBuilder$Chain
+- <init>():V
+- createGoToChangeAction(com.intellij.util.Consumer,I):com.intellij.openapi.actionSystem.AnAction
+- pa:loadRequestProducers():com.intellij.openapi.ListSelection
+com.intellij.openapi.vcs.changes.ui.ChangeDiffRequestChain$Producer
+- com.intellij.diff.chains.DiffRequestProducer
+- com.intellij.openapi.vcs.changes.ui.PresentableChange
+- getContentType():com.intellij.openapi.fileTypes.FileType
 f:com.intellij.openapi.vcs.changes.ui.ChangeListRemoteState
 - <init>():V
 - f:allUpToDate():Z
@@ -200,6 +252,57 @@ f:com.intellij.openapi.vcs.changes.ui.ChangeListRemoteState
 com.intellij.openapi.vcs.changes.ui.ChangeNodeDecorator
 - a:decorate(com.intellij.openapi.vcs.changes.Change,com.intellij.ui.SimpleColoredComponent,Z):V
 - a:preDecorate(com.intellij.openapi.vcs.changes.Change,com.intellij.openapi.vcs.changes.ui.ChangesBrowserNodeRenderer,Z):V
+a:com.intellij.openapi.vcs.changes.ui.ChangesBrowserBase
+- javax.swing.JPanel
+- com.intellij.openapi.actionSystem.UiCompatibleDataProvider
+- sf:DATA_KEY:com.intellij.openapi.actionSystem.DataKey
+- pf:myProject:com.intellij.openapi.project.Project
+- pf:myViewer:com.intellij.openapi.vcs.changes.ui.ChangesTree
+- p:<init>(com.intellij.openapi.project.Project,Z,Z):V
+- addToolbarAction(com.intellij.openapi.actionSystem.AnAction):V
+- addToolbarSeparator():V
+- pa:buildTreeModel():javax.swing.tree.DefaultTreeModel
+- canShowDiff():Z
+- p:createCenterPanel():javax.swing.JComponent
+- p:createDiffActions():java.util.List
+- p:createHeaderPanel():javax.swing.JComponent
+- p:createLastToolbarActions():java.util.List
+- p:createPopupMenuActions():java.util.List
+- p:createToolbarActions():java.util.List
+- p:createToolbarComponent():javax.swing.JComponent
+- p:createTreeList(com.intellij.openapi.project.Project,Z,Z):com.intellij.openapi.vcs.changes.ui.ChangesTree
+- p:createViewerBorder():javax.swing.border.Border
+- s:findPathToObjectWithTag(com.intellij.openapi.vcs.changes.ui.ChangesTree,java.lang.Object,com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode$Tag):javax.swing.tree.TreePath
+- getDiffAction():com.intellij.openapi.actionSystem.AnAction
+- p:getDiffRequestProducer(java.lang.Object):com.intellij.openapi.vcs.changes.ui.ChangeDiffRequestChain$Producer
+- getGrouping():com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicyFactory
+- getPreferredFocusedComponent():javax.swing.JComponent
+- p:getShowDiffActionPreview():com.intellij.openapi.vcs.changes.DiffPreview
+- getToolbar():com.intellij.openapi.actionSystem.ActionToolbar
+- p:getToolbarAnchor():I
+- getViewer():com.intellij.openapi.vcs.changes.ui.ChangesTree
+- getViewerScrollPane():javax.swing.JScrollPane
+- hideViewerBorder():V
+- p:init():V
+- p:onDoubleClick():V
+- p:onIncludedChanged():V
+- selectEntries(java.util.Collection):V
+- s:selectObjectWithTag(com.intellij.openapi.vcs.changes.ui.ChangesTree,java.lang.Object,com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode$Tag):V
+- setInclusionChangedListener(java.lang.Runnable):V
+- setShowDiffActionPreview(com.intellij.openapi.vcs.changes.DiffPreview):V
+- setViewerBorder(javax.swing.border.Border):V
+- showDiff():V
+- s:showStandaloneDiff(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.ui.ChangesBrowserBase):V
+- s:showStandaloneDiff(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.ui.ChangesBrowserBase,com.intellij.openapi.ListSelection,com.intellij.util.NullableFunction):V
+- uiDataSnapshot(com.intellij.openapi.actionSystem.DataSink):V
+- p:updateDiffContext(com.intellij.diff.chains.DiffRequestChain):V
+c:com.intellij.openapi.vcs.changes.ui.ChangesBrowserBase$ShowStandaloneDiff
+- com.intellij.openapi.actionSystem.AnActionExtensionProvider
+- <init>():V
+- actionPerformed(com.intellij.openapi.actionSystem.AnActionEvent):V
+- getActionUpdateThread():com.intellij.openapi.actionSystem.ActionUpdateThread
+- isActive(com.intellij.openapi.actionSystem.AnActionEvent):Z
+- update(com.intellij.openapi.actionSystem.AnActionEvent):V
 c:com.intellij.openapi.vcs.changes.ui.ChangesBrowserChangeListNode
 - com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
 - <init>(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.ChangeList,com.intellij.openapi.vcs.changes.ui.ChangeListRemoteState):V
@@ -602,6 +705,10 @@ f:com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
 - com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicyFactory
 - sf:INSTANCE:com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
 - createGroupingPolicy(com.intellij.openapi.project.Project,javax.swing.tree.DefaultTreeModel):com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicy
+com.intellij.openapi.vcs.changes.ui.PresentableChange
+- a:getFilePath():com.intellij.openapi.vcs.FilePath
+- a:getFileStatus():com.intellij.openapi.vcs.FileStatus
+- getTag():com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode$Tag
 a:com.intellij.openapi.vcs.changes.ui.RepositoryChangesBrowserNodeBase
 - com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
 - com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode$NodeWithFilePath
@@ -612,6 +719,15 @@ a:com.intellij.openapi.vcs.changes.ui.RepositoryChangesBrowserNodeBase
 - pa:getIcon():javax.swing.Icon
 - getSortWeight():I
 - render(com.intellij.openapi.vcs.changes.ui.ChangesBrowserNodeRenderer,Z,Z,Z):V
+a:com.intellij.openapi.vcs.changes.ui.SimpleAsyncChangesTreeModel
+- com.intellij.openapi.vcs.changes.ui.AsyncChangesTreeModel
+- sf:Companion:com.intellij.openapi.vcs.changes.ui.SimpleAsyncChangesTreeModel$Companion
+- <init>():V
+- f:buildTreeModel(com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicyFactory,kotlin.coroutines.Continuation):java.lang.Object
+- a:buildTreeModelSync(com.intellij.openapi.vcs.changes.ui.ChangesGroupingPolicyFactory):javax.swing.tree.DefaultTreeModel
+- sf:create(java.util.function.Function):com.intellij.openapi.vcs.changes.ui.AsyncChangesTreeModel
+f:com.intellij.openapi.vcs.changes.ui.SimpleAsyncChangesTreeModel$Companion
+- f:create(java.util.function.Function):com.intellij.openapi.vcs.changes.ui.AsyncChangesTreeModel
 a:com.intellij.openapi.vcs.changes.ui.SimpleChangesGroupingPolicy
 - com.intellij.openapi.vcs.changes.ui.BaseChangesGroupingPolicy
 - sf:Companion:com.intellij.openapi.vcs.changes.ui.SimpleChangesGroupingPolicy$Companion
@@ -636,6 +752,14 @@ c:com.intellij.openapi.vcs.changes.ui.TagChangesBrowserNode
 - getTextPresentation():java.lang.String
 - render(com.intellij.openapi.vcs.changes.ui.ChangesBrowserNodeRenderer,Z,Z,Z):V
 - shouldExpandByDefault():Z
+c:com.intellij.openapi.vcs.changes.ui.TreeActionsToolbarPanel
+- javax.swing.JPanel
+- <init>(com.intellij.openapi.actionSystem.ActionToolbar,com.intellij.openapi.actionSystem.ActionGroup,javax.swing.JComponent):V
+- <init>(com.intellij.openapi.actionSystem.ActionToolbar,com.intellij.openapi.vcs.changes.ui.ChangesTree):V
+- <init>(java.awt.Component,com.intellij.openapi.actionSystem.ActionGroup,javax.swing.JComponent):V
+- <init>(java.awt.Component,com.intellij.openapi.vcs.changes.ui.ChangesTree):V
+- s:createTreeActions():java.util.List
+- s:createTreeActions(com.intellij.openapi.vcs.changes.ui.ChangesTree):java.util.List
 c:com.intellij.openapi.vcs.changes.ui.TreeModelBuilder
 - com.intellij.openapi.vcs.changes.ui.ChangesViewModelBuilder
 - sf:CHANGE_COMPARATOR:java.util.Comparator
@@ -778,6 +902,61 @@ f:com.intellij.util.ui.InlineIconButton
 - f:setTooltip(java.lang.String):V
 - f:setWithBackgroundHover(Z):V
 f:com.intellij.util.ui.InlineIconButton$Companion
+a:com.intellij.util.ui.cloneDialog.AccountMenuItem
+- f:getShowSeparatorAbove():Z
+f:com.intellij.util.ui.cloneDialog.AccountMenuItem$Account
+- com.intellij.util.ui.cloneDialog.AccountMenuItem
+- <init>(java.lang.String,java.lang.String,javax.swing.Icon,java.util.List,Z):V
+- b:<init>(java.lang.String,java.lang.String,javax.swing.Icon,java.util.List,Z,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:getActions():java.util.List
+- f:getIcon():javax.swing.Icon
+- f:getInfo():java.lang.String
+- f:getTitle():java.lang.String
+f:com.intellij.util.ui.cloneDialog.AccountMenuItem$Action
+- com.intellij.util.ui.cloneDialog.AccountMenuItem
+- <init>(java.lang.String,kotlin.jvm.functions.Function0,javax.swing.Icon,Z):V
+- b:<init>(java.lang.String,kotlin.jvm.functions.Function0,javax.swing.Icon,Z,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:getRightIcon():javax.swing.Icon
+- f:getRunnable():kotlin.jvm.functions.Function0
+- f:getText():java.lang.String
+f:com.intellij.util.ui.cloneDialog.AccountMenuItem$Group
+- com.intellij.util.ui.cloneDialog.AccountMenuItem
+- <init>(java.lang.String,java.util.List,Z):V
+- b:<init>(java.lang.String,java.util.List,Z,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:getActions():java.util.List
+- f:getText():java.lang.String
+f:com.intellij.util.ui.cloneDialog.AccountMenuPopupStep
+- com.intellij.openapi.ui.popup.util.BaseListPopupStep
+- <init>(java.util.List):V
+- getBackgroundFor(com.intellij.util.ui.cloneDialog.AccountMenuItem):java.awt.Color
+- hasSubstep(com.intellij.util.ui.cloneDialog.AccountMenuItem):Z
+- onChosen(com.intellij.util.ui.cloneDialog.AccountMenuItem,Z):com.intellij.openapi.ui.popup.PopupStep
+f:com.intellij.util.ui.cloneDialog.AccountsMenuListPopup
+- com.intellij.ui.popup.list.ListPopupImpl
+- <init>(com.intellij.openapi.project.Project,com.intellij.util.ui.cloneDialog.AccountMenuPopupStep,com.intellij.ui.popup.WizardPopup,java.lang.Object):V
+- b:<init>(com.intellij.openapi.project.Project,com.intellij.util.ui.cloneDialog.AccountMenuPopupStep,com.intellij.ui.popup.WizardPopup,java.lang.Object,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- showUnderneathOf(java.awt.Component):V
+f:com.intellij.util.ui.cloneDialog.VcsCloneDialogPopupMenuKt
+- sf:browseAction(java.lang.String,java.lang.String,Z):com.intellij.util.ui.cloneDialog.AccountMenuItem$Action
+- bs:browseAction$default(java.lang.String,java.lang.String,Z,I,java.lang.Object):com.intellij.util.ui.cloneDialog.AccountMenuItem$Action
+a:com.intellij.vcs.editor.ComplexPathVirtualFileSystem
+- com.intellij.openapi.vfs.DeprecatedVirtualFileSystem
+- com.intellij.openapi.vfs.NonPhysicalFileSystem
+- sf:Companion:com.intellij.vcs.editor.ComplexPathVirtualFileSystem$Companion
+- <init>(com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPathSerializer):V
+- extractPresentableUrl(java.lang.String):java.lang.String
+- findFileByPath(java.lang.String):com.intellij.openapi.vfs.VirtualFile
+- pa:findOrCreateFile(com.intellij.openapi.project.Project,com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPath):com.intellij.openapi.vfs.VirtualFile
+- f:getPath(com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPath):java.lang.String
+- refresh(Z):V
+- refreshAndFindFileByPath(java.lang.String):com.intellij.openapi.vfs.VirtualFile
+f:com.intellij.vcs.editor.ComplexPathVirtualFileSystem$Companion
+com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPath
+- a:getProjectHash():java.lang.String
+- a:getSessionId():java.lang.String
+com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPathSerializer
+- a:deserialize(java.lang.String):com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPath
+- a:serialize(com.intellij.vcs.editor.ComplexPathVirtualFileSystem$ComplexPath):java.lang.String
 f:com.intellij.vcs.log.impl.HashImpl
 - com.intellij.vcs.log.Hash
 - asString():java.lang.String
