@@ -294,6 +294,8 @@ private fun readPkgFiles(arguments: String, packageDir: Path): List<IjPluginCopy
   if (!FILE_LIST.matches(srcs)) return null
   val result = ArrayList<IjPluginCopy>()
   for (file in STRING_LITERAL.findAll(srcs).map { it.groupValues[1] }) {
+    // A label is not a file of the package.
+    if (file.startsWith('@') || file.startsWith('/') || ':' in file) return null
     val relative = when {
       strip == null -> file.substringAfterLast('/')
       stripDirectory.isNullOrEmpty() -> file

@@ -245,6 +245,23 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
+  fun `a pkg_files source label makes the whole entry unread`() {
+    for (label in listOf("@lib//ant/lib:ant", "@lib//ant/lib", "//tools", ":generated")) {
+      val buildFile = """
+        |pkg_files(name = "tools", srcs = ["bin/run.sh", "$label"])
+        |### auto-generated section `build intellij.c` start
+        |ij_plugin_module(name = "c", non_classpath_data = [":tools"])
+        |### auto-generated section `build intellij.c` end
+      """.trimMargin()
+
+      val declaration = checkNotNull(readIjPluginModuleDeclaration("intellij.c", buildFile, dir))
+
+      assertThat(declaration.unreadCopies).describedAs(label).containsExactly("the entry :tools")
+      assertThat(declaration.copies).describedAs(label).isEmpty()
+    }
+  }
+
+  @Test
   fun `the plugin directory must be the one of the ij_plugin target`() {
     val renamed = packaging(pluginDirectory = "custom")
 
