@@ -53,7 +53,7 @@ class TerminalToolWindowEditorTabPersistenceProvider : ToolWindowEditorTabPersis
   override fun deserialize(project: Project, element: Element): Content? {
     if (!TrustedProjects.isProjectTrusted(project)) return null
 
-    val persistedTab = XmlSerializer.deserialize(element, TerminalSessionPersistedTab::class.java)
+    val persistedTab = deserializePersistedTab(element)
 
     return terminalTabsManager(project).createDetachedTab(persistedTab).content
   }
@@ -64,7 +64,7 @@ class TerminalToolWindowEditorTabPersistenceProvider : ToolWindowEditorTabPersis
    */
   @RequiresEdt
   override fun filterPendingStatesToClose(project: Project, states: List<Element>): List<Element> {
-    val storedTabs = states.associateWith { XmlSerializer.deserialize(it, TerminalSessionPersistedTab::class.java) }
+    val storedTabs = states.associateWith(::deserializePersistedTab)
       .filterValues { it.persistentSessionId != null }
     if (storedTabs.isEmpty()) return states
 
@@ -89,7 +89,7 @@ class TerminalToolWindowEditorTabPersistenceProvider : ToolWindowEditorTabPersis
   // The tab has no content, so no terminal session of the tab ends its persistent session.
   @RequiresEdt
   override fun releasePendingState(project: Project, element: Element) {
-    val persistedTab = XmlSerializer.deserialize(element, TerminalSessionPersistedTab::class.java)
+    val persistedTab = deserializePersistedTab(element)
     val id = persistedTab.persistentSessionId ?: return
     terminatePersistentSessionOfClosedTab(project, TerminalPersistentSessionId(id))
   }
@@ -97,3 +97,7 @@ class TerminalToolWindowEditorTabPersistenceProvider : ToolWindowEditorTabPersis
   private fun terminalTabsManager(project: Project): TerminalToolWindowTabsManagerImpl =
     TerminalToolWindowTabsManager.getInstance(project) as TerminalToolWindowTabsManagerImpl
 }
+
+/** Reads the stored tab that [TerminalToolWindowEditorTabPersistenceProvider.serialize] writes. */
+internal fun deserializePersistedTab(element: Element): TerminalSessionPersistedTab =
+  XmlSerializer.deserialize(element, TerminalSessionPersistedTab::class.java)
