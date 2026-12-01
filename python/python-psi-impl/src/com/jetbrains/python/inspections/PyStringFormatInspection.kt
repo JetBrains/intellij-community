@@ -7,6 +7,7 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.codeInspection.util.InspectionMessage
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
@@ -16,7 +17,11 @@ import com.jetbrains.python.PyPsiBundle
 import com.jetbrains.python.PyStringFormatParser
 import com.jetbrains.python.PyStringFormatParser.NewStyleSubstitutionChunk
 import com.jetbrains.python.PyStringFormatParser.PercentSubstitutionChunk
+import com.jetbrains.python.PyTokenTypes
 import com.jetbrains.python.codeInsight.PySubstitutionChunkReference
+import com.jetbrains.python.codeInsight.fstrings.PyFormatSpec
+import com.jetbrains.python.codeInsight.fstrings.PyFormatSpecComponent
+import com.jetbrains.python.codeInsight.fstrings.PyFormatSpecComponentKind
 import com.jetbrains.python.documentation.PythonDocumentationProvider
 import com.jetbrains.python.inspections.PyInspectionMessages.ProblemMessage
 import com.jetbrains.python.inspections.quickfix.PyAddDunderMethodQuickFix
@@ -34,6 +39,7 @@ import com.jetbrains.python.psi.PyElement
 import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyFStringFragment
 import com.jetbrains.python.psi.PyFStringFragmentFormatPart
+import com.jetbrains.python.psi.PyFormattedStringElement
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyLiteralExpression
 import com.jetbrains.python.psi.PyNumericLiteralExpression
@@ -52,6 +58,7 @@ import com.jetbrains.python.psi.PyTupleExpression
 import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyBuiltinCache
+import com.jetbrains.python.psi.impl.PyStringLiteralDecoder
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyABCUtil
 import com.jetbrains.python.psi.types.PyAnyType
@@ -663,6 +670,9 @@ class PyStringFormatInspection : PyInspection() {
     override fun visitPyFStringFragment(node: PyFStringFragment) {
       val formatPart = node.formatPart ?: return
       val expression = node.expression ?: return
+      // A t-string gives the format spec of its field to its processor and does not call `format()`.
+      // A field nested in that spec is formatted at once, so it is checked.
+      if ((node.parent as? PyFormattedStringElement)?.isTemplate == true) return
 
       val formatSpecText = formatPart.text
       if (formatSpecText.isEmpty()) return
@@ -691,7 +701,11 @@ class PyStringFormatInspection : PyInspection() {
         }
       }
 
-      if (!actualType.asUnionSequence().any { it.hasWellKnownFormatMethod(expression, myTypeEvalContext) }) return
+      // A type conversion gives a `str`, whatever the type of the expression is.
+      val usesStandardGrammar = { type: PyType? ->
+        node.typeConversion != null || type.hasWellKnownFormatMethod(expression, myTypeEvalContext)
+      }
+      if (!actualType.asUnionSequence().any(usesStandardGrammar)) return
 
       val inspection = NewStyleInspection(formatPart, this, myTypeEvalContext)
       inspection.inspect()
@@ -700,41 +714,54 @@ class PyStringFormatInspection : PyInspection() {
       // what its final form looks like; skip the type-char and "invalid spec" checks.
       if (PsiTreeUtil.findChildOfType(formatPart, PyFStringFragment::class.java) != null) return
 
-      val trimmedSpec = formatSpecText.trimEnd()
-      val typeChar = trimmedSpec.lastOrNull() ?: return
-
-      val expectedTypeNames = NEW_STYLE_FORMAT_CONVERSIONS[typeChar]
-      if (expectedTypeNames != null) {
-        checkFStringComponentType(node, expression, formatPart, typeChar, trimmedSpec.length - 1,
-                                  allowedFormatOverrideQNames(typeChar))
+      val decodedSpec = decodeFormatSpec(formatPart) ?: return
+      // A member with its own `__format__` can accept any spec, so a grammar error needs all members.
+      val allMembersUseStandardGrammar = actualType.asUnionSequence().all(usesStandardGrammar)
+      val components = PyFormatSpec.parseStrict(decodedSpec.text)
+      if (components == null) {
+        if (allMembersUseStandardGrammar) {
+          val specRange = TextRange(if (formatSpecText.startsWith(':')) 1 else 0, formatSpecText.length)
+          val message = PyPsiBundle.problemMessage("INSP.str.format.invalid.format.spec", specRange.substring(formatSpecText))
+          registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = specRange)
+        }
         return
       }
 
-      if (typeChar !in VALID_NON_TYPE_FORMAT_SPEC_ENDINGS) {
-        val typeCharElement = formatPart.findElementAt(trimmedSpec.length - 1) ?: formatPart
-        registerProblem(typeCharElement, PyPsiBundle.problemMessage("INSP.str.format.invalid.format.spec", typeChar))
+      val type = components.firstOrNull { it.kind == PyFormatSpecComponentKind.TYPE }
+      if (type != null) {
+        val typeChar = type.text.singleOrNull()
+        val typeRange = decodedSpec.sourceRange(type)
+        if (typeChar != null && typeChar in NEW_STYLE_FORMAT_CONVERSIONS) {
+          checkFStringComponentType(node, expression, formatPart, typeChar, typeRange, allowedFormatOverrideQNames(typeChar))
+        }
+        else if (allMembersUseStandardGrammar) {
+          val message = PyPsiBundle.problemMessage("INSP.str.format.invalid.format.spec", type.text)
+          registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = typeRange)
+        }
         return
       }
 
       // No presentation type char. The only type-restricting parts left are the options that are valid
-      // for numeric values only (sign, alternate form, zero padding, thousands separator).
-      val (optionChar, optionOffset) = firstNumericOnlyOption(trimmedSpec) ?: return
-      checkFStringComponentType(node, expression, formatPart, optionChar, optionOffset,
-                                KNOWN_COMPLEX_TYPES)
+      // for numeric values only (sign, alternate form, zero padding, thousands separator). The grouping
+      // of the fractional part is valid for `str` since Python 3.14.
+      val option = components
+        .takeWhile { it.kind != PyFormatSpecComponentKind.PRECISION_MARK }
+        .firstOrNull { it.kind in NUMERIC_ONLY_OPTION_KINDS || it.kind == PyFormatSpecComponentKind.GROUPING && it.text == "," } ?: return
+      checkFStringComponentType(node, expression, formatPart, option.text.single(), decodedSpec.sourceRange(option), KNOWN_COMPLEX_TYPES)
     }
 
     /**
      * Reports [expression] when its type is incompatible with a format component, mirroring the logic used for both
      * presentation type chars and numeric-only options. [allowedQNames] are the fully qualified names of types whose
      * `__format__` override is trusted to accept the component (e.g. `decimal.Decimal`, numpy scalars).
-     * The problem is highlighted at [reportOffset] within the format part and names [reportChar].
+     * The problem is highlighted at [reportRange] within the format part and names [reportChar].
      */
     private fun checkFStringComponentType(
       node: PyFStringFragment,
       expression: PyExpression,
       formatPart: PyFStringFragmentFormatPart,
       reportChar: Char,
-      reportOffset: Int,
+      reportRange: TextRange,
       allowedQNames: Set<String>,
     ) {
       val actual = if (node.typeConversion != null) {
@@ -755,10 +782,10 @@ class PyStringFormatInspection : PyInspection() {
         .toList()
       if (incompatibleTypes.isEmpty()) return
 
-      val reportElement = formatPart.findElementAt(reportOffset) ?: formatPart
       val incompatibleTypeName =
         incompatibleTypes.joinToString(" | ") { PythonDocumentationProvider.getTypeName(PyLiteralType.upcastLiteralToClass(it), myTypeEvalContext) }
-      registerProblem(reportElement, PyPsiBundle.problemMessage("INSP.str.format.code.not.supported", reportChar, incompatibleTypeName))
+      val message = PyPsiBundle.problemMessage("INSP.str.format.code.not.supported", reportChar, incompatibleTypeName)
+      registerProblem(formatPart, message, ProblemHighlightType.GENERIC_ERROR_OR_WARNING, rangeInElement = reportRange)
     }
 
     /**
@@ -841,9 +868,6 @@ class PyStringFormatInspection : PyInspection() {
   }
 }
 
-private val VALID_NON_TYPE_FORMAT_SPEC_ENDINGS = ('0'..'9').toSet() +
-                                                 setOf('<', '>', '^', '=', '+', '-', ' ', '_', ',', '#', 'z')
-
 /**
  * The short names of the numeric builtins. A format option gives these names, and the options of a field intersect them by name.
  * `PyLegacyDocstringTypeParser.getTypeByName` cannot resolve qualified names such as `numpy.int64`.
@@ -881,28 +905,46 @@ private fun allowedFormatOverrideQNames(typeChar: Char): Set<String> = when (typ
   else -> emptySet()
 }
 
-private const val NEW_STYLE_ALIGN_SYMBOLS = "<>=^"
-private const val NEW_STYLE_SIGN_SYMBOLS = "+- "
+private val NUMERIC_ONLY_OPTION_KINDS = setOf(
+  PyFormatSpecComponentKind.SIGN,
+  PyFormatSpecComponentKind.ALTERNATE_FORM,
+  PyFormatSpecComponentKind.ZERO_PADDING,
+)
 
 /**
- * Locates the first option in a trimmed, non-nested f-string format part that is valid for numeric values only:
- * a sign (`+`, `-`, space), the alternate form `#`, zero padding `0`, or the thousands separator `,`.
- * [spec] is the format part text, which starts with the `:` separator. After skipping it, the spec is matched against
- * the standard mini-language order (fill/align, sign, alternate form, zero padding, width, grouping, precision, type),
- * so that, e.g., a leading `0` is recognized as zero padding while `0` inside a width is not, and a `+` used as a fill
- * character is ignored.
- * Returns the option character together with its offset within [spec], or `null` if there is no such option.
+ * The spec of a format part as `format()` gets it, after the decoding of the escapes of a non-raw f-string.
+ * [text] does not include the `:` separator.
  */
-private fun firstNumericOnlyOption(spec: String): Pair<Char, Int>? {
-  // Skip the leading ':' separator that the format part text always starts with.
-  var i = if (spec.startsWith(':')) 1 else 0
-  // [fill]align
-  if (i + 1 < spec.length && spec[i + 1] in NEW_STYLE_ALIGN_SYMBOLS) i += 2
-  else if (i < spec.length && spec[i] in NEW_STYLE_ALIGN_SYMBOLS) i += 1
-  if (i < spec.length && spec[i] in NEW_STYLE_SIGN_SYMBOLS) return spec[i] to i
-  if (i < spec.length && spec[i] == '#') return '#' to i
-  if (i < spec.length && spec[i] == '0') return '0' to i
-  while (i < spec.length && spec[i].isDigit()) i++
-  if (i < spec.length && spec[i] == ',') return ',' to i
-  return null
+private class DecodedFormatSpec(val text: String, private val sourceStarts: IntArray, private val sourceEnds: IntArray) {
+  /** The range in the format part of the source of [component]. An escape gives its whole source. */
+  fun sourceRange(component: PyFormatSpecComponent): TextRange =
+    TextRange(sourceStarts[component.startOffset], sourceEnds[component.endOffset - 1])
+}
+
+/**
+ * Decodes the spec of [formatPart]. Returns `null` when the decoder keeps a `\N{...}` escape of a non-raw f-string,
+ * because the JDK does not know the name, so the spec that `format()` gets is unknown.
+ */
+private fun decodeFormatSpec(formatPart: PyFStringFragmentFormatPart): DecodedFormatSpec? {
+  val stringElement = PsiTreeUtil.getParentOfType(formatPart, PyFormattedStringElement::class.java) ?: return null
+  val decoder = PyStringLiteralDecoder(stringElement)
+  val stringStart = stringElement.textRange.startOffset
+  val formatPartStart = formatPart.textRange.startOffset
+  val text = StringBuilder()
+  val starts = mutableListOf<Int>()
+  val ends = mutableListOf<Int>()
+  for (token in formatPart.node.getChildren(PyTokenTypes.FSTRING_TEXT_TOKENS)) {
+    for (fragment in decoder.decodeRange(token.textRange.shiftLeft(stringStart))) {
+      val value = fragment.second
+      if (!stringElement.isRaw && value.startsWith("\\N{")) return null
+      val sourceRange = fragment.first.shiftRight(stringStart - formatPartStart)
+      val isEscape = sourceRange.length != value.length
+      for (i in value.indices) {
+        starts.add(if (isEscape) sourceRange.startOffset else sourceRange.startOffset + i)
+        ends.add(if (isEscape) sourceRange.endOffset else sourceRange.startOffset + i + 1)
+      }
+      text.append(value)
+    }
+  }
+  return DecodedFormatSpec(text.toString(), starts.toIntArray(), ends.toIntArray())
 }
