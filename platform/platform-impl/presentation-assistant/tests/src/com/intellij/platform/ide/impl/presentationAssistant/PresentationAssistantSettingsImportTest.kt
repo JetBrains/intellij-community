@@ -96,7 +96,7 @@ class PresentationAssistantSettingsImportTest {
   fun `a repeated migration keeps a value that the user changed after the import`(): Unit = timeoutRunBlocking(60.seconds) {
     val legacyState = PresentationAssistantState().apply { popupDuration = 9000 }
     migrate(legacyState)
-    PresentationAssistantSettings.startChange().setIfChanged(PresentationAssistantSettings.POPUP_DURATION_MILLIS, 5000).apply()
+    PresentationAssistantSettings.startChange().set(PresentationAssistantSettings.POPUP_DURATION_MILLIS, 5000).apply()
 
     migrate(legacyState)
 

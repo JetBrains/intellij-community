@@ -10,9 +10,10 @@ import com.intellij.platform.settings.v2.SettingsMutationBuilder
 /**
  * Imports the state of the [PresentationAssistant] component, which `presentation-assistant-ij.xml` holds, into the
  * keys of [PresentationAssistantSettings]. Nothing else reads that state. The migration writes a value only into a key
- * that holds no stored value, and only when the value differs from the default. So it stores no default, and a
- * repeated run keeps the values that the user set after the first import. The old file does not change after the
- * import, so a repeated run would otherwise put the old values back. The presenter takes the imported values at once.
+ * that holds no stored value, so a repeated run keeps the values that the user set after the first import. The old
+ * file does not change after the import, so a repeated run would otherwise put the old values back. A write of the
+ * value that a key already reads stores nothing, so the import stores no default. The presenter takes the imported
+ * values at once.
  * Registered as the `settings.v2.appMigration` `presentationAssistant.importComponentState` in
  * `intellij.platform.ide.presentationAssistant.xml`.
  */
@@ -43,10 +44,10 @@ private fun SettingsMutationBuilder.importValues(state: PresentationAssistantSta
     .importIfUnset(PresentationAssistantSettings.ALTERNATIVE_KEYMAP_LABEL, state.alternativeKeymapLabel)
 
 /**
- * Adds a write of the old [value] for [key] when the application context holds no stored value of [key], and [value]
- * differs from the default.
+ * Adds a write of the old [value] for [key] when the application context holds no stored value of [key]. The write
+ * stores nothing when [value] is the value that [key] reads, which is then its default.
  *
  * @return this builder
  */
 private fun <T> SettingsMutationBuilder.importIfUnset(key: SettingsKey<T>, value: T): SettingsMutationBuilder =
-  if (key.values(SettingsContext.app()).isEmpty()) setIfChanged(key, value) else this
+  if (key.values(SettingsContext.app()).isEmpty()) set(key, value) else this

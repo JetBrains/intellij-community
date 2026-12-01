@@ -111,15 +111,6 @@ internal object PresentationAssistantSettings {
   fun startChange(): SettingsMutationBuilder = SettingsContext.app().access(OS).mutate()
 }
 
-/**
- * Adds a write of [value] for [key], unless [key] already resolves to [value]. So a write never stores a value that
- * the key already has, such as its default.
- *
- * @return this builder
- */
-internal fun <T> SettingsMutationBuilder.setIfChanged(key: SettingsKey<T>, value: T): SettingsMutationBuilder =
-  if (key.getValue() == value) this else set(key, value)
-
 /** Starts the name of each key of the Presentation Assistant. */
 private const val KEY_NAME_PREFIX: String = "presentationAssistant."
 

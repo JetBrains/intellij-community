@@ -49,8 +49,8 @@ class PresentationAssistantSettingsChangeTest {
   @Test
   fun `a settings change applies its batch to the keys`(): Unit = timeoutRunBlocking(60.seconds) {
     val change = PresentationAssistantSettings.startChange()
-      .setIfChanged(PresentationAssistantSettings.POPUP_SIZE, PresentationAssistantPopupSize.SMALL)
-      .setIfChanged(PresentationAssistantSettings.POPUP_ALIGNMENT, PresentationAssistantPopupAlignment.TOP_RIGHT)
+      .set(PresentationAssistantSettings.POPUP_SIZE, PresentationAssistantPopupSize.SMALL)
+      .set(PresentationAssistantSettings.POPUP_ALIGNMENT, PresentationAssistantPopupAlignment.TOP_RIGHT)
 
     change.apply()
 
@@ -115,7 +115,7 @@ class PresentationAssistantSettingsChangeTest {
 
   @Test
   fun `a keymap write lands in the slot of the current OS`(): Unit = timeoutRunBlocking(60.seconds) {
-    val change = PresentationAssistantSettings.startChange().setIfChanged(PresentationAssistantSettings.ALTERNATIVE_KEYMAP_LABEL, "Written")
+    val change = PresentationAssistantSettings.startChange().set(PresentationAssistantSettings.ALTERNATIVE_KEYMAP_LABEL, "Written")
 
     change.apply()
 

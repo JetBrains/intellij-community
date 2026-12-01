@@ -85,7 +85,7 @@ class PresentationAssistantConfigurableTest {
     }
 
     val change = PresentationAssistantSettings.startChange()
-      .setIfChanged(PresentationAssistantSettings.POPUP_SIZE, PresentationAssistantPopupSize.SMALL)
+      .set(PresentationAssistantSettings.POPUP_SIZE, PresentationAssistantPopupSize.SMALL)
     change.apply()
 
     awaitEquals(PresentationAssistantPopupSize.SMALL) { withContext(Dispatchers.EDT) { sizeInput.selectedItem } }
@@ -123,7 +123,7 @@ class PresentationAssistantConfigurableTest {
     }
 
     val change = PresentationAssistantSettings.startChange()
-      .setIfChanged(PresentationAssistantSettings.MAIN_KEYMAP_LABEL, "Changed label")
+      .set(PresentationAssistantSettings.MAIN_KEYMAP_LABEL, "Changed label")
     change.apply()
 
     awaitEquals("Changed label") { withContext(Dispatchers.EDT) { labelInput.text } }
