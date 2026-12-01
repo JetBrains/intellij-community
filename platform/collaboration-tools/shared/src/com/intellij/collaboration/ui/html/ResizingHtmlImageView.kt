@@ -90,22 +90,27 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
       ImageLoader.State.NotLoaded, is ImageLoader.State.Loading -> return BadBreakWeight
     }
 
-    var view = parent
-    while (view != null && view !is FlowView) view = view.parent
-    val availableWidth = view?.getFlowSpan(0)?.toFloat() ?: len
+    val availableWidth = findFlowView()?.getFlowSpan(0)?.toFloat() ?: len
 
     return if (size.width > availableWidth || size.height.toFloat() > JBUI.scale(MAX_IMAGE_HEIGHT)) ForcedBreakWeight
     else BadBreakWeight
   }
 
-  override fun breakView(axis: Int, offset: Int, pos: Float, len: Float): View {
+  override fun breakView(axis: Int, offset: Int, pos: Float, len: Float): View? {
     val state = loader.state
     if (axis == X_AXIS && state is ImageLoader.State.Loaded) {
-      preferenceChanged(null, false, true)
       val imageWidth = state.dimension.width.toFloat().coerceAtLeast(1f)
       val imageHeight = state.dimension.height.toFloat().coerceAtLeast(1f)
 
       val maxHeight = JBUI.scale(MAX_IMAGE_HEIGHT).toFloat()
+      // Each row is at least as wide as the narrowest row, so a smaller length means that other views come before the image.
+      val rowWidth = findFlowView()?.let { flow -> (0 until flow.viewCount).minOfOrNull { flow.getFlowSpan(it) } }?.toFloat() ?: len
+      if (len < rowWidth && imageWidth * min(rowWidth / imageWidth, maxHeight / imageHeight) > len) {
+        // FlowView ends the row before the image, and the image starts the next row.
+        return null
+      }
+
+      preferenceChanged(null, false, true)
       if (imageWidth <= len && imageHeight <= maxHeight) {
         return SizedImageView(state.image, imageWidth, imageHeight)
       }
@@ -222,6 +227,12 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
 
     override fun viewToModel(x: Float, y: Float, a: Shape, biasReturn: Array<Position.Bias>): Int =
       this@ResizingHtmlImageView.viewToModel(x, y, a, biasReturn)
+  }
+
+  private fun findFlowView(): FlowView? {
+    var view = parent
+    while (view != null && view !is FlowView) view = view.parent
+    return view as FlowView?
   }
 
   private fun Dimension.getSpan(axis: Int): Float = (if (axis == X_AXIS) width else height).toFloat()

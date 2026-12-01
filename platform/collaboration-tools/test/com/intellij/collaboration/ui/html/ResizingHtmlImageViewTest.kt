@@ -58,6 +58,15 @@ internal class ResizingHtmlImageViewTest {
   }
 
   @Test
+  fun `wide image after text fits the full width of the next row`(): Unit = timeoutRunBlocking {
+    val first = renderImage(Dimension(1000, 500), paneWidth = 200, body = { "<p>$it after</p>" })
+    val afterText = renderImage(Dimension(1000, 500), paneWidth = 200)
+
+    assertThat(afterText.image.size).isEqualTo(first.image.size)
+    assertThat(afterText.image.y).isGreaterThan(afterText.textTops.first())
+  }
+
+  @Test
   fun `tall image keeps the height limit`(): Unit = timeoutRunBlocking {
     val layout = renderImage(Dimension(200, 2000), paneWidth = 400)
 
