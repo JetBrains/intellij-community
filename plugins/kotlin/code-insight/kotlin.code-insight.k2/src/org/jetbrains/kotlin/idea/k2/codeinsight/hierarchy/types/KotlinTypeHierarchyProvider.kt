@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
+import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtFile
 
@@ -18,18 +19,17 @@ class KotlinTypeHierarchyProvider : HierarchyProvider {
 
         val editor = CommonDataKeys.EDITOR.getData(dataContext)
         if (editor != null) {
-            val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) as? KtFile ?: return null
-
             val targetElement = TargetElementUtil.findTargetElement(
                 editor, TargetElementUtil.ELEMENT_NAME_ACCEPTED or
                         TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED or
                         TargetElementUtil.LOOKUP_ITEM_ACCEPTED
-            )
+            )?.unwrapped
 
             if (targetElement is KtClassOrObject) {
                 return targetElement.takeIf { targetElement.name != null }
             }
 
+            val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) as? KtFile ?: return null
             val elementAtCaret = file.findElementAt(editor.caretModel.offset)
             var element = elementAtCaret
             while (element != null) {

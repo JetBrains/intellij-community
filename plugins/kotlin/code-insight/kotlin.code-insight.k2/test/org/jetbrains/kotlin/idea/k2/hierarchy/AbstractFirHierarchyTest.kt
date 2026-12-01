@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.hierarchy
 
-import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.ide.hierarchy.HierarchyBrowserBaseEx
 import com.intellij.ide.hierarchy.HierarchyProvider
 import com.intellij.ide.hierarchy.HierarchyTreeStructure
@@ -13,6 +12,7 @@ import com.intellij.ide.hierarchy.call.CalleeMethodsTreeStructure
 import com.intellij.ide.hierarchy.call.CallerMethodsTreeStructure
 import com.intellij.ide.hierarchy.type.TypeHierarchyTreeStructure
 import com.intellij.lang.LanguageExtension
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.PsiClass
@@ -118,8 +118,8 @@ abstract class AbstractFirHierarchyTest : KotlinHierarchyViewTestBase() {
     private fun getElementAtCaret(extension: LanguageExtension<HierarchyProvider>): PsiElement {
         val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document)
         val dataContext = createTextEditorBasedDataContext(project, editor, editor.caretModel.currentCaret)
-        return BrowseHierarchyActionBase.findProvider(extension, file, file, dataContext)?.getTarget(dataContext)
-            ?: BrowseHierarchyActionBase.findProvider(extension, TargetElementUtil.findTargetElement(editor, TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED or TargetElementUtil.ELEMENT_NAME_ACCEPTED), file, dataContext)?.getTarget(dataContext)
+        val element = CommonDataKeys.PSI_ELEMENT.getData(dataContext)
+        return BrowseHierarchyActionBase.findProvider(extension, element, file, dataContext)?.getTarget(dataContext)
             ?: throw RefactoringErrorHintException("Cannot apply action for element at caret")
     }
 
