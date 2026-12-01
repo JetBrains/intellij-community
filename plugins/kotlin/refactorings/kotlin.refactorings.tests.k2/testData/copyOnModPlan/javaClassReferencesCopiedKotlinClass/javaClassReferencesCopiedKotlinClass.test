@@ -1,0 +1,5 @@
+{
+  "filesToMove": ["foo/A.kt", "foo/J.java"],
+  "targetPackage": "bar",
+  "type": "COPY_FILES"
+}

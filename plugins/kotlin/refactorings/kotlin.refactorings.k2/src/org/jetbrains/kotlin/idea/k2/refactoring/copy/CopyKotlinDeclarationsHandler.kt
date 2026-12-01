@@ -20,6 +20,7 @@ import com.intellij.refactoring.BaseRefactoringProcessor
 import com.intellij.refactoring.MoveDestination
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.copy.CopyFilesOrDirectoriesDialog
+import com.intellij.refactoring.modplan.copy.impl.ModPlanCopyFlow
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.containers.MultiMap
@@ -139,6 +140,7 @@ class CopyKotlinDeclarationsHandler : AbstractCopyKotlinDeclarationsHandler() {
     override fun doCopy(elements: Array<out PsiElement>, defaultTargetDirectory: PsiDirectory?) {
 
         if (elements.isEmpty()) return
+        if (ModPlanCopyFlow.run(elements.first().project, elements, defaultTargetDirectory)) return
 
         if (!canCopyDeclarations(elements)) {
             val sourceFiles = getSourceFiles(elements) ?: return
@@ -259,12 +261,7 @@ class CopyKotlinDeclarationsHandler : AbstractCopyKotlinDeclarationsHandler() {
             val copiedFile = targetDirectory.copyFileFrom(targetFileName, fileToCopy)
 
             if (copiedFile is KtFile) {
-                //set the package statement first to ensure
-                // that the usages from the old package would be explicitly imported by shortenReferences of [retargetInternalUsagesForCopyFile]
-                if (fileToCopy.packageMatchesDirectoryOrImplicit()) {
-                    targetDirectoryFqName?.quoteIfNeeded()?.let { copiedFile.setPackageFqName(it) }
-                }
-                retargetInternalUsagesForCopyFile(fileToCopy, copiedFile)
+                updateCopiedFile(fileToCopy, copiedFile, targetDirectoryFqName)
             }
             copiedFile
         }
@@ -280,21 +277,9 @@ class CopyKotlinDeclarationsHandler : AbstractCopyKotlinDeclarationsHandler() {
         sourceData: SourceData, targetFile: KtFile
     ): RefactoringResult {
         val restoredInternalUsages = ArrayList<UsageInfo>()
-        val oldToNewElementsMapping = HashMap<KtNamedDeclaration, KtNamedDeclaration>()
 
         val copiedDeclaration = runWriteAction {
-            val newElements = sourceData.elementsToCopy.map { targetFile.add(it.copy()) as KtNamedDeclaration }
-
-            sourceData.elementsToCopy.zip(newElements).forEach { (original, newElement) ->
-                original.collectDescendantsOfType<KtNamedDeclaration>()
-                    .zip(newElement.collectDescendantsOfType<KtNamedDeclaration>())
-                    .toMap(oldToNewElementsMapping)
-            }
-
-            @Suppress("UNCHECKED_CAST")
-            retargetUsages(emptyList(), oldToNewElementsMapping as Map<PsiElement, PsiElement>, fromCopy = true)
-
-            newElements.singleOrNull()
+            copyDeclarations(sourceData.elementsToCopy, targetFile, emptyMap()).singleOrNull()
         }
 
         return RefactoringResult(targetFile, copiedDeclaration, restoredInternalUsages)
@@ -315,11 +300,61 @@ class CopyKotlinDeclarationsHandler : AbstractCopyKotlinDeclarationsHandler() {
 
         if (elements.isEmpty()) return MultiMap.empty()
 
-        return MultiMap<PsiElement, String>().apply {
-            putAllValues(checkVisibilityConflictsForInternalUsages(sourceData.elementsToCopy, elements, targetData.targetDirWrapper.pkgName, targetData.targetDirWrapper.baseDirectory))
-            putAllValues(checkModuleDependencyConflictsForInternalUsages(sourceData.elementsToCopy, elements, targetData.targetDirWrapper.baseDirectory))
-        }
+        return collectInternalUsageConflicts(
+            sourceData.elementsToCopy, elements, targetData.targetDirWrapper.pkgName, targetData.targetDirWrapper.baseDirectory,
+        )
     }
 
     override fun doClone(element: PsiElement) {}
+}
+
+/**
+ * @return the conflicts of the internal usages of the copied [elements], of which [elementsToCopy] are the top-level ones, in
+ * [targetDirectory]
+ */
+internal fun collectInternalUsageConflicts(
+    elementsToCopy: List<KtNamedDeclaration>,
+    elements: Collection<KtNamedDeclaration>,
+    targetPackage: FqName,
+    targetDirectory: PsiDirectory,
+): MultiMap<PsiElement, String> {
+    return MultiMap<PsiElement, String>().apply {
+        putAllValues(checkVisibilityConflictsForInternalUsages(elementsToCopy, elements, targetPackage, targetDirectory))
+        putAllValues(checkModuleDependencyConflictsForInternalUsages(elementsToCopy, elements, targetDirectory))
+    }
+}
+
+/**
+ * Gives [copiedFile], the copy of [fileToCopy], the package [targetPackage] if [fileToCopy] matches its directory, then points the internal
+ * usages of the copy to their targets.
+ */
+internal fun updateCopiedFile(fileToCopy: KtFile, copiedFile: KtFile, targetPackage: FqName?) {
+    //set the package statement first to ensure
+    // that the usages from the old package would be explicitly imported by shortenReferences of [retargetInternalUsagesForCopyFile]
+    if (fileToCopy.packageMatchesDirectoryOrImplicit()) {
+        targetPackage?.quoteIfNeeded()?.let { copiedFile.setPackageFqName(it) }
+    }
+    retargetInternalUsagesForCopyFile(fileToCopy, copiedFile)
+}
+
+/**
+ * Adds the copies of [declarations] to [targetFile], then points their internal usages to the copies; a usage of a key of [otherCopies]
+ * points to its value.
+ *
+ * @return the copies of [declarations]
+ */
+internal fun copyDeclarations(
+    declarations: List<KtNamedDeclaration>,
+    targetFile: KtFile,
+    otherCopies: Map<PsiElement, PsiElement>,
+): List<KtNamedDeclaration> {
+    val newElements = declarations.map { targetFile.add(it.copy()) as KtNamedDeclaration }
+    val oldToNewElementsMapping = HashMap(otherCopies)
+    declarations.zip(newElements).forEach { (original, newElement) ->
+        original.collectDescendantsOfType<KtNamedDeclaration>()
+            .zip(newElement.collectDescendantsOfType<KtNamedDeclaration>())
+            .toMap(oldToNewElementsMapping)
+    }
+    retargetUsages(emptyList(), oldToNewElementsMapping, fromCopy = true)
+    return newElements
 }

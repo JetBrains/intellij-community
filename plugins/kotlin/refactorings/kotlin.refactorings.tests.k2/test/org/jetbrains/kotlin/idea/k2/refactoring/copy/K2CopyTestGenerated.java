@@ -98,6 +98,11 @@ public class K2CopyTestGenerated extends AbstractK2CopyTest {
         runTest("testData/copy/copyFileFromDefaultPackageWithImpicitPrefix/copyFileFromDefaultPackageWithImpicitPrefix.test");
     }
 
+    @TestMetadata("copyFileImportingDeclarationsOfOldPackage/copyFileImportingDeclarationsOfOldPackage.test")
+    public void testCopyFileImportingDeclarationsOfOldPackage_CopyFileImportingDeclarationsOfOldPackage() throws Exception {
+        runTest("testData/copy/copyFileImportingDeclarationsOfOldPackage/copyFileImportingDeclarationsOfOldPackage.test");
+    }
+
     @TestMetadata("copyFileToRoot/copyFileToRoot.test")
     public void testCopyFileToRoot_CopyFileToRoot() throws Exception {
         runTest("testData/copy/copyFileToRoot/copyFileToRoot.test");
@@ -106,6 +111,11 @@ public class K2CopyTestGenerated extends AbstractK2CopyTest {
     @TestMetadata("copyFunCallQualificationWithParentheses/copyFunCallQualificationWithParentheses.test")
     public void testCopyFunCallQualificationWithParentheses_CopyFunCallQualificationWithParentheses() throws Exception {
         runTest("testData/copy/copyFunCallQualificationWithParentheses/copyFunCallQualificationWithParentheses.test");
+    }
+
+    @TestMetadata("copyFunctionCallingExtensionOfOldPackage/copyFunctionCallingExtensionOfOldPackage.test")
+    public void testCopyFunctionCallingExtensionOfOldPackage_CopyFunctionCallingExtensionOfOldPackage() throws Exception {
+        runTest("testData/copy/copyFunctionCallingExtensionOfOldPackage/copyFunctionCallingExtensionOfOldPackage.test");
     }
 
     @TestMetadata("copyKtFileToTextFile/copyKtFileToTextFile.test")
@@ -168,6 +178,11 @@ public class K2CopyTestGenerated extends AbstractK2CopyTest {
         runTest("testData/copy/copyMultipleFilesDirectoriesToNewDirectoryAsClassOrObject/copyMultipleFilesDirectoriesToNewDirectoryAsClassOrObject.test");
     }
 
+    @TestMetadata("copyMultipleFilesReferringToEachOther/copyMultipleFilesReferringToEachOther.test")
+    public void testCopyMultipleFilesReferringToEachOther_CopyMultipleFilesReferringToEachOther() throws Exception {
+        runTest("testData/copy/copyMultipleFilesReferringToEachOther/copyMultipleFilesReferringToEachOther.test");
+    }
+
     @TestMetadata("copyMultipleFilesToNewDirectory/copyMultipleFilesToNewDirectory.test")
     public void testCopyMultipleFilesToNewDirectory_CopyMultipleFilesToNewDirectory() throws Exception {
         runTest("testData/copy/copyMultipleFilesToNewDirectory/copyMultipleFilesToNewDirectory.test");
@@ -191,6 +206,11 @@ public class K2CopyTestGenerated extends AbstractK2CopyTest {
     @TestMetadata("copySingleClassWithRename/copySingleClassWithRename.test")
     public void testCopySingleClassWithRename_CopySingleClassWithRename() throws Exception {
         runTest("testData/copy/copySingleClassWithRename/copySingleClassWithRename.test");
+    }
+
+    @TestMetadata("copySingleClassWithSelfReferenceAndRename/copySingleClassWithSelfReferenceAndRename.test")
+    public void testCopySingleClassWithSelfReferenceAndRename_CopySingleClassWithSelfReferenceAndRename() throws Exception {
+        runTest("testData/copy/copySingleClassWithSelfReferenceAndRename/copySingleClassWithSelfReferenceAndRename.test");
     }
 
     @TestMetadata("copySingleClass/copySingleClass.test")

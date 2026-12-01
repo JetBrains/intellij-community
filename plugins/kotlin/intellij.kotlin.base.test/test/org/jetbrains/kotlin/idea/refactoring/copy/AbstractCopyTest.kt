@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
@@ -19,9 +20,13 @@ import org.jetbrains.kotlin.idea.refactoring.runRefactoringTest
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.utils.ifEmpty
 
-private enum class CopyAction : AbstractMultifileRefactoringTest.RefactoringAction {
+private typealias CopyElements = (Array<PsiElement>, PsiDirectory?) -> Unit
+
+private enum class CopyAction {
     COPY_FILES {
-        override fun runRefactoring(rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject) {
+        override fun runRefactoring(
+            rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject, copyElements: CopyElements
+        ) {
             val project = mainFile.project
             val elementsToCopy = config.getAsJsonArray("filesToMove").map {
                 val virtualFile = rootDir.findFileByRelativePath(it.asString)!!
@@ -32,12 +37,14 @@ private enum class CopyAction : AbstractMultifileRefactoringTest.RefactoringActi
                 elementsToCopy.flatMap { PsiTreeUtil.collectElementsOfType(it, KtClassOrObject::class.java) }
             else elementsToCopy
 
-            DEFAULT.runRefactoring(rootDir, mainFile, typesToCopy, config)
+            DEFAULT.runRefactoring(rootDir, mainFile, typesToCopy, config, copyElements)
         }
     },
 
     DEFAULT {
-        override fun runRefactoring(rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject) {
+        override fun runRefactoring(
+            rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject, copyElements: CopyElements
+        ) {
             val project = mainFile.project
 
             val elementsToCopy = elementsAtCaret.ifEmpty { listOf(mainFile) }.toTypedArray()
@@ -53,15 +60,32 @@ private enum class CopyAction : AbstractMultifileRefactoringTest.RefactoringActi
 
             project.copyNewName = config["newName"]?.asString
 
-            CopyHandler.doCopy(elementsToCopy, targetDirectory)
+            copyElements(elementsToCopy, targetDirectory)
         }
-    }
+    };
+
+    abstract fun runRefactoring(
+        rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject, copyElements: CopyElements
+    )
 }
 
 abstract class AbstractCopyTest : AbstractMultifileRefactoringTest() {
     companion object {
-        fun runCopyRefactoring(path: String, config: JsonObject, rootDir: VirtualFile, project: Project) {
-            val action = config["type"]?.asString?.let { CopyAction.valueOf(it) } ?: CopyAction.DEFAULT
+        fun runCopyRefactoring(
+            path: String,
+            config: JsonObject,
+            rootDir: VirtualFile,
+            project: Project,
+            copyElements: (Array<PsiElement>, PsiDirectory?) -> Unit = CopyHandler::doCopy,
+        ) {
+            val copyAction = config["type"]?.asString?.let { CopyAction.valueOf(it) } ?: CopyAction.DEFAULT
+            val action = object : AbstractMultifileRefactoringTest.RefactoringAction {
+                override fun runRefactoring(
+                    rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject
+                ) {
+                    copyAction.runRefactoring(rootDir, mainFile, elementsAtCaret, config, copyElements)
+                }
+            }
             runRefactoringTest(path, config, rootDir, project, action)
         }
     }
@@ -69,6 +93,10 @@ abstract class AbstractCopyTest : AbstractMultifileRefactoringTest() {
     override fun isEnabled(config: JsonObject): Boolean = config.get("enabledInK1")?.asBoolean != false
 
     override fun runRefactoring(path: String, config: JsonObject, rootDir: VirtualFile, project: Project) {
-        runCopyRefactoring(path, config, rootDir, project)
+        runCopyRefactoring(path, config, rootDir, project, ::copyElements)
+    }
+
+    protected open fun copyElements(elements: Array<PsiElement>, targetDirectory: PsiDirectory?) {
+        CopyHandler.doCopy(elements, targetDirectory)
     }
 }

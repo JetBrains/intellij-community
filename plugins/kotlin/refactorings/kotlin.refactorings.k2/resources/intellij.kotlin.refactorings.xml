@@ -96,6 +96,8 @@
             order="before javaProcessor"/>
     <refactoring.modPlanSafeDeleteProvider
             implementation="org.jetbrains.kotlin.idea.k2.refactoring.safeDelete.ModPlanKotlinSafeDeleteProvider"/>
+    <refactoring.modPlanCopyProvider
+            implementation="org.jetbrains.kotlin.idea.k2.refactoring.copy.ModPlanKotlinCopyProvider"/>
     <refactoring.changeSignatureUsageProcessor
             implementation="org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeSignatureUsageProcessor"/>
 

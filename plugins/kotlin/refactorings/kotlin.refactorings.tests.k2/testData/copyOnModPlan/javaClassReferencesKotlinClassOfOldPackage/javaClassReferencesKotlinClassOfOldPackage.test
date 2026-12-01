@@ -1,0 +1,4 @@
+{
+  "mainFile": "foo/J.java",
+  "targetPackage": "bar"
+}

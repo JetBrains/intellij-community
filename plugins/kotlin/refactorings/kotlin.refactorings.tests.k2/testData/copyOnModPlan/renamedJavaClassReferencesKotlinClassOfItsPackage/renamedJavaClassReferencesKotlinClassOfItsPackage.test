@@ -1,0 +1,5 @@
+{
+  "mainFile": "foo/J.java",
+  "targetPackage": "foo",
+  "newName": "J1"
+}

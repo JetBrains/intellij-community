@@ -1,0 +1,5 @@
+{
+  "filesToMove": ["foo/Foo.kt", "foo/User.kt"],
+  "targetPackage": "bar",
+  "type": "COPY_FILES"
+}

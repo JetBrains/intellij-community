@@ -401,17 +401,17 @@ sealed class K2MoveRenameUsageInfo(
                 }
                 usageInfo.refresh(c, referencedElement)
             }
-            val progress = ProgressManager.getInstance().progressIndicator.apply {
+            val progress = ProgressManager.getInstance().progressIndicator?.apply {
                 pushState()
                 isIndeterminate = false
             }
             try {
-                progress.text = KotlinBundle.message("retargeting.usages.progress")
+                progress?.text = KotlinBundle.message("retargeting.usages.progress")
                 val retargetedUsages = retargetMoveUsages(mapOf(fileCopy to internalUsages), emptyMap(), totalFileCount = 1)
-                progress.text = KotlinBundle.message("shortening.usages.progress")
+                progress?.text = KotlinBundle.message("shortening.usages.progress")
                 shortenUsages(retargetedUsages)
             } finally {
-                progress.popState()
+                progress?.popState()
             }
         }
 
@@ -468,20 +468,20 @@ sealed class K2MoveRenameUsageInfo(
         fun retargetUsages(usages: List<K2MoveRenameUsageInfo>, oldToNewMap: Map<PsiElement, PsiElement>, fromCopy: Boolean = false) {
             val externalUsages = externalUsagesSorted(usages)
             val internalUsages = restoreInternalUsagesSorted(oldToNewMap, fromCopy)
-            val progress = ProgressManager.getInstance().progressIndicator.apply {
+            val progress = ProgressManager.getInstance().progressIndicator?.apply {
                 pushState()
                 isIndeterminate = false
             }
             try {
-                progress.text = KotlinBundle.message("retargeting.usages.progress")
+                progress?.text = KotlinBundle.message("retargeting.usages.progress")
                 // Retarget external usages before internal usages to make sure imports in moved files are properly updated
                 val retargetedExternalUsages = retargetMoveUsages(externalUsages, oldToNewMap, externalUsages.size + internalUsages.size)
                 val retargetedInternalUsages = retargetMoveUsages(internalUsages, oldToNewMap, externalUsages.size + internalUsages.size)
-                progress.text = KotlinBundle.message("shortening.usages.progress")
+                progress?.text = KotlinBundle.message("shortening.usages.progress")
                 shortenUsages(retargetedExternalUsages.mergedWith(retargetedInternalUsages))
             } finally {
                 oldToNewMap.values.forEach { decl -> if (decl is KtElement) unMarkAllUsages(decl) }
-                progress.popState()
+                progress?.popState()
             }
         }
 
@@ -499,7 +499,7 @@ sealed class K2MoveRenameUsageInfo(
         ): Map<PsiFile, Map<PsiElement, PsiNamedElement>> {
             val progress = ProgressManager.getInstance().progressIndicator
             return usageInfosByFile.map { (file, usageInfos) ->
-                progress.text2 = file.virtualFile.presentableUrl
+                progress?.text2 = file.virtualFile?.presentableUrl ?: file.name
                 val usageMap = file to usageInfos.mapNotNull { usageInfo ->
                     val newDeclaration = (oldToNewMap[usageInfo.referencedElement] ?: usageInfo.referencedElement) as? PsiNamedElement
                         ?: return@mapNotNull null
@@ -514,7 +514,7 @@ sealed class K2MoveRenameUsageInfo(
                         qualifiedReference to newDeclaration
                     } else null
                 }.filter { it.first.isValid }.toMap()  // imports can become invalid because they are removed when binding element
-                progress.fraction += 1 / (totalFileCount * 2).toDouble()
+                progress?.fraction += 1 / (totalFileCount * 2).toDouble()
                 usageMap
             }.toMap()
         }
@@ -570,8 +570,8 @@ sealed class K2MoveRenameUsageInfo(
                     val qualifiedExpression = pointer.element ?: continue
                     qualifiedExpression.removeRootPrefix()
                 }
-                progress.text2 = file.virtualFile.presentableUrl
-                progress.fraction += 1 / (fileCount * 2).toDouble()
+                progress?.text2 = file.virtualFile?.presentableUrl ?: file.name
+                progress?.fraction += 1 / (fileCount * 2).toDouble()
             }
         }
     }
