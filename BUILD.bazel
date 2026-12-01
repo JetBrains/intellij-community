@@ -36,7 +36,11 @@ buildifier(
 )
 
 exports_files(
-    glob(["**/*.iml"]),
+    # An IDE writes an `.iml` file into the `.idea` folder of an opened nested project
+    glob(
+        ["**/*.iml"],
+        exclude = ["**/.idea/**"],
+    ),
     visibility = ["//visibility:public"],
 )
 
