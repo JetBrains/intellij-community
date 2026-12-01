@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jetbrains.markdown" type="repository">
-        <properties maven-id="org.jetbrains:markdown-jvm:0.7.18.4">
+        <properties maven-id="org.jetbrains:markdown-jvm:0.7.18.5">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/markdown-jvm/0.7.18.4/markdown-jvm-0.7.18.4.jar">
-              <sha256sum>2583649b49c71fe12904d9a5119c48b2c53d642bc8c2be0179540195e39a7ff3</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/markdown-jvm/0.7.18.5/markdown-jvm-0.7.18.5.jar">
+              <sha256sum>93c44bb5895014f1c8813843ee5d21bf3950fb216432d431ff3028b149977a1a</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -21,11 +21,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/markdown-jvm/0.7.18.4/markdown-jvm-0.7.18.4.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/markdown-jvm/0.7.18.5/markdown-jvm-0.7.18.5.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/markdown-jvm/0.7.18.4/markdown-jvm-0.7.18.4-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/markdown-jvm/0.7.18.5/markdown-jvm-0.7.18.5-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
