@@ -128,3 +128,74 @@ Three ideas were measured and rejected for this case:
 - The SLRU regex provider of the core: −25 % with `-Xint`, and it takes one global lock for each read.
 - A same-thread Caffeine executor, a lazy `TextMateLexerState` hash, and an index loop over the child rules.
   All three stay inside the noise.
+
+### The matcher searches the child rules of a node from a compiled form (December 2026)
+
+**What the code did.** `TextMateSyntaxMatcherImpl.matchRule` walked the child rules of a node on each lexer step.
+It searched each child pattern from the current offset, and it walked each grouping child with a recursive call.
+On `FileEditorManagerImpl.kt`, 10 014 steps made 152 821 regex calls.
+The match-rule cache had a hit rate of 19 %.
+
+**Why it was slow.** Most searches repeated an earlier search of the same line.
+A search from an earlier offset that found no match, or a match after the new offset, gives the same result.
+`RememberingLastMatchRegexFactory` knows this rule, but each call still went through the regex provider.
+With `-Xint`, the provider, the recursion and the state objects took more time than joni.
+
+**The change.** It has these parts:
+
+- `TextMateCompiledRule` holds the child rules of a node in a flat form.
+  It inlines the grouping children, keeps the fold of each group, and gives each distinct pattern one slot.
+  A per-thread search cache keeps the last search of each slot for the current line.
+  The cache uses the reuse rule above. A `\G` or `\A` pattern needs the same start and the same flags.
+- A `\K` pattern reuses a match only for the same start. `RememberingLastMatchRegexFactory` had the same error.
+- `RegexFirstBytes` finds the bytes that can start a match from the pattern text.
+  When the line holds none of them, the matcher gives no match without joni.
+- `LiteralAlternation` searches the patterns `(a|b)`, `(?:a|b)` and `\b(a|b)\b` of ASCII literals without joni.
+  The keyword and operator lists of most grammars have this form.
+- The IDE wiring drops the match-rule cache. A miss is now cheaper than a lookup.
+- The editor perf cases follow the new IDE wiring.
+
+The token dumps of 9 grammar samples stay the same at each commit.
+
+**Measured effect** on `FileEditorManagerImpl.kt`, thread CPU of one lex, median of three JVMs.
+"Before" has the regex cache change of the previous section:
+
+| Case | Before | After |
+|---|---|---|
+| first lex, `-Xint` | 1451 ms | 409 ms (−72 %) |
+| first lex, JIT on | 121 ms | 66 ms (−45 %) |
+| warm lex, JIT on | 22 ms | 6 ms (−73 %) |
+
+`TextMateLexerPerformanceTest`, median of the attempt.median of three runs. The editor cases use the new wiring after the change.
+The PowerShell, long-line and Java cases swing by about 25 % between runs:
+
+| Case | Before | After |
+|---|---|---|
+| `testPerformance` | 215 ms | 189 ms |
+| `testPerformanceSlruCache` | 297 ms | 239 ms |
+| `testPerformanceCaffeineRegexFactoryCache` | 426 ms | 238 ms |
+| `testPerformanceNoCache` | 6207 ms | 2301 ms |
+| `testPerformancePowerShell` | 1229 ms | 761 ms |
+| `testPerformanceLongLines` | 337 ms | 221 ms |
+| `testPerformanceKotlinFirstLex` | 22 ms | 4 ms |
+
+**The part of each change.** Each row removes one part from the whole change and measures the first lex of
+`FileEditorManagerImpl.kt` again. The whole change gives 409 ms with `-Xint`, 66 ms with JIT and 6 ms warm:
+
+| Removed part | `-Xint` | JIT | warm |
+|---|---|---|---|
+| the compiled form, with the filter and the literal search | 1505 ms | 118 ms | 24 ms |
+| `RegexFirstBytes` | 583 ms | 74 ms | 8 ms |
+| `LiteralAlternation` | 815 ms | 84 ms | 10 ms |
+| the `(a\|b)` form of `LiteralAlternation` | 510 ms | 72 ms | 6 ms |
+| the match-rule cache drop of the IDE wiring | 517 ms | 74 ms | 6 ms |
+| no expiry of the regex cache | 432 ms | 69 ms | 6 ms |
+
+The regex cache change also gives `testPerformancePowerShell` 1002 ms -> 761 ms.
+
+Ideas that were measured or examined and rejected:
+
+- Flatten the groups into one list. The fold of each group can choose another match, so the tokens change.
+- Keep the regex facades in the compiled rule. The provider can close a facade after `withRegex`.
+- Drop the match-rule cache before the other changes. The gain was inside the noise.
+- A first-byte filter for `(?i)` patterns. PowerShell needs it, but case folding makes the analysis larger. It is left for later.
