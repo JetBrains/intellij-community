@@ -38,6 +38,7 @@ import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.FrameTitleBuilder
+import com.intellij.openapi.wm.impl.ProjectFrameHelper
 import com.intellij.openapi.workspace.WorkspaceManager
 import com.intellij.openapi.workspace.impl.ProjectWorkspaceManagerImpl
 import com.intellij.platform.project.registerNewProjectId
@@ -224,7 +225,9 @@ open class ProjectImpl(parent: ComponentManagerImpl, private val isLightTestProj
         if (IdeFrameGuests.isFrameGuest(this@ProjectImpl)) return@launch
         (app as? ComponentManagerEx)?.getServiceAsyncIfDefined(WindowManager::class.java)?.getFrame(this@ProjectImpl)?.let { frame ->
           (app as? ComponentManagerEx)?.getServiceAsyncIfDefined(FrameTitleBuilder::class.java)?.getProjectTitle(this@ProjectImpl)?.let { title ->
-            frame.title = title
+            // the frame helper keeps the project part of the title, and builds the title from it at each change of the file
+            val frameHelper = ProjectFrameHelper.getFrameHelper(frame)
+            if (frameHelper == null) frame.title = title else frameHelper.updateTitle(title, this@ProjectImpl)
           }
         }
       }
