@@ -249,6 +249,10 @@ class TextMateSyntaxMatcherImpl(
         // the line holds no byte that can start a match
         return MatchData.NOT_MATCHED
       }
+      val literals = leaf.literals
+      if (literals != null && (!literals.wordBoundaries || string.isAllAscii())) {
+        return literals.search(string.bytes, byteOffset.offset)
+      }
     }
     return regexProvider.withRegex(leaf.pattern) { regex ->
       regex.match(string = string,

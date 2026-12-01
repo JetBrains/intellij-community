@@ -5,6 +5,7 @@ import org.jetbrains.plugins.textmate.concurrent.TextMateThreadLocal
 import org.jetbrains.plugins.textmate.createTextMateThreadLocal
 import org.jetbrains.plugins.textmate.language.syntax.SyntaxNodeDescriptor
 import org.jetbrains.plugins.textmate.regex.MatchData
+import org.jetbrains.plugins.textmate.regex.LiteralAlternation
 import org.jetbrains.plugins.textmate.regex.RegexAnchors
 import org.jetbrains.plugins.textmate.regex.RegexFirstBytes
 import org.jetbrains.plugins.textmate.regex.TextMateByteSet
@@ -39,6 +40,8 @@ internal class TextMateCompiledRule private constructor(
     val hasMatchStartReset: Boolean,
     /** The bytes that can start a match, see [RegexFirstBytes]. Null when any byte can start a match. */
     val firstBytes: TextMateByteSet?,
+    /** The pattern as literals, searched without the regex provider. Null when the pattern has another form. */
+    val literals: LiteralAlternation?,
   )
 
   /** A child that only groups other rules. Its entries are matched like the entries of the compiled rule. */
@@ -117,7 +120,8 @@ internal class TextMateCompiledRule private constructor(
                       hasBeginPositionAnchor = same.hasBeginPositionAnchor,
                       hasBeginStringAnchor = same.hasBeginStringAnchor,
                       hasMatchStartReset = same.hasMatchStartReset,
-                      firstBytes = same.firstBytes)
+                      firstBytes = same.firstBytes,
+                      literals = same.literals)
         }
         val anchors = RegexAnchors.of(pattern)
         return Leaf(node = child,
@@ -127,7 +131,8 @@ internal class TextMateCompiledRule private constructor(
                     hasBeginPositionAnchor = anchors.hasBeginPositionAnchor,
                     hasBeginStringAnchor = anchors.hasBeginStringAnchor,
                     hasMatchStartReset = anchors.hasMatchStartReset,
-                    firstBytes = RegexFirstBytes.of(pattern)).also {
+                    firstBytes = RegexFirstBytes.of(pattern),
+                    literals = LiteralAlternation.of(pattern)).also {
           patterns[patternString] = it
           slotPatterns.add(patternString)
         }

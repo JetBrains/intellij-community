@@ -583,4 +583,51 @@ class TextMateLexerCoreTest {
       source.test: [2, 3], {b}
     """.trimIndent())
   }
+
+  @Test
+  fun `a keyword alternation matches only whole words`() {
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [ { "match": "\\b(in|init)\\b", "name": "keyword" } ]
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "init in initx _in in_", """
+      source.test keyword: [0, 4], {init}
+      source.test: [4, 5], { }
+      source.test keyword: [5, 7], {in}
+      source.test: [7, 21], { initx _in in_}
+    """.trimIndent())
+  }
+
+  @Test
+  fun `a non-ASCII letter after a keyword is a part of the word`() {
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [ { "match": "\\b(in)\\b", "name": "keyword" } ]
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "inö éin in", """
+      source.test: [0, 8], {inö éin }
+      source.test keyword: [8, 10], {in}
+    """.trimIndent())
+  }
+
+  @Test
+  fun `the first literal of an alternation wins over a longer later one`() {
+    val grammar = """
+      {
+        "scopeName": "source.test",
+        "patterns": [ { "match": "(=|==|\\+)", "name": "operator" } ]
+      }
+    """.trimIndent()
+    assertTokenize(grammar, "a==b+", """
+      source.test: [0, 1], {a}
+      source.test operator: [1, 2], {=}
+      source.test operator: [2, 3], {=}
+      source.test: [3, 4], {b}
+      source.test operator: [4, 5], {+}
+    """.trimIndent())
+  }
 }

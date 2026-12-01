@@ -74,7 +74,7 @@ class TextMateStringImpl private constructor(val bytes: ByteArray): TextMateStri
     return byteSet ?: TextMateByteSet.of(bytes).also { byteSet = it }
   }
 
-  private fun isAllAscii(): Boolean {
+  internal fun isAllAscii(): Boolean {
     var a = allAscii
     if (a < 0) {
       a = if (bytes.all { it >= 0 }) 1 else 0
