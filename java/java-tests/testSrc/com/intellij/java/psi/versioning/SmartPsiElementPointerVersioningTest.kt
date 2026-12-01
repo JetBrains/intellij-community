@@ -28,6 +28,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.impl.PsiDocumentManagerEx
+import com.intellij.psi.impl.smartPointers.SelfElementInfo
 import com.intellij.psi.impl.smartPointers.SmartPointerAnchorProvider
 import com.intellij.psi.impl.smartPointers.SmartPointerEx
 import com.intellij.psi.impl.smartPointers.SmartPsiElementPointerImpl
@@ -642,6 +643,80 @@ internal class SmartPsiElementPointerVersioningTest {
 
       runReadActionBlocking {
         assertNotNull(newPointerRef.get()?.range)
+      }
+    }
+
+  /**
+   * A forked timeline with a cached `MarkerCache` entry does not see a pointer created later on the main timeline.
+   * Marker cache invalidation across timelines is not supported for simplicity.
+   */
+  @Test
+  fun `a forked timeline does not see ranges of a pointer created on the main timeline after the fork cached markers`(): Unit =
+    pointerTest { pointer, _ ->
+      val insertion = "// pending\n"
+      edit(0, insertion, commit = false)
+
+      val forkCachedMarkers = CountDownLatch(1)
+      val secondPointerCreated = CountDownLatch(1)
+      val secondPointerRef = AtomicReference<SmartPointerEx<PsiField>>()
+      val secondBaseRangeRef = AtomicReference<TextRange>()
+
+      val worker = async(Dispatchers.Default) {
+        awaitBarrier(forkCachedMarkers)
+        try {
+          runReadActionBlocking {
+            val afterField = file.classes.single().fields.single { it.name == "after" }
+            val secondPointer = SmartPointerManager.createPointer(afterField) as SmartPointerEx<PsiField>
+            assertNotNull(secondPointer.range)
+            secondBaseRangeRef.set(TextRange.create(assertNotNull(secondPointer.psiRange)))
+            secondPointerRef.set(secondPointer)
+          }
+        }
+        finally {
+          secondPointerCreated.countDown()
+        }
+      }
+
+      val (forkedRange, forkedPsiRange) = try {
+        PsiDocumentManager.getInstance(project).allowIsolatedCommits(document) {
+          assertNotNull(pointer.range)
+          forkCachedMarkers.countDown()
+          awaitBarrier(secondPointerCreated)
+          val secondPointer = assertNotNull(secondPointerRef.get())
+          val rangeBeforeCommit = secondPointer.range.asTextRange()
+          PsiDocumentManager.getInstance(project).commitDocument(document)
+          val psiRangeAfterCommit = secondPointer.psiRange.asTextRange()
+          rangeBeforeCommit to psiRangeAfterCommit
+        }
+      }
+      finally {
+        forkCachedMarkers.countDown()
+        worker.asCompletableFuture().join()
+      }
+
+      val secondBaseRange = assertNotNull(secondBaseRangeRef.get())
+      assertNull(forkedRange, "The fork reuses its cached markers and does not compute a range for the new pointer")
+      assertEquals(secondBaseRange, forkedPsiRange, "The lightweight commit reuses the cached markers and does not shift the new pointer")
+    }
+
+  /**
+   * Switching a `SelfElementInfo` inside an isolated timeline must not clear its shared `anchorIdentikit`
+   * on the main timeline.
+   */
+  @Test
+  fun `switching a pointer inside a forked timeline does not clear its anchor identikit on the main timeline`(): Unit =
+    pointerTest { pointer, v0 ->
+      val getElementInfo = SmartPsiElementPointerImpl::class.java.getDeclaredMethod("getElementInfo")
+      getElementInfo.isAccessible = true
+      val selfInfo = getElementInfo.invoke(pointer) as SelfElementInfo
+      PsiDocumentManager.getInstance(project).allowIsolatedCommits(document) {
+        assertFrozenAccess()
+        selfInfo.switchToAnchor(v0.element)
+      }
+
+      clearCache(pointer)
+      runReadActionBlocking {
+        assertSame(v0.element, pointer.element, "The main timeline must still restore the anchored element after cache clear")
       }
     }
 

@@ -128,6 +128,8 @@ internal class DocumentUncommittedStateManager(private val project: Project) : P
 
     fun getEventsSince(): List<DocumentEvent> = events.sliceFrom(watermark)
 
+    fun getEventsUntil(end: Int): List<DocumentEvent> = events.slice(watermark, end)
+
     fun hasEventsSince(): Boolean = events.size > watermark
 
     companion object {
@@ -171,14 +173,17 @@ internal class DocumentUncommittedStateManager(private val project: Project) : P
       size = currentSize + 1
     }
 
-    fun sliceFrom(from: Int): List<DocumentEvent> {
+    fun sliceFrom(from: Int): List<DocumentEvent> = slice(from, size)
+
+    fun slice(from: Int, to: Int): List<DocumentEvent> {
       // Read the size first. The larger array is published before the size can exceed the old array length.
       val currentSize = size
       val currentData = data
-      if (from >= currentSize) {
+      val actualTo = minOf(to, currentSize)
+      if (from >= actualTo) {
         return emptyList()
       }
-      val slice = Array(currentSize - from) { currentData[from + it]!! }
+      val slice = Array(actualTo - from) { currentData[from + it]!! }
       return Collections.unmodifiableList(slice.asList())
     }
   }
@@ -247,6 +252,8 @@ internal class DocumentUncommittedStateManager(private val project: Project) : P
     }
     peek(document)?.main?.appendEvent(event)
   }
+
+  fun getCurrentBaseline(document: Document): Baseline? = baseline(document)
 
   /** The text that the PSI of the current timeline matches, or `null` when the document has no pending change. */
   fun getLastCommittedText(document: Document): FrozenDocument? = baseline(document)?.frozen

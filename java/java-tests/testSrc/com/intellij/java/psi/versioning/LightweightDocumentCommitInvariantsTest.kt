@@ -32,6 +32,7 @@ import com.intellij.psi.impl.DocumentCommitProcessor
 import com.intellij.psi.impl.IsolatedTimelineWatcher
 import com.intellij.psi.impl.PsiDocumentManagerBase
 import com.intellij.psi.impl.PsiDocumentManagerEx
+import com.intellij.psi.impl.smartPointers.SmartPsiElementPointerImpl
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.psi.impl.source.tree.mvcc.PsiVersioningGarbageCollector
 import com.intellij.psi.util.PsiTreeUtil
@@ -86,6 +87,11 @@ internal class LightweightDocumentCommitInvariantsTest {
         }
       }
     """.trimIndent()
+
+    private const val ADDED_METHOD = "  void added() {\n  }\n\n"
+
+    /** The text that a test inserts at the start of the document. */
+    private const val LEADING_COMMENT = "// leading\n"
   }
 
   private val _project = projectFixture(openAfterCreation = true)
@@ -1006,6 +1012,181 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
+   * A lightweight commit must move the smart pointer ranges of its forked timeline.
+   * The committed range of a pointer is versioned, so in the fork it must match the forked PSI.
+   * The main timeline keeps its committed range until a real commit.
+   *
+   * ```
+   * pointer = a smart pointer to existing(), with the range R
+   * insert added() before existing()          // R moves to R'
+   * allowIsolatedCommits(document) {
+   *   commitDocument(document)
+   *   assert pointer.range == R' and pointer.psiRange == R'
+   * }
+   * assert pointer.range == R' and pointer.psiRange == R in the main timeline
+   * ```
+   */
+  @Test
+  fun `a lightweight commit moves the smart pointer ranges of its forked timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val pointer = readAction { SmartPointerManager.createPointer(methodAt(currentPsiFile(document), "existing")) }
+    val baseRange = readAction { TextRange.create(pointer.range!!) }
+    val movedRange = baseRange.shiftRight(ADDED_METHOD.length)
+
+    val forkedRanges = withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        pointer.range?.let { TextRange.create(it) } to pointer.psiRange?.let { TextRange.create(it) }
+      }
+    }
+
+    Assertions.assertEquals(movedRange to movedRange, forkedRanges,
+                            "In the fork, the document range and the committed range must match the forked PSI")
+    readAction {
+      Assertions.assertEquals(movedRange, TextRange.create(pointer.range!!))
+      Assertions.assertEquals(baseRange, TextRange.create(pointer.psiRange!!), "The main timeline must keep its committed range")
+    }
+  }
+
+  /**
+   * A range that a forked timeline computes must not reach the main timeline.
+   * The tracker of a file caches the ranges after the uncommitted events, and it identifies the cache by the event count.
+   * A forked timeline has another baseline, so the same count describes other events.
+   *
+   * ```
+   * pointer = a smart pointer to existing(), with the range R
+   * insert added() before existing()                   // event 1
+   * allowIsolatedCommits(document) { commitDocument(document) }
+   * insert a comment at the start                      // event 2
+   * allowIsolatedCommits(document) { pointer.range }   // the fork applies event 2 only
+   * assert pointer.range in the main timeline is R moved by both insertions
+   * a real commit
+   * assert pointer.psiRange is R moved by both insertions, and the pointer finds existing()
+   * ```
+   */
+  @Test
+  fun `a range that a forked timeline computes does not change the ranges of the main timeline`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val pointer = readAction { SmartPointerManager.createPointer(methodAt(currentPsiFile(document), "existing")) }
+    val baseRange = readAction { TextRange.create(pointer.range!!) }
+    val movedRange = baseRange.shiftRight(ADDED_METHOD.length + LEADING_COMMENT.length)
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+      }
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(0, LEADING_COMMENT)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        pointer.range
+      }
+    }
+
+    readAction {
+      Assertions.assertEquals(movedRange, pointer.range?.let { TextRange.create(it) },
+                              "The main timeline must apply its own events to its own committed range")
+    }
+    writeCommandAction(project, "") {
+      documentManager.commitDocument(document)
+    }
+    readAction {
+      Assertions.assertEquals(movedRange, pointer.psiRange?.let { TextRange.create(it) })
+      Assertions.assertSame(methodAt(currentPsiFile(document), "existing"), pointer.element, "The pointer must survive the real commit")
+    }
+  }
+
+  /**
+   * A lightweight commit does not update a stub-backed smart pointer whose range was not queried beforehand.
+   * Stub-backed smart pointers are not supported in versioned environments (IJPL-255856).
+   */
+  @Test
+  fun `a lightweight commit does not update a stub-backed smart pointer whose range was not queried beforehand`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val pointer = readAction {
+      val method = methodAt(currentPsiFile(document), "existing")
+      SmartPointerManager.createPointer(method) as SmartPsiElementPointerImpl<PsiMethod>
+    }
+
+    val (forkedRange, forkedPsiRange, restoredName) = withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        pointer.cacheElement(null)
+        Triple(
+          pointer.range?.let(TextRange::create),
+          pointer.psiRange?.let(TextRange::create),
+          pointer.element?.name,
+        )
+      }
+    }
+
+    Assertions.assertNull(forkedRange, "A stub-backed smart pointer does not resolve its document range in a forked timeline")
+    Assertions.assertNull(forkedPsiRange, "A lightweight commit does not switch a stub-backed smart pointer to an AST range")
+    Assertions.assertNull(restoredName, "A stub-backed smart pointer does not restore its element in a forked timeline")
+  }
+
+  /**
+   * A lightweight commit must keep a smart pointer's cached element and committed range consistent after reparse.
+   */
+  @Test
+  fun `a lightweight commit keeps smart pointer cached element consistent with its committed range`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val pointer = readAction {
+      val method = methodAt(currentPsiFile(document), "existing")
+      val pointer = SmartPointerManager.createPointer(method) as SmartPsiElementPointerImpl<PsiMethod>
+      Assertions.assertNotNull(pointer.range)
+      Assertions.assertNotNull(pointer.element)
+      pointer
+    }
+
+    val (elementBeforeClear, psiRange, elementAfterClear) = withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        val nameStart = document.text.indexOf("existing")
+        // Delete the anchor identifier in one edit so its range marker is invalidated, then insert a new name so the method survives reparse.
+        document.deleteString(nameStart, nameStart + "existing".length)
+        document.insertString(nameStart, "renamed")
+      }
+      documentManager.allowIsolatedCommits(document) {
+        documentManager.commitDocument(document)
+        val beforeClear = pointer.element
+        val range = pointer.psiRange?.let(TextRange::create)
+        pointer.cacheElement(null)
+        val afterClear = pointer.element
+        Triple(beforeClear, range, afterClear)
+      }
+    }
+
+    if (elementBeforeClear != null) {
+      Assertions.assertNotNull(psiRange, "A pointer that returns a cached element must also have a non-null psiRange")
+      Assertions.assertTrue(
+        elementBeforeClear === elementAfterClear,
+        "Clearing the element cache must not change the restored element (afterClear was ${if (elementAfterClear == null) "null" else "different"})",
+      )
+    }
+    else {
+      Assertions.assertNull(psiRange)
+      Assertions.assertNull(elementAfterClear)
+    }
+  }
+
+  /**
    * Creates a document that only the returned reference holds, and leaves an isolated timeline with a forked commit for it.
    *
    * This function does not suspend, so no coroutine frame keeps the document after it returns.
@@ -1059,6 +1240,13 @@ internal class LightweightDocumentCommitInvariantsTest {
       PsiTestUtil.checkFileStructure(psiFile)
       Assertions.assertEquals(BASE_TEXT, psiFile.text)
     }
+  }
+
+  private fun methodAt(file: PsiFile, name: String): PsiMethod {
+    val offset = file.text.indexOf("void $name(")
+    require(offset >= 0) { "No method '$name' in: ${file.text}" }
+    val leaf = file.findElementAt(offset + "void ".length)
+    return PsiTreeUtil.getParentOfType(leaf, PsiMethod::class.java) ?: error("No method at the offset $offset")
   }
 
   private fun currentPsiFile(document: Document): PsiFile {

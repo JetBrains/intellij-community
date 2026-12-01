@@ -159,9 +159,12 @@ class SmartPointerTracker(initialModCount: Long) {
   @JvmName("updatePointerTargetsAfterReparse")
   @Synchronized
   internal fun updatePointerTargetsAfterReparse() {
+    val inVersionedEnv = InternalPsiVersioning.isInsideVersioningButNotLocks()
     selfInfoList.processAlivePointers { pointer ->
       if (pointer !is SmartPsiFileRangePointerImpl) {
-        updatePointerTarget(pointer, pointer.psiRange)
+        if (!inVersionedEnv || (pointer.selfInfo as? AnchorElementInfo)?.isStubBased != true) {
+          updatePointerTarget(pointer, pointer.psiRange)
+        }
       }
       true
     }

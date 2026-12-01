@@ -56,6 +56,9 @@ internal class AnchorElementInfo : SelfElementInfo {
   private val stubId: Int
     get() = myStubElementTypeAndId.toInt()
 
+  internal val isStubBased: Boolean
+    get() = stubId != -1
+
   override fun restoreElement(manager: SmartPointerManagerEx): PsiElement? {
     if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
       // At this point, it is not allowed to touch stubs in versioned environment, and the PSI restoration should be performed by syntax trees
