@@ -11,6 +11,7 @@ import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiManager
+import com.intellij.python.pyproject.model.api.pyProjectTomlDependencyTracker
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
@@ -42,11 +43,12 @@ class PyResolveCachesInvalidator(private val project: Project, private val corou
   val modificationTracker: ModificationTracker get() = tracker
 
   /**
-   * The dependencies of a [PythonPathCache]. Its results come from the roots, the interpreter and the files in the roots.
-   * A content change of a file does not change them.
+   * The dependencies of a [PythonPathCache]. Its results come from the roots, the interpreter, the dependencies that a
+   * `pyproject.toml` declares, and the files in the roots. A content change of a file does not change them.
    */
   val pathCacheDependencies: Array<Any>
-    get() = arrayOf(tracker, pathCacheTracker, ProjectRootManager.getInstance(project), VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
+    get() = arrayOf(tracker, pathCacheTracker, ProjectRootManager.getInstance(project), pyProjectTomlDependencyTracker(project),
+                    VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
 
   /** Drops each [PythonPathCache] of the project, for a change that no dependency in [pathCacheDependencies] reports. */
   fun dropPathCaches() {

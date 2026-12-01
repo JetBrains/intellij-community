@@ -21,7 +21,10 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.psi.util.QualifiedName
 import com.intellij.testFramework.utils.vfs.createDirectory
+import com.jetbrains.python.psi.resolve.fromModule
+import com.jetbrains.python.psi.resolve.resolveQualifiedName
 import com.jetbrains.python.project.dependencies
 import com.jetbrains.python.project.findPyProjectByName
 import com.jetbrains.python.project.name
@@ -102,11 +105,40 @@ internal class PyProjectTomlKeptModuleTest {
     assertThat(readAction { app.dependencies.map { it.name } }).describedAs("The Python project depends on the record").containsExactly("lib")
   }
 
+  /**
+   * The record of a dependency changes no root, so the resolve caches must follow the record. Before the change `app`
+   * resolved `lib` to nothing, and that answer must not stay.
+   */
+  @TestFor(issues = ["PY-94456"])
+  @Test
+  fun `resolve follows a dependency that a pyproject toml adds`(): Unit = timeoutRunBlocking(30.seconds) {
+    edtWriteAction {
+      val lib = f.root.createDirectory("lib")
+      lib.writePyprojectTomlWithProject("lib")
+      lib.createDirectory("src").createDirectory("lib").createChildData(this, "__init__.py")
+      f.root.createDirectory("app").writePyprojectTomlWithProject("app")
+    }
+    f.reloadProject()
+    assertThat(resolveLibFromApp()).describedAs("Without the dependency app does not resolve lib").isEmpty()
+
+    writeAppThatDependsOnLib()
+    f.reloadProject()
+
+    assertThat(f.writtenModuleDeps("app")).describedAs("The model writes no module dependency, so no root changes").isEmpty()
+    assertThat(resolveLibFromApp()).describedAs("With the dependency app resolves lib").isNotEmpty()
+  }
+
+  @Suppress("DEPRECATION")
+  private suspend fun resolveLibFromApp() = readAction {
+    val app = requireNotNull(f.project.findPyProjectByName("app")).residesOnModule
+    resolveQualifiedName(QualifiedName.fromDottedString("lib"), fromModule(app))
+  }
+
   /** Two `pyproject.toml` files: `app` depends on `lib` by its path. */
   private suspend fun writeAppThatDependsOnLib() {
     edtWriteAction {
-      f.root.createDirectory("lib").writePyprojectTomlWithProject("lib")
-      f.root.createDirectory("app").writePyprojectToml("""
+      (f.root.findChild("lib") ?: f.root.createDirectory("lib")).writePyprojectTomlWithProject("lib")
+      (f.root.findChild("app") ?: f.root.createDirectory("app")).writePyprojectToml("""
         [project]
         name = "app"
         dependencies = ["lib"]

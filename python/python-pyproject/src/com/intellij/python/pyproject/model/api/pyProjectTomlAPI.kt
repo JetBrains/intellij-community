@@ -2,12 +2,15 @@ package com.intellij.python.pyproject.model.api
 
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.pyproject.model.internal.getPyProjectTomlFileImpl
 import com.intellij.python.pyproject.model.internal.isPyProjectTomlBasedImpl
+import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlDependencyTracker
 import com.intellij.python.pyproject.model.internal.workspaceBridge.cleanupPyProjectBasedModulesImpl
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getPythonDependenciesImpl
 import com.jetbrains.python.project.PyProject
+import org.jetbrains.annotations.ApiStatus
 
 
 /**
@@ -42,3 +45,11 @@ suspend fun cleanupPyProjectBasedModules(project: Project): Unit = cleanupPyProj
  * Reads `ModuleRootManager.dependencies` under a `readAction`; callers do not need to wrap this.
  */
 suspend fun PyProject.getPythonDependencies(): Set<PyProject> = getPythonDependenciesImpl()
+
+/**
+ * Changes when a `pyproject.toml` of [project] declares other dependencies. The model records them and writes no module
+ * dependency by default, so no root changes. A cache that reads the dependencies, such as a resolve cache, depends on
+ * this tracker.
+ */
+@ApiStatus.Internal
+fun pyProjectTomlDependencyTracker(project: Project): ModificationTracker = PyProjectTomlDependencyTracker.getInstance(project)
