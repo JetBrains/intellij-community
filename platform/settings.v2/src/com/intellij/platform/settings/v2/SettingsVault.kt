@@ -70,12 +70,18 @@ interface SettingsVault {
    * shutdown, a project close, a save before a commit or a branch switch. Only the persistence is forced. The model in
    * memory is already current, so a reader sees no change. The caller must stop the source of writes first, because a
    * write after the flush starts may not be included.
+   *
+   * First it waits for the asynchronous writes that were queued before the call (ADR 00O7S2). See
+   * [SettingsMutationBuilder.applyAsync].
    */
   suspend fun flush(scopeContext: SettingsContext)
 
   /** Writes [value] for [key] at [context] or the nearest parent that takes it. Backs [SettingsKey.set], which holds the contract. */
   @Throws(ReadOnlySettingsException::class, SettingsValidationException::class)
   suspend fun <T> set(context: SettingsContext, key: SettingsKey<T>, value: T)
+
+  /** Queues the write of [set] and returns at once. Backs [SettingsKey.setAsync], which holds the contract. */
+  fun <T> setAsync(context: SettingsContext, key: SettingsKey<T>, value: T)
 
   /**
    * Copies the [from] slot of [mapKey] to [to] at [context]. It **broadcasts** the change to every provider and

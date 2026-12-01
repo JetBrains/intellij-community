@@ -47,6 +47,12 @@ suspend fun <T> SettingsKey<T>.setValue(value: T): Unit = set(SettingsContext.ap
 suspend fun <T> SettingsKey<T>.setValue(value: T, project: Project): Unit =
   set(SettingsContext.project(project), value)
 
+// --- Writes (asynchronous) -------------------------------------------------------------------------
+
+/** Queues a write of [value] at the application level, and returns at once. See [SettingsKey.setAsync]. */
+@Experimental
+fun <T> SettingsKey<T>.setAsync(value: T): Unit = setAsync(SettingsContext.app(), value)
+
 // --- Context-side read/write, for code that already holds a context --------------------------------
 
 /** Reads [key] against this context, as `context[key]`. See [SettingsKey.get]. */

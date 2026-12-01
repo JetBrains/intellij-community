@@ -312,6 +312,19 @@ open class SettingsKey<T>(
   }
 
   /**
+   * Queues a write of [value] at [context] as [set] does it, and returns at once. Use it where the caller can neither
+   * suspend nor block, such as on the EDT. The vault applies the queued writes one by one, in the order of the calls,
+   * so the last call wins (ADR 00O7S2).
+   *
+   * A failed write is logged, and the writes queued after it still apply. A read right after the call can return the
+   * old value. Follow the key through a [SettingsChangeListener] to see the new value. [SettingsVault.flush] waits for
+   * the writes queued before it. See [SettingsMutationBuilder.applyAsync] for a batch.
+   */
+  fun setAsync(context: SettingsContext, value: T) {
+    SettingsVault.getInstance().setAsync(context, this, value)
+  }
+
+  /**
    * Checks [value] against this key's [validator]. It never throws, so a UI can call it live on user input before a
    * write. A write performs the same check and throws [SettingsValidationException] on failure (ADR 0042). A
    * validator that throws counts as a rejection, and the engine logs the error.

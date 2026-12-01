@@ -24,7 +24,9 @@ the same suspend write.
 ## Consequences
 
 - Any code can read a setting, with no coroutine.
-- A write needs a coroutine, or the blocking bridge.
+- A write needs a coroutine, or the blocking bridge. A caller on the EDT, which can use neither, has the asynchronous
+  calls of
+  [ADR 00O7S2](./00O7S2-the-asynchronous-writes-land-in-the-order-of-the-calls-through-one-queue-of-the-vault.md).
 - One read API, so no caller picks between stale and fresh.
 - An interface element does not wait for its write, so the UI does not lag. Until the write lands, the element can
   show the old stored value. It follows the storage through a read or a change listener.

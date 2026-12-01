@@ -43,6 +43,7 @@ import com.intellij.platform.settings.v2.impl.cache.SettingsSnapshotCache
 import com.intellij.platform.settings.v2.impl.cache.isSnapshotCacheEnabled
 import com.intellij.platform.settings.v2.impl.providers.AppDefaultsLayerProvider
 import com.intellij.platform.settings.v2.impl.providers.AppLayerProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -128,6 +129,13 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   private val incoming = Channel<LayerData>(Channel.UNLIMITED)
 
   /**
+   * Queues the asynchronous writes of [SettingsMutationBuilder.applyAsync] and the drain markers of [flush]. A single
+   * consumer runs the entries one by one, in the order of the calls (ADR 00O7S2). The channel is unbounded, so a call
+   * never blocks.
+   */
+  private val asyncWrites = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+  /**
    * Holds one debounced saver per storage unit, keyed by `(storageContext.identity, coordinate)`. Each channel is
    * conflated, so repeated save signals coalesce.
    */
@@ -203,6 +211,10 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   init {
     scope.launch {
       for (layerData in incoming) processPendingPushes(layerData)
+    }
+    scope.launch {
+      // A child job per entry, so the handler of the scope logs a failed write and the next entries still apply.
+      for (entry in asyncWrites) scope.launch { entry() }.join()
     }
     LayerProvider.EP_NAME.addExtensionPointListener(scope, object : ExtensionPointListener<LayerProvider> {
       override fun extensionAdded(extension: LayerProvider, pluginDescriptor: PluginDescriptor) {
@@ -566,6 +578,10 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     applyMutations(listOf(SetMutation(context, key, value)))
   }
 
+  override fun <T> setAsync(context: SettingsContext, key: SettingsKey<T>, value: T) {
+    asyncWrites.trySend { set(context, key, value) }
+  }
+
   override suspend fun copySlot(context: SettingsContext, mapKey: SettingsMapKey, from: String, to: String) {
     applyMutations(listOf(CopySlotMutation(context, mapKey, from, to)))
   }
@@ -736,6 +752,11 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
       }
 
     override suspend fun apply(): Unit = applyMutations(mutations)
+
+    override fun applyAsync() {
+      val batch = mutations.toList()
+      asyncWrites.trySend { applyMutations(batch) }
+    }
   }
 
   /**
@@ -844,6 +865,10 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   }
 
   override suspend fun flush(scopeContext: SettingsContext) {
+    // A marker behind the asynchronous writes queued so far, so the persist below includes them (ADR 00O7S2).
+    val queuedWritesDone = CompletableDeferred<Unit>()
+    asyncWrites.send { queuedWritesDone.complete(Unit) }
+    queuedWritesDone.await()
     val units = vaultWriteMutex.withLock { pendingUnitsUnder(scopeContext) }
     // Each unit is a separate store with its own write mutex, so persist them concurrently. A flush runs at the
     // shutdown, at a project close and in the settings save of the IDE, where the wall-clock time matters.

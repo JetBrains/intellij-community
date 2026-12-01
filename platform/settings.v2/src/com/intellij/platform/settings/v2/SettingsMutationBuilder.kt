@@ -74,4 +74,15 @@ interface SettingsMutationBuilder {
    * [SettingsKey.set] names for it, and then nothing in the batch is written.
    */
   suspend fun apply()
+
+  /**
+   * Queues the whole batch for an atomic apply, and returns at once. Use it where the caller can neither suspend nor
+   * block, such as on the EDT. The vault applies the queued writes one by one, in the order of the calls
+   * (ADR 00O7S2).
+   *
+   * A rejected entry is logged, and then nothing in the batch is written. The writes queued after it still apply. A
+   * read right after the call can return the old value. Follow the keys through a [SettingsChangeListener] to see
+   * the new values. [SettingsVault.flush] waits for the writes queued before it.
+   */
+  fun applyAsync()
 }
