@@ -79,6 +79,7 @@ jvm_library(
         "//plugins/gradle",
         "//plugins/kotlin/gradle/gradle",
         "//plugins/kotlin/base/plugin",
+        "//plugins/kotlin/base/facet",
     ],
 )
 
@@ -124,6 +125,7 @@ jvm_library(
         "//plugins/gradle:gradle_test_lib",
         "//plugins/kotlin/gradle/gradle:gradle_test_lib",
         "//plugins/kotlin/base/plugin:plugin_test_lib",
+        "//plugins/kotlin/base/facet:facet_test_lib",
     ],
 )
 ### auto-generated section `build intellij.kotlin.compilerReferenceIndex` end

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.search.refIndex.bta
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.cri.CriToolchain
+import org.jetbrains.kotlin.idea.base.facet.isMultiPlatformProject
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.search.refIndex.bta.BtaFileWatcher.Companion.ENABLE_BTA_CRI_KEY
 import java.io.IOException
@@ -86,11 +88,26 @@ internal class BtaFileWatcher(private val project: Project) {
         private const val ENABLE_BTA_CRI_KEY = "kotlin.cri.bta.support.enabled"
 
         /**
-         * Returns `true` when [ENABLE_BTA_CRI_KEY] is enabled
+         * Returns `true` when [ENABLE_BTA_CRI_KEY] is enabled, the [project] has no multiplatform module,
          * and a [BtaKotlinCompilerReferenceIndexApplicabilityProvider] is applicable to the [project].
          */
         internal fun isApplicable(project: Project): Boolean = Registry.`is`(ENABLE_BTA_CRI_KEY)
+                && !project.hasMultiplatformModule()
                 && BtaKotlinCompilerReferenceIndexApplicabilityProvider.EP_NAME.findFirstSafe { it.isApplicable(project) } != null
+
+        /**
+         * Returns `true` when the [Project] has a multiplatform module.
+         * A failed read counts as one.
+         */
+        private fun Project.hasMultiplatformModule(): Boolean = runReadActionBlocking {
+            try {
+                isMultiPlatformProject
+            } catch (e: Throwable) {
+                rethrowControlFlowException(e)
+                LOG.error("an exception during the KCRI multiplatform check", e)
+                true
+            }
+        }
     }
 }
 
