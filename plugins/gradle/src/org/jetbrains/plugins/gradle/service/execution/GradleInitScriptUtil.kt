@@ -455,7 +455,7 @@ fun getToolingExtensionsJarPaths(toolingExtensionClasses: Iterable<Class<*>>): S
 }
 
 private fun getToolingExtensionsJarPath(toolingExtensionClass: Class<*>): String? {
-  val path = PathManager.getJarPathForClass(toolingExtensionClass) ?: return null
+  val path = PathManager.getJarForClass(toolingExtensionClass)?.toRealPath()?.toString() ?: return null
   if (FileUtilRt.getNameWithoutExtension(path) == "gradle-api-" + GradleVersion.current().baseVersion) {
     LOG.warn("The gradle api jar shouldn't be added to the gradle daemon classpath: {$toolingExtensionClass,$path}")
     return null
