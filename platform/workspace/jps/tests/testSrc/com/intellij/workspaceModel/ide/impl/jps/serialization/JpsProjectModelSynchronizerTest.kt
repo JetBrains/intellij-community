@@ -3,14 +3,17 @@ package com.intellij.workspaceModel.ide.impl.jps.serialization
 
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.impl.ProjectUtil
+import com.intellij.openapi.application.writeAction
+import com.intellij.openapi.module.EmptyModuleType
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
-import com.intellij.platform.workspace.jps.entities.ModuleImlFileEntity
 import com.intellij.platform.workspace.storage.entities
+import com.intellij.project.stateStore
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.useProjectAsync
@@ -22,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.seconds
 
@@ -128,8 +132,6 @@ internal class JpsProjectModelSynchronizerTest {
 
       val module = workspaceModel.currentSnapshot.entities<ModuleEntity>().single { it.name == "module" }
       assertThat(module.contentRoots).isEmpty()
-      assertThat(workspaceModel.currentSnapshot.entities<ModuleImlFileEntity>().map { it.url.presentableUrl }.toList())
-        .contains(moduleDir.resolve("module.iml").toString())
 
       moduleDir.createDirectories()
       val contentRoot = testDir.resolve("content").createDirectories()
@@ -145,8 +147,38 @@ internal class JpsProjectModelSynchronizerTest {
       refreshProject(testDir)
       workspaceModel.awaitSynchronizationWithJpsModel()
 
-      assertThat(workspaceModel.currentSnapshot.entities<ModuleImlFileEntity>().map { it.url.presentableUrl }.toList())
-        .containsExactly(projectDir.resolve("main.iml").toString())
+      assertThat(workspaceModel.currentSnapshot.entities<ModuleEntity>().map { it.name }.toList()).containsExactly("main")
+    }
+  }
+
+  @Test
+  fun `saving a new module writes its file outside the project`(@TempDir testDir: Path): Unit = timeoutRunBlocking(timeout = 30.seconds) {
+    val projectDir = testDir.resolve("project").createDirectories()
+    projectDir.resolve(".idea").createDirectories()
+    projectDir.resolve("main.iml").writeText(moduleIml(projectDir))
+    val modulesFile = projectDir.resolve(".idea/modules.xml")
+    modulesFile.writeText(modulesXml("main.iml"))
+    val moduleFile = testDir.resolve("modules").createDirectories().resolve("external.iml")
+
+    ProjectUtil.openProject(projectDir, OpenProjectTask { createModule = false })!!.useProjectAsync { project ->
+      val workspaceModel = project.workspaceModel as WorkspaceModelInternal
+      workspaceModel.awaitSynchronizationWithJpsModel()
+
+      val moduleManager = ModuleManager.getInstance(project)
+      val module = writeAction {
+        moduleManager.newModule(moduleFile, EmptyModuleType.EMPTY_MODULE)
+      }
+      project.stateStore.save(forceSavingAllSettings = true)
+
+      assertThat(modulesFile.readText()).contains("external.iml")
+      assertThat(moduleFile).isRegularFile()
+
+      writeAction {
+        moduleManager.disposeModule(module)
+      }
+      project.stateStore.save(forceSavingAllSettings = true)
+
+      assertThat(modulesFile.readText()).doesNotContain("external.iml")
     }
   }
 

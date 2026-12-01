@@ -69,6 +69,19 @@ internal class NonExistingFileSetWatchRootsTest {
   }
 
   @Test
+  fun `a new module file is watched before the first save`(): Unit = timeoutRunBlocking(timeout = 30.seconds) {
+    val moduleFile = outsideProjectDir.rootPath.resolve("main/main.iml")
+    projectModel.createModule("main", outsideProjectDir.rootPath)
+    collectWatchRoots()
+
+    readAction {
+      val flatRoots = watchedRootPaths().second
+      assertTrue(Files.notExists(moduleFile))
+      assertTrue(moduleFile.invariantSeparatorsPathString in flatRoots, "flat watch roots: $flatRoots")
+    }
+  }
+
+  @Test
   fun `a created directory of a file set root that did not exist reaches the vfs`(): Unit = timeoutRunBlocking(timeout = 90.seconds) {
     assumeTrue(PathManager.findBinFile(OS.CURRENT.getBinaryName("fsnotifier")) != null, "The native file watcher is not available")
     val fileSystem = LocalFileSystem.getInstance()
