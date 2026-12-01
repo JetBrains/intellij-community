@@ -174,6 +174,10 @@ object TestOnlyThreading {
 object InternalThreading {
   private val backgroundWriteActionCounter = AtomicInteger(0)
 
+  private var _isInTransferredWriteAction: Boolean = false
+  val isInTransferredWriteAction: Boolean
+    get() = EDT.isCurrentThreadEdt() && _isInTransferredWriteAction
+
   @JvmStatic
   fun incrementBackgroundWriteActionCount() {
     backgroundWriteActionCounter.incrementAndGet()
@@ -212,7 +216,13 @@ object InternalThreading {
           SlowOperations.startSection(SlowOperations.RESET).use {
             lock.withLockingProhibitionCleared {
               InternalPsiVersioning.unsafeInstallThreadLocalVersion(currentVersion).use {
-                (TransactionGuard.getInstance() as TransactionGuardImpl).performUserActivity(runnable)
+                val prevValue = _isInTransferredWriteAction
+                _isInTransferredWriteAction = true
+                try {
+                  (TransactionGuard.getInstance() as TransactionGuardImpl).performUserActivity(runnable)
+                } finally {
+                  _isInTransferredWriteAction = prevValue
+                }
               }
             }
           }

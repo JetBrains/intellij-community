@@ -2,6 +2,7 @@
 package com.intellij.openapi.application.impl
 
 import com.intellij.util.concurrency.TransferredWriteActionService
+import com.intellij.util.ui.EDT
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -10,6 +11,10 @@ class TransferredWriteActionServiceImpl : TransferredWriteActionService {
     InternalThreading.invokeAndWaitWithTransferredWriteAction {
       action.run()
     }
+  }
+
+  override fun isInTransferredWriteAction(): Boolean {
+    return InternalThreading.isInTransferredWriteAction
   }
 
   override fun runOnBackgroundThreadWithTransferredWriteActionAndWait(action: Runnable) {

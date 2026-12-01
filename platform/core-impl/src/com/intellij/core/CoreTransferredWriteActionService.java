@@ -19,6 +19,11 @@ public class CoreTransferredWriteActionService implements TransferredWriteAction
   }
 
   @Override
+  public boolean isInTransferredWriteAction() {
+    return false;
+  }
+
+  @Override
   public void runOnBackgroundThreadWithTransferredWriteActionAndWait(@NotNull Runnable action) {
     action.run();
   }

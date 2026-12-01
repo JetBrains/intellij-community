@@ -938,6 +938,10 @@ class StubRecoveryServiceTest {
       }
       REPARSE_FILE -> {
         val service = object : TransferredWriteActionService {
+          override fun isInTransferredWriteAction(): Boolean {
+            return false
+          }
+
           override fun runOnEdtWithTransferredWriteActionAndWait(action: Runnable) = action.run()
 
           override fun runOnBackgroundThreadWithTransferredWriteActionAndWait(action: Runnable) = throw failure

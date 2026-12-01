@@ -31,8 +31,13 @@ interface TransferredWriteActionService {
    * Its use should be limited to background write action only.
    */
   @RequiresWriteLock
-  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
+  @RequiresBackgroundThread
   fun runOnEdtWithTransferredWriteActionAndWait(@RequiresEdt @RequiresWriteLock action: Runnable)
+
+  /**
+   * A diagnostic check that can be used to detect top-level write actions
+   */
+  fun isInTransferredWriteAction(): Boolean
 
   /**
    * Executes [action] synchronously on a background thread under write action.
