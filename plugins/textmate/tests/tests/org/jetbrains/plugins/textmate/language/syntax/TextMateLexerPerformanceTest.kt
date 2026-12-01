@@ -105,6 +105,35 @@ class TextMateLexerPerformanceTest : UsefulTestCase() {
     }
   }
 
+  /**
+   * The first lex of a large Kotlin file, the case of IJPL-263626. JetBrains Light highlights Kotlin with the bundled grammar,
+   * and the editor waits for this lex before it shows the file.
+   *
+   * Each attempt wires a new matcher as `TextMateSyntaxHighlighterFactory` wires it, so the regex and match-rule caches
+   * start empty, as at the first open of the file.
+   */
+  fun testPerformanceKotlinFirstLex() {
+    val file = File(PlatformTestUtil.getCommunityPath() + "/platform/platform-impl/src/com/intellij/openapi/fileEditor/impl/FileEditorManagerImpl.kt")
+    val text = StringUtil.convertLineSeparators(FileUtil.loadFile(file, StandardCharsets.UTF_8))
+    val builder = TextMateSyntaxTableBuilder(TextMateConcurrentMapInterner())
+    val matchers = builder.loadBundle(TestUtil.KOTLIN)
+    val syntaxTable = builder.build()
+    val languageDescriptor = syntaxTable.getLanguageDescriptor(findScopeByFileName(matchers, file.name))
+
+    Benchmark.newBenchmark(getTestName(true)) {
+      val regexProvider = CaffeineCachingRegexProvider(RememberingLastMatchRegexFactory(JoniRegexFactory()))
+      TextMateSelectorWeigherImpl().caching().use { weigher ->
+        TextMateSyntaxMatcherImpl(regexProvider, weigher).caching().use { syntaxMatcher ->
+          val lexer = TextMateHighlightingLexer(languageDescriptor, syntaxMatcher, -1)
+          lexer.start(text)
+          while (lexer.tokenType != null) {
+            lexer.advance()
+          }
+        }
+      }
+    }.start()
+  }
+
   private fun doPerformanceTest(syntaxMatcher: TextMateSyntaxMatcher) {
     val file = File(PlatformTestUtil.getCommunityPath() + "/platform/platform-impl/src/com/intellij/openapi/editor/impl/EditorImpl.java")
     doPerformanceTest(syntaxMatcher = syntaxMatcher,

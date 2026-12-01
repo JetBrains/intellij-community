@@ -19,6 +19,7 @@ object TestUtil {
   const val TERRAFORM: @NonNls String = "terraform"
   const val MAKE: @NonNls String = "make"
   const val JAVA: @NonNls String = "java"
+  const val KOTLIN: @NonNls String = "kotlin"
   const val LOG: @NonNls String = "log"
   const val JAVASCRIPT: @NonNls String = "javascript"
   const val CSS: @NonNls String = "css"
