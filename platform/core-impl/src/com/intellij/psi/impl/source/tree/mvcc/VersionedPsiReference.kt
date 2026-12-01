@@ -14,7 +14,8 @@ import org.jetbrains.annotations.Debug
  *
  * Example:
  * ```kotlin
- * val version = VersionedPsiReference<String>("a")
+ * val version = VersionedPsiReference<String>()
+ * version.set("a")
  * freezePsiVersion { // capturing the existing version
  *   assert(version.get() == "a")
  *   launch {
@@ -36,13 +37,16 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
   @Volatile
   private var payloadMap: VersionedPayloadMap = VersionedPayloadMap.empty()
 
+  private val map: VersionedPayloadMap
+    get() = payloadMap
+
   /**
    * Update the existing value with [element] for the current version and returns the previously stored value.
    */
   fun set(element: T?): T? {
     val version = InternalPsiVersioning.getCurrentPsiVersion()
     while (true) {
-      val originalMap = getMap()
+      val originalMap = map
       val newMap = originalMap.insert(version, element)
       if (newMap == null) {
         return element
@@ -67,16 +71,16 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
 
     val newValue = factory()
     while (true) {
-      val map = getMap()
-      val result = map.getValue(version)
+      val currentMap = map
+      val result = currentMap.getValue(version)
       if (result != null) {
         return result
       }
-      val newMap = map.insert(version, newValue)
+      val newMap = currentMap.insert(version, newValue)
       if (newMap == null) {
         return newValue
       }
-      if (ACCESSOR.compareAndSet(this, map, newMap)) {
+      if (ACCESSOR.compareAndSet(this, currentMap, newMap)) {
         recordCleanupIfNeeded(newMap)
         return newValue
       }
@@ -86,7 +90,8 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
   /**
    * Copies the existing reference into a new [VersionedPsiReference]. The modifications performed on the previous reference are not reflected in the produced reference:
    * ```kotlin
-   * val ref = VersionedPsiReference<String>("a")
+   * val ref = VersionedPsiReference<String>()
+   * ref.set("a")
    * val ref2 = ref.fork()
    * ref.set("b")
    * assert(ref.get() == "b")
@@ -106,11 +111,17 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
     return getVersioned(version)
   }
 
-  override fun toString(): String {
-    return getMap().toString()
+  fun get(version: Long): T? {
+    return getVersioned(version)
   }
 
-  private fun getMap(): VersionedPayloadMap = payloadMap
+  fun isEmpty(): Boolean = map.size() == 0
+
+  fun arrayOfPairs(): Array<VersionedPayload> = map.arrayOfPairs()
+
+  override fun toString(): String {
+    return map.toString()
+  }
 
   private fun VersionedPayloadMap.getValue(version: Long): T? {
     val payload = lowerBound(version) ?: return null
@@ -119,7 +130,7 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
   }
 
   private fun getVersioned(version: Long): T? {
-    return getMap().getValue(version)
+    return map.getValue(version)
   }
 
   private fun recordCleanupIfNeeded(map: VersionedPayloadMap) {
@@ -129,12 +140,12 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
   }
 
   override fun liveVersionChanged(minVersion: Long) {
-    val map = getMap()
+    val currentMap = map
     require(minVersion % 2 == 0L) {
       "Version for cleanup must be even"
     }
-    val newMap = map.cleanupStaleVersions(minVersion) ?: return
-    ACCESSOR.compareAndSet(this, map, newMap)
+    val newMap = currentMap.cleanupStaleVersions(minVersion) ?: return
+    ACCESSOR.compareAndSet(this, currentMap, newMap)
   }
 
 }
