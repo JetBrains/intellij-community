@@ -22,6 +22,11 @@ import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.configurations.RuntimeConfigurationException;
 import com.intellij.execution.junit.RefactoringListeners;
 import com.intellij.execution.runners.ExecutionEnvironment;
+import com.intellij.execution.target.LanguageRuntimeType;
+import com.intellij.execution.target.TargetEnvironmentAwareRunProfile;
+import com.intellij.execution.target.TargetEnvironmentConfiguration;
+import com.intellij.execution.target.java.JavaLanguageRuntimeConfiguration;
+import com.intellij.execution.target.java.JavaLanguageRuntimeType;
 import com.intellij.execution.testframework.TestSearchScope;
 import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties;
 import com.intellij.execution.util.JavaParametersUtil;
@@ -66,7 +71,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class TestNGConfiguration extends JavaTestConfigurationWithDiscoverySupport {
+public class TestNGConfiguration extends JavaTestConfigurationWithDiscoverySupport implements TargetEnvironmentAwareRunProfile {
   private static final @NonNls String PATTERNS_EL_NAME = "patterns";
   private static final @NonNls String PATTERN_EL_NAME = "pattern";
   private static final @NonNls String TEST_CLASS_ATT_NAME = "testClass";
@@ -517,6 +522,31 @@ public class TestNGConfiguration extends JavaTestConfigurationWithDiscoverySuppo
   @Override
   public byte getTestFrameworkId() {
     return 0x1;
+  }
+
+  @Override
+  public boolean canRunOn(@NotNull TargetEnvironmentConfiguration target) {
+    return target.getRuntimes().findByType(JavaLanguageRuntimeConfiguration.class) != null;
+  }
+
+  @Override
+  public @Nullable LanguageRuntimeType<?> getDefaultLanguageRuntimeType() {
+    return LanguageRuntimeType.EXTENSION_NAME.findExtension(JavaLanguageRuntimeType.class);
+  }
+
+  @Override
+  public @Nullable String getDefaultTargetName() {
+    return getOptions().getRemoteTarget();
+  }
+
+  @Override
+  public void setDefaultTargetName(@Nullable String targetName) {
+    getOptions().setRemoteTarget(targetName);
+  }
+
+  @Override
+  public boolean needPrepareTarget() {
+    return TargetEnvironmentAwareRunProfile.super.needPrepareTarget() || runsUnderRemoteJdk();
   }
 
   public @Nullable Set<String> calculateGroupNames() {
