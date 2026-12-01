@@ -9,10 +9,10 @@ import com.intellij.platform.searchEverywhere.SeTypeFilterKeys
 import com.intellij.platform.searchEverywhere.providers.SeEverywhereFilterImpl
 import com.intellij.platform.searchEverywhere.providers.target.SeTargetsFilter
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcs.log.VcsCommitMetadata
 import com.intellij.vcs.log.VcsRef
-import com.intellij.vcs.log.data.VcsLogData
 import com.intellij.vcs.log.impl.VcsProjectLog
 import git4idea.log.refreshAndWait
 import git4idea.search.GitSearchEverywhereItemType.COMMIT_BY_HASH
@@ -25,24 +25,18 @@ import git4idea.test.file
 import git4idea.test.git
 import git4idea.test.gitSingleRepoContextFixture
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 @TestApplication
+@RegistryKeyAppLevel(key = "vcs.log.index.enable", value = "true")
 internal class SeGitItemsProviderTest {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
 
   @BeforeEach
   fun setUp() {
-    VcsLogData.getIndexingRegistryValue().setValue(true)
     assertThat(VcsProjectLog.ensureLogCreated(context.project)).isTrue()
-  }
-
-  @AfterEach
-  fun tearDown() {
-    VcsLogData.getIndexingRegistryValue().resetToDefault()
   }
 
   @Test
