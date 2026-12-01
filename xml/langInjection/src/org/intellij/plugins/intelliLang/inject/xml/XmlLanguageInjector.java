@@ -35,6 +35,7 @@ import com.intellij.psi.xml.XmlToken;
 import com.intellij.psi.xml.XmlTokenType;
 import com.intellij.util.PairProcessor;
 import org.intellij.plugins.intelliLang.Configuration;
+import org.intellij.plugins.intelliLang.ConfigurationCache;
 import org.intellij.plugins.intelliLang.inject.InjectedLanguage;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils.InjectionInfo;
@@ -61,8 +62,11 @@ import java.util.regex.Pattern;
  * It also tries to deal with the "glued token" problem by removing or adding whitespace to the prefix/suffix.
  */
 final class XmlLanguageInjector implements MultiHostInjector {
-  record XmlIndex(long modCount, @Nullable Pattern pattern, @NotNull Collection<String> strings) {}
-  private volatile XmlIndex myXmlIndex;
+  record XmlIndex(@Nullable Pattern pattern, @NotNull Collection<String> strings) {}
+  private final ConfigurationCache<XmlIndex> myXmlIndex = new ConfigurationCache<>(() -> getConfiguration().getModificationCount(), () -> {
+    Collection<String> strings = InjectorUtils.buildPlaceStringIndex(getConfiguration(), XmlLanguageInjectionSupport.XML_SUPPORT_ID);
+    return new XmlIndex(buildPattern(strings), strings);
+  });
   private final Project myProject;
 
   @SuppressWarnings("PublicConstructorInNonPublicClass")
@@ -207,7 +211,7 @@ final class XmlLanguageInjector implements MultiHostInjector {
 
   // NOTE: local name of an XML entity or attribute value should match at least one string in the index
   private boolean isInIndex(XmlElement xmlElement) {
-    final XmlIndex index = getXmlAnnotatedElementsValue();
+    final XmlIndex index = myXmlIndex.getValue();
     if (xmlElement instanceof XmlAttributeValue) xmlElement = (XmlElement)xmlElement.getParent();
     final XmlTag tag;
     if (xmlElement instanceof XmlAttribute attribute) {
@@ -233,18 +237,6 @@ final class XmlLanguageInjector implements MultiHostInjector {
     if (index.strings.contains(text)) return true;
     Pattern pattern = index.pattern;
     return pattern != null && pattern.matcher(text).matches();
-  }
-
-  private XmlIndex getXmlAnnotatedElementsValue() {
-    Configuration configuration = getConfiguration();
-
-    XmlIndex index = myXmlIndex;
-    if (index == null || configuration.getModificationCount() != index.modCount) {
-      final Collection<String> stringSet = InjectorUtils.buildPlaceStringIndex(configuration, XmlLanguageInjectionSupport.XML_SUPPORT_ID);
-      index = new XmlIndex(configuration.getModificationCount(), buildPattern(stringSet), stringSet);
-      myXmlIndex = index;
-    }
-    return index;
   }
 
   private static @Nullable Pattern buildPattern(Collection<String> stringSet) {
