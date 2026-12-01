@@ -1083,10 +1083,11 @@ class InternalDecoratorImpl internal constructor(
 
   /** Tells whether the icons of the header toolbars of the tool window show also while the tool window is not in use. */
   private fun showsHeaderIconsAlways(): Boolean {
+    // the tool window calls this function while it creates its content manager, so the read must not start that creation again
     val isHoverAlphaAnimationEnabled =
       toolWindow.toolWindowManager.isNewUi &&
       !AdvancedSettings.getBoolean("ide.always.show.tool.window.header.icons") &&
-      toolWindow.component.getClientProperty(ToolWindowContentUi.DONT_HIDE_TOOLBAR_IN_HEADER) != true
+      toolWindow.getComponentIfInitialized()?.getClientProperty(ToolWindowContentUi.DONT_HIDE_TOOLBAR_IN_HEADER) != true
     val narrow = this.toolWindow.decorator?.width?.let { it < JBUI.scale(120) } ?: false
     return narrow || !isHoverAlphaAnimationEnabled
   }

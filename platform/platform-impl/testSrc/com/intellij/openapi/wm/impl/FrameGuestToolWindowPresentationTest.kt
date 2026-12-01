@@ -1001,6 +1001,24 @@ internal class FrameGuestToolWindowPresentationTest {
   }
 
   @Test
+  fun `the first show of a tool window with a project selector creates its decorator once in the new UI`() = onEdt {
+    val managers = createManagers(isNewUi = true)
+    val firstToolWindow = managers.register(first)
+    managers.register(second)
+    val presenting = managers.owner.getEntry(ID)!!.toolWindow
+    assertThat(presenting.decorator).describedAs("a tool window that was never shown has no decorator").isNull()
+
+    firstToolWindow.show()
+
+    assertThat(presenting.contentManagerIfCreated).isNotNull()
+    val presentingDecorator = presenting.decorator!!
+    assertThat(selectorIn(presentingDecorator)).isNotNull()
+    assertThat(SwingUtilities.isDescendingFrom(firstToolWindow.decorator, presentingDecorator)).isTrue()
+    // a change of the focus asks each decorator for the visible state of its header icons
+    presentingDecorator.updateActiveAndHoverState()
+  }
+
+  @Test
   fun `the Hide button of the row of the project selector hides the presenting tool window`() = onEdt {
     val managers = createManagers()
     val firstToolWindow = managers.register(first)
