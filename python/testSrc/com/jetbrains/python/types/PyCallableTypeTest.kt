@@ -3021,6 +3021,50 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-89124"])
+    fun `type parameter is solved from the narrowed type of a callable argument`() = test("""
+      from typing import Any, Callable, TypeGuard, TypeIs
+
+      class Order: ...
+      class PaidOrder(Order): ...
+
+      def is_paid(order: Order) -> TypeIs[PaidOrder]: ...
+      def is_paid_guard(order: Order) -> TypeGuard[PaidOrder]: ...
+
+      def narrow[U](value: object, guard: Callable[[Any], TypeIs[U]]) -> U: ...
+      def narrow_guard[U](value: object, guard: Callable[[Any], TypeGuard[U]]) -> U: ...
+
+      expr = narrow(Order(), is_paid)
+      # └ TYPE PaidOrder
+      expr = narrow_guard(Order(), is_paid_guard)
+      # └ TYPE PaidOrder
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-89124"])
+    fun `function that returns bool is not assignable to a narrowing callable`() = test("""
+      from typing import Callable, TypeGuard, TypeIs
+
+      def takes_typeis(f: Callable[[object], TypeIs[int]]) -> None: ...
+      def takes_typeguard(f: Callable[[object], TypeGuard[int]]) -> None: ...
+
+      def plain(x: object) -> bool: ...
+      def is_int(x: object) -> TypeIs[int]: ...
+
+      takes_typeis(plain) # WARNING Expected type '(object) -> TypeIs[int]', got 'def plain(x: object) -> bool' instead
+      takes_typeguard(plain) # WARNING Expected type '(object) -> TypeGuard[int]', got 'def plain(x: object) -> bool' instead
+      takes_typeis(lambda x: True) # WARNING Expected type '(object) -> TypeIs[int]', got '(x: object) -> Literal[True]' instead
+      takes_typeis(lambda x: not is_int(x)) # WARNING Expected type '(object) -> TypeIs[int]', got '(x: object) -> bool' instead
+      takes_typeis(lambda x: isinstance(x, str)) # WARNING Expected type '(object) -> TypeIs[int]', got '(x: object) -> bool' instead
+      takes_typeis(lambda x: isinstance(x, int)) # WARNING Expected type '(object) -> TypeIs[int]', got '(x: object) -> bool' instead
+      takes_typeguard(lambda x: isinstance(x, str)) # WARNING Expected type '(object) -> TypeGuard[int]', got '(x: object) -> bool' instead
+      takes_typeguard(lambda x: isinstance(x, int)) # WARNING Expected type '(object) -> TypeGuard[int]', got '(x: object) -> bool' instead
+      takes_typeis(is_int)
+      takes_typeis(lambda x: is_int(x))
+      f: Callable[[object], bool] = is_int
+      """.trimIndent())
+
+    @Test
     fun `callable subtyping covariance contravariance`() = test("""
       from typing import Callable
 
