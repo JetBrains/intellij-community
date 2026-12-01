@@ -55,7 +55,7 @@ fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileInde
 
 /**
  * The Python projects that this project depends on directly, as they are now: the dependencies that its
- * `pyproject.toml` declares, and the project links that the user set. Empty for a project whose module is gone.
+ * `pyproject.toml` declares. Empty for a project without a `pyproject.toml` and for a project whose module is gone.
  */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)

@@ -101,13 +101,12 @@ public final class RootVisitorHost {
    * pyproject.toml model writes no module dependency by default, so the order entries miss these projects. A root that
    * the order entries gave is not visited again.
    */
-  @SuppressWarnings("deprecation") // A visitor takes the module of a root.
   private static void visitPyProjectDependencies(@NotNull Module module, @NotNull Set<VirtualFile> visitedRoots, @NotNull RootVisitor visitor) {
     PyProject pyProject = PyProjectRootsKt.getPyProject(module);
     if (pyProject == null) return;
     for (PyProject dependency : PyProjectRootsKt.getAllDependencies(pyProject)) {
       for (VirtualFile root : PyProjectRootsKt.sourceRoots(dependency, false)) {
-        if (visitedRoots.add(root) && !visitor.visitRoot(root, dependency.getResidesOnModule(), false)) return;
+        if (visitedRoots.add(root) && !visitor.visitRoot(root, null, false)) return;
       }
     }
   }
