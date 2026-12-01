@@ -31,20 +31,21 @@ object PySuppressionUtil {
    */
   private const val PY_TYPE_CHECKER_INSPECTION_ID = "PyTypeChecker"
 
+  private val SCOPE_CLASSES: List<Class<out PyElement>> = listOf(PyStatement::class.java, PyFunction::class.java, PyClass::class.java)
+
   /**
    * Returns `true` if [element] is covered by a `# noinspection <suppressId>` comment placed above its
-   * enclosing statement, function, or class.
+   * enclosing statement, function, or class. For a statement list, a comment above its first statement also counts.
    */
-  fun isSuppressed(element: PsiElement, suppressId: String): Boolean {
-    // For a statement list, check if the suppression comment is placed inside it,
-    // before the first statement (e.g., in an else or match-case block body).
-    if (element is PyStatementList && isSuppressedStatementListBody(element, suppressId)) {
-      return true
-    }
-    return isSuppressedForParent(element, PyStatement::class.java, suppressId) ||
-      isSuppressedForParent(element, PyFunction::class.java, suppressId) ||
-      isSuppressedForParent(element, PyClass::class.java, suppressId)
-  }
+  fun isSuppressed(element: PsiElement, suppressId: String): Boolean =
+    findSuppressionComments(element, suppressId).any()
+
+  /**
+   * Returns `true` if [comment] is one of the `# noinspection <suppressId>` comments that cover [place].
+   * [isSuppressed] and this function find the comments in the same way.
+   */
+  fun isSuppressionFor(comment: PsiElement, place: PsiElement, suppressId: String): Boolean =
+    comment in findSuppressionComments(place, suppressId)
 
   /**
    * `true` for inspections that fully manage their own suppression UI (currently only `PyTypeChecker`, via
@@ -70,29 +71,31 @@ object PySuppressionUtil {
       .lowercase()
   }
 
-  private fun isSuppressedStatementListBody(list: PyStatementList, suppressId: String): Boolean {
-    val firstStatement = list.getStatements().firstOrNull() ?: return false
-    val comment = PsiTreeUtil.skipWhitespacesBackward(firstStatement) as? PsiComment ?: return false
-    return isSuppressedInComment(comment.text.removePrefix("#").trim(), suppressId)
+  private fun findSuppressionComments(element: PsiElement, suppressId: String): Sequence<PsiComment> = sequence {
+    if (element is PyStatementList) {
+      val firstStatement = element.statements.firstOrNull()
+      if (firstStatement != null) {
+        findSuppressionComment(firstStatement, suppressId)?.let { yield(it) }
+      }
+    }
+    for (scopeClass in SCOPE_CLASSES) {
+      val scope = PsiTreeUtil.getParentOfType(element, scopeClass, false) ?: continue
+      findSuppressionComment(scope, suppressId)?.let { yield(it) }
+    }
   }
 
-  private fun isSuppressedForParent(element: PsiElement, parentClass: Class<out PyElement>, suppressId: String): Boolean {
-    val parent = PsiTreeUtil.getParentOfType(element, parentClass, false) ?: return false
-    return isSuppressedForElement(parent, suppressId)
-  }
-
-  private fun isSuppressedForElement(stmt: PyElement, suppressId: String): Boolean {
-    var prevSibling: PsiElement? = stmt.prevSibling
+  private fun findSuppressionComment(scope: PyElement, suppressId: String): PsiComment? {
+    var prevSibling: PsiElement? = scope.prevSibling
     if (prevSibling == null) {
-      prevSibling = stmt.parent?.prevSibling
+      prevSibling = scope.parent?.prevSibling
     }
     while (prevSibling is PsiComment || prevSibling is PsiWhiteSpace) {
       if (prevSibling is PsiComment && isSuppressedInComment(prevSibling.text.substring(1).trim(), suppressId)) {
-        return true
+        return prevSibling
       }
       prevSibling = prevSibling.prevSibling
     }
-    return false
+    return null
   }
 
   private fun isSuppressedInComment(commentText: String, suppressId: String): Boolean {
