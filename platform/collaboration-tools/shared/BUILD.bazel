@@ -63,7 +63,6 @@ jvm_library(
         "//platform/vcs-api/vcs-api-core:vcs-core",
         "//platform/dvcs-impl/shared",
         "//platform/vcs-impl/shared",
-        "//platform/vcs-log/api:vcs-log",
         "//platform/vcs-api/shared",
         "//libraries/jsoup",
         "//platform/vcs-log/impl/shared",
