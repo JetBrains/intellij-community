@@ -2082,6 +2082,105 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and and or with a literal left operand`() = test("""
+      def f(s: str):
+          expr = 0 or "foo"
+      #   └ TYPE Literal["foo"]
+          expr = "" and 1234
+      #   └ TYPE Literal[""]
+          expr = 1234 and s
+      #   └ TYPE str
+          expr = "bar" or 1234
+      #   └ TYPE Literal["bar"]
+          expr = 0 or s
+      #   └ TYPE str
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `or drops the zero of an empty sum`() = test("""
+      from decimal import Decimal
+
+      def f(prices: list[Decimal]):
+          expr = sum(p for p in prices) or Decimal("0.00")
+      #   └ TYPE Decimal
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and then or drops the falsy part of an int`() = test("""
+      expr = int() and "value" or "other_value"
+      #└ TYPE Literal["value", "other_value"]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and keeps the falsy literal of int, str and bytes`() = test("""
+      def f(x: int, s: str, b: bytes):
+          expr = x and "value"
+      #   └ TYPE Literal[0, "value"]
+          expr = s and 1
+      #   └ TYPE Literal["", 1]
+          expr = b and 1
+      #   └ TYPE Literal[b"", 1]
+          expr = x or "value"
+      #   └ TYPE int | Literal["value"]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and keeps a subclass and a NewType of int`() = test("""
+      from typing import NewType
+
+      UserId = NewType("UserId", int)
+
+      class MyInt(int): ...
+
+      def f(m: MyInt, u: UserId):
+          expr = m and "value"
+      #   └ TYPE MyInt | Literal["value"]
+          expr = u and "value"
+      #   └ TYPE UserId | Literal["value"]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and drops the falsy literal next to its class`() = test("""
+      def f(x: int, y: int, s: str, t: str, b: bool, c: bool):
+          expr = x and y
+      #   └ TYPE int
+          expr = s and t
+      #   └ TYPE str
+          expr = (s and t) + "x"
+      #   └ TYPE str
+          expr = b and c
+      #   └ TYPE bool
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and keeps the int of the numeric tower`() = test("""
+      def f(fl: float, g: float):
+          expr = fl
+      #   └ TYPE float | int
+          expr = fl and 1
+      #   └ TYPE float | int
+          expr = fl and g
+      #   └ TYPE float | int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-88927"])
+    fun `and keeps int in a weak type`() = test("""
+      def f(x):
+          expr = 2 * x
+      #   └ TYPE UnsafeUnion[int, Unknown]
+          expr = 2 * x and "value"
+      #   └ TYPE UnsafeUnion[int, Unknown] | Literal["value"]
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-94326"])
     fun `and of comparisons with an unknown operand keeps the weak type`() = test("""
       def f(x):

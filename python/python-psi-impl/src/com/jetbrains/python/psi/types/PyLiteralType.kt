@@ -223,6 +223,17 @@ class PyLiteralType private constructor(
       PyLiteralKind.FLOAT, PyLiteralKind.NONE -> null
     }
 
+    /**
+     * Builds a `Literal[b"..."]` type from the decoded [value]. The builtin cache of [anchor] gives the `bytes` class.
+     * Returns `null` when `bytes` does not resolve.
+     */
+    @ApiStatus.Internal
+    @JvmStatic
+    fun bytesLiteral(anchor: PsiElement, value: String): PyLiteralType? {
+      val bytesClass = PyBuiltinCache.getInstance(anchor).getObjectType(PyNames.TYPE_BYTES)?.pyClass
+      return bytesClass?.let { PyLiteralType(it, PyLiteralValue.StringValue(value, "b\"$value\"")) }
+    }
+
     @ApiStatus.Internal
     @JvmStatic
     fun upcastLiteralToClass(type: PyType?): PyType? {
