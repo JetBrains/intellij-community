@@ -15,7 +15,6 @@
  */
 package com.jetbrains.env;
 
-import com.intellij.python.sdk.backend.PythonInterpreterTestSupportKt;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.execution.process.ProcessAdapter;
 import com.intellij.execution.process.ProcessEvent;
@@ -101,7 +100,7 @@ public abstract class PyProcessWithConsoleTestTask<T extends ProcessWithConsoleR
       final Module module = myFixture.getModule();
       if (PyProjectStructureTestUtilKt.findPythonInterpreterForTests(module) == null) {
         // The module gets the given interpreter, as PyProject.setPythonInterpreter sets it.
-        PythonInterpreterTestSupportKt.setPythonSdkForTests(module, interpreter);
+        PyProjectStructureTestUtilKt.setPythonInterpreterForTests(module, interpreter);
       }
     }
     prepare();

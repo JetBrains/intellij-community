@@ -22,6 +22,7 @@ import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.jetbrains.python.fixtures.PyProjectStructureTestUtilKt;
 import com.jetbrains.python.sdk.InvalidSdkException;
 import com.jetbrains.python.sdk.PythonSdkType;
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil;
@@ -34,8 +35,6 @@ import org.junit.Assert;
 import java.nio.file.Path;
 
 import static com.intellij.python.venv.VenvKt.createVenvAdditionalData;
-import static com.intellij.python.sdk.backend.PythonInterpreterTestSupportKt.removeTestSdk;
-import static com.intellij.python.sdk.backend.PythonInterpreterTestSupportKt.setPythonSdkForTests;
 
 
 /**
@@ -77,13 +76,13 @@ public final class PySdkTools {
       ref.set(sdk);
     });
 
-    // The SDK is in no SDK table. With a module, the Python project of the module holds it as its interpreter, see
+    // With a module, the registry holds the SDK as the interpreter of the Python project of the module, see
     // generateTempSkeletonsOrPackages, and it goes with the module's project or with parentDisposable.
     final Sdk sdk = ref.get();
     if (module != null) {
-      setPythonSdkForTests(module, sdk);
+      final PythonInterpreter interpreter = PyProjectStructureTestUtilKt.addMockPythonInterpreterForTests(module, sdk);
       if (parentDisposable != null) {
-        Disposer.register(parentDisposable, () -> removeTestSdk(module, sdk));
+        Disposer.register(parentDisposable, () -> PyProjectStructureTestUtilKt.removeMockPythonInterpreterForTests(interpreter));
       }
     }
     if (sdkCreationType != SdkCreationType.EMPTY_SDK) {

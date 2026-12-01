@@ -78,8 +78,15 @@ keeps one flow.
 - Set the flow explicitly in a test, so the test does not depend on the default. In JUnit 5 use
   `@RegistryKeyAppLevel(key = "python.interpreter.library.entries", value = "true")`. In an old JUnit test use
   `RegistryKeyRule`.
-- For a mock SDK or an SDK of a real environment, use `Module.setPythonSdkForTests(sdk)`, and remove it with
-  `Module.removeTestSdk(sdk)`.
+- Set an interpreter with `PyProject.setPythonInterpreter`. In JUnit 5 prefer `pyMockInterpreterFixture` or
+  `pyInterpreterFixture`.
+- For a mock SDK or an SDK that the test makes itself, a suspending test calls `addMockPythonInterpreter` and then
+  `PyProject.setPythonInterpreter`.
+- A test that cannot suspend uses the blocking helpers of `PyProjectStructureTestUtil.kt`. This applies to an old
+  JUnit test and to a blocking JUnit 5 test.
+- The blocking helper for a mock SDK is `addMockPythonInterpreterForTests(module, sdk)`. Remove the interpreter with
+  `removeMockPythonInterpreterForTests(interpreter)`.
+- The blocking helper for an interpreter that a fixture built is `setPythonInterpreterForTests(module, interpreter)`.
 - For a real environment, call `awaitPythonInterpreterReady(interpreter, project)` before you check roots or facts.
 - When a test fails because a module without a PyProject "had" an SDK, fix the fixture. Do not add a production
   fallback to a stored or project SDK.

@@ -50,8 +50,7 @@ private val logger = fileLogger()
  * It is the one way to set an interpreter, and the one way to add one to the registry, see
  * [PythonInterpreterRegistry.register]. [interpreter] does not have to belong to this project, see
  * [PythonInterpreter.ownerDir]. A member of a tool workspace uses the interpreter of the workspace root, a module can use
- * the interpreter of its parent, and an importer such as Bazel sets one interpreter on many modules. Tests that cannot
- * use it call `Module.setPythonSdkForTests`.
+ * the interpreter of its parent, and an importer such as Bazel sets one interpreter on many modules.
  *
  * With [waitForSnapshot], it returns only when the snapshot holds [interpreter] for this project. Then a caller that
  * reads the snapshot next sees the new interpreter. Pass `false` when nothing reads the snapshot after the call, such
