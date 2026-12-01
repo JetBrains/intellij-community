@@ -425,8 +425,7 @@ jvm/jvm-analysis-java-tests/codeInspection intellij.jvm.analysis.java.tests.code
 jvm/jvm-analysis-java-tests/console intellij.jvm.analysis.java.tests.console
 jvm/jvm-analysis-java-tests/logging intellij.jvm.analysis.java.tests.logging
 jvm/jvm-analysis-java-tests/refactoring intellij.jvm.analysis.java.tests.refactoring
-jvm/jvm-analysis-kotlin-tests-k2 intellij.jvm.analysis.kotlin.tests.k2
-jvm/jvm-analysis-kotlin-tests-shared intellij.jvm.analysis.kotlin.tests.shared
+jvm/jvm-analysis-kotlin-tests intellij.jvm.analysis.kotlin.tests
 jvm/jvm-analysis-quickFix intellij.jvm.analysis.quickFix
 jvm/jvm-analysis-refactoring intellij.jvm.analysis.refactoring
 jvm/jvm-analysis-testFramework intellij.jvm.analysis.testFramework
@@ -1560,8 +1559,7 @@ plugins/junit intellij.junit
 plugins/junit/dashboard intellij.junit.dashboard
 plugins/junit/groovy-tests intellij.junit.groovy.tests
 plugins/junit/java-tests intellij.junit.java.tests
-plugins/junit/kotlin-tests-k2 intellij.junit.kotlin.tests.k2
-plugins/junit/kotlin-tests-shared intellij.junit.kotlin.tests.shared
+plugins/junit/kotlin-tests intellij.junit.kotlin.tests
 plugins/junit/properties intellij.junit.properties
 plugins/junit/testFramework intellij.junit.testFramework
 plugins/junit/vcs intellij.junit.vcs

@@ -8,7 +8,7 @@ jps_test(
     data = [
         "@community//java/java-tests:testData",
         "@community//jvm/jvm-analysis-java-tests:testData",
-        "@community//jvm/jvm-analysis-kotlin-tests-shared:testData",
+        "@community//jvm/jvm-analysis-kotlin-tests:testData",
     ],
     tags = ["community-aggregator"],
     runtime_deps = [":refactoring_test_lib"],

@@ -10,11 +10,11 @@ import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Test
 
 private val testDataPath: String = if (BazelTestUtil.isUnderBazelTest) {
-  val label = BazelLabel.fromString("@community//jvm/jvm-analysis-kotlin-tests-shared:testData")
+  val label = BazelLabel.fromString("@community//jvm/jvm-analysis-kotlin-tests:testData")
   BazelTestUtil.getFileFromBazelRuntime(label).toAbsolutePath().toString() + "/codeInspection/nonExtendableApiUsage"
 }
 else {
-  FileUtil.toSystemIndependentName(PathManager.getCommunityHomePath()) + "/jvm/jvm-analysis-kotlin-tests-shared/testData/codeInspection/nonExtendableApiUsage"
+  FileUtil.toSystemIndependentName(PathManager.getCommunityHomePath()) + "/jvm/jvm-analysis-kotlin-tests/testData/codeInspection/nonExtendableApiUsage"
 }
 
 @TestApplication

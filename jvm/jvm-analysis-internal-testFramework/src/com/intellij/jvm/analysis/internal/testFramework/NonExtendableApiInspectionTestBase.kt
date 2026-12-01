@@ -28,5 +28,5 @@ abstract class NonExtendableApiInspectionTestBase : JvmInspectionTestBase() {
     }
   }
 
-  override fun getBasePath(): String = "/jvm/jvm-analysis-kotlin-tests-shared/testData/codeInspection/nonExtendableApiUsage"
+  override fun getBasePath(): String = "/jvm/jvm-analysis-kotlin-tests/testData/codeInspection/nonExtendableApiUsage"
 }

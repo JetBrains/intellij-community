@@ -14,7 +14,7 @@ jps_test(
     data = [
         ":testData",
         "@community//java/java-tests:testData",
-        "@community//jvm/jvm-analysis-kotlin-tests-shared:testData",
+        "@community//jvm/jvm-analysis-kotlin-tests:testData",
     ],
     tags = ["community-java-tests"],
     runtime_deps = [":analysis-java-tests_test_lib"],

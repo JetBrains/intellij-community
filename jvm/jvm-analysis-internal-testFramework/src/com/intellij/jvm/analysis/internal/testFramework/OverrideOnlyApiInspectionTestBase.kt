@@ -27,5 +27,5 @@ abstract class OverrideOnlyApiInspectionTestBase : JvmInspectionTestBase() {
     }
   }
 
-  override fun getBasePath(): String = "/jvm/jvm-analysis-kotlin-tests-shared/testData/codeInspection/overrideOnly"
+  override fun getBasePath(): String = "/jvm/jvm-analysis-kotlin-tests/testData/codeInspection/overrideOnly"
 }

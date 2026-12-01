@@ -55,8 +55,8 @@
     <orderEntry type="module" module-name="intellij.kotlin.gradle.java" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.kotlin.lombok.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.kotlin.base.projectStructure" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.junit.kotlin.tests.k2" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.jvm.analysis.kotlin.tests.k2" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.junit.kotlin.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.jvm.analysis.kotlin.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.kotlin.uast.idea.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.kotlin.featuresTrainer.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.kotlin.projectStructure" scope="RUNTIME" />
