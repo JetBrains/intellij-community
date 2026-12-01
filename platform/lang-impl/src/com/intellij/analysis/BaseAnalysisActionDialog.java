@@ -13,6 +13,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.search.ProjectScope;
 import com.intellij.refactoring.util.RadioUpDownListener;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.containers.ContainerUtil;
@@ -230,8 +231,17 @@ public class BaseAnalysisActionDialog extends DialogWrapper {
       scope.setAnalyzeInjectedCode(analyzeInjectedCode);
     }
 
-    FindUsagesSettings.getInstance().setDefaultScopeName(scope.getDisplayName());
+    FindUsagesSettings.getInstance().setDefaultScopeName(findUsagesScopeName(scope));
     return scope;
+  }
+
+  /**
+   * The name of the Find Usages scope that stands for {@code scope}. The whole project gets the name of the project scope.
+   * The display name of such an analysis scope, "Project 'name'", is the name of no search scope of the platform, and
+   * a scope provider can give a scope of this name for another directory.
+   */
+  private static @NotNull @Nls String findUsagesScopeName(@NotNull AnalysisScope scope) {
+    return scope.getScopeType() == AnalysisScope.PROJECT ? ProjectScope.getProjectFilesScopeName() : scope.getDisplayName();
   }
 
   public @NotNull @Nls String getOKButtonText() {
