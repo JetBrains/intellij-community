@@ -83,7 +83,7 @@ class UISettingsValueListenerTest {
     val value = settings.editorAAType
     val calls = editorAntialiasingCalls(settings, coroutineScope = this)
 
-    // The key stores no value, so a write of the value that it reads changes the stored value only.
+    // The key already reads this value, so the write stores nothing.
     writeUISettingsKey(UISettingsKeyIdentities.EDITOR_ANTIALIASING, value)
     writeUISettingsKey(UISettingsKeyIdentities.EDITOR_ANTIALIASING, otherAntialiasing(value))
 

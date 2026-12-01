@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Checks that the setters of [UISettings] store their values in the keys of `UISettingsKeys`, and that the getters read
- * them back.
+ * Checks that the setters of [UISettings] store their values in the keys of `UISettingsKeys`, that the getters read
+ * them back, and that the [NotRoamableUiSettings] component follows the keys.
  */
 @TestApplication
 class UISettingsFacadeTest {
@@ -30,8 +30,8 @@ class UISettingsFacadeTest {
     settings.ideAAType = AntialiasingType.OFF
     settings.editorAAType = AntialiasingType.OFF
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_ANTIALIASING, AntialiasingType.OFF)
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.EDITOR_ANTIALIASING, AntialiasingType.OFF)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_ANTIALIASING, AntialiasingType.OFF)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.EDITOR_ANTIALIASING, AntialiasingType.OFF)
     assertEquals(AntialiasingType.OFF, settings.ideAAType)
     assertEquals(AntialiasingType.OFF, settings.editorAAType)
   }
@@ -42,9 +42,9 @@ class UISettingsFacadeTest {
     settings.fontFace = "Dialog"
     settings.fontSize2D = 15.25f
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_ENABLED, true)
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_FACE, "Dialog")
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, 15.25f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_ENABLED, true)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_FACE, "Dialog")
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, 15.25f)
     assertEquals(true, settings.overrideLafFonts)
     assertEquals("Dialog", settings.fontFace)
     assertEquals(15.25f, settings.fontSize2D)
@@ -52,7 +52,7 @@ class UISettingsFacadeTest {
 
     settings.fontSize = 17
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, 17f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, 17f)
   }
 
   @Test
@@ -61,7 +61,7 @@ class UISettingsFacadeTest {
 
     settings.fontSize2D = -3f
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, -3f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, -3f)
     assertEquals(UISettings.getDefFontSize(), settings.fontSize2D)
   }
 
@@ -75,8 +75,8 @@ class UISettingsFacadeTest {
     settings.ideScale = 1.25f
     settings.presentationModeIdeScale = 2.5f
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.PRESENTATION_MODE_IDE_SCALE, 2.5f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.PRESENTATION_MODE_IDE_SCALE, 2.5f)
     assertEquals(1.25f, settings.ideScale)
     assertEquals(2.5f, settings.presentationModeIdeScale)
     assertEquals(1.25f, settings.currentIdeScale)
@@ -99,18 +99,18 @@ class UISettingsFacadeTest {
   fun `an IDE scale of zero or less reads as the default font size`(): Unit = timeoutRunBlocking(60.seconds) {
     settings.ideScale = 0f
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 0f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 0f)
     assertEquals(UISettings.getDefFontSize(), settings.ideScale)
   }
 
   @Test
   fun `a write over a stored scale reads back after it applies`(): Unit = timeoutRunBlocking(60.seconds) {
     settings.ideScale = 1.25f
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
 
     settings.ideScale = 1.5f
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
     assertEquals(1.5f, settings.ideScale)
   }
 
@@ -119,11 +119,11 @@ class UISettingsFacadeTest {
     val presentationModeBeforeTest = settings.presentationMode
     try {
       settings.currentIdeScale = 1.5f
-      waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
+      assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
 
       settings.presentationMode = true
       settings.currentIdeScale = 3f
-      waitUntilUISettingsKeyStores(UISettingsKeyIdentities.PRESENTATION_MODE_IDE_SCALE, 3f)
+      assertUISettingsKeyStores(UISettingsKeyIdentities.PRESENTATION_MODE_IDE_SCALE, 3f)
       assertEquals(listOf(1.5f), storedUISettingsValues(UISettingsKeyIdentities.IDE_SCALE))
     }
     finally {
@@ -141,26 +141,34 @@ class UISettingsFacadeTest {
   }
 
   @Test
-  fun `two quick writes over a stored key apply in their order`(): Unit = timeoutRunBlocking(60.seconds) {
-    settings.ideScale = 1.25f
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
-    val marker = if (settings.editorAAType == AntialiasingType.OFF) AntialiasingType.GREYSCALE else AntialiasingType.OFF
+  fun `two quick setter calls end with the last value in the key and in the component`(): Unit = timeoutRunBlocking(60.seconds) {
+    val scaleBeforeCalls = settings.ideScale
 
     settings.ideScale = 1.5f
-    settings.ideScale = 1.25f
-    settings.editorAAType = marker
+    settings.ideScale = scaleBeforeCalls
 
-    // The writes apply in the order of the calls, so the scale is final when the marker is stored.
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.EDITOR_ANTIALIASING, marker)
-    assertEquals(listOf(1.25f), storedUISettingsValues(UISettingsKeyIdentities.IDE_SCALE))
+    // The second write is checked at its turn, when the key reads the scale of the first write, so it stores its scale.
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, scaleBeforeCalls)
+    assertEquals(scaleBeforeCalls, settings.ideScale)
+    assertEquals(scaleBeforeCalls, NotRoamableUiSettings.getInstance().ideScale)
+  }
+
+  @Test
+  fun `a setter of the value that the key already reads stores nothing`(): Unit = timeoutRunBlocking(60.seconds) {
+    settings.ideScale = settings.ideScale
+    settings.overrideLafFonts = settings.overrideLafFonts
+
+    awaitQueuedUISettingsWrites()
+    assertEquals(emptyList<Any?>(), storedUISettingsValues(UISettingsKeyIdentities.IDE_SCALE))
+    assertEquals(emptyList<Any?>(), storedUISettingsValues(UISettingsKeyIdentities.CUSTOM_FONT_ENABLED))
   }
 
   @Test
   fun `an instance over a given component reads the component and not the keys`(): Unit = timeoutRunBlocking(60.seconds) {
     settings.ideAAType = AntialiasingType.OFF
     settings.fontSize2D = 21f
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_ANTIALIASING, AntialiasingType.OFF)
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, 21f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_ANTIALIASING, AntialiasingType.OFF)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_SIZE, 21f)
     val component = NotRoamableUiSettings()
 
     val instance = UISettings(component)
@@ -169,10 +177,25 @@ class UISettingsFacadeTest {
   }
 
   @Test
-  fun `a setter writes the component at once`(): Unit = timeoutRunBlocking(60.seconds) {
+  fun `a setter stores the key and the component follows`(): Unit = timeoutRunBlocking(60.seconds) {
     settings.ideScale = 1.5f
+    settings.fontFace = "Dialog"
 
-    assertEquals(1.5f, NotRoamableUiSettings.getInstance().ideScale)
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_FACE, "Dialog")
+    val component = NotRoamableUiSettings.getInstance()
+    assertEquals(1.5f, component.ideScale)
+    assertEquals("Dialog", component.state.fontFace)
+  }
+
+  @Test
+  fun `an instance over a given component writes only the component`(): Unit = timeoutRunBlocking(60.seconds) {
+    val component = NotRoamableUiSettings()
+
+    UISettings(component).ideScale = 1.5f
+
+    assertEquals(1.5f, component.ideScale)
+    awaitQueuedUISettingsWrites()
+    assertEquals(emptyList<Any?>(), storedUISettingsValues(UISettingsKeyIdentities.IDE_SCALE))
   }
 }

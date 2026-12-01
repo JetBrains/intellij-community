@@ -29,34 +29,54 @@ class UISettingsKeysNotificationTest {
 
   @Test
   fun `a change of a key fires the UI settings listeners once on the EDT`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(60.seconds) {
-    val eventsOnEdt = eventsOf(disposable) { writeUISettingsKey(UISettingsKeyIdentities.SINGLE_STRIPE, true) }
+    val eventsOnEdt = eventsOf(disposable, record = { EDT.isCurrentThreadEdt() }) {
+      writeUISettingsKey(UISettingsKeyIdentities.SINGLE_STRIPE, true)
+    }
 
     assertEquals(listOf(true), eventsOnEdt)
+  }
+
+  @Test
+  fun `a setter updates the component before the UI settings listeners run`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(60.seconds) {
+    val componentValues = eventsOf(disposable, record = { NotRoamableUiSettings.getInstance().experimentalSingleStripe }) {
+      UISettings.getInstance().experimentalSingleStripe = true
+    }
+
+    assertEquals(listOf(true), componentValues)
   }
 
   @Test
   fun `a second initialized instance of the UI settings adds no event`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(60.seconds) {
     UISettings().initializeComponent()
 
-    val eventsOnEdt = eventsOf(disposable) { writeUISettingsKey(UISettingsKeyIdentities.SINGLE_STRIPE, true) }
+    val eventsOnEdt = eventsOf(disposable, record = { EDT.isCurrentThreadEdt() }) {
+      writeUISettingsKey(UISettingsKeyIdentities.SINGLE_STRIPE, true)
+    }
 
     assertEquals(listOf(true), eventsOnEdt)
   }
 
-  /** Runs [change] and returns, for each UI settings event that follows it, whether the event came on the EDT. */
-  private suspend fun eventsOf(disposable: Disposable, change: suspend () -> Unit): List<Boolean> {
+  /**
+   * Runs [change] and returns, for each UI settings event that follows it, the value that [record] returns in the
+   * listener.
+   */
+  private suspend fun <T> eventsOf(
+    disposable: Disposable,
+    record: () -> T,
+    change: suspend () -> Unit,
+  ): List<T> {
     UISettings.getInstance()
     // Lets the events of the reload of the setup pass before the count starts.
     withContext(Dispatchers.EDT) {}
-    val eventsOnEdt = CopyOnWriteArrayList<Boolean>()
+    val events = CopyOnWriteArrayList<T>()
     ApplicationManager.getApplication().messageBus.connect(disposable).subscribe(UISettingsListener.TOPIC, UISettingsListener {
-      eventsOnEdt.add(EDT.isCurrentThreadEdt())
+      events.add(record())
     })
 
     change()
 
-    waitUntil("a listener gets the change") { eventsOnEdt.isNotEmpty() }
+    waitUntil("a listener gets the change") { events.isNotEmpty() }
     withContext(Dispatchers.EDT) {}
-    return eventsOnEdt.toList()
+    return events.toList()
   }
 }

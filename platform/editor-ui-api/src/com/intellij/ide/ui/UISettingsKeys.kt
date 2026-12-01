@@ -20,12 +20,10 @@ import com.intellij.platform.settings.v2.StringSerializer
 import com.intellij.platform.settings.v2.enumSerializer
 import com.intellij.platform.settings.v2.getValue
 import com.intellij.platform.settings.v2.nullable
-import com.intellij.platform.settings.v2.setValue
 import com.intellij.util.asDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.launch
 
 /**
@@ -34,43 +32,54 @@ import kotlinx.coroutines.launch
  * so their keys are environmental. Only [SINGLE_STRIPE] is shareable.
  *
  * The default of each key reads the current value of the [NotRoamableUiSettings] component, so a key with no stored
- * value reads the component. The design expects the component to change only through the setters of [UISettings].
- * Only [UISettings] and [NotRoamableUiSettingsImport] use the keys. The other code reads and writes the settings
- * through [UISettings].
+ * value reads the component. The IDE reads these keys very early at startup, before the migration. The component is a
+ * copy of the keys: [UISettingsKeysScope] copies each change of a key into it. Only [UISettings] and
+ * [NotRoamableUiSettingsImport] use the keys. The other code reads and writes the settings through [UISettings].
  */
 internal object UISettingsKeys {
+  /** Maps each key to the function that writes its current value into the component. [uiKey] fills it. */
+  private val componentCopies = HashMap<SettingsKey<*>, (NotRoamableUiSettings) -> Unit>()
+
   /**
    * Holds the antialiasing of the text in the IDE. Without the component, the default is subpixel when the machine
    * supports it.
    */
-  val IDE_ANTIALIASING: SettingsKey<AntialiasingType> = uiKey("ui.ideAntialiasing", enumSerializer(), NotRoamableUiSettings::ideAAType) {
-    if (AntialiasingType.canUseSubpixelAAForIDE()) AntialiasingType.SUBPIXEL else AntialiasingType.GREYSCALE
-  }
+  val IDE_ANTIALIASING: SettingsKey<AntialiasingType> =
+    uiKey("ui.ideAntialiasing", enumSerializer(), NotRoamableUiSettings::ideAAType,
+          { component, value -> component.ideAAType = value }) {
+      if (AntialiasingType.canUseSubpixelAAForIDE()) AntialiasingType.SUBPIXEL else AntialiasingType.GREYSCALE
+    }
 
   /**
    * Holds the antialiasing of the text in the editor. Without the component, the default is subpixel when the machine
    * supports it.
    */
-  val EDITOR_ANTIALIASING: SettingsKey<AntialiasingType> = uiKey("ui.editorAntialiasing", enumSerializer(), NotRoamableUiSettings::editorAAType) {
-    if (AntialiasingType.canUseSubpixelAAForEditor()) AntialiasingType.SUBPIXEL else AntialiasingType.GREYSCALE
-  }
+  val EDITOR_ANTIALIASING: SettingsKey<AntialiasingType> =
+    uiKey("ui.editorAntialiasing", enumSerializer(), NotRoamableUiSettings::editorAAType,
+          { component, value -> component.editorAAType = value }) {
+      if (AntialiasingType.canUseSubpixelAAForEditor()) AntialiasingType.SUBPIXEL else AntialiasingType.GREYSCALE
+    }
 
   /** Holds the name of the custom font of the IDE, or `null` for the system font. */
   val CUSTOM_FONT_FACE: SettingsKey<String?> =
-    uiKey("ui.customFont.face", StringSerializer.nullable(), { it.state.fontFace }) { null }
+    uiKey("ui.customFont.face", StringSerializer.nullable(), { it.state.fontFace },
+          { component, value -> component.fontFace = value }) { null }
 
   /**
    * Holds the size of the custom font of the IDE. [UISettings] reads a size of `0` or less as the default font size.
    * The component holds `0` only when it has no stored state.
    */
-  val CUSTOM_FONT_SIZE: SettingsKey<Float> = uiKey("ui.customFont.size", FloatSerializer, NotRoamableUiSettings::fontSize) { 0f }
+  val CUSTOM_FONT_SIZE: SettingsKey<Float> =
+    uiKey("ui.customFont.size", FloatSerializer, NotRoamableUiSettings::fontSize, { component, value -> component.fontSize = value }) { 0f }
 
   /** Tells whether the IDE uses the custom font of [CUSTOM_FONT_FACE] and [CUSTOM_FONT_SIZE]. */
   val CUSTOM_FONT_ENABLED: SettingsKey<Boolean> =
-    uiKey("ui.customFont.enabled", BooleanSerializer, NotRoamableUiSettings::overrideLafFonts) { false }
+    uiKey("ui.customFont.enabled", BooleanSerializer, NotRoamableUiSettings::overrideLafFonts,
+          { component, value -> component.overrideLafFonts = value }) { false }
 
   /** Holds the scale of the IDE, where `1` is the normal size. */
-  val IDE_SCALE: SettingsKey<Float> = uiKey("ui.ideScale", FloatSerializer, NotRoamableUiSettings::ideScale) { 1f }
+  val IDE_SCALE: SettingsKey<Float> =
+    uiKey("ui.ideScale", FloatSerializer, NotRoamableUiSettings::ideScale, { component, value -> component.ideScale = value }) { 1f }
 
   /**
    * Holds the scale of the IDE in the presentation mode. A scale of the component of `0` or less reads as the default
@@ -78,13 +87,15 @@ internal object UISettingsKeys {
    */
   val PRESENTATION_MODE_IDE_SCALE: SettingsKey<Float> =
     uiKey("ui.presentationModeIdeScale", FloatSerializer,
-          { component -> component.presentationModeIdeScale.takeIf { it > 0 } ?: UISettingsUtils.defaultScale(isPresentation = true) }) {
+          { component -> component.presentationModeIdeScale.takeIf { it > 0 } ?: UISettingsUtils.defaultScale(isPresentation = true) },
+          { component, value -> component.presentationModeIdeScale = value }) {
       UISettingsUtils.defaultScale(isPresentation = true)
     }
 
   /** Tells whether the tool windows show their buttons in one stripe. */
   val SINGLE_STRIPE: SettingsKey<Boolean> =
-    uiKey("toolWindows.singleStripe", BooleanSerializer, NotRoamableUiSettings::experimentalSingleStripe, KeyLocality.SHAREABLE) { false }
+    uiKey("toolWindows.singleStripe", BooleanSerializer, NotRoamableUiSettings::experimentalSingleStripe,
+          { component, value -> component.experimentalSingleStripe = value }, KeyLocality.SHAREABLE) { false }
 
   /** Lists every key of this object. [UISettingsKeysPromoter] registers each one. */
   val ALL_KEYS: List<SettingsKey<*>> = listOf(
@@ -99,52 +110,61 @@ internal object UISettingsKeys {
   )
 
   /**
-   * Queues a write of [value] for [key] and returns, for a caller that cannot suspend, such as an action on the EDT. The
-   * writes apply one by one, in the order of the calls. A write stores nothing when [key] resolves to [value] both at
-   * the call and at its turn, so it never stores a value that the key already has, such as its default.
+   * Writes the current value of [key] at the application context into [component].
    *
-   * The check at the call counts, because the setter of [UISettings] writes the component, which the default reads,
-   * before the turn. So at the turn the key already reads [value], and a plain write stores nothing (ADR 00OKD4). A
-   * value that differs at the call is stored in any case, through [SettingsKey.store].
+   * @throws IllegalArgumentException when [key] is not a key of this object
    */
-  fun <T> setAsync(key: SettingsKey<T>, value: T) {
-    val valueAtCall = key.getValue()
-    service<UISettingsKeysScope>().writes.trySend {
-      if (valueAtCall != value) {
-        key.store(SettingsContext.app(), value)
-      }
-      else {
-        key.setValue(value)
-      }
-    }
+  fun copyToComponent(key: SettingsKey<*>, component: NotRoamableUiSettings) {
+    val copy = requireNotNull(componentCopies[key]) { "'${key.name}' is not a key of the UI settings" }
+    copy(component)
   }
 
   /**
-   * Creates the service of these keys, unless it exists. From its creation the service makes each change of these keys
-   * call [UISettings.fireUISettingsChanged] on the EDT, so each [UISettingsListener] sees it. Changes that come close
-   * together fire one event.
+   * Creates the service of these keys, unless it exists. From its creation the service copies each change of these
+   * keys into the [NotRoamableUiSettings] component. Then it calls [UISettings.fireUISettingsChanged] on the EDT, so each
+   * [UISettingsListener] sees the change also in the component. Changes that come close together fire one event.
    */
   internal fun ensureServiceCreated() {
     service<UISettingsKeysScope>()
   }
+
+  /**
+   * Creates an application key whose default is the value of the [NotRoamableUiSettings] component, and registers
+   * [writeComponent] for [copyToComponent].
+   *
+   * @param readComponent returns the value of the setting from the component
+   * @param writeComponent writes a value of the setting into the component
+   * @param fallback returns the default when the component is not available, for example before the application starts
+   *   or after it is disposed
+   */
+  private fun <T> uiKey(
+    name: String,
+    serializer: Serializer<T>,
+    readComponent: (NotRoamableUiSettings) -> T,
+    writeComponent: (NotRoamableUiSettings, T) -> Unit,
+    locality: KeyLocality = KeyLocality.ENVIRONMENTAL,
+    fallback: () -> T,
+  ): SettingsKey<T> {
+    val key = SettingsKey(name = name,
+                          serializer = serializer,
+                          locality = locality,
+                          contextFilter = SettingsContextFilters.APP_ONLY,
+                          defaultFactory = {
+                            val application = ApplicationManager.getApplication()?.takeUnless { it.isDisposed }
+                            val component = application?.serviceOrNull<NotRoamableUiSettings>()
+                            if (component == null) fallback() else readComponent(component)
+                          })
+    componentCopies[key] = { component -> writeComponent(component, key.getValue()) }
+    return key
+  }
 }
 
 /**
- * Holds the coroutine scope of the writes of [UISettingsKeys], of the forward of their changes, and of the calls of
- * the value listeners of [UISettings].
+ * Holds the coroutine scope of the reaction to the changes of [UISettingsKeys], and of the calls of the value listeners
+ * of [UISettings].
  */
 @Service
 internal class UISettingsKeysScope(val coroutineScope: CoroutineScope) {
-  /** Holds the queue of [UISettingsKeys.setAsync]. One coroutine applies the writes in their order. */
-  val writes: SendChannel<suspend () -> Unit> = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { queue ->
-    coroutineScope.launch {
-      for (write in queue) {
-        // A child job, so a failed write is logged and the next writes still apply.
-        coroutineScope.launch { write() }.join()
-      }
-    }
-  }
-
   init {
     val keyChanges = Channel<Unit>(Channel.CONFLATED)
     // Any modality, because a modal dialog such as Settings can write a key.
@@ -153,35 +173,17 @@ internal class UISettingsKeysScope(val coroutineScope: CoroutineScope) {
         UISettings.getInstance().fireUISettingsChanged()
       }
     }
+    val component = service<NotRoamableUiSettings>()
     val listenersDisposable = coroutineScope.asDisposable()
     for (key in UISettingsKeys.ALL_KEYS) {
-      key.addListener(listenersDisposable, SettingsContext.app()) { _, _ -> keyChanges.trySend(Unit) }
+      key.addListener(listenersDisposable, SettingsContext.app()) { _, _ ->
+        // IJPL-262873 removes this copy into the component.
+        UISettingsKeys.copyToComponent(key, component)
+        keyChanges.trySend(Unit)
+      }
     }
   }
 }
-
-/**
- * Creates an application key whose default is the value of the [NotRoamableUiSettings] component.
- *
- * @param componentValue returns the value of the setting from the component
- * @param fallback returns the default when the component is not available, for example before the application starts
- *   or after it is disposed
- */
-private fun <T> uiKey(
-  name: String,
-  serializer: Serializer<T>,
-  componentValue: (NotRoamableUiSettings) -> T,
-  locality: KeyLocality = KeyLocality.ENVIRONMENTAL,
-  fallback: () -> T,
-): SettingsKey<T> =
-  SettingsKey(name = name,
-              serializer = serializer,
-              locality = locality,
-              contextFilter = SettingsContextFilters.APP_ONLY,
-              defaultFactory = {
-                val component = ApplicationManager.getApplication()?.takeUnless { it.isDisposed }?.serviceOrNull<NotRoamableUiSettings>()
-                if (component == null) fallback() else componentValue(component)
-              })
 
 /**
  * Registers the keys of [UISettingsKeys], so a write of them is not a missing promotion.

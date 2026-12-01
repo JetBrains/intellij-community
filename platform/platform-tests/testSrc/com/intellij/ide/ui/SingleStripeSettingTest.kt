@@ -38,7 +38,7 @@ class SingleStripeSettingTest {
 
     settings.experimentalSingleStripe = true
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, true)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, true)
     assertTrue(settings.hideToolStripes)
     assertTrue(SingleStripeHelper.isSingleStripeEnabled())
   }
@@ -47,24 +47,25 @@ class SingleStripeSettingTest {
   fun `the helper stores the single stripe in the key`(): Unit = timeoutRunBlocking(60.seconds) {
     SingleStripeHelper.setSingleStripeEnabled(true)
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, true)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, true)
   }
 
   @Test
   fun `the helper stores no value that the key already has`(): Unit = timeoutRunBlocking(60.seconds) {
     SingleStripeHelper.setSingleStripeEnabled(false)
 
+    awaitQueuedUISettingsWrites()
     assertEquals(emptyList<Boolean>(), storedUISettingsValues(UISettingsKeyIdentities.SINGLE_STRIPE))
   }
 
   @Test
   fun `shown tool stripes turn the single stripe off`(): Unit = timeoutRunBlocking(60.seconds) {
     settings.experimentalSingleStripe = true
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, true)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, true)
 
     settings.hideToolStripes = false
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, false)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.SINGLE_STRIPE, false)
     assertFalse(settings.hideToolStripes)
   }
 }

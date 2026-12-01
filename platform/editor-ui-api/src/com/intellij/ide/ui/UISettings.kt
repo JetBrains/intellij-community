@@ -24,6 +24,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.settings.v2.SettingsContext
 import com.intellij.platform.settings.v2.SettingsKey
 import com.intellij.platform.settings.v2.getValue
+import com.intellij.platform.settings.v2.setAsync
 import com.intellij.serviceContainer.NonInjectable
 import com.intellij.ui.JreHiDpiUtil
 import com.intellij.ui.NewUiValue
@@ -55,8 +56,10 @@ private val LOG = logger<UISettings>()
  * Holds the UI settings of the IDE.
  *
  * Some properties hold the value of a settings v2 key, and their KDoc names the key. A write of such a property is
- * asynchronous. The setter launches the write of the key and returns before the write applies. So a read right after
- * the write can still return the old value.
+ * asynchronous. The setter queues the write of the key and returns before the write applies. So a read right after
+ * the write returns the old value until the write lands. The writes land in the order of the calls. A write of the
+ * value that the key already reads stores nothing. The [NotRoamableUiSettings] component gets the new value when the
+ * write lands, before [UISettingsListener] is called.
  *
  * To react to the new value of one such property, use its value listener, such as [addEditorAntialiasingListener]. A
  * value listener gets the new value as the getter reads it. It runs on the EDT, in any modality. It is not called when
@@ -958,20 +961,19 @@ class UISettings private constructor(
   }
 
   /**
-   * Returns the value of [key] at the application context. An instance over a given component returns
-   * [componentValue] instead.
+   * Returns the value of [key] at the application context. Right after [writeSetting], it is the old value until the
+   * write lands. An instance over a given component returns [componentValue] instead.
    */
   private inline fun <T> readSetting(key: SettingsKey<T>, componentValue: () -> T): T =
     if (usesKeys) key.getValue() else componentValue()
 
   /**
-   * Launches a write of [value] for [key], as [UISettingsKeys.setAsync] does, and writes [value] with [writeComponent].
-   * An instance over a given component writes only the component.
+   * Queues a write of [value] for [key] at the application context. The component gets [value] when the write lands.
+   * See [UISettingsKeys.ensureServiceCreated]. An instance over a given component writes [value] with [writeComponent]
+   * instead.
    */
   private inline fun <T> writeSetting(key: SettingsKey<T>, value: T, writeComponent: () -> Unit) {
-    if (usesKeys) UISettingsKeys.setAsync(key, value)
-    // IJPL-262873 removes this write of the component.
-    writeComponent()
+    if (usesKeys) key.setAsync(value) else writeComponent()
   }
 
   /**

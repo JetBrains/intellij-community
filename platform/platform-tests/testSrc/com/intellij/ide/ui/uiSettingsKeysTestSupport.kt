@@ -10,10 +10,10 @@ import com.intellij.platform.settings.v2.SettingsVault
 import com.intellij.platform.settings.v2.impl.SettingsKeyRegistry
 import com.intellij.platform.settings.v2.impl.providers.JsonConfigFile
 import com.intellij.platform.settings.v2.setValue
-import com.intellij.testFramework.common.waitUntil
 import com.intellij.platform.settings.v2.impl.providers.localityFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.nio.file.Path
 
 /**
@@ -62,12 +62,15 @@ internal suspend fun <T> writeUISettingsKey(identity: String, value: T) {
 internal suspend fun storedUISettingsValues(identity: String): List<Any?> =
   uiSettingsKey(identity).values(SettingsContext.app())
 
-/**
- * Waits until the key of the UI settings of [identity] stores [value] and nothing else. A setter of [UISettings] writes
- * it later.
- */
-internal suspend fun waitUntilUISettingsKeyStores(identity: String, value: Any?) {
-  waitUntil("the key '$identity' stores $value") { storedUISettingsValues(identity) == listOf(value) }
+/** Waits for the queued writes of the application context. A setter of [UISettings] queues its write. */
+internal suspend fun awaitQueuedUISettingsWrites() {
+  SettingsVault.getInstance().flush(SettingsContext.app())
+}
+
+/** Waits for the queued writes, then checks that the key of the UI settings of [identity] stores [value] and nothing else. */
+internal suspend fun assertUISettingsKeyStores(identity: String, value: Any?) {
+  awaitQueuedUISettingsWrites()
+  assertEquals(listOf(value), storedUISettingsValues(identity), "the stored values of '$identity'")
 }
 
 /** Returns the config file of the application layer for [locality]. The application layer has no local file. */
@@ -81,8 +84,8 @@ private val componentStateBeforeTests: NotRoamableUiOptions by lazy { NotRoamabl
  * Drops every stored value of `UISettingsKeys` and reloads the application context. The environmental keys live in
  * the environmental config of the application, and the shareable key lives in its team config. The other entries of
  * the configs stay, such as the migration ledger, so no migration runs again after the reload. It also puts back the
- * state of [NotRoamableUiSettings] of the first call. The setters of [UISettings] write the component, and the defaults
- * of the keys read it.
+ * state of [NotRoamableUiSettings] of the first call. A change of a key writes the component, and the defaults of the
+ * keys read it.
  */
 internal suspend fun dropStoredUISettings() {
   val vault = SettingsVault.getInstance()

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import javax.swing.JComponent
@@ -50,9 +51,9 @@ class IdeScaleSettingsTest {
       ActionUtil.performAction(action, TestActionEvent.createTestEvent(action))
     }
 
-    waitUntil("the key holds a greater scale") {
-      (storedUISettingsValues(UISettingsKeyIdentities.IDE_SCALE).singleOrNull() as Float? ?: 0f) > 1f
-    }
+    awaitQueuedUISettingsWrites()
+    val storedScales = storedUISettingsValues(UISettingsKeyIdentities.IDE_SCALE)
+    assertTrue((storedScales.singleOrNull() as Float? ?: 0f) > 1f, "the key stores a greater scale: $storedScales")
   }
 
   @Test
@@ -61,7 +62,7 @@ class IdeScaleSettingsTest {
       configurable.createComponent()!!.scaleInput().selectedItem = 1.5f.percentStringValue
     }
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.5f)
   }
 
   @Test
@@ -80,7 +81,7 @@ class IdeScaleSettingsTest {
       LafManagerImpl.getTestInstance()!!.also { it.setCurrentLookAndFeel(it.defaultLightLaf, true) }
     }
     UISettings.getInstance().ideScale = 1.25f
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1.25f)
     try {
       val fontSizeAtScale = withContext(Dispatchers.EDT) {
         lafManager.updateUI()
@@ -96,7 +97,7 @@ class IdeScaleSettingsTest {
     }
     finally {
       UISettings.getInstance().ideScale = 1f
-      waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1f)
+      assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, 1f)
       withContext(Dispatchers.EDT) { lafManager.updateUI() }
     }
   }

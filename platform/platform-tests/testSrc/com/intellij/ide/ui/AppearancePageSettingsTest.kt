@@ -50,7 +50,7 @@ class AppearancePageSettingsTest {
       }
     }
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.IDE_ANTIALIASING, newIdeAntialiasing)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_ANTIALIASING, newIdeAntialiasing)
     assertEquals(emptyList<AntialiasingType>(), storedUISettingsValues(UISettingsKeyIdentities.EDITOR_ANTIALIASING),
                  "an untouched input writes nothing")
   }
@@ -62,7 +62,7 @@ class AppearancePageSettingsTest {
       configurable.apply()
     }
 
-    waitUntilUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_ENABLED, true)
+    assertUISettingsKeyStores(UISettingsKeyIdentities.CUSTOM_FONT_ENABLED, true)
   }
 
   @Test
