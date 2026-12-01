@@ -39,7 +39,7 @@ internal class TerminalPersistentSessionsPolicyImpl : TerminalPersistentSessions
       TerminalEmulatorType.Ghostty -> true
       TerminalEmulatorType.JediTerm -> false
     }
-    return isGhostty && RegistryManager.getInstance().`is`("terminal.persistent.sessions")
+    return isGhostty && RegistryManager.getInstance().`is`("terminal.persistent.sessions.on.backend")
   }
 
   override fun canReachPersistentSessions(): Boolean = IdeProductMode.isFrontend && !IdeProductMode.isLight

@@ -44,7 +44,7 @@
     <registryKey key="terminal.use.ghostty.emulator" defaultValue="true"
                  description="Experimental: drive the reworked terminal session with the Ghostty VT emulator instead of JediTerm, unless specified explicitly. Requires the bundled libghostty-vt native library."/>
 
-    <registryKey key="terminal.persistent.sessions" defaultValue="true"
+    <registryKey key="terminal.persistent.sessions.on.backend" defaultValue="true"
                  description="In remote development, the IDE backend starts the shell process of a reworked terminal tab with the Ghostty emulator. The process continues to run when the client disconnects, and the tab attaches to it again."/>
 
     <registryKey key="terminal.new.ui.option.visible" defaultValue="false"
