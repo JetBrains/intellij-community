@@ -150,6 +150,20 @@ internal object WindowTabsManager : ProjectTabsHandler {
     return model.getGroupItems().mapNotNull { it.frame.frameHelper?.project }
   }
 
+  /**
+   * Returns the full screen mode that the frame info of [frame] saves. [inFullScreen] is the full screen mode of [frame].
+   * A hidden tab keeps its full screen mode until it becomes the current frame.
+   * So a hidden tab saves the full screen mode of the current frame.
+   */
+  fun getFullScreenToSave(frame: JFrame, inFullScreen: Boolean): Boolean {
+    val entry = findEntry(frame) ?: return inFullScreen
+    val current = currentWindow
+    if (current == null || current === frame || !model.isTabbed(entry)) {
+      return inFullScreen
+    }
+    return current.isInFullScreen()
+  }
+
   fun switchFrameIfPossible(frame: JFrame, next: Boolean) {
     val entry = findEntry(frame) ?: return
     model.getAdjacentGroupItem(entry, next)?.let { selectTab(it.frame) }

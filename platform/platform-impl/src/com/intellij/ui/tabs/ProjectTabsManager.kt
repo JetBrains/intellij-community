@@ -72,6 +72,17 @@ object ProjectTabsManager {
     return false
   }
 
+  /**
+   * Returns the full screen mode that the frame info of [frame] saves. [inFullScreen] is the full screen mode of [frame].
+   * Returns [inFullScreen] on macOS and when [WindowTabsManager] is off.
+   */
+  fun getFullScreenToSave(frame: JFrame, inFullScreen: Boolean): Boolean {
+    if (WindowTabsManager.enabled) {
+      return WindowTabsManager.getFullScreenToSave(frame, inFullScreen)
+    }
+    return inFullScreen
+  }
+
   fun switchFrameIfPossible(frame: JFrame, next: Boolean) {
     if (SystemInfoRt.isMac) {
       MacWinTabsHandler.switchFrameIfPossible(frame, next)

@@ -9,6 +9,7 @@ import com.intellij.openapi.wm.impl.FrameBoundsConverter.convertToDeviceSpace
 import com.intellij.openapi.wm.impl.FrameInfoHelper.Companion.isFullScreenSupportedInCurrentOs
 import com.intellij.ui.ScreenUtil
 import com.intellij.ui.scale.JBUIScale
+import com.intellij.ui.tabs.ProjectTabsManager
 import com.intellij.util.ui.StartupUiUtil
 import com.intellij.util.ui.UIUtil
 import sun.awt.AWTAccessor
@@ -86,7 +87,7 @@ internal fun updateFrameInfo(frameHelper: ProjectFrameHelper, frame: JFrame, las
     }
   }
 
-  val isInFullScreen = isFullScreenSupportedInCurrentOs() && frameHelper.isInFullScreen
+  val isInFullScreen = isFullScreenSupportedInCurrentOs() && ProjectTabsManager.getFullScreenToSave(frame, frameHelper.isInFullScreen)
   val isMaximized = FrameInfoHelper.isMaximized(extendedState) || isInFullScreen
 
   checkForNonsenseBounds("updateFrameInfo.lastNormalFrameBounds", lastNormalFrameBounds)
