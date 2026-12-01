@@ -135,7 +135,7 @@ class SdkBridgeImpl(
     val loaded = loadedAdditionalData.get() ?: return null
     val sdkType = sdkEntityBuilder.getSdkType()
     if (loaded.sdkType === sdkType) return loaded.data
-    loadedAdditionalData.compareAndSet(loaded, loadAdditionalDataAfterTypeChange(sdkType))
+    loadedAdditionalData.compareAndSet(loaded, loadAdditionalDataOrLogError(sdkType))
     return loadedAdditionalData.get()?.data
   }
 
@@ -187,7 +187,7 @@ class SdkBridgeImpl(
       loadedAdditionalData.set(null)
       return
     }
-    loadedAdditionalData.set(loadAdditionalDataAfterTypeChange(sdkEntityBuilder.getSdkType()))
+    loadedAdditionalData.set(loadAdditionalDataOrLogError(sdkEntityBuilder.getSdkType()))
   }
 
   private fun initAdditionalData() {
@@ -199,7 +199,7 @@ class SdkBridgeImpl(
     loadedAdditionalData.set(loadAdditionalData(sdkEntityBuilder.getSdkType(), rawAdditionalData))
   }
 
-  private fun loadAdditionalDataAfterTypeChange(sdkType: SdkTypeId): LoadedAdditionalData {
+  private fun loadAdditionalDataOrLogError(sdkType: SdkTypeId): LoadedAdditionalData {
     try {
       return loadAdditionalData(sdkType, sdkEntityBuilder.additionalData)
     }
