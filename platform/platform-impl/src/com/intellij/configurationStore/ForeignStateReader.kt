@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.configurationStore
 
-import com.intellij.configurationStore.schemeManager.ROOT_CONFIG
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.State
@@ -11,6 +10,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.impl.stores.ComponentStorageUtil
 import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.util.system.OS
@@ -24,6 +24,7 @@ import java.nio.file.Path
 // the component name of `ProjectIdManagerImpl`
 private const val PROJECT_ID_COMPONENT = "ProjectId"
 private const val PROJECT_ID_ATTRIBUTE = "id"
+private val LOG = logger<ForeignStateReader>()
 
 /**
  * The settings directories of an IDE that is not this process. The IDE can run on another machine.
@@ -45,6 +46,18 @@ class ForeignSettingsRoots(
  */
 @ApiStatus.Internal
 object ForeignStateReader {
+  private const val APP_CONFIG = $$"$APP_CONFIG$"
+  private const val ROOT_CONFIG = $$"$ROOT_CONFIG$"
+  private const val PROJECT_CONFIG_DIR = $$"$PROJECT_CONFIG_DIR$"
+  private const val CONFIG_WORKSPACE_DIR = "workspace"
+  private const val WORKSPACE_XML_FILE_NAME = "workspace.xml"
+
+  private data class Macro(val key: String, val value: Path)
+
+  @Suppress("DEPRECATION", "removal")
+  private val Storage.path: String
+    get() = value.ifEmpty { file }
+
   /**
    * Returns the files that can hold the state of [componentClass], in the order in which the component store reads them.
    * A file of a deprecated storage comes after the other files.
@@ -101,6 +114,26 @@ object ForeignStateReader {
     return null
   }
 
+  @JvmStatic
+  @JvmOverloads
+  @Throws(IOException::class, JDOMException::class)
+  fun <S : Any> readApplicationState(componentClass: Class<out PersistentStateComponent<S>>, configDir: Path = PathManager.getConfigDir()): S? {
+    val roots = ForeignSettingsRoots(configDir = configDir, dotIdea = null, os = OS.CURRENT)
+    val componentName = getStateSpecOrError(componentClass).name
+    val stateClass = ComponentSerializationUtil.getStateClass<S>(componentClass)
+    for (file in candidateFiles(componentClass, isProjectLevel = false, roots)) {
+      val text = try {
+        ComponentStorageUtil.loadTextContent(file)
+      }
+      catch (_: NoSuchFileException) {
+        continue
+      }
+      val element = ComponentStorageUtil.loadComponents(JDOMUtil.load(text), null).get(componentName) ?: continue
+      return deserializeState(element, stateClass)
+    }
+    return null
+  }
+
   // the macros of `ApplicationStoreImpl.setPath` that have a file in the config directory
   private fun appMacros(roots: ForeignSettingsRoots): List<Macro> {
     val configDir = roots.configDir ?: return emptyList()
@@ -123,6 +156,19 @@ object ForeignStateReader {
       }
     }
     return macros
+  }
+
+  private fun expandMacroOrNull(macros: List<Macro>, collapsedPath: String): Path? {
+    for ((key, value) in macros) {
+      if (key == collapsedPath) {
+        return value
+      }
+
+      if (collapsedPath.length > (key.length + 2) && collapsedPath[key.length] == '/' && collapsedPath.startsWith(key)) {
+        return value.resolve(collapsedPath.substring(key.length + 1))
+      }
+    }
+    return null
   }
 
   @Throws(IOException::class)

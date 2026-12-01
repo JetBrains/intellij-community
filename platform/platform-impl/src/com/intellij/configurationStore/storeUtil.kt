@@ -15,6 +15,7 @@ import com.intellij.openapi.components.ComponentManager
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.components.State
+import com.intellij.openapi.components.StateStorageChooserEx
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.impl.stores.IComponentStore
 import com.intellij.openapi.components.impl.stores.stateStore
@@ -167,6 +168,36 @@ fun getStateSpec(originalClass: Class<*>): State? {
     aClass = aClass.superclass ?: break
   }
   return null
+}
+
+/**
+ * @param os the OS of the machine that holds the settings files
+ */
+@Internal
+fun getStorageSpecGenericImpl(stateSpec: State, componentClass: Class<*>, os: OS = OS.CURRENT): List<Storage> {
+  val storages = mutableListOf<Storage>()
+  for (storage in stateSpec.storages) {
+    if (storage.roamingType == RoamingType.PER_OS) {
+      storages.add(StorageImpl.copyWithNewValue(storage, getOsDependentStorage(storage.value, os)))
+      storages.add(StorageImpl.deprecatedCopy(storage))
+    }
+    else {
+      storages.add(storage)
+    }
+  }
+
+  if (storages.size == 1 || StateStorageChooserEx::class.java.isAssignableFrom(componentClass)) {
+    return storages
+  }
+
+  if (storages.isEmpty()) {
+    if (stateSpec.defaultStateAsResource) {
+      return emptyList()
+    }
+    throw AssertionError("No storage specified for ${componentClass.name}")
+  }
+
+  return sortStoragesByDeprecated(storages)
 }
 
 /**

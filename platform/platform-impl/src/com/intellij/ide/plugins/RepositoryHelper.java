@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins;
 
-import com.intellij.configurationStore.XmlSerializer;
+import com.intellij.configurationStore.ForeignStateReader;
 import com.intellij.ide.IdeBundle;
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests;
 import com.intellij.ide.plugins.marketplace.utils.MarketplaceCustomizationService;
@@ -11,16 +11,13 @@ import com.intellij.ide.plugins.newui.PluginUiModelAdapter;
 import com.intellij.ide.plugins.newui.PluginUiModelBuilderFactory;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.application.impl.ApplicationInfoImpl;
-import com.intellij.openapi.components.impl.stores.ComponentStorageUtil;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.updateSettings.impl.PluginDownloader;
-import com.intellij.openapi.updateSettings.impl.UpdateOptions;
 import com.intellij.openapi.updateSettings.impl.UpdateSettings;
 import com.intellij.openapi.updateSettings.impl.UpdateSettingsProvider;
 import com.intellij.openapi.util.BuildNumber;
-import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.util.Url;
 import com.intellij.util.Urls;
@@ -297,11 +294,9 @@ public final class RepositoryHelper {
   public static void updatePluginHostsFromConfigDir(@NotNull Path oldConfigDir, @NotNull Logger logger) {
     logger.info("reading plugin repositories from " + oldConfigDir);
     try {
-      var text = ComponentStorageUtil.loadTextContent(oldConfigDir.resolve("options/updates.xml"));
-      var components = ComponentStorageUtil.loadComponents(JDOMUtil.load(text), null);
-      var element = components.get("UpdatesConfigurable");
-      if (element != null) {
-        var hosts = XmlSerializer.deserialize(element, UpdateOptions.class).getPluginHosts();
+      var state = ForeignStateReader.readApplicationState(UpdateSettings.class, oldConfigDir);
+      if (state != null) {
+        var hosts = state.getPluginHosts();
         if (!hosts.isEmpty()) {
           amendPluginHostsProperty(hosts);
           logger.info("plugin hosts: " + System.getProperty("idea.plugin.hosts"));
