@@ -158,6 +158,7 @@ c:com.intellij.openapi.editor.highlighter.FragmentedEditorHighlighter
 - com.intellij.openapi.editor.highlighter.EditorHighlighter
 - *:getTextAttributesFontFamilies():java.util.Set
 a:com.intellij.openapi.fileChooser.FileChooserFactory
+- *:createNativeNioFileChooser(com.intellij.openapi.fileChooser.FileChooserDescriptor,com.intellij.openapi.project.Project,java.awt.Component):com.intellij.openapi.fileChooser.NioFileChooserDialog
 - *:createNioFileChooser(com.intellij.openapi.fileChooser.FileChooserDescriptor,com.intellij.openapi.project.Project,java.awt.Component):com.intellij.openapi.fileChooser.NioFileChooserDialog
 *f:com.intellij.openapi.fileChooser.NioFileChooserBuilder
 - <init>():V

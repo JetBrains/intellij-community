@@ -50,6 +50,15 @@ public class FileChooserFactoryImpl extends FileChooserFactory {
   }
 
   @Override
+  public @Nullable NioFileChooserDialog createNativeNioFileChooser(
+    @NotNull FileChooserDescriptor descriptor,
+    @Nullable Project project,
+    @Nullable Component parent
+  ) {
+    return getService().createNativeNioFileChooser(descriptor, project, parent);
+  }
+
+  @Override
   public @NotNull FileTextField createFileTextField(@NotNull FileChooserDescriptor descriptor, boolean showHidden, @Nullable Disposable parent) {
     return getService().createFileTextField(descriptor, showHidden, parent);
   }

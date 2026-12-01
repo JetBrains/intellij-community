@@ -11,6 +11,7 @@ import com.intellij.openapi.fileChooser.FileChooserDialog;
 import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.fileChooser.FileSaverDialog;
 import com.intellij.openapi.fileChooser.FileTextField;
+import com.intellij.openapi.fileChooser.NativeNioFileChooserDialog;
 import com.intellij.openapi.fileChooser.NioFileChooserDialog;
 import com.intellij.openapi.fileChooser.PathChooserDialog;
 import com.intellij.openapi.fileChooser.ex.FileChooserDialogImpl;
@@ -72,6 +73,15 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
   ) {
     var universal = getUniversalFactory(project);
     return universal != null ? universal.createNioFileChooser(project, parent, descriptor) : null;
+  }
+
+  @Override
+  public @Nullable NioFileChooserDialog createNativeNioFileChooser(
+    @NotNull FileChooserDescriptor descriptor,
+    @Nullable Project project,
+    @Nullable Component parent
+  ) {
+    return canUseNativeDialog(descriptor, project) ? new NativeNioFileChooserDialog(descriptor, parent, project) : null;
   }
 
   @Override
