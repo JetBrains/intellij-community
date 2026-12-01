@@ -38,11 +38,13 @@ import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
 import org.jetbrains.intellij.build.impl.buildDistributions
 import org.jetbrains.intellij.build.impl.createBuildContext
 import org.jetbrains.intellij.build.impl.createCompilationContext
+import org.jetbrains.intellij.build.impl.createJarCacheManager
 import org.jetbrains.intellij.build.impl.getOsAndArchSpecificDistDirectory
 import org.jetbrains.intellij.build.impl.sharedLazy
 import org.jetbrains.intellij.build.impl.logging.BuildMessagesImpl
 import org.jetbrains.intellij.build.impl.toArchivedIfNeeded
 import org.jetbrains.intellij.build.impl.toBazelIfNeeded
+import org.jetbrains.intellij.build.jarCache.JarCacheManager
 import org.jetbrains.intellij.build.telemetry.JaegerJsonSpanExporterManager
 import org.jetbrains.intellij.build.telemetry.TraceManager
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
@@ -183,6 +185,8 @@ data class PackagingSuiteContext(
   @JvmField val tempDir: Path,
   @JvmField val compilationContext: CompilationContext,
   @JvmField val lifetime: BuildLifetime,
+  /** The one jar cache manager of every target. The targets share its touch tracker and its cleanup candidates. */
+  @JvmField val jarCacheManager: JarCacheManager = createJarCacheManager(compilationContext),
 ) {
   val project: JpsProject
     get() = compilationContext.project
@@ -312,6 +316,7 @@ class PackagingSuiteFixture private constructor(
   private val diskUsage: PackagingSuiteDiskUsage,
   private val tracerOverride: AutoCloseable?,
   private val suiteContextDeferred: PackagingTaskHandle<PackagingSuiteContext>,
+  private val jarCacheCleanup: PackagingTaskHandle<Unit>,
   private val validationTasks: List<ValidationTask>,
   private val packagingTasks: List<PackagingTask>,
   private val pluginCheckTasks: List<PluginCheckTask>,
@@ -393,6 +398,13 @@ class PackagingSuiteFixture private constructor(
             }
           }
         }
+        // One cleanup for the suite, beside the packaging. The cache locks each entry, so the cleanup and the packaging
+        // can run at once.
+        val jarCacheCleanup = scope.task(name = "clean up jar cache", startImmediately = true) {
+          withTelemetrySpan(telemetry = telemetry, phases = phases, name = "clean up jar cache") {
+            suiteContextDeferred.await().jarCacheManager.cleanup()
+          }
+        }
         // The gate compiles nothing. Under Bazel `compileModules` has an empty body, and a JPS run reuses the
         // project output, so the call resolves the project dependencies and marks the output as available. The
         // suite does it once, and every derived context shares the result through `JpsCompilationData`.
@@ -460,6 +472,7 @@ class PackagingSuiteFixture private constructor(
           diskUsage = diskUsage,
           tracerOverride = tracerOverride,
           suiteContextDeferred = suiteContextDeferred,
+          jarCacheCleanup = jarCacheCleanup,
           validationTasks = validationTasks,
           packagingTasks = packagingTasks,
           pluginCheckTasks = pluginCheckTasks,
@@ -614,6 +627,14 @@ class PackagingSuiteFixture private constructor(
       }
     }
     try {
+      // The cleanup is best-effort, so its failure fails no test. The fixture waits for it, because an interrupt would
+      // stop the scan in the middle.
+      clean {
+        awaitTask("jar cache cleanup") {
+          val cleanupFailure = runCatching { jarCacheCleanup.await() }.exceptionOrNull()
+          if (cleanupFailure is InterruptedException) throw cleanupFailure
+        }
+      }
       supervisor.interrupt()
       clean { awaitTask("termination of the fixture") { awaitThreadTermination(supervisor) } }
       clean { lifetime.close() }
@@ -771,6 +792,7 @@ private fun createPackagingTasks(
                 run {
                   val context = createDerivedBuildContext(
                     sharedCompilationContext = suiteContext.compilationContext,
+                    jarCacheManager = suiteContext.jarCacheManager,
                     lifetime = suiteContext.lifetime,
                     target = target,
                     projectHome = spec.homePath,
@@ -1052,6 +1074,7 @@ private fun createPackagingBuildOptions(projectHome: Path, buildOutputRoot: Path
 
 private fun createDerivedBuildContext(
   sharedCompilationContext: CompilationContext,
+  jarCacheManager: JarCacheManager,
   lifetime: BuildLifetime,
   target: PackagingTargetSpec,
   projectHome: Path,
@@ -1076,6 +1099,7 @@ private fun createDerivedBuildContext(
     productProperties = productProperties,
     proprietaryBuildTools = target.buildTools,
     lifetime = lifetime,
+    jarCacheManager = jarCacheManager,
   )
 }
 
@@ -1091,6 +1115,8 @@ private fun computePackageResult(
     writeTelemetry = false,
     checkIntegrityOfEmbeddedFrontend = false,
     checkThatBundledPluginInFrontendArePresent = false,
+    // The suite cleans the jar cache once, see `PackagingSuiteFixture`.
+    cleanupJarCache = false,
     traceSpanName = context.productProperties.baseFileName,
     build = { buildContext ->
       val distributionState = spanBuilder("compute distribution state").use { buildContext.distributionState() }

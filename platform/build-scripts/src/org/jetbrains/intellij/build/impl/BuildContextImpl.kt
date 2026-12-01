@@ -134,21 +134,19 @@ fun normalizeCompilationContextForBuild(
   }
 }
 
+/**
+ * Creates the context of a product build over [compilationContext]. Without [jarCacheManager], the context gets a manager
+ * of its own, see [createJarCacheManager]. Contexts that build in one JVM over one cache pass one manager.
+ */
 fun createBuildContext(
   compilationContext: CompilationContext,
   projectHome: Path,
   productProperties: ProductProperties,
   proprietaryBuildTools: ProprietaryBuildTools = ProprietaryBuildTools.DUMMY,
   lifetime: BuildLifetime,
+  jarCacheManager: JarCacheManager? = null,
 ): BuildContextImpl {
   val normalizedCompilationContext = normalizeCompilationContextForBuild(compilationContext, lifetime)
-  val jarCacheManager = normalizedCompilationContext.options.jarCacheDir?.let {
-    LocalDiskJarCacheManager(
-      cacheDir = it,
-      classesOutputDirectory = normalizedCompilationContext.classesOutputDirectory,
-      maxAccessTimeAge = normalizedCompilationContext.options.jarCacheMaxAccessAge,
-    )
-  } ?: NonCachingJarCacheManager
   return BuildContextImpl(
     compilationContext = normalizedCompilationContext,
     lifetime = lifetime,
@@ -162,7 +160,21 @@ fun createBuildContext(
       productProperties = productProperties,
       buildOptions = normalizedCompilationContext.options
     ),
-    jarCacheManager = jarCacheManager,
+    jarCacheManager = jarCacheManager ?: createJarCacheManager(normalizedCompilationContext),
+  )
+}
+
+/**
+ * The jar cache of [context]: the cache in [BuildOptions.jarCacheDir], or a manager that caches nothing when the option
+ * is not set.
+ */
+@Internal
+fun createJarCacheManager(context: CompilationContext): JarCacheManager {
+  val cacheDir = context.options.jarCacheDir ?: return NonCachingJarCacheManager
+  return LocalDiskJarCacheManager(
+    cacheDir = cacheDir,
+    classesOutputDirectory = context.classesOutputDirectory,
+    maxAccessTimeAge = context.options.jarCacheMaxAccessAge,
   )
 }
 
