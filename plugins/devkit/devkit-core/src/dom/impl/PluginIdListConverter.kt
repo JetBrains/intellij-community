@@ -19,8 +19,10 @@ import org.jetbrains.idea.devkit.dom.index.PluginIdModuleIndex
  */
 internal class PluginIdListConverter : DelimitedListConverter<IdeaPlugin>(";") {
   override fun convertString(string: String?, context: ConvertContext): IdeaPlugin? {
-    if (string.isNullOrEmpty()) return null
-    return PluginIdModuleIndex.findPlugins(context.invocationElement, string).firstOrNull { it.hasRealPluginId() }
+    // resolve() of DelimitedListConverter passes the raw segment, and only fromString() trims it.
+    val id = string?.trim()
+    if (id.isNullOrEmpty()) return null
+    return PluginIdModuleIndex.findPlugins(context.invocationElement, id).firstOrNull { it.hasRealPluginId() }
   }
 
   override fun toString(t: IdeaPlugin?): String? = t?.pluginId

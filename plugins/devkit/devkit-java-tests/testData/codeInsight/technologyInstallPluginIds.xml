@@ -4,5 +4,6 @@
   <vendor>JetBrains</vendor>
   <technology id="jvm" installPluginIds="com.resolved.plugin;<error descr="Cannot resolve plugin 'com.unresolved.plugin' in dependencies">com.unresolved.plugin</error>"/>
   <technology id="go" installPluginIds="com.resolved.plugin"/>
+  <technology id="python" installPluginIds=" com.resolved.plugin ; com.resolved.plugin"/>
   <technology id="rust"/>
 </idea-plugin>
