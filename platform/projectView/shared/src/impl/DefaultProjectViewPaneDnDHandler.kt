@@ -235,8 +235,8 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   private fun createSource(node: BackendProjectViewNodeModel<T>): Source<T>? {
-    val psiElement = psi.extractPsiElements(listOf(node)).singleOrNull() ?: return null
-    return Source(node, psiElement.createSmartPointer())
+    val psiElements = psi.extractPsiElements(listOf(node)).nullize() ?: return null
+    return Source(node, psiElements.map { it.createSmartPointer() })
   }
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
@@ -251,10 +251,14 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
     val target: Target<T>,
   )
   
-  private data class Source<T : ProjectViewNodeUserObject>(val node: BackendProjectViewNodeModel<T>, val psi: SmartPsiElementPointer<PsiElement>) {
+  /** A dragged node and its PSI elements. A node can have several elements, for example a group of documents with the same name. */
+  private data class Source<T : ProjectViewNodeUserObject>(
+    val node: BackendProjectViewNodeModel<T>,
+    val psi: List<SmartPsiElementPointer<PsiElement>>,
+  ) {
     @get:RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
-    val psiElement: PsiElement?
-      get() = psi.dereference()
+    val psiElements: List<PsiElement>
+      get() = psi.mapNotNull { it.dereference() }
   }
 
   private data class Target<T : ProjectViewNodeUserObject>(val node: BackendProjectViewNodeModel<T>, val psi: SmartPsiElementPointer<PsiElement>, val module: Module?) {
@@ -262,6 +266,11 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
     val psiElement: PsiElement?
       get() = psi.dereference()
   }
+
+  /** The PSI elements of all [Source]s. */
+  @get:RequiresReadLock
+  private val List<Source<T>>.psiElements: Array<PsiElement>
+    get() = flatMap { it.psiElements }.toTypedArray()
 
   private val Target<T>.parentTarget: Target<T>?
     get() {
@@ -305,7 +314,7 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
         targetElement is PsiDirectoryContainer ||
         targetElement is PsiDirectory ||
         targetFile?.containingDirectory != null
-      return isTargetAcceptable && CopyHandler.canCopy(sources.map2Array { it.psiElement })
+      return isTargetAcceptable && CopyHandler.canCopy(sources.psiElements)
     }
 
     override fun shouldDelegateToParent(sources: List<Source<T>>, target: Target<T>): Boolean {
@@ -326,7 +335,7 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
     ) {
       val targetElement = target.psiElement ?: return
       val targetDirectory = getProjectViewTargetDirectory(targetElement) ?: return
-      CopyHandler.doCopy(sources.map2Array { it.psiElement }, targetDirectory)
+      CopyHandler.doCopy(sources.psiElements, targetDirectory)
     }
   }
   
@@ -337,20 +346,19 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
     ): Boolean {
       val userObject = target.node.userObject
       if (userObject is DropTargetNode && userObject.canDrop(sources.map2Array { it.node.toTreeNode() })) return true
-      val sourceElements = sources.map2Array { it.psiElement }
-      return MoveHandler.canMove(sourceElements, target.psiElement)
+      return MoveHandler.canMove(sources.psiElements, target.psiElement)
     }
 
     override fun shouldDelegateToParent(sources: List<Source<T>>, target: Target<T>): Boolean {
       val targetElement = target.psiElement ?: return false
-      return !MoveHandler.isValidTarget(targetElement, sources.mapNotNull { it.psiElement }.toTypedArray())
+      return !MoveHandler.isValidTarget(targetElement, sources.psiElements)
     }
 
     override fun isValidSource(
       source: Source<T>,
       target: Target<T>,
     ): Boolean {
-      return target.node.id != source.node.id && !MoveHandler.isMoveRedundant(source.psiElement, target.psiElement)
+      return target.node.id != source.node.id && source.psiElements.any { !MoveHandler.isMoveRedundant(it, target.psiElement) }
     }
 
     override fun drop(
@@ -363,7 +371,7 @@ internal class DefaultProjectViewPaneDnDHandler<T : ProjectViewNodeUserObject>(
         userObject.drop(sources.map2Array { it.node.toTreeNode() }, dataContext)
       }
       else {
-        invokeMoveRefactoring(sources.map { it.psiElement }, target, dataContext)
+        invokeMoveRefactoring(sources.psiElements.asList(), target, dataContext)
       }
     }
   }
