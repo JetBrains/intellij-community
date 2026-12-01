@@ -214,8 +214,6 @@ class SdkBridgeImpl(
     return LoadedAdditionalData(sdkType, sdkType.loadAdditionalData(this, JDOMUtil.load(rawAdditionalData)))
   }
 
-  private class LoadedAdditionalData(val sdkType: SdkTypeId, val data: SdkAdditionalData?)
-
   internal fun applyChangesTo(sdkEntity: SdkEntityBuilder) {
     sdkEntity.applyChangesFrom(sdkEntityBuilder)
   }
@@ -275,6 +273,8 @@ class SdkBridgeImpl(
       return JpsGlobalFileEntitySource(virtualFileUrlManager.storeAndGet(sdkFile.toAbsolutePath().toString()))
     }
   }
+
+  private class LoadedAdditionalData(val sdkType: SdkTypeId, val data: SdkAdditionalData?)
 }
 
 internal fun SdkEntityBuilder.getSdkType(): SdkTypeId {
