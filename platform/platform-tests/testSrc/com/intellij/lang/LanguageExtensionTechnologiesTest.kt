@@ -96,6 +96,12 @@ internal class LanguageExtensionTechnologiesTest {
   }
 
   @Test
+  fun `the platform registers a filter service`() {
+    // A lookup of a missing service is slow, and the extension lookups ask for the filter on hot paths.
+    assertThat(ApplicationManager.getApplication().getService(TechnologyFilter::class.java)).isNotNull()
+  }
+
+  @Test
   fun `an explicit extension applies to every project`() {
     val explicit = Plain()
     extension.addExplicitExtension(language, explicit, disposable)

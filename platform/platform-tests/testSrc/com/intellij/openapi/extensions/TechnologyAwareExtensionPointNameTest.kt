@@ -54,7 +54,7 @@ internal class TechnologyAwareExtensionPointNameTest {
   }
 
   @Test
-  fun `every extension applies without a filter service`() {
+  fun `every extension applies with the default filter service`() {
     assertThat(TechnologyFilter.getInstance().isRestricted(project)).isFalse()
     assertThat(TechnologyFilter.getInstance().isApplicable(javaModule, project)).isTrue()
 

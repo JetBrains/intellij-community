@@ -270,6 +270,7 @@ c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - *sf:Companion:com.intellij.openapi.extensions.TechnologyFilter$Companion
 - sf:TOPIC:com.intellij.util.messages.Topic
 - *s:getInstance():com.intellij.openapi.extensions.TechnologyFilter
+- hasTechnologies():Z
 - a:isApplicable(com.intellij.openapi.extensions.PluginDescriptor,com.intellij.openapi.project.Project):Z
 - a:isRestricted(com.intellij.openapi.project.Project):Z
 *f:com.intellij.openapi.extensions.TechnologyFilter$Companion
