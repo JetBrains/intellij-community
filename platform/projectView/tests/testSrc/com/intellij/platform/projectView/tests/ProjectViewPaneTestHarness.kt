@@ -203,6 +203,13 @@ internal class ProjectViewPaneTester internal constructor(
 
   fun requestDelete(vararg nodes: Node): Unit = model.requestDelete(nodes.map { it.projectViewNode.id })
 
+  /**
+   * Sends the request that the frontend drop target sends for a drop of [sources] onto [target].
+   * The call does not wait for the drop. Await the change of the VFS instead.
+   */
+  fun requestDnD(sources: List<Node>, target: Node, action: DnDAction): Unit =
+    model.requestDnD(sources.map { it.projectViewNode.id }, target.projectViewNode.id, action)
+
   fun requestExternalDrop(files: List<ProjectViewExternalFileDTO>, target: Node, action: DnDAction): Unit =
     model.requestExternalDrop(files, target.projectViewNode.id, action)
 
