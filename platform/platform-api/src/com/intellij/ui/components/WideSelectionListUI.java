@@ -9,6 +9,7 @@ import com.intellij.ui.ComponentUtil;
 import com.intellij.ui.hover.ListHoverListener;
 import com.intellij.ui.list.ListCellBackgroundSupplier;
 import com.intellij.ui.render.RenderingUtil;
+import com.intellij.util.ui.EdtInvocationManager;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -16,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import javax.swing.CellRendererPane;
 import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JScrollBar;
@@ -47,6 +49,7 @@ import static com.intellij.ui.paint.RectanglePainter.DRAW;
 public final class WideSelectionListUI extends BasicListUI implements BulkUpdateListUi {
   private static final Logger LOG = Logger.getInstance(WideSelectionListUI.class);
   private Rectangle myPaintBounds;
+  private boolean cachedRenderersRemovalScheduled;
 
   @ApiStatus.Internal
   @VisibleForTesting
@@ -211,6 +214,7 @@ public final class WideSelectionListUI extends BasicListUI implements BulkUpdate
   protected void updateLayoutState() {
     if (list.getLayoutOrientation() != JList.VERTICAL) {
       super.updateLayoutState();
+      removeCachedRenderersLater();
       return;
     }
 
@@ -254,8 +258,24 @@ public final class WideSelectionListUI extends BasicListUI implements BulkUpdate
         }
       }
     }
+    removeCachedRenderersLater();
   }
-  
+
+  /**
+   * Removes the renderers that {@link #updateLayoutState()} added to the renderer pane, in a separate AWT event after the current event.
+   * A list that nothing paints then keeps no measured renderer in the pane.
+   * Measurements in one event that share a renderer component add it to the pane and remove it once.
+   */
+  private void removeCachedRenderersLater() {
+    CellRendererPane pane = rendererPane;
+    if (cachedRenderersRemovalScheduled || pane == null || pane.getComponentCount() == 0) return;
+    cachedRenderersRemovalScheduled = true;
+    EdtInvocationManager.getInstance().invokeLater(() -> {
+      cachedRenderersRemovalScheduled = false;
+      pane.removeAll();
+    });
+  }
+
   @TestOnly
   @ApiStatus.Internal
   public void updateLayoutStateTestAccessor() {
