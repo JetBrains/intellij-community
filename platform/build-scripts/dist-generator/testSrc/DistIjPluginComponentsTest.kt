@@ -116,6 +116,30 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
+  fun `a tree from an external repository is unread regardless of its prefix`() {
+    Files.writeString(Files.createDirectories(dir.resolve("promo")).resolve("image.png"), "")
+    for (prefix in listOf("", "promo")) {
+      val packaging = packaging(files = mapOf("images" to "@external//:files"), filePrefixes = mapOf("images" to prefix))
+
+      assertThat(check(packaging).deviations.map { it.toString() }).describedAs(prefix).containsExactly(
+        "a copy or a non_classpath_data entry that the generator cannot compare: the target @external//:files at images",
+      )
+    }
+  }
+
+  @Test
+  fun `a tree prefix is relative to the repository of its label`() {
+    val source = Files.createDirectories(dir.resolve("community/plugins/c/assets")).resolve("image.png")
+    Files.createFile(source)
+    val packaging = packaging(files = mapOf("images" to "@community//plugins/c:dist_resources"), filePrefixes = mapOf("images" to "plugins/c/assets"))
+    val file = IjPluginCopy(destination = "images/image.png", source = source, directory = false, mode = 420)
+
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(file))).conforming).isTrue()
+    assertThat(check(packaging, moduleFacts = facts(copies = listOf(file.copy(mode = 493)))).deviations.map { it.deviation })
+      .containsExactly(IjPluginDeviation.COPIES_DIFFER)
+  }
+
+  @Test
   fun `a file copy conforms only with the same source and mode`() {
     Files.createDirectories(dir.resolve("plugins/c/bin"))
     Files.writeString(dir.resolve("plugins/c/bin/run.sh"), "")

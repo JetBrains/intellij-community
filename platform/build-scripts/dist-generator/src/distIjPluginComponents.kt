@@ -510,7 +510,8 @@ private fun checkPlacement(
  * `modules/<module>/`, as `ij_plugin` places them. The comparison is file by file: a tree
  * copy stands for each file below its directory, and a directory with a `BUILD.bazel` of its own is another package.
  * A file of a tree copy of the plan keeps its source mode. A directory artifact, an executable pattern, a copy of a
- * target and an unread `non_classpath_data` entry are deviations, because the generator cannot compare them.
+ * target, a copy from another repository and an unread `non_classpath_data` entry are deviations, because the
+ * generator cannot compare them.
  */
 private fun checkCopies(
   mainModule: String,
@@ -524,12 +525,19 @@ private fun checkCopies(
   val unread = ArrayList<String>()
   for ((destination, label) in packaging.files) {
     val prefix = packaging.filePrefixes.get(destination)
+    val root = when {
+      label.startsWith(COMMUNITY_REPOSITORY_PREFIX) -> index.communityRoot
+      label.startsWith("//") -> index.projectRoot
+      else -> null
+    }
     when {
       destination in packaging.treeFiles -> unread.add("the directory artifact $label at $destination")
-      prefix != null -> planned.add(IjPluginCopy(destination = destination, source = repositoryPath(prefix, index), directory = true, mode = 420))
+      root == null -> unread.add("the target $label at $destination")
+      // The prefix of a source tree is relative to the repository of its label.
+      prefix != null -> planned.add(IjPluginCopy(destination = destination, source = root.resolve(prefix).normalize(), directory = true, mode = 420))
       else -> {
-        val source = labelPath(label, index)
-        if (source == null || !Files.isRegularFile(source)) {
+        val source = labelPath(label, root)
+        if (!Files.isRegularFile(source)) {
           unread.add("the target $label at $destination")
           continue
         }
@@ -604,19 +612,8 @@ private fun expandCopies(copies: Collection<IjPluginCopy>, keepSourceModes: Bool
   return result
 }
 
-/** The file of a repository-relative path of the run: a path below `community/` against the community root. */
-private fun repositoryPath(relativePath: String, index: DistBazelIndex): Path {
-  val communityPath = index.communityRelativePath(relativePath)
-  return (if (communityPath == null) index.projectRoot.resolve(relativePath) else index.communityRoot.resolve(communityPath)).normalize()
-}
-
-/** The file of a source label in the recorded form, or `null` for a label of another repository. */
-private fun labelPath(label: String, index: DistBazelIndex): Path? {
-  val root = when {
-    label.startsWith(COMMUNITY_REPOSITORY_PREFIX) -> index.communityRoot
-    label.startsWith("//") -> index.projectRoot
-    else -> return null
-  }
+/** The file of a source [label] in the repository at [root]. */
+private fun labelPath(label: String, root: Path): Path {
   val packagePath = label.substringAfter("//").substringBefore(':')
   val name = if (':' in label) label.substringAfter(':') else packagePath.substringAfterLast('/')
   return root.resolve(packagePath).resolve(name).normalize()
