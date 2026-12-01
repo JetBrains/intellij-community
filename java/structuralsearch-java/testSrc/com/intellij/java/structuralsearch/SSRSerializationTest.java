@@ -6,6 +6,7 @@ import com.intellij.codeInspection.ex.InspectionToolWrapper;
 import com.intellij.codeInspection.ex.InspectionToolsSupplier;
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper;
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.profile.codeInspection.BaseInspectionProfileManager;
 import com.intellij.profile.codeInspection.InspectionProfileManager;
@@ -13,24 +14,33 @@ import com.intellij.structuralsearch.MatchOptions;
 import com.intellij.structuralsearch.inspection.SSBasedInspection;
 import com.intellij.structuralsearch.plugin.ui.Configuration;
 import com.intellij.structuralsearch.plugin.ui.SearchConfiguration;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * @author Bas Leijdekkers
  */
-public class SSRSerializationTest extends LightPlatformTestCase {
+@TestApplication
+public class SSRSerializationTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
   private InspectionProfileImpl myProfile;
   private SSBasedInspection myInspection;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
+    Project project = projectFixture.get();
     InspectionProfileImpl.INIT_INSPECTIONS = true;
     myInspection = new SSBasedInspection();
     final SearchConfiguration configuration = new SearchConfiguration("i", "user defined");
@@ -46,22 +56,16 @@ public class SSRSerializationTest extends LightPlatformTestCase {
       }
     };
     myProfile = new InspectionProfileImpl("test", supplier, (BaseInspectionProfileManager)InspectionProfileManager.getInstance());
-    myProfile.enableTool(SSBasedInspection.SHORT_NAME, getProject());
+    myProfile.enableTool(SSBasedInspection.SHORT_NAME, project);
     myProfile.lockProfile(true);
-    myProfile.initInspectionTools(getProject());
+    myProfile.initInspectionTools(project);
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      InspectionProfileImpl.INIT_INSPECTIONS = false;
+  @AfterEach
+  void tearDown() {
+    InspectionProfileImpl.INIT_INSPECTIONS = false;
+    if (myProfile != null) {
       myProfile.getProfileManager().deleteProfile(myProfile);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
     }
   }
 
@@ -71,11 +75,13 @@ public class SSRSerializationTest extends LightPlatformTestCase {
     return JDOMUtil.writeElement(node);
   }
 
+  @Test
   public void testSimple() {
     List<InspectionToolWrapper<?, ?>> tools = myProfile.getInspectionTools(null);
-    assertEquals("SSBasedInspection and 1 child tool should be available", 2, tools.size());
+    assertEquals(2, tools.size(), "SSBasedInspection and 1 child tool should be available");
   }
 
+  @Test
   public void testDefaultToolsNotWritten() {
     final String expected = """
       <profile version="1.0" is_locked="true">
@@ -87,6 +93,7 @@ public class SSRSerializationTest extends LightPlatformTestCase {
     assertEquals(expected, buildXmlFromProfile());
   }
 
+  @Test
   public void testModifiedToolShouldBeWritten() {
     final Configuration configuration = myInspection.getConfigurations().get(0);
     myProfile.setToolEnabled(configuration.getUuid(), false);
@@ -103,6 +110,7 @@ public class SSRSerializationTest extends LightPlatformTestCase {
     assertEquals(expected, buildXmlFromProfile());
   }
 
+  @Test
   public void testWriteUuidWhenNameChanged() {
     final Configuration configuration = myInspection.getConfigurations().get(0);
     configuration.setName("j");
