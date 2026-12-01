@@ -12,22 +12,16 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.python.junit5Tests.framework.env.pyInterpreterFixture
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.PyProjectToml
-import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.internal.addPyProject.AddPyProjectAction
 import com.intellij.python.pyproject.model.internal.addPyProject.ConvertToPyProjectAction
 import com.intellij.python.pyproject.model.internal.addPyProject.PyProjectPresenter
 import com.intellij.python.pyproject.model.internal.addPyProject.projectCreationPresenter
-import com.intellij.python.sdk.backend.setPythonSdkForTests
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualDirectory
 import com.jetbrains.python.packaging.PyPackageName
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
-import com.jetbrains.python.sdk.withSdkConfigurationLock
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.Assertions
@@ -82,14 +76,6 @@ abstract class AddPyProjectPresenterTestBase protected constructor(
   }
 
   private suspend fun ensureActionIsVisibleAndGetPresenter(forNewProject: Boolean): PyProjectPresenter {
-    withSdkConfigurationLock(projectFixture.get()) {
-      withContext(Dispatchers.IO) {
-        module.setPythonSdkForTests(sdkFixture.interpreter)
-      }
-    }
-    // The action reads the interpreter from the model snapshot, which follows the module change a moment later.
-    EvoPyProjectModel.getInstance(projectFixture.get()).awaitInterpreterOf(listOfNotNull(module.asPyProject()))
-
     val actionManager = ActionManager.getInstance()
     val action = if (forNewProject) {
       actionManager.getAction("AddPyProject") as AddPyProjectAction

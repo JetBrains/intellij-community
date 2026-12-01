@@ -10,7 +10,9 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.PY_PROJECT_TOML
-import com.intellij.python.sdk.backend.setPythonSdkForTests
+import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
+import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.addMockPythonInterpreter
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
@@ -84,7 +86,7 @@ class PyInterpreterInspectionTest {
 
   @Test
   fun `no notification when sdk configured`(): Unit = timeoutRunBlocking {
-    module.setPythonSdkForTests(PythonMockSdk.create())
+    setMockInterpreter()
     val file = createFileInModule("test.py", "print('hello')\n")
     val provider = PyInterpreterNotificationProvider()
     readAction {
@@ -94,7 +96,7 @@ class PyInterpreterInspectionTest {
 
   @Test
   fun `no notification when sdk configured for pyproject toml`(): Unit = timeoutRunBlocking {
-    module.setPythonSdkForTests(PythonMockSdk.create())
+    setMockInterpreter()
     val file = createFileInModule("pyproject.toml", "[project]\nname = \"test\"\n")
     val provider = PyInterpreterNotificationProvider()
     readAction {
@@ -128,6 +130,12 @@ class PyInterpreterInspectionTest {
     }
     override val potentialDependencyFiles: Set<String> = setOf(PY_PROJECT_TOML)
     override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? = null
+  }
+
+  private suspend fun setMockInterpreter() {
+    val pyProject = pyProjectFixture.get()
+    val interpreter = PythonInterpreterRegistry.getInstance(project).addMockPythonInterpreter(pyProject, PythonMockSdk.create())
+    pyProject.setPythonInterpreter(interpreter).orThrow()
   }
 
   private fun createFileInModule(fileName: String, content: String): VirtualFile {
