@@ -1,7 +1,5 @@
 package com.intellij.tools.ide.starter.dockerized
 
-import com.intellij.ide.starter.config.ConfigurationStorage
-import com.intellij.ide.starter.config.useDockerContainer
 import java.net.InetAddress
 import java.net.spi.InetAddressResolver
 import java.net.spi.InetAddressResolverProvider
@@ -40,15 +38,14 @@ import java.util.stream.Stream
  *             → resolver (this class) → 127.0.0.1
  *             → docker port forwarding (1:1) → backend container, 0.0.0.0:<rmiPort> listener
  *
- * Loaded via `ServiceLoader` from `META-INF/services/java.net.spi.InetAddressResolverProvider`, but
- * gated on [ConfigurationStorage.useDockerContainer] — in a JVM that merely has this jar on its
- * classpath (e.g. build-scripts resolving Maven dependencies) the resolver is a pass-through to
- * the builtin JDK resolver.
+ * The JDK loads this provider with `ServiceLoader` in every JVM that has this jar on its classpath.
+ * So the resolver reads no Starter configuration: a DNS lookup must not start the Starter DI.
+ * It answers only for the two aliases, and their names are not names of real hosts.
  */
 class DockerAliasResolverProvider : InetAddressResolverProvider() {
   companion object {
-    internal const val backendAlias = "backendAlias"
-    internal const val frontendAlias = "frontendAlias"
+    internal const val backendAlias = "ide-starter-backend"
+    internal const val frontendAlias = "ide-starter-frontend"
   }
   override fun name(): String = "ide-starter-docker-aliases"
 
@@ -60,12 +57,8 @@ class DockerAliasResolverProvider : InetAddressResolverProvider() {
       frontendAlias to loopback,
     )
     return object : InetAddressResolver {
-      override fun lookupByName(host: String, lookupPolicy: InetAddressResolver.LookupPolicy): Stream<InetAddress> {
-        if (ConfigurationStorage.useDockerContainer()) {
-          return aliases[host]?.let { Stream.of(it) } ?: builtin.lookupByName(host, lookupPolicy)
-        }
-        return builtin.lookupByName(host, lookupPolicy)
-      }
+      override fun lookupByName(host: String, lookupPolicy: InetAddressResolver.LookupPolicy): Stream<InetAddress> =
+        aliases[host]?.let { Stream.of(it) } ?: builtin.lookupByName(host, lookupPolicy)
 
       override fun lookupByAddress(addr: ByteArray): String =
         builtin.lookupByAddress(addr)
