@@ -25,17 +25,31 @@ fun createJSvgDocument(data: ByteArray): ParsedSvgDocument = createJSvgDocument(
 
 typealias AttributeMutator = (MutableMap<String, String>) -> Unit
 
+/**
+ * Parses the SVG document of [xmlStreamReader].
+ *
+ * [attributeMutator] patches the attributes of each descendant of the root `<svg>` element.
+ * [rootAttributeMutator] patches the attributes of the root `<svg>` element.
+ */
 @Internal
-fun createJSvgDocument(xmlStreamReader: XMLStreamReader2, attributeMutator: AttributeMutator? = null): ParsedSvgDocument {
+fun createJSvgDocument(
+  xmlStreamReader: XMLStreamReader2,
+  attributeMutator: AttributeMutator? = null,
+  rootAttributeMutator: AttributeMutator? = null,
+): ParsedSvgDocument {
   try {
-    return buildDocument(xmlStreamReader, attributeMutator)
+    return buildDocument(xmlStreamReader, attributeMutator, rootAttributeMutator)
   }
   finally {
     xmlStreamReader.closeCompletely()
   }
 }
 
-private fun buildDocument(reader: XMLStreamReader2, attributeMutator: AttributeMutator?): ParsedSvgDocument {
+private fun buildDocument(
+  reader: XMLStreamReader2,
+  attributeMutator: AttributeMutator?,
+  rootAttributeMutator: AttributeMutator?,
+): ParsedSvgDocument {
   if (reader.eventType != XMLStreamConstants.START_DOCUMENT) {
     throw IOException("Incorrect state: ${reader.eventType}")
   }
@@ -49,7 +63,7 @@ private fun buildDocument(reader: XMLStreamReader2, attributeMutator: AttributeM
   val builder = SVGDocumentBuilder(/* rootURI = */ null, loaderContext, NODE_SUPPLIER)
   builder.startDocument()
 
-  pushRootElement(reader, builder)
+  pushRootElement(reader, builder, rootAttributeMutator)
   streamFragment(reader, builder, attributeMutator)
   builder.endDocument()
 
@@ -67,11 +81,10 @@ private fun buildDocument(reader: XMLStreamReader2, attributeMutator: AttributeM
  * Advances [reader] until the root `<svg>` element and pushes it into [builder].
  *
  * Matches the strict behavior of the legacy IDEA parser: the first start-element must be `svg`
- * (any other element, or character data, is a hard error). The root's attributes are passed to
- * the builder untouched — the caller-supplied [AttributeMutator] is applied only to descendants
- * to preserve the historical contract.
+ * (any other element, or character data, is a hard error). Only [rootAttributeMutator] patches the root's attributes.
+ * The [AttributeMutator] of the descendants does not patch the root, to keep the historical contract.
  */
-private fun pushRootElement(reader: XMLStreamReader2, builder: SVGDocumentBuilder) {
+private fun pushRootElement(reader: XMLStreamReader2, builder: SVGDocumentBuilder, rootAttributeMutator: AttributeMutator?) {
   while (reader.hasNext()) {
     when (reader.next()) {
       XMLStreamConstants.START_ELEMENT -> {
@@ -79,7 +92,7 @@ private fun pushRootElement(reader: XMLStreamReader2, builder: SVGDocumentBuilde
         if (localName != "svg") {
           throw IOException("Root element does not match that requested:\nRequested: svg\nFound: $localName")
         }
-        val attributes = readAttributes(reader, attributeMutator = null)
+        val attributes = readAttributes(reader, rootAttributeMutator)
         builder.startElement(qualifiedName(reader.prefix, localName), attributes)
         return
       }
