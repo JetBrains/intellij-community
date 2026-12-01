@@ -77,7 +77,7 @@ public abstract class AbstractFileViewProvider extends UserDataHolderBase implem
   private final boolean myPhysical;
   private final @NotNull VersionedPsiReference<Content> myContent = new VersionedPsiReference<>();
   private volatile Reference<Document> myDocument;
-  @SuppressWarnings("FieldMayBeStatic") private final PsiLock myPsiLock = new PsiLock();
+  private final PsiLock myPsiLock = new PsiLock();
 
   protected AbstractFileViewProvider(@NotNull PsiManager manager,
                                      @NotNull VirtualFile virtualFile,

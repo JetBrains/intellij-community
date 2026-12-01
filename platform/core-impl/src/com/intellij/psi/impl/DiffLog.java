@@ -3,6 +3,7 @@ package com.intellij.psi.impl;
 
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.FileASTNode;
+import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.progress.ProgressIndicatorProvider;
 import com.intellij.pom.PomManager;
@@ -266,7 +267,7 @@ public class DiffLog implements DiffTreeChangeBuilder<ASTNode,ASTNode> {
   public void doActualPsiChange(@NotNull PsiFile file) {
     CodeStyleManager.getInstance(file.getProject()).performActionWithFormatterDisabled((Runnable)() -> {
       FileViewProvider viewProvider = file.getViewProvider();
-      synchronized (((AbstractFileViewProvider)viewProvider).getFilePsiLock()) {
+      try (AccessToken ignored = ((AbstractFileViewProvider)viewProvider).getFilePsiLock().lock()) {
         viewProvider.beforeContentsSynchronized();
 
         Document document = viewProvider.getDocument();
