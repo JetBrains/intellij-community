@@ -47,8 +47,9 @@ jvm_library(
         "//platform/consoleView",
         "//platform/lang-api:lang",
         "//platform/testFramework/junit5",
-        "//libraries/junit4",
         "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.java.terminal.tests` end

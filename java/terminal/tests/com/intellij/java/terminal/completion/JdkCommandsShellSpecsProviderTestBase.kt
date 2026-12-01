@@ -6,22 +6,34 @@ import com.intellij.execution.vmOptions.VMOption
 import com.intellij.execution.vmOptions.VMOptionKind
 import com.intellij.execution.vmOptions.VMOptionVariant
 import com.intellij.execution.vmOptions.VMOptionsService
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.project.Project
 import com.intellij.terminal.completion.spec.ProcessExecutionResult
 import com.intellij.terminal.completion.spec.ShellCommandResult
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
 import com.intellij.terminal.completion.spec.ShellFileInfo
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
-import junit.framework.TestCase
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGeneratorProcessExecutor
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGeneratorProcessOptions
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellFileSystemSupport
 import org.jetbrains.plugins.terminal.testFramework.completion.ShellCompletionTestFixture
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.util.concurrent.CompletableFuture
 
-internal abstract class JdkCommandsShellSpecsProviderTestBase(private val engine: TerminalEngine) : BasePlatformTestCase() {
+internal abstract class JdkCommandsShellSpecsProviderTestBase(private val engine: TerminalEngine) {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  protected val project: Project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
+
   protected fun createFixture(javaVersion: Int = 11): ShellCompletionTestFixture {
     ApplicationManager.getApplication().replaceService(VMOptionsService::class.java, MockVMOptionsService(), testRootDisposable)
     val fixture = ShellCompletionTestFixture.builder(project)
@@ -64,7 +76,7 @@ internal abstract class JdkCommandsShellSpecsProviderTestBase(private val engine
 
   private class MockVMOptionsService : VMOptionsService {
     override fun getOrComputeOptionsForJdk(javaHome: String): CompletableFuture<JdkOptionsData> {
-      TestCase.assertEquals("/jre/home", javaHome)
+      assertEquals("/jre/home", javaHome)
       return CompletableFuture.completedFuture(
         JdkOptionsData(
           listOf(
@@ -83,7 +95,7 @@ internal abstract class JdkCommandsShellSpecsProviderTestBase(private val engine
     }
 
     override fun getOrComputeOptionsForJavac(javaHome: String): CompletableFuture<JdkOptionsData> {
-      TestCase.assertEquals("/jre/home", javaHome)
+      assertEquals("/jre/home", javaHome)
       return CompletableFuture.completedFuture(
         JdkOptionsData(
           listOf(
