@@ -3,6 +3,7 @@ package com.intellij.dev.leakDetection
 
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndGet
@@ -125,6 +126,49 @@ class ProjectLeakDetectorTest {
     assertTrue(report.contains("  Disposer parent chain:\n    Foo (com.example.Foo)\n      <- ROOT"), report)
   }
 
+  @Test
+  fun testMaskedReportMarksADisposedTarget() {
+    val projectImpl = "com.intellij.openapi.project.impl.ProjectImpl"
+    val leak = LeakInfo(LeakKind.PROJECT, projectImpl, 0x1234, "Project Foo", null, null,
+                        listOf(ReferenceStep("com.example.Holder.project",
+                                             ObjectRendering(projectImpl, "Project Foo (disposed)", isDisposedDisposable = true))),
+                        listOf(ObjectRendering("com.example.Foo", "Foo", isDisposedDisposable = true)))
+    val reporter = LeakDetectionRunner.getInstance().reporter()
+
+    // The masked report hides the toString() of the object. It shows the short class name and the mark instead.
+    val masked = reporter.buildIdleReport(listOf(leak))
+    assertTrue(masked.contains("    via 'com.example.Holder.project'; Value: 'Project() (disposed)' of class $projectImpl"), masked)
+    assertTrue(masked.contains("    com.example.Foo (disposed)\n      <- ROOT"), masked)
+
+    // The unmasked report prints the toString() of the object, which marks a disposed project itself.
+    val unmasked = reporter.buildInteractiveReport(listOf(leak))
+    assertTrue(unmasked.contains("Value: 'Project Foo (disposed)' of class $projectImpl\n"), unmasked)
+    assertFalse(unmasked.contains("Project()"), unmasked)
+  }
+
+  @Test
+  fun testMaskedReportRendersAnArrayAsAType() {
+    val leak = LeakInfo(LeakKind.EDITOR, "com.example.BarEditor", 0xaaaa, "Editor A", null, 100L,
+                        listOf(step("[1]", "[Ljava.lang.Object;"),
+                               step("com.example.Holder.matrix", "[[I"),
+                               step("com.example.Holder.projects", "[Lcom.intellij.openapi.project.impl.ProjectImpl;")))
+    val masked = LeakDetectionRunner.getInstance().reporter().buildIdleReport(listOf(leak))
+
+    assertTrue(masked.contains("    via '[1]'; Value: 'Object[]' of class [Ljava.lang.Object;"), masked)
+    assertTrue(masked.contains("    via 'com.example.Holder.matrix'; Value: 'int[][]' of class [[I"), masked)
+    assertTrue(masked.contains("    via 'com.example.Holder.projects'; Value: 'Project[]' of class" +
+                               " [Lcom.intellij.openapi.project.impl.ProjectImpl;"), masked)
+  }
+
+  @Test
+  fun testOnlyADisposedDisposableIsMarked() {
+    val disposable = Disposer.newCheckedDisposable()
+    assertFalse(isDisposedDisposable(disposable), "a live disposable must not be marked")
+    Disposer.dispose(disposable)
+    assertTrue(isDisposedDisposable(disposable), "a disposed disposable must be marked")
+    assertFalse(isDisposedDisposable("a string is not a Disposable"), "a non-Disposable must not be marked")
+  }
+
   @Suppress("RAW_SCOPE_CREATION")
   @Test
   fun testSameLeakIsSelectedForReportOnce() {
@@ -174,8 +218,8 @@ class ProjectLeakDetectorTest {
 
     assertFalse(report.contains("matterhorn-secret"), report)
     assertTrue(report.contains("  reference path:\n" +
-                               "    via 'com.example.Frame.title' of class java.lang.String\n" +
-                               "    via ' (root)' of class com.example.Holder\n"), report)
+                               "    via 'com.example.Frame.title'; Value: 'String()' of class java.lang.String\n" +
+                               "    via ' (root)'; Value: 'Holder()' of class com.example.Holder\n"), report)
     assertTrue(report.contains("  Disposer parent chain:\n" +
                                "    com.intellij.openapi.project.impl.ProjectImpl\n" +
                                "      <- ROOT"), report)

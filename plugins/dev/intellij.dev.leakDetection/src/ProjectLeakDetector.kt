@@ -6,11 +6,13 @@ import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.components.ComponentManager
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.ex.ProjectEx
 import com.intellij.openapi.project.impl.ProjectImpl
+import com.intellij.openapi.util.CheckedDisposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.util.PairProcessor
@@ -62,7 +64,12 @@ data class LeakInfo(
 
 /** The class name and the `toString()` of an object. */
 @ApiStatus.Internal
-data class ObjectRendering(val className: String, val text: String)
+data class ObjectRendering(
+  val className: String,
+  val text: String,
+  /** True when the object is a [Disposable] that is disposed. The masked report shows it, because it hides [text]. */
+  val isDisposedDisposable: Boolean = false,
+)
 
 /** A step of [LeakInfo.referencePath]: the field or the array index that refers to [target]. */
 @ApiStatus.Internal
@@ -300,7 +307,7 @@ class ProjectLeakDetector(
     while (link != null) {
       val value = link.value
       if (value is Disposable) {
-        tree.getParentChainToRoot(value)?.let { chain -> return chain.map { ObjectRendering(it.javaClass.name, safeToString(it)) } }
+        tree.getParentChainToRoot(value)?.let { chain -> return chain.map { objectRendering(it, safeToString(it)) } }
       }
       link = link.prev()
     }
@@ -325,7 +332,27 @@ private fun referencePath(backLink: DebugReflectionUtil.BackLink<*>, roots: Map<
   generateSequence(backLink) { it.prev() }
     .map { link ->
       ReferenceStep(field = link.fieldName,
-                    target = ObjectRendering(link.value.javaClass.name, link.valueText),
+                    target = objectRendering(link.value, link.valueText),
                     rootDescription = if (link.prev() == null) roots[link.value] else null)
     }
     .toList()
+
+private fun objectRendering(value: Any, text: String): ObjectRendering =
+  ObjectRendering(value.javaClass.name, text, isDisposedDisposable(value))
+
+/**
+ * Tells if [value] is a [Disposable] that is disposed.
+ *
+ * The predicate of the object itself is the reliable answer, so it comes first. [Disposer] holds the state of the other
+ * disposables, but it drops that state on a plugin unload and on a major GC. A false answer is therefore best-effort.
+ */
+@Suppress("DEPRECATION")
+@VisibleForTesting
+internal fun isDisposedDisposable(value: Any): Boolean {
+  if (value !is Disposable) return false
+  return when (value) {
+    is ComponentManager -> value.isDisposed
+    is CheckedDisposable -> value.isDisposed
+    else -> Disposer.isDisposed(value)
+  }
+}

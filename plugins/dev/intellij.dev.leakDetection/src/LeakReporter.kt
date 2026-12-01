@@ -9,6 +9,7 @@ import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
@@ -55,6 +56,10 @@ private const val UPLOADS_URL = "https://uploads.jetbrains.com"
 
 // Action contributed by the performanceTesting plugin; invoked by id so we don't depend on that plugin's module.
 private const val CAPTURE_MEMORY_SNAPSHOT_ACTION_ID = "CaptureMemorySnapShot"
+
+// The element type of a primitive array, as `Class.getName()` writes it
+private val PRIMITIVE_TYPE_NAMES = mapOf("B" to "byte", "C" to "char", "D" to "double", "F" to "float",
+                                         "I" to "int", "J" to "long", "S" to "short", "Z" to "boolean")
 
 // Volatile parts of a field or a class name ignored when deciding whether two paths are the same retention chain
 private val ARRAY_INDEX_REGEX = Regex("""\[\d+]""")
@@ -221,6 +226,9 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
         if (!masked) {
           append("; Value: '").append(step.target.text).append('\'')
         }
+        else {
+          append("; Value: '").append(maskedValue(step.target.className)).append(disposedSuffix(step.target, true)).append('\'')
+        }
         append(" of class ").append(step.target.className)
         if (!masked) {
           step.rootDescription?.let { append("\n (from ").append(it).append(')') }
@@ -230,8 +238,46 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
   }
 
   private fun renderDisposerParentChain(chain: List<ObjectRendering>, masked: Boolean): String {
-    val lines = chain.map { if (masked) it.className else "${it.text} (${it.className})" } + "ROOT"
+    val lines = chain.map { if (masked) it.className + disposedSuffix(it, true) else "${it.text} (${it.className})" } + "ROOT"
     return lines.withIndex().joinToString("\n") { (index, line) -> if (index == 0) line else "  <- $line" }
+  }
+
+  /**
+   * Marks a disposed [Disposable] as `com.intellij.openapi.project.impl.ProjectImpl.toString` does.
+   * Only the masked report needs the mark, because it hides [ObjectRendering.text].
+   */
+  private fun disposedSuffix(rendering: ObjectRendering, masked: Boolean): String =
+    if (masked && rendering.isDisposedDisposable) " (disposed)" else ""
+
+  /**
+   * The value of a step of the masked report: `Project()` for `com.intellij.openapi.project.impl.ProjectImpl` and
+   * `Object[]` for `[Ljava.lang.Object;`. The same line prints the full class name after `of class`.
+   */
+  private fun maskedValue(className: String): String = arrayTypeName(className) ?: "${shortName(className)}()"
+
+  /**
+   * The name of the class without the package and without an `Impl` suffix: `Project` for
+   * `com.intellij.openapi.project.impl.ProjectImpl`.
+   */
+  private fun shortName(className: String): String {
+    val name = className.substringAfterLast('.')
+    return name.removeSuffix("Impl").ifEmpty { name }
+  }
+
+  /**
+   * The source form of the name of an array class: `Object[]` for `[Ljava.lang.Object;`, `int[][]` for `[[I`.
+   * Null when [className] is not an array, or when its element type has an unknown form.
+   */
+  private fun arrayTypeName(className: String): String? {
+    val dimensions = className.takeWhile { it == '[' }.length
+    if (dimensions == 0) return null
+
+    val element = className.substring(dimensions)
+    val elementName = when {
+      element.startsWith('L') && element.endsWith(';') -> shortName(element.substring(1, element.length - 1))
+      else -> PRIMITIVE_TYPE_NAMES[element] ?: return null
+    }
+    return elementName + "[]".repeat(dimensions)
   }
 
   private fun copyToClipboard(report: String) {
@@ -243,7 +289,7 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
    * then opens a prefilled YouTrack issue whose description links to the uploaded snapshot and copies the report to the clipboard.
    * The opened draft is restricted to [YOUTRACK_VISIBILITY_GROUP] visibility, since the report may contain internal data.
    *
-   * If the upload fails or is cancelled, falls back to opening [UPLOADS_URL] and revealing the snapshot file so it can be
+   * If the upload fails or is canceled, falls back to opening [UPLOADS_URL] and revealing the snapshot file so it can be
    * uploaded manually.
    */
   private fun createTicket(project: Project?, leaks: List<LeakInfo>, report: String) {
@@ -253,7 +299,7 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
         captureSnapshot()
       }
 
-      // Upload the snapshot so it can be linked from the ticket; null if capture/upload failed or was cancelled.
+      // Upload the snapshot so it can be linked from the ticket; null if capture/upload failed or was canceled.
       val browseUrl = if (snapshot != null) uploadSnapshotOrNull(project, snapshot) else null
 
       withContext(Dispatchers.EDT) {
@@ -281,7 +327,7 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
 
   /**
    * Uploads [snapshot] to [UPLOADS_URL] under a cancellable progress and returns its browse URL, or `null` if the upload
-   * failed or the user cancelled it (in which case the caller falls back to a manual upload).
+   * failed or the user canceled it (in which case the caller falls back to a manual upload).
    */
   private suspend fun uploadSnapshotOrNull(project: Project?, snapshot: Path): String? {
     if (!Registry.`is`("dev.leak.detection.autoupload.snapshot")) {
@@ -299,18 +345,18 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
       }
     }
     catch (e: CancellationException) {
-      // If the enclosing scope itself was cancelled, rethrow to preserve structured concurrency.
+      // If the enclosing scope itself was canceled, rethrow to preserve structured concurrency.
       if (!currentCoroutineContext().isActive) throw e
 
-      // Only the upload progress was cancelled by the user: keep going with a manual-upload fallback.
+      // Only the upload progress was canceled by the user: keep going with a manual-upload fallback.
       LOG.info("Memory snapshot upload cancelled; the ticket will point to a manual upload")
       null
     }
     catch (e: Exception) {
-      // Rethrow if the enclosing scope was cancelled; otherwise fall back to a manual upload.
+      // Rethrow if the enclosing scope was canceled; otherwise fall back to a manual upload.
       currentCoroutineContext().ensureActive()
 
-      // A cancelled upload surfaces here as an interrupted blocking call (LogUploader wraps InterruptedException).
+      // A canceled upload surfaces here as an interrupted blocking call (LogUploader wraps InterruptedException).
       if (e.cause is InterruptedException) {
         LOG.info("Memory snapshot upload interrupted; the ticket will point to a manual upload")
       }
