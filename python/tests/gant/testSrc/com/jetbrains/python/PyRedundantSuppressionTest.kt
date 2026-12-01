@@ -10,6 +10,7 @@ import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase.TestInspections
 import com.jetbrains.python.inspections.PyInspectionsSuppressor
 import com.jetbrains.python.inspections.PyStatementEffectInspection
+import com.jetbrains.python.inspections.PyUnreachableCodeInspection
 import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspection
 import org.junit.jupiter.api.Test
 
@@ -21,6 +22,7 @@ class PyRedundantSuppressionTest : PyCodeInsightTestCase() {
   override val defaultInspections: Set<Class<out LocalInspectionTool>> = setOf(
     PyUnusedLocalVariableInspection::class.java,
     PyStatementEffectInspection::class.java,
+    PyUnreachableCodeInspection::class.java,
   )
 
   @Test
@@ -92,4 +94,91 @@ class PyRedundantSuppressionTest : PyCodeInsightTestCase() {
         x = 1
     """,
   )
+
+  @Test
+  @TestFor(issues = ["PY-91631"])
+  fun `unreachable code suppression in an else body is not reported`() = test("""
+    from typing import Literal
+
+
+    def f(v: Literal["foo", "bar"]):
+        if v == "foo":
+            raise Exception()
+        elif v == "bar":
+            raise Exception()
+        else:
+            # noinspection PyUnreachableCode
+            return False
+    """)
+
+  @Test
+  @TestFor(issues = ["PY-91631"])
+  fun `unreachable code suppression above an explanation comment in an else body is not reported`() = test("""
+    from typing import Literal
+
+
+    def f(v: Literal["foo"]):
+        if v == "foo":
+            raise Exception()
+        else:
+            # noinspection PyUnreachableCode
+            # the explanation of the suppression
+            return False
+    """)
+
+  @Test
+  @TestFor(issues = ["PY-91631"])
+  fun `unreachable code suppression after else colon is not reported`() = test("""
+    from typing import Literal
+
+
+    def f(v: Literal["foo"]):
+        if v == "foo":
+            raise Exception()
+        else:  # noinspection PyUnreachableCode
+            return False
+    """)
+
+  @Test
+  @TestFor(issues = ["PY-91631"])
+  fun `unreachable code suppression above the if statement is not reported`() = test("""
+    from typing import Literal
+
+
+    def f(v: Literal["foo"]):
+        # noinspection PyUnreachableCode
+        if v == "foo":
+            raise Exception()
+        else:
+            return False
+    """)
+
+  @Test
+  @TestFor(issues = ["PY-91631"])
+  fun `unreachable code suppression in a match case body is not reported`() = test("""
+    from typing import Literal
+
+
+    def f(v: Literal["foo", "bar"]):
+        match v:
+            case "foo":
+                return 1
+            case "bar":
+                return 2
+            case _:
+                # noinspection PyUnreachableCode
+                return 3
+    """)
+
+  @Test
+  @TestFor(issues = ["PY-91631"])
+  fun `unreachable code suppression in a reachable else body is reported`() = test("""
+    def f(v: int):
+        if v == 1:
+            raise Exception()
+        else:
+            # noinspection PyUnreachableCode
+            #              ^^^^^^^^^^^^^^^^^ WARNING Redundant suppression
+            return False
+    """)
 }
