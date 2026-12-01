@@ -153,7 +153,8 @@ class ShelveChangesManager @Internal constructor(
   private var schemeManager: SchemeManager<ShelvedChangeList>
   private var shelvingFilesCache: MutableSet<VirtualFile>? = null
   private val deferredInit: Deferred<Unit>
-  internal val isShelfLoaded: Boolean
+  @get:Internal
+  val isShelfLoaded: Boolean
     get() = deferredInit.isCompleted
 
   init {
@@ -415,6 +416,9 @@ class ShelveChangesManager @Internal constructor(
   val allLists: List<ShelvedChangeList>
     get() = schemeManager.allSchemes.toList()
 
+  /**
+   * @throws IllegalStateException if the shelf is not loaded, for example in an untrusted project
+   */
   @Throws(IOException::class, VcsException::class)
   fun shelveChanges(
     changes: Collection<Change>,
@@ -424,6 +428,9 @@ class ShelveChangesManager @Internal constructor(
     return shelveChanges(changes, commitMessage, rollback, false)
   }
 
+  /**
+   * @throws IllegalStateException if the shelf is not loaded, for example in an untrusted project
+   */
   @Throws(IOException::class, VcsException::class)
   fun shelveChanges(
     changes: Collection<Change>,
@@ -434,6 +441,11 @@ class ShelveChangesManager @Internal constructor(
     return shelveChanges(changes, commitMessage, rollback, markToBeDeleted, false)
   }
 
+  /**
+   * Shelves [changes] to a new shelved changelist.
+   *
+   * @throws IllegalStateException if the shelf is not loaded, for example in an untrusted project
+   */
   @Throws(IOException::class, VcsException::class)
   fun shelveChanges(
     changes: Collection<Change>,
@@ -669,6 +681,9 @@ class ShelveChangesManager @Internal constructor(
     return ProjectLevelVcsManager.getInstance(project).getAllActiveVcss().any { vcs -> VcsType.distributed == vcs.type }
   }
 
+  /**
+   * @throws IllegalStateException if the shelf is not loaded, for example in an untrusted project
+   */
   @Throws(IOException::class)
   fun importFilePatches(
     fileName: String,
@@ -782,8 +797,14 @@ class ShelveChangesManager @Internal constructor(
     }
   }
 
+  /**
+   * Creates the directory of a new shelved changelist.
+   *
+   * @throws IllegalStateException if the shelf is not loaded, for example in an untrusted project
+   */
   @Throws(IOException::class)
   private fun generateUniqueSchemePatchDir(defaultName: String?): Path {
+    check(isShelfLoaded) { "Cannot add a list to the shelf before the shelf is loaded" }
     val dir = suggestPatchNamePath(project, defaultName, shelfResourcesPath, "")
     Files.createDirectories(dir)
     return dir

@@ -31,7 +31,7 @@ public final class ImportIntoShelfAction extends DumbAwareAction {
   @Override
   public void update(@NotNull AnActionEvent e) {
     final Project project = e.getProject();
-    e.getPresentation().setEnabled(project != null);
+    e.getPresentation().setEnabled(project != null && ShelveChangesManager.getInstance(project).isShelfLoaded());
   }
 
   @Override

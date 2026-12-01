@@ -6,6 +6,7 @@ import com.intellij.ide.impl.TrustedPathsSettings
 import com.intellij.ide.startup.impl.StartupManagerImpl
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.project.Project
@@ -15,6 +16,7 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.configurable.ShelfProjectConfigurable
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.SystemProperty
@@ -32,6 +34,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import javax.swing.JButton
@@ -103,6 +106,43 @@ class ShelveChangesManagerUntrustedProjectTest {
       init.await()
     }
     assertThat(manager.shelvedChangeLists).extracting<String> { it.description }.containsExactly("probe")
+  }
+
+  @Test
+  fun `shelving in an untrusted project fails`() {
+    val manager = ShelveChangesManager.getInstance(openProject())
+
+    assertThrows<IllegalStateException> { manager.shelveChanges(emptyList(), "new", false) }
+    assertThat(manager.allLists).isEmpty()
+  }
+
+  @Test
+  fun `a patch import in an untrusted project fails`() {
+    val manager = ShelveChangesManager.getInstance(openProject())
+
+    assertThrows<IllegalStateException> { manager.importFilePatches("new", mutableListOf(), null) }
+    assertThat(manager.allLists).isEmpty()
+    assertThat(tempDir.resolve("project/.shelf/new")).doesNotExist()
+  }
+
+  @Test
+  fun `the patch import into the shelf is enabled only after the load`() {
+    val project = openProject()
+    assertThat(isImportIntoShelfEnabled(project)).describedAs("before the trust").isFalse()
+
+    timeoutRunBlocking {
+      TrustedProjects.setProjectTrusted(project, true)
+      ShelveChangesManager.getInstance(project).init()
+    }
+
+    assertThat(isImportIntoShelfEnabled(project)).describedAs("after the load").isTrue()
+  }
+
+  private fun isImportIntoShelfEnabled(project: Project): Boolean {
+    val action = ImportIntoShelfAction()
+    val event = TestActionEvent.createTestEvent(action, SimpleDataContext.getProjectContext(project))
+    action.update(event)
+    return event.presentation.isEnabled
   }
 
   @Test

@@ -32,6 +32,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.VcsBundle;
 import com.intellij.openapi.vcs.VcsNotifier;
 import com.intellij.openapi.vcs.changes.CommitContext;
+import com.intellij.openapi.vcs.changes.shelf.ShelveChangesManager;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.Consumer;
@@ -58,9 +59,11 @@ public final class ApplyPatchUtil {
   private static final Logger LOG = Logger.getInstance(ApplyPatchUtil.class);
 
   public static void showApplyPatch(@NotNull Project project, @NotNull VirtualFile file) {
+    List<ApplyPatchExecutor<?>> executors = ShelveChangesManager.getInstance(project).isShelfLoaded()
+                                            ? Collections.singletonList(new ImportToShelfExecutor(project))
+                                            : Collections.emptyList();
     final ApplyPatchDifferentiatedDialog dialog = new ApplyPatchDifferentiatedDialog(
-      project, new ApplyPatchDefaultExecutor(project),
-      Collections.singletonList(new ImportToShelfExecutor(project)), ApplyPatchMode.APPLY, file);
+      project, new ApplyPatchDefaultExecutor(project), executors, ApplyPatchMode.APPLY, file);
     dialog.show();
   }
 
