@@ -172,6 +172,18 @@ class PlanSelectionTest {
   }
 
   @Test
+  fun `a package filter of TESTBRIDGE_TEST_ONLY selects the classes of the package and of its sub-packages`() {
+    val packageFilter = BazelTestRun.getClassNameFilter("com.intellij.tools")
+    assertThat(packageFilter.apply(A).included()).isTrue()
+    assertThat(packageFilter.apply("com.intellij.toolsX.Other").excluded()).isTrue()
+    assertThat(packageFilter.apply("com.intellij.Other").excluded()).isTrue()
+    // a class keeps the prefix of its name
+    assertThat(BazelTestRun.getClassNameFilter("com.intellij.tools.testsPlanRunner.PlanSel").apply(A).included()).isTrue()
+    assertThatThrownBy { BazelTestRun.getClassNameFilter("planSelection") }
+      .hasMessage("Class name should start with uppercase letter: planSelection")
+  }
+
+  @Test
   fun `an explicit selection that the gate leaves empty is a shard without tests`() {
     val plan = plan(2, A to 1)
     val selection = explicit(plan, PlanShard.of(plan, "2", "0"), listOf(selectClass(SampleA::class.java)))

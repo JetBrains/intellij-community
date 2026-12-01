@@ -483,6 +483,12 @@ public final class BazelTestRun {
       filterClassNameFQN = filterClassName;
     }
 
+    // A dotted value whose last part starts with a lowercase letter names a package: the classes of the package and of its sub-packages.
+    if (filterClassNameFQN != null && Character.isLowerCase(filterClassNameSimpleName.charAt(0))) {
+      String packagePrefix = filterClassNameFQN + ".";
+      return className -> className.startsWith(packagePrefix) ? FilterResult.included(null) : FilterResult.excluded(null);
+    }
+
     if (!Character.isUpperCase(filterClassNameSimpleName.charAt(0))) {
       throw new IllegalArgumentException("Class name should start with uppercase letter: " + filterClassNameSimpleName);
     }
