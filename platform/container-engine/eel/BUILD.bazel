@@ -1,0 +1,113 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.platform.containerEngine.eel` start
+create_kotlinc_options(
+    name = "custom_eel",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "eel",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_eel",
+    module_name = "intellij.platform.containerEngine.eel",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/backend/baseline"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/container-engine",
+        "//platform/container-engine/docker",
+        "//platform/container-engine/podman",
+        "//platform/eel",
+        "//platform/eel-impl",
+        "//platform/eel-nioFs",
+        "//platform/eel-nioFs-impl",
+        "//platform/core-nio-fs",
+        "//platform/ijent",
+        "//platform/ijent/impl",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/util/base",
+        "//platform/util/coroutines",
+        "//platform/util/annotations",
+    ],
+)
+### auto-generated section `build intellij.platform.containerEngine.eel` end
+
+### auto-generated section `iml intellij.platform.containerEngine.eel` start
+jps_module(
+    name = "intellij.platform.containerEngine.eel",
+    descriptors = ["resources/intellij.platform.containerEngine.eel.xml"],
+    target = "eel",
+)
+### auto-generated section `iml intellij.platform.containerEngine.eel` end
+
+### auto-generated section `build intellij.platform.containerEngine.eel.tests` start
+create_kotlinc_options(
+    name = "custom_containerEngine-eel-tests",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "containerEngine-eel-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "tests/**/*.kt",
+            "tests/**/*.java",
+            "tests/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//platform/container-engine/eel"],
+    kotlinc_opts = ":custom_containerEngine-eel-tests",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/container-engine",
+        "//platform/container-engine/docker",
+        "//platform/container-engine/podman",
+        "//platform/eel",
+        "//platform/eel-nioFs",
+        "//platform/ijent",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/testFramework/common",
+    ],
+)
+### auto-generated section `build intellij.platform.containerEngine.eel.tests` end
+
+### auto-generated section `iml intellij.platform.containerEngine.eel.tests` start
+jps_module(
+    name = "intellij.platform.containerEngine.eel.tests",
+    resources = False,
+    target = "containerEngine-eel-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.containerEngine.eel.tests` end
+
+### auto-generated section `test intellij.platform.containerEngine.eel.tests` start
+jps_test(
+    name = "containerEngine-eel-tests_test",
+    runtime_deps = [":containerEngine-eel-tests_test_lib"],
+)
+### auto-generated section `test intellij.platform.containerEngine.eel.tests` end

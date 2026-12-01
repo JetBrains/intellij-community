@@ -8,13 +8,15 @@ import com.intellij.platform.containerEngine.EngineCliOperations
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProviderId
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * The connector of the Docker provider that runs the `docker` CLI in the access environment.
  *
  * `docker exec` ends with the exit code 1 for a container that does not run or an unknown user, and 127 for an absent command.
  */
-internal class DockerCliConnector(private val launcher: EngineCliLauncher = EelEngineCliLauncher) : EngineConnector {
+@ApiStatus.Internal
+class DockerCliConnector(private val launcher: EngineCliLauncher = EelEngineCliLauncher) : EngineConnector {
   override val providerId: EngineProviderId
     get() = DOCKER_PROVIDER_ID
 

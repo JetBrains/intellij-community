@@ -320,6 +320,7 @@ class IjentEphemeralRootAwarePath(
 @ApiStatus.Internal
 @VisibleToClasses(
   "com.intellij.docker.ijent.mrfs.EelDockerMrfsBackend",
+  "com.intellij.platform.containerEngine.eel.impl.ContainerEelMrfsBackend",
   "com.intellij.platform.eel.tcp.TcpEelMrfsBackend",
   "com.intellij.platform.ide.impl.wsl.EelWslMrfsBackend",
   "com.intellij.platform.ijent.community.impl.nio.IjentEphemeralRootAwarePathTest",
