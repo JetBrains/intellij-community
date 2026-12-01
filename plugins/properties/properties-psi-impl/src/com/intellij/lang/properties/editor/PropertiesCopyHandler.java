@@ -82,6 +82,7 @@ public class PropertiesCopyHandler extends CopyHandlerDelegateBase {
 
   @Override
   public void doCopy(PsiElement[] elements, PsiDirectory defaultTargetDirectory) {
+    if (ModPlanPropertyCopyRefactoring.run(elements)) return;
     final IProperty representative = PropertiesImplUtil.getProperty(elements[0]);
     if (representative == null) return;
     final String key = representative.getKey();
@@ -146,7 +147,7 @@ public class PropertiesCopyHandler extends CopyHandlerDelegateBase {
                                      @NotNull ResourceBundle sourceResourceBundle,
                                      @NotNull Project project) { }
 
-  private static @Nullable PropertiesFile findWithMatchedSuffix(@NotNull PropertiesFile searchFile, @NotNull ResourceBundle resourceBundle) {
+  static @Nullable PropertiesFile findWithMatchedSuffix(@NotNull PropertiesFile searchFile, @NotNull ResourceBundle resourceBundle) {
     final String targetSuffix = getPropertiesFileSuffix(searchFile, searchFile.getResourceBundle().getBaseName());
 
     final String baseName = resourceBundle.getBaseName();
@@ -164,14 +165,14 @@ public class PropertiesCopyHandler extends CopyHandlerDelegateBase {
     return suffix;
   }
 
-  private static class PropertiesCopyDialog extends DialogWrapper {
+  static final class PropertiesCopyDialog extends DialogWrapper {
     private final @NotNull List<? extends IProperty> myProperties;
     private @NotNull ResourceBundle myCurrentResourceBundle;
     private String myCurrentPropertyName;
     private final @NotNull Project myProject;
     private JBTextField myPropertyNameTextField;
 
-    protected PropertiesCopyDialog(@NotNull List<? extends IProperty> properties,
+    PropertiesCopyDialog(@NotNull List<? extends IProperty> properties,
                                    @NotNull ResourceBundle currentResourceBundle) {
 
       super(currentResourceBundle.getProject());
