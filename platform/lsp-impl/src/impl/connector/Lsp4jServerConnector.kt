@@ -44,6 +44,7 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
   protected abstract val ideToServerStream: OutputStream
   protected abstract val serverToIdeStream: InputStream
 
+  @Volatile
   private var lsCommunicationLogger: LanguageServiceLogger? = null
 
   protected abstract fun prepareConnect()
@@ -67,6 +68,11 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   @RequiresReadLockAbsence
   internal fun connect(onSuccess: (InitializeParams, InitializeResult) -> Unit) {
+    // On this thread, before `initialize` is sent, so the log has the request. If `connect` fails, `shutdownExitDisconnect` disconnects it.
+    if (LanguageServiceLoggerService.isDebugLogEnabled()) {
+      lsCommunicationLogger = LanguageServiceLoggerService.getInstance().connect(descriptor.presentableName, true)
+    }
+
     prepareConnect()
 
     val messageJsonHandler = createMessageJsonHandler()
@@ -83,9 +89,6 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
     ApplicationManager.getApplication().executeOnPooledThread {
       ConcurrencyUtil.runUnderThreadName("LSP Listener: $descriptor") {
         logger.debug("$descriptor: LSP server listener thread started")
-        if (LanguageServiceLoggerService.isDebugLogEnabled()) {
-          lsCommunicationLogger = LanguageServiceLoggerService.getInstance().connect(descriptor.presentableName, true)
-        }
         try {
           StreamMessageProducer(serverToIdeStream, messageJsonHandler).use { messageProducer ->
             messageProducer.listen(remoteEndpoint)
