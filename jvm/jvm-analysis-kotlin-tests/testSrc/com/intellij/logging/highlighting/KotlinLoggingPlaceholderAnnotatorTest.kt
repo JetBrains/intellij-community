@@ -11,7 +11,7 @@ class KotlinLoggingPlaceholderAnnotatorTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by loggingPlaceholderAnnotatorFixture(projectFixture, "Logging.kt")
+  private val myFixture by loggingPlaceholderAnnotatorFixture(projectFixture, "Logging.kt")
 
   @Test
   fun `test log4j2 default log`() = myFixture.doTest(

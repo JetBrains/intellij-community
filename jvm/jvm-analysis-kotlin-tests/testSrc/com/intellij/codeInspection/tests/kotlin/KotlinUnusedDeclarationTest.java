@@ -13,7 +13,7 @@ import static com.intellij.testFramework.JavaInspectionFixtureKt.javaInspectionP
 @TestApplication
 public class KotlinUnusedDeclarationTest {
   private static final TestFixture<LightJavaProject> projectFixture = javaInspectionProjectFixture();
-  protected final TestFixture<UnusedDeclarationFixture> unusedDeclaration =
+  private final TestFixture<UnusedDeclarationFixture> unusedDeclaration =
     unusedDeclarationFixture(projectFixture, PathManagerEx.getTestDataPath(UnusedDeclarationFixture.class) + "/inspection/jvm");
 
   @Test

@@ -16,7 +16,7 @@ class KotlinNonExtendableApiInspectionTest {
     private val projectFixture = nonExtendableApiProjectFixture(testDataPath)
   }
 
-  protected val myFixture by nonExtendableApiInspectionFixture(projectFixture, testDataPath)
+  private val myFixture by nonExtendableApiInspectionFixture(projectFixture, testDataPath)
 
   @Test
   fun `test extensions`() {

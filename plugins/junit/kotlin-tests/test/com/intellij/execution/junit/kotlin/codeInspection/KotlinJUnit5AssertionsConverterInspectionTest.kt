@@ -16,7 +16,7 @@ class KotlinJUnit5AssertionsConverterInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT4, JUNIT5, HAMCREST)
   }
 
-  protected val myFixture by junit5AssertionsConverterInspectionFixture(projectFixture)
+  private val myFixture by junit5AssertionsConverterInspectionFixture(projectFixture)
 
   @Test
   fun `test AssertArrayEquals`() {

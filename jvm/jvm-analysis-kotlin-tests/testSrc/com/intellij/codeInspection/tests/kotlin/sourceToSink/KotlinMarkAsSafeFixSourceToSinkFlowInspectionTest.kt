@@ -18,7 +18,7 @@ class KotlinMarkAsSafeFixSourceToSinkFlowInspectionTest {
     private val projectFixture = sourceToSinkFlowProjectFixture()
   }
 
-  protected val myFixture by sourceToSinkFlowInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath)
+  private val myFixture by sourceToSinkFlowInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath)
 
   @Test
   fun `test common cases with checkFramework`() {

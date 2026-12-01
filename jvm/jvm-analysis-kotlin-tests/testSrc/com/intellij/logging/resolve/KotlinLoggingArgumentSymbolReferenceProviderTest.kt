@@ -12,7 +12,7 @@ class KotlinLoggingArgumentSymbolReferenceProviderTest {
     private val projectFixture = loggingArgumentSymbolReferenceProviderProjectFixture()
   }
 
-  protected val myFixture by loggingArgumentSymbolReferenceProviderFixture(projectFixture)
+  private val myFixture by loggingArgumentSymbolReferenceProviderFixture(projectFixture)
 
   @Test
   fun `test log4j2 info`() {

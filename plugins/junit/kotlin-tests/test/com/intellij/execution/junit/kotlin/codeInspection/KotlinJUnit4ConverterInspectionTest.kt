@@ -19,7 +19,7 @@ class KotlinJUnit4ConverterInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT3, JUNIT4)
   }
 
-  protected val myFixture by junit4ConverterInspectionFixture(projectFixture)
+  private val myFixture by junit4ConverterInspectionFixture(projectFixture)
 
   @Test
   fun `test highlighting`() {

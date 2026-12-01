@@ -15,7 +15,7 @@ class KotlinJUnitTestRunLineMarkerTest {
     private val projectFixture = kotlinJUnitProjectFixture(MavenTestLib.JUNIT5)
   }
 
-  protected val myFixture by lightJavaCodeInsightFixture(projectFixture)
+  private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
   @Test
   fun testCustomAnnotation() {

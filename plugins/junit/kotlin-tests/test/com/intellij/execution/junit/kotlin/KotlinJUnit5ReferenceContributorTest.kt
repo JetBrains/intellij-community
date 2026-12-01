@@ -13,7 +13,7 @@ class KotlinJUnit5ReferenceContributorTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT5)
   }
 
-  protected val myFixture by jvmCodeInsightFixture(projectFixture)
+  private val myFixture by jvmCodeInsightFixture(projectFixture)
 
   @Test
   fun `test resolve to enum source value`() {

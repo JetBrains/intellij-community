@@ -20,7 +20,7 @@ class KotlinJUnitParameterizedSourceGoToRelatedTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT5)
   }
 
-  protected val myFixture by jvmCodeInsightFixture(projectFixture)
+  private val myFixture by jvmCodeInsightFixture(projectFixture)
 
   @Test
   fun `test go to method source with explicit name`() {

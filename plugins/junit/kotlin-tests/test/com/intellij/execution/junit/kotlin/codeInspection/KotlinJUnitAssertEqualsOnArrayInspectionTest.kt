@@ -14,7 +14,7 @@ class KotlinJUnitAssertEqualsOnArrayInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT5)
   }
 
-  protected val myFixture by junitAssertEqualsOnArrayInspectionFixture(projectFixture)
+  private val myFixture by junitAssertEqualsOnArrayInspectionFixture(projectFixture)
 
   @Test
   fun `test highlighting`() {

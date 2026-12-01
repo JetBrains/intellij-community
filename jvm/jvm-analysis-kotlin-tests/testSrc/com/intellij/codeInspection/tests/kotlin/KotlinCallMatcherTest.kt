@@ -14,7 +14,7 @@ class KotlinCallMatcherTest {
     private val projectFixture = lightJavaProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
   }
 
-  protected val callMatcher by callMatcherFixture(projectFixture)
+  private val callMatcher by callMatcherFixture(projectFixture)
 
   
 

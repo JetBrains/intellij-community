@@ -13,7 +13,7 @@ class KotlinUnstableApiUsageInspectionTest {
     private val projectFixture = jvmAnnotationsProjectFixture()
   }
 
-  protected val myFixture by unstableApiUsageInspectionFixture(projectFixture)
+  private val myFixture by unstableApiUsageInspectionFixture(projectFixture)
 
   
 

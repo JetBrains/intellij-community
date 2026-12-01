@@ -12,7 +12,7 @@ class KotlinTestOnlyInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by testOnlyInspectionFixture(projectFixture)
+  private val myFixture by testOnlyInspectionFixture(projectFixture)
 
   
 

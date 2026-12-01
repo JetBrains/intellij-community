@@ -12,7 +12,7 @@ class KotlinTestCaseWithoutTestsInspectionTest {
     private val projectFixture = testCaseWithoutTestsProjectFixture()
   }
 
-  protected val myFixture by testCaseWithoutTestsInspectionFixture(projectFixture)
+  private val myFixture by testCaseWithoutTestsInspectionFixture(projectFixture)
 
   
 

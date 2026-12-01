@@ -13,7 +13,7 @@ class KotlinMarkedForRemovalInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by jvmInspectionFixture(projectFixture) { MarkedForRemovalInspection() }
+  private val myFixture by jvmInspectionFixture(projectFixture) { MarkedForRemovalInspection() }
 
   @Test
   fun `test highlighted as deprecated for removal`() {

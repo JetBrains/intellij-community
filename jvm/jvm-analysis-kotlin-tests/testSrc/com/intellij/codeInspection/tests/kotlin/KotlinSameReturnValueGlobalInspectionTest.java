@@ -15,7 +15,7 @@ import static com.intellij.testFramework.JavaInspectionFixtureKt.javaInspectionP
 @TestApplication
 public class KotlinSameReturnValueGlobalInspectionTest {
   private static final TestFixture<LightJavaProject> projectFixture = javaInspectionProjectFixture();
-  protected final TestFixture<JavaInspectionFixture> javaInspection = javaInspectionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/inspection/jvm");
+  private final TestFixture<JavaInspectionFixture> javaInspection = javaInspectionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/inspection/jvm");
 
   private final SameReturnValueInspection myGlobalTool = new SameReturnValueInspection();
 

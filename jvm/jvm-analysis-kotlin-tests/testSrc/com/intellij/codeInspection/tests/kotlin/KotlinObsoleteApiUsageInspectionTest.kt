@@ -12,7 +12,7 @@ class KotlinObsoleteApiUsageInspectionTest {
     private val projectFixture = jvmAnnotationsProjectFixture()
   }
 
-  protected val myFixture by obsoleteApiUsageInspectionFixture(projectFixture)
+  private val myFixture by obsoleteApiUsageInspectionFixture(projectFixture)
 
   
 

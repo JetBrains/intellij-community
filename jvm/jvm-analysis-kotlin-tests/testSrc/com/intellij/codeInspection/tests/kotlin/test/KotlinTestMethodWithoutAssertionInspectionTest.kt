@@ -13,7 +13,7 @@ class KotlinTestMethodWithoutAssertionInspectionTest {
     private val projectFixture = testMethodWithoutAssertionProjectFixture { addKotlinRuntime() }
   }
 
-  protected val myFixture by testMethodWithoutAssertionInspectionFixture(projectFixture)
+  private val myFixture by testMethodWithoutAssertionInspectionFixture(projectFixture)
 
   @Test
   fun `test highlighting for empty method body`() {

@@ -18,7 +18,7 @@ class KotlinTestCaseWithConstructorInspectionTest {
     }
   }
 
-  protected val myFixture by testCaseWithConstructorInspectionFixture(projectFixture)
+  private val myFixture by testCaseWithConstructorInspectionFixture(projectFixture)
 
   @Test
   fun `test no highlighting parameterized test case`() {

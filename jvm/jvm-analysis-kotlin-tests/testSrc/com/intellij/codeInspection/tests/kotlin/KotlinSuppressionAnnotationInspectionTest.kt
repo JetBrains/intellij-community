@@ -12,7 +12,7 @@ class KotlinSuppressionAnnotationInspectionTest {
     private val projectFixture = jvmAnnotationsProjectFixture()
   }
 
-  protected val myFixture by suppressionAnnotationInspectionFixture(projectFixture)
+  private val myFixture by suppressionAnnotationInspectionFixture(projectFixture)
 
   
 

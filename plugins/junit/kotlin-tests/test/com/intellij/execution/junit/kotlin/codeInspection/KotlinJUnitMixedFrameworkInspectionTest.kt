@@ -16,7 +16,7 @@ class KotlinJUnitMixedFrameworkInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT3, JUNIT4, JUNIT5)
   }
 
-  protected val myFixture by junitMixedFrameworkInspectionFixture(projectFixture)
+  private val myFixture by junitMixedFrameworkInspectionFixture(projectFixture)
 
   @Test
   fun `test no highlighting`() {

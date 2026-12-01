@@ -16,7 +16,7 @@ class KotlinHamcrestAssertionsConverterInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT4, HAMCREST)
   }
 
-  protected val myFixture by hamcrestAssertionsConverterInspectionFixture(projectFixture)
+  private val myFixture by hamcrestAssertionsConverterInspectionFixture(projectFixture)
 
   @Test
   fun `test highlighting`() {

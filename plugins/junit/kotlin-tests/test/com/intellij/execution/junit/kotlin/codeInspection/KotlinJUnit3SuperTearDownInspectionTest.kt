@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test
 
 @TestApplication
 class KotlinJUnit3SuperTearDownInspectionTest {
-  protected open class KotlinJUnitProjectDescriptor : JUnitProjectDescriptor(LanguageLevel.HIGHEST, MavenTestLib.JUNIT3) {
+  private class KotlinJUnitProjectDescriptor : JUnitProjectDescriptor(LanguageLevel.HIGHEST, MavenTestLib.JUNIT3) {
     override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
       super.configureModule(module, model, contentEntry)
       ConfigLibraryUtil.addLibrary(model, "KotlinJavaRuntime") {
@@ -33,7 +33,7 @@ class KotlinJUnit3SuperTearDownInspectionTest {
     private val projectFixture = lightJavaProjectFixture(KotlinJUnitProjectDescriptor())
   }
 
-  protected val myFixture by junit3SuperTearDownInspectionFixture(projectFixture)
+  private val myFixture by junit3SuperTearDownInspectionFixture(projectFixture)
 
   @Test
   fun `test teardown in finally no highlighting`() {

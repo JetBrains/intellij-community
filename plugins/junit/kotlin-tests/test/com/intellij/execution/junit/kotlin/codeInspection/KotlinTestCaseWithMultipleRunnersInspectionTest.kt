@@ -14,7 +14,7 @@ class KotlinTestCaseWithMultipleRunnersInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT4)
   }
 
-  protected val myFixture by testCaseWithMultipleRunnersInspectionFixture(projectFixture)
+  private val myFixture by testCaseWithMultipleRunnersInspectionFixture(projectFixture)
 
   @Test
   fun `test parent annotation`() {

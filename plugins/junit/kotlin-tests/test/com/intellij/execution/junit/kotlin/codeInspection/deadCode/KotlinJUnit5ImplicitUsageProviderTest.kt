@@ -15,7 +15,7 @@ class KotlinJUnit5ImplicitUsageProviderTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT5)
   }
 
-  protected val myFixture by jvmInspectionFixture(projectFixture, inspection = { UnusedSymbolInspection() })
+  private val myFixture by jvmInspectionFixture(projectFixture, inspection = { UnusedSymbolInspection() })
 
   @Test
   fun `test implicit usage of enum source`() {

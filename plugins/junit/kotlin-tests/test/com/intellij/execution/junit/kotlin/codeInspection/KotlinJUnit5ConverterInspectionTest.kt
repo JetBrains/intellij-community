@@ -15,7 +15,7 @@ class KotlinJUnit5ConverterInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT4, JUNIT5)
   }
 
-  protected val myFixture by junit5ConverterInspectionFixture(projectFixture)
+  private val myFixture by junit5ConverterInspectionFixture(projectFixture)
 
   @Test
   fun `test qualified conversion`() {

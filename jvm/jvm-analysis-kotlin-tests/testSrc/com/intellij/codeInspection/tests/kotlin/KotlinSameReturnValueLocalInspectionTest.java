@@ -16,7 +16,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 @TestApplication
 public class KotlinSameReturnValueLocalInspectionTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture();
-  protected final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
+  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture = lightJavaCodeInsightFixture(projectFixture);
 
   @BeforeEach
   void setUpInspection() {

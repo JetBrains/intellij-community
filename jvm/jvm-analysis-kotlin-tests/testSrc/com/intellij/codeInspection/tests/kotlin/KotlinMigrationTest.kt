@@ -16,7 +16,7 @@ class KotlinMigrationTest {
     private val projectFixture = lightJavaProjectFixture()
   }
 
-  protected val migration by migrationFixture(projectFixture)
+  private val migration by migrationFixture(projectFixture)
   
 
   @Test

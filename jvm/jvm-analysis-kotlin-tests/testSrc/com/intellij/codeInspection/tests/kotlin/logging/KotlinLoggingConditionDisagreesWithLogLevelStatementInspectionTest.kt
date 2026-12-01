@@ -13,7 +13,7 @@ class KotlinLoggingConditionDisagreesWithLogLevelStatementInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by loggingConditionDisagreesWithLogLevelStatementInspectionFixture(projectFixture)
+  private val myFixture by loggingConditionDisagreesWithLogLevelStatementInspectionFixture(projectFixture)
 
   
 

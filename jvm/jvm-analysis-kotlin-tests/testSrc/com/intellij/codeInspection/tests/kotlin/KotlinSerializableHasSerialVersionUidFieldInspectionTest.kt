@@ -14,7 +14,7 @@ class KotlinSerializableHasSerialVersionUidFieldInspectionTest {
     private val projectFixture = jvmSdkProjectFixture()
   }
 
-  protected val myFixture by serializableHasSerialVersionUidFieldInspectionFixture(projectFixture)
+  private val myFixture by serializableHasSerialVersionUidFieldInspectionFixture(projectFixture)
 
   
 

@@ -12,7 +12,7 @@ class KotlinTestFailedLineInspectionTest {
     private val projectFixture = testFailedLineProjectFixture()
   }
 
-  protected val myFixture by testFailedLineInspectionFixture(projectFixture)
+  private val myFixture by testFailedLineInspectionFixture(projectFixture)
 
   
 

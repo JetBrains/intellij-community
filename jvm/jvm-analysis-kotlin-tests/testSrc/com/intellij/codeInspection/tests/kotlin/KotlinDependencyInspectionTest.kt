@@ -11,7 +11,7 @@ class KotlinDependencyInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by dependencyInspectionFixture(projectFixture)
+  private val myFixture by dependencyInspectionFixture(projectFixture)
 
   
 

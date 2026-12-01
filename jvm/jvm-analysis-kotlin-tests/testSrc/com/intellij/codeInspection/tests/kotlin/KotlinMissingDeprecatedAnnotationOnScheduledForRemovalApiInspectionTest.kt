@@ -16,7 +16,7 @@ class KotlinMissingDeprecatedAnnotationOnScheduledForRemovalApiInspectionTest {
     private val projectFixture = missingDeprecatedAnnotationOnScheduledForRemovalApiProjectFixture()
   }
 
-  protected val myFixture by missingDeprecatedAnnotationOnScheduledForRemovalApiInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath)
+  private val myFixture by missingDeprecatedAnnotationOnScheduledForRemovalApiInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath)
 
   @Test
   fun `test missing @Deprecated on @ScheduledForRemoval APIs`() {

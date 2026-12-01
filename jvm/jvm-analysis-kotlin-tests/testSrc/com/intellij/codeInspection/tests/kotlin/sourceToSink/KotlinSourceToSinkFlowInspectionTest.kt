@@ -23,7 +23,7 @@ class KotlinSourceToSinkFlowInspectionTest {
     private val projectFixture = sourceToSinkFlowProjectFixture()
   }
 
-  protected val myFixture by sourceToSinkFlowInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + INSPECTION_PATH)
+  private val myFixture by sourceToSinkFlowInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + INSPECTION_PATH)
 
   @Test
   fun testSimple() {

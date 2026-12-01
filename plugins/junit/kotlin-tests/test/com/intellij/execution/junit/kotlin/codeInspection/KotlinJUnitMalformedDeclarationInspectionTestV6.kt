@@ -14,7 +14,7 @@ class KotlinJUnitMalformedDeclarationInspectionTestV6 {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT6)
   }
 
-  protected val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
+  private val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
 
   /* Unlike in JUnit 5, in JUnit 6 suspend functions are allowed for tests */
   @Test

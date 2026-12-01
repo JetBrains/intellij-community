@@ -12,7 +12,7 @@ class KotlinLoggingSimilarMessageInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by loggingSimilarMessageInspectionFixture(projectFixture)
+  private val myFixture by loggingSimilarMessageInspectionFixture(projectFixture)
 
   
 

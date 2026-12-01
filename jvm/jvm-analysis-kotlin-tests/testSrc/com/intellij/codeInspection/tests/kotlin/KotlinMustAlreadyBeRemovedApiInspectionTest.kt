@@ -12,7 +12,7 @@ class KotlinMustAlreadyBeRemovedApiInspectionTest {
     private val projectFixture = jvmAnnotationsProjectFixture()
   }
 
-  protected val myFixture by mustAlreadyBeRemovedApiInspectionFixture(projectFixture)
+  private val myFixture by mustAlreadyBeRemovedApiInspectionFixture(projectFixture)
 
   
 

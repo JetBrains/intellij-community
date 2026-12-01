@@ -12,7 +12,7 @@ class KotlinUrlHashCodeInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by urlHashCodeInspectionFixture(projectFixture)
+  private val myFixture by urlHashCodeInspectionFixture(projectFixture)
 
   
 

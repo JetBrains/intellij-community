@@ -12,7 +12,7 @@ class KotlinLoggingPlaceholderCountMatchesArgumentCountInspectionLog4J2Test {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by loggingPlaceholderCountMatchesArgumentCountInspectionFixture(projectFixture)
+  private val myFixture by loggingPlaceholderCountMatchesArgumentCountInspectionFixture(projectFixture)
 
   
 

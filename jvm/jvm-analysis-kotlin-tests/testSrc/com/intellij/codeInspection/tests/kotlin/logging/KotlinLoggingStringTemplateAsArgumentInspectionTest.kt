@@ -18,7 +18,7 @@ class KotlinLoggingStringTemplateAsArgumentInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by loggingInspectionFixture(projectFixture, testDataPath = KotlinJvmAnalysisTestUtil.testDataPath + INSPECTION_PATH) {
+  private val myFixture by loggingInspectionFixture(projectFixture, testDataPath = KotlinJvmAnalysisTestUtil.testDataPath + INSPECTION_PATH) {
     LoggingStringTemplateAsArgumentInspection().apply {
       myLimitLevelType = LoggingUtil.LimitLevelType.ALL
     }

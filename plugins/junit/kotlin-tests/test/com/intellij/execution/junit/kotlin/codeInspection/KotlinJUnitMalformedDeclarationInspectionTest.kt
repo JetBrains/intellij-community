@@ -19,7 +19,7 @@ class KotlinJUnitMalformedDeclarationInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(MavenTestLib.JUNIT3, MavenTestLib.JUNIT4, MavenTestLib.JUNIT5)
   }
 
-  protected val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
+  private val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
 
   /* Malformed extensions */
   @Test

@@ -13,7 +13,7 @@ class KotlinLoggingGuardedByConditionInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by loggingGuardedByConditionInspectionFixture(projectFixture)
+  private val myFixture by loggingGuardedByConditionInspectionFixture(projectFixture)
 
   
 

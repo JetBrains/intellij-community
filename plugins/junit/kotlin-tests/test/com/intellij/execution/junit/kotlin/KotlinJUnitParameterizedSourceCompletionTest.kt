@@ -12,7 +12,7 @@ class KotlinJUnitParameterizedSourceCompletionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT5)
   }
 
-  protected val myFixture by jvmCodeInsightFixture(projectFixture)
+  private val myFixture by jvmCodeInsightFixture(projectFixture)
 
   @Test
   fun `test kotlin method source`() {

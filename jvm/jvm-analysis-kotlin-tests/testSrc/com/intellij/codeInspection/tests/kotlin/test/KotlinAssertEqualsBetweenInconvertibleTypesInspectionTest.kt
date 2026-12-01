@@ -15,7 +15,7 @@ class KotlinAssertEqualsBetweenInconvertibleTypesInspectionTest {
     private val projectFixture = assertEqualsBetweenInconvertibleTypesProjectFixture { addKotlinRuntime() }
   }
 
-  protected val myFixture by assertEqualsBetweenInconvertibleTypesInspectionFixture(projectFixture)
+  private val myFixture by assertEqualsBetweenInconvertibleTypesInspectionFixture(projectFixture)
 
   @Test
   fun `JUnit 4 assertEquals`() {

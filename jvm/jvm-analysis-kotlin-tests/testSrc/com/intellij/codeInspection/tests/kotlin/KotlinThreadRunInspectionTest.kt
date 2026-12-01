@@ -16,7 +16,7 @@ class KotlinThreadRunInspectionTest {
     private val projectFixture = jvmSdkProjectFixture()
   }
 
-  protected val myFixture by threadRunInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath)
+  private val myFixture by threadRunInspectionFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath)
 
   @Test
   fun `test highlighting`() {

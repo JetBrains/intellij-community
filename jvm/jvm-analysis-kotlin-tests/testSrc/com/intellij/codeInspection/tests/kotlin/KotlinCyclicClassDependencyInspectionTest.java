@@ -14,7 +14,7 @@ import static com.intellij.testFramework.JavaInspectionFixtureKt.javaInspectionP
 @TestApplication
 public class KotlinCyclicClassDependencyInspectionTest {
   private static final TestFixture<LightJavaProject> projectFixture = javaInspectionProjectFixture();
-  protected final TestFixture<JavaInspectionFixture> javaInspection = javaInspectionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/inspection/jvm");
+  private final TestFixture<JavaInspectionFixture> javaInspection = javaInspectionFixture(projectFixture, JavaTestUtil.getJavaTestDataPath() + "/inspection/jvm");
 
   private final CyclicClassDependencyInspection myGlobalTool = new CyclicClassDependencyInspection();
 

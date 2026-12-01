@@ -27,7 +27,7 @@ class KotlinJUnitAssertEqualsMayBeAssertSameInspectionTest {
     private val projectFixture = lightJavaProjectFixture(ktProjectDescriptor)
   }
 
-  protected val myFixture by junitAssertEqualsMayBeAssertSameInspectionFixture(projectFixture)
+  private val myFixture by junitAssertEqualsMayBeAssertSameInspectionFixture(projectFixture)
 
   
 

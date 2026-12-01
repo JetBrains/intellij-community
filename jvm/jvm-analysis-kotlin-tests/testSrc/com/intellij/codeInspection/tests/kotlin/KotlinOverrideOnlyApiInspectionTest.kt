@@ -16,7 +16,7 @@ class KotlinOverrideOnlyApiInspectionTest {
     private val projectFixture = overrideOnlyApiProjectFixture(testDataPath)
   }
 
-  protected val myFixture by overrideOnlyApiInspectionFixture(projectFixture, testDataPath)
+  private val myFixture by overrideOnlyApiInspectionFixture(projectFixture, testDataPath)
 
   @Test
   fun `test invocations`() {

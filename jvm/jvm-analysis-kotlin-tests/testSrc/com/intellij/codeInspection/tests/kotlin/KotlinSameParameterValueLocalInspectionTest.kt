@@ -11,7 +11,7 @@ class KotlinSameParameterValueLocalInspectionTest {
     private val projectFixture = javaInspectionProjectFixture()
   }
 
-  protected val sameParameterValue by sameParameterValueInspectionFixture(projectFixture, isLocal = true)
+  private val sameParameterValue by sameParameterValueInspectionFixture(projectFixture, isLocal = true)
 
   @Test
   fun testEntryPoint() {

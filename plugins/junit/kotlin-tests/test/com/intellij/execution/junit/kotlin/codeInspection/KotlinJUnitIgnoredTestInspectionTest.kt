@@ -15,7 +15,7 @@ class KotlinJUnitIgnoredTestInspectionTest {
     private val projectFixture = kotlinJUnitProjectFixture(JUNIT4, JUNIT5)
   }
 
-  protected val myFixture by junitIgnoredTestInspectionFixture(projectFixture)
+  private val myFixture by junitIgnoredTestInspectionFixture(projectFixture)
 
   @Test
   fun `test JUnit 4 @Ignore`() {

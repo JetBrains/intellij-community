@@ -12,7 +12,7 @@ class KotlinSystemGetPropertyInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by systemGetPropertyInspectionFixture(projectFixture)
+  private val myFixture by systemGetPropertyInspectionFixture(projectFixture)
 
   
 

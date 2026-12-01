@@ -22,7 +22,7 @@ class KotlinEmptyMethodInspectionTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by jvmInspectionFixture(projectFixture, testDataPath = KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath) { EmptyMethodInspection() }
+  private val myFixture by jvmInspectionFixture(projectFixture, testDataPath = KotlinJvmAnalysisTestUtil.testDataPath + inspectionPath) { EmptyMethodInspection() }
 
   @Test
   fun `test basic`(): Unit = timeoutRunBlocking {

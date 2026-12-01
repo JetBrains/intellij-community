@@ -18,7 +18,7 @@ class KotlinJUnit5AcceptanceTest {
     private val projectFixture = kotlinJUnitProjectFixture(MavenTestLib.JUNIT5)
   }
 
-  protected val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
+  private val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
 
   @Test
   fun testCompoundAnnotation(): Unit = timeoutRunBlocking {

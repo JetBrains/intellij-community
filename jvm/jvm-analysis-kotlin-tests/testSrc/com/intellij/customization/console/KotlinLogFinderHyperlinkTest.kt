@@ -15,7 +15,7 @@ class KotlinLogFinderHyperlinkTest {
     private val projectFixture = logFinderHyperlinkProjectFixture()
   }
 
-  protected val myFixture by logFinderHyperlinkFixture(projectFixture)
+  private val myFixture by logFinderHyperlinkFixture(projectFixture)
 
   @Test
   fun testSimpleLog4j2() {

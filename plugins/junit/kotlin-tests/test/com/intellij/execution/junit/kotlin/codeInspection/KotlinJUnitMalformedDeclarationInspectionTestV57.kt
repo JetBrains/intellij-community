@@ -14,7 +14,7 @@ class KotlinJUnitMalformedDeclarationInspectionTestV57 {
     private val projectFixture = kotlinJUnitProjectFixture(MavenTestLib.JUNIT5_7_0)
   }
 
-  protected val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
+  private val myFixture by junitMalformedDeclarationInspectionFixture(projectFixture)
 
   @Test
   fun `test malformed extension make public quickfix`() {

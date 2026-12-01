@@ -13,7 +13,7 @@ class KotlinAutomaticTestMethodRenamerTest {
     private val projectFixture = jvmProjectFixture()
   }
 
-  protected val myFixture by jvmAutomaticTestMethodRenamerFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + "/refactoring/renameTestMethod")
+  private val myFixture by jvmAutomaticTestMethodRenamerFixture(projectFixture, KotlinJvmAnalysisTestUtil.testDataPath + "/refactoring/renameTestMethod")
 
     @Test
     fun testTestMethod() = myFixture.doTest("ClassTest.kt")

@@ -13,7 +13,7 @@ class KotlinJavaApiUsageInspectionTest {
     private val projectFixture = jvmSdkProjectFixture()
   }
 
-  protected val myFixture by javaApiUsageInspectionFixture(projectFixture)
+  private val myFixture by javaApiUsageInspectionFixture(projectFixture)
 
   @Test
   fun `test constructor`() {
