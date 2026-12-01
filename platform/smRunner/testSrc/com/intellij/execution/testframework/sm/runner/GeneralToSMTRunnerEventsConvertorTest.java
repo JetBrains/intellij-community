@@ -805,9 +805,11 @@ public class GeneralToSMTRunnerEventsConvertorTest extends BaseSMTRunnerTestCase
         <xsl:template match="/"><xsl:value-of select="str:tokenize('a,b', ',')"/></xsl:template>
       </xsl:stylesheet>
       """);
+    Path report = writeFile(tempDir.resolve("report.txt"), "previous report");
     var error = assertThrows(SAXException.class,
-                             () -> exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+                             () -> exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate, report));
     assertThat(error).hasMessageContaining("tokenize");
+    assertEquals("previous report", Files.readString(report));
   }
 
   @Test
@@ -877,20 +879,29 @@ public class GeneralToSMTRunnerEventsConvertorTest extends BaseSMTRunnerTestCase
   ) throws IOException, TransformerException, SAXException {
     Path outputFile = Files.createTempFile("output", "");
     try {
-      MockRuntimeConfiguration configuration = new MockRuntimeConfiguration(getProject());
-      ExportTestResultsAction.writeOutputFile(new ExportTestResultsAction.ExportContext(
-        exportFormat,
-        userTemplate == null ? null : userTemplate.toString(),
-        root,
-        configuration,
-        new SMTRunnerConsoleProperties(configuration, "framework", DefaultRunExecutor.getRunExecutorInstance()),
-        outputFile
-      ));
+      exportTestResults(root, exportFormat, userTemplate, outputFile);
       return Files.readString(outputFile);
     }
     finally {
       Files.delete(outputFile);
     }
+  }
+
+  private void exportTestResults(
+    @NotNull AbstractTestProxy root,
+    @NotNull ExportTestResultsConfiguration.ExportFormat exportFormat,
+    @Nullable Path userTemplate,
+    @NotNull Path outputFile
+  ) throws IOException, TransformerException, SAXException {
+    var configuration = new MockRuntimeConfiguration(getProject());
+    ExportTestResultsAction.writeOutputFile(new ExportTestResultsAction.ExportContext(
+      exportFormat,
+      userTemplate == null ? null : userTemplate.toString(),
+      root,
+      configuration,
+      new SMTRunnerConsoleProperties(configuration, "framework", DefaultRunExecutor.getRunExecutorInstance()),
+      outputFile
+    ));
   }
 
   @Test

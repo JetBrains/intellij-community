@@ -60,6 +60,7 @@ import javax.xml.transform.stream.StreamSource;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -355,9 +356,24 @@ public final class ExportTestResultsAction extends DumbAwareAction {
   }
 
   private static void transform(@NotNull ExportContext context, TransformerHandler handler) throws IOException, SAXException {
-    try (BufferedWriter w = Files.newBufferedWriter(context.outputFile, StandardCharsets.UTF_8)) {
-      handler.setResult(new StreamResult(w));
-      TestResultsXmlFormatter.execute(context.root, context.runConfiguration, context.properties, handler);
+    Path tempFile = Files.createTempFile("test-results-", ".tmp");
+    try {
+      try (BufferedWriter w = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
+        handler.setResult(new StreamResult(w));
+        TestResultsXmlFormatter.execute(context.root, context.runConfiguration, context.properties, handler);
+      }
+      // copy to keep the permissions and the symlink of an existing report
+      try (OutputStream out = Files.newOutputStream(context.outputFile)) {
+        Files.copy(tempFile, out);
+      }
+    }
+    finally {
+      try {
+        Files.delete(tempFile);
+      }
+      catch (IOException e) {
+        LOG.warn("Failed to delete temporary report " + tempFile, e);
+      }
     }
   }
 
