@@ -74,6 +74,13 @@ public final class EditorFilteringMarkupModelEx implements MarkupModelEx {
   }
 
   @Override
+  @ApiStatus.Internal
+  public @NotNull MarkupIterator<RangeHighlighterEx> overlappingLineSeparatorIterator(int startOffset, int endOffset) {
+    MarkupIterator<RangeHighlighterEx> iterator = myDelegate.overlappingLineSeparatorIterator(startOffset, endOffset);
+    return FilteringMarkupIterator.create(iterator, h -> isAvailable(h, myEditor));
+  }
+
+  @Override
   public @NotNull MarkupIterator<RangeHighlighterEx> overlappingIterator(int startOffset, int endOffset) {
     return FilteringMarkupIterator.create(myDelegate.overlappingIterator(startOffset, endOffset), highlighter -> isAvailable(highlighter, myEditor));
   }

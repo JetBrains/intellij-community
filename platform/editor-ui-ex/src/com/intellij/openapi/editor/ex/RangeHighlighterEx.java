@@ -48,6 +48,16 @@ public interface RangeHighlighterEx extends RangeHighlighter, RangeMarkerEx {
     return attributes != null && attributes.getFontFamilies() != null;
   }
 
+  /**
+   * Tells whether the highlighter has a line separator color or a line separator renderer.
+   *
+   * @see MarkupModelEx#overlappingLineSeparatorIterator
+   */
+  @ApiStatus.Internal
+  default boolean hasLineSeparator() {
+    return getLineSeparatorColor() != null || getLineSeparatorRenderer() != null;
+  }
+
   @ApiStatus.Internal
   default @Nullable Color getForcedErrorStripeMarkColor() {
     return null;

@@ -22,6 +22,7 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.UsePMarkerImplementation;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.DocumentUtil;
 import com.intellij.util.IncorrectOperationException;
@@ -159,6 +160,89 @@ public class MarkupModelTest {
 
       assertThat(fontFamiliesHighlighters(filteredMarkupModel, document)).containsExactly(shown);
     });
+  }
+
+  @Test
+  @UsePMarkerImplementation
+  public void testLineSeparatorIteratorFindsHighlightersWithLineSeparators() {
+    assertLineSeparatorIteratorFindsHighlightersWithLineSeparators();
+  }
+
+  @Test
+  @UsePMarkerImplementation(usePMarkerImplementation = false)
+  public void testLineSeparatorIteratorOfRangeHighlighterTreeFindsHighlightersWithLineSeparators() {
+    assertLineSeparatorIteratorFindsHighlightersWithLineSeparators();
+  }
+
+  @Test
+  public void testFilteredLineSeparatorIteratorSkipsHighlightersThatTheEditorHides() {
+    myFixture.runTest(() -> {
+      myFixture.initText("abc\ndef");
+      Document document = getDocument(myFixture.getFile());
+      MarkupModelEx markupModel = (MarkupModelEx)DocumentMarkupModel.forDocument(document, myFixture.getProject(), true);
+      RangeHighlighterEx shown = addLineSeparator(markupModel, 0);
+      RangeHighlighterEx hidden = addLineSeparator(markupModel, 4);
+      hidden.setEditorFilter(_ -> false);
+      MarkupModelEx filteredMarkupModel = ((EditorEx)myFixture.getEditor()).getFilteredDocumentMarkupModel();
+
+      assertThat(lineSeparatorHighlighters(filteredMarkupModel, document)).containsExactly(shown);
+    });
+  }
+
+  /**
+   * Checks that the iterator follows the changes of the line separators, and that it keeps the order of the processor.
+   * The exact highlighter and the line highlighter start at the same offset.
+   */
+  private void assertLineSeparatorIteratorFindsHighlightersWithLineSeparators() {
+    myFixture.runTest(() -> {
+      myFixture.initText("abc\ndef\nghi");
+      Document document = getDocument(myFixture.getFile());
+      MarkupModelEx markupModel = (MarkupModelEx)DocumentMarkupModel.forDocument(document, myFixture.getProject(), true);
+      assertIteratorEmpty(markupModel.overlappingLineSeparatorIterator(0, document.getTextLength()));
+      RangeHighlighterEx exact = addLineSeparator(markupModel, 4);
+      RangeHighlighterEx line = (RangeHighlighterEx)markupModel.addLineHighlighter(null, 1, 0);
+      line.setLineSeparatorRenderer((g, x1, x2, y) -> {
+      });
+      markupModel.addRangeHighlighter(5, 6, 0, null, HighlighterTargetArea.EXACT_RANGE);
+      assertThat(lineSeparatorHighlighters(markupModel, document)).containsExactly(line, exact);
+      assertThat(lineSeparatorHighlighters(markupModel, document))
+        .containsExactlyElementsOf(processedLineSeparators(markupModel, document));
+
+      exact.setLineSeparatorColor(null);
+      assertThat(lineSeparatorHighlighters(markupModel, document)).containsExactly(line);
+
+      markupModel.changeAttributesInBatch(exact, highlighter -> highlighter.setLineSeparatorColor(Color.GRAY));
+      assertThat(lineSeparatorHighlighters(markupModel, document)).containsExactly(line, exact);
+
+      line.dispose();
+      assertThat(lineSeparatorHighlighters(markupModel, document)).containsExactly(exact);
+    });
+  }
+
+  private static RangeHighlighterEx addLineSeparator(MarkupModelEx markupModel, int offset) {
+    RangeHighlighterEx highlighter =
+      (RangeHighlighterEx)markupModel.addRangeHighlighter(offset, offset, 0, null, HighlighterTargetArea.EXACT_RANGE);
+    highlighter.setLineSeparatorColor(Color.GRAY);
+    return highlighter;
+  }
+
+  private static List<RangeHighlighterEx> lineSeparatorHighlighters(MarkupModelEx markupModel, Document document) {
+    try (MarkupIterator<RangeHighlighterEx> iterator = markupModel.overlappingLineSeparatorIterator(0, document.getTextLength())) {
+      List<RangeHighlighterEx> result = new ArrayList<>();
+      iterator.forEachRemaining(result::add);
+      return result;
+    }
+  }
+
+  private static List<RangeHighlighterEx> processedLineSeparators(MarkupModelEx markupModel, Document document) {
+    List<RangeHighlighterEx> result = new ArrayList<>();
+    markupModel.processRangeHighlightersOverlappingWith(0, document.getTextLength(), highlighter -> {
+      if (highlighter.hasLineSeparator()) {
+        result.add(highlighter);
+      }
+      return true;
+    });
+    return result;
   }
 
   private static List<RangeHighlighterEx> fontFamiliesHighlighters(MarkupModelEx markupModel, Document document) {

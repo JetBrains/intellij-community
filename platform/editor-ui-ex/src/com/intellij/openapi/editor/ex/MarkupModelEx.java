@@ -85,6 +85,15 @@ public interface MarkupModelEx extends MarkupModel {
     return FilteringMarkupIterator.create(overlappingIterator(startOffset, endOffset), RangeHighlighterEx::hasForcedFontFamilies);
   }
 
+  /**
+   * Makes an iterator which enumerates only the {@link RangeHighlighterEx}s with a line separator,
+   * see {@link RangeHighlighterEx#hasLineSeparator}.
+   */
+  @ApiStatus.Internal
+  default @NotNull MarkupIterator<RangeHighlighterEx> overlappingLineSeparatorIterator(int startOffset, int endOffset) {
+    return FilteringMarkupIterator.create(overlappingIterator(startOffset, endOffset), RangeHighlighterEx::hasLineSeparator);
+  }
+
   // optimization: creates highlighter and fires only one event: highlighterCreated
   @NotNull
   RangeHighlighterEx addRangeHighlighterAndChangeAttributes(@Nullable TextAttributesKey textAttributesKey,

@@ -24,6 +24,7 @@ import com.intellij.openapi.editor.colors.FontPreferences;
 import com.intellij.openapi.editor.ex.DocumentText;
 import com.intellij.openapi.editor.ex.DocumentTextUtil;
 import com.intellij.openapi.editor.ex.FoldingModelEx;
+import com.intellij.openapi.editor.ex.MarkupIterator;
 import com.intellij.openapi.editor.ex.MarkupModelEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
@@ -1280,11 +1281,14 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     private void paintLineMarkersSeparators(MarkupModelEx markupModel) {
-      markupModel.processRangeHighlightersOverlappingWith(mySeparatorHighlightersStartOffset, mySeparatorHighlightersEndOffset,
-                                                          highlighter -> {
-                                                            paintLineMarkerSeparator(highlighter);
-                                                            return true;
-                                                          });
+      try (MarkupIterator<RangeHighlighterEx> iterator = markupModel.overlappingLineSeparatorIterator(
+        mySeparatorHighlightersStartOffset,
+        mySeparatorHighlightersEndOffset
+      )) {
+        while (iterator.hasNext()) {
+          paintLineMarkerSeparator(iterator.next());
+        }
+      }
     }
 
     private void paintLineMarkerSeparator(RangeHighlighter marker) {

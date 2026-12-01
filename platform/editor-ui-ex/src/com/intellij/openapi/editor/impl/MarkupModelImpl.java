@@ -460,6 +460,16 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
     return overlappingIterator(startOffset, endOffset, RangeHighlighterTree.FONT_FAMILIES_FLAVOR_FLAG);
   }
 
+  /**
+   * Visits only the tree nodes with {@link RangeHighlighterTree#LINE_SEPARATOR_FLAVOR_FLAG}.
+   * So a markup model without such highlighters gives an empty iterator at once.
+   */
+  @Override
+  @ApiStatus.Internal
+  public @NotNull MarkupIterator<RangeHighlighterEx> overlappingLineSeparatorIterator(int startOffset, int endOffset) {
+    return overlappingIterator(startOffset, endOffset, RangeHighlighterTree.LINE_SEPARATOR_FLAVOR_FLAG);
+  }
+
   public static @NotNull TextRange roundToLineBoundaries(@NotNull Document document, int startOffset, int endOffset) {
     int textLength = document.getTextLength();
     int lineStartOffset = startOffset <= 0 ? 0 : startOffset > textLength ? textLength : document.getLineStartOffset(document.getLineNumber(startOffset));
