@@ -406,8 +406,7 @@ class PyTypeCheckerExplanationTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
-  // FIXME PY-91461
-  @TestCaseOptions(enablePyAnyType = false)
+  @TestFor(issues = ["PY-91461"])
   fun `generic argument mismatch carries the breakdown in its tooltip 2`() = test("""
         class Box[T]:
             def __init__(self, x: T) -> None:
