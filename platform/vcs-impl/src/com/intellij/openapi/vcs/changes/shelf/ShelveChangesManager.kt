@@ -5,6 +5,9 @@ import com.google.common.collect.Lists
 import com.intellij.configurationStore.serialize
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.history.ActivityId
+import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.ide.trustedProjects.TrustedProjectsLocator.LocatedProject
+import com.intellij.ide.trustedProjects.TrustedProjectsListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.impl.LaterInvocator
@@ -89,8 +92,8 @@ import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.MultiMap
 import com.intellij.util.messages.Topic
 import com.intellij.util.text.CharArrayCharSequence
-import com.intellij.util.xmlb.XmlSerializer
 import com.intellij.util.ui.UIUtil
+import com.intellij.util.xmlb.XmlSerializer
 import com.intellij.util.xmlb.annotations.Attribute
 import com.intellij.util.xmlb.annotations.OptionTag
 import com.intellij.util.xmlb.annotations.XCollection
@@ -99,14 +102,15 @@ import com.intellij.vcsUtil.FilesProgress
 import com.intellij.vcsUtil.VcsImplUtil
 import io.opentelemetry.api.trace.Tracer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.async
 import org.jdom.Element
 import org.jdom.Parent
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -123,9 +127,9 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.Calendar
+import java.util.Collections
 import java.util.Date
 import java.util.LinkedList
-import java.util.Collections
 import java.util.TreeSet
 import java.util.concurrent.locks.ReadWriteLock
 import java.util.concurrent.locks.ReentrantReadWriteLock
@@ -232,9 +236,46 @@ class ShelveChangesManager @Internal constructor(
       )
   }
 
+  /**
+   * Starts [init] in the scope of the service and does not wait for it.
+   * In an untrusted project, the wait for the trust can last until the project closes.
+   */
+  internal fun scheduleInit() {
+    coroutineScope.launch(CoroutineName("ShelveChangesManager init")) {
+      init()
+    }
+  }
+
+  /**
+   * Waits until the project is trusted, then loads the shelf once and waits for the load.
+   */
+  @VisibleForTesting
   @Internal
   suspend fun init() {
+    if (!TrustedProjects.isProjectTrusted(project)) {
+      awaitProjectTrusted()
+    }
     deferredInit.await()
+  }
+
+  private suspend fun awaitProjectTrusted() {
+    val trusted = CompletableDeferred<Unit>()
+    val connection = ApplicationManager.getApplication().messageBus.connect()
+    try {
+      connection.subscribe(TrustedProjectsListener.TOPIC, object : TrustedProjectsListener {
+        override fun onProjectTrusted(locatedProject: LocatedProject) {
+          if (TrustedProjects.isProjectTrusted(project)) {
+            trusted.complete(Unit)
+          }
+        }
+      })
+      if (!TrustedProjects.isProjectTrusted(project)) {
+        trusted.await()
+      }
+    }
+    finally {
+      connection.disconnect()
+    }
   }
 
   private fun filterNonValidShelvedChangeLists() {
