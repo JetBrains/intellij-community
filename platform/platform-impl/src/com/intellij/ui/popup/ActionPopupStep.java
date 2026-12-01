@@ -137,6 +137,9 @@ public class ActionPopupStep implements ListPopupStepEx<PopupFactoryImpl.ActionI
     @Nls String adText = groupPresentation.getClientProperty(ActionUtil.POPUP_AD_TEXT);
 
     ActionPopupOptions stepOptions = ActionPopupOptions.convertForStep(options, items);
+    if (Boolean.TRUE.equals(groupPresentation.getClientProperty(ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION))) {
+      stepOptions = stepOptions.withAdTextFromDescription();
+    }
     return new ActionPopupStep(items, title, adText, contextSupplier, actionPlace, presentationFactory, stepOptions);
   }
 

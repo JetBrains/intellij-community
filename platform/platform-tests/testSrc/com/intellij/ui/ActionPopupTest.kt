@@ -7,10 +7,13 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.PresentationFactory
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.PopupStep
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.util.text.TextWithMnemonic
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.RunInEdt
@@ -26,16 +29,19 @@ import org.jetbrains.concurrency.AsyncPromise
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertNotNull
+import java.awt.BorderLayout
 import java.awt.Component
 import java.awt.Container
 import java.util.function.Supplier
 import javax.swing.JComponent
+import javax.swing.JLabel
 import javax.swing.JLayeredPane
 import javax.swing.JRootPane
 import javax.swing.RootPaneContainer
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @RunInEdt
 @TestApplication
@@ -145,6 +151,89 @@ class ActionPopupTest {
     assertNull(popup.child)
   }
 
+  @Test
+  fun testAdTextFromDescription() {
+    val group = createGroupWithDescriptions()
+    group.templatePresentation.putClientProperty(ActionUtil.POPUP_AD_TEXT, "Default ad")
+    group.templatePresentation.putClientProperty(ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION, true)
+    withPopup(createStep(group)) { popup ->
+      assertAdText(popup, "First description")
+      popup.list.selectedIndex = 1
+      assertAdText(popup, "Default ad")
+      popup.list.selectedIndex = 0
+      assertAdText(popup, "First description")
+    }
+  }
+
+  @Test
+  fun testAdTextFromDescriptionInSubmenu() {
+    val subGroup = DefaultActionGroup("Submenu", true)
+    subGroup.add(DescribedAction("Child", "Child description"))
+    val group = DefaultActionGroup(subGroup)
+    group.templatePresentation.putClientProperty(ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION, true)
+    val step = createStep(group)
+    val subStep = step.onChosen(step.values.single(), false) as ActionPopupStep
+    withPopup(subStep) { popup ->
+      assertAdText(popup, "Child description")
+    }
+  }
+
+  @Test
+  fun testAdTextFromDescriptionWithoutDefaultAdText() {
+    val group = createGroupWithDescriptions()
+    group.templatePresentation.putClientProperty(ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION, true)
+    withPopup(createStep(group)) { popup ->
+      assertAdText(popup, "First description")
+      popup.list.selectedIndex = 1
+      assertAdText(popup, null)
+    }
+  }
+
+  @Test
+  fun testAdTextIgnoresDescriptionByDefault() {
+    val group = createGroupWithDescriptions()
+    group.templatePresentation.putClientProperty(ActionUtil.POPUP_AD_TEXT, "Default ad")
+    withPopup(createStep(group)) { popup ->
+      assertAdText(popup, "Default ad")
+      popup.list.selectedIndex = 1
+      assertAdText(popup, "Default ad")
+    }
+  }
+
+  private fun createGroupWithDescriptions(): DefaultActionGroup {
+    return DefaultActionGroup(DescribedAction("First", "First description"), DescribedAction("Second", null))
+  }
+
+  private fun createStep(group: DefaultActionGroup): ActionPopupStep {
+    return ActionPopupStep.createActionsStep(
+      null, group, SimpleDataContext.EMPTY_CONTEXT, ActionPlaces.PROJECT_WIDGET_POPUP,
+      PresentationFactory(), Supplier { SimpleDataContext.EMPTY_CONTEXT },
+      createOptions(false, false, false)
+    ) as ActionPopupStep
+  }
+
+  private fun withPopup(step: ActionPopupStep, test: (ListPopupImpl) -> Unit) {
+    val popup = ListPopupImpl(null, step)
+    try {
+      test(popup)
+    }
+    finally {
+      Disposer.dispose(popup)
+    }
+  }
+
+  private fun assertAdText(popup: ListPopupImpl, expected: String?) {
+    val label = (popup.content.layout as BorderLayout).getLayoutComponent(BorderLayout.SOUTH) as JLabel?
+    if (expected == null) {
+      assertTrue(label == null || !label.isVisible, "The ad text must be hidden")
+    }
+    else {
+      assertNotNull(label)
+      assertTrue(label.isVisible, "The ad text must be visible")
+      assertEquals(expected, StringUtil.removeHtmlTags(label.text).trim())
+    }
+  }
+
   private fun createStepWithSubmenus(vararg names: String): ActionPopupStep {
     val group = DefaultActionGroup()
     for (name in names) {
@@ -194,6 +283,11 @@ private class DumbAction(textWithMnemonic: TextWithMnemonic) : AnAction() {
     templatePresentation.setTextWithMnemonic { textWithMnemonic }
   }
 
+  override fun actionPerformed(e: AnActionEvent) {
+  }
+}
+
+private class DescribedAction(text: String, description: String?) : AnAction(text, description, null) {
   override fun actionPerformed(e: AnActionEvent) {
   }
 }

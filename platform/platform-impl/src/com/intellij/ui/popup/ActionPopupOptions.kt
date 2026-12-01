@@ -17,6 +17,10 @@ private data class ActionPopupOptionsImpl(
   val preselectCondition: Condition<in AnAction>? = null,
   val defaultIndex: Int = -1,
   val speedSearchFilter: SpeedSearchFilter<PopupFactoryImpl.ActionItem>? = null,
+  /**
+   * @see com.intellij.openapi.actionSystem.ex.ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION
+   */
+  val adTextFromDescription: Boolean = false,
 )
 
 class ActionPopupOptions private constructor(
@@ -24,6 +28,11 @@ class ActionPopupOptions private constructor(
 ) {
   fun withSpeedSearchFilter(filter: SpeedSearchFilter<PopupFactoryImpl.ActionItem>?): ActionPopupOptions {
     return options.copy(speedSearchFilter = filter).asOption()
+  }
+
+  @ApiStatus.Internal
+  fun withAdTextFromDescription(): ActionPopupOptions {
+    return options.copy(adTextFromDescription = true).asOption()
   }
 
   @ApiStatus.Internal
@@ -69,6 +78,11 @@ class ActionPopupOptions private constructor(
   @ApiStatus.Internal
   fun getSpeedSearchFilter(): SpeedSearchFilter<PopupFactoryImpl.ActionItem>? {
     return options.speedSearchFilter
+  }
+
+  @ApiStatus.Internal
+  fun isAdTextFromDescription(): Boolean {
+    return options.adTextFromDescription
   }
 
   companion object {
@@ -161,6 +175,7 @@ class ActionPopupOptions private constructor(
         autoSelection = options.autoSelection,
         preselectCondition = preselectCondition,
         speedSearchFilter = options.speedSearchFilter,
+        adTextFromDescription = options.adTextFromDescription,
       ).asOption()
     }
 
@@ -177,6 +192,7 @@ class ActionPopupOptions private constructor(
         autoSelection = false,
         preselectCondition = options.options.preselectCondition,
         speedSearchFilter = null,
+        adTextFromDescription = options.options.adTextFromDescription,
       ).asOption()
     }
 

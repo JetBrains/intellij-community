@@ -142,9 +142,30 @@ public class ListPopupImpl extends WizardPopup implements ListPopup, NextStepHan
 
     if (aStep instanceof ListPopupStepEx<?> stepEx) {
       @Nls String adText = stepEx.getAdText();
-      if (adText != null) {
+      if (aStep instanceof ActionPopupStep actionStep && actionStep.getOptions().isAdTextFromDescription()) {
+        installAdTextFromDescription(adText);
+      }
+      else if (adText != null) {
         setAdText(adText);
       }
+    }
+  }
+
+  private void installAdTextFromDescription(@Nls @Nullable String defaultAdText) {
+    myList.addListSelectionListener(e -> {
+      // A child popup gets the listeners of this list. Ignore the events of a child list.
+      if (e.getSource() == myList) {
+        updateAdTextFromDescription(defaultAdText);
+      }
+    });
+    updateAdTextFromDescription(defaultAdText);
+  }
+
+  private void updateAdTextFromDescription(@Nls @Nullable String defaultAdText) {
+    String description = myList.getSelectedValue() instanceof PopupFactoryImpl.ActionItem item ? item.getDescription() : null;
+    @Nls String adText = StringUtil.isNotEmpty(description) ? description : StringUtil.notNullize(defaultAdText);
+    if (!adText.isEmpty() || isAdVisible()) {
+      setAdText(adText);
     }
   }
 

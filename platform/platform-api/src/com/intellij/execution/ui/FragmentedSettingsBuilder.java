@@ -8,7 +8,6 @@ import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.AnActionHolder;
 import com.intellij.openapi.actionSystem.CustomShortcutSet;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
@@ -26,12 +25,9 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.ui.popup.JBPopup;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.ui.popup.ListPopup;
-import com.intellij.openapi.ui.popup.util.PopupUtil;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.SystemInfoRt;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.util.text.TextWithMnemonic;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.ui.SeparatorFactory;
@@ -48,10 +44,8 @@ import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
-import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -296,6 +290,7 @@ public class FragmentedSettingsBuilder<Settings extends FragmentedSettings> impl
     DataContext dataContext = DataManager.getInstance().getDataContext(myLinkLabel);
     Ref<JComponent> lastSelected = new Ref<>();
     DefaultActionGroup group = buildGroup(lastSelected);
+    group.getTemplatePresentation().putClientProperty(ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION, true);
     Runnable callback = () -> {
       ApplicationManager.getApplication().invokeLater(() -> {
         JComponent component = lastSelected.get();
@@ -312,26 +307,11 @@ public class FragmentedSettingsBuilder<Settings extends FragmentedSettings> impl
                                                                           JBPopupFactory.ActionSelectionAid.SPEEDSEARCH, true,
                                                                           callback, -1);
     popup.setHandleAutoSelectionBeforeShow(true);
-    popup.addListSelectionListener(e -> {
-      Component component = (Component)e.getSource();
-      if (component instanceof JList<?> list) {
-        Object selectedItem = list.getSelectedValue();
-        if (selectedItem instanceof AnActionHolder) {
-          JBPopup jbPopup = PopupUtil.getPopupContainerFor(component);
-          jbPopup.setAdText(getHint(((AnActionHolder)selectedItem).getAction()), SwingConstants.LEFT);
-        }
-      }
-    });
     return popup;
   }
 
   public void setConfigId(String configId) {
     myConfigId = configId;
-  }
-
-  private static @NotNull @NlsContexts.PopupAdvertisement String getHint(AnAction action) {
-    return (action != null && StringUtil.isNotEmpty(action.getTemplatePresentation().getDescription())) ?
-           action.getTemplatePresentation().getDescription() : "";
   }
 
   private @NotNull DefaultActionGroup buildGroup(@Unmodifiable List<? extends SettingsEditorFragment<Settings, ?>> fragments,

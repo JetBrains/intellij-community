@@ -201,6 +201,17 @@ object ActionUtil {
   @JvmField
   val POPUP_AD_TEXT: Key<@NlsContexts.PopupAdvertisement String?> = Key.create("POPUP_AD_TEXT")
 
+  /**
+   * Set this key to `true` in the presentation of a popup action group.
+   * The popup of the group then shows the description of the selected action as the ad text.
+   * When the selected action has no description, the popup shows the [TOOLTIP_TEXT] of the action.
+   * When the action has no description and no tooltip, the popup shows the [POPUP_AD_TEXT] of the group.
+   * The submenus of the popup show the descriptions too.
+   */
+  @ApiStatus.Internal
+  @JvmField
+  val POPUP_AD_TEXT_FROM_DESCRIPTION: Key<Boolean> = Key.create("POPUP_AD_TEXT_FROM_DESCRIPTION")
+
   @JvmField
   val COMPONENT_PROVIDER: Key<CustomComponentAction> = Key.create("COMPONENT_PROVIDER")
 
