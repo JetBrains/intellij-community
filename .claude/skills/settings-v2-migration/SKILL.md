@@ -144,8 +144,9 @@ it to the user. A change of the engine goes through a YouTrack issue and a discu
 - A default that reads the component is only for a key that the IDE reads very early at startup, where a wrong
   first value does visible harm even once, such as the scale of the UI. `UISettingsKeys` is the model. Every other
   key has a plain default.
-- Do not write a value that the key already resolves to, when no layer stores it. Such a write stores the default
-  and pins it.
+- A write stores a value only when the key reads another value. So a write of the current default stores nothing,
+  and the feature needs no "if the value differs" guard. `store` stores a value in any case. Use it only when the
+  value must be in the layer, for example to pin it against a later change of the default.
 
 ## Reactive, not copied
 
@@ -185,8 +186,8 @@ with no writer of the feature, for example through a migration, a config file ed
 - Other code can still write the state of the component, such as an external customization.
 - Register one `settings.v2.appMigration` or `settings.v2.projectMigration` with an `id`. It gets the component,
   takes its state, and writes the keys in one batch.
-- A migration can run again. So the migration writes a value only into a key that holds no stored value, and only
-  when the value differs from the default.
+- A migration can run again. So the migration writes a value only into a key that holds no stored value. The
+  engine skips a value that equals the default.
 
 ## Tests
 
