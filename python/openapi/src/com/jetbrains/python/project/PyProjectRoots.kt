@@ -54,8 +54,9 @@ val PyProject.sourceAndContentRoots: Set<VirtualFile> get() = LinkedHashSet(sour
 fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileIndex?.isInContent(file) == true
 
 /**
- * The Python projects that this project depends on directly, as they are now: the dependencies that its
- * `pyproject.toml` declares. Empty for a project without a `pyproject.toml` and for a project whose module is gone.
+ * The Python projects that this project depends on directly, as they are now. For a project with a `pyproject.toml`,
+ * these are the dependencies that the file declares. For another project, these are the project links that the user
+ * set. Empty for a project whose module is gone.
  */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)

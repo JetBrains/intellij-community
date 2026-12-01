@@ -105,6 +105,20 @@ internal class PyProjectTomlKeptModuleTest {
     assertThat(readAction { app.dependencies.map { it.name } }).describedAs("The Python project depends on the record").containsExactly("lib")
   }
 
+  /** A project without a `pyproject.toml` has no record, so it depends on the project links that the user set. */
+  @TestFor(issues = ["PY-94456"])
+  @Test
+  fun `a project without a pyproject toml depends on the links of the user`(): Unit = timeoutRunBlocking(30.seconds) {
+    f.addNonPyprojectModule("lib", "lib")
+    f.addNonPyprojectModule("app", "app") {
+      dependencies += ModuleDependency(ModuleId("lib"), false, DependencyScope.COMPILE, false)
+    }
+    f.reloadProject()
+
+    val app = requireNotNull(f.project.findPyProjectByName("app"))
+    assertThat(readAction { app.dependencies.map { it.name } }).describedAs("The Python project depends on the link").containsExactly("lib")
+  }
+
   /**
    * The record of a dependency changes no root, so the resolve caches must follow the record. Before the change `app`
    * resolved `lib` to nothing, and that answer must not stay.
