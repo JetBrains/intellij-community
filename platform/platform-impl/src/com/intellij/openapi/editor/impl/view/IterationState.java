@@ -125,6 +125,7 @@ public final class IterationState {
   private final List<BackgroundLayer> myBreakLayersView = Collections.unmodifiableList(myBreakLayers);
   private final TextAttributes myBreakAttributes = new TextAttributes();
   private final GuardedBlocksIndex myGuardedBlocks;
+  private final @Nullable AttributesCache myAttributesCache;
 
   private int myStartOffset;
   private int myEndOffset;
@@ -224,7 +225,8 @@ public final class IterationState {
       useOnlyFontOrForegroundAffectingHighlighters,
       useFoldRegions,
       iterateBackwards,
-      Appearance.of(editor)
+      Appearance.of(editor),
+      null
     );
   }
 
@@ -232,6 +234,8 @@ public final class IterationState {
    * Creates an iteration that takes the values of {@code appearance}, and does not read them from the editor.
    * The other arguments are the same as in the constructor without {@code appearance}.
    * A painter that creates several iterations in one paint computes {@code appearance} once for all of them.
+   * With {@code attributesCache}, the steps with equal attributes share them, also across the iterations of the cache.
+   * Without it, each step gets new attributes.
    */
   @ApiStatus.Internal
   public IterationState(
@@ -245,7 +249,8 @@ public final class IterationState {
     boolean useOnlyFontOrForegroundAffectingHighlighters,
     boolean useFoldRegions,
     boolean iterateBackwards,
-    @NotNull Appearance appearance
+    @NotNull Appearance appearance,
+    @Nullable AttributesCache attributesCache
   ) {
     if (!EDT.isCurrentThreadEdt()) {
       ThreadingAssertions.assertReadAccess();
@@ -279,6 +284,7 @@ public final class IterationState {
     myDefaultBackground = appearance.defaultBackground();
     myDefaultForeground = appearance.defaultForeground();
     myDefaultFontType = appearance.defaultFontType();
+    myAttributesCache = attributesCache;
     myEditorHighlighters = createSweep(getEditorMarkupModel(editor));
     myDocumentHighlighters = createSweep(getDocumentMarkupModel(editor));
     myGuardedBlocks = useOnlyFullLineHighlighters ? null : buildGuardedBlocks(getDocument(editor).getGuardedBlocks(), start, end);
@@ -326,6 +332,74 @@ public final class IterationState {
         scheme.getDefaultForeground(),
         defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType()
       );
+    }
+  }
+
+  /**
+   * Keeps the attributes of the steps without effects, so that the steps with the same colors, font type and font families
+   * share one flyweight. The colors and the font families match by identity, so a lookup needs no {@code equals}.
+   * The iterations of one paint share one cache, on one thread. The editor painter keeps one cache for each editor,
+   * and it clears the cache at the end of each paint. So a paint allocates no cache, and no attributes stay between paints.
+   * <p>
+   * The attributes of a step go to the first free slot of {@link #PROBES} slots from the slot of their hash. When these slots
+   * are full, they replace the attributes in the slot of their hash.
+   */
+  @ApiStatus.Internal
+  public static final class AttributesCache {
+    private static final int SLOTS = 64; // a power of two
+    private static final int PROBES = 4;
+
+    private TextAttributes @Nullable [] myAttributes; // the first apply creates it
+    private boolean myEmpty = true;
+
+    /**
+     * Drops all attributes. The array of the slots stays for the next paint.
+     */
+    public void clear() {
+      TextAttributes[] attributes = myAttributes;
+      if (!myEmpty && attributes != null) {
+        Arrays.fill(attributes, null);
+        myEmpty = true;
+      }
+    }
+
+    /**
+     * Gives {@code target} the attributes without effects of the arguments. It takes them from the cache when the cache has them.
+     */
+    private void apply(
+      @NotNull TextAttributes target,
+      @Nullable Color foreground,
+      @Nullable Color background,
+      @FontStyle int fontType,
+      @Nullable FontFamilies fontFamilies
+    ) {
+      TextAttributes[] attributes = myAttributes;
+      if (attributes == null) {
+        attributes = new TextAttributes[SLOTS];
+        myAttributes = attributes;
+      }
+      int hash = ((System.identityHashCode(foreground) * 31 + System.identityHashCode(background)) * 31 +
+                  System.identityHashCode(fontFamilies)) * 31 + fontType;
+      int home = (hash ^ (hash >>> 16)) & (SLOTS - 1);
+      int free = -1;
+      for (int probe = 0; probe < PROBES; probe++) {
+        int slot = (home + probe) & (SLOTS - 1);
+        TextAttributes cached = attributes[slot];
+        if (cached == null) {
+          free = slot;
+          break;
+        }
+        if (cached.getForegroundColor() == foreground &&
+            cached.getBackgroundColor() == background &&
+            cached.getFontType() == fontType &&
+            cached.getFontFamilies() == fontFamilies) {
+          target.copyFrom(cached);
+          return;
+        }
+      }
+      target.setAttributesNoCache(foreground, background, null, null, null, fontType, fontFamilies);
+      attributes[free >= 0 ? free : home] = target.clone();
+      myEmpty = false;
     }
   }
 
@@ -1110,9 +1184,14 @@ public final class IterationState {
     if (back == null) back = myDefaultBackground;
     if (fontType == Font.PLAIN) fontType = myDefaultFontType;
 
-    attributes.setAttributesNoCache(fore, back, null, null, null, fontType, fontFamilies);
-    if (effectsBuilder != null) {
-      effectsBuilder.applyTo(attributes);
+    if (effectsBuilder == null && myAttributesCache != null) {
+      myAttributesCache.apply(attributes, fore, back, fontType, fontFamilies);
+    }
+    else {
+      attributes.setAttributesNoCache(fore, back, null, null, null, fontType, fontFamilies);
+      if (effectsBuilder != null) {
+        effectsBuilder.applyTo(attributes);
+      }
     }
     return layers.isEmpty() ? Collections.emptyList() : layersView;
   }

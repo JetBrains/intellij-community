@@ -19,6 +19,8 @@ import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter;
 import com.intellij.openapi.editor.impl.view.CaretData;
 import com.intellij.openapi.editor.impl.view.BackgroundLayer;
 import com.intellij.openapi.editor.impl.view.IterationState;
+import com.intellij.openapi.editor.markup.AttributesFlyweight;
+import com.intellij.openapi.editor.markup.EffectType;
 import com.intellij.openapi.editor.markup.FontFamilies;
 import com.intellij.openapi.editor.markup.HighlighterLayer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
@@ -39,6 +41,7 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.IslandsState;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +50,9 @@ import java.awt.Color;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.intellij.openapi.editor.impl.EditorModelFixtureKt.editorModelFixture;
@@ -58,6 +63,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
@@ -314,7 +321,8 @@ public class IterationStateTest {
         false,
         false,
         false,
-        appearance
+        appearance,
+        null
       );
       it.advance();
 
@@ -322,6 +330,114 @@ public class IterationStateTest {
       assertEquals(7, it.getEndOffset());
       assertEquals(readOnlyColor, it.getMergedAttributes().getBackgroundColor());
     });
+  }
+
+  @Test
+  public void testStepsWithEqualAttributesShareTheirFlyweight() {
+    myFixture.runTest(() -> {
+      init("abc def ghi");
+      addRedHighlighter(0, 3, null);
+      addRedHighlighter(8, 11, null);
+
+      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(new IterationState.AttributesCache());
+
+      assertSame(flyweights.get(0), flyweights.get(8));
+      assertNotSame(flyweights.get(0), flyweights.get(3));
+    });
+  }
+
+  @Test
+  public void testStepWithEffectsGetsItsOwnFlyweight() {
+    myFixture.runTest(() -> {
+      init("abc def ghi");
+      addRedHighlighter(0, 3, null);
+      addRedHighlighter(8, 11, EffectType.LINE_UNDERSCORE);
+
+      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(new IterationState.AttributesCache());
+
+      assertNotSame(flyweights.get(0), flyweights.get(8));
+      assertEquals(EffectType.LINE_UNDERSCORE, flyweights.get(8).getEffectType());
+    });
+  }
+
+  @Test
+  public void testIterationsOfOneCacheShareTheirFlyweights() {
+    myFixture.runTest(() -> {
+      init("abc def ghi");
+      addRedHighlighter(0, 3, null);
+      IterationState.AttributesCache cache = new IterationState.AttributesCache();
+
+      AttributesFlyweight first = flyweightsByStepStart(cache).get(0);
+      AttributesFlyweight second = flyweightsByStepStart(cache).get(0);
+
+      assertSame(first, second);
+    });
+  }
+
+  @Test
+  public void testClearedCacheGivesNewFlyweights() {
+    myFixture.runTest(() -> {
+      init("abc def ghi");
+      addRedHighlighter(0, 3, null);
+      IterationState.AttributesCache cache = new IterationState.AttributesCache();
+
+      AttributesFlyweight first = flyweightsByStepStart(cache).get(0);
+      cache.clear();
+      AttributesFlyweight second = flyweightsByStepStart(cache).get(0);
+
+      assertNotSame(first, second);
+      assertEquals(first, second);
+    });
+  }
+
+  @Test
+  public void testStepsWithoutCacheGetNewFlyweights() {
+    myFixture.runTest(() -> {
+      init("abc def ghi");
+      addRedHighlighter(0, 3, null);
+      addRedHighlighter(8, 11, null);
+
+      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(null);
+
+      assertNotSame(flyweights.get(0), flyweights.get(8));
+      assertEquals(flyweights.get(0), flyweights.get(8));
+    });
+  }
+
+  /**
+   * Adds a highlighter with the red foreground, and with {@code effectType} when it is not null.
+   */
+  private void addRedHighlighter(int start, int end, @Nullable EffectType effectType) {
+    TextAttributes attributes = new TextAttributes(Color.RED, null, effectType == null ? null : Color.BLUE, effectType, Font.PLAIN);
+    myFixture.getEditor().getMarkupModel()
+      .addRangeHighlighter(start, end, HighlighterLayer.SYNTAX, attributes, HighlighterTargetArea.EXACT_RANGE);
+  }
+
+  /**
+   * Iterates the whole text with {@code cache}, and gives the flyweight of the merged attributes of each step by the start of the step.
+   */
+  private @NotNull Map<Integer, AttributesFlyweight> flyweightsByStepStart(@Nullable IterationState.AttributesCache cache) {
+    EditorEx editor = (EditorEx)myFixture.getEditor();
+    IterationState it = new IterationState(
+      editor,
+      editor.getDocument().getDocumentText(),
+      editor.getHighlighter(),
+      0,
+      editor.getDocument().getTextLength(),
+      null,
+      false,
+      false,
+      false,
+      false,
+      IterationState.Appearance.of(editor),
+      cache
+    );
+    Map<Integer, AttributesFlyweight> flyweights = new HashMap<>();
+    while (!it.atEnd()) {
+      flyweights.put(it.getStartOffset(), it.getMergedAttributes().getFlyweight());
+      it.advance();
+    }
+    return flyweights;
   }
 
   @Test

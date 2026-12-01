@@ -184,6 +184,10 @@ public final class EditorPainter implements TextDrawingCallback {
   private final EditorView myView;
   private final EditorCaretPainter myCaretPainter;
   private final EditorPainterCache myCache;
+  /**
+   * Shares the attributes of equal steps across the iterations of one paint. Each paint clears it at its end.
+   */
+  private final IterationState.AttributesCache myAttributesCache = new IterationState.AttributesCache();
 
   EditorPainter(
     @NotNull EditorView view,
@@ -200,7 +204,12 @@ public final class EditorPainter implements TextDrawingCallback {
     if (painted) {
       myCaretPainter.paintCaret(g, 0);
     } else {
-      new Session(myView, myCache, myCaretPainter, g).paint();
+      try {
+        new Session(myView, myCache, myCaretPainter, myAttributesCache, g).paint();
+      }
+      finally {
+        myAttributesCache.clear();
+      }
     }
   }
 
@@ -317,6 +326,10 @@ public final class EditorPainter implements TextDrawingCallback {
      * Gives the values of the editor that each iteration of this paint reads, see {@link #iterationState}.
      */
     private final IterationState.Appearance myIterationAppearance;
+    /**
+     * Shares the attributes of equal steps across the iterations of this paint, see {@link #iterationState}.
+     */
+    private final IterationState.AttributesCache myIterationAttributesCache;
     private final int myFillStartX;
     private final int myFillEndX;
     /**
@@ -339,10 +352,17 @@ public final class EditorPainter implements TextDrawingCallback {
     private @Nullable IterationState myFullLineState;
     private boolean myBrokenFragmentRangeReported;
 
-    Session(EditorView view, EditorPainterCache cache, EditorCaretPainter caretPainter, Graphics2D g) {
+    Session(
+      EditorView view,
+      EditorPainterCache cache,
+      EditorCaretPainter caretPainter,
+      IterationState.AttributesCache attributesCache,
+      Graphics2D g
+    ) {
       myView = view;
       myCache = cache;
       myCaretPainter = caretPainter;
+      myIterationAttributesCache = attributesCache;
       myEditor = myView.getEditor();
       myViewSnapshot = myView.getSnapshot();
       myRegistry = EditorRegistry.current();
@@ -1987,7 +2007,8 @@ public final class EditorPainter implements TextDrawingCallback {
         false,
         false,
         backwards,
-        myIterationAppearance
+        myIterationAppearance,
+        myIterationAttributesCache
       );
     }
 
