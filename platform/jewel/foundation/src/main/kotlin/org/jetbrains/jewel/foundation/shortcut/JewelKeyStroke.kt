@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.nativeKeyLocation
 import androidx.compose.ui.input.key.utf16CodePoint
+import java.awt.event.KeyEvent as AwtKeyEvent
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
 import org.jetbrains.jewel.foundation.GenerateDataFunctions
@@ -66,46 +67,37 @@ public class JewelKeyStroke(
     override fun toString(): String = "JewelKeyStroke(key=$key, ctrl=$ctrl, shift=$shift, alt=$alt, meta=$meta)"
 
     /**
-     * A human-readable label for the stroke, rendered the way the host OS does: macOS uses the modifier glyphs `⌃⌥⇧⌘`
-     * (in that order, no separators) and key glyphs like `⌫ ⌦ ↩`, every other OS uses `Ctrl+Alt+Shift+Meta+` text. It
-     * is display only — never parse it back.
+     * A human-readable label for the stroke matching IntelliJ Platform (`KeymapTextContext` / `MacKeymapUtil`) and
+     * Swing conventions without depending on whether the AWT toolkit has loaded:
+     * - macOS uses modifier glyphs `⌃⌥⇧⌘` (in that order, no separators), key glyphs like `⌫ ⌦ ⏎ ⇞ ⇟ ↖ ↘`, `"Space"`
+     *   for the spacebar, and punctuation symbols (`/`, `\`, `=`, `-`, `+`, `,`, `.`, `;`, `'`, `` ` ``, `[`, `]`, `{`,
+     *   `}`, `#`, …).
+     * - Other OSes use `Meta+Ctrl+Alt+Shift+` prefixes (matching `KeyEvent.getKeyModifiersText`), symbols for `` ` / \
+     *   . ; [ ] = ``, `"Break"` for `VK_CANCEL`, and fixed English AWT key names (`Minus`, `Plus`, `Comma`, `Quote`,
+     *   `Enter`, `Escape`, `Space`, `Page Down`, …).
+     *
+     * Display only — never parse it back.
      */
-    public fun displayText(): String =
-        if (hostOs.isMacOS) {
+    public fun displayText(): String = displayText(isMac = hostOs.isMacOS)
+
+    internal fun displayText(isMac: Boolean): String =
+        if (isMac) {
             buildString {
-                if (ctrl) append("⌃") // ⌃
-                if (alt) append("⌥") // ⌥
-                if (shift) append("⇧") // ⇧
-                if (meta) append("⌘") // ⌘
-                append(macKeyText())
+                if (ctrl) append("⌃")
+                if (alt) append("⌥")
+                if (shift) append("⇧")
+                if (meta) append("⌘")
+                append(shortcutKeyLabel(key.canonicalShortcutKey(), isMac = true))
             }
         } else {
             buildString {
+                if (meta) append("Meta+")
                 if (ctrl) append("Ctrl+")
                 if (alt) append("Alt+")
                 if (shift) append("Shift+")
-                if (meta) append("Meta+")
-                append(key.canonicalShortcutKey().toString().removePrefix("Key: "))
+                append(shortcutKeyLabel(key.canonicalShortcutKey(), isMac = false))
             }
         }
-
-    /** macOS shows a handful of keys as glyphs; everything else keeps its plain key label. */
-    private fun macKeyText(): String {
-        val canonicalKey = key.canonicalShortcutKey()
-        return when (canonicalKey) {
-            Key.Backspace -> "⌫" // ⌫
-            Key.Delete -> "⌦" // ⌦
-            Key.Enter -> "↩" // ↩
-            Key.Escape -> "⎋" // ⎋
-            Key.Tab -> "⇥" // ⇥
-            Key.Spacebar -> "␣" // ␣
-            Key.DirectionUp -> "↑" // ↑
-            Key.DirectionDown -> "↓" // ↓
-            Key.DirectionLeft -> "←" // ←
-            Key.DirectionRight -> "→" // →
-            else -> canonicalKey.toString().removePrefix("Key: ")
-        }
-    }
 
     /** Factory and event-conversion helpers for [JewelKeyStroke]. */
     public companion object {
@@ -193,8 +185,10 @@ public class JewelKeySequence(
     public val second: JewelKeyStroke? = null,
 ) {
     /** Formats this sequence for user display using the host OS conventions. */
-    public fun displayText(): String =
-        if (second == null) first.displayText() else "${first.displayText()}, ${second.displayText()}"
+    public fun displayText(): String = displayText(isMac = hostOs.isMacOS)
+
+    internal fun displayText(isMac: Boolean): String =
+        if (second == null) first.displayText(isMac) else "${first.displayText(isMac)}, ${second.displayText(isMac)}"
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -215,6 +209,151 @@ public class JewelKeySequence(
     }
 
     override fun toString(): String = "JewelKeySequence(first=$first, second=$second)"
+}
+
+// Cross-platform punctuation symbols matching `com.intellij.openapi.keymap.KeymapTextContext.getKeyText`.
+private val commonKeyLabels: Map<Key, String> =
+    mapOf(
+        Key.Grave to "`",
+        Key(java.awt.event.KeyEvent.VK_SEPARATOR, java.awt.event.KeyEvent.KEY_LOCATION_NUMPAD) to ",",
+        Key.NumPadDot to ".",
+        Key.Slash to "/",
+        Key.Backslash to "\\",
+        Key.Period to ".",
+        Key.Semicolon to ";",
+        Key.LeftBracket to "[",
+        Key.RightBracket to "]",
+        Key.Equals to "=",
+    )
+
+// macOS labels matching `com.intellij.openapi.keymap.MacKeymapUtil.getKeyText` and post-init macOS AWT punctuation,
+// independent of whether `Toolkit.getDefaultToolkit()` has initialized. Intentionally uses `#` for `Key.Pound`
+// (`VK_NUMBER_SIGN`, rather than `MacKeymapUtil`'s `⌨` quirk) and `{`/`}` for `VK_BRACELEFT`/`VK_BRACERIGHT` (rather
+// than OpenJDK `awtosx`'s `[`/`]` bug).
+private val macKeyLabels: Map<Key, String> =
+    mapOf(
+        Key.Backspace to "⌫",
+        Key.Delete to "⌦",
+        Key.Enter to "⏎",
+        Key.Escape to "⎋",
+        Key(AwtKeyEvent.VK_CANCEL) to "⎋",
+        Key(AwtKeyEvent.VK_CLEAR) to "⌧",
+        Key.PrintScreen to "⎙",
+        Key.Tab to "⇥",
+        Key.Spacebar to "Space",
+        Key.DirectionUp to "↑",
+        Key.DirectionDown to "↓",
+        Key.DirectionLeft to "←",
+        Key.DirectionRight to "→",
+        Key(AwtKeyEvent.VK_KP_UP, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "↑",
+        Key(AwtKeyEvent.VK_KP_DOWN, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "↓",
+        Key(AwtKeyEvent.VK_KP_LEFT, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "←",
+        Key(AwtKeyEvent.VK_KP_RIGHT, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "→",
+        Key.PageUp to "⇞",
+        Key.PageDown to "⇟",
+        Key.MoveHome to "↖",
+        Key.MoveEnd to "↘",
+        Key.CapsLock to "⇪",
+        Key.NumLock to "⇭",
+        Key.Insert to "Insert",
+        Key.Minus to "-",
+        Key.NumPadSubtract to "-",
+        Key.Plus to "+",
+        Key.NumPadAdd to "+",
+        Key.NumPadMultiply to "⌨ *",
+        Key.NumPadDivide to "⌨/",
+        Key.Comma to ",",
+        Key.Apostrophe to "'",
+        Key(AwtKeyEvent.VK_QUOTEDBL) to "\"",
+        Key(AwtKeyEvent.VK_AMPERSAND) to "&",
+        Key(AwtKeyEvent.VK_ASTERISK) to "*",
+        Key.At to "@",
+        Key(AwtKeyEvent.VK_BRACELEFT) to "{",
+        Key(AwtKeyEvent.VK_BRACERIGHT) to "}",
+        Key(AwtKeyEvent.VK_CIRCUMFLEX) to "^",
+        Key(AwtKeyEvent.VK_COLON) to ":",
+        Key(AwtKeyEvent.VK_DOLLAR) to "$",
+        Key(AwtKeyEvent.VK_EURO_SIGN) to "€",
+        Key(AwtKeyEvent.VK_EXCLAMATION_MARK) to "!",
+        Key(AwtKeyEvent.VK_INVERTED_EXCLAMATION_MARK) to "¡",
+        Key(AwtKeyEvent.VK_LESS) to "<",
+        Key(AwtKeyEvent.VK_GREATER) to ">",
+        Key(AwtKeyEvent.VK_LEFT_PARENTHESIS) to "(",
+        Key(AwtKeyEvent.VK_RIGHT_PARENTHESIS) to ")",
+        Key.Pound to "#",
+        Key(AwtKeyEvent.VK_UNDERSCORE) to "_",
+    )
+
+// Fixed English names matching Swing's default `KeyEvent.getKeyText` and `KeymapTextContext.getKeyText` off macOS
+// (including `VK_CANCEL` -> `Break`) so AWT's post-init macOS glyphs never leak into Windows/Linux notation rendered
+// on a Mac.
+private val nonMacKeyLabels: Map<Key, String> =
+    mapOf(
+        Key.Minus to "Minus",
+        Key.Plus to "Plus",
+        Key.Comma to "Comma",
+        Key.Apostrophe to "Quote",
+        Key(AwtKeyEvent.VK_QUOTEDBL) to "Double Quote",
+        Key(AwtKeyEvent.VK_AMPERSAND) to "Ampersand",
+        Key(AwtKeyEvent.VK_ASTERISK) to "Asterisk",
+        Key.At to "At",
+        Key(AwtKeyEvent.VK_BRACELEFT) to "Left Brace",
+        Key(AwtKeyEvent.VK_BRACERIGHT) to "Right Brace",
+        Key(AwtKeyEvent.VK_CIRCUMFLEX) to "Circumflex",
+        Key(AwtKeyEvent.VK_COLON) to "Colon",
+        Key(AwtKeyEvent.VK_DOLLAR) to "Dollar",
+        Key(AwtKeyEvent.VK_EURO_SIGN) to "Euro",
+        Key(AwtKeyEvent.VK_EXCLAMATION_MARK) to "Exclamation Mark",
+        Key(AwtKeyEvent.VK_INVERTED_EXCLAMATION_MARK) to "Inverted Exclamation Mark",
+        Key(AwtKeyEvent.VK_LESS) to "Less",
+        Key(AwtKeyEvent.VK_GREATER) to "Greater",
+        Key(AwtKeyEvent.VK_LEFT_PARENTHESIS) to "Left Parenthesis",
+        Key(AwtKeyEvent.VK_RIGHT_PARENTHESIS) to "Right Parenthesis",
+        Key.Pound to "Number Sign",
+        Key(AwtKeyEvent.VK_UNDERSCORE) to "Underscore",
+        Key.Enter to "Enter",
+        Key.Escape to "Escape",
+        Key(AwtKeyEvent.VK_CANCEL) to "Break",
+        Key(AwtKeyEvent.VK_CLEAR) to "Clear",
+        Key.PrintScreen to "Print Screen",
+        Key.Spacebar to "Space",
+        Key.Tab to "Tab",
+        Key.Backspace to "Backspace",
+        Key.Delete to "Delete",
+        Key.Insert to "Insert",
+        Key.DirectionUp to "Up",
+        Key.DirectionDown to "Down",
+        Key.DirectionLeft to "Left",
+        Key.DirectionRight to "Right",
+        Key(AwtKeyEvent.VK_KP_UP, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "Up",
+        Key(AwtKeyEvent.VK_KP_DOWN, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "Down",
+        Key(AwtKeyEvent.VK_KP_LEFT, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "Left",
+        Key(AwtKeyEvent.VK_KP_RIGHT, AwtKeyEvent.KEY_LOCATION_NUMPAD) to "Right",
+        Key.PageUp to "Page Up",
+        Key.PageDown to "Page Down",
+        Key.MoveHome to "Home",
+        Key.MoveEnd to "End",
+        Key.CapsLock to "Caps Lock",
+        Key.NumLock to "Num Lock",
+        Key.NumPadAdd to "NumPad +",
+        Key.NumPadSubtract to "NumPad -",
+        Key.NumPadMultiply to "NumPad *",
+        Key.NumPadDivide to "NumPad /",
+    )
+
+private fun shortcutKeyLabel(canonicalKey: Key, isMac: Boolean): String {
+    val platformLabels = if (isMac) macKeyLabels else nonMacKeyLabels
+    return commonKeyLabels[canonicalKey]
+        ?: platformLabels[canonicalKey]
+        ?: numpadDigitLabel(canonicalKey, isMac)
+        ?: canonicalKey.toString().removePrefix("Key: ")
+}
+
+private fun numpadDigitLabel(canonicalKey: Key, isMac: Boolean): String? {
+    val code = canonicalKey.nativeKeyCode
+    if (code !in java.awt.event.KeyEvent.VK_NUMPAD0..java.awt.event.KeyEvent.VK_NUMPAD9) return null
+    val digit = code - java.awt.event.KeyEvent.VK_NUMPAD0
+    return if (isMac) "⌨$digit" else "NumPad-$digit"
 }
 
 private val keyCodesSharedWithNumpad =
