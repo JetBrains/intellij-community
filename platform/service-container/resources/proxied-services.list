@@ -81,6 +81,7 @@ org.jetbrains.plugins.ruby.ruby.lang.references.RubyPsiReferencesService
 org.jetbrains.plugins.ruby.ruby.lang.psi.impl.RubyLanguageLevelService
 org.jetbrains.plugins.ruby.ruby.codeInsight.types.TypeInferenceContextService
 org.jetbrains.plugins.ruby.gem.bundler.BundleConfigService
+org.jetbrains.plugins.ruby.remote.RubyRemoteInterpreterManager
 com.intellij.sql.SqlSyntaxFacade
 com.intellij.sql.SqlFileDialectFacade
 com.intellij.sql.psi.SqlPsiDatabaseFacade
