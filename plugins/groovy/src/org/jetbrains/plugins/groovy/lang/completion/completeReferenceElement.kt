@@ -3,8 +3,10 @@
 
 package org.jetbrains.plugins.groovy.lang.completion
 
+import com.intellij.codeInsight.completion.InsertHandler
 import com.intellij.codeInsight.completion.JavaClassNameCompletionContributor
 import com.intellij.codeInsight.completion.JavaClassNameCompletionContributor.createClassLookupItems
+import com.intellij.codeInsight.completion.JavaCompletionUtil
 import com.intellij.codeInsight.completion.PrefixMatcher
 import com.intellij.codeInsight.daemon.impl.analysis.JavaModuleGraphUtil
 import com.intellij.codeInsight.lookup.LookupElement
@@ -62,6 +64,10 @@ fun GrCodeReferenceElement.complete(matcher: PrefixMatcher, consumer: LookupCons
         val modules = index.getModules(name, project, scope)
         if (!modules.isEmpty()) {
           var item: LookupElement = LookupElementBuilder.create(name).withIcon(AllIcons.Nodes.JavaModule)
+            .withInsertHandler(InsertHandler { context, item ->
+              val start = JavaCompletionUtil.findQualifiedNameStart(context.tailOffset, context.document)
+              context.document.replaceString(start, context.tailOffset, item.`object`.toString())
+            })
           if (!modules.all { module: PsiJavaModule -> JavaModuleGraphUtil.isModuleReadable(parent, module) }) {
             item = markAsInaccessible(item)
           }

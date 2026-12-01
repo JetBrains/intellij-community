@@ -39,5 +39,12 @@ public final class GroovyCompletion60Test {
     ReadAction.run(() -> assertNotSame(elements[0].getPsiElement(), elements[1].getPsiElement()));
   }
 
-
+  @Test
+  public void testInModuleImport() {
+    LightJavaCodeInsightTestFixture fixture = groovy.get();
+    fixture.configureByText("a.groovy", "import module java.des<caret>");
+    fixture.completeBasic();
+    fixture.type("\n");
+    fixture.checkResult("import module java.desktop");
+  }
 }
