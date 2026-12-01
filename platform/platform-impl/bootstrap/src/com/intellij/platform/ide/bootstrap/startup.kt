@@ -522,14 +522,6 @@ private fun checkDirectories(scope: CoroutineScope, lockSystemDirJob: Job): Job 
 }
 
 private suspend fun checkDirectories(homePath: String, configPath: Path, systemPath: Path): Boolean {
-  if (configPath == systemPath) {
-    StartupErrorReporter.showError(
-      BootstrapBundle.message("bootstrap.error.title.settings"),
-      BootstrapBundle.message("bootstrap.error.message.same.paths", PathManager.PROPERTY_CONFIG_PATH, PathManager.PROPERTY_SYSTEM_PATH)
-    )
-    return false
-  }
-
   if (OS.CURRENT == OS.macOS && homePath.contains(MAGIC_MAC_PATH)) {
     StartupErrorReporter.showError(
       BootstrapBundle.message("bootstrap.error.title.settings"),
@@ -617,19 +609,28 @@ private fun lockSystemDirs(args: List<String>) {
       exitProcess(result.exitCode)
     }
   }
-  catch (e: DirectoryLock.CannotActivateException) {
-    StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), e)
-    exitProcess(AppExitCodes.INSTANCE_CHECK_FAILED)
-  }
   catch (t: Throwable) {
-    if (StartupErrorReporter.isNoDiskSpaceError(t)) {
-      if (System.getProperty("ij.dir.lock.debug").toBoolean()) t.printStackTrace(System.out)
-      StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), BootstrapBundle.message("bootstrap.error.no.disk.space"))
-      exitProcess(AppExitCodes.NO_DISK_SPACE)
-    }
-    else {
-      StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), t)
-      exitProcess(AppExitCodes.STARTUP_EXCEPTION)
+    when {
+      StartupErrorReporter.isNoDiskSpaceError(t) -> {
+        StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), BootstrapBundle.message("bootstrap.error.no.disk.space", StartupErrorReporter.getStackTrace(t)))
+        exitProcess(AppExitCodes.NO_DISK_SPACE)
+      }
+      t is DirectoryLock.DirectoryAccessException -> {
+        StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), BootstrapBundle.message("bootstrap.error.dir.access", StartupErrorReporter.getStackTrace(t.cause!!)))
+        exitProcess(AppExitCodes.DIR_CHECK_FAILED)
+      }
+      t is DirectoryLock.DirectoryConfigurationException -> {
+        StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), BootstrapBundle.message("bootstrap.error.message.same.paths", PathManager.PROPERTY_CONFIG_PATH, PathManager.PROPERTY_SYSTEM_PATH))
+        exitProcess(AppExitCodes.DIR_CHECK_FAILED)
+      }
+      t is DirectoryLock.CannotActivateException -> {
+        StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), t)
+        exitProcess(AppExitCodes.INSTANCE_CHECK_FAILED)
+      }
+      else -> {
+        StartupErrorReporter.showError(BootstrapBundle.message("bootstrap.error.title.start.failed"), t)
+        exitProcess(AppExitCodes.STARTUP_EXCEPTION)
+      }
     }
   }
 }

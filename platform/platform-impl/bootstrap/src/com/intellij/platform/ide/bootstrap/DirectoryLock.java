@@ -68,7 +68,14 @@ import static java.util.Objects.requireNonNullElse;
 public final class DirectoryLock {
   private static final CollectingLogger LOG = new CollectingLogger(DirectoryLock.class);
 
-  @ApiStatus.Internal
+  public static final class DirectoryAccessException extends IOException {
+    private DirectoryAccessException(Throwable t) {
+      super(t);
+    }
+  }
+
+  public static final class DirectoryConfigurationException extends RuntimeException { }
+
   public static final class CannotActivateException extends Exception implements ExceptionWithAttachments {
     private final @Nls String myMessage;
     private final Attachment[] myAttachments;
@@ -168,10 +175,15 @@ public final class DirectoryLock {
    */
   public @Nullable CliResult lockOrActivate(@NotNull Path currentDirectory, @NotNull List<String> args) throws CannotActivateException, IOException {
     try {
-      var configDir = NioFiles.createDirectories(myLockFile.getParent());
-      var systemDir = NioFiles.createDirectories(myPortFile.getParent());
-      if (Files.isSameFile(systemDir, configDir)) {
-        throw new IllegalArgumentException(BootstrapBundle.message("bootstrap.error.same.directories"));
+      try {
+        var configDir = NioFiles.createDirectories(myLockFile.getParent());
+        var systemDir = NioFiles.createDirectories(myPortFile.getParent());
+        if (Files.isSameFile(systemDir, configDir)) {
+          throw new DirectoryConfigurationException();
+        }
+      }
+      catch (IOException | SecurityException e) {
+        throw new DirectoryAccessException(e);
       }
 
       var suppressed = new ArrayList<Exception>();

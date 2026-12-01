@@ -458,6 +458,12 @@ public final class StartupErrorReporter {
     }
   }
 
+  public static @NlsSafe String getStackTrace(Throwable t) {
+    var buffer = new StringWriter();
+    t.printStackTrace(new PrintWriter(buffer));
+    return buffer.toString();
+  }
+
   // sync with Diogen's `TEntityBuilder.noDiskSpaceLeftMessage`
   @SuppressWarnings({"NonAsciiCharacters", "SpellCheckingInspection"})
   private static final String[] NO_DISK_SPACE_MESSAGES = {
@@ -470,6 +476,7 @@ public final class StartupErrorReporter {
     "Espace insuffisant sur le disque",
     "Não existe espaço suficiente no disco",
     "Não há espaço disponível no dispositivo",
+    "No queda espacio en el dispositivo",
     "Espaço insuficiente no disco",
     "Espacio en disco insuficiente",
     "Sem espaço livre no dispositivo",

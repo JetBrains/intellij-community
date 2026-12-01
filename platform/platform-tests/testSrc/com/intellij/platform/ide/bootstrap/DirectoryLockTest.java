@@ -113,7 +113,7 @@ public abstract sealed class DirectoryLockTest {
   public void pathCollision() {
     var path = testDir.resolve("same");
     var lock = createLock(path, path);
-    assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(DirectoryLock.DirectoryConfigurationException.class);
   }
 
   @Test
@@ -207,7 +207,7 @@ public abstract sealed class DirectoryLockTest {
     var configLink = Files.createSymbolicLink(testDir.resolve("c"), dir);
     var systemLink = Files.createSymbolicLink(testDir.resolve("s"), dir);
     var lock = createLock(configLink, systemLink);
-    assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> lock.lockOrActivate(currentDir, List.of())).isInstanceOf(DirectoryLock.DirectoryConfigurationException.class);
   }
 
   @Test
