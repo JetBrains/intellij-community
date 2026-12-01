@@ -53,6 +53,7 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
 
     val namespace: ExtensionContext.Namespace = ExtensionContext.Namespace.create(RunOnEnvironmentsExtension::class.java)
     const val envKey = "pythonEnv"
+    private const val envSpecKey = "pythonEnvSpec"
 
     /**
      * Gives the environment of the current [RunOnEnvironments] or [TestOnEnvironments] invocation.
@@ -61,6 +62,19 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
     fun getPythonEnvironment(extensionContext: ExtensionContext): PyEnvironment {
       return extensionContext.getStore(namespace).get(envKey, PyEnvironment::class.java)
              ?: getOrCreatePythonEnvironment(extensionContext)
+    }
+
+    /**
+     * Gives the specification of the environment that [getPythonEnvironment] gives.
+     *
+     * @throws IllegalStateException if another extension stored the environment without its specification
+     */
+    fun getPythonEnvironmentSpec(extensionContext: ExtensionContext): PyEnvironmentSpec<*> {
+      val store = extensionContext.getStore(namespace)
+      return store.get(envSpecKey, PyEnvironmentSpec::class.java)
+             ?: getPythonEnvironment(extensionContext).let { store.get(envSpecKey, PyEnvironmentSpec::class.java) }
+             ?: throw IllegalStateException("The Python environment of ${extensionContext.displayName} has no specification. " +
+                                            "Use @PyEnvTestCase, @RunOnEnvironments or @TestOnEnvironments.")
     }
 
     /**
@@ -116,7 +130,9 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
       }.orNull()
 
     private fun getOrCreatePythonEnvironment(context: ExtensionContext, spec: PyEnvironmentSpec<*>): PyEnvironment {
-      return context.getStore(namespace).computeIfAbsent(envKey, {
+      val store = context.getStore(namespace)
+      return store.computeIfAbsent(envKey, {
+        store.put(envSpecKey, spec)
         createPythonEnvironment(context, spec)
       }, PyEnvironment::class.java)
     }
@@ -200,7 +216,9 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
 
         override fun prepareInvocation(context: ExtensionContext) {
           // `put`, not `computeIfAbsent`: the latter also reads the store of the class context.
-          context.getStore(namespace).put(envKey, createPythonEnvironment(context, env.spec))
+          val store = context.getStore(namespace)
+          store.put(envSpecKey, env.spec)
+          store.put(envKey, createPythonEnvironment(context, env.spec))
         }
       }
     }.stream()

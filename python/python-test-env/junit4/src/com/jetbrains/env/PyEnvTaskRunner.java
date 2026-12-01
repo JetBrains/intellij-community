@@ -2,7 +2,6 @@
 package com.jetbrains.env;
 
 import com.google.common.collect.Sets;
-import com.intellij.openapi.Disposable;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.python.sdk.backend.PythonInterpreter;
@@ -10,10 +9,12 @@ import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.test.env.common.PredefinedPyEnvironments;
 import com.intellij.python.test.env.core.PyEnvironmentFactory;
 import com.intellij.python.test.env.core.PythonVersionKt;
+import com.intellij.testFramework.TestLoggerFactory;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.sdk.flavors.PythonSdkFlavor;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,9 +36,8 @@ public class PyEnvTaskRunner {
   /**
    * @param factory             factory creates test environment instances
    * @param pythonVersionFilter pythonVersionFilter
-   * @param loggingRule         to be passed by {@link PyEnvTestCase}.
-   *                            {@link LoggingRule#startLogging(Disposable, Iterable)} will be called
-   *                            if task has {@link PyExecutionFixtureTestTask#getClassesToEnableDebug()}
+   * @param loggingRule         to be passed by {@link PyEnvTestCase}. When it is not {@code null}, the debug logging of
+   *                            {@link PyExecutionFixtureTestTask#getClassesToEnableDebug()} is enabled for the project of the task
    */
   public PyEnvTaskRunner(@NotNull PyEnvironmentFactory factory,
                          @Nullable String pythonVersionFilter,
@@ -75,83 +75,8 @@ public class PyEnvTaskRunner {
     LOG.warn(String.format("Found %d matching environments", environments.size()));
 
     for (PyTestEnvironment environment : environments) {
-      final String envDescription = environment.getDescription();
-      PythonInterpreter registeredInterpreter = null;
-
-      LOG.warn(String.format("Running on environment: %s", envDescription));
-
-      try {
-        testTask.setUp(testName);
-        wasExecuted = true;
-
-        // Prepare the interpreter for this environment
-        final PythonInterpreter interpreter = environment.prepareInterpreter(testTask.getProject());
-        registeredInterpreter = interpreter;
-
-        if (skipOnFlavors != null) {
-          final PythonSdkFlavor<?> flavor = PythonInterpreterExtKt.getFlavor(interpreter);
-          if (ContainerUtil.exists(skipOnFlavors, o -> o.isInstance(flavor))) {
-            LOG.warn("Skipping flavor " + flavor.toString());
-            continue;
-          }
-        }
-
-        /*
-          Skipping test if {@link PyTestTask} reports it does not support this language level
-         */
-        final LanguageLevel languageLevel = LanguageLevel.fromPythonVersion(environment.getPythonVersion().toString());
-        if (testTask.isLanguageLevelSupported(languageLevel)) {
-
-          if (myLoggingRule != null) {
-            final PyExecutionFixtureTestTask execTask = ObjectUtils.tryCast(testTask, PyExecutionFixtureTestTask.class);
-            if (execTask != null) {
-              // Will be disabled automatically on project disposing.
-              myLoggingRule.startLogging(execTask.getProject(), execTask.getClassesToEnableDebug());
-            }
-          }
-
-          testTask.runTestOn(PythonInterpreterExtKt.getBinaryPathString(interpreter), interpreter);
-
-          passedEnvironments.add(envDescription);
-        }
-        else {
-          LOG.warn(String.format("Skipping environment %s (language level %s not supported)", envDescription, languageLevel));
-        }
-      }
-      catch (final RuntimeException | Error ex) {
-        // Runtime and error are logged including environment info
-        LOG.warn(formatCollectionToString(passedEnvironments, "Tests passed environments") +
-                 "Test failed on environment " + envDescription);
-        throw ex;
-      }
-      catch (final Exception e) {
-        throw new PyEnvWrappingException(e);
-      }
-      finally {
-        // Clean up environment resources
-        try {
-          environment.close();
-        }
-        catch (final Exception e) {
-          LOG.error("Failed to close environment: " + envDescription, e);
-        }
-
-        try {
-          if (registeredInterpreter != null) {
-            environment.removeInterpreter(testTask.getProject(), registeredInterpreter);
-          }
-        }
-        finally {
-          // Teardown should be called on the main thread because fixture teardown checks for
-          // thread leaks, and blocked main thread is considered as leaked.
-          try {
-            testTask.tearDown();
-          }
-          catch (final Exception e) {
-            throw new RuntimeException("Couldn't tear down task", e);
-          }
-        }
-      }
+      runOnEnvironment(testTask, testName, environment, skipOnFlavors, myLoggingRule != null, passedEnvironments);
+      wasExecuted = true;
     }
 
     if (!wasExecuted) {
@@ -160,6 +85,120 @@ public class PyEnvTaskRunner {
                " was not executed.\n" +
                "Required tags: " + requiredTags);
     }
+  }
+
+  /** What {@link #runOnEnvironment} did with the task. */
+  @ApiStatus.Internal
+  public enum EnvironmentRunOutcome {
+    /** The task ran. */
+    RAN,
+    /** The flavor of the interpreter is one of the skipped flavors. */
+    SKIPPED_FLAVOR,
+    /** {@link PyTestTask#isLanguageLevelSupported} rejected the language level of the environment. */
+    SKIPPED_LANGUAGE_LEVEL
+  }
+
+  /**
+   * Runs {@code testTask} on one environment: set up, prepare the interpreter, run, remove the interpreter, tear down.
+   * The task is torn down also when the environment is skipped.
+   *
+   * @param skipOnFlavors       interpreter flavors to skip, or {@code null}
+   * @param enableDebugLogging  enables the debug logging of {@link PyExecutionFixtureTestTask#getClassesToEnableDebug()}
+   * @param passedEnvironments  the descriptions of the environments that passed before. The description of this
+   *                            environment is added when the task passes on it.
+   * @throws PyEnvWrappingException when the task throws a checked exception
+   */
+  @ApiStatus.Internal
+  public static @NotNull EnvironmentRunOutcome runOnEnvironment(@NotNull PyTestTask testTask,
+                                                                @NotNull String testName,
+                                                                @NotNull PyTestEnvironment environment,
+                                                                Class<? extends PythonSdkFlavor> @Nullable [] skipOnFlavors,
+                                                                boolean enableDebugLogging,
+                                                                @NotNull List<String> passedEnvironments) {
+    final String envDescription = environment.getDescription();
+    PythonInterpreter registeredInterpreter = null;
+
+    LOG.warn(String.format("Running on environment: %s", envDescription));
+
+    try {
+      testTask.setUp(testName);
+
+      // Prepare the interpreter for this environment
+      final PythonInterpreter interpreter = environment.prepareInterpreter(testTask.getProject());
+      registeredInterpreter = interpreter;
+
+      if (skipOnFlavors != null) {
+        final PythonSdkFlavor<?> flavor = PythonInterpreterExtKt.getFlavor(interpreter);
+        if (ContainerUtil.exists(skipOnFlavors, o -> o.isInstance(flavor))) {
+          LOG.warn("Skipping flavor " + flavor.toString());
+          return EnvironmentRunOutcome.SKIPPED_FLAVOR;
+        }
+      }
+
+      /*
+        Skipping test if {@link PyTestTask} reports it does not support this language level
+       */
+      final LanguageLevel languageLevel = getLanguageLevel(environment);
+      if (testTask.isLanguageLevelSupported(languageLevel)) {
+
+        if (enableDebugLogging) {
+          final PyExecutionFixtureTestTask execTask = ObjectUtils.tryCast(testTask, PyExecutionFixtureTestTask.class);
+          if (execTask != null) {
+            // Will be disabled automatically on project disposing.
+            TestLoggerFactory.enableDebugLogging(execTask.getProject(), execTask.getClassesToEnableDebug().toArray(Class<?>[]::new));
+          }
+        }
+
+        testTask.runTestOn(PythonInterpreterExtKt.getBinaryPathString(interpreter), interpreter);
+
+        passedEnvironments.add(envDescription);
+        return EnvironmentRunOutcome.RAN;
+      }
+      else {
+        LOG.warn(String.format("Skipping environment %s (language level %s not supported)", envDescription, languageLevel));
+        return EnvironmentRunOutcome.SKIPPED_LANGUAGE_LEVEL;
+      }
+    }
+    catch (final RuntimeException | Error ex) {
+      // Runtime and error are logged including environment info
+      LOG.warn(formatCollectionToString(passedEnvironments, "Tests passed environments") +
+               "Test failed on environment " + envDescription);
+      throw ex;
+    }
+    catch (final Exception e) {
+      throw new PyEnvWrappingException(e);
+    }
+    finally {
+      // Clean up environment resources
+      try {
+        environment.close();
+      }
+      catch (final Exception e) {
+        LOG.error("Failed to close environment: " + envDescription, e);
+      }
+
+      try {
+        if (registeredInterpreter != null) {
+          environment.removeInterpreter(testTask.getProject(), registeredInterpreter);
+        }
+      }
+      finally {
+        // Teardown should be called on the main thread because fixture teardown checks for
+        // thread leaks, and blocked main thread is considered as leaked.
+        try {
+          testTask.tearDown();
+        }
+        catch (final Exception e) {
+          throw new RuntimeException("Couldn't tear down task", e);
+        }
+      }
+    }
+  }
+
+  /** The language level that {@link #runOnEnvironment} gives to {@link PyTestTask#isLanguageLevelSupported}. */
+  @ApiStatus.Internal
+  public static @NotNull LanguageLevel getLanguageLevel(@NotNull PyTestEnvironment environment) {
+    return LanguageLevel.fromPythonVersion(environment.getPythonVersion().toString());
   }
 
   private List<? extends PyTestEnvironment> getAllEnvironments() {

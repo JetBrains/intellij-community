@@ -12,8 +12,17 @@ import com.intellij.util.text.SemVer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
-private class ProviderTestEnvironment(private val factory: PyEnvironmentFactory, private val spec: PyEnvironmentSpec<*>, private val tags: Set<String>) :
-  PyTestEnvironment {
+/**
+ * Gets the environment of [spec] from [provideEnvironment] when the interpreter is prepared.
+ */
+private class ProviderTestEnvironment(
+  private val spec: PyEnvironmentSpec<*>,
+  private val tags: Set<String>,
+  private val provideEnvironment: suspend () -> PyEnvironment,
+) : PyTestEnvironment {
+  constructor(factory: PyEnvironmentFactory, spec: PyEnvironmentSpec<*>, tags: Set<String>) :
+    this(spec, tags, { factory.createEnvironment(spec) })
+
   private var environment: PyEnvironment? = null
 
   override fun getPythonVersion(): SemVer {
@@ -30,7 +39,7 @@ private class ProviderTestEnvironment(private val factory: PyEnvironmentFactory,
 
   // This old environment has no PyProject: it adds its interpreter to the registry itself, owned by the env dir.
   override fun prepareInterpreter(project: Project): PythonInterpreter = runBlocking(Dispatchers.IO) {
-    factory.createEnvironment(spec).prepareInterpreter(project)
+    provideEnvironment().prepareInterpreter(project)
   }
 
   override fun removeInterpreter(project: Project, interpreter: PythonInterpreter): Unit = runBlocking(Dispatchers.IO) {
@@ -41,3 +50,10 @@ private class ProviderTestEnvironment(private val factory: PyEnvironmentFactory,
     environment?.close()
   }
 }
+
+/**
+ * Wraps [environment], which [spec] describes and the JUnit 5 env framework created. The caller owns [environment]:
+ * [PyTestEnvironment.close] does not close it.
+ */
+internal fun existingPyTestEnvironment(environment: PyEnvironment, spec: PyEnvironmentSpec<*>): PyTestEnvironment =
+  ProviderTestEnvironment(spec, emptySet()) { environment }

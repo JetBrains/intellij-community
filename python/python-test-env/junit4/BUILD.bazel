@@ -80,6 +80,7 @@ jvm_library(
         "//python/python-psi-api:psi",
         "//python/python-test-env/common:common_test_lib",
         "//python/python-test-env/junit5:junit5_test_lib",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.python.test.env.junit4` end
