@@ -88,11 +88,39 @@ internal class RecentLocationsDataModelTest {
     assertThat(historyOfProject2.backPlaces).isEmpty()
   }
 
-  private fun placeInfo(timeStamp: Long): PlaceInfo {
+  @Test
+  fun `the same place of two projects gives an item for each project`() {
+    val file = LightVirtualFile("shared.txt")
+    val placeOfProject1 = placeInfo(timeStamp = 10, file)
+    val placeOfProject2 = placeInfo(timeStamp = 20, file)
+    replaceHistory(project1, backPlaces = mutableListOf(placeOfProject1))
+    replaceHistory(project2, backPlaces = mutableListOf(placeOfProject2))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+    val places = model.getPlaces(false)
+
+    assertThat(places.map { it.info }).containsExactly(placeOfProject2, placeOfProject1)
+    assertThat(places.map { it.project }).containsExactly(project2, project1)
+  }
+
+  @Test
+  fun `the same place twice in one project gives one item, the newest`() {
+    val file = LightVirtualFile("shared.txt")
+    val older = placeInfo(timeStamp = 10, file)
+    val newer = placeInfo(timeStamp = 20, file)
+    replaceHistory(project1, backPlaces = mutableListOf(older, newer))
+    replaceHistory(project2)
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+
+    assertThat(model.getPlaces(false).map { it.info }).containsExactly(newer)
+  }
+
+  private fun placeInfo(timeStamp: Long, file: VirtualFile = LightVirtualFile("recent-location-$timeStamp.txt")): PlaceInfo {
     val document = EditorFactory.getInstance().createDocument("line1\nline2\nline3\n")
     val caretPosition = document.createRangeMarker(0, 0)
     return PlaceInfo(
-      file = LightVirtualFile("recent-location-$timeStamp.txt"),
+      file = file,
       navigationState = FileEditorState.INSTANCE,
       editorTypeId = "text-editor",
       window = null as EditorWindow?,

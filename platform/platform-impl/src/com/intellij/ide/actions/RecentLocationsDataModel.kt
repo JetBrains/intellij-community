@@ -95,7 +95,9 @@ internal class RecentLocationsDataModel(
         projectPlaces.asReversed().map { project to it }
       }.let { all -> if (projects.size == 1) all else all.sortedByDescending { (_, place) -> place.timeStamp } }
       for ((project, place) in places) {
-        if (result.none { IdeDocumentHistory.getInstance(it.project).isSame(place, it.info) }) {
+        // each project opens and removes its own places, so the same place of two projects gives two items
+        val history = IdeDocumentHistory.getInstance(project)
+        if (result.none { it.project === project && history.isSame(place, it.info) }) {
           result.add(newLocationItem(project, place) ?: continue)
         }
         if (result.size >= maxPlaces) {
