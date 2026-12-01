@@ -2,9 +2,6 @@ package com.intellij.ide.starter.driver.driver.remoteDev
 
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.impl.JmxHost
-import com.intellij.ide.starter.config.ConfigurationStorage
-import com.intellij.ide.starter.config.useDockerContainer
-import com.intellij.ide.starter.di.di
 import com.intellij.ide.starter.driver.driver.remoteDev.IDEBackendHandler.Companion.remoteDevDirectLink
 import com.intellij.ide.starter.driver.engine.BackgroundRun
 import com.intellij.ide.starter.driver.engine.DriverRunner
@@ -23,8 +20,6 @@ import com.intellij.openapi.diagnostic.IdeaLogRecordFormatter
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.tools.ide.performanceTesting.commands.MarshallableCommand
 import kotlinx.coroutines.Deferred
-import org.kodein.di.direct
-import org.kodein.di.instanceOrNull
 import java.util.logging.ConsoleHandler
 import java.util.logging.Level
 import kotlin.time.Duration
@@ -64,7 +59,7 @@ open class RemDevDriverRunner : DriverRunner {
              collectNativeThreads,
              pauseOnIndicators = pauseOnIndicators,
              configure = configure)
-    val joinLink = customizeJoinLink(backendRun.driver.remoteDevDirectLink())
+    val joinLink = backendRun.driver.remoteDevDirectLink()
 
     // should be run before the actual frontend start as otherwise we miss IdeLaunchEvent
     val frontendDriverWithLogging =
@@ -101,12 +96,8 @@ open class RemDevDriverRunner : DriverRunner {
   protected open fun validate(context: IDERemDevTestContext) {}
 
   protected open fun backendCommandLine(context: IDERemDevTestContext): IDECommandLine {
-    val additionalArg = if (ConfigurationStorage.useDockerContainer()) {
-      listOf("-l", "0.0.0.0") // tells backend to listen to the incoming rd connections on 0.0.0.0 so it is available outside of docker
-    } else emptyList()
-
-    return if (context.testCase.projectInfo == NoProject) IDECommandLine.Args(listOf("serverMode") + additionalArg)
-    else IDECommandLine.OpenTestCaseProject(context, listOf("serverMode") + additionalArg)
+    return if (context.testCase.projectInfo == NoProject) IDECommandLine.Args(listOf("serverMode"))
+    else IDECommandLine.OpenTestCaseProject(context, listOf("serverMode"))
   }
 
   protected open fun frontendCommandLine(context: IDERemDevTestContext, joinLink: String): IDECommandLine {
@@ -127,10 +118,6 @@ open class RemDevDriverRunner : DriverRunner {
                                                      frontendDriver = frontendDriver,
                                                      frontendStartResult = frontendStartResult,
                                                      frontendRunContext = frontendRunContext)
-
-  /** Lets the environment the frontend runs in - dockerized support, for one - rewrite the link the backend reported. */
-  private fun customizeJoinLink(joinLink: String): String =
-    di.direct.instanceOrNull<RemoteDevJoinLinkCustomizer>()?.customizeJoinLink(joinLink) ?: joinLink
 
   companion object {
     private val consoleAppender = ConsoleHandler().apply {

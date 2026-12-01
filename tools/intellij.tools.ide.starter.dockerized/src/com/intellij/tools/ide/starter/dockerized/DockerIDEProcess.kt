@@ -93,20 +93,9 @@ class DockerIDEProcess : IDEProcess {
             }
           }
         }
-        fun processedJoinLink(args: List<String>): List<String> {
-          if (args.contains("thinClient")) {
-            if (args.size != 2) {
-              error("Unexpected number of args (thinClient=${args.size}): ${args.joinToString()}")
-            }
-            return listOf(args.first(), customizeRemoteDevJoinLinkForDocker(args.last()))
-          }
-          return args
-        }
-
-        val finalArgs: List<String> = (startConfig.commandLine + processedJoinLink(ideArgs)).let { args ->
-          if (args.contains("serverMode")) {
-            args + listOf("-l", "0.0.0.0")
-          } else args
+        // the backend reads its options only up to the project path
+        val finalArgs: List<String> = startConfig.commandLine + ideArgs.flatMap { arg ->
+          if (arg == "serverMode") listOf(arg, "-l", DockerAliasResolverProvider.backendAlias) else listOf(arg)
         }
 
         val extraBinds = buildContainerExtraBinds(commandLine = startConfig.commandLine, ide = testContext.ide,
