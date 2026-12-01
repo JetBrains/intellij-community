@@ -28,7 +28,10 @@ import static com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTes
 
 /**
  * @author Bas Leijdekkers
+ * @deprecated Use {@link SsBasedInspectionFixtureKt#ssBasedInspectionFixture} with
+ * {@link SsBasedInspectionFixtureKt#ssBasedInspectionProjectFixture} in a JUnit 6 test.
  */
+@Deprecated
 public abstract class SSBasedInspectionTestCase extends UsefulTestCase {
   protected CodeInsightTestFixture myFixture;
   private SSBasedInspection myInspection;

@@ -13,6 +13,7 @@ import com.intellij.codeInspection.ex.InspectionToolWrapper;
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper;
 import com.intellij.codeInspection.ex.ToolsImpl;
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -25,27 +26,42 @@ import com.intellij.structuralsearch.inspection.StructuralSearchProfileActionPro
 import com.intellij.structuralsearch.plugin.replace.ui.ReplaceConfiguration;
 import com.intellij.structuralsearch.plugin.ui.Configuration;
 import com.intellij.structuralsearch.plugin.ui.SearchConfiguration;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.InspectionTestUtil;
 import com.intellij.testFramework.InspectionsKt;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
+import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.fixtures.impl.GlobalInspectionContextForTests;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.PairProcessor;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class SSBasedInspectionTest extends SSBasedInspectionTestCase {
+import static com.intellij.java.structuralsearch.inspection.SsBasedInspectionFixtureKt.ssBasedInspectionFixture;
+import static com.intellij.java.structuralsearch.inspection.SsBasedInspectionFixtureKt.ssBasedInspectionProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+@TestApplication
+public class SSBasedInspectionTest {
+  private static final TestFixture<LightJavaProject> projectFixture = ssBasedInspectionProjectFixture();
+  private final TestFixture<SSBasedInspectionFixture> inspectionFixture = ssBasedInspectionFixture(projectFixture, getTestDataPath(), ".java");
+
+  @Test
   public void testExpressionStatement() {
     doTest("File.createTempFile($p1$, $p2$)", "Forbid File.createTempFile");
   }
 
+  @Test
   public void testTwoStatementPattern() {
     SearchConfiguration configuration = new SearchConfiguration();
     configuration.setName("silly null check");
@@ -57,10 +73,11 @@ public class SSBasedInspectionTest extends SSBasedInspectionTestCase {
              if ($field$ == null) {
                   throw new $Exception$($msg$);
              }""");
-    inspectionTest(configuration, HighlightDisplayLevel.ERROR);
-    quickFixTest("Suppress for statement");
+    inspectionFixture.get().inspectionTest(configuration, HighlightDisplayLevel.ERROR);
+    inspectionFixture.get().quickFixTest("Suppress for statement");
   }
   
+  @Test
   public void testRedundantSuppress() {
     final Configuration configuration = new ReplaceConfiguration();
     configuration.setName("println");
@@ -71,13 +88,14 @@ public class SSBasedInspectionTest extends SSBasedInspectionTestCase {
     matchOptions.fillSearchCriteria("System.out.println();");
     configuration.getReplaceOptions().setReplacement("System.out.print('\\n');");
 
+    LightJavaCodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
     Project project = myFixture.getProject();
     InspectionProfileImpl profile = InspectionProfileManager.getInstance(project).getCurrentProfile();
     StructuralSearchProfileActionProvider.createNewInspection(configuration, project, profile);
     @NotNull InspectionToolWrapper<?, ?> redundantSuppressInspection = new GlobalInspectionToolWrapper(new RedundantSuppressInspection());
 
     VirtualFile sourceDir = myFixture.copyDirectoryToProject(new File("RedundantSuppress/", "src").getPath(), "");
-    AnalysisScope scope = new AnalysisScope(myFixture.getPsiManager().findDirectory(sourceDir));
+    AnalysisScope scope = new AnalysisScope(ReadAction.computeBlocking(() -> myFixture.getPsiManager().findDirectory(sourceDir)));
 
     SSBasedInspection inspection = SSBasedInspection.getStructuralSearchInspection(profile);
     List<InspectionToolWrapper<?, ?>> wrappers = new ArrayList<>();
@@ -86,41 +104,50 @@ public class SSBasedInspectionTest extends SSBasedInspectionTestCase {
     wrappers.addAll(inspection.getChildren());
 
     GlobalInspectionContextForTests globalContext = InspectionsKt.createGlobalContextForTool(scope, project, wrappers);
-    InspectionTestUtil.runTool(redundantSuppressInspection, scope, globalContext);
-    InspectionTestUtil.compareToolResults(globalContext, redundantSuppressInspection, false, getTestDataPath() + "/RedundantSuppress/");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      InspectionTestUtil.runTool(redundantSuppressInspection, scope, globalContext);
+      InspectionTestUtil.compareToolResults(globalContext, redundantSuppressInspection, false, getTestDataPath() + "/RedundantSuppress/");
+    });
 
     myFixture.testHighlighting(true, false, false, "FixAll.java");
     final IntentionAction intention = myFixture.getAvailableIntention("Fix all 'println' problems in file");
-    assertNotNull("Intention not found. Did you forget a <caret>?", intention);
-    myFixture.checkPreviewAndLaunchAction(intention);
+    assertNotNull(intention, "Intention not found. Did you forget a <caret>?");
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.checkPreviewAndLaunchAction(intention));
     myFixture.checkResultByFile("FixAll.after.java");
   }
 
+  @Test
   public void testBrokenPattern() {
     // check broken pattern does not throw exceptions
     doTest("int i(", "semicolon expected");
   }
 
+  @Test
   public void testAnnotation() {
     doTest("@'Anno:[regex( Nullable|NotNull )] '_Type:[regex( .*(\\[\\])+ )] '_x;", "report annotation only once");
   }
 
+  @Test
   public void testElementOutsideOfFile() {
     doTest("class '_ { \n  '_ReturnType 'Method+:* ('_ParameterType '_Parameter*);\n}", "all methods of the class within hierarchy");
   }
 
+  @Test
   public void testDeclaration() {
     doTest("int i;", "int declaration");
   }
 
+  @Test
   public void testMethodCall() {
     doTest("f();", "method call");
   }
 
+  @Test
   public void testQuickFix() {
-    doTest("System.out.println();", "stdout", "System.out.println(\"Hello World!\");");
+    inspectionFixture.get().doTest(JavaFileType.INSTANCE, "System.out.println();", "stdout", "System.out.println(\"Hello World!\");");
   }
 
+  @Test
   @PerformanceUnitTest
   public void testChainedMethodCallsPerformance() {
     final StringBuilder source = new StringBuilder("""
@@ -134,6 +161,7 @@ public class SSBasedInspectionTest extends SSBasedInspectionTestCase {
     }
     source.append("  }\n" +
                   "}");
+    LightJavaCodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
     myFixture.configureByText("ChainedMethodCallsPerformance.java", source.toString());
 
     final SearchConfiguration configuration = new SearchConfiguration("Chained method call", "test");
@@ -151,29 +179,20 @@ public class SSBasedInspectionTest extends SSBasedInspectionTestCase {
                            () -> ProgressManager.getInstance().runProcess(()->InspectionEngine.inspectEx(
                                             Collections.singletonList(new LocalInspectionToolWrapper(inspection)), file,
                                             file.getTextRange(),
-                                            file.getTextRange(), true, false, true, PairProcessor.alwaysTrue()), new DaemonProgressIndicator())).start();
+                                            file.getTextRange(), true, false, true, PairProcessor.alwaysTrue()), new DaemonProgressIndicator()))
+      .runAsStressTest()
+      .start();
   }
 
-  public void doTest(String pattern, String name) {
-    doTest(JavaFileType.INSTANCE, pattern, name);
+  private void doTest(String pattern, String name) {
+    inspectionFixture.get().doTest(JavaFileType.INSTANCE, pattern, name);
   }
 
-  public void doTest(String pattern, String name, String replacement) {
-    doTest(JavaFileType.INSTANCE, pattern, name, replacement);
-  }
-
-  @Override
-  protected String getTestDataPath() {
+  private static String getTestDataPath() {
     if (BazelTestUtil.isUnderBazelTest()) {
       var label = BazelLabel.Companion.fromString("@community//platform/structuralsearch:testData");
       return BazelTestUtil.getFileFromBazelRuntime(label).toAbsolutePath() + "/ssBased";
     }
     return PlatformTestUtil.getCommunityPath() + "/platform/structuralsearch/testData/ssBased";
-  }
-
-  @Override
-  @NotNull
-  protected String getExtension() {
-    return ".java";
   }
 }
