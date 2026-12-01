@@ -266,15 +266,22 @@ private fun readTechnology(reader: XMLStreamReader2, builder: PluginDescriptorBu
   var name: String? = null
   var description: String? = null
   var icon: String? = null
+  var installPluginIds = emptyList<String>()
   for (i in 0 until reader.attributeCount) {
     when (reader.getAttributeLocalName(i)) {
       PluginXmlConst.TECHNOLOGY_ID_ATTR -> id = getNullifiedAttributeValue(reader, i)
       PluginXmlConst.TECHNOLOGY_NAME_ATTR -> name = getNullifiedAttributeValue(reader, i)
       PluginXmlConst.TECHNOLOGY_DESCRIPTION_ATTR -> description = getNullifiedAttributeValue(reader, i)
       PluginXmlConst.TECHNOLOGY_ICON_ATTR -> icon = getNullifiedAttributeValue(reader, i)
+      PluginXmlConst.TECHNOLOGY_INSTALL_PLUGIN_IDS_ATTR -> {
+        installPluginIds = getNullifiedAttributeValue(reader, i)
+          ?.split(';')
+          ?.mapNotNull { it.trim().ifEmpty { null } }
+          .orEmpty()
+      }
     }
   }
-  builder.addTechnology(TechnologyElement(id = id, name = name, description = description, icon = icon))
+  builder.addTechnology(TechnologyElement(id = id, name = name, description = description, icon = icon, installPluginIds = installPluginIds))
   reader.skipElement()
 }
 

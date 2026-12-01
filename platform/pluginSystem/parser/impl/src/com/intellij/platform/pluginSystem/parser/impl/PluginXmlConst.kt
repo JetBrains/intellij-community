@@ -78,6 +78,7 @@ object PluginXmlConst {
   const val TECHNOLOGY_NAME_ATTR: String = "name"
   const val TECHNOLOGY_DESCRIPTION_ATTR: String = "description"
   const val TECHNOLOGY_ICON_ATTR: String = "icon"
+  const val TECHNOLOGY_INSTALL_PLUGIN_IDS_ATTR: String = "installPluginIds"
 
   const val TECHNOLOGY_NEUTRAL_ELEM: String = "technology-neutral"
 

@@ -61,7 +61,7 @@ public final class IdeaPluginConverter extends IdeaPluginConverterBase {
     return s == null ? null : ContainerUtil.getFirstItem(PluginIdModuleIndex.findPlugins(context.getInvocationElement(), s));
   }
 
-  private static @Unmodifiable Collection<IdeaPlugin> getAllPluginsWithoutSelf(final ConvertContext context) {
+  static @Unmodifiable Collection<IdeaPlugin> getAllPluginsWithoutSelf(final ConvertContext context) {
     final IdeaPlugin self = context.getInvocationElement().getParentOfType(IdeaPlugin.class, true);
     if (self == null) return Collections.emptyList();
 

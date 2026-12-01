@@ -100,6 +100,23 @@ class PluginXmlParserTest {
   }
 
   @Test
+  fun `the installPluginIds attribute is split into trimmed ids`() {
+    val xml = """
+      <idea-plugin>
+        <technology id="jvm" installPluginIds="com.a; com.b;"/>
+        <technology id="go" installPluginIds=""/>
+        <technology id="rust"/>
+      </idea-plugin>
+    """.trimIndent()
+
+    val technologies = parse(xml).technologies
+
+    Assertions.assertThat(technologies[0].installPluginIds).containsExactly("com.a", "com.b")
+    Assertions.assertThat(technologies[1].installPluginIds).isEmpty()
+    Assertions.assertThat(technologies[2].installPluginIds).isEmpty()
+  }
+
+  @Test
   fun `a descriptor without technology elements has no technologies`() {
     Assertions.assertThat(parse("<idea-plugin><id>test.plugin</id></idea-plugin>").technologies).isEmpty()
   }

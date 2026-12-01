@@ -1012,10 +1012,18 @@ elements:
                     required: no
                   description: |
                     The path of the technology icon in the module.
+              - attribute:
+                  name: installPluginIds
+                  requirement:
+                    required: no
+                  description: |
+                    The plugin ids of the technology, with a `;` separator.
+                    The suggestion banner installs these plugins when the user enables the technology.
             examples:
               - |
                 ```xml
-                <technology id="rust" name="Rust" description="The Rust language and Cargo" icon="/icons/rust.svg"/>
+                <technology id="rust" name="Rust" description="The Rust language and Cargo" icon="/icons/rust.svg"
+                            installPluginIds="com.jetbrains.rust"/>
                 ```
         - element:
             name: technology-neutral

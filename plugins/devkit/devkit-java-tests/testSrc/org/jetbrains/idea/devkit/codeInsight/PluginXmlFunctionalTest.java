@@ -283,6 +283,24 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("ExtensionsHighlighting-via-depends.xml");
   }
 
+  public void testTechnologyInstallPluginIds() {
+    addPluginXml("resolvedPlugin", """
+          <id>com.resolved.plugin</id>
+      """
+    );
+    doHighlightingTest("technologyInstallPluginIds.xml");
+  }
+
+  public void testTechnologyInstallPluginIdsCompletion() {
+    addPluginXml("resolvedPlugin", """
+          <id>com.resolved.plugin</id>
+      """
+    );
+    myFixture.configureByFile("technologyInstallPluginIdsCompletion.xml");
+    myFixture.completeBasic();
+    assertContainsElements(myFixture.getLookupElementStrings(), "com.resolved.plugin");
+  }
+
   public void testExtensionsDependencies() {
     addExtensionsModule("ExtensionsDependencies-module");
 
