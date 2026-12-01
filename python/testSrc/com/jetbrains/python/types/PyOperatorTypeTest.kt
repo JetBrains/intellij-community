@@ -221,17 +221,17 @@ class PyOperatorTypeTest : PyCodeInsightTestCase() {
 
     def f(a: A, b: B, c: C, d: D, o: object):
         result = a < b < c
-    #   └ TYPE str | bytes
+    #   └ TYPE Literal[""] | bytes
         result = a < b < c < d
-    #   └ TYPE str | bytes | int
+    #   └ TYPE Literal["", b""] | int
         result = a < b is o
-    #   └ TYPE str | bool
+    #   └ TYPE Literal[""] | bool
         result = a < b is not o
-    #   └ TYPE str | bool
+    #   └ TYPE Literal[""] | bool
         result = a < b in [c]
-    #   └ TYPE str | bool
+    #   └ TYPE Literal[""] | bool
         result = a < b not in [c]
-    #   └ TYPE str | bool
+    #   └ TYPE Literal[""] | bool
         result = o is b < c
     #   └ TYPE Literal[False] | bytes
     """.trimIndent())
@@ -304,9 +304,9 @@ class PyOperatorTypeTest : PyCodeInsightTestCase() {
   fun `chained identity comparison`() = test("""
     def f(a: object, b: object, c: object, x: int, y: int):
         result = a is b is c
-    #   └ TYPE Literal[False] | bool
+    #   └ TYPE bool
         result = x < y is c
-    #   └ TYPE Literal[False] | bool
+    #   └ TYPE bool
     """.trimIndent())
 
   @Test

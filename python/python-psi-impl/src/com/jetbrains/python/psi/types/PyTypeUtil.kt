@@ -58,6 +58,7 @@ import one.util.streamex.StreamEx
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Contract
 import org.jetbrains.annotations.UnmodifiableView
+import java.math.BigInteger
 import java.util.Collections
 import java.util.stream.Collector
 import java.util.stream.Collectors
@@ -902,8 +903,8 @@ object PyTypeUtil {
   /**
    * Keeps only the members of [type] (treated as a union of one or more types) whose truthiness
    * is compatible with [keepTruthy]. Members with undetermined truthiness are always kept.
-   * A `bool` member becomes `Literal[True]` or `Literal[False]`, because only that value has the kept truthiness.
-   * A `bool` member of a weak type, that is a union with Unknown, stays `bool`. The result has the composite kind of [type].
+   * A member with one value of the kept truthiness becomes the literal type of that value, see [narrowToTruthinessLiteral].
+   * A member of a weak type, that is a union with Unknown, stays as it is. The result has the composite kind of [type].
    *
    * Returns:
    *  - `Ref(narrowedType)` with the kept members (the wrapped type may be `null`, meaning unknown);
@@ -924,9 +925,15 @@ object PyTypeUtil {
     val toDrop = if (keepTruthy) ThreeState.NO else ThreeState.YES
     val members = type.compositeComponents
     val isWeak = members.any { it.isUnknown }
+    val builtinCache = if (isWeak || location == null) null else PyBuiltinCache.getInstance(location)
+    // The numeric tower expands `float` to `float | int`, and that `int` keeps its type, as `float` does.
+    val narrowsInt = members.none { it != null && (it == builtinCache?.floatType || it == builtinCache?.complexType) }
     val kept = members
       .filter { getTypeTruthiness(it, location, context) != toDrop }
-      .map { if (isWeak) it else narrowBoolByTruthiness(it, keepTruthy, location) }
+      .map {
+        if (location == null || builtinCache == null) it
+        else narrowToTruthinessLiteral(it, keepTruthy, location, builtinCache, narrowsInt)
+      }
     return when {
       kept.isEmpty() -> null
       kept == members -> Ref<PyType?>(type)
@@ -934,11 +941,44 @@ object PyTypeUtil {
     }
   }
 
-  private fun narrowBoolByTruthiness(type: PyType?, keepTruthy: Boolean, location: PsiElement?): PyType? {
-    if (location == null || type !is PyClassType || type is PyLiteralType || type.isDefinition) return type
-    val boolClass = PyBuiltinCache.getInstance(location).boolType?.pyClass ?: return type
-    if (type.pyClass != boolClass) return type
-    return PyLiteralType.boolLiteral(location, keepTruthy) ?: type
+  /**
+   * Returns the literal type of the only value of [type] with the kept truthiness, or [type] when there is no such value.
+   * `bool` becomes `Literal[True]` or `Literal[False]`. The falsy part of `int`, `str` and `bytes` is `Literal[0]`, `Literal[""]`
+   * and `Literal[b""]`. A subclass or a `NewType` of these three classes stays as it is. `int` stays as it is when [narrowsInt] is false.
+   */
+  private fun narrowToTruthinessLiteral(
+    type: PyType?,
+    keepTruthy: Boolean,
+    location: PsiElement,
+    builtinCache: PyBuiltinCache,
+    narrowsInt: Boolean,
+  ): PyType? {
+    if (type !is PyClassType || type is PyLiteralType || type.isDefinition) return type
+    if (type.pyClass == builtinCache.boolType?.pyClass) {
+      return PyLiteralType.boolLiteral(location, keepTruthy) ?: type
+    }
+    if (keepTruthy) return type
+    val falsyLiteral = when (type) {
+      builtinCache.intType -> if (narrowsInt) PyLiteralType.intLiteral(location, BigInteger.ZERO) else null
+      builtinCache.strType -> PyLiteralType.stringLiteral(location, "")
+      builtinCache.getObjectType(PyNames.TYPE_BYTES) -> PyLiteralType.bytesLiteral(location, "")
+      else -> null
+    }
+    return falsyLiteral ?: type
+  }
+
+  /**
+   * Removes each literal member of the union [type] whose class is also a member. For example, `Literal[0] | int` becomes `int`.
+   * Used for the result of `or` and `and`, which joins the narrowed left operand with the right operand.
+   */
+  @JvmStatic
+  @ApiStatus.Internal
+  fun dropLiteralsOfMemberClasses(type: PyType?): PyType? {
+    if (type !is PyUnionType && type !is PyUnsafeUnionType) return type
+    val members = type.compositeComponents
+    val classes = members.filter { it !is PyLiteralType }.toSet()
+    val kept = members.filter { it !is PyLiteralType || it.isDefinition || PyLiteralType.upcastLiteralToClass(it) !in classes }
+    return if (kept.size == members.size) type else type.compositeTransform { kept }
   }
 
   /**

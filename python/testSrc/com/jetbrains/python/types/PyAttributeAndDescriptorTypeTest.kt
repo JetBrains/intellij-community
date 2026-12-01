@@ -508,7 +508,7 @@ class PyAttributeAndDescriptorTypeTest : PyCodeInsightTestCase() {
 
           def doit(self, x: str):
               expr = self.x and x
-      #       └ TYPE int | str
+      #       └ TYPE Literal[0] | str
       """.trimIndent())
 
     @Test
