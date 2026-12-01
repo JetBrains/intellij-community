@@ -9,12 +9,12 @@ import org.jetbrains.annotations.Contract
 
 internal interface ValidityEvaluator {
 
-  @Contract(pure = true)
   /**
    * Recreates a [FileViewProvider] for [virtualFile] and [context] and compares it with [provider].
    *
    * Returns `null` when the provider can be resurrected; otherwise returns the reason it cannot.
    */
+  @Contract(pure = true)
   fun getRecreationFailureReason(
     virtualFile: VirtualFile,
     provider: AbstractFileViewProvider,
