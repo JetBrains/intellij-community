@@ -23,6 +23,7 @@ import com.intellij.driver.sdk.ui.remote.Component
 import com.intellij.driver.sdk.ui.xQuery
 import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitForOne
+import com.intellij.ide.IdeBundle
 import org.intellij.lang.annotations.Language
 import java.awt.Point
 import javax.swing.JPopupMenu
@@ -217,14 +218,24 @@ class ListPopupUiComponent(data: ComponentData) : PopupUiComponent(data) {
   fun select(vararg items: String, fullMatch: Boolean = true) {
     var currentPopup = this
     items.dropLast(1).forEach { item ->
-      val list = currentPopup.accessibleList()
-      list.hoverItem(item, fullMatch, offset = Point(10, 10))
+      val list = currentPopup.list
+      val cellBounds = list.getCellBounds(currentPopup.itemIndex(item, fullMatch))
+      list.moveMouse(Point(10, cellBounds.y + 10))
       currentPopup = currentPopup.listPopup()
     }
-    currentPopup.accessibleList().clickItem(items.last(), fullMatch, offset = Point(10, 10))
+    currentPopup.list.clickItemAtIndex(currentPopup.itemIndex(items.last(), fullMatch), offset = Point(10, 10))
+  }
+
+  private fun itemIndex(item: String, fullMatch: Boolean): Int {
+    val names = list.items.map { it.removeSuffix(SUBMENU_SUFFIX) }
+    val index = names.indexOfFirst { if (fullMatch) it == item else it.contains(item, true) }
+    require(index != -1) { "item with text $item not found, all items: ${names.joinToString(", ")}" }
+    return index
   }
 
   companion object {
     internal const val POPUP_LIST_CLASS = $$"com.intellij.ui.popup.list.ListPopupImpl$MyList"
+
+    private val SUBMENU_SUFFIX = ", " + IdeBundle.message("popup.list.item.renderer.next.step.label.accessible.name")
   }
 }
