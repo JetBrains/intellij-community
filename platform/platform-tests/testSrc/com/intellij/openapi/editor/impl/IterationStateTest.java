@@ -290,6 +290,41 @@ public class IterationStateTest {
   }
 
   @Test
+  public void testGuardedBlockTakesTheReadOnlyColorOfTheAppearance() {
+    myFixture.runTest(() -> {
+      init("0123456789");
+      createGuardedBlock(3, 7);
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      IterationState.Appearance editorAppearance = IterationState.Appearance.of(editor);
+      Color readOnlyColor = new Color(1, 2, 3);
+      IterationState.Appearance appearance = new IterationState.Appearance(
+        editorAppearance.roundedHighlighting(), editorAppearance.huggingHighlighting(), editorAppearance.selectionAttributes(),
+        editorAppearance.caretRowAttributes(), readOnlyColor, editorAppearance.defaultBackground(), editorAppearance.defaultForeground(),
+        editorAppearance.defaultFontType()
+      );
+
+      IterationState it = new IterationState(
+        editor,
+        editor.getDocument().getDocumentText(),
+        editor.getHighlighter(),
+        0,
+        10,
+        null,
+        false,
+        false,
+        false,
+        false,
+        appearance
+      );
+      it.advance();
+
+      assertEquals(3, it.getStartOffset());
+      assertEquals(7, it.getEndOffset());
+      assertEquals(readOnlyColor, it.getMergedAttributes().getBackgroundColor());
+    });
+  }
+
+  @Test
   public void testShortGuardedBlocks() {
     myFixture.runTest(() -> {
       init("0123456789");

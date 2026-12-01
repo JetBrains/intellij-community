@@ -313,6 +313,10 @@ public final class EditorPainter implements TextDrawingCallback {
      */
     private final int myVisitMargin;
     private final boolean myHuggingHighlighting;
+    /**
+     * Gives the values of the editor that each iteration of this paint reads, see {@link #iterationState}.
+     */
+    private final IterationState.Appearance myIterationAppearance;
     private final int myFillStartX;
     private final int myFillEndX;
     /**
@@ -392,6 +396,7 @@ public final class EditorPainter implements TextDrawingCallback {
       }
       myVirtualSelectionMap = createVirtualSelectionMap(myFirstVisitedLine, myLastVisitedLine, currentCaret);
       myHuggingHighlighting = myEditor.isHuggingHighlighting(myRegistry);
+      myIterationAppearance = IterationState.Appearance.of(myEditor);
       myFillStartX = fillStartX();
       myFillEndX = fillEndX();
       myStubWidth = stubWidth();
@@ -1971,7 +1976,19 @@ public final class EditorPainter implements TextDrawingCallback {
      * Gives an iteration over the attributes from {@code start} to {@code end}, with all highlighters and no fold region.
      */
     private @NotNull IterationState iterationState(int start, int end, @Nullable CaretData caretData, boolean backwards) {
-      return new IterationState(myEditor, start, end, caretData, false, false, false, backwards);
+      return new IterationState(
+        myEditor,
+        myDocument,
+        myView.getHighlighter(),
+        start,
+        end,
+        caretData,
+        false,
+        false,
+        false,
+        backwards,
+        myIterationAppearance
+      );
     }
 
     private void paintLineFragments(VisualLinesIterator visLineIterator,

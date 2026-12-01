@@ -213,6 +213,40 @@ public final class IterationState {
     boolean useFoldRegions,
     boolean iterateBackwards
   ) {
+    this(
+      editor,
+      document,
+      highlighter,
+      start,
+      end,
+      caretData,
+      useOnlyFullLineHighlighters,
+      useOnlyFontOrForegroundAffectingHighlighters,
+      useFoldRegions,
+      iterateBackwards,
+      Appearance.of(editor)
+    );
+  }
+
+  /**
+   * Creates an iteration that takes the values of {@code appearance}, and does not read them from the editor.
+   * The other arguments are the same as in the constructor without {@code appearance}.
+   * A painter that creates several iterations in one paint computes {@code appearance} once for all of them.
+   */
+  @ApiStatus.Internal
+  public IterationState(
+    @NotNull EditorEx editor,
+    @NotNull DocumentText document,
+    @NotNull EditorHighlighter highlighter,
+    int start,
+    int end,
+    @Nullable CaretData caretData,
+    boolean useOnlyFullLineHighlighters,
+    boolean useOnlyFontOrForegroundAffectingHighlighters,
+    boolean useFoldRegions,
+    boolean iterateBackwards,
+    @NotNull Appearance appearance
+  ) {
     if (!EDT.isCurrentThreadEdt()) {
       ThreadingAssertions.assertReadAccess();
     }
@@ -231,26 +265,68 @@ public final class IterationState {
     myUseOnlyFontOrForegroundAffectingHighlighters = useOnlyFontOrForegroundAffectingHighlighters;
     myStickyLinesPainting = editor instanceof EditorImpl impl && impl.isStickyLinePainting();
     myEditorRightAligned = editor instanceof EditorImpl impl && impl.isRightAligned();
-    myRoundedHighlighting = editor instanceof EditorImpl impl && impl.isRoundedHighlighting();
-    myHuggingHighlighting = editor instanceof EditorImpl impl && impl.isHuggingHighlighting();
+    myRoundedHighlighting = appearance.roundedHighlighting();
+    myHuggingHighlighting = appearance.huggingHighlighting();
     myReverseIteration = iterateBackwards;
     myHighlighterIterator = useOnlyFullLineHighlighters ? null : highlighter.createIterator(start);
     myCaretData = ObjectUtils.notNull(caretData, CaretData.getNullCaret());
     myFoldingModel = !useFoldRegions ? null : getFoldingModel(editor);
     mySoftWrapModel = getSoftWrapModel(editor);
     myFoldTextAttributes = useFoldRegions ? myFoldingModel.getPlaceholderAttributes() : null;
-    mySelectionAttributes = getSelectionModel(editor).getTextAttributes();
-    myReadOnlyColor = myColorsScheme.getColor(EditorColors.READONLY_FRAGMENT_BACKGROUND_COLOR);
-    myCaretRowAttributes = editor.isRendererMode() ? null : getCaretModel(editor).getTextAttributes();
-    myDefaultBackground = myColorsScheme.getDefaultBackground();
-    myDefaultForeground = myColorsScheme.getDefaultForeground();
-    TextAttributes defaultAttributes = myColorsScheme.getAttributes(HighlighterColors.TEXT);
-    myDefaultFontType = defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType();
+    mySelectionAttributes = appearance.selectionAttributes();
+    myReadOnlyColor = appearance.readOnlyColor();
+    myCaretRowAttributes = appearance.caretRowAttributes();
+    myDefaultBackground = appearance.defaultBackground();
+    myDefaultForeground = appearance.defaultForeground();
+    myDefaultFontType = appearance.defaultFontType();
     myEditorHighlighters = createSweep(getEditorMarkupModel(editor));
     myDocumentHighlighters = createSweep(getDocumentMarkupModel(editor));
     myGuardedBlocks = useOnlyFullLineHighlighters ? null : buildGuardedBlocks(getDocument(editor).getGuardedBlocks(), start, end);
     myEndOffset = myStartOffset;
     advance();
+  }
+
+  /**
+   * The values of the editor that an iteration reads for its attributes and its layers. They stay the same during one paint.
+   *
+   * @param roundedHighlighting says that the editor rounds the corners of the highlighting and of the selection
+   * @param huggingHighlighting says that the selection stops at the text, and that it does not fill the line
+   * @param selectionAttributes gives the attributes of the selection
+   * @param caretRowAttributes gives the attributes of the caret row, or null in the renderer mode
+   * @param readOnlyColor gives the background of a guarded block
+   * @param defaultBackground gives the background of the text without attributes
+   * @param defaultForeground gives the foreground of the text without attributes
+   * @param defaultFontType gives the font type of the text without attributes
+   */
+  @ApiStatus.Internal
+  public record Appearance(
+    boolean roundedHighlighting,
+    boolean huggingHighlighting,
+    @Nullable TextAttributes selectionAttributes,
+    @Nullable TextAttributes caretRowAttributes,
+    @Nullable Color readOnlyColor,
+    @NotNull Color defaultBackground,
+    @NotNull Color defaultForeground,
+    @FontStyle int defaultFontType
+  ) {
+    /**
+     * Reads the values from {@code editor}.
+     */
+    public static @NotNull Appearance of(@NotNull EditorEx editor) {
+      EditorImpl editorImpl = editor instanceof EditorImpl impl ? impl : null;
+      EditorColorsScheme scheme = editor.getColorsScheme();
+      TextAttributes defaultAttributes = scheme.getAttributes(HighlighterColors.TEXT);
+      return new Appearance(
+        editorImpl != null && editorImpl.isRoundedHighlighting(),
+        editorImpl != null && editorImpl.isHuggingHighlighting(),
+        getSelectionModel(editor).getTextAttributes(),
+        editor.isRendererMode() ? null : getCaretModel(editor).getTextAttributes(),
+        scheme.getColor(EditorColors.READONLY_FRAGMENT_BACKGROUND_COLOR),
+        scheme.getDefaultBackground(),
+        scheme.getDefaultForeground(),
+        defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType()
+      );
+    }
   }
 
   @ApiStatus.Internal
