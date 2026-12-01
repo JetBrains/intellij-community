@@ -192,6 +192,18 @@ class ProjectLeakDetectorTest {
   }
 
   @Test
+  fun testInteractiveExceptionPerRetentionPath() {
+    val same = leakedProject.copy(identityHashCode = 0x5678)
+    val other = leakedProject.copy(referencePath = listOf(step("com.example.Other.project", "com.intellij.openapi.project.impl.ProjectImpl")))
+    val reporter = LeakDetectionRunner.getInstance().reporter()
+    val exceptions = reporter.buildInteractiveExceptions(listOf(leakedProject, same, other))
+
+    assertEquals(listOf(reporter.buildIdleReport(listOf(leakedProject, same)), reporter.buildIdleReport(listOf(other))),
+                 exceptions.map { it.message })
+    assertFalse(exceptions.any { it.message!!.contains("matterhorn-secret") }, exceptions.toString())
+  }
+
+  @Test
   fun testUnmaskedReportHasValues() {
     val report = LeakDetectionRunner.getInstance().reporter().buildInteractiveReport(listOf(leakedProject))
 

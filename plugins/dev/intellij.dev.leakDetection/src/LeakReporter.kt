@@ -14,6 +14,7 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ex.ApplicationInfoEx
 import com.intellij.openapi.diagnostic.logger
@@ -71,10 +72,16 @@ internal fun leakSignature(leak: LeakInfo): String {
 
 private fun stableName(name: String): String = name.replace(ARRAY_INDEX_REGEX, "[]").replace(LAMBDA_ADDRESS_REGEX, "/")
 
+/** A leaked Project or Editor instance found by the "Detect Project Leaks" action. */
+internal class InteractiveLeakedInstanceException(message: String) : RuntimeException(message)
+
 /** Surfaces [ProjectLeakDetector] results: a balloon notification (with actions) plus a `LOG.error` so Diogen collects them. */
 @ApiStatus.Internal
 class LeakReporter(private val coroutineScope: CoroutineScope) {
-  /** Logs the [buildInteractiveReport] of [leaks] and shows a notification with it. */
+  /**
+   * Logs each exception of [buildInteractiveExceptions] in an internal IDE and shows a notification.
+   * The notification actions use the [buildInteractiveReport] of [leaks].
+   */
   fun reportInteractive(project: Project?, leaks: List<LeakInfo>) {
     val group = NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP_ID)
     if (leaks.isEmpty()) {
@@ -85,9 +92,13 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
       return
     }
 
-    val report = buildInteractiveReport(leaks)
     // Logged at error level on purpose: this is how the results are collected from internal builds (Diogen).
-    LOG.error(report)
+    if (ApplicationManager.getApplication().isInternal) {
+      for (exception in buildInteractiveExceptions(leaks)) {
+        LOG.error(exception)
+      }
+    }
+    val report = buildInteractiveReport(leaks)
 
     val type = if (leaks.any { it.kind == LeakKind.PROJECT }) NotificationType.ERROR else NotificationType.WARNING
     val notification = group.createNotification(DevLeakDetectionBundle.message("notification.title.leaks.found"),
@@ -113,6 +124,13 @@ class LeakReporter(private val coroutineScope: CoroutineScope) {
 
     notification.notify(project)
   }
+
+  /**
+   * Groups [leaks] by [leakSignature] and builds one [InteractiveLeakedInstanceException] per group.
+   * The exception message has the form of [buildIdleReport].
+   */
+  internal fun buildInteractiveExceptions(leaks: List<LeakInfo>): List<InteractiveLeakedInstanceException> =
+    leaks.groupBy(::leakSignature).values.map { InteractiveLeakedInstanceException(buildIdleReport(it)) }
 
   /**
    * Builds the leak report.
