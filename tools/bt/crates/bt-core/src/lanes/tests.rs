@@ -129,16 +129,15 @@ fn a_run_over_many_targets_names_the_profile() {
     assert!(!plain.iter().any(|argument| argument.starts_with("--profile")), "{plain:?}");
 }
 
+/// A package goes through `--test_filter`, because the `JB_TEST_JUNIT5_FILTERS` of a target wins over a `--test_env`.
 #[test]
-fn a_package_runs_through_the_junit_filter_environment_variable() {
+fn a_package_runs_through_the_test_filter_and_keeps_the_shards() {
     let args = build_bazel_args(&base_plan(Resolution {
         include_package: Some("com.intellij.air.threads".to_owned()),
         ..labelled("//p:t")
     }));
-    assert!(
-        has(&args, "--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.air.threads"),
-        "{args:?}"
-    );
+    assert!(has(&args, "--test_filter=com.intellij.air.threads"), "{args:?}");
+    assert!(!args.iter().any(|argument| argument.contains("JB_TEST_JUNIT5_FILTERS")), "{args:?}");
     assert_eq!(strategies(&args), Vec::<&str>::new(), "{args:?}");
 }
 

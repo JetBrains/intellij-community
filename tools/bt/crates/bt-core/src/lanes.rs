@@ -691,18 +691,14 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     if resolution.filter.is_some() || plan.unsharded {
         args.push("--test_sharding_strategy=disabled".to_owned());
     }
-    if let Some(filter) = &resolution.filter {
+    // A package goes through `--test_filter` too, and it keeps the shards of the target. The runner applies the value
+    // on top of the `JB_TEST_JUNIT5_FILTERS` of a target, and the `env` of a target wins over a `--test_env`.
+    if let Some(filter) = resolution.filter.as_ref().or(resolution.include_package.as_ref()) {
         args.push(format!("--test_filter={filter}"));
     }
     // One variable for every entry: a second `--test_env` of the same name would replace the first.
-    let junit_filters: Vec<String> = resolution
-        .include_package
-        .iter()
-        .map(|package| format!("include-package={package}"))
-        .chain(resolution.junit5_filters.iter().cloned())
-        .collect();
-    if !junit_filters.is_empty() {
-        args.push(format!("--test_env=JB_TEST_JUNIT5_FILTERS={}", junit_filters.join(";")));
+    if !resolution.junit5_filters.is_empty() {
+        args.push(format!("--test_env=JB_TEST_JUNIT5_FILTERS={}", resolution.junit5_filters.join(";")));
     }
     if let Some(profile) = &plan.profile {
         args.push(format!("--profile={profile}"));

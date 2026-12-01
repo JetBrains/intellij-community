@@ -232,10 +232,11 @@ pub struct Resolution {
     pub labels: Vec<String>,
     /// A `--test_filter` value: a class FQN, optionally `#method`.
     pub filter: Option<String>,
-    /// Goes through `JB_TEST_JUNIT5_FILTERS=include-package=` instead, the only field that can express a package.
+    /// A package. It goes through `--test_filter` too, and unlike [`Resolution::filter`] it keeps the shards of the
+    /// target. The runner reads a value whose last part starts with a lower-case letter as a package.
     pub include_package: Option<String>,
     /// More `JB_TEST_JUNIT5_FILTERS` entries, one `include-classname=` per suite a flow or a suite selector names.
-    /// [`crate::lanes::build_bazel_args`] joins them with the package into one variable, because a second `--test_env` of
+    /// [`crate::lanes::build_bazel_args`] joins them into one variable, because a second `--test_env` of
     /// the same name replaces the first.
     pub junit5_filters: Vec<String>,
     /// The suites the filters select, for the dry run and the digest to name.
@@ -252,9 +253,8 @@ pub struct Resolution {
 
 /// Splits an explicit `--filter` value into the field that can express it: `(filter, include_package)`.
 ///
-/// `--test_filter` understands a class FQN or `FQN#method` only, so a dotted value whose segments start with a
-/// lower-case letter is a package and has to go through `JB_TEST_JUNIT5_FILTERS=include-package=` instead; otherwise it would match no class and the
-/// run would land on the "filter matched nothing" exit.
+/// A dotted value whose segments start with a lower-case letter is a package. It runs without the class filter rules
+/// of [`Resolution::filter`], such as one shard.
 pub fn as_filter_or_package(value: Option<&str>) -> (Option<String>, Option<String>) {
     match value {
         None => (None, None),

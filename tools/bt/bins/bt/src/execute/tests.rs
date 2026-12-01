@@ -308,10 +308,7 @@ fn a_package_filter_keeps_the_shard_count_of_the_target() {
     let fake = fake_air_tree();
     run(&[CORE_LABEL, "--filter", "com.intellij.air.shared.core"], &fake);
     let test = single_test_command(&fake);
-    assert_mentions(
-        &test,
-        &["--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.air.shared.core"],
-    );
+    assert_mentions(&test, &["--test_filter=com.intellij.air.shared.core"]);
     assert!(!test.contains("--test_sharding_strategy"), "{test}");
 }
 
@@ -1234,12 +1231,9 @@ fn a_filter_takes_the_form_of_the_runner_before_bazel_starts() {
     let wildcard = dry_run("com.intellij.openapi.util.io.*");
     assert_mentions(
         &wildcard.text,
-        &[
-            "filter  com.intellij.openapi.util.io",
-            "--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.openapi.util.io",
-        ],
+        &["filter  com.intellij.openapi.util.io", "--test_filter=com.intellij.openapi.util.io"],
     );
-    assert!(!wildcard.text.contains("--test_filter"), "{}", wildcard.text);
+    assert!(!wildcard.text.contains("--test_sharding_strategy"), "{}", wildcard.text);
     let regex = refusal(execute(
         [
             "--module",
@@ -1287,12 +1281,9 @@ fn a_module_runs_its_jps_test_with_the_filter() {
     );
     assert_mentions(
         &package.text,
-        &[
-            "filter  com.intellij.openapi.util.io",
-            "--test_env=JB_TEST_JUNIT5_FILTERS=include-package=com.intellij.openapi.util.io",
-        ],
+        &["filter  com.intellij.openapi.util.io", "--test_filter=com.intellij.openapi.util.io"],
     );
-    assert!(!package.text.contains("--test_filter"), "{}", package.text);
+    assert!(!package.text.contains("JB_TEST_JUNIT5_FILTERS"), "{}", package.text);
     let unfiltered = run(&["--module", "intellij.platform.util.tests", "--dry-run"], &fake);
     assert_mentions(&unfiltered.text, &[&format!("label   {UTIL_LABEL}"), "filter  (none)"]);
     assert!(fake.spawned().is_empty(), "{:?}", fake.spawned());

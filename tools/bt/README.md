@@ -169,7 +169,10 @@ label for an explicit run. A module without a target of its own gets the code `m
 label of that target for an explicit run.
 
 `--filter` takes an FQN, `FQN#method` or a package, as for a label. A package is a dotted name whose segments start
-with a lower-case letter. The JUnit tags of the class of an FQN pick the target, as in step 2. The JUnit runner reads `--test_filter` as one class name prefix or one `Class#method`, and it
+with a lower-case letter. The JUnit tags of the class of an FQN pick the target, as in step 2. bt passes a package as
+`--test_filter` too, and the runner selects the classes of the package and of its sub-packages. A `--test_env` of
+`JB_TEST_JUNIT5_FILTERS` would lose to the `env` of a target that pins the variable. A package keeps the shards of
+the target. The JUnit runner reads `--test_filter` as one class name prefix or one `Class#method`, and it
 reads the value only when the test JVM starts, after the build. So bt reads the value first, in `canonical_filter` of
 `bt-core`. It changes a value with a clear meaning into the form of the runner, and a `note` line names the change:
 `pkg.Class.method`, a simple `Class#method` (accio gives the FQN), `pkg.Outer.Inner`, and `pkg.*`. It refuses a regex, a
