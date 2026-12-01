@@ -1163,39 +1163,49 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
     }
 
     Document document = event.getDocument();
-    VirtualFile virtualFile = FileDocumentManager.getInstance().getFile(document);
-    boolean isRelevant = virtualFile != null && isRelevant(virtualFile);
 
     if (document instanceof DocumentImpl) {
       myUncommittedState.startBaselineIfAbsent((DocumentImpl)document);
     }
 
+    notifyViewProvidersAboutIncomingChanges(document);
+  }
+
+  private void notifyViewProvidersAboutIncomingChanges(@NotNull Document document) {
+    VirtualFile virtualFile = FileDocumentManager.getInstance().getFile(document);
+    boolean isRelevant = virtualFile != null && isRelevant(virtualFile);
+    if (!isRelevant) {
+      return;
+    }
+
     List<FileViewProvider> viewProviders = getCachedViewProviders(document);
     for (FileViewProvider viewProvider : viewProviders) {
       boolean inMyProject = viewProvider.getManager() == myPsiManager;
-      if (!isRelevant || !inMyProject) {
+      if (!inMyProject) {
         return;
       }
 
-      List<PsiFile> files = viewProvider.getAllFiles();
-      PsiFile psiCause = null;
-      for (PsiFile file : files) {
-        if (file == null) {
-          throw new AssertionError("View provider " + viewProvider +
-                                   " (" + viewProvider.getClass() + ") returned null in its files array: " +
-                                   files + " for file " +
-                                   viewProvider.getVirtualFile());
-        }
-
-        if (PsiToDocumentSynchronizer.isInsideAtomicChange(file)) {
-          psiCause = file;
-        }
-      }
-
-      if (psiCause == null) {
+      if (!isAnyPsiFileInAtomicChange(viewProvider)) {
         beforeDocumentChangeOnUnlockedDocument(viewProvider);
       }
     }
+  }
+
+  private static boolean isAnyPsiFileInAtomicChange(@NotNull FileViewProvider viewProvider) {
+    List<PsiFile> files = viewProvider.getAllFiles();
+    for (PsiFile file : files) {
+      if (file == null) {
+        throw new AssertionError("View provider " + viewProvider +
+                                 " (" + viewProvider.getClass() + ") returned null in its files array: " +
+                                 files + " for file " +
+                                 viewProvider.getVirtualFile());
+      }
+
+      if (PsiToDocumentSynchronizer.isInsideAtomicChange(file)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   protected void beforeDocumentChangeOnUnlockedDocument(@NotNull FileViewProvider viewProvider) {
@@ -1234,11 +1244,6 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
     boolean allPsiFileImpl = ContainerUtil.all(files, psiFile -> psiFile instanceof PsiFileImpl);
     boolean commitNecessary = !insideAtomicChange && allPsiFileImpl;
 
-    Application application = ApplicationManager.getApplication();
-    boolean forceCommit = ExternalChangeActionUtil.isExternalChangeInProgress() &&
-                          (SystemProperties.getBooleanProperty("idea.force.commit.on.external.change", false) ||
-                           application.isHeadlessEnvironment() && !application.isUnitTestMode());
-
     // Consider that it's worth to perform complete re-parse instead of merge if the whole document text is replaced and
     // current document lines number is roughly above 5000. This makes sense in situations when external change is performed
     // for the huge file (that causes the whole document to be reloaded and 'merge' way takes a while to complete).
@@ -1247,20 +1252,7 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
     }
 
     if (commitNecessary) {
-      assert document instanceof DocumentImpl : document;
-      myUncommittedDocuments.add(document);
-      if (LOG.isTraceEnabled()) {
-        LOG.trace("documentChanged: " + event + " -> " + document + " became uncommitted");
-      }
-      if (Registry.is("ide.activity.tracking.enable.debug")) {
-        myUncommittedDocumentTraces.put(document, new Throwable());
-      }
-      if (forceCommit) {
-        commitDocument(document);
-      }
-      else if (!document.isInBulkUpdate() && myPerformBackgroundCommit) {
-        commitAsync(document, event, ModalityState.defaultModalityState());
-      }
+      scheduleOrPerformCommit(document, event);
     }
     else {
       publishCommit(document, insideAtomicChange ? "atomic PSI change" : "not PsiFileImpl");
@@ -1268,27 +1260,52 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
 
     // optimisation: avoid documents piling up during batch processing
     if (myUnitTestMode && isUncommited(document) && areTooManyDocumentsInTheQueue(myUncommittedDocuments)) {
-      try {
-        Logger.getInstance(getClass()).error(
-          "Too many uncommitted documents (" + myUncommittedDocuments.size() + "):\n"
-          + StringUtil.join(myUncommittedDocuments, "\n") + myProject);
-        // must not commit during document save
-        if (PomModelImpl.isAllowPsiModification()
-            // it can happen that document(forUseInNonAWTThread=true) outside write action caused this
-            && ApplicationManager.getApplication().isWriteAccessAllowed()) {
-          // commit one document to avoid OOME
-          for (Document uncommitted : myUncommittedDocuments) {
-            if (uncommitted != document) {
-              commitDocument(uncommitted);
-              break;
-            }
+      tryCommitDocumentsRightHereIfTooMany(document);
+    }
+  }
+
+  private void scheduleOrPerformCommit(Document document, @NotNull DocumentEvent event) {
+    assert document instanceof DocumentImpl : document;
+    myUncommittedDocuments.add(document);
+    if (LOG.isTraceEnabled()) {
+      LOG.trace("documentChanged: " + event + " -> " + document + " became uncommitted");
+    }
+    if (Registry.is("ide.activity.tracking.enable.debug")) {
+      myUncommittedDocumentTraces.put(document, new Throwable());
+    }
+    Application application = ApplicationManager.getApplication();
+    boolean forceCommit = ExternalChangeActionUtil.isExternalChangeInProgress() &&
+                          (SystemProperties.getBooleanProperty("idea.force.commit.on.external.change", false) ||
+                           application.isHeadlessEnvironment() && !application.isUnitTestMode());
+    if (forceCommit) {
+      commitDocument(document);
+    }
+    else if (!document.isInBulkUpdate() && myPerformBackgroundCommit) {
+      commitAsync(document, event, ModalityState.defaultModalityState());
+    }
+  }
+
+  private void tryCommitDocumentsRightHereIfTooMany(Document document) {
+    try {
+      Logger.getInstance(getClass()).error(
+        "Too many uncommitted documents (" + myUncommittedDocuments.size() + "):\n"
+        + StringUtil.join(myUncommittedDocuments, "\n") + myProject);
+      // must not commit during document save
+      if (PomModelImpl.isAllowPsiModification()
+          // it can happen that document(forUseInNonAWTThread=true) outside write action caused this
+          && ApplicationManager.getApplication().isWriteAccessAllowed()) {
+        // commit one document to avoid OOME
+        for (Document uncommitted : myUncommittedDocuments) {
+          if (uncommitted != document) {
+            commitDocument(uncommitted);
+            break;
           }
         }
       }
-      finally {
-        //noinspection TestOnlyProblems
-        clearUncommittedDocuments();
-      }
+    }
+    finally {
+      //noinspection TestOnlyProblems
+      clearUncommittedDocuments();
     }
   }
 
