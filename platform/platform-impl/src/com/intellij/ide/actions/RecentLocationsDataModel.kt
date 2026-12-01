@@ -14,27 +14,26 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.util.DocumentUtil
 import com.intellij.util.concurrency.SynchronizedClearableLazy
-import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.annotations.Nls
 import java.util.function.Function
 import kotlin.math.max
 import kotlin.math.min
 
 internal class RecentLocationsDataModel(
-  private val project: Project,
+  private val projects: List<Project>,
   private val placesSupplier: Function<Boolean, List<PlaceInfo>>?,
   private val placesRemover: ((List<PlaceInfo>) -> Unit)?,
 ) {
-  private val navigationPlaces: SynchronizedClearableLazy<List<RecentLocationItem>> = calculateItems(project, false)
+  private val navigationPlaces: SynchronizedClearableLazy<List<RecentLocationItem>> = calculateItems(false)
 
-  private val changedPlaces: SynchronizedClearableLazy<List<RecentLocationItem>> = calculateItems(project, true)
+  private val changedPlaces: SynchronizedClearableLazy<List<RecentLocationItem>> = calculateItems(true)
 
   private val navigationPlacesBreadcrumbsMap: Map<PlaceInfo, @Nls String> by lazy {
-    collectBreadcrumbs(project, navigationPlaces.value)
+    collectBreadcrumbs(navigationPlaces.value)
   }
 
   private val changedPlacedBreadcrumbsMap: Map<PlaceInfo, @Nls String> by lazy {
-    collectBreadcrumbs(project, changedPlaces.value)
+    collectBreadcrumbs(changedPlaces.value)
   }
 
   fun getPlaces(changed: Boolean): List<RecentLocationItem> {
@@ -45,11 +44,10 @@ internal class RecentLocationsDataModel(
     return if (changed) changedPlacedBreadcrumbsMap else navigationPlacesBreadcrumbsMap
   }
 
-  private fun collectBreadcrumbs(project: Project, items: List<RecentLocationItem>): Map<PlaceInfo, @Nls String> {
+  private fun collectBreadcrumbs(items: List<RecentLocationItem>): Map<PlaceInfo, @Nls String> {
     return items
       .asSequence()
-      .map(RecentLocationItem::info)
-      .associateBy(keySelector = { it }, valueTransform = { getBreadcrumbs(project, it) })
+      .associateBy(keySelector = { it.info }, valueTransform = { getBreadcrumbs(it.project, it.info) })
   }
 
   @Nls
@@ -74,26 +72,31 @@ internal class RecentLocationsDataModel(
     return result
   }
 
-  private fun calculateItems(project: Project, changed: Boolean): SynchronizedClearableLazy<List<RecentLocationItem>> {
+  private fun calculateItems(changed: Boolean): SynchronizedClearableLazy<List<RecentLocationItem>> {
     return SynchronizedClearableLazy {
-      createPlaceLinePairs(project, changed)
+      createPlaceLinePairs(changed)
     }
   }
 
-  private fun createPlaceLinePairs(project: Project, changed: Boolean): List<RecentLocationItem> {
+  private fun createPlaceLinePairs(changed: Boolean): List<RecentLocationItem> {
     val result = arrayListOf<RecentLocationItem>()
     if (placesSupplier != null) {
+      val project = projects.first()
       for (place in placesSupplier.apply(changed)) {
-        result.add(newLocationItem(place) ?: continue)
+        result.add(newLocationItem(project, place) ?: continue)
       }
     }
     else {
       val maxPlaces = UISettings.getInstance().recentLocationsLimit
-      val places = ContainerUtil.reverse(if (changed) IdeDocumentHistory.getInstance(project).changePlaces
-                                         else IdeDocumentHistory.getInstance(project).backPlaces)
-      for (place in places) {
-        if (result.none { IdeDocumentHistory.getInstance(project).isSame(place, it.info) }) {
-          result.add(newLocationItem(place) ?: continue)
+      // Each project has its own history, the newest place last. A place can have no timestamp, so the stable sort keeps
+      // the order of a history for such places, and one history alone keeps its order.
+      val places = projects.flatMap { project ->
+        val projectPlaces = if (changed) IdeDocumentHistory.getInstance(project).changePlaces else IdeDocumentHistory.getInstance(project).backPlaces
+        projectPlaces.asReversed().map { project to it }
+      }.let { all -> if (projects.size == 1) all else all.sortedByDescending { (_, place) -> place.timeStamp } }
+      for ((project, place) in places) {
+        if (result.none { IdeDocumentHistory.getInstance(it.project).isSame(place, it.info) }) {
+          result.add(newLocationItem(project, place) ?: continue)
         }
         if (result.size >= maxPlaces) {
           break
@@ -103,7 +106,7 @@ internal class RecentLocationsDataModel(
     return result
   }
 
-  private fun newLocationItem(place: PlaceInfo): RecentLocationItem? {
+  private fun newLocationItem(project: Project, place: PlaceInfo): RecentLocationItem? {
     val positionOffset = place.caretPosition
     if (positionOffset == null || !positionOffset.isValid) {
       return null
@@ -118,10 +121,10 @@ internal class RecentLocationsDataModel(
       .joinToString("\n") { fileDocument.getText(it) }
       .ifEmpty { getEmptyFileText() }
     val linesShift = if (ranges.isNotEmpty()) fileDocument.getLineNumber(ranges[0].startOffset) else 0
-    return RecentLocationItem(place, documentText, linesShift, ranges)
+    return RecentLocationItem(project, place, documentText, linesShift, ranges)
   }
 
-  fun removeItems(project: Project, isChanged: Boolean, items: List<RecentLocationItem>) {
+  fun removeItems(isChanged: Boolean, items: List<RecentLocationItem>) {
     if (isChanged) {
       changedPlaces.drop()
     }
@@ -134,13 +137,13 @@ internal class RecentLocationsDataModel(
       return
     }
 
-    val ideDocumentHistory = IdeDocumentHistory.getInstance(project)
     for (item in items) {
+      val ideDocumentHistory = IdeDocumentHistory.getInstance(item.project)
       for (it in if (isChanged) {
         ideDocumentHistory.changePlaces
       }
       else {
-        ideDocumentHistory.backPlaces.filter { IdeDocumentHistory.getInstance(project).isSame(it, item.info) }
+        ideDocumentHistory.backPlaces.filter { ideDocumentHistory.isSame(it, item.info) }
       }) {
         if (isChanged) {
           ideDocumentHistory.removeChangePlace(it)
@@ -205,6 +208,7 @@ internal class RecentLocationsDataModel(
 }
 
 internal data class RecentLocationItem(
+  @JvmField val project: Project,
   @JvmField val info: PlaceInfo,
   @JvmField val text: String,
   @JvmField val linesShift: Int,
@@ -215,14 +219,16 @@ internal data class RecentLocationItem(
       return false
     }
 
-    return info.file == other.info.file &&
+    return project == other.project &&
+           info.file == other.info.file &&
            linesShift == other.linesShift &&
            text.length == other.text.length &&
            ranges.size == other.ranges.size
   }
 
   override fun hashCode(): Int {
-    var result = info.file.hashCode()
+    var result = project.hashCode()
+    result = 31 * result + info.file.hashCode()
     result = 31 * result + linesShift
     result = 31 * result + text.length
     result = 31 * result + ranges.size

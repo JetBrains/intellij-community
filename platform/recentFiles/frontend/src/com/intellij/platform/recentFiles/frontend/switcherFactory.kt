@@ -65,7 +65,8 @@ private suspend fun createAndShow(
   val parameters = SwitcherLaunchEventParameters(eventCollector?.initialEvent)
   val remoteApi = FileSwitcherApi.getInstance()
   val frontendModels = LinkedHashMap<Project, FrontendRecentFilesModel>()
-  for (frameProject in projectsOfFrame(project)) {
+  // the frame shows the editors of each of its projects
+  for (frameProject in IdeFrameGuests.frameProjectsOf(project)) {
     frontendModels[frameProject] = FrontendRecentFilesModel.getInstanceAsync(frameProject)
   }
 
@@ -79,13 +80,4 @@ private suspend fun createAndShow(
                   frontendModels = frontendModels,
                   remoteApi = remoteApi)
   }
-}
-
-/**
- * The projects whose editors the frame of [project] shows: [project] first, then the owner of the frame and its other frame
- * guests, see [IdeFrameGuests]. A project with a frame of its own is the only project of its frame.
- */
-private fun projectsOfFrame(project: Project): List<Project> {
-  val frameOwner = IdeFrameGuests.frameOwnerOf(project)
-  return (listOf(project, frameOwner) + IdeFrameGuests.frameGuestsOf(frameOwner)).distinct().filter { !it.isDisposed }
 }

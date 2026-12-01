@@ -1,0 +1,151 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.ide.actions
+
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
+import com.intellij.openapi.fileEditor.ex.PlaceInfo
+import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.replaceService
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+/**
+ * [RecentLocationsDataModel] shows the places of every project that the caller names, not only of one, so that a
+ * frame of several projects can show them together, see [IdeFrameGuests.frameProjectsOf].
+ */
+@TestApplication
+internal class RecentLocationsDataModelTest {
+  companion object {
+    private val project1Fixture = projectFixture()
+    private val project2Fixture = projectFixture()
+  }
+
+  private val project1 get() = project1Fixture.get()
+  private val project2 get() = project2Fixture.get()
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
+
+  @Test
+  fun `the back places of every project merge, newest first`() {
+    val placeOfProject1 = placeInfo(timeStamp = 10)
+    val placeOfProject2 = placeInfo(timeStamp = 20)
+    replaceHistory(project1, backPlaces = mutableListOf(placeOfProject1))
+    replaceHistory(project2, backPlaces = mutableListOf(placeOfProject2))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+    val places = model.getPlaces(false)
+
+    assertThat(places.map { it.info }).containsExactly(placeOfProject2, placeOfProject1)
+    assertThat(places.map { it.project }).containsExactly(project2, project1)
+  }
+
+  @Test
+  fun `one history keeps the newest place first, also for places with no timestamp`() {
+    // a place has no timestamp when the platform creates it without one
+    val older = placeInfo(timeStamp = -1)
+    val newer = placeInfo(timeStamp = -1)
+    replaceHistory(project1, backPlaces = mutableListOf(older, newer))
+
+    val model = RecentLocationsDataModel(listOf(project1), null, null)
+
+    assertThat(model.getPlaces(false).map { it.info }).containsExactly(newer, older)
+  }
+
+  @Test
+  fun `a project with no history contributes nothing`() {
+    val placeOfProject1 = placeInfo(timeStamp = 10)
+    replaceHistory(project1, backPlaces = mutableListOf(placeOfProject1))
+    replaceHistory(project2)
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+
+    assertThat(model.getPlaces(false).map { it.info }).containsExactly(placeOfProject1)
+  }
+
+  @Test
+  fun `removing an item removes it from the history of its own project only`() {
+    val placeOfProject1 = placeInfo(timeStamp = 10)
+    val placeOfProject2 = placeInfo(timeStamp = 20)
+    val historyOfProject1 = replaceHistory(project1, backPlaces = mutableListOf(placeOfProject1))
+    val historyOfProject2 = replaceHistory(project2, backPlaces = mutableListOf(placeOfProject2))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+    val itemOfProject2 = model.getPlaces(false).single { it.info === placeOfProject2 }
+
+    model.removeItems(false, listOf(itemOfProject2))
+
+    assertThat(historyOfProject1.backPlaces).containsExactly(placeOfProject1)
+    assertThat(historyOfProject2.backPlaces).isEmpty()
+  }
+
+  private fun placeInfo(timeStamp: Long): PlaceInfo {
+    val document = EditorFactory.getInstance().createDocument("line1\nline2\nline3\n")
+    val caretPosition = document.createRangeMarker(0, 0)
+    return PlaceInfo(
+      file = LightVirtualFile("recent-location-$timeStamp.txt"),
+      navigationState = FileEditorState.INSTANCE,
+      editorTypeId = "text-editor",
+      window = null as EditorWindow?,
+      isPreviewTab = false,
+      caretPosition = caretPosition,
+      timeStamp = timeStamp,
+    )
+  }
+
+  private fun replaceHistory(
+    project: Project,
+    changePlaces: MutableList<PlaceInfo> = mutableListOf(),
+    backPlaces: MutableList<PlaceInfo> = mutableListOf(),
+  ): FakeIdeDocumentHistory {
+    val history = FakeIdeDocumentHistory(changePlaces, backPlaces)
+    project.replaceService(IdeDocumentHistory::class.java, history, disposable)
+    return history
+  }
+}
+
+/** Only the places that [RecentLocationsDataModel] reads and writes; every other member is unused by it. */
+private class FakeIdeDocumentHistory(
+  private val changePlaces: MutableList<PlaceInfo>,
+  private val backPlaces: MutableList<PlaceInfo>,
+) : IdeDocumentHistory() {
+  override fun includeCurrentCommandAsNavigation(): Unit = throw UnsupportedOperationException()
+  override fun setCurrentCommandHasMoves(): Unit = throw UnsupportedOperationException()
+  override fun includeCurrentPlaceAsChangePlace(): Unit = throw UnsupportedOperationException()
+  override fun clearHistory(): Unit = throw UnsupportedOperationException()
+  override fun back(): Unit = throw UnsupportedOperationException()
+  override fun forward(): Unit = throw UnsupportedOperationException()
+  override fun isBackAvailable(): Boolean = throw UnsupportedOperationException()
+  override fun isForwardAvailable(): Boolean = throw UnsupportedOperationException()
+  override fun navigatePreviousChange(): Unit = throw UnsupportedOperationException()
+  override fun navigateNextChange(): Unit = throw UnsupportedOperationException()
+  override fun isNavigatePreviousChangeAvailable(): Boolean = throw UnsupportedOperationException()
+  override fun isNavigateNextChangeAvailable(): Boolean = throw UnsupportedOperationException()
+  override fun getChangedFiles(): List<VirtualFile> = throw UnsupportedOperationException()
+  override fun prepareHistorySnapshot(): NavigationHistorySnapshot = throw UnsupportedOperationException()
+  override fun getChangePlaces(): List<PlaceInfo> = changePlaces
+  override fun getBackPlaces(): List<PlaceInfo> = backPlaces
+  override fun getForwardPlaces(): List<PlaceInfo> = throw UnsupportedOperationException()
+  override fun removeChangePlace(placeInfo: PlaceInfo) {
+    changePlaces.remove(placeInfo)
+  }
+
+  override fun removeBackPlace(placeInfo: PlaceInfo) {
+    backPlaces.remove(placeInfo)
+  }
+
+  override fun gotoPlaceInfo(info: PlaceInfo): Unit = throw UnsupportedOperationException()
+  override fun gotoPlaceInfo(info: PlaceInfo, focusEditor: Boolean): Unit = throw UnsupportedOperationException()
+  override fun onSelectionChanged(): Unit = throw UnsupportedOperationException()
+  override fun reallyExcludeCurrentCommandAsNavigation(): Unit = throw UnsupportedOperationException()
+  override fun isSame(first: PlaceInfo, second: PlaceInfo): Boolean = first.file == second.file && first.navigationState == second.navigationState
+}
