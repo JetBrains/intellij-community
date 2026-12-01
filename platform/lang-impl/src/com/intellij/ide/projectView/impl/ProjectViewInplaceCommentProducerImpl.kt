@@ -67,12 +67,12 @@ private fun <T> isFile(node: AbstractTreeNode<T>): Boolean = node.getVirtualFile
 
 // To be used in Rider once it migrates from legacy logic, don't change the signature and/or visibility.
 fun appendInplaceComments(appender: InplaceCommentAppender, project: Project?, file: VirtualFile?) {
-  val fileAttributes = getFileAttributes(file)
-  if (fileAttributes != null) {
+  val timeAndSize = getFileTimeAndSize(file)
+  if (timeAndSize != null) {
     appender.append("  ", SimpleTextAttributes.REGULAR_ATTRIBUTES)
     val attributes = SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES
-    appender.append(DateFormatUtil.formatDateTime(fileAttributes.lastModifiedTime().toMillis()), attributes)
-    appender.append(", " + StringUtil.formatFileSize(fileAttributes.size()), attributes)
+    appender.append(DateFormatUtil.formatDateTime(timeAndSize.timestamp), attributes)
+    appender.append(", " + StringUtil.formatFileSize(timeAndSize.size), attributes)
   }
 
   if (Registry.`is`("show.last.visited.timestamps") && file != null && project != null) {

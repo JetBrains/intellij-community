@@ -14,7 +14,8 @@ import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.ide.productMode.IdeProductMode
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.psi.PsiDirectory
 import com.intellij.util.SmartList
 import org.jetbrains.annotations.ApiStatus
@@ -115,7 +116,10 @@ internal fun getSelectedLibrary(userObjectsPath: Array<out Any?>?): LibraryOrder
   return ModuleRootManager.getInstance(module).fileIndex.getOrderEntryForFile(directory.virtualFile) as? LibraryOrderEntry
 }
 
-internal fun getFileAttributes(file: VirtualFile?): BasicFileAttributes? {
+/** The modification time of a file in milliseconds and its size in bytes. */
+internal data class FileTimeAndSize(val timestamp: Long, val size: Long)
+
+internal fun getFileTimeAndSize(file: VirtualFile?): FileTimeAndSize? {
   val ioFile = try {
     getFilePath(file)
   }
@@ -123,7 +127,11 @@ internal fun getFileAttributes(file: VirtualFile?): BasicFileAttributes? {
     // some implementations don't support this, pretend attributes don't exist
     null
   }
-  return getFileAttributes(ioFile)
+  if (file != null && ioFile != null && isRemoteEelPath(ioFile)) {
+    return FileTimeAndSize(file.timeStamp, file.length)
+  }
+  val fileAttributes = getFileAttributes(ioFile) ?: return null
+  return FileTimeAndSize(fileAttributes.lastModifiedTime().toMillis(), fileAttributes.size())
 }
 
 private fun getFileAttributes(ioFile: Path?): BasicFileAttributes? {
@@ -137,11 +145,6 @@ private fun getFileAttributes(ioFile: Path?): BasicFileAttributes? {
 }
 
 internal fun getFileTimestamp(file: VirtualFile?): Long? {
-  if (IdeProductMode.isLight && !IdeProductMode.isMonolithLight) {
-    // Direct file access through EEL is too slow. Use VFS instead.
-    // No check for isInLocalFileSystem because "local" doesn't make sense for remote Light.
-    return if (file?.isDirectory == false) file.timeStamp else null
-  }
   val ioFile = try {
     getFilePath(file)
   }
@@ -149,8 +152,17 @@ internal fun getFileTimestamp(file: VirtualFile?): Long? {
     // some implementations don't support this, use whatever time stamp VirtualFile provides
     return file?.timeStamp
   }
+  if (file != null && ioFile != null && isRemoteEelPath(ioFile)) {
+    return file.timeStamp
+  }
   return getFileAttributes(ioFile)?.lastModifiedTime()?.toMillis()
 }
 
 private fun getFilePath(file: VirtualFile?) =
   if (file == null || file.isDirectory || !file.isInLocalFileSystem) null else file.toNioPath()
+
+/**
+ * True when [path] belongs to a remote Eel environment, such as WSL or a Docker container.
+ * A direct read of such a path is a round trip to the environment. The VFS holds the same values without it.
+ */
+private fun isRemoteEelPath(path: Path): Boolean = path.getEelDescriptor() != LocalEelDescriptor
