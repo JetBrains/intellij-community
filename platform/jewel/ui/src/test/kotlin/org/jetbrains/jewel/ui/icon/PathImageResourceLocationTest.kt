@@ -2,16 +2,21 @@
 package org.jetbrains.jewel.ui.icon
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.intellij.platform.icons.impl.design.DefaultSRGB
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
+import java.io.InputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
- * Pins which file a stroked icon is read from.
+ * Pins which file a stroked icon, a dark icon and a bitmap are read from.
  *
  * An icon may ship a hand-authored stroke variant: a separate drawing of the same glyph, already reduced to an outline.
  * Recoloring the base drawing is not a substitute for it — `strokeVariant.svg` is a filled shape inside an outline
@@ -19,6 +24,9 @@ import org.junit.Test
  * `strokeVariant_stroke.svg` holds. Icons that ship no such variant have to keep resolving to their base file.
  */
 internal class PathImageResourceLocationTest {
+    /** Registers the Compose graphics, which decode a bitmap, as a Compose window does in the IDE. */
+    @get:Rule val compose: ComposeContentTestRule = createComposeRule()
+
     @Test
     fun `a stroked icon resolves its hand-authored stroke variant`() {
         val resolved = location("icons/strokeVariant.svg").resolve(stroked = true, isDark = false)
@@ -94,9 +102,131 @@ internal class PathImageResourceLocationTest {
 
     @Test
     fun `a dark size variant reads its own dark file`() {
-        val resolved = location("icons/search@20x20.svg").resolveOrBase(DefaultImageModifiers(isDark = true))
+        val resolved = location("icons/search@20x20.svg").resolve(DefaultImageModifiers(isDark = true))
 
         assertEquals(contentOf("icons/search@20x20_dark.svg"), resolved.data.decodeToString())
+    }
+
+    @Test
+    fun `a dark icon without its own dark file takes the base file`() {
+        // `strokeVariant.svg` has no `_dark` file
+        val resolved = location("icons/strokeVariant.svg").resolve(DefaultImageModifiers(isDark = true))
+
+        assertEquals(contentOf("icons/strokeVariant.svg"), resolved.data.decodeToString())
+    }
+
+    @Test
+    fun `a bitmap takes its 2x file for a paint larger than the image`() {
+        // `bitmap.png` is 4x4 and `bitmap@2x.png` is 8x8. Neither has a `_dark` file.
+        for (isDark in listOf(false, true)) {
+            val resource =
+                ComposeImageResourceProvider()
+                    .loadImage(location("icons/bitmap.png"), DefaultImageModifiers(isDark = isDark))
+                    as ComposeScaledBitmapImageResource
+
+            assertEquals("dark: $isDark", 4 to 4, resource.width to resource.height)
+            val normal = resource.bitmapFor(4, 4)
+            assertEquals("dark: $isDark, density 1", 4 to 1, normal.first.width to normal.second)
+            val retina = resource.bitmapFor(8, 8)
+            assertEquals("dark: $isDark, density 2", 8 to 2, retina.first.width to retina.second)
+        }
+    }
+
+    @Test
+    fun `a stroked bitmap without a stroke file takes its 2x file`() {
+        val resource =
+            ComposeImageResourceProvider().loadImage(location("icons/bitmap.png"), STROKED)
+                as ComposeScaledBitmapImageResource
+
+        assertEquals(4 to 4, resource.width to resource.height)
+        val retina = resource.bitmapFor(8, 8)
+        assertEquals(8 to 2, retina.first.width to retina.second)
+    }
+
+    @Test
+    fun `a stroked bitmap with only a 2x file loads`() {
+        val classLoader = FileClassLoader(mapOf("icons/only@2x.png" to "icons/bitmap@2x.png"))
+
+        val resource =
+            ComposeImageResourceProvider().loadImage(PathImageResourceLocation("icons/only.png", classLoader), STROKED)
+                as ComposeScaledBitmapImageResource
+
+        assertEquals(4 to 4, resource.width to resource.height)
+    }
+
+    @Test
+    fun `a stroked bitmap with a stroke file takes that file and no 2x file`() {
+        // the stroke file is 8x8, so its size shows which file loaded
+        val classLoader =
+            FileClassLoader(
+                mapOf(
+                    "icons/s.png" to "icons/bitmap.png",
+                    "icons/s@2x.png" to "icons/bitmap@2x.png",
+                    "icons/s_stroke.png" to "icons/bitmap@2x.png",
+                )
+            )
+
+        val resource =
+            ComposeImageResourceProvider().loadImage(PathImageResourceLocation("icons/s.png", classLoader), STROKED)
+                as ComposeScaledBitmapImageResource
+
+        assertEquals(8 to 8, resource.width to resource.height)
+        assertEquals(1, resource.bitmapFor(16, 16).second)
+    }
+
+    @Test
+    fun `a dark bitmap with only a light 2x file does not mix dark and light artwork`() {
+        // the dark file is 8x8, so its size shows which file loaded
+        val classLoader =
+            FileClassLoader(
+                mapOf(
+                    "icons/d.png" to "icons/bitmap.png",
+                    "icons/d_dark.png" to "icons/bitmap@2x.png",
+                    "icons/d@2x.png" to "icons/bitmap@2x.png",
+                )
+            )
+
+        val resource =
+            ComposeImageResourceProvider()
+                .loadImage(PathImageResourceLocation("icons/d.png", classLoader), DefaultImageModifiers(isDark = true))
+                as ComposeScaledBitmapImageResource
+
+        assertEquals(8 to 8, resource.width to resource.height)
+        assertEquals("the light 2x file was used", 1, resource.bitmapFor(16, 16).second)
+    }
+
+    @Test
+    fun `a bitmap in the root of the class loader takes its 2x file`() {
+        val classLoader =
+            FileClassLoader(mapOf("root.png" to "icons/bitmap.png", "root@2x.png" to "icons/bitmap@2x.png"))
+        for (isDark in listOf(false, true)) {
+            val resource =
+                ComposeImageResourceProvider()
+                    .loadImage(
+                        PathImageResourceLocation("root.png", classLoader),
+                        DefaultImageModifiers(isDark = isDark),
+                    ) as ComposeScaledBitmapImageResource
+
+            assertEquals("dark: $isDark", 4 to 4, resource.width to resource.height)
+            assertEquals("dark: $isDark", 8 to 2, resource.bitmapFor(8, 8).let { it.first.width to it.second })
+        }
+    }
+
+    @Test
+    fun `a bitmap reads each file one time at most`() {
+        for (isDark in listOf(false, true)) {
+            val classLoader =
+                FileClassLoader(mapOf("icons/b.png" to "icons/bitmap.png", "icons/b@2x.png" to "icons/bitmap@2x.png"))
+
+            ComposeImageResourceProvider()
+                .loadImage(
+                    PathImageResourceLocation("icons/b.png", classLoader),
+                    DefaultImageModifiers(isDark = isDark),
+                )
+
+            val repeated = classLoader.reads.groupingBy { it }.eachCount().filterValues { it > 1 }
+            assertEquals("dark: $isDark, the files read more than one time", emptyMap<String, Int>(), repeated)
+        }
     }
 
     private fun location(path: String) = PathImageResourceLocation(path, javaClass.classLoader)
@@ -105,4 +235,22 @@ internal class PathImageResourceLocationTest {
         checkNotNull(javaClass.classLoader.getResourceAsStream(path)) { "missing test resource: $path" }
             .use { it.readBytes() }
             .decodeToString()
+
+    /**
+     * A class loader that has only the resources of [files]: each key is a resource name, and its value is the test
+     * resource that it reads. It records the name of each read in [reads].
+     */
+    private class FileClassLoader(private val files: Map<String, String>) : ClassLoader(null) {
+        val reads = mutableListOf<String>()
+
+        override fun getResourceAsStream(name: String): InputStream? {
+            reads += name
+            val file = files[name] ?: return null
+            return PathImageResourceLocationTest::class.java.classLoader.getResourceAsStream(file)
+        }
+    }
+
+    private companion object {
+        val STROKED = DefaultImageModifiers(stroke = DefaultSRGB.fromHex("#FF0000"))
+    }
 }

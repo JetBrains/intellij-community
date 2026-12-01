@@ -2,19 +2,28 @@
 package org.jetbrains.jewel.ui.icon
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asComposeColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope.Companion.DefaultBlendMode
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
+import com.intellij.platform.icons.design.BlendMode as IconsBlendMode
 import com.intellij.platform.icons.design.Color
 import com.intellij.platform.icons.design.px
 import com.intellij.platform.icons.filters.ColorFilter
+import com.intellij.platform.icons.impl.filters.TintBlend
+import com.intellij.platform.icons.impl.filters.TintColorFilter
 import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
 import com.intellij.platform.icons.impl.rendering.nested
 import com.intellij.platform.icons.rendering.BitmapImageResource
@@ -26,6 +35,9 @@ import com.intellij.platform.icons.rendering.ScalingContext
 import com.intellij.platform.icons.scale.fitArea
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jewel.foundation.InternalJewelApi
+import org.jetbrains.skia.BlendMode as SkiaBlendMode
+import org.jetbrains.skia.ColorFilter as SkiaColorFilter
+import org.jetbrains.skia.ColorMatrix as SkiaColorMatrix
 
 /** A [LayerPaintingContext] implementation that delegates drawing operations to a Compose [DrawScope]. */
 @InternalJewelApi
@@ -140,15 +152,36 @@ public class ComposeLayerPaintingContext(
         alpha: Float,
         colorFilter: ColorFilter?,
     ) {
+        // The override of the layer comes first, then the filter of the call, then the filter of the load.
+        val filter = overrideColorFilter ?: colorFilter ?: (image as? ComposeImageResource)?.modifiers?.colorFilter
         when (image) {
             is BitmapImageResource -> {
-                drawImage(image, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, colorFilter)
+                drawImage(image, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, filter)
             }
             is RescalableImageResource -> {
-                drawImage(image, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, colorFilter)
+                drawImage(image, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, filter)
             }
             is ComposePainterImageResource -> {
-                drawComposeImage(image, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, colorFilter)
+                drawComposeImage(image, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, filter)
+            }
+            is ComposeScaledBitmapImageResource -> {
+                val targetWidth = width ?: image.width
+                val targetHeight = height ?: image.height
+                val (bitmap, scale) = image.bitmapFor(targetWidth, targetHeight)
+                // the source rectangle is in the pixels of the bitmap
+                drawComposeImage(
+                    bitmap.toView(),
+                    x,
+                    y,
+                    targetWidth,
+                    targetHeight,
+                    srcX * scale,
+                    srcY * scale,
+                    srcWidth?.times(scale),
+                    srcHeight?.times(scale),
+                    alpha,
+                    filter,
+                )
             }
         }
     }
@@ -220,13 +253,12 @@ public class ComposeLayerPaintingContext(
         if (srcWidth == 0 || srcHeight == 0) return
         val targetSize = IntSize(width ?: image.width, height ?: image.height)
         val painter = image.painterFor(targetSize.width, targetSize.height, scaling)
+        val size = Size(targetSize.width.toFloat(), targetSize.height.toFloat())
         drawScope.translate(x.toFloat(), y.toFloat()) {
-            with(painter) {
-                draw(
-                    Size(targetSize.width.toFloat(), targetSize.height.toFloat()),
-                    alpha * this@ComposeLayerPaintingContext.alpha,
-                    convertColorFilter(colorFilter ?: image.modifiers?.colorFilter),
-                )
+            drawTinted(Rect(Offset.Zero, size), alpha * this@ComposeLayerPaintingContext.alpha, colorFilter) {
+                drawAlpha,
+                drawColorFilter ->
+                with(painter) { draw(size, drawAlpha, drawColorFilter) }
             }
         }
     }
@@ -248,18 +280,110 @@ public class ComposeLayerPaintingContext(
         if (image.size.width == 0 || image.size.height == 0) return
         val targetSize = IntSize(width ?: image.size.width, height ?: image.size.height)
         if (targetSize.width == 0 || targetSize.height == 0) return
-        drawScope.drawImage(
-            image.imageBitmap,
-            IntOffset(srcX, srcY),
-            IntSize(srcWidth ?: image.size.width, srcHeight ?: image.size.height),
-            dstOffset = IntOffset(x, y),
-            dstSize = targetSize,
-            alpha = alpha * this.alpha,
-            colorFilter = convertColorFilter(colorFilter),
-            filterQuality = FilterQuality.Low,
-        )
+        val bounds = Rect(Offset(x.toFloat(), y.toFloat()), targetSize.toSize())
+        drawTinted(bounds, alpha * this.alpha, colorFilter) { drawAlpha, drawColorFilter ->
+            drawImage(
+                image.imageBitmap,
+                IntOffset(srcX, srcY),
+                IntSize(srcWidth ?: image.size.width, srcHeight ?: image.size.height),
+                dstOffset = IntOffset(x, y),
+                dstSize = targetSize,
+                alpha = drawAlpha,
+                colorFilter = drawColorFilter,
+                filterQuality = FilterQuality.Low,
+            )
+        }
     }
 
-    private fun convertColorFilter(colorFilter: ColorFilter?): androidx.compose.ui.graphics.ColorFilter? =
-        (overrideColorFilter ?: colorFilter)?.toCompose()
+    /**
+     * Calls [draw] to paint an image in [bounds] with [colorFilter]. The result agrees with [TintBlend], the shared
+     * definition of the tint.
+     *
+     * An [IconsBlendMode.SrcIn] tint gives the alpha of the image times the alpha of the tint, so [draw] paints with
+     * the Compose filter. A Compose tint in another mode composites with source-over, so it also paints the transparent
+     * pixels. For such a tint, [draw] paints the image two times in nested layers. The first draw blends the tint with
+     * the pixel color made opaque. The second draw masks the result by the alpha of the image with [BlendMode.DstIn].
+     * Both layers are restored also when [draw] throws.
+     */
+    private fun drawTinted(
+        bounds: Rect,
+        alpha: Float,
+        colorFilter: ColorFilter?,
+        draw: DrawScope.(alpha: Float, colorFilter: androidx.compose.ui.graphics.ColorFilter?) -> Unit,
+    ) {
+        val tint = colorFilter as? TintColorFilter
+        if (tint == null || !tint.blendMode.needsAlphaMask()) {
+            drawScope.draw(alpha, colorFilter?.toCompose())
+            return
+        }
+        val canvas = drawScope.drawContext.canvas
+        canvas.withSaveLayer(bounds, Paint()) {
+            drawScope.draw(1f, tint.toOpaqueBlend())
+            val mask =
+                Paint().apply {
+                    blendMode = BlendMode.DstIn
+                    this.alpha = alpha
+                }
+            canvas.withSaveLayer(bounds, mask) { drawScope.draw(1f, null) }
+        }
+    }
 }
+
+/** Makes each pixel opaque and keeps its straight color. The matrix of Skia works on straight colors. */
+private val opaqueColorFilter =
+    SkiaColorFilter.makeMatrix(
+        SkiaColorMatrix(
+            1f,
+            0f,
+            0f,
+            0f,
+            0f, //
+            0f,
+            1f,
+            0f,
+            0f,
+            0f, //
+            0f,
+            0f,
+            1f,
+            0f,
+            0f, //
+            0f,
+            0f,
+            0f,
+            0f,
+            1f,
+        )
+    )
+
+/**
+ * The blend of the tint with the pixel color made opaque. The result is the color of [TintBlend], but it is opaque
+ * everywhere, also on a transparent pixel. A [BlendMode.DstIn] mask must restore the alpha of the image.
+ */
+private fun TintColorFilter.toOpaqueBlend(): androidx.compose.ui.graphics.ColorFilter =
+    SkiaColorFilter.makeComposed(
+            SkiaColorFilter.makeBlend(color.toCompose().toArgb(), blendMode.toSkia()),
+            opaqueColorFilter,
+        )
+        .asComposeColorFilter()
+
+/** [IconsBlendMode.SrcIn] leaves transparent pixels transparent, so it needs no mask. */
+private fun IconsBlendMode.needsAlphaMask(): Boolean =
+    when (this) {
+        IconsBlendMode.SrcIn -> false
+        IconsBlendMode.Hue,
+        IconsBlendMode.Saturation,
+        IconsBlendMode.Luminosity,
+        IconsBlendMode.Color,
+        IconsBlendMode.Multiply -> true
+    }
+
+private fun IconsBlendMode.toSkia(): SkiaBlendMode =
+    when (this) {
+        IconsBlendMode.SrcIn -> SkiaBlendMode.SRC_IN
+        IconsBlendMode.Hue -> SkiaBlendMode.HUE
+        IconsBlendMode.Saturation -> SkiaBlendMode.SATURATION
+        IconsBlendMode.Luminosity -> SkiaBlendMode.LUMINOSITY
+        IconsBlendMode.Color -> SkiaBlendMode.COLOR
+        IconsBlendMode.Multiply -> SkiaBlendMode.MULTIPLY
+    }

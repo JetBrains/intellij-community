@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Density
 import com.intellij.platform.icons.ImageResourceLocation
 import com.intellij.platform.icons.impl.FileImageResourceLocation
 import com.intellij.platform.icons.impl.UrlImageResourceLocation
+import com.intellij.platform.icons.impl.patchers.AUTHORED_STROKE_VARIANT_SUFFIX
 import com.intellij.platform.icons.impl.patchers.DefaultSvgPatcher
 import com.intellij.platform.icons.impl.patchers.SvgPatchOperation
 import com.intellij.platform.icons.impl.patchers.authoredStrokeSvgPatcher
@@ -37,15 +38,38 @@ import org.w3c.dom.Element
 public class ComposeImageResourceProvider : ImageResourceProvider {
     override fun loadImage(location: ImageResourceLocation, imageModifiers: ImageModifiers?): ImageResource {
         return when (location) {
-            is PathImageResourceLocation ->
-                load(location.path, location.resolve(imageModifiers), imageModifiers) { width, height ->
-                    pathVariant(location, width, height, imageModifiers)
-                }
+            is PathImageResourceLocation -> loadPath(location, imageModifiers)
             is UrlImageResourceLocation -> loadUrl(location.url, imageModifiers)
             // the path is resolved only here, so a relative path is kept as it is in the location
             is FileImageResourceLocation -> loadFile(location, imageModifiers)
             else -> error("Unsupported loader: $location")
         }
+    }
+
+    private fun loadPath(location: PathImageResourceLocation, imageModifiers: ImageModifiers?): ImageResource {
+        if (location.path.substringAfterLast(".").lowercase() == "svg") {
+            return load(location.path, location.resolve(imageModifiers), imageModifiers) { width, height ->
+                pathVariant(location, width, height, imageModifiers)
+            }
+        }
+        val knownModifiers = imageModifiers as? DefaultImageModifiers
+        val stroked = knownModifiers?.stroke != null
+        if (stroked) {
+            // a stroked bitmap takes its hand-drawn `_stroke` file, as in Swing
+            val strokeVariant = location.resolveStrokeVariant()
+            if (strokeVariant != null) {
+                return ComposeScaledBitmapImageResource(strokeVariant.decodeToImageBitmap(), 1, null, imageModifiers)
+            }
+        }
+        // a bitmap has `@2x` variants for a retina display, as for legacy icons; a stroked bitmap takes light artwork
+        val isDark = !stroked && knownModifiers?.isDark == true
+        val bitmaps = location.resolveBitmaps(isDark) ?: error("Resource not found: ${location.path}")
+        return ComposeScaledBitmapImageResource(
+            bitmaps.normal.data.decodeToImageBitmap(),
+            bitmaps.normal.scale,
+            bitmaps.retina?.data?.decodeToImageBitmap(),
+            imageModifiers,
+        )
     }
 
     private fun loadFile(location: FileImageResourceLocation, imageModifiers: ImageModifiers?): ImageResource {
@@ -94,7 +118,7 @@ public class ComposeImageResourceProvider : ImageResourceProvider {
                     variantLoader,
                 )
             // "xml" -> loader.loadData().decodeToImageVector()
-            else -> ComposeBitmapImageResource(resolved.data.decodeToImageBitmap())
+            else -> ComposeBitmapImageResource(resolved.data.decodeToImageBitmap(), imageModifiers)
         }
 }
 
@@ -111,7 +135,7 @@ private fun pathVariant(
     val path = SizeVariants.variantPath(location.path, width, height) ?: return null
     val variant = PathImageResourceLocation(path, location.classLoader)
     if (!variant.exists()) return null
-    return decodeVariant(path, imageModifiers) { variant.resolveOrBase(imageModifiers) }
+    return decodeVariant(path, imageModifiers) { variant.resolve(imageModifiers) }
 }
 
 /**
@@ -140,13 +164,11 @@ internal fun resolveUrlImage(url: String, imageModifiers: ImageModifiers?): Reso
     val knownModifiers = imageModifiers as? DefaultImageModifiers
     val stroked = knownModifiers?.stroke != null
     if (stroked) {
-        readUrl(variantUrl(url, "_stroke"))?.let {
-            return ResolvedImageResource(it, isAuthoredStrokeVariant = true)
-        }
+        val strokeData = readUrl(variantUrl(url, AUTHORED_STROKE_VARIANT_SUFFIX))
+        if (strokeData != null) return ResolvedImageResource(strokeData, isAuthoredStrokeVariant = true)
     } else if (knownModifiers?.isDark == true) {
-        readUrl(variantUrl(url, "_dark"))?.let {
-            return ResolvedImageResource(it, isAuthoredStrokeVariant = false)
-        }
+        val darkData = readUrl(variantUrl(url, DARK_SUFFIX))
+        if (darkData != null) return ResolvedImageResource(darkData, isAuthoredStrokeVariant = false)
     }
     return readUrl(url)?.let { ResolvedImageResource(it, isAuthoredStrokeVariant = false) }
 }

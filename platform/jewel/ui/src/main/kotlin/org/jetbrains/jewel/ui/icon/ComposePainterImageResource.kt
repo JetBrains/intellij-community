@@ -8,7 +8,6 @@ import com.intellij.platform.icons.impl.rendering.SizeVariantCache
 import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.rendering.ImageModifiers
-import com.intellij.platform.icons.rendering.ImageResource
 import com.intellij.platform.icons.rendering.ScalingContext
 
 /**
@@ -21,9 +20,9 @@ import com.intellij.platform.icons.rendering.ScalingContext
  */
 internal class ComposePainterImageResource(
     val painter: Painter,
-    val modifiers: ImageModifiers?,
+    override val modifiers: ImageModifiers?,
     private val variantLoader: ((width: Int, height: Int) -> Painter?)? = null,
-) : ImageResource {
+) : ComposeImageResource {
     override val width: Int = painter.intrinsicSize.width.fastRoundToInt()
     override val height: Int = painter.intrinsicSize.height.fastRoundToInt()
 

@@ -3,7 +3,6 @@ package com.intellij.platform.icons.impl.intellij
 
 import com.intellij.openapi.util.IconLoader
 import com.intellij.platform.icons.IconDescriptor
-import com.intellij.platform.icons.IconManager
 import com.intellij.platform.icons.deferredIconDescriptor
 import com.intellij.platform.icons.iconDescriptor
 import com.intellij.platform.icons.imageIconDescriptor
@@ -15,16 +14,14 @@ import com.intellij.platform.icons.impl.modifiers.SizeVariantModifier
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.modifiers.sizeVariants
-import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.createSwingIcon
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.serialization.json.Json
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.awt.image.BufferedImage
 import javax.swing.Icon
 
@@ -35,24 +32,11 @@ import javax.swing.Icon
  */
 @TestApplication
 class SizeVariantPolicyTest {
-  private var previousIconManager: IconManager? = null
-  private var previousRendererManager: IconRendererManager? = null
+  @JvmField
+  @RegisterExtension
+  val iconManagers: IntelliJIconManagerExtension = IntelliJIconManagerExtension(legacyIconLoader = true)
+
   private val classLoader: ClassLoader = SizeVariantPolicyTest::class.java.classLoader
-
-  @BeforeEach
-  fun setUp() {
-    previousIconManager = runCatching { IconManager.getInstance() }.getOrNull()
-    previousRendererManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
-    IntelliJIconManager.activate()
-    IconLoader.activate()
-  }
-
-  @AfterEach
-  fun tearDown() {
-    IconLoader.deactivate()
-    previousIconManager?.let { IconManager.activate(it) }
-    previousRendererManager?.let { IconRendererManager.activate(it) }
-  }
 
   // ---- policies on a plain image ----
 
