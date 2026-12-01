@@ -18,9 +18,11 @@ class CoreJvmTargetVersionsProviderService : JvmTargetVersionsProviderService(),
     companion object {
         private val KOTLIN_14_JVM_TARGETS = setOf(JVM_1_8, JVM_9, JVM_10, JVM_11, JVM_12, JVM_13, JVM_14, JVM_15)
 
-        private val kotlinToJvmTargetVersions: Map<Version, Set<TargetJvmVersion>> = mapOf(
-          Versions.KOTLIN to KOTLIN_14_JVM_TARGETS,
-        )
+        private val kotlinToJvmTargetVersions: Map<Version, Set<TargetJvmVersion>> by lazy {
+            mapOf(
+                Versions.KOTLIN to KOTLIN_14_JVM_TARGETS,
+            )
+        }
 
         private fun listSupportedJvmTargetVersions(kotlinVersion: Version) =
             kotlinToJvmTargetVersions[kotlinVersion] ?: error("Kotlin version $kotlinVersion is not associated with any jvm targets")

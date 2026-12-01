@@ -2,7 +2,6 @@
 
 package org.jetbrains.kotlin.tools.projectWizard
 
-import com.intellij.openapi.progress.Cancellation
 import org.jetbrains.kotlin.tools.projectWizard.compatibility.DependencyVersionStore
 import org.jetbrains.kotlin.tools.projectWizard.library.LibraryDescriptor
 import org.jetbrains.kotlin.tools.projectWizard.library.LibraryType
@@ -58,9 +57,7 @@ object Dependencies {
     }
 
     val JUNIT: LibraryDescriptor by lazy {
-        Cancellation.forceNonCancellableSectionInClassInitializer {
-            registerMavenLibrary(DefaultRepository.MAVEN_CENTRAL, "junit", "junit", "4.13.2")
-        }
+        registerMavenLibrary(DefaultRepository.MAVEN_CENTRAL, "junit", "junit", "4.13.2")
     }
     val JUNIT5: MavenLibraryDescriptor by lazy {
         registerMavenLibrary(

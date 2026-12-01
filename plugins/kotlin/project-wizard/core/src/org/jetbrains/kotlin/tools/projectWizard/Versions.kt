@@ -20,33 +20,33 @@ object Versions {
         return Version.fromString(version)
     }
 
-    val KOTLIN = loadVersion("2.4.21") { kotlinPluginVersion }
-    val KOTLIN_FOR_COMPOSE = loadVersion("1.7.20") { kotlinForComposeVersion }
-    val COMPOSE_COMPILER_EXTENSION = loadVersion("1.3.2") { composeCompilerExtension }
+    val KOTLIN: Version by lazy { loadVersion("2.4.21") { kotlinPluginVersion } }
+    val KOTLIN_FOR_COMPOSE: Version by lazy { loadVersion("1.7.20") { kotlinForComposeVersion } }
+    val COMPOSE_COMPILER_EXTENSION: Version by lazy { loadVersion("1.3.2") { composeCompilerExtension } }
     val GRADLE = Version.fromString("8.1.1")
-    val JUNIT = Dependencies.JUNIT.version
-    val JUNIT5 = Dependencies.JUNIT5.version
+    val JUNIT: Version by lazy { Dependencies.JUNIT.version }
+    val JUNIT5: Version by lazy { Dependencies.JUNIT5.version }
 
     object ANDROID {
-        val ANDROID_MATERIAL = Dependencies.ANDROID.MATERIAL.version
-        val ANDROIDX_APPCOMPAT = Dependencies.ANDROID.APP_COMPAT.version
-        val ANDROIDX_CONSTRAINTLAYOUT = Dependencies.ANDROID.CONSTRAINT_LAYOUT.version
-        val ANDROIDX_COMPOSE = Dependencies.ANDROID.COMPOSE_UI.version
-        val ANDROIDX_ACTIVITY = Dependencies.ANDROID.ACTIVITY.version
+        val ANDROID_MATERIAL: Version by lazy { Dependencies.ANDROID.MATERIAL.version }
+        val ANDROIDX_APPCOMPAT: Version by lazy { Dependencies.ANDROID.APP_COMPAT.version }
+        val ANDROIDX_CONSTRAINTLAYOUT: Version by lazy { Dependencies.ANDROID.CONSTRAINT_LAYOUT.version }
+        val ANDROIDX_COMPOSE: Version by lazy { Dependencies.ANDROID.COMPOSE_UI.version }
+        val ANDROIDX_ACTIVITY: Version by lazy { Dependencies.ANDROID.ACTIVITY.version }
     }
 
     object KOTLINX {
-        val KOTLINX_HTML = Dependencies.KOTLINX.KOTLINX_HTML.version
-        val KOTLINX_NODEJS = Dependencies.KOTLINX.KOTLINX_NODEJS.version
+        val KOTLINX_HTML: Version by lazy { Dependencies.KOTLINX.KOTLINX_HTML.version }
+        val KOTLINX_NODEJS: Version by lazy { Dependencies.KOTLINX.KOTLINX_NODEJS.version }
     }
 
     object JS_WRAPPERS {
-        val KOTLIN_REACT = Dependencies.JS_WRAPPERS.KOTLIN_REACT.version
-        val KOTLIN_REACT_DOM = Dependencies.JS_WRAPPERS.KOTLIN_REACT_DOM.version
-        val KOTLIN_EMOTION = Dependencies.JS_WRAPPERS.KOTLIN_EMOTION.version
-        val KOTLIN_REACT_ROUTER_DOM = Dependencies.JS_WRAPPERS.KOTLIN_REACT_ROUTER_DOM.version
-        val KOTLIN_REDUX = Dependencies.JS_WRAPPERS.KOTLIN_REDUX.version
-        val KOTLIN_REACT_REDUX = Dependencies.JS_WRAPPERS.KOTLIN_REACT_REDUX.version
+        val KOTLIN_REACT: Version by lazy { Dependencies.JS_WRAPPERS.KOTLIN_REACT.version }
+        val KOTLIN_REACT_DOM: Version by lazy { Dependencies.JS_WRAPPERS.KOTLIN_REACT_DOM.version }
+        val KOTLIN_EMOTION: Version by lazy { Dependencies.JS_WRAPPERS.KOTLIN_EMOTION.version }
+        val KOTLIN_REACT_ROUTER_DOM: Version by lazy { Dependencies.JS_WRAPPERS.KOTLIN_REACT_ROUTER_DOM.version }
+        val KOTLIN_REDUX: Version by lazy { Dependencies.JS_WRAPPERS.KOTLIN_REDUX.version }
+        val KOTLIN_REACT_REDUX: Version by lazy { Dependencies.JS_WRAPPERS.KOTLIN_REACT_REDUX.version }
     }
 
     /**
@@ -54,13 +54,13 @@ object Versions {
      * use [org.jetbrains.kotlin.tools.projectWizard.compatibility.GradleToPluginsCompatibilityStore]
      */
     object GRADLE_PLUGINS {
-        val ANDROID = loadVersion("7.3.1") { gradleAndroidVersion }
-        val MIN_KOTLIN_FOOJAY_VERSION = loadVersion("1.5.30") { minKotlinFoojayVersion }
+        val ANDROID: Version by lazy { loadVersion("7.3.1") { gradleAndroidVersion } }
+        val MIN_KOTLIN_FOOJAY_VERSION: Version by lazy { loadVersion("1.5.30") { minKotlinFoojayVersion } }
     }
 
     object MAVEN_PLUGINS {
-        val SUREFIRE = loadVersion("2.22.2") { surefireVersion }
-        val FAILSAFE = loadVersion("2.22.2") { failsafeVersion }
-        val CODEHAUS_MOJO_EXEC = loadVersion("1.6.0") { codehausMojoExecVersion }
+        val SUREFIRE: Version by lazy { loadVersion("2.22.2") { surefireVersion } }
+        val FAILSAFE: Version by lazy { loadVersion("2.22.2") { failsafeVersion } }
+        val CODEHAUS_MOJO_EXEC: Version by lazy { loadVersion("1.6.0") { codehausMojoExecVersion } }
     }
 }
