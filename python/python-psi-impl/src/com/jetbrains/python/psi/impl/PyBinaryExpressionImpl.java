@@ -128,7 +128,7 @@ public class PyBinaryExpressionImpl extends PyElementImpl implements PyBinaryExp
       // `b` is never evaluated (e.g. an always-truthy `a` in `a or b`).
       return leftContribution.get();
     }
-    return PyUnionType.unionOrUnknown(leftContribution.get(), rightType);
+    return PyTypeUtil.dropLiteralsOfMemberClasses(PyUnionType.unionOrUnknown(leftContribution.get(), rightType));
   }
 
   private boolean isChainedComparison() {
