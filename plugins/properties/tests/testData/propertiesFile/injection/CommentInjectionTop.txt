@@ -1,0 +1,26 @@
+Properties file:CommentInjectionTop.properties
+  PropertiesList
+    PsiComment(Properties:END_OF_LINE_COMMENT)('# language=XML')
+    PsiWhiteSpace('\n')
+    Property{ key = prop1, value = <a>b</a>}
+      Property key: prop1('prop1')
+      PsiElement(Properties:KEY_VALUE_SEPARATOR)('=')
+      PropertyValueImpl: <a>b</a>('<a>b</a>')
+      XmlFile:CommentInjectionTop.properties
+        PsiElement(XML_DOCUMENT)
+          PsiElement(XML_PROLOG)
+            <empty list>
+          XmlTag:a
+            XmlToken:XML_START_TAG_START('<')
+            XmlToken:XML_NAME('a')
+            XmlToken:XML_TAG_END('>')
+            XmlText
+              XmlToken:XML_DATA_CHARACTERS('b')
+            XmlToken:XML_END_TAG_START('</')
+            XmlToken:XML_NAME('a')
+            XmlToken:XML_TAG_END('>')
+    PsiWhiteSpace('\n')
+    Property{ key = noInjection, value = <a/>}
+      Property key: noInjection('noInjection')
+      PsiElement(Properties:KEY_VALUE_SEPARATOR)('=')
+      PropertyValueImpl: <a/>('<a/>')

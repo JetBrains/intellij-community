@@ -38,6 +38,7 @@ jvm_library(
         "//plugins/properties/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//plugins/IntelliLang:langInjection",
     ],
     deps = [
         # do not sort,

@@ -71,5 +71,6 @@
     <orderEntry type="module" module-name="intellij.platform.editor.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.langInjection" scope="RUNTIME" />
   </component>
 </module>
