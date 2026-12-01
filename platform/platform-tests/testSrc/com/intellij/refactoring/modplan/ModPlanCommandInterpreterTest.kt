@@ -2,9 +2,11 @@
 package com.intellij.refactoring.modplan
 
 import com.intellij.modcommand.ActionContext
+import com.intellij.modcommand.FutureVirtualFile
 import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.modcommand.ModEditOptions
+import com.intellij.modcommand.ModNavigate
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiDocumentManager
@@ -37,6 +39,25 @@ class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
         answered.passValue(ModCommand.nop())
       }
     }
+  }
+
+  fun `test the command of a plan with a navigation ends with the navigation`() {
+    val file = myFixture.addFileToProject("a.txt", "a")
+    val created = FutureVirtualFile(file.virtualFile.parent, "n.txt", null)
+    val request = requestOf(file)
+
+    val command = inBackground {
+      ModPlanCommandInterpreter.interpret("Title", request, false) { chain ->
+        chain.ask(ModPlanQuestion.Form.of(listOf(flag), null)) { answered ->
+          val edits = listOf(ModPlanEdit.Create(file.virtualFile.parent, "n.txt", "x"), ModPlanEdit.Navigate(created))
+          val plan = ModPlan.createPlan(edits, ModPlanConflicts.EMPTY, "Test", "refactoring.test", file, false) as ModPlan.AcceptedPlan
+          answered.passValue(plan.execution.command)
+        }
+      }
+    } as ModEditOptions<*>
+    val result = inBackground { command.applyOptions(mapOf("flag" to true)) }
+
+    assertEquals(ModNavigate(created, -1, -1, -1), result.unpack().last())
   }
 
   fun `test the answer of a question goes on with the chain`() {

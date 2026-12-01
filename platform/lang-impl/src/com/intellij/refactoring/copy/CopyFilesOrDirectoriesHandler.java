@@ -44,6 +44,7 @@ import com.intellij.psi.impl.file.UpdateAddedFileProcessor;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.SkipOverwriteChoice;
+import com.intellij.refactoring.modplan.copy.impl.ModPlanCopyFlow;
 import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFilesOrDirectoriesUtil;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.util.IncorrectOperationException;
@@ -51,6 +52,7 @@ import com.intellij.util.ObjectUtils;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.MultiMap;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -104,6 +106,7 @@ public class CopyFilesOrDirectoriesHandler extends CopyHandlerDelegateBase imple
 
     defaultTargetDirectory = tryNotNullizeDirectory(project, defaultTargetDirectory);
 
+    if (ModPlanCopyFlow.run(project, elements, defaultTargetDirectory)) return;
     copyAsFiles(elements, defaultTargetDirectory, project);
   }
 
@@ -195,7 +198,8 @@ public class CopyFilesOrDirectoriesHandler extends CopyHandlerDelegateBase imple
     }
   }
 
-  private static @Nullable PsiDirectory getCommonParentDirectory(PsiElement[] elements){
+  @ApiStatus.Internal
+  public static @Nullable PsiDirectory getCommonParentDirectory(PsiElement[] elements){
     PsiDirectory result = null;
 
     for (PsiElement element : elements) {

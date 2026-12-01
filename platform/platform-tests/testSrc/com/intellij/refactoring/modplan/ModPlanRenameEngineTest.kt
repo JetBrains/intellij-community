@@ -27,6 +27,7 @@ import com.intellij.refactoring.rename.RenameInputValidatorEx
 import com.intellij.refactoring.rename.naming.AutomaticRenamer
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.usageView.UsageInfo
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.ModPlanTestUtil
@@ -294,6 +295,17 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refused.reason)
     assertFalse(inBackground { ModPlanRenameRefactoring.getInstance().isSupported(requestOf(file)) })
     assertEmpty(log)
+  }
+
+  /** As the legacy rename needs a dumb-aware processor, an owner that is not dumb aware gives the rename to the legacy one in dumb mode. */
+  fun testOwnerThatIsNotDumbAwareIsNotSupportedInDumbMode() {
+    val file = myFixture.configureByText("a.txt", "a")
+    install()
+    val request = requestOf(file)
+    val isSupported = { inBackground { ModPlanRenameRefactoring.getInstance().isSupported(request) } }
+
+    assertTrue(isSupported())
+    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(project) { isSupported() })
   }
 
   fun testNoSubstituteIsNotApplicable() {

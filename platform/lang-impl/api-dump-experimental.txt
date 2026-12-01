@@ -896,6 +896,55 @@ f:com.intellij.platform.ide.documentation.ActionsKt
 c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - com.intellij.refactoring.BaseRefactoringProcessor
 - *:<init>(com.intellij.psi.PsiElement,java.util.List,com.intellij.refactoring.util.DocCommentPolicy,Z):V
+*f:com.intellij.refactoring.modplan.copy.ModPlanCopyOptions
+- sf:APPENDED_FILES:com.intellij.refactoring.modplan.ModPlanOption
+- sf:NEW_NAME:com.intellij.refactoring.modplan.ModPlanOption
+- sf:OPEN_IN_EDITOR:com.intellij.refactoring.modplan.ModPlanOption
+- sf:OVERWRITTEN_FILES:com.intellij.refactoring.modplan.ModPlanOption
+- sf:TARGET_PATH:com.intellij.refactoring.modplan.ModPlanOption
+- s:findAnsweredDirectoryUrl(com.intellij.openapi.project.Project,com.intellij.refactoring.modplan.ModPlanOptionValues):java.lang.String
+- s:findTargetDirectoryUrl(com.intellij.openapi.project.Project,java.lang.String):java.lang.String
+- s:getTargetPath(com.intellij.openapi.project.Project,java.lang.String):java.lang.String
+*:com.intellij.refactoring.modplan.copy.ModPlanCopyProvider
+- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
+- a:analyze(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.refactoring.modplan.copy.ModPlanCopyProvider$Copy,java.util.Map):com.intellij.refactoring.modplan.ModPlanChain
+- canAppendTo(com.intellij.refactoring.modplan.copy.ModPlanCopyProvider$Copy):Z
+- getCopiedQualifiedNames(com.intellij.refactoring.modplan.copy.ModPlanCopyProvider$Copy):java.util.Map
+- a:isOwner(com.intellij.psi.PsiFile):Z
+- prepareRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder):com.intellij.refactoring.modplan.ModPlanChain
+*f:com.intellij.refactoring.modplan.copy.ModPlanCopyProvider$Copy
+- java.lang.Record
+- <init>(com.intellij.psi.SmartPsiElementPointer,java.util.List,com.intellij.openapi.vfs.VirtualFile,java.lang.String,Z):V
+- declarations():java.util.List
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- isAppendedToTarget():Z
+- newName():java.lang.String
+- original():com.intellij.psi.SmartPsiElementPointer
+- target():com.intellij.openapi.vfs.VirtualFile
+- writeText(java.lang.String):com.intellij.refactoring.modplan.ModPlanEdit
+*f:com.intellij.refactoring.modplan.copy.ModPlanCopyProvider$Target
+- java.lang.Record
+- <init>(java.lang.String,java.lang.String,java.lang.String):V
+- directoryUrl():java.lang.String
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- newDirectoryName():java.lang.String
+- newFileName():java.lang.String
+*f:com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring
+- com.intellij.refactoring.modplan.ModPlanRefactoring
+- *sf:Companion:com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring$Companion
+- <init>():V
+- *sf:askTarget(com.intellij.refactoring.modplan.ModPlanChainBuilder):com.intellij.refactoring.modplan.ModPlanChain
+- chain(com.intellij.refactoring.modplan.ModPlanChainBuilder):com.intellij.refactoring.modplan.ModPlanChain
+- *sf:getInstance():com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring
+- f:hasBinaryCopies(com.intellij.refactoring.modplan.ModPlanRequest):Z
+- id():java.lang.String
+- isSupported(com.intellij.refactoring.modplan.ModPlanRequest):Z
+- title():java.lang.String
+*f:com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring$Companion
+- f:askTarget(com.intellij.refactoring.modplan.ModPlanChainBuilder):com.intellij.refactoring.modplan.ModPlanChain
+- f:getInstance():com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring
 *f:com.intellij.refactoring.modplan.impl.ModPlanSubjectConfirmation
 - com.intellij.refactoring.modplan.ModPlanQuestion$Custom
 - <init>(com.intellij.refactoring.modplan.ModPlanOption,com.intellij.refactoring.modplan.ModPlanOption,java.lang.String,java.util.function.Function,com.intellij.refactoring.modplan.ModPlanQuestion$Form):V

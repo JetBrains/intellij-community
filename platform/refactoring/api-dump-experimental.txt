@@ -198,6 +198,15 @@
 - name():java.lang.String
 - parent():com.intellij.openapi.vfs.VirtualFile
 - text():java.lang.String
+*f:com.intellij.refactoring.modplan.ModPlanEdit$CreateBinary
+- java.lang.Record
+- com.intellij.refactoring.modplan.ModPlanEdit
+- <init>(com.intellij.openapi.vfs.VirtualFile,java.lang.String,B[]):V
+- bytes():B[]
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- name():java.lang.String
+- parent():com.intellij.openapi.vfs.VirtualFile
 *f:com.intellij.refactoring.modplan.ModPlanEdit$CreateDirectory
 - java.lang.Record
 - com.intellij.refactoring.modplan.ModPlanEdit
@@ -221,6 +230,17 @@
 - f:hashCode():I
 - newName():java.lang.String
 - targetDirectory():com.intellij.openapi.vfs.VirtualFile
+*f:com.intellij.refactoring.modplan.ModPlanEdit$Navigate
+- java.lang.Record
+- com.intellij.refactoring.modplan.ModPlanEdit
+- <init>(com.intellij.openapi.vfs.VirtualFile):V
+- <init>(com.intellij.openapi.vfs.VirtualFile,I,I,I):V
+- caret():I
+- f:equals(java.lang.Object):Z
+- file():com.intellij.openapi.vfs.VirtualFile
+- f:hashCode():I
+- selectionEnd():I
+- selectionStart():I
 *f:com.intellij.refactoring.modplan.ModPlanEdit$ReplaceText
 - java.lang.Record
 - com.intellij.refactoring.modplan.ModPlanEdit

@@ -6,6 +6,9 @@ import com.intellij.ide.DataManager
 import com.intellij.navigation.NavigationItem
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.project.DumbModeBlockedFunctionality
+import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.GeneratedSourcesFilter
 import com.intellij.openapi.vfs.ReadonlyStatusHandler
@@ -15,6 +18,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.findElement
+import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.RefactoringUsageCollector
 import com.intellij.refactoring.listeners.RefactoringEventData
 import com.intellij.refactoring.listeners.RefactoringEventListener
@@ -58,6 +62,10 @@ import org.jetbrains.annotations.VisibleForTesting
  * preview also without the answer, as the legacy rename does. If the user cancels the conflicts after the chain asked its questions, the
  * questions are asked again, as the legacy dialog stays open under the conflicts.
  *
+ * In dumb mode, as in the legacy flow: a refactoring whose owner of a subject is not dumb aware is not supported, so the legacy flow runs
+ * and decides; an index that is not ready in a step of the run tells the user that the refactoring waits for the indexing, see
+ * [Result.FAILED].
+ *
  * A refusal [ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED] can also come after the questions. The cause is an element that a question
  * adds, or a usage that the engine cannot edit. Then the flow returns [Result.LEGACY], and the legacy flow asks its questions and searches
  * the usages again.
@@ -98,17 +106,19 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
   @RequiresEdt
   fun run(request: ModPlanRequest, interactive: Boolean, onApplied: () -> Unit): Result {
     val project = request.project()
-    val ui = ModPlanFlowUi.getInstance()
-    // An element in a jar, a binary or a compiled file is not supported, so what is left to check before the questions is that the
-    // files of the targets can be written.
-    val askedFiles = runReadActionBlocking {
-      if (refactoring.isSupported(request)) targetsOf(request)?.let { filesOf(it) } else null
-    } ?: return Result.LEGACY
-    if (!ReadonlyStatusHandler.ensureFilesWritable(project, *askedFiles.toTypedArray())) return Result.CANCELLED
+    return runOrNotifyDumbMode(project, Result.FAILED) {
+      val ui = ModPlanFlowUi.getInstance()
+      // An element in a jar, a binary or a compiled file is not supported, so what is left to check before the questions is that the
+      // files of the targets can be written.
+      val askedFiles = runReadActionBlocking {
+        if (refactoring.isSupported(request)) targetsOf(request)?.let { filesOf(it) } else null
+      } ?: return@runOrNotifyDumbMode Result.LEGACY
+      if (!ReadonlyStatusHandler.ensureFilesWritable(project, *askedFiles.toTypedArray())) return@runOrNotifyDumbMode Result.CANCELLED
 
-    val run = FlowRun(request, interactive, ui, askedFiles, onApplied)
-    val planned = run.plan(request) ?: return Result.CANCELLED
-    return run.proceed(planned, confirm = true)
+      val run = FlowRun(request, interactive, ui, askedFiles, onApplied)
+      val planned = run.plan(request) ?: return@runOrNotifyDumbMode Result.CANCELLED
+      run.proceed(planned, confirm = true)
+    }
   }
 
   /** The targets of the preview of [plan]. By default, the subjects of [request] with [ModPlanRefactoring.targetsNodeText]. */
@@ -273,11 +283,13 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
       val commandName = readyOutcome.plan.execution.commandName
       return ui.previewNonCodeUsages(project, refactoring, commandName, readyOutcome.targets, readyOutcome.targetsNodeText,
                                      readyOutcome.nonCodeUsages) { previewAgain ->
-        if (previewAgain) {
-          planAgain(plannedRun.answers)
-        }
-        else {
-          proceed(plannedRun, confirm = false)
+        runOrNotifyDumbMode(project, Unit) {
+          if (previewAgain) {
+            planAgain(plannedRun.answers)
+          }
+          else {
+            proceed(plannedRun, confirm = false)
+          }
         }
       }
     }
@@ -294,20 +306,22 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
     private fun previewUsages(plannedRun: PlannedRun, readyOutcome: Planned.Ready): Boolean {
       return ui.previewUsages(project, refactoring, readyOutcome.targets, readyOutcome.targetsNodeText, readyOutcome.plan,
                               readyOutcome.nonCodeUsages) { previewAgain, excludedUsages ->
-        when {
-          previewAgain -> planAgain(plannedRun.answers)
-          excludedUsages.isEmpty() -> proceed(plannedRun, confirm = false)
-          else -> {
-            // The shown plan is stale after a change of its files, as for the write of it: the excluded places moved.
-            if (runReadActionBlocking { ModPlanExecutor.staleFiles(readyOutcome.plan.execution) }.isNotEmpty()) {
-              ui.showError(project, refactoring, null)
-              return@previewUsages
+        runOrNotifyDumbMode(project, Unit) {
+          when {
+            previewAgain -> planAgain(plannedRun.answers)
+            excludedUsages.isEmpty() -> proceed(plannedRun, confirm = false)
+            else -> {
+              // The shown plan is stale after a change of its files, as for the write of it: the excluded places moved.
+              if (runReadActionBlocking { ModPlanExecutor.staleFiles(readyOutcome.plan.execution) }.isNotEmpty()) {
+                ui.showError(project, refactoring, null)
+                return@runOrNotifyDumbMode
+              }
+              val excluded = runReadActionBlocking { ModPlanRefactoring.excludedUsagesOf(excludedUsages) }
+              val requestWithoutExcluded =
+                ModPlanChain.withOptionValues(request, plannedRun.answers.with(ModPlanRefactoring.EXCLUDED_USAGES, excluded))
+              inBackground(project, refactoring.title()) { planned(plannedRun.finalStep.run(requestWithoutExcluded), request) }
+                ?.let { proceed(PlannedRun(it, plannedRun.answers, plannedRun.finalStep), confirm = false) }
             }
-            val excluded = runReadActionBlocking { ModPlanRefactoring.excludedUsagesOf(excludedUsages) }
-            val requestWithoutExcluded =
-              ModPlanChain.withOptionValues(request, plannedRun.answers.with(ModPlanRefactoring.EXCLUDED_USAGES, excluded))
-            inBackground(project, refactoring.title()) { planned(plannedRun.finalStep.run(requestWithoutExcluded), request) }
-              ?.let { proceed(PlannedRun(it, plannedRun.answers, plannedRun.finalStep), confirm = false) }
           }
         }
       }
@@ -386,9 +400,12 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
   @RequiresReadLock
   private fun targetsOf(request: ModPlanRequest): List<PsiElement>? = request.subjects().map { it.element() ?: return null }
 
-  /** The files that [CommonRefactoringUtil.checkReadOnlyStatusRecursively] makes writable for [elements]. */
+  /**
+   * The files of the subjects [elements] that must be writable before the questions: by default, the ones that
+   * [CommonRefactoringUtil.checkReadOnlyStatusRecursively] makes writable.
+   */
   @RequiresReadLock
-  private fun filesOf(elements: Collection<PsiElement>): Set<VirtualFile> {
+  protected open fun filesOf(elements: Collection<PsiElement>): Set<VirtualFile> {
     val files = LinkedHashSet<VirtualFile>()
     for (element in elements) {
       if (element is PsiDirectory) {
@@ -404,4 +421,19 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
   /** As in the legacy flow: an undo step of an action started in an editor is local to it, and needs no confirmation. */
   @Suppress("DEPRECATION")
   private fun isGlobalUndo(): Boolean = CommonDataKeys.EDITOR.getData(DataManager.getInstance().dataContext) == null
+}
+
+/**
+ * Runs [action]. If an index that it reads is not ready, as in dumb mode, the user is told that the refactoring is not available while
+ * the IDE indexes, as `BaseRefactoringProcessor.doRun` tells, and [onIndexNotReady] is returned.
+ */
+private fun <T> runOrNotifyDumbMode(project: Project, onIndexNotReady: T, action: () -> T): T {
+  return try {
+    action()
+  }
+  catch (_: IndexNotReadyException) {
+    val message = RefactoringBundle.message("refactoring.dumb.mode.notification")
+    DumbService.getInstance(project).showDumbModeNotificationForFunctionality(message, DumbModeBlockedFunctionality.Refactoring)
+    onIndexNotReady
+  }
 }

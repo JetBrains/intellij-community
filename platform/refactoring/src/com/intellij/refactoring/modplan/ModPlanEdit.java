@@ -99,6 +99,17 @@ public sealed interface ModPlanEdit {
   }
 
   /**
+   * Creates a file of the bytes, as the legacy copy of a binary file, or of a file whose text would lose its BOM or its encoding. LSP
+   * creates only text files, so it cannot apply it.
+   *
+   * @param parent the directory of the new file
+   * @param name   the name of the new file
+   * @param bytes  the content of the new file
+   */
+  record CreateBinary(@NotNull VirtualFile parent, @NotNull @NonNls String name, byte @NotNull [] bytes) implements ModPlanEdit {
+  }
+
+  /**
    * Creates a directory.
    *
    * @param directory the new directory, whose parent exists or is created by an earlier edit
@@ -108,6 +119,22 @@ public sealed interface ModPlanEdit {
       if (!directory.isDirectory()) {
         throw new IllegalArgumentException("Not a directory: " + directory);
       }
+    }
+  }
+
+  /**
+   * Opens the file in the editor after the writes; the file may be created by the plan. The parameters are the ones of
+   * {@link com.intellij.modcommand.ModNavigate}.
+   *
+   * @param file           the file to open
+   * @param selectionStart the selection start; -1 if the selection is not changed
+   * @param selectionEnd   the selection end; -1 if the selection is not changed
+   * @param caret          the caret position; -1 if the caret position is not changed
+   */
+  record Navigate(@NotNull VirtualFile file, int selectionStart, int selectionEnd, int caret) implements ModPlanEdit {
+    /** Opens {@code file} with no change of the selection and of the caret. */
+    public Navigate(@NotNull VirtualFile file) {
+      this(file, -1, -1, -1);
     }
   }
 

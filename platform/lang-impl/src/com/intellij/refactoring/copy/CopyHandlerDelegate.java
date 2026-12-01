@@ -5,10 +5,12 @@ package com.intellij.refactoring.copy;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
+import com.intellij.refactoring.modplan.copy.ModPlanCopyProvider;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.Nullable;
 
-
+/// @deprecated implement {@link ModPlanCopyProvider} instead
+@Deprecated
 public interface CopyHandlerDelegate {
   ExtensionPointName<CopyHandlerDelegate> EP_NAME = ExtensionPointName.create("com.intellij.refactoring.copyHandler");
 

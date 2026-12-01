@@ -6,6 +6,7 @@ import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCreateFile
 import com.intellij.modcommand.ModDeleteFile
 import com.intellij.modcommand.ModMoveFile
+import com.intellij.modcommand.ModNavigate
 import com.intellij.modcommand.ModUpdateFileText
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
@@ -35,12 +36,14 @@ class ModPlanEditTest : BasePlatformTestCase() {
   /** The directory of the project: an anchor that has no file, so the engine takes the file of the first edit. */
   private fun root(): PsiElement = PsiManager.getInstance(project).findDirectory(myFixture.tempDirFixture.getFile("/")!!)!!
 
-  private fun toCommand(vararg edits: ModPlanEdit, anchor: PsiElement? = null): ModCommand? {
+  private fun toCommand(vararg edits: ModPlanEdit, anchor: PsiElement? = null): ModCommand? = toExecution(*edits, anchor = anchor)?.command
+
+  private fun toExecution(vararg edits: ModPlanEdit, anchor: PsiElement? = null): ModPlanExecution? {
     return PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread(Callable {
       runCatching {
         runReadActionBlocking {
           val plan = ModPlan.createPlan(edits.toList(), ModPlanConflicts(emptyList()), "test", "test", anchor ?: root(), false)
-          (plan as? ModPlan.AcceptedPlan)?.execution?.command
+          (plan as? ModPlan.AcceptedPlan)?.execution
         }
       }
     })).getOrThrow()
@@ -178,6 +181,38 @@ class ModPlanEditTest : BasePlatformTestCase() {
     val parts = command!!.unpack()
     assertEquals(listOf("n.txt"), parts.filterIsInstance<ModCreateFile>().map { it.file().name })
     assertEquals(listOf("m.txt"), parts.filterIsInstance<ModMoveFile>().map { it.targetFile().name })
+  }
+
+  fun `test a binary create becomes ModCreateFile with the bytes`() {
+    val directory = myFixture.addFileToProject("d/a.txt", "a").containingDirectory!!.virtualFile
+    val bytes = byteArrayOf(1, 2, 3)
+
+    val command = toCommand(ModPlanEdit.CreateBinary(directory, "n.png", bytes))
+
+    val create = command!!.unpack().filterIsInstance<ModCreateFile>().single()
+    assertEquals("n.png", create.file().name)
+    assertSame(bytes, (create.content() as ModCreateFile.Binary).bytes())
+  }
+
+  fun `test a navigation is not a write of the execution`() {
+    val a = myFixture.addFileToProject("a.txt", "a").virtualFile
+    val create = ModPlanEdit.Create(a.parent, "n.txt", "x")
+    val created = FutureVirtualFile(a.parent, "n.txt", null)
+
+    val withoutNavigation = toExecution(create)!!
+    val withNavigation = toExecution(create, ModPlanEdit.Navigate(created))!!
+
+    assertEquals(withoutNavigation.affectedFiles, withNavigation.affectedFiles)
+    assertEquals(withoutNavigation.writtenFilesAndDirectories, withNavigation.writtenFilesAndDirectories)
+    assertEquals(ModNavigate(created, -1, -1, -1), withNavigation.command.unpack().last())
+  }
+
+  fun `test a navigation keeps its selection and caret`() {
+    val a = myFixture.addFileToProject("a.txt", "abc").virtualFile
+
+    val execution = toExecution(ModPlanEdit.Navigate(a, 1, 2, 2))!!
+
+    assertEquals(ModNavigate(a, 1, 2, 2), execution.command.unpack().last())
   }
 
   fun `test creates destination directories without changing the project`() {

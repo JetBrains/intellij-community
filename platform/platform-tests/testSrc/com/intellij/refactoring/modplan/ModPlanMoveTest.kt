@@ -23,6 +23,7 @@ import com.intellij.refactoring.modplan.move.ModPlanMoveProblem
 import com.intellij.refactoring.modplan.move.ModPlanMoveProvider
 import com.intellij.refactoring.modplan.move.ModPlanMoveRefactoring
 import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFileHandler
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.usageView.UsageInfo
@@ -214,6 +215,16 @@ class ModPlanMoveTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refusal.reason)
     assertEquals(ModPlanMoveProblem.ALREADY_IN_DESTINATION.message(), refusal.message)
     assertNotNull(root().findFileByRelativePath("d/a.txt"))
+  }
+
+  /** As the legacy move needs a dumb-aware processor, an owner that is not dumb aware gives the move to the legacy one in dumb mode. */
+  fun `test a file of an owner that is not dumb aware is not supported in dumb mode`() {
+    myFixture.addFileToProject("d/a.txt", "a")
+    myFixture.addFileToProject("e/b.txt", "b")
+    val request = requestOf(listOf("d/a.txt"), "e")
+
+    assertTrue(isSupported(request))
+    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(project) { isSupported(request) })
   }
 
   fun `test a file of a language handler is not supported`() {

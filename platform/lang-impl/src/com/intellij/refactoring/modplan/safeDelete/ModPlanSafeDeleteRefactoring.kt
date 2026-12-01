@@ -4,6 +4,8 @@ package com.intellij.refactoring.modplan.safeDelete
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiUtilCore
@@ -51,13 +53,15 @@ class ModPlanSafeDeleteRefactoring : ModPlanRefactoring {
 
   /**
    * Every subject is valid for the safe delete, as [chain] checks, and a registered [ModPlanSafeDeleteProvider] that supports it owns it;
-   * it searches nothing.
+   * it searches nothing. In dumb mode, the owner is [DumbAware], as the legacy safe delete needs a dumb-aware processor.
    */
   override fun isSupported(request: ModPlanRequest): Boolean {
+    val dumbService = DumbService.getInstance(request.project())
     return super.isSupported(request) && request.subjects().all { subject ->
       val element = subject.element()
-      element != null && SafeDeleteProcessor.validElement(element) &&
-      ModPlanSafeDeleteProvider.EP_NAME.findFirstSafe { it.isApplicable(subject) }?.isLegacyOnly(subject) == false
+      if (element == null || !SafeDeleteProcessor.validElement(element)) return@all false
+      val owner = ModPlanSafeDeleteProvider.EP_NAME.findFirstSafe { it.isApplicable(subject) } ?: return@all false
+      dumbService.isUsableInCurrentContext(owner) && !owner.isLegacyOnly(subject)
     }
   }
 
@@ -88,6 +92,9 @@ class ModPlanSafeDeleteRefactoring : ModPlanRefactoring {
                 ?: return refused(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
     if (owner.isLegacyOnly(subject)) return refused(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
     return owner.prepareRequest(chainBuilder, subject, deletedSubjects).andThen { afterPreparation, decision ->
+      if (decision == null) {
+        return@andThen refused(afterPreparation, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
+      }
       when (decision) {
         is DeletionDecision.Refused -> refused(afterPreparation, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
         is DeletionDecision.Deleted -> {
@@ -229,8 +236,9 @@ private fun lastPositionFirst(edits: List<ModPlanEdit>): List<ModPlanEdit> {
   for (edit in edits) {
     val element = when (edit) {
       is ModPlanEdit.Update -> edit.pointers().firstOrNull()?.element
-      is ModPlanEdit.Delete, is ModPlanEdit.Create, is ModPlanEdit.CreateDirectory, is ModPlanEdit.Move, is ModPlanEdit.ReplaceText,
-      is ModPlanEdit.UpdateRange -> null
+      is ModPlanEdit.Delete, is ModPlanEdit.Create, is ModPlanEdit.CreateBinary, is ModPlanEdit.CreateDirectory, is ModPlanEdit.Navigate,
+      is ModPlanEdit.Move,
+      is ModPlanEdit.ReplaceText, is ModPlanEdit.UpdateRange -> null
     }
     if (element != null) {
       positionedEdits.add(edit to element)

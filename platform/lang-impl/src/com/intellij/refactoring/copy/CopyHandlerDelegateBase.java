@@ -16,7 +16,10 @@
 package com.intellij.refactoring.copy;
 
 import com.intellij.psi.PsiElement;
+import com.intellij.refactoring.modplan.copy.ModPlanCopyProvider;
 
+/// @deprecated implement {@link ModPlanCopyProvider} instead
+@Deprecated
 public abstract class CopyHandlerDelegateBase implements CopyHandlerDelegate {
   public abstract boolean canCopy(PsiElement[] elements, boolean fromUpdate);
 

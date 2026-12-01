@@ -6,6 +6,8 @@ import com.intellij.model.SymbolPointer
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pom.PomTargetPsiElement
@@ -75,9 +77,15 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     return RefactoringBundle.message("comments.elements.header", UsageViewBundle.getOccurencesString(nonCodeUsages, files))
   }
 
-  /** The subject is owned by a registered [ModPlanRenameProvider]; it searches nothing. */
+  /**
+   * The subject is owned by a registered [ModPlanRenameProvider]; it searches nothing. In dumb mode, the owner is [DumbAware], as the
+   * legacy rename needs a dumb-aware processor.
+   */
   override fun isSupported(request: ModPlanRequest): Boolean {
-    return super.isSupported(request) && request.subjects().all { ownerOf(it) != null }
+    val dumbService = DumbService.getInstance(request.project())
+    return super.isSupported(request) && request.subjects().all { subject ->
+      ownerOf(subject)?.let { owner -> dumbService.isUsableInCurrentContext(owner) } == true
+    }
   }
   override fun chain(chainBuilder: ModPlanChainBuilder): RenameChain {
     val subject = chainBuilder.request.subjects().first()

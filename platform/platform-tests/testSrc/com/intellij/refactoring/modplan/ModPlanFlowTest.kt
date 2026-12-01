@@ -5,6 +5,7 @@ import com.intellij.model.SymbolPointer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDocumentManager
@@ -132,6 +133,16 @@ class ModPlanFlowTest : BasePlatformTestCase() {
     assertEquals("one two", file.text)
   }
 
+  /** As in the legacy flow, an index that the plan needs and that is not ready tells the user so, and nothing is written. */
+  fun `test an index that is not ready fails the refactoring`() {
+    val file = myFixture.addFileToProject("a.txt", "one two")
+
+    val result = run(file, UpperCaseRefactoring(null, false, isIndexReady = false), ModPlanOptionValues.EMPTY)
+
+    assertEquals(ModPlanFlow.Result.FAILED, result)
+    assertEquals("one two", file.text)
+  }
+
   private fun run(file: PsiFile, refactoring: UpperCaseRefactoring, optionValues: ModPlanOptionValues): ModPlanFlow.Result {
     val request = runReadActionBlocking { ModPlanRequest(project, listOf(SymbolPointer.of(file)), optionValues) }
     return ModPlanFlow(refactoring).run(request, true) {}
@@ -139,12 +150,14 @@ class ModPlanFlowTest : BasePlatformTestCase() {
 
   /**
    * Writes "one" and "two" of the file of the request in upper case, but the excluded ones; each word is a usage. It asks [question]
-   * first, and a conflict comes with the plan if [hasConflict]. It refuses with the message [refusal] if there is one.
+   * first, and a conflict comes with the plan if [hasConflict]. It refuses with the message [refusal] if there is one. Unless
+   * [isIndexReady], the plan throws the exception of an index that is not ready.
    */
   private inner class UpperCaseRefactoring(
     private val question: ModPlanQuestion?,
     private val hasConflict: Boolean,
     private val refusal: String? = null,
+    private val isIndexReady: Boolean = true,
   ) : ModPlanRefactoring {
     override fun id(): String = "refactoring.test"
 
@@ -160,6 +173,7 @@ class ModPlanFlowTest : BasePlatformTestCase() {
 
     private fun planOf(request: ModPlanRequest): ModPlan {
       plannedRuns++
+      if (!isIndexReady) throw IndexNotReadyException.create()
       val file = request.subjects().single().element() as PsiFile
       if (refusal != null) return ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, file, refusal)
       val usages = LinkedHashMap<SmartPsiFileRange, List<ModPlanEdit>>()

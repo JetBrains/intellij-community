@@ -27,6 +27,7 @@ import com.intellij.refactoring.modplan.impl.ModPlanTestFlowUi
 import com.intellij.refactoring.modplan.safeDelete.ModPlanSafeDeleteOptions
 import com.intellij.refactoring.modplan.safeDelete.ModPlanSafeDeleteProvider
 import com.intellij.refactoring.modplan.safeDelete.ModPlanSafeDeleteRefactoring
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -303,6 +304,15 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refusalOf(a).reason)
     assertEquals(emptyList<String>(), logEntries)
     assertFalse(isSupported(a))
+  }
+
+  /** As the legacy safe delete needs a dumb-aware processor, an owner that is not dumb aware gives the safe delete to it in dumb mode. */
+  fun `test an owner that is not dumb aware is not supported in dumb mode`() {
+    val a = myFixture.addFileToProject("a.txt", "a")
+    install { _, _ -> nothingFound() }
+
+    assertTrue(isSupported(a))
+    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(project) { isSupported(a) })
   }
 
   fun `test a usage question of an option answered before is not asked again`() {

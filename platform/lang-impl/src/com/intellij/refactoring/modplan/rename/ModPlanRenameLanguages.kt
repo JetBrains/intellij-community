@@ -46,7 +46,12 @@ internal object ModPlanRenameLanguages {
           if (!isSupportedFileType(FileTypeRegistry.getInstance().getFileTypeByFileName(edit.name))) return edit.parent
           emptyList()
         }
+        is ModPlanEdit.CreateBinary -> {
+          if (!isSupportedFileType(FileTypeRegistry.getInstance().getFileTypeByFileName(edit.name))) return edit.parent
+          emptyList()
+        }
         is ModPlanEdit.CreateDirectory -> emptyList()
+        is ModPlanEdit.Navigate -> emptyList()
       }
       files.firstOrNull { it != null && !isSupported(it) }?.let { return it }
     }

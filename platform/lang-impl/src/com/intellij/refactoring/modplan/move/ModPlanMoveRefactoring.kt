@@ -5,6 +5,8 @@ import com.intellij.model.SymbolPointer
 import com.intellij.modcommand.FutureVirtualFile
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.FileUtil
@@ -50,9 +52,15 @@ class ModPlanMoveRefactoring : ModPlanRefactoring {
 
   override fun title(): String = RefactoringBundle.message("move.title")
 
-  /** Every subject is valid, and it has an owner that is not legacy only for it, see [ModPlanMoveProvider.isOwner]. It searches nothing. */
+  /**
+   * Every subject is valid, and it has an owner that is not legacy only for it, see [ModPlanMoveProvider.isOwner]. In dumb mode, each
+   * owner is [DumbAware], as the legacy move needs a dumb-aware processor. It searches nothing.
+   */
   override fun isSupported(request: ModPlanRequest): Boolean {
-    return request.subjects().all { subject -> subject.element()?.isValid == true && ownerOf(subject) != null }
+    val dumbService = DumbService.getInstance(request.project())
+    return request.subjects().all { subject ->
+      subject.element()?.isValid == true && ownerOf(subject)?.let { dumbService.isUsableInCurrentContext(it) } == true
+    }
   }
 
   override fun chain(chainBuilder: ModPlanChainBuilder): ModPlanChain<ModPlanFinalStep<ModPlan>> {
@@ -93,7 +101,7 @@ class ModPlanMoveRefactoring : ModPlanRefactoring {
         is ModPlanEdit.Update, is ModPlanEdit.UpdateRange, is ModPlanEdit.ReplaceText -> contentEdits.add(edit)
         is ModPlanEdit.Create -> creations.add(edit)
         is ModPlanEdit.Delete -> deletions.add(edit)
-        is ModPlanEdit.Move, is ModPlanEdit.CreateDirectory ->
+        is ModPlanEdit.Move, is ModPlanEdit.CreateDirectory, is ModPlanEdit.CreateBinary, is ModPlanEdit.Navigate ->
           throw IllegalArgumentException("A move provider gives no edit of the kind ${edit.javaClass.simpleName}: $edit")
       }
     }

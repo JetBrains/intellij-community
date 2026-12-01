@@ -9,6 +9,7 @@ import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileDocumentManagerListener
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.vfs.VirtualFile
@@ -73,6 +74,27 @@ class ModPlanExecutorTest : BasePlatformTestCase() {
     assertEquals("x", textOf(directory.findChild("n.txt")!!))
   }
 
+  fun `test a created file is opened after the writes and the undo removes it`() {
+    val directory = addFile("a.txt", "a").parent
+    val execution = execution(ModPlanEdit.Create(directory, "n.txt", "x"), ModPlanEdit.Navigate(FutureVirtualFile(directory, "n.txt", null)))
+    TestDialogManager.setTestDialog(TestDialog.OK, testRootDisposable)
+
+    assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(execution, true))
+
+    val created = directory.findChild("n.txt")!!
+    assertEquals(listOf(created), FileEditorManager.getInstance(project).openFiles.toList())
+    UndoManager.getInstance(project).undo(null)
+    assertNull(directory.findChild("n.txt"))
+  }
+
+  fun `test an existing file is opened by a navigation`() {
+    val a = addFile("a.txt", "a")
+    val execution = execution(ModPlanEdit.Create(a.parent, "n.txt", "x"), ModPlanEdit.Navigate(a))
+
+    assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(execution, true))
+    assertEquals(listOf(a), FileEditorManager.getInstance(project).openFiles.toList())
+  }
+
   fun `test moves to a new nested directory and undoes the whole operation`() {
     val a = addFile("a.txt", "a")
     val root = a.parent
@@ -89,6 +111,20 @@ class ModPlanExecutorTest : BasePlatformTestCase() {
     UndoManager.getInstance(project).undo(null)
     assertNull(root.findChild("target"))
     assertEquals("a", textOf(root.findChild("a.txt")!!))
+  }
+
+  fun `test creates a file in new nested directories and undoes the whole operation`() {
+    val root = addFile("a.txt", "a").parent
+    val target = FutureVirtualFile(root, "target", null)
+    val nested = FutureVirtualFile(target, "nested", null)
+    val execution = execution(ModPlanEdit.CreateDirectory(target), ModPlanEdit.CreateDirectory(nested), ModPlanEdit.Create(nested, "n.txt", "x"))
+    TestDialogManager.setTestDialog(TestDialog.OK, testRootDisposable)
+
+    assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(execution, true))
+    assertEquals("x", textOf(root.findFileByRelativePath("target/nested/n.txt")!!))
+
+    UndoManager.getInstance(project).undo(null)
+    assertNull(root.findChild("target"))
   }
 
   fun `test a directory move rejects changes to a child`() {
@@ -199,6 +235,15 @@ class ModPlanExecutorTest : BasePlatformTestCase() {
     assertEquals(ModPlanExecutionResult.Stale(listOf(ancestor)), ModPlanExecutor.execute(execution, true))
     assertNull(ancestor.findChild("nested"))
     assertEmpty(events)
+  }
+
+  fun `test a creation in the place of a file that the plan deletes earlier is not stale`() {
+    val existing = addFile("target/a.png", "old")
+    val directory = existing.parent
+    val execution = execution(ModPlanEdit.Delete(existing), ModPlanEdit.CreateBinary(directory, "a.png", byteArrayOf(1, 2)))
+
+    assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(execution, true))
+    assertEquals(listOf<Byte>(1, 2), directory.findChild("a.png")!!.contentsToByteArray().toList())
   }
 
   fun `test another child of the destination does not make a move stale`() {

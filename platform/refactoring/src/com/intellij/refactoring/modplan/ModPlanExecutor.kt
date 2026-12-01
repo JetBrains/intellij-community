@@ -137,7 +137,7 @@ object ModPlanExecutor {
           }
           change to listener
         }
-        val currentBatch = ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, contextFile), execution.command)
+        val currentBatch = ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, contextFile), execution.writesCommand)
         batch = currentBatch
         if (currentBatch == ModCommandExecutor.Result.SUCCESS) {
           WriteAction.run<RuntimeException> { currentEvents.afterWrites().run() }
@@ -145,6 +145,9 @@ object ModPlanExecutor {
           // As in BaseRefactoringProcessor, the listeners run after the write action, so a listener may show a dialog.
           notify(listeners)
           transaction.commit()
+          execution.navigation?.let { navigation ->
+            ModCommandExecutor.getInstance().executeInteractively(ActionContext.from(null, contextFile), navigation, null)
+          }
         }
       }
       finally {
@@ -200,6 +203,8 @@ object ModPlanExecutor {
     val resultFiles = LinkedHashSet<VirtualFile>()
     execution.snapshotFiles.filterTo(resultFiles) { !execution.isUnchanged(it) }
     val createdPaths = HashSet<String>()
+    // The paths of the files that an earlier write deletes: a new file may take such a place, as the copy of bytes over an existing file.
+    val deletedPaths = HashSet<String>()
     for (write in execution.writes) {
       when (write) {
         is ModUpdateFileText -> {
@@ -214,17 +219,18 @@ object ModPlanExecutor {
           if (!execution.isUnchanged(file)) {
             resultFiles.add(file)
           }
+          deletedPaths.add(file.path)
         }
         is ModMoveFile -> {
           val source = write.file()
-          if (!execution.isUnchanged(source) || !canPlace(write.targetFile(), createdPaths, source)) {
+          if (!execution.isUnchanged(source) || !canPlace(write.targetFile(), createdPaths, deletedPaths, source)) {
             resultFiles.add(source)
           }
           createdPaths.add(ModPlanExecution.pathOf(write.targetFile()))
         }
         is ModCreateFile -> {
           val target = write.file()
-          if (!canPlace(target, createdPaths, null)) {
+          if (!canPlace(target, createdPaths, deletedPaths, null)) {
             resultFiles.add(ModPlanExecution.existingAncestor(target))
           }
           createdPaths.add(ModPlanExecution.pathOf(target))
@@ -235,8 +241,11 @@ object ModPlanExecutor {
     return resultFiles
   }
 
-  /** Whether [target] can be a new child: its parent exists or is created earlier, and nothing but [source] is there already. */
-  private fun canPlace(target: FutureVirtualFile, createdPaths: Set<String>, source: VirtualFile?): Boolean {
+  /**
+   * Whether [target] can be a new child: its parent exists or is created earlier, and nothing but [source], or a file of [deletedPaths],
+   * is there already.
+   */
+  private fun canPlace(target: FutureVirtualFile, createdPaths: Set<String>, deletedPaths: Set<String>, source: VirtualFile?): Boolean {
     val parent = target.parent
     if (parent is FutureVirtualFile) {
       return ModPlanExecution.pathOf(parent) in createdPaths && ModPlanExecution.pathOf(target) !in createdPaths
@@ -245,7 +254,8 @@ object ModPlanExecutor {
       return false
     }
     val existingFile = parent.findChild(target.name)
-    return ModPlanExecution.pathOf(target) !in createdPaths && (existingFile == null || existingFile == source)
+    return ModPlanExecution.pathOf(target) !in createdPaths &&
+           (existingFile == null || existingFile == source || existingFile.path in deletedPaths)
   }
 
   private class UndoRefactoringAction(private val project: Project, private val refactoringId: String) : BasicUndoableAction() {

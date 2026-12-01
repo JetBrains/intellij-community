@@ -9,6 +9,7 @@ import com.intellij.modcommand.ModCompositeCommand
 import com.intellij.modcommand.ModCreateFile
 import com.intellij.modcommand.ModDeleteFile
 import com.intellij.modcommand.ModMoveFile
+import com.intellij.modcommand.ModNavigate
 import com.intellij.modcommand.ModNothing
 import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.ModUpdateFileText
@@ -96,8 +97,10 @@ sealed interface ModPlan {
                    trashDeletedFiles: Boolean, usages: List<SmartPsiFileRange> = emptyList(),
                    writeEvents: Supplier<ModPlanRefactoring.WriteEvent> = Supplier { ModPlanRefactoring.WriteEvent.DEFAULT }): ModPlan {
       val command = toCommand(edits, anchor) ?: return RefusedPlan(ModPlanAnalysisResult.RefusedReason.EDIT_FAILED, anchor, null)
-      val fileWrites = command.unpack().filterNot { it is ModNothing || it is ModUpdateFileText && it.isEmpty }.distinct()
-      val execution = ModPlanExecution(anchor.project, commandName, refactoringId, fileWrites, trashDeletedFiles)
+      val commands = command.unpack().filterNot { it is ModNothing || it is ModUpdateFileText && it.isEmpty }.distinct()
+      val fileWrites = commands.filterNot { it is ModNavigate }
+      val navigation = commands.firstNotNullOfOrNull { it as? ModNavigate }
+      val execution = ModPlanExecution(anchor.project, commandName, refactoringId, fileWrites, navigation, trashDeletedFiles)
       return AcceptedPlan(conflicts, execution, usages, writeEvents)
     }
 
@@ -172,8 +175,15 @@ sealed interface ModPlan {
             val fileType = FileTypeRegistry.getInstance().getFileTypeByFileName(edit.name())
             fileWrites.add(ModCreateFile(FutureVirtualFile(edit.parent(), edit.name(), fileType), ModCreateFile.Text(edit.text())))
           }
+          is ModPlanEdit.CreateBinary -> {
+            val fileType = FileTypeRegistry.getInstance().getFileTypeByFileName(edit.name())
+            fileWrites.add(ModCreateFile(FutureVirtualFile(edit.parent(), edit.name(), fileType), ModCreateFile.Binary(edit.bytes())))
+          }
           is ModPlanEdit.CreateDirectory -> {
             fileWrites.add(ModCreateFile(edit.directory(), ModCreateFile.Directory()))
+          }
+          is ModPlanEdit.Navigate -> {
+            fileWrites.add(ModNavigate(edit.file(), edit.selectionStart(), edit.selectionEnd(), edit.caret()))
           }
           is ModPlanEdit.Move -> {
             val fileType = if (edit.file().isDirectory) {
@@ -317,6 +327,7 @@ sealed interface ModPlan {
  * @property project the project of the writes, see [ModPlanExecutor]
  * @property refactoringId the id of the refactoring events
  * @property writes the writes, in the order of the edits, see [ModPlan.createPlan]
+ * @property navigation the file to open after the writes, see [ModPlanEdit.Navigate]; it is not one of the [writes]
  * @property trashDeletedFiles whether the deleted files go to the trash, see [ModPlan.createPlan]
  */
 class ModPlanExecution internal constructor(
@@ -324,6 +335,7 @@ class ModPlanExecution internal constructor(
   val commandName: @NlsContexts.Command String,
   internal val refactoringId: @NonNls String,
   internal val writes: List<ModCommand>,
+  internal val navigation: ModNavigate?,
   internal val trashDeletedFiles: Boolean,
 ) {
   /** Every existing file that the execution writes, in the order of the writes; a created file is not one of them. */
@@ -334,7 +346,10 @@ class ModPlanExecution internal constructor(
    * [ModPlanExecutor] to get the refactoring events and one global undo step. This is the integration point for a refactoring that
    * a quick fix or an action returns.
    */
-  val command: ModCommand = ModCompositeCommand(writes)
+  val command: ModCommand = ModCompositeCommand(writes + listOfNotNull(navigation))
+
+  /** The [writes] alone: the batch executor does not run a navigation. */
+  internal val writesCommand: ModCommand = ModCompositeCommand(writes)
 
   private val snapshots: Map<VirtualFile, FileSnapshot> = snapshotsOf(writes)
 

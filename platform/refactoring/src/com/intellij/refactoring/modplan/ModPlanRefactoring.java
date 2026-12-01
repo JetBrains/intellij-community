@@ -102,7 +102,8 @@ public interface ModPlanRefactoring {
   /**
    * Checks that every subject is valid and is not in a place that cannot be written, such as a jar; searches nothing. A new
    * refactoring overrides it, calls {@code super}, and adds a check of the language of each subject, such as whether a provider of
-   * the language owns it and supports it, see {@code ModPlanSafeDeleteRefactoring}.
+   * the language owns it and supports it, see {@code ModPlanSafeDeleteRefactoring}. In dumb mode, the owner is also
+   * {@link com.intellij.openapi.project.DumbAware}, as a legacy refactoring needs a dumb-aware processor or handler.
    * <p>
    * The read-only status of an ordinary file is not checked here: the interactive flow clears it with
    * {@code ReadonlyStatusHandler.ensureFilesWritable}, and {@link ModPlanExecutor} refuses to write a file that is still read-only.
