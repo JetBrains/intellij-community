@@ -4,7 +4,8 @@ Date: 2026-08-13. Merged: 2026-10-15.
 
 ## Status
 
-Accepted ([IJPL-228928](https://youtrack.jetbrains.com/issue/IJPL-228928)).
+Accepted ([IJPL-228928](https://youtrack.jetbrains.com/issue/IJPL-228928)). Amended by
+[ADR 00OB5G](./00OB5G-the-team-editing-mode-turns-the-local-layers-off-for-reads-and-for-writes.md).
 
 ## Context
 

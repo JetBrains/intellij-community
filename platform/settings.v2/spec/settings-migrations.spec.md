@@ -119,6 +119,9 @@ not list, and records each migration that ends with success.
   them must count as run. See
   [ADR 0172](../adr/0172-a-check-merges-the-migration-ledgers-of-all-localities-and-an-update-writes-the-closest-one.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsMigrationTest.kt
+- In the team-editing mode the check and the update must use no local ledger, as every read and write of a
+  shareable key. So a migration that only the local ledger lists runs again, and it writes into the team files.
+  See [ADR 00OB5G](../adr/00OB5G-the-team-editing-mode-turns-the-local-layers-off-for-reads-and-for-writes.md).
 - An update must read the closest ledger, local over team, add the id, and write it back by the usual write rules. It
   must not change the ledger of another locality. So the first update of a locality copies the entries of the
   closest ledger into it. See

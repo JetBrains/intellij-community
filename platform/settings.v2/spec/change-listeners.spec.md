@@ -58,6 +58,10 @@ and a context, but no value: it reads the current value itself.
 - A key-only listener is a hint to read again. The value may be unchanged.
 - A listener of a child key must fire on a change of its slot data and on a switch of its discriminator.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsChangeListenerTest.kt
+- A contextual listener of a shareable key must fire on a change of `EDIT_TEAM_LAYER` when its value changes. A
+  key-only listener of a shareable key must fire on each such change.
+  See [ADR 00OB5G](../adr/00OB5G-the-team-editing-mode-turns-the-local-layers-off-for-reads-and-for-writes.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamEditingModeTest.kt
 - A listener of a child key must not fire on a change of another child in the same slot.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsChangeListenerTest.kt
 - A listener at a context that pins a slot must fire on that slot only, not on a sibling slot or a selection switch.

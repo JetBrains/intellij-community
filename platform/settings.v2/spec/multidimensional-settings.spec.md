@@ -101,7 +101,9 @@ a child key lives inside the selected slot. Map keys can nest, for example profi
 - `copySlot`, `dropSlot` and `renameSlot` must act on the layers at their context only, with no walk up the chain.
   See [ADR 0079](../adr/0079-a-slot-operation-targets-its-context-not-the-subtree.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsSlotBroadcastAcrossLayersTest.kt
-- A slot operation must change every layer at that context that holds the slot: every provider and locality.
+- A slot operation must change every layer at that context that holds the slot: every provider and locality. In the
+  team-editing mode it must skip the local layers
+  ([ADR 00OB5G](../adr/00OB5G-the-team-editing-mode-turns-the-local-layers-off-for-reads-and-for-writes.md)).
   See [ADR 0077](../adr/0077-a-map-key-has-no-locality.md) and
   [ADR 0078](../adr/0078-a-slot-operation-broadcasts-to-every-layer-at-its-context.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsSlotBroadcastTest.kt

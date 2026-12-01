@@ -36,7 +36,8 @@ import org.jetbrains.annotations.TestOnly
  * - A check reads only the ids of the extensions. It creates the instance of a migration only to run it (ADR 0168).
  * - Each migration runs in its own coroutine, with no order between them. A migration does not hold a reload, and a
  *   write does not wait for it (ADR 0171).
- * - A check merges the ledgers of all localities. An update writes the closest one (ADR 0172).
+ * - A check merges the ledgers of all localities. An update writes the closest one (ADR 0172). In the team-editing
+ *   mode both use no local ledger (ADR 00OB5G).
  * - Two checks close together can launch one migration twice at the same time, which is accepted: a migration is
  *   fast, and a repeated run gives a correct result.
  * - In the unit-test mode, a reload and a change of the extensions start no check. A unit test of the engine starts

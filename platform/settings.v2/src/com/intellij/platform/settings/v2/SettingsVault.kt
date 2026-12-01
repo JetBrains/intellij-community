@@ -29,7 +29,8 @@ interface SettingsVault {
    * The list skips a chain node that the [contextFilter][SettingsKey.contextFilter] of [key] rejects, and a locality
    * that its [locality][SettingsKey.locality] rejects. It also skips a provider that the
    * [layerFilter][SettingsKey.layerFilter] of [key] rejects, or whose [key filter][LayerProvider.acceptsKey] rejects
-   * [key].
+   * [key]. While [EDIT_TEAM_LAYER] resolves `true` at [context], the list of a shareable [key] skips every local layer
+   * of the chain.
    */
   fun snapshot(context: SettingsContext, key: SettingsKey<*>): List<SettingsValue.MapValue>
 
@@ -89,8 +90,9 @@ interface SettingsVault {
    * whole scope, not a routed write. So it matches [context] **directly**, with no walk up the chain, and it reaches
    * all the layers, not one.
    *
-   * It skips a layer that cannot take it, such as a read-only layer. It leaves a layer without the [from] slot as it
-   * is, and it overwrites an existing [to] slot. It does nothing when no layer holds the [from] slot.
+   * It skips a layer that cannot take it, such as a read-only layer. While [EDIT_TEAM_LAYER] resolves `true` at
+   * [context], it also skips every local layer. It leaves a layer without the [from] slot as it is, and it overwrites
+   * an existing [to] slot. It does nothing when no layer holds the [from] slot.
    */
   suspend fun copySlot(context: SettingsContext, mapKey: SettingsMapKey, from: String, to: String)
 

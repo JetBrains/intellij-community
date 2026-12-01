@@ -61,6 +61,12 @@ A locality is defined by where its value travels.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLocalityTest.kt
 - A shareable key must resolve its local layer over its team layer.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLocalityTest.kt
+- While `EDIT_TEAM_LAYER` is `true` at the read context, a shareable key must resolve from no local layer, at any
+  context of its chain. The local layers stay in their files.
+  See [ADR 00OB5G](../adr/00OB5G-the-team-editing-mode-turns-the-local-layers-off-for-reads-and-for-writes.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamEditingModeTest.kt
+- An environmental key must resolve the same value in both states of `EDIT_TEAM_LAYER`.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamEditingModeTest.kt
 - A local layer must win over a team layer, even from a provider that comes later.
   See [ADR 0073](../adr/0073-precedence-is-context-then-locality-then-provider.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLocalityTest.kt
@@ -85,13 +91,16 @@ A locality is defined by where its value travels.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsLocalityTest.kt
 - A write of an environmental key must land only in an environmental layer.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFileLocalityTest.kt
-- When `EDIT_TEAM_LAYER` is `true` at the write context, a shareable write must try team first, then local.
+- When `EDIT_TEAM_LAYER` is `true` at the write context, a shareable write must try only the team locality. It
+  must not fall back to a local layer. A slot operation must skip the local layers too.
+  See [ADR 00OB5G](../adr/00OB5G-the-team-editing-mode-turns-the-local-layers-off-for-reads-and-for-writes.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamEditingModeTest.kt
 - `EDIT_TEAM_LAYER` must be environmental, and only a project context or a wider context may hold it.
   See [ADR 0076](../adr/0076-settings-have-three-localities-a-write-goes-to-local-by-default-and-team-editing-is-a-per-machine-mode.md).
 - Go to Action and Search Everywhere must offer two boolean options for `EDIT_TEAM_LAYER`. The option
-  "Settings: Team-Editing Mode for All Projects" reads and writes it at the application context. The option
-  "Settings: Team-Editing Mode for This Project" reads and writes it at the project context.
+  "Settings: Edit Team Settings Only for All Projects (Ignore Local Settings)" reads and writes it at the
+  application context. The option "Settings: Edit Team Settings Only for This Project (Ignore Local Settings)" reads
+  and writes it at the project context.
   See [ADR 0173](../adr/0173-the-team-editing-mode-is-toggled-through-two-go-to-action-options-of-the-backend-baseline-module.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsTeamEditingModeOptionsTest.kt
 - The project option must show the value that the project context resolves, so it is on when only the application

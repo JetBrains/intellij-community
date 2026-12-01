@@ -106,7 +106,8 @@ class SettingsMapKey(
 
   /**
    * Copies the [from] slot to [to] at [context], for example to duplicate an inspection profile. The copy goes to
-   * every locality and provider that holds the slot at [context]. See [SettingsVault.copySlot].
+   * every locality and provider that holds the slot at [context]. In the team-editing mode ([EDIT_TEAM_LAYER]) it
+   * skips the local layers. See [SettingsVault.copySlot].
    */
   suspend fun copySlot(context: SettingsContext, from: String, to: String) {
     SettingsVault.getInstance().copySlot(context, this, from, to)
@@ -114,7 +115,8 @@ class SettingsMapKey(
 
   /**
    * Drops the [value] slot at [context], for example when the user deletes an inspection profile. The drop goes to
-   * every locality and provider that holds the slot there. See [SettingsVault.dropSlot].
+   * every locality and provider that holds the slot there. In the team-editing mode ([EDIT_TEAM_LAYER]) it skips the
+   * local layers. See [SettingsVault.dropSlot].
    */
   suspend fun dropSlot(context: SettingsContext, value: String) {
     SettingsVault.getInstance().dropSlot(context, this, value)
@@ -122,9 +124,9 @@ class SettingsMapKey(
 
   /**
    * Renames the [from] slot to [to] at [context], for example when the user renames an inspection profile. The
-   * rename goes to every locality and provider that holds the slot there. It moves only the slot *data*. A context
-   * whose stored discriminator still points at [from] is the concern of the owner, because there is no reference
-   * integrity. See [SettingsVault.renameSlot].
+   * rename goes to every locality and provider that holds the slot there. In the team-editing mode ([EDIT_TEAM_LAYER])
+   * it skips the local layers. It moves only the slot *data*. A context whose stored discriminator still points at
+   * [from] is the concern of the owner, because there is no reference integrity. See [SettingsVault.renameSlot].
    */
   suspend fun renameSlot(context: SettingsContext, from: String, to: String) {
     SettingsVault.getInstance().renameSlot(context, this, from, to)

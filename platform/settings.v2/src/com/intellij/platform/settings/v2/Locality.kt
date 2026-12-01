@@ -15,7 +15,8 @@ import org.jetbrains.annotations.ApiStatus.Experimental
  * **[TEAM] < [LOCAL] < [ENVIRONMENTAL]** (see [byResolutionPrecedence]). The provider order only breaks a tie within
  * one locality. A key reads either only the [ENVIRONMENTAL] layers or only the [TEAM] and [LOCAL] layers (see
  * [KeyLocality]). So for one key, the order only means that the local value wins over the team value. An
- * environmental value never overrides a team or a local value.
+ * environmental value never overrides a team or a local value. In the team-editing mode ([EDIT_TEAM_LAYER]) a
+ * [KeyLocality.SHAREABLE] key reads no [LOCAL] layer at all.
  *
  * @see KeyLocality for the key-side policy that decides which localities a key may live in.
  */
@@ -96,10 +97,14 @@ enum class KeyLocality(
 }
 
 /**
- * Holds the per-machine **team-editing mode** (ADR 0076). While it is `true`, a plain write of a
- * [KeyLocality.SHAREABLE] key tries the `team` layer first, not the `local` one. So a user turns the mode on once,
- * then edits the shared team settings directly. The key is itself [KeyLocality.ENVIRONMENTAL], so the mode is bound
- * to the machine and is never committed or shared. Only a project context or a wider one accepts it.
+ * Holds the per-machine **team-editing mode** (ADR 0076, ADR 00OB5G). While it is `true` at a context, a
+ * [KeyLocality.SHAREABLE] key uses no [LayerLocality.LOCAL] layer at that context. A read, a write and a slot
+ * operation skip each local layer, and a write lands only in a [LayerLocality.TEAM] layer. The local layers stay in
+ * their files. So a user turns the mode on once, then sees and edits the shared team settings directly.
+ *
+ * A read takes the mode that its read context resolves, and it skips the local layers of every context of its chain.
+ * The key is itself [KeyLocality.ENVIRONMENTAL], so the mode is bound to the machine and is never committed or
+ * shared. Only a project context or a wider one accepts this key. An environmental key does not depend on the mode.
  */
 @Experimental
 val EDIT_TEAM_LAYER: SettingsKey<Boolean> = SettingsKey(

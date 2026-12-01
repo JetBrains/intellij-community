@@ -545,21 +545,42 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     notifyListeners(settingsChangeEvents)
   }
 
-  override fun snapshot(context: SettingsContext, key: SettingsKey<*>): List<MapValue> =
-    generateSequence(context) { it.parentContext }.filter { key.contextFilter(it) }.toList().flatMap { layersOf(it, key) }
+  // The mode resolves once, at the read context, and applies to every context of the chain (ADR 00OB5G).
+  override fun snapshot(context: SettingsContext, key: SettingsKey<*>): List<MapValue> {
+    val localities = activeLocalities(key.locality, context)
+    return generateSequence(context) { it.parentContext }.filter { key.contextFilter(it) }.toList().flatMap { layersOf(it, key, localities) }
+  }
 
   /**
    * Returns the layer maps of this one [context] that [key] resolves against, narrowest first. The locality precedence
    * orders them first ([LayerLocality.byResolutionPrecedence]: environmental, local, team). Within a locality, the
-   * providers come narrowest first. Only the localities that the [KeyLocality][SettingsKey.locality] of the key accepts
-   * and the [candidate providers][isCandidate] take part. The list is empty when the model holds nothing for the context.
+   * providers come narrowest first. Only the [localities] and the [candidate providers][isCandidate] take part. The
+   * list is empty when the model holds nothing for the context.
+   *
+   * @param localities the [active localities][activeLocalities] of [key] at the read context
    */
-  private fun layersOf(context: SettingsContext, key: SettingsKey<*>): List<MapValue> {
+  private fun layersOf(context: SettingsContext, key: SettingsKey<*>, localities: Set<LayerLocality>): List<MapValue> {
     val perCoordinate = model[context.identity]?.layers ?: return emptyList()
     val providersNarrowestFirst = LayerProvider.EP_NAME.extensionList.filter { isCandidate(it, key) }.asReversed()
     return LayerLocality.byResolutionPrecedence
-      .filter { key.locality.accepts(it) }
+      .filter { it in localities }
       .flatMap { locality -> providersNarrowestFirst.mapNotNull { provider -> perCoordinate[LayerCoordinate(provider, locality)] } }
+  }
+
+  /**
+   * Returns the localities whose layers a key of [keyLocality] uses at [context]: for a read, a write and a slot
+   * operation. They are the localities that [keyLocality] accepts. While [EDIT_TEAM_LAYER] resolves `true` at
+   * [context], a [KeyLocality.SHAREABLE] key uses no [LayerLocality.LOCAL] layer. This is the team-editing mode
+   * (ADR 00OB5G). A [KeyLocality.ENVIRONMENTAL] key does not read the mode. The mode is environmental itself, so its
+   * read does not recurse.
+   */
+  private fun activeLocalities(keyLocality: KeyLocality, context: SettingsContext): Set<LayerLocality> {
+    val accepted = LayerLocality.entries.filterTo(LinkedHashSet()) { keyLocality.accepts(it) }
+    val isTeamEditing = when (keyLocality) {
+      KeyLocality.SHAREABLE -> EDIT_TEAM_LAYER[context]
+      KeyLocality.ENVIRONMENTAL -> false
+    }
+    return if (isTeamEditing) accepted - LayerLocality.LOCAL else accepted
   }
 
   /**
@@ -703,7 +724,9 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * It skips a layer that is no [candidate][isCandidate] for the map key, or whose locality takes no write at the
    * context ([LayerProvider.availableLocalities]). So it skips a read-only layer too. It ignores the
    * [locality][SettingsKey.locality] of the map key on purpose: a map key is a storage dimension, not a localized
-   * value (ADR 0077). Call under [vaultWriteMutex].
+   * value (ADR 0077). So it decides by the locality of each layer. It acts on a layer whose locality is
+   * [active][activeLocalities] for a [KeyLocality] at the context. A local layer holds only shareable values, so it
+   * skips the local layers in the team-editing mode (ADR 00OB5G). Call under [vaultWriteMutex].
    *
    * @return [batchModel] with the slot operation applied; the caller publishes it once for the whole batch
    */
@@ -715,8 +738,10 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   ): Map<String, ContextLayers> {
     val realContext = mutation.context.realContext
     val layers = batchModel[realContext.identity]?.layers ?: return batchModel
+    val localities = KeyLocality.entries.flatMapTo(HashSet()) { activeLocalities(it, realContext) }
     var result = batchModel
     for ((coordinate, layer) in layers) {
+      if (coordinate.locality !in localities) continue
       if (!takesWrite(coordinate.provider, coordinate.locality, realContext, mutation.mapKey)) continue
       val mutatedLayer = mutation.apply(layer, realContext)
       if (mutatedLayer == layer) continue
@@ -794,14 +819,14 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     isCandidate(provider, key) && locality in provider.availableLocalities(context)
 
   /**
-   * Returns the localities that a write of [key] at [context] tries, in order. Normally this is the
-   * [KeyLocality.writePreference] of the key. When [EDIT_TEAM_LAYER] resolves `true` at [context], a shareable write
-   * tries `TEAM` first. This is the team-editing mode (ADR 0076). The mode itself is environmental, so the read of it
-   * here never recurses.
+   * Returns the localities that a write of [key] at [context] tries, in order: the [KeyLocality.writePreference] of
+   * the key, without a locality that is not [active][activeLocalities] at [context]. So in the team-editing mode a
+   * shareable write tries only `TEAM`, with no fallback to `LOCAL` (ADR 00OB5G).
    */
-  private fun writeLocalities(key: SettingsKey<*>, context: SettingsContext): List<LayerLocality> =
-    if (key.locality == KeyLocality.SHAREABLE && EDIT_TEAM_LAYER[context]) listOf(LayerLocality.TEAM, LayerLocality.LOCAL)
-    else key.locality.writePreference
+  private fun writeLocalities(key: SettingsKey<*>, context: SettingsContext): List<LayerLocality> {
+    val localities = activeLocalities(key.locality, context)
+    return key.locality.writePreference.filter { it in localities }
+  }
 
   // -- persistence -----------------------------------------------------------------------------------------------
 
@@ -1362,9 +1387,15 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
     /**
      * Returns the identities that a change to this key depends on: its own identity and the identity of every
-     * discriminator up its storage chain.
+     * discriminator up its storage chain. A [KeyLocality.SHAREABLE] key also depends on [EDIT_TEAM_LAYER], because the
+     * team-editing mode turns its local layers off (ADR 00OB5G).
      */
-    private fun SettingsKey<*>.dependencyRoots(): Set<String> =
-      (sequenceOf(identity) + storageChain().map { it.discriminatorKey.identity }).toCollection(LinkedHashSet())
+    private fun SettingsKey<*>.dependencyRoots(): Set<String> {
+      val modeIdentities = when (locality) {
+        KeyLocality.SHAREABLE -> sequenceOf(EDIT_TEAM_LAYER.identity)
+        KeyLocality.ENVIRONMENTAL -> emptySequence()
+      }
+      return (sequenceOf(identity) + storageChain().map { it.discriminatorKey.identity } + modeIdentities).toCollection(LinkedHashSet())
+    }
   }
 }
