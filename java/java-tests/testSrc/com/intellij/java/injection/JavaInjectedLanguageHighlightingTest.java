@@ -215,6 +215,9 @@ public class JavaInjectedLanguageHighlightingTest {
   }
 
   @Test
+  public void testLanguageAnnotationOnRecordComponent() { doTest(true); }
+
+  @Test
   public void testXmlHighlightVisitor() {
     doTest(false);
   }

@@ -1,5 +1,8 @@
 package com.intellij.java.injection;
 
+import com.intellij.application.options.CodeStyle;
+import com.intellij.codeInsight.completion.CodeCompletionHandlerBase;
+import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzerSettings;
 import com.intellij.codeInsight.daemon.LightDaemonAnalyzerFixture;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
@@ -33,9 +36,12 @@ import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.CaretModel;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.ScrollType;
+import com.intellij.openapi.editor.VisualPosition;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.impl.DocumentImpl;
@@ -48,10 +54,12 @@ import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.ProperTextRange;
+import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.patterns.PlatformPatterns;
 import com.intellij.psi.CommonReferenceProviderTypes;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
@@ -67,6 +75,7 @@ import com.intellij.psi.PsiReferenceProvider;
 import com.intellij.psi.PsiVariable;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
+import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.impl.source.resolve.reference.PsiReferenceRegistrarImpl;
 import com.intellij.psi.impl.source.resolve.reference.ReferenceProvidersRegistry;
 import com.intellij.psi.impl.source.tree.LeafElement;
@@ -768,5 +777,69 @@ public class JavaInjectedLanguageEditingTest {
         assertNull(daemon.findActionWithText("myAAAFix"));
       });
     });
+  }
+
+  @Test
+  public void testLogicalPositionForCtrlP() {
+    LightJavaCodeInsightTestFixture myFixture = getFixture();
+    CommonCodeStyleSettings.IndentOptions options = CodeStyle.getSettings(myFixture.getProject()).getIndentOptions();
+    assertNotNull(options);
+    options.TAB_SIZE = 4;
+    String[] strings = {"/injection/CtrlPTabs.java", "/injection/CtrlPSpaces.java"};
+    LogicalPosition[] positions = new LogicalPosition[2];
+    for (int i = 0; i < strings.length; i++) {
+      daemonFixture.get().configureByFile(strings[i]);
+      positions[i] = ReadAction.computeBlocking(
+        () -> ((EditorWindow)myFixture.getEditor()).injectedToHost(myFixture.getEditor().getCaretModel().getLogicalPosition()));
+    }
+    assertEquals(positions[0], positions[1]);
+  }
+
+  @Test
+  public void testVisualPositionShouldBeCalculatedAnywhereOnScreen() {
+    daemonFixture.get().configureByFile("/injection/VisualPositionAnywhereOnScreen.java");
+    LightJavaCodeInsightTestFixture myFixture = getFixture();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      int lines = myFixture.getEditor().getDocument().getLineCount();
+      for (int line=0; line<lines+5;line++) {
+        for (int col=0; col<100;col++) {
+          myFixture.getEditor().visualPositionToXY(new VisualPosition(line, col));
+        }
+      }
+    });
+  }
+
+  @Test
+  public void testWeDontCrashWhenChangingInjectedFragmentLanguage() {
+    LightDaemonAnalyzerFixture daemon = daemonFixture.get();
+    daemon.configureByFile("/injection/ChangeLanguage.java");
+    daemon.getFixture().runInCommand(() -> {
+      completeLiteral();
+      //change lang
+      for (int i=0; i<"XML".length(); i++) daemon.backspace();
+      daemon.type("JAVA");
+      completeLiteral();
+    });
+  }
+
+  private void completeLiteral() {
+    LightJavaCodeInsightTestFixture myFixture = getFixture();
+    PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
+    CaretModel caretModel = myFixture.getEditor().getCaretModel();
+    int offset = caretModel.getOffset();
+    final Ref<PsiLiteralExpression> expression = new Ref<>();
+    myFixture.getFile().accept(new JavaRecursiveElementWalkingVisitor() {
+      @Override
+      public void visitLiteralExpression(@NotNull PsiLiteralExpression literal) {
+        expression.set(literal);
+      }
+    });
+    int offsetToComplete = expression.get().getTextRange().getEndOffset() - 1;
+    caretModel.moveToOffset(offsetToComplete);
+
+    PsiFile injectedFile = InjectedLanguageUtilBase.findInjectedPsiNoCommit(myFixture.getFile(), offsetToComplete);
+    Editor injectedEditor = InjectedLanguageUtil.getInjectedEditorForInjectedFile(myFixture.getEditor(), injectedFile);
+    new CodeCompletionHandlerBase(CompletionType.BASIC).invokeCompletion(myFixture.getProject(), injectedEditor);
+    caretModel.moveToOffset(offset);
   }
 }
