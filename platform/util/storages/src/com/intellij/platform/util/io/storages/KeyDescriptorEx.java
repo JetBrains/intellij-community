@@ -3,6 +3,7 @@ package com.intellij.platform.util.io.storages;
 
 import com.intellij.util.containers.hash.EqualityPolicy;
 import com.intellij.util.io.EnumeratorIntegerDescriptor;
+import com.intellij.util.io.EnumeratorStringDescriptor;
 import com.intellij.util.io.InlineKeyDescriptor;
 import com.intellij.util.io.KeyDescriptor;
 import org.jetbrains.annotations.ApiStatus;
@@ -40,6 +41,13 @@ public interface KeyDescriptorEx<K> extends EqualityPolicy<K>, DataExternalizerE
     if (candidate instanceof KeyDescriptorEx<?> exDescriptor) {
       //noinspection unchecked
       return (KeyDescriptorEx<K>)exDescriptor;
+    }
+
+    if (legacyDescriptor.getClass().equals(EnumeratorStringDescriptor.INSTANCE.getClass())) {
+      //Substitute only EnumeratorStringDescriptor, not subclasses: e.g. CaseInsensitiveEnumeratorStringDescriptor should NOT be substituted
+
+      //noinspection unchecked
+      return (KeyDescriptorEx<K>)CommonKeyDescriptors.stringAsModifiedUTF8();
     }
 
     // The branch is optional: the InlineKeyDescriptor branch also handles integers, but it is more explicit
