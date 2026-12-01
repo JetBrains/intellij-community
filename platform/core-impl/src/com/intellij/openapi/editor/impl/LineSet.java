@@ -41,11 +41,13 @@ public final class LineSet {
   private final int @NotNull [] myStarts;
   private final byte @NotNull [] myFlags; // MODIFIED_MASK bit is for is/setModified(line); SEPARATOR_MASK 2 bits stores line separator length: 0..2
   private final int myLength;
+  private final int myLineCount;
 
   private LineSet(int @NotNull [] starts, byte @NotNull [] flags, int length) {
     myStarts = starts;
     myFlags = flags;
     myLength = length;
+    myLineCount = starts.length + (isLastEmptyLine(starts.length) ? 1 : 0);
   }
 
   @Contract("_ -> new")
@@ -290,8 +292,7 @@ public final class LineSet {
   }
 
   public int getLineCount() {
-    // TODO: constant per instance; precompute into a final field if profiling shows this hot path matters
-    return myStarts.length + (isLastEmptyLine(myStarts.length) ? 1 : 0);
+    return myLineCount;
   }
 
   public int getLength() {
