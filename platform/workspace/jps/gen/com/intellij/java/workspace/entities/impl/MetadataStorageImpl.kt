@@ -73,18 +73,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                              withDefault = false)),
                                                      supertypes = listOf("com.intellij.platform.workspace.storage.EntitySource"))
     addMetadata(typeMetadata)
-    typeMetadata = FinalClassMetadata.ObjectMetadata(fqName = "com.intellij.platform.workspace.jps.ProjectStoreDirectoryEntitySource",
-                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                                             isKey = false,
-                                                                                             isOpen = false,
-                                                                                             name = "virtualFileUrl",
-                                                                                             valueType = ValueTypeMetadata.SimpleType.CustomType(
-                                                                                               isNullable = true,
-                                                                                               typeMetadata = FinalClassMetadata.KnownClass(
-                                                                                                 fqName = "com.intellij.platform.workspace.storage.url.VirtualFileUrl")),
-                                                                                             withDefault = false)),
-                                                     supertypes = listOf("com.intellij.platform.workspace.storage.EntitySource"))
-    addMetadata(typeMetadata)
     typeMetadata =
       FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.jps.JpsProjectFileEntitySource\$FileInDirectory",
                                        properties = listOf(OwnPropertyMetadata(isComputable = false,
@@ -683,6 +671,18 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                             withDefault = false)),
                                                     supertypes = listOf("com.intellij.platform.workspace.jps.JpsFileDependentEntitySource",
                                                                         "com.intellij.platform.workspace.storage.EntitySource"))
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ObjectMetadata(fqName = "com.intellij.platform.workspace.jps.ProjectStoreDirectoryEntitySource",
+                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                                             isKey = false,
+                                                                                             isOpen = false,
+                                                                                             name = "virtualFileUrl",
+                                                                                             valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                               isNullable = true,
+                                                                                               typeMetadata = FinalClassMetadata.KnownClass(
+                                                                                                 fqName = "com.intellij.platform.workspace.storage.url.VirtualFileUrl")),
+                                                                                             withDefault = false)),
+                                                     supertypes = listOf("com.intellij.platform.workspace.storage.EntitySource"))
     addMetadata(typeMetadata)
     typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.jps.entities.LibraryId",
                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
@@ -3790,7 +3790,7 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.jps.entities.SourceRootOrderEntity", metadataHash = 313929948)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.jps.entities.TestModulePropertiesEntity", metadataHash = -822247129)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.SymbolicEntityId", metadataHash = 1391514431)
-    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.EntitySource", metadataHash = 607267319)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.EntitySource", metadataHash = 537469615)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.jps.CustomModuleEntitySource", metadataHash = -768510244)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.jps.GlobalStorageEntitySource", metadataHash = 1706165233)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.jps.JpsGlobalFileEntitySource", metadataHash = -1975614804)
