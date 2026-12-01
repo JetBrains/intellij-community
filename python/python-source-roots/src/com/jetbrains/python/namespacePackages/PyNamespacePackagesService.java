@@ -14,6 +14,7 @@ import com.intellij.psi.PsiManager;
 import com.intellij.python.community.PyPackageRootUtil;
 import com.jetbrains.python.FoldersComponentTools;
 import com.jetbrains.python.PyLanguageFacade;
+import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.TestOnly;
@@ -33,6 +34,12 @@ public final class PyNamespacePackagesService {
 
   public static @NotNull PyNamespacePackagesService getInstance(@NotNull Module module) {
     return PyNamespacePackagesServiceFactory.getInstance(module.getProject()).getService(module);
+  }
+
+  /** The service of {@code pyProject}. The service keeps its folders in the module of the project. */
+  public static @NotNull PyNamespacePackagesService getInstance(@NotNull PyProject pyProject) {
+    @SuppressWarnings("deprecation") Module module = pyProject.getResidesOnModule();
+    return getInstance(module);
   }
 
   public @NotNull List<VirtualFile> getNamespacePackageFoldersVirtualFiles() {
