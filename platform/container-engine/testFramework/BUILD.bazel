@@ -1,0 +1,42 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.platform.containerEngine.testFramework` start
+create_kotlinc_options(
+    name = "custom_testFramework",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_testFramework",
+    module_name = "intellij.platform.containerEngine.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/container-engine",
+        "//platform/eel",
+        "//libraries/junit6",
+        "//libraries/kotlinx/coroutines/core",
+    ],
+)
+### auto-generated section `build intellij.platform.containerEngine.testFramework` end
+
+### auto-generated section `iml intellij.platform.containerEngine.testFramework` start
+jps_module(
+    name = "intellij.platform.containerEngine.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.containerEngine.testFramework` end

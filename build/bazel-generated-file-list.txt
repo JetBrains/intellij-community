@@ -814,6 +814,7 @@ platform/configuration-store-impl/testFramework intellij.platform.configurationS
 platform/consoleView intellij.platform.consoleView
 platform/consoleView/impl intellij.platform.consoleView.impl
 platform/container-engine intellij.platform.containerEngine intellij.platform.containerEngine.tests
+platform/container-engine/testFramework intellij.platform.containerEngine.testFramework
 platform/core-api intellij.platform.core
 platform/core-impl intellij.platform.core.impl intellij.platform.core.impl.tests
 platform/core-nio-fs intellij.platform.core.nio.fs intellij.platform.core.nio.fs.tests
