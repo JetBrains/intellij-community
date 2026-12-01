@@ -24,20 +24,26 @@ import com.intellij.execution.testframework.sm.runner.ui.SMTestRunnerResultsForm
 import com.intellij.execution.testframework.stacktrace.DiffHyperlink;
 import com.intellij.execution.testframework.ui.TestsOutputConsolePrinter;
 import com.intellij.execution.ui.ConsoleViewContentType;
+import com.intellij.ide.trustedProjects.TrustedProjects;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TrustedProjectsTestUtil;
+import com.intellij.testFramework.junit5.SystemProperty;
+import com.intellij.util.ThrowableRunnable;
 import kotlin.text.StringsKt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.xml.sax.SAXException;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreeModel;
+import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerException;
 import java.io.File;
 import java.io.IOException;
@@ -51,6 +57,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -777,16 +784,103 @@ public class GeneralToSMTRunnerEventsConvertorTest extends BaseSMTRunnerTestCase
     });
   }
 
+  @Test
+  void testCustomExportTemplate(@TempDir Path tempDir) throws Exception {
+    Path userTemplate = writeFile(tempDir.resolve("report.xsl"), """
+      <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:value-of select="name(*)"/></xsl:template>
+      </xsl:stylesheet>
+      """);
+    assertEquals("testrun", exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+    withUntrustedProject(() -> {
+      assertEquals("testrun", exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+    });
+  }
+
+  @Test
+  void testCustomExportTemplateRejectsExtensionFunctions(@TempDir Path tempDir) throws Exception {
+    Path userTemplate = writeFile(tempDir.resolve("report.xsl"), """
+      <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:str="http://exslt.org/strings">
+        <xsl:template match="/"><xsl:value-of select="str:tokenize('a,b', ',')"/></xsl:template>
+      </xsl:stylesheet>
+      """);
+    var error = assertThrows(SAXException.class,
+                             () -> exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+    assertThat(error).hasMessageContaining("tokenize");
+  }
+
+  @Test
+  void testCustomExportTemplateRequiresTrustForExternalStylesheets(@TempDir Path tempDir) throws Exception {
+    writeFile(tempDir.resolve("included.xsl"), """
+      <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/">included report</xsl:template>
+      </xsl:stylesheet>
+      """);
+    Path userTemplate = writeFile(tempDir.resolve("report.xsl"), """
+      <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:include href="included.xsl"/>
+      </xsl:stylesheet>
+      """);
+    withUntrustedProject(() -> {
+      var error = assertThrows(TransformerConfigurationException.class,
+                               () -> exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+      assertThat(error).hasMessageContaining("accessExternalStylesheet");
+    });
+    assertEquals("included report", exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+  }
+
+  @Test
+  @SystemProperty(propertyKey = "javax.xml.accessExternalDTD", propertyValue = "file")
+  void testCustomExportTemplateRejectsExternalDtdInUntrustedProject(@TempDir Path tempDir) throws Exception {
+    writeFile(tempDir.resolve("report.dtd"), "");
+    Path userTemplate = writeFile(tempDir.resolve("report.xsl"), """
+      <!DOCTYPE xsl:stylesheet SYSTEM "report.dtd">
+      <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>
+      """);
+    withUntrustedProject(() -> {
+      var error = assertThrows(TransformerConfigurationException.class,
+                               () -> exportTestResults(mySuite, ExportTestResultsConfiguration.ExportFormat.UserTemplate, userTemplate));
+      assertThat(error).hasMessageContaining("accessExternalDTD");
+    });
+  }
+
+  @SuppressWarnings("UseOptimizedEelFunctions")
+  private static @NotNull Path writeFile(@NotNull Path file, @NotNull String fileContent) throws IOException {
+    return Files.writeString(file, fileContent);
+  }
+
+  private void withUntrustedProject(@NotNull ThrowableRunnable<? extends Exception> action) {
+    TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled(() -> {
+      try {
+        TrustedProjects.setProjectTrusted(getProject(), false);
+        action.run();
+      }
+      finally {
+        TrustedProjects.setProjectTrusted(getProject(), true);
+      }
+    });
+  }
+
   private @NotNull String exportTestResults(
     @NotNull AbstractTestProxy root,
     @NotNull ExportTestResultsConfiguration.ExportFormat exportFormat
+  ) throws IOException, TransformerException, SAXException {
+    return exportTestResults(root, exportFormat, null);
+  }
+
+  private @NotNull String exportTestResults(
+    @NotNull AbstractTestProxy root,
+    @NotNull ExportTestResultsConfiguration.ExportFormat exportFormat,
+    @Nullable Path userTemplate
   ) throws IOException, TransformerException, SAXException {
     Path outputFile = Files.createTempFile("output", "");
     try {
       MockRuntimeConfiguration configuration = new MockRuntimeConfiguration(getProject());
       ExportTestResultsAction.writeOutputFile(new ExportTestResultsAction.ExportContext(
         exportFormat,
-        null,
+        userTemplate == null ? null : userTemplate.toString(),
         root,
         configuration,
         new SMTRunnerConsoleProperties(configuration, "framework", DefaultRunExecutor.getRunExecutorInstance()),

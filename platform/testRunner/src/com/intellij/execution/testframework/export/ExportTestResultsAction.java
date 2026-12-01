@@ -9,6 +9,7 @@ import com.intellij.execution.testframework.TestConsoleProperties;
 import com.intellij.execution.testframework.TestFrameworkRunningModel;
 import com.intellij.execution.testframework.TestRunnerBundle;
 import com.intellij.ide.BrowserUtil;
+import com.intellij.ide.trustedProjects.TrustedProjects;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
@@ -46,6 +47,7 @@ import org.xml.sax.SAXException;
 import javax.swing.JComponent;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.event.HyperlinkListener;
+import javax.xml.XMLConstants;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Source;
 import javax.xml.transform.TransformerConfigurationException;
@@ -334,9 +336,17 @@ public final class ExportTestResultsAction extends DumbAwareAction {
   private static void transformWithXslt(@NotNull ExportContext context, @NotNull Source xslSource)
     throws TransformerConfigurationException, IOException, SAXException {
     SAXTransformerFactory transformerFactory = (SAXTransformerFactory)TransformerFactory.newDefaultInstance();
-    // Enable extension functions to use `str:tokenize` in `intellij-export.xsl`
-    // https://docs.oracle.com/en/java/javase/25/docs/api/java.xml/module-summary.html#jdk.xml.enableExtensionFunctions
-    transformerFactory.setFeature("jdk.xml.enableExtensionFunctions", true);
+    boolean bundledTemplate = context.exportFormat == ExportTestResultsConfiguration.ExportFormat.BundledTemplate;
+    if (!bundledTemplate) {
+      Project project = context.runConfiguration.getProject();
+      boolean trusted = project != null && TrustedProjects.isProjectTrusted(project);
+      if (!trusted) {
+        transformerFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+        transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+      }
+    }
+    transformerFactory.setFeature("jdk.xml.enableExtensionFunctions", bundledTemplate);
     TransformerHandler handler = transformerFactory.newTransformerHandler(xslSource);
     handler.getTransformer().setParameter("TITLE", ExecutionBundle.message("export.test.results.filename", context.runConfiguration.getName(),
                                                                            context.runConfiguration.getType().getDisplayName()));
