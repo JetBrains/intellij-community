@@ -22,6 +22,7 @@ import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.util.containers.ContainerUtil;
 import org.intellij.plugins.intelliLang.Configuration;
+import org.intellij.plugins.intelliLang.ConfigurationCache;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -34,17 +35,13 @@ import java.util.Set;
 @Service(Service.Level.PROJECT)
 public final class InjectionCache {
   private final CachedValue<Set<String>> myAnnoIndex;
-  private final CachedValue<Collection<String>> myXmlIndex;
+  private final ConfigurationCache<Set<String>> myXmlIndex;
   private final Project myProject;
 
   public InjectionCache(@NotNull Project project) {
     Configuration configuration = Configuration.getProjectInstance(project);
     myProject = project;
-    myXmlIndex = CachedValuesManager.getManager(project).createCachedValue(() -> {
-      final Set<String> stringSet = InjectorUtils.buildPlaceStringIndex(configuration, JavaLanguageInjectionSupport.JAVA_SUPPORT_ID);
-      return new CachedValueProvider.Result<>(stringSet, configuration);
-    }, false);
-
+    myXmlIndex = new ConfigurationCache<>(configuration, () -> InjectorUtils.buildPlaceStringIndex(configuration, JavaLanguageInjectionSupport.JAVA_SUPPORT_ID));
     myAnnoIndex = CachedValuesManager.getManager(project).createCachedValue(() -> {
       Set<String> result = collectMethodNamesWithLanguage(
         configuration.getAdvancedConfiguration().getLanguageAnnotationClass());
