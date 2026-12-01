@@ -67,7 +67,7 @@ class ShelveChangesManagerTest(private val eelHolder: EelHolder) {
     project = ProjectManagerEx.getInstanceEx().openProject(projectFile, createTestOpenProjectOptions())!!
     shelvedChangesManager = ShelveChangesManager.getInstance(project)
     runBlocking {
-      shelvedChangesManager.awaitShelvesLoading()
+      shelvedChangesManager.init()
     }
     assertThat(shelvedChangesManager.shelvedChangeLists).isNotEmpty
   }

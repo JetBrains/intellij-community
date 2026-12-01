@@ -3,6 +3,7 @@ package com.intellij.openapi.vcs.changes.shelf
 
 import com.google.common.collect.Lists
 import com.intellij.configurationStore.serialize
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.history.ActivityId
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
@@ -157,17 +158,18 @@ class ShelveChangesManager @Internal constructor(
         if (vcsConfiguration.USE_CUSTOM_SHELF_PATH) vcsConfiguration.CUSTOM_SHELF_PATH else null
       )
 
-    launchPeriodicCleanup()
-    deferredInit = coroutineScope.async(start = CoroutineStart.DEFAULT) {
+    deferredInit = coroutineScope.async(start = CoroutineStart.LAZY) {
       try {
         schemeManager.loadSchemes()
         //workaround for ignoring not valid patches, because readScheme doesn't support nullable value as it should be
         filterNonValidShelvedChangeLists()
         markDeletedSystemUnshelved()
         cleanDeletedOlderOneWeek()
+        launchPeriodicCleanup()
         notifyStateChanged()
       }
       catch (e: Exception) {
+        rethrowControlFlowException(e)
         LOG.error("Couldn't read shelf information", e)
       }
     }
@@ -231,7 +233,7 @@ class ShelveChangesManager @Internal constructor(
   }
 
   @Internal
-  suspend fun awaitShelvesLoading() {
+  suspend fun init() {
     deferredInit.await()
   }
 
