@@ -389,6 +389,70 @@ class PyOverloadTypeTest : PyCodeInsightTestCase() {
       upper_first(takes, 1)
       upper_first(takes, "") # WARNING Expected type 'int' (matched generic type 'T'), got 'Literal[""]' instead
       """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-89124"])
+    fun `overload with a TypeIs callable parameter matches only a TypeIs function`() = test("""
+      from typing import Callable, Self, TypeIs, overload
+
+      class Order: ...
+      class PaidOrder(Order): ...
+
+      def is_paid(order: Order) -> TypeIs[PaidOrder]: ...
+
+      class A[T]:
+          @overload
+          def __new__[S](cls, fn: Callable[[S], TypeIs[T]], t: list[S]) -> Self: ...
+          @overload
+          def __new__(cls, fn: Callable[[T], object], t: list[T]) -> Self: ...
+          def __new__(cls, fn, t): ...
+
+      expr = A(lambda x: None, [1])
+      # └ TYPE A[int]
+      expr = A(lambda x: True, [1])
+      # └ TYPE A[int]
+      expr = A(is_paid, [Order()])
+      # └ TYPE A[PaidOrder]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-89124"])
+    fun `filter with a predicate`() = test("""
+      from typing import TypeGuard, TypeIs
+
+      class Order: ...
+      class PaidOrder(Order): ...
+
+      def is_paid(order: Order) -> TypeIs[PaidOrder]: ...
+      def is_paid_guard(order: Order) -> TypeGuard[PaidOrder]: ...
+
+      expr = next(filter(lambda x: None, [Order()]))
+      # └ TYPE Order
+      expr = next(filter(lambda x: True, [Order()]))
+      # └ TYPE Order
+      expr = next(filter(lambda x: True, [Order()]), Order())
+      # └ TYPE Order
+      expr = next(filter(is_paid, [Order()]))
+      # └ TYPE PaidOrder
+      expr = next(filter(is_paid_guard, [Order()]))
+      # └ TYPE PaidOrder
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-89124"])
+    fun `filter with a negated TypeIs predicate keeps the element type`() = test("""
+      from typing import TypeIs
+
+      def is_int(x: object) -> TypeIs[int]: ...
+
+      def f(xs: list[int | str]):
+          expr = filter(lambda x: not is_int(x), xs)
+      #   └ TYPE filter[int | str]
+          expr = filter(lambda x: is_int(x), xs)
+      #   └ TYPE filter[int]
+      expr = next(filter(lambda x: not callable(x), [1, "a"]))
+      # └ TYPE int | str
+      """.trimIndent())
   }
 
   @Nested

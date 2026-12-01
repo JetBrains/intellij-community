@@ -580,6 +580,14 @@ object PyTypeChecker {
       return Optional.of(match(expected, actual, context))
     }
 
+    // `TypeGuard[T]` and `TypeIs[T]` are assignable to `bool`, but `bool` is not assignable to them.
+    if (expected is PyNarrowedType) {
+      recordLeaf(context, { PyMismatchStep.Nominal(codifiedType(context, actual), codifiedType(context, expected)) }) {
+        PyPsiBundle.problemMessage("INSP.type.checker.type.not.assignable", codifiedType(context, actual), codifiedType(context, expected))
+      }
+      return Optional.of(false)
+    }
+
     if (expected is PyClassType && actual is PyClassType) {
       val collector = context.diagnostics
       val reasonsBefore = collector?.current?.size ?: 0
@@ -701,13 +709,33 @@ object PyTypeChecker {
     actualNarrowedType: PyNarrowedType,
     context: MatchContext,
   ): Optional<Boolean> {
-    if (expectedNarrowedType.typeIs != actualNarrowedType.typeIs) {
+    // The negation of a narrowed type is a plain `bool`.
+    if (expectedNarrowedType.typeIs != actualNarrowedType.typeIs || expectedNarrowedType.negated != actualNarrowedType.negated) {
+      recordLeaf(context, { PyMismatchStep.Nominal(codifiedType(context, actualNarrowedType), codifiedType(context, expectedNarrowedType)) }) {
+        PyPsiBundle.problemMessage("INSP.type.checker.type.not.assignable",
+                                   codifiedType(context, actualNarrowedType), codifiedType(context, expectedNarrowedType))
+      }
       return Optional.of(false)
     }
-    if (expectedNarrowedType.typeIs) {
-      return Optional.of(expectedNarrowedType.narrowedType == actualNarrowedType.narrowedType)
+    val expectedTarget = expectedNarrowedType.narrowedType
+    val actualTarget = actualNarrowedType.narrowedType
+    if (!expectedNarrowedType.typeIs) {
+      return Optional.of(recordTypeArgumentFrame(context, 0, null, null, expectedTarget, actualTarget) {
+        match(expectedTarget, actualTarget, context).getOrElse { false }
+      })
     }
-    return match(expectedNarrowedType.narrowedType, actualNarrowedType.narrowedType, context)
+    return Optional.of(matchInvariant(
+      expectedTarget, actualTarget, context,
+      inFrame = { body -> recordTypeArgumentFrame(context, 0, null, null, expectedTarget, actualTarget, body) },
+    ) {
+      val typeIs = PyInspectionMessages.CodifiedParam("TypeIs", "<code>TypeIs</code>")
+      recordLeaf(context, {
+        PyMismatchStep.Invariant("T", typeIs, codifiedType(context, actualTarget), codifiedType(context, expectedTarget))
+      }) {
+        PyPsiBundle.problemMessage("INSP.type.checker.breakdown.type.argument.invariant",
+                                   "T", typeIs, codifiedType(context, actualTarget), codifiedType(context, expectedTarget))
+      }
+    })
   }
 
   private fun match(expected: PyTypeFormType, actual: PyType?, context: MatchContext): Boolean {
@@ -2476,46 +2504,32 @@ object PyTypeChecker {
     }
 
     return when (variance) {
-      PyVariance.INVARIANT -> {
-        // First leg: the actual type argument must be assignable to the expected one. If it isn't, that's an
-        // ordinary subtype failure whose own breakdown ("X is not assignable to Y") is the useful reason, so
-        // run it under the generic type-argument frame.
-        val assignable = recordTypeArgumentFrame(context, typeArgIndex, typeParameter, genericType, expectedType, actualType) { match(expectedType, actualType, context).getOrElse { false } }
-        if (!assignable) {
-          false
-        }
-        else {
-          // Invariance also requires the reverse direction. When only this leg fails, the actual is a strict
-          // subtype (e.g. `list[bool]` where `list[int]` is expected); recording the reversed leg would read
-          // backwards ("int is not assignable to bool"), so discard it and emit one invariance-specific reason.
-          val sameType = isUnboundTypeParameterOnActualSide(expectedType, context) ||
-                         withoutRecording(context) { match(actualType, expectedType, context).getOrElse { false } }
-          if (!sameType) {
-            recordLeaf(context, {
-              // The prose form only earns the educational "even though … is a subtype of …" clause here, on the
-              // surprising path: the forward `assignable` leg already succeeded, so the actual argument IS a
-              // subtype of the expected one and invariance is the sole reason. Requires the owner class.
-              val ownerClass = genericType?.pyClass
-              if (ownerClass != null)
-                PyMismatchStep.Invariant(typeParameter?.name ?: (typeArgIndex + 1).toString(),
-                                         PyInspectionMessages.CodifiedParam.ofReference(ownerClass),
-                                         codifiedType(context, actualType), codifiedType(context, expectedType),
-                                         readOnlyAlternativeFor(ownerClass, typeArgIndex))
-              else null
-            }) {
-              // Name the offending type variable and its owner (e.g. "`_T` of `list`"); fall back to the 1-based
-              // position only if the declared parameter can't be resolved (it always can in the invariant case).
-              // The owner class is rendered as a clickable reference; the type variable stays a plain code span
-              // (the tooltip link handler resolves only classes and functions, so a type-variable link is dead).
-              val typeVarName = typeParameter?.name ?: (typeArgIndex + 1).toString()
-              val ownerClass = genericType?.pyClass
-              val owner: Any = if (ownerClass != null) PyInspectionMessages.CodifiedParam.ofReference(ownerClass) else ""
-              PyPsiBundle.problemMessage("INSP.type.checker.breakdown.type.argument.invariant",
-                                         typeVarName, owner,
-                                         codifiedType(context, actualType), codifiedType(context, expectedType))
-            }
-          }
-          sameType
+      PyVariance.INVARIANT -> matchInvariant(
+        expectedType, actualType, context,
+        inFrame = { body -> recordTypeArgumentFrame(context, typeArgIndex, typeParameter, genericType, expectedType, actualType, body) },
+      ) {
+        recordLeaf(context, {
+          // The prose form only earns the educational "even though … is a subtype of …" clause here, on the
+          // surprising path: the forward leg already succeeded, so the actual argument IS a
+          // subtype of the expected one and invariance is the sole reason. Requires the owner class.
+          val ownerClass = genericType?.pyClass
+          if (ownerClass != null)
+            PyMismatchStep.Invariant(typeParameter?.name ?: (typeArgIndex + 1).toString(),
+                                     PyInspectionMessages.CodifiedParam.ofReference(ownerClass),
+                                     codifiedType(context, actualType), codifiedType(context, expectedType),
+                                     readOnlyAlternativeFor(ownerClass, typeArgIndex))
+          else null
+        }) {
+          // Name the offending type variable and its owner (e.g. "`_T` of `list`"); fall back to the 1-based
+          // position only if the declared parameter can't be resolved (it always can in the invariant case).
+          // The owner class is rendered as a clickable reference; the type variable stays a plain code span
+          // (the tooltip link handler resolves only classes and functions, so a type-variable link is dead).
+          val typeVarName = typeParameter?.name ?: (typeArgIndex + 1).toString()
+          val ownerClass = genericType?.pyClass
+          val owner: Any = if (ownerClass != null) PyInspectionMessages.CodifiedParam.ofReference(ownerClass) else ""
+          PyPsiBundle.problemMessage("INSP.type.checker.breakdown.type.argument.invariant",
+                                     typeVarName, owner,
+                                     codifiedType(context, actualType), codifiedType(context, expectedType))
         }
       }
       PyVariance.COVARIANT -> recordTypeArgumentFrame(context, typeArgIndex, typeParameter, genericType, expectedType, actualType) { match(expectedType, actualType, context).getOrElse { false } }
@@ -2525,6 +2539,33 @@ object PyTypeChecker {
       PyVariance.BIVARIANT -> recordTypeArgumentFrame(context, typeArgIndex, typeParameter, genericType, expectedType, actualType) { match(expectedType, actualType, context).getOrElse { false } }
       else -> false
     }
+  }
+
+  /**
+   * Matches [actual] with [expected] at an invariant position, where each must be assignable to the other.
+   * [inFrame] runs the forward leg under the frame of the position, so a failure there keeps its own reason.
+   * When only the reverse leg fails, [actual] is a strict subtype, and its reason would read backwards
+   * ("int is not assignable to bool"). So the reverse leg records nothing, and [recordInvariance] records the reason.
+   */
+  private inline fun matchInvariant(
+    expected: PyType?,
+    actual: PyType?,
+    context: MatchContext,
+    inFrame: (body: () -> Boolean) -> Boolean,
+    recordInvariance: () -> Unit,
+  ): Boolean {
+    if (expected is PyTypeParameterType && actual is PyTypeParameterType) {
+      return inFrame { match(expected, actual, context).getOrElse { false } }
+    }
+    if (!inFrame { match(expected, actual, context).getOrElse { false } }) {
+      return false
+    }
+    val sameType = isUnboundTypeParameterOnActualSide(expected, context) ||
+                   withoutRecording(context) { match(actual, expected, context).getOrElse { false } }
+    if (!sameType) {
+      recordInvariance()
+    }
+    return sameType
   }
 
   /**

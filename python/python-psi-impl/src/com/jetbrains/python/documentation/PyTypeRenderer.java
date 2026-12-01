@@ -475,6 +475,9 @@ public abstract class PyTypeRenderer extends PyTypeVisitorExt<@NotNull HtmlChunk
 
   @Override
   public HtmlChunk visitPyNarrowedType(@NotNull PyNarrowedType narrowedType) {
+    if (narrowedType.getNegated()) {
+      return visitPyClassLikeType(narrowedType);
+    }
     HtmlChunk name = narrowedType.getTypeIs()
                      ? styled(isRenderingFqn() ? "typing.TypeIs" : "TypeIs", PyHighlighter.PY_CLASS_DEFINITION)
                      : styled(isRenderingFqn() ? "typing.TypeGuard" : "TypeGuard", PyHighlighter.PY_CLASS_DEFINITION);

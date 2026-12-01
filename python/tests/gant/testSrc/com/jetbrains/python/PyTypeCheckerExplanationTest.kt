@@ -307,6 +307,38 @@ class PyTypeCheckerExplanationTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-89124"])
+  fun `bool return is not assignable to a TypeIs return`() = test("""
+    from typing import Callable, TypeIs
+    def f(x: object) -> bool: ...
+    y: Callable[[object], TypeIs[int]] = f  # WARNING TOOLTIP The return type is bool, but TypeIs[int] was expected
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-89124"])
+  fun `TypeGuard return is not assignable to a TypeIs return`() = test("""
+    from typing import Callable, TypeGuard, TypeIs
+    def f(x: object) -> TypeGuard[int]: ...
+    y: Callable[[object], TypeIs[int]] = f  # WARNING TOOLTIP The return type is TypeGuard[int], but TypeIs[int] was expected
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-89124"])
+  fun `TypeIs argument mismatch names the type argument`() = test("""
+    from typing import Callable, TypeIs
+    def f(x: object) -> TypeIs[str]: ...
+    y: Callable[[object], TypeIs[int]] = f  # WARNING TOOLTIP str \n int
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-89124"])
+  fun `TypeIs subtype argument is rejected as invariant`() = test("""
+    from typing import Callable, TypeIs
+    def f(x: object) -> TypeIs[bool]: ...
+    y: Callable[[object], TypeIs[int]] = f  # WARNING TOOLTIP TypeIs is invariant in T, so bool cannot be used where int is required
+    """.trimIndent())
+
+  @Test
   fun `callable parameter type mismatch names the offending parameter`() = test("""
     from typing import Callable
     def f(x: str) -> None: ...

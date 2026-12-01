@@ -2503,7 +2503,21 @@ class PyNarrowingTypeTest : PyCodeInsightTestCase() {
     fun `TypeGuard return type treated as bool`() = test("""
       from typing import TypeGuard
       def foo(param: str | int) -> TypeGuard[str]:
-          return param # WARNING Expected type 'TypeGuard[str]', got 'str | int' instead
+          return param # WARNING Expected type 'bool', got 'str | int' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-89124"])
+    fun `narrowing function returns bool`() = test("""
+      from typing import TypeGuard, TypeIs
+
+      def is_int(x: object) -> TypeIs[int]:
+          return isinstance(x, int)
+
+      def is_str(x: object) -> TypeGuard[str]:
+          if x:
+              return True
+          return False
       """.trimIndent())
 
     @Test
