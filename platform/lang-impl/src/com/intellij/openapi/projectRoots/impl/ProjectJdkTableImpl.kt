@@ -138,12 +138,10 @@ open class ProjectJdkTableImpl: ProjectJdkTable(), EnvironmentScopedSdkTableOps 
   private fun forgetSdkType(extension: SdkType) {
     val sdkToRemove = hashSetOf<Sdk>()
     allJdks.forEach { sdk ->
-      if (sdk is SdkBridge) {
-        if (sdk.sdkType.name == extension.name) {
-          sdk.reloadAdditionalData()
-        }
+      if (sdk is SdkBridge && sdk.sdkType.name == extension.name) {
+        sdk.reloadAdditionalData()
       }
-      else if (sdk.sdkType === extension) {
+      else if (sdk !is SdkBridge && sdk.sdkType === extension) {
         //sdk was dynamically added by a plugin, so we can only remove it
         sdkToRemove.add(sdk)
       }
