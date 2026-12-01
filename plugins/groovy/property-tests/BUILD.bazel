@@ -36,6 +36,13 @@ jvm_library(
         "//plugins/properties/plugin",
         "//plugins/groovy/langInjection",
         "//plugins/groovy/spock",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//xml/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//aether-dependency-resolver/plugin",
+        "//platform/testRunner/plugin",
+        "//platform/todo/plugin",
     ],
     deps = [
         # do not sort,
