@@ -46,7 +46,7 @@ class SwingBindingsTest {
       val items = MutableStateFlow(listOf("b", "a"))
       val selection = MutableStateFlow<String?>("b")
       val bindingScope = childScope("combo box model binding")
-      model.bindIn(bindingScope, items, selection, naturalOrder())
+      model.bindIn(bindingScope, items, selection, naturalOrder()) { selection.value = it }
       assertEquals(listOf("a", "b"), model.items)
       assertEquals("b", model.selectedItem)
 
@@ -66,7 +66,7 @@ class SwingBindingsTest {
     val model = DefaultComboBoxModel(arrayOf("a", "b"))
     val selection = MutableStateFlow<String?>("b")
     val bindingScope = childScope("selected item binding")
-    model.bindSelectedItemIn(bindingScope, selection)
+    model.bindSelectedItemIn(bindingScope, selection) { selection.value = it }
     assertEquals("b", model.selectedItem)
 
     selection.value = "a"
@@ -226,7 +226,7 @@ class SwingBindingsTest {
     val document = EditorFactory.getInstance().createDocument("")
     val texts = MutableStateFlow("a")
     val bindingScope = childScope("document text binding")
-    document.bindTextIn(bindingScope, texts)
+    document.bindTextIn(bindingScope, texts) { texts.value = it }
     assertEquals("a", document.text)
 
     WriteAction.run<Throwable> { document.setText("typed") }
@@ -285,24 +285,6 @@ class SwingBindingsTest {
 
     bindingScope.cancel()
     awaitUntil { panel.texts() == listOf("fixed") }
-  }
-
-  @Test
-  fun `selected binding takes the state of the button and follows it in both directions`() = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val button = JToggleButton().apply {
-      isSelected = true
-    }
-    val selected = MutableStateFlow(false)
-    val bindingScope = childScope("selected binding")
-    button.bindSelectedIn(bindingScope, selected)
-    assertTrue(selected.value)
-
-    selected.value = false
-    awaitUntil { !button.isSelected }
-
-    button.isSelected = true
-    assertTrue(selected.value)
-    bindingScope.cancel()
   }
 
   @Test

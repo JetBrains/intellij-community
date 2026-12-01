@@ -15,7 +15,6 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
-import com.intellij.openapi.observable.util.addDocumentListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogPanel
@@ -23,13 +22,11 @@ import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.ui.CollectionListModel
-import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.MutableCollectionComboBoxModel
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.components.panels.Wrapper
 import com.intellij.ui.dsl.builder.Cell
-import com.intellij.util.asDisposable
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.launchOnShow
 import com.intellij.vcs.ui.ProgressStripe
@@ -53,7 +50,6 @@ import javax.swing.Action
 import javax.swing.ComboBoxModel
 import javax.swing.Icon
 import javax.swing.JButton
-import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JEditorPane
 import javax.swing.JLabel
@@ -69,14 +65,16 @@ import javax.swing.event.ListDataListener
 import javax.swing.text.JTextComponent
 
 /**
- * Binds the state of the combo box model with the given items state and selection flows.
+ * Binds the state of the combo box model with the given items and selection states,
+ * and gives each new selection of the model to [onSelected].
  */
 @RequiresEdt
 fun <T : Any> MutableCollectionComboBoxModel<T>.bindIn(
   scope: CoroutineScope,
   items: StateFlow<Collection<T>>,
-  selectionState: MutableStateFlow<T?>,
+  selectionState: StateFlow<T?>,
   sortComparator: Comparator<T>,
+  onSelected: (T?) -> Unit,
 ) {
   scope.launchNow {
     items.collect {
@@ -85,7 +83,7 @@ fun <T : Any> MutableCollectionComboBoxModel<T>.bindIn(
   }
   addSelectionChangeListenerIn(scope) {
     @Suppress("UNCHECKED_CAST")
-    selectionState.value = selectedItem as? T
+    onSelected(selectedItem as? T)
   }
   scope.launchNow {
     selectionState.collect { item ->
@@ -100,20 +98,21 @@ fun <T : Any> MutableCollectionComboBoxModel<T>.bindIn(
 internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
   scope: CoroutineScope,
   items: StateFlow<Collection<T>>,
-  selectionState: MutableStateFlow<T?>,
+  selectionState: StateFlow<T?>,
   sortComparator: Comparator<T>,
+  onSelected: (T?) -> Unit,
 ) {
   scope.launchNow {
     items.collect {
       val sortedItems = it.sortedWith(sortComparator)
       this@bindIn.items = sortedItems
       if (!sortedItems.contains(selectionState.value)) {
-        selectionState.value = sortedItems.firstOrNull()
+        onSelected(sortedItems.firstOrNull())
       }
     }
   }
   addSelectionChangeListenerIn(scope) {
-    selectionState.value = selectedItem?.wrappee
+    onSelected(selectedItem?.wrappee)
   }
   scope.launchNow {
     selectionState.collect { item ->
@@ -129,11 +128,12 @@ internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
 fun <T> ComboBoxWithActionsModel<T>.bindIn(
   scope: CoroutineScope,
   items: StateFlow<Collection<T>>,
-  selectionState: MutableStateFlow<T?>,
+  selectionState: StateFlow<T?>,
   actions: StateFlow<List<Action>>,
   sortComparator: Comparator<T>,
+  onSelected: (T?) -> Unit,
 ) {
-  bindIn(scope, items, selectionState, sortComparator)
+  bindIn(scope, items, selectionState, sortComparator, onSelected)
 
   scope.launchNow {
     actions.collect {
@@ -310,13 +310,6 @@ fun Action.bindTextIn(scope: CoroutineScope, textFlow: StateFlow<@Nls String>) {
 }
 
 @RequiresEdt
-fun Document.bindTextIn(cs: CoroutineScope, textFlow: MutableStateFlow<String>) {
-  bindTextIn(cs, textFlow) {
-    textFlow.value = it
-  }
-}
-
-@RequiresEdt
 fun Document.bindTextIn(cs: CoroutineScope, textFlow: StateFlow<String>, setter: (String) -> Unit) {
   val backSyncListener = object : DocumentListener {
     var isActive = true
@@ -467,34 +460,10 @@ fun <D> JPanel.bindChildIn(
   }
 }
 
-@RequiresEdt
-fun JToggleButton.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>) {
-  scope.launchNow {
-    val listener = { _: Any? -> flow.value = model.isSelected }
-    model.addChangeListener(listener)
-    listener(null)
-    try {
-      flow.collect {
-        model.isSelected = it
-      }
-    }
-    finally {
-      model.removeChangeListener(listener)
-    }
-  }
-}
-
-// binary-compatible bridge for external plugins compiled against the old JCheckBox overload
-@Deprecated("Use JToggleButton.bindSelectedIn instead", ReplaceWith("JToggleButton.bindSelectedIn"), level = DeprecationLevel.HIDDEN)
-@RequiresEdt
-fun JCheckBox.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>): Unit =
-  (this as JToggleButton).bindSelectedIn(scope, flow)
-
 /**
  * Binds the selection of the button to [isSelected] and gives each other change of the selection to [onSelected].
  * A change that the binding applies does not go to [onSelected].
  */
-@ApiStatus.Internal
 @RequiresEdt
 fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: StateFlow<Boolean>, onSelected: (selected: Boolean) -> Unit) {
   scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -527,15 +496,19 @@ fun JToggleButton.bindSelectedIn(scope: CoroutineScope, isSelected: StateFlow<Bo
 }
 
 @RequiresEdt
-fun Cell<JToggleButton>.bindSelectedIn(scope: CoroutineScope, flow: MutableStateFlow<Boolean>): Cell<JToggleButton> =
+fun Cell<JToggleButton>.bindSelectedIn(
+  scope: CoroutineScope,
+  isSelected: StateFlow<Boolean>,
+  onSelected: (selected: Boolean) -> Unit,
+): Cell<JToggleButton> =
   applyToComponent {
-    bindSelectedIn(scope, flow)
+    bindSelectedIn(scope, isSelected, onSelected)
   }
 
 @RequiresEdt
-fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: MutableStateFlow<T?>) {
+fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: StateFlow<T?>, onSelected: (T?) -> Unit) {
   @Suppress("UNCHECKED_CAST")
-  addSelectionChangeListenerIn(scope) { flow.value = (selectedItem as T?) }
+  addSelectionChangeListenerIn(scope) { onSelected(selectedItem as T?) }
 
   scope.launchNow {
     flow.collect {
@@ -545,35 +518,27 @@ fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: Mutable
 }
 
 @RequiresEdt
-fun Cell<JBTextField>.bindTextIn(cs: CoroutineScope, flow: MutableStateFlow<String>): Cell<JBTextField> = applyToComponent {
-  // flow -> component
-  this@applyToComponent.bindTextIn(cs, flow)
-
-  // component -> flow
-  this@applyToComponent.document.addDocumentListener(cs.asDisposable(), object : DocumentAdapter() {
-    override fun textChanged(e: javax.swing.event.DocumentEvent) {
-      flow.value = text
-    }
-  })
-}
-
-@RequiresEdt
-fun Cell<ComboBox<String>>.bindComboBoxTextIn(cs: CoroutineScope, flow: MutableStateFlow<String>): Cell<ComboBox<String>> =
+fun Cell<JBTextField>.bindTextIn(cs: CoroutineScope, flow: StateFlow<String>, onTextChange: (String) -> Unit): Cell<JBTextField> =
   applyToComponent {
-    val editorField = editor.editorComponent as? JTextField ?: return@applyToComponent
-    editorField.bindTextIn(cs, flow)
-
-    editorField.document?.addDocumentListener(cs.asDisposable(), object : DocumentAdapter() {
-      override fun textChanged(e: javax.swing.event.DocumentEvent) {
-        flow.value = editorField.text.orEmpty()
-      }
-    })
+    this@applyToComponent.bindTextIn(cs, flow, onTextChange)
   }
 
 @RequiresEdt
-fun <T> Cell<ComboBox<T>>.bindSelectedItemIn(scope: CoroutineScope, flow: MutableStateFlow<T?>): Cell<ComboBox<T>> = applyToComponent {
-  model.bindSelectedItemIn(scope, flow)
-}
+fun Cell<ComboBox<String>>.bindComboBoxTextIn(
+  cs: CoroutineScope,
+  flow: StateFlow<String>,
+  onTextChange: (String) -> Unit,
+): Cell<ComboBox<String>> =
+  applyToComponent {
+    val editorField = editor.editorComponent as? JTextField ?: return@applyToComponent
+    editorField.bindTextIn(cs, flow, onTextChange)
+  }
+
+@RequiresEdt
+fun <T> Cell<ComboBox<T>>.bindSelectedItemIn(scope: CoroutineScope, flow: StateFlow<T?>, onSelected: (T?) -> Unit): Cell<ComboBox<T>> =
+  applyToComponent {
+    model.bindSelectedItemIn(scope, flow, onSelected)
+  }
 
 @ApiStatus.Internal
 @RequiresEdt

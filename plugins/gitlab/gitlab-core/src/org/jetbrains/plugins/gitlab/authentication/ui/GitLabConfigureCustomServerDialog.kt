@@ -40,7 +40,7 @@ internal class GitLabConfigureCustomServerDialog private constructor(
   override fun createCenterPanel(): DialogPanel = panel {
     row(CollaborationToolsBundle.message("login.field.server")) {
       textField()
-        .bindTextIn(cs, vm.serverUri.valueFlow)
+        .bindTextIn(cs, vm.serverUri.valueFlow) { vm.serverUri.value = it }
         .bindValidationOnApplyIn(cs, vm.serverUri)
         .align(AlignX.FILL)
         .resizableColumn()
@@ -48,7 +48,7 @@ internal class GitLabConfigureCustomServerDialog private constructor(
     }
     row(GitLabBundle.message("account.oauth.client.id.label")) {
       textField()
-        .bindTextIn(cs, vm.clientId.valueFlow)
+        .bindTextIn(cs, vm.clientId.valueFlow) { vm.clientId.value = it }
         .bindValidationOnApplyIn(cs, vm.clientId)
         .comment(GitLabBundle.message("settings.oauth.custom.server.client.id.hint"))
         .enabledIf(vm.isServerGitlabDotCom.mapState { !it }.asObservableIn(cs))
@@ -57,7 +57,7 @@ internal class GitLabConfigureCustomServerDialog private constructor(
     }
     row(GitLabBundle.message("settings.oauth.custom.server.root.namespace.id.label")) {
       textField()
-        .bindTextIn(cs, vm.rootNamespaceId.valueFlow)
+        .bindTextIn(cs, vm.rootNamespaceId.valueFlow) { vm.rootNamespaceId.value = it }
         .bindValidationOnApplyIn(cs, vm.rootNamespaceId)
         .comment(GitLabBundle.message("settings.oauth.custom.server.root.namespace.id.hint"))
         .align(AlignX.FILL)

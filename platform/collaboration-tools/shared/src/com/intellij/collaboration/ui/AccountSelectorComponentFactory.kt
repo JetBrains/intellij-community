@@ -51,7 +51,7 @@ class AccountSelectorComponentFactory<A : Account>(
       selectionState.value = defaultAccount
     }
     val comboModel = ComboBoxWithActionsModel<A>().apply {
-      bindIn(scope, accountsState, selectionState, actions, Comparator.comparing { it.name })
+      bindIn(scope, accountsState, selectionState, actions, Comparator.comparing { it.name }) { selectionState.value = it }
     }
 
     val label = JLabel().apply {

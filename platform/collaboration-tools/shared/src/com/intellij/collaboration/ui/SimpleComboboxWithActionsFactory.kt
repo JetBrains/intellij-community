@@ -30,7 +30,7 @@ class SimpleComboboxWithActionsFactory<T : Any>(
   ): ComboBox<*> {
 
     val comboModel = ComboBoxWithActionsModel<T>().apply {
-      bindIn(scope, mappingsState, selectionState, actions, sortComparator)
+      bindIn(scope, mappingsState, selectionState, actions, sortComparator) { selectionState.value = it }
     }
 
     return ComboBox(comboModel).apply {

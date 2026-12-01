@@ -134,7 +134,7 @@ abstract class CodeReviewSubmitPopupHandler<VM : CodeReviewSubmitViewModel> {
             it.scrollPane.viewportBorder = JBUI.Borders.emptyLeft(4)
             it.putUserData(IncrementalFindAction.SEARCH_DISABLED, true)
           }
-          document.bindTextIn(cs, text)
+          document.bindTextIn(cs, text) { text.value = it }
         }
     }
   }

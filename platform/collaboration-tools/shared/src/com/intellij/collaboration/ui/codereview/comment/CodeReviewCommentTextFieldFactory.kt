@@ -63,7 +63,7 @@ object CodeReviewCommentTextFieldFactory {
       try {
         coroutineScope {
           launch {
-            editor.document.bindTextIn(this, vm.text)
+            editor.document.bindTextIn(this, vm.text) { vm.text.value = it }
             awaitCancellation()
           }
           launch {

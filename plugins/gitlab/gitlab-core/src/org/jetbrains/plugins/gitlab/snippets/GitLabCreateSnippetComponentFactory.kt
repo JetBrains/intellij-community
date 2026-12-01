@@ -97,7 +97,7 @@ internal object GitLabCreateSnippetComponentFactory {
               },
               createSnippetVm.onProject,
               Comparator.comparing { it.getOrNull()?.projectPath?.toString() ?: "" }
-            )
+            ) { createSnippetVm.onProject.value = it }
 
             comboBox(
               model,
@@ -168,7 +168,9 @@ internal object GitLabCreateSnippetComponentFactory {
           // Account selection if >1 accounts available
           row(message("snippet.create.account.label")) {
             val model = MutableCollectionComboBoxModel<GitLabAccount>()
-            model.bindIn(cs, createSnippetVm.glAccounts, createSnippetVm.glAccount, Comparator.comparing { it.name })
+            model.bindIn(cs, createSnippetVm.glAccounts, createSnippetVm.glAccount, Comparator.comparing { it.name }) {
+              createSnippetVm.glAccount.value = it
+            }
 
             comboBox(
               model,

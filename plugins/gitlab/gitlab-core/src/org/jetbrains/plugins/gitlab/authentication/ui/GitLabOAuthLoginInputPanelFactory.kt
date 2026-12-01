@@ -45,14 +45,14 @@ internal object GitLabOAuthLoginInputPanelFactory {
           .applyToComponent {
             isEditable = true
           }
-          .bindComboBoxTextIn(cs, vm.serverUri.valueFlow)
+          .bindComboBoxTextIn(cs, vm.serverUri.valueFlow) { vm.serverUri.value = it }
           .bindValidationOnApplyIn(cs, vm.serverUri)
           .align(AlignX.FILL)
           .resizableColumn().enabledIf(editable.mapState { it && !serverFieldDisabled }.asObservableIn(cs))
       }
       row(GitLabBundle.message("account.oauth.client.id.label")) {
         textField()
-          .bindTextIn(cs, vm.clientId.valueFlow)
+          .bindTextIn(cs, vm.clientId.valueFlow) { vm.clientId.value = it }
           .bindValidationOnApplyIn(cs, vm.clientId)
           .comment(GitLabBundle.message("account.oauth.client.id.empty"), maxLineLength = MAX_LINE_LENGTH_WORD_WRAP)
           .align(AlignX.FILL)
