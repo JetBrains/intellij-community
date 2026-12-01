@@ -1003,16 +1003,18 @@ f:com.intellij.ide.browsers.chrome.ChromeSettings
 - setUserDataDirectoryPath(java.lang.String):V
 c:com.intellij.ide.browsers.chrome.ChromeSettingsConfigurable
 - com.intellij.openapi.options.Configurable
-- $$$getRootComponent$$$():javax.swing.JComponent
+- sf:Companion:com.intellij.ide.browsers.chrome.ChromeSettingsConfigurable$Companion
 - <init>(com.intellij.ide.browsers.chrome.ChromeSettings):V
 - apply():V
 - createComponent():javax.swing.JComponent
 - enableRecommendedOptions():V
-- s:getDefaultUserDataPath():java.lang.String
+- sf:getDefaultUserDataPath():java.lang.String
 - getDisplayName():java.lang.String
 - getHelpTopic():java.lang.String
 - isModified():Z
 - reset():V
+f:com.intellij.ide.browsers.chrome.ChromeSettingsConfigurable$Companion
+- f:getDefaultUserDataPath():java.lang.String
 c:com.intellij.ide.browsers.firefox.FirefoxProfile
 - <init>(java.lang.String,java.lang.String,Z,Z):V
 - getName():java.lang.String
