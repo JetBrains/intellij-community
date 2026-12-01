@@ -116,22 +116,10 @@ object ForeignStateReader {
 
   @JvmStatic
   @JvmOverloads
-  @Throws(IOException::class, JDOMException::class)
+  @Throws(IOException::class)
   fun <S : Any> readApplicationState(componentClass: Class<out PersistentStateComponent<S>>, configDir: Path = PathManager.getConfigDir()): S? {
     val roots = ForeignSettingsRoots(configDir = configDir, dotIdea = null, os = OS.CURRENT)
-    val componentName = getStateSpecOrError(componentClass).name
-    val stateClass = ComponentSerializationUtil.getStateClass<S>(componentClass)
-    for (file in candidateFiles(componentClass, isProjectLevel = false, roots)) {
-      val text = try {
-        ComponentStorageUtil.loadTextContent(file)
-      }
-      catch (_: NoSuchFileException) {
-        continue
-      }
-      val element = ComponentStorageUtil.loadComponents(JDOMUtil.load(text), null).get(componentName) ?: continue
-      return deserializeState(element, stateClass)
-    }
-    return null
+    return readState(componentClass, isProjectLevel = false, roots)
   }
 
   // the macros of `ApplicationStoreImpl.setPath` that have a file in the config directory

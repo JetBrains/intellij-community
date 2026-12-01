@@ -25,7 +25,6 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.URLUtil;
 import com.intellij.util.system.CpuArch;
 import com.intellij.util.text.VersionComparatorUtil;
-import org.jdom.JDOMException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -332,7 +331,7 @@ public final class RepositoryHelper {
         }
       }
     }
-    catch (InvalidPathException | IOException | JDOMException e) {
+    catch (InvalidPathException | IOException e) {
       logger.error("... failed: " + e.getMessage());
     }
   }
