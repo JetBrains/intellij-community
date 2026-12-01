@@ -77,6 +77,16 @@ private class ProxySvgAttributePatcher(
 ): SvgAttributePatcher {
   override fun patchColors(attributes: MutableMap<String, String>) {
     rootPatcher?.patchColors(attributes)
+    applyOperations(attributes)
+  }
+
+  /** Applies the operations of [patcher] to the root `<svg>` element too. [rootPatcher] keeps its own root contract. */
+  override fun patchRootAttributes(attributes: MutableMap<String, String>) {
+    rootPatcher?.patchRootAttributes(attributes)
+    applyOperations(attributes)
+  }
+
+  private fun applyOperations(attributes: MutableMap<String, String>) {
     // TODO Support filtered operations - not possible with current IJ svg loader
     val write = { name: String, value: String ->
       writeSvgAttribute(name, value, { n, v -> attributes[n] = v }, { attributes.remove(it) })
