@@ -57,6 +57,7 @@ import com.intellij.util.ui.withForcedRespectIsShowingClientProperty
 import com.intellij.util.ui.withShowingChanged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -654,6 +655,29 @@ internal class SettingsFrameProjectsTest {
     assertThat(projects!!.projects).containsExactly(owner, guest)
     assertThat(projects.selected).isSameAs(guest)
     assertThat(selectedPage).isSameAs(pageWithoutId)
+  }
+
+  @Test
+  fun `the Settings action of a frame guest shows the tree of the frame through the overridable function`(): Unit = inFrame { disposable ->
+    var windowProject: Project? = null
+    var shownGroups: List<ConfigurableGroup> = emptyList()
+    // the backend of the split mode overrides this function to show the window on the frontend
+    val util = object : ShowSettingsUtilImpl() {
+      override suspend fun showSettingsDialog(project: Project, groups: List<ConfigurableGroup>) {
+        windowProject = project
+        shownGroups = groups
+        groups.filterIsInstance<Disposable>().forEach { Disposer.register(disposable, it) }
+      }
+    }
+
+    withContext(Dispatchers.Default) {
+      util.showSettingsDialog(guest)
+    }
+
+    assertThat(windowProject).describedAs("The window belongs to the frame owner").isSameAs(owner)
+    val projects = SettingsFrameProjects.of(shownGroups)
+    assertThat(projects).describedAs("The window shows the tree of all the projects of the frame").isNotNull()
+    assertThat(projects!!.selected).isSameAs(guest)
   }
 
   @Test
