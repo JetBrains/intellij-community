@@ -6,30 +6,31 @@ import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.JavaProjectDependenciesAnalyzer
 import com.intellij.openapi.roots.ModuleRootModificationUtil.addDependency
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class RemoveDuplicatingDependenciesTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
 
   @Test
   fun `duplicating items`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
     check(listOf(module, module), module)
   }
 
   @Test
   fun `honor scope and exported flag`() {
-    val a = projectModel.createModule("a")
-    val b = projectModel.createModule("b")
-    val c = projectModel.createModule("c")
-    val d = projectModel.createModule("d")
-    val e = projectModel.createModule("e")
+    val a = project.createModule("a")
+    val b = project.createModule("b")
+    val c = project.createModule("c")
+    val d = project.createModule("d")
+    val e = project.createModule("e")
     addDependency(a, b)
     addDependency(a, c, DependencyScope.RUNTIME, false)
     addDependency(a, d, DependencyScope.COMPILE, true)
@@ -38,11 +39,11 @@ class RemoveDuplicatingDependenciesTest {
 
   @Test
   fun `transitive dependencies`() {
-    val a = projectModel.createModule("a")
-    val b1 = projectModel.createModule("b1")
-    val b2 = projectModel.createModule("b2")
-    val c1 = projectModel.createModule("c1")
-    val c2 = projectModel.createModule("c2")
+    val a = project.createModule("a")
+    val b1 = project.createModule("b1")
+    val b2 = project.createModule("b2")
+    val c1 = project.createModule("c1")
+    val c2 = project.createModule("c2")
     addDependency(a, b1, DependencyScope.COMPILE, true)
     addDependency(b1, b2, DependencyScope.COMPILE, true)
     addDependency(a, c1, DependencyScope.COMPILE, true)
@@ -52,9 +53,9 @@ class RemoveDuplicatingDependenciesTest {
 
   @Test
   fun `simple cycle`() {
-    val a = projectModel.createModule("a")
-    val b = projectModel.createModule("b")
-    val c = projectModel.createModule("c")
+    val a = project.createModule("a")
+    val b = project.createModule("b")
+    val c = project.createModule("c")
     addDependency(a, b, DependencyScope.COMPILE, true)
     addDependency(b, c)
     addDependency(c, a, DependencyScope.COMPILE, true)
@@ -62,11 +63,11 @@ class RemoveDuplicatingDependenciesTest {
   }
   @Test
   fun `dominated cycle`() {
-    val a = projectModel.createModule("a")
-    val b1 = projectModel.createModule("b1")
-    val b2 = projectModel.createModule("b2")
-    val b3 = projectModel.createModule("b3")
-    val c = projectModel.createModule("c")
+    val a = project.createModule("a")
+    val b1 = project.createModule("b1")
+    val b2 = project.createModule("b2")
+    val b3 = project.createModule("b3")
+    val c = project.createModule("c")
     addDependency(a, b1, DependencyScope.COMPILE, true)
     addDependency(b1, b2, DependencyScope.COMPILE, true)
     addDependency(b2, b3, DependencyScope.COMPILE, true)
@@ -77,10 +78,10 @@ class RemoveDuplicatingDependenciesTest {
 
   @Test
   fun `cycle with dependency`() {
-    val b1 = projectModel.createModule("b1")
-    val b2 = projectModel.createModule("b2")
-    val b3 = projectModel.createModule("b3")
-    val c = projectModel.createModule("c")
+    val b1 = project.createModule("b1")
+    val b2 = project.createModule("b2")
+    val b3 = project.createModule("b3")
+    val c = project.createModule("c")
     addDependency(b1, b2, DependencyScope.COMPILE, true)
     addDependency(b2, b3, DependencyScope.COMPILE, true)
     addDependency(b3, b1, DependencyScope.COMPILE, true)
@@ -90,10 +91,10 @@ class RemoveDuplicatingDependenciesTest {
 
   @Test
   fun `cycle and separate item`() {
-    val a = projectModel.createModule("a")
-    val b1 = projectModel.createModule("b1")
-    val b2 = projectModel.createModule("b2")
-    val b3 = projectModel.createModule("b3")
+    val a = project.createModule("a")
+    val b1 = project.createModule("b1")
+    val b2 = project.createModule("b2")
+    val b3 = project.createModule("b3")
     addDependency(b1, b2, DependencyScope.COMPILE, true)
     addDependency(b2, b3, DependencyScope.COMPILE, true)
     addDependency(b3, b1, DependencyScope.COMPILE, true)

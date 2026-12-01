@@ -2,6 +2,7 @@
 package com.intellij.java.openapi.roots.impl
 
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
@@ -12,97 +13,104 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.NOT_IN_PROJECT
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInUnloadedModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertScope
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
+import com.intellij.testFramework.setUnloadedModules
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class UnloadedModulesInProjectFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(project)
 
   @Test
   fun `unload module`() {
-    val unloadedModule = projectModel.createModule("unloaded")
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
+    val unloadedModule = project.createModule("unloaded")
+    val contentRoot = projectDir.newVirtualDirectory("content")
     ModuleRootModificationUtil.addContentRoot(unloadedModule, contentRoot.path)
-    val file = projectModel.baseProjectDir.newVirtualFile("content/a.txt")
+    val file = projectDir.newVirtualFile("content/a.txt")
     fileIndex.assertInModule(file, unloadedModule, contentRoot)
     assertNull(fileIndex.getUnloadedModuleNameForFile(file))
 
-    projectModel.setUnloadedModules("unloaded")
+    project.setUnloadedModules("unloaded")
 
     fileIndex.assertInUnloadedModule(file, "unloaded", contentRoot)
     fileIndex.assertInUnloadedModule(contentRoot, "unloaded", contentRoot)
 
-    projectModel.setUnloadedModules()
-    fileIndex.assertInModule(file, projectModel.moduleManager.findModuleByName("unloaded")!!, contentRoot)
+    project.setUnloadedModules()
+    fileIndex.assertInModule(file, ModuleManager.getInstance(project).findModuleByName("unloaded")!!, contentRoot)
   }
 
   @Test
   fun `dependent unloaded modules`() {
-    val unloadedModule = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
-    val util = projectModel.createModule("util")
-    val common = projectModel.createModule("common")
+    val unloadedModule = project.createModule("unloaded")
+    val main = project.createModule("main")
+    val util = project.createModule("util")
+    val common = project.createModule("common")
     ModuleRootModificationUtil.addDependency(unloadedModule, main)
     ModuleRootModificationUtil.addDependency(main, util)
     ModuleRootModificationUtil.addDependency(main, common, DependencyScope.COMPILE, true)
 
-    projectModel.setUnloadedModules("unloaded")
+    project.setUnloadedModules("unloaded")
 
     assertThat(getDependentUnloadedModules(main)).containsExactlyInAnyOrder("unloaded")
     assertThat(getDependentUnloadedModules(util)).isEmpty()
     assertThat(getDependentUnloadedModules(common)).containsExactlyInAnyOrder("unloaded")
 
-    projectModel.setUnloadedModules()
+    project.setUnloadedModules()
     assertThat(getDependentUnloadedModules(main)).isEmpty()
     assertThat(getDependentUnloadedModules(common)).isEmpty()
   }
 
   private fun getDependentUnloadedModules(main: Module): Set<String> {
-    return DirectoryIndex.getInstance(projectModel.project).getDependentUnloadedModules(main)
+    return DirectoryIndex.getInstance(project).getDependentUnloadedModules(main)
   }
 
   @Test
   fun `module-level library in unloaded module`() {
-    val unloaded = projectModel.createModule("unloaded")
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    projectModel.addModuleLevelLibrary(unloaded, "lib") {
+    val unloaded = project.createModule("unloaded")
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    unloaded.addModuleLevelLibrary("lib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(libraryRoot, IN_LIBRARY)
 
-    projectModel.setUnloadedModules("unloaded")
+    project.setUnloadedModules("unloaded")
     fileIndex.assertScope(libraryRoot, NOT_IN_PROJECT)
 
-    projectModel.setUnloadedModules()
+    project.setUnloadedModules()
     fileIndex.assertScope(libraryRoot, IN_LIBRARY)
   }
 
   @Test
   fun `project-level library in unloaded module`() {
-    val unloaded = projectModel.createModule("unloaded")
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("lib") {
+    val unloaded = project.createModule("unloaded")
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("lib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.addDependency(unloaded, library)
     fileIndex.assertScope(libraryRoot, IN_LIBRARY)
 
-    projectModel.setUnloadedModules("unloaded")
+    project.setUnloadedModules("unloaded")
     fileIndex.assertScope(libraryRoot, NOT_IN_PROJECT)
 
-    projectModel.setUnloadedModules()
+    project.setUnloadedModules()
     fileIndex.assertScope(libraryRoot, IN_LIBRARY)
   }
 }

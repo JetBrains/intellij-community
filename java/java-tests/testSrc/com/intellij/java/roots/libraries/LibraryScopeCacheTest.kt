@@ -1,50 +1,64 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.roots.libraries
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.LibraryScopeCache
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.addSourceRoot
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import kotlin.io.path.createDirectory
+import kotlin.io.path.createFile
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class LibraryScopeCacheTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
-  @JvmField
-  @RegisterExtension
-  val sdkDir: TempDirectoryExtension = TempDirectoryExtension()
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  private val sdkDir = tempPathFixture()
 
 
   @Test
   fun `library used in single module`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val module = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val libraryFile = projectModel.baseProjectDir.newVirtualFile("lib/Lib.class")
-    val library = projectModel.addProjectLevelLibrary("testLib") {
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val module = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val libraryFile = projectDir.newVirtualFile("lib/Lib.class")
+    val library = project.addProjectLevelLibrary("testLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.addDependency(module, library)
 
-    val moduleSourceRoot = projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
-    val moduleBSourceRoot = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
+    val moduleSourceRoot = module.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val moduleBSourceRoot = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val scope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -55,22 +69,22 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `library used in two modules with compile scope`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("sharedLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("sharedLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
     ModuleRootModificationUtil.addDependency(moduleA, library, DependencyScope.COMPILE, false)
     ModuleRootModificationUtil.addDependency(moduleB, library, DependencyScope.COMPILE, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val scope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -81,17 +95,17 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `library with test scope`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val module = projectModel.createModule("moduleA")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val module = project.createModule("moduleA")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("testLib")
-    val library = projectModel.addProjectLevelLibrary("testScopeLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("testLib")
+    val library = project.addProjectLevelLibrary("testScopeLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
     ModuleRootModificationUtil.addDependency(module, library, DependencyScope.TEST, false)
 
-    val sourceRoot = projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
+    val sourceRoot = module.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val scope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -100,18 +114,18 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `libraries only scope contains only library files`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val module = projectModel.createModule("moduleA")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val module = project.createModule("moduleA")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val libraryFile = projectModel.baseProjectDir.newVirtualFile("lib/Lib.class")
-    val library = projectModel.addProjectLevelLibrary("onlyLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val libraryFile = projectDir.newVirtualFile("lib/Lib.class")
+    val library = project.addProjectLevelLibrary("onlyLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.addDependency(module, library)
 
-    projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
-    val sourceFile = projectModel.baseProjectDir.newVirtualFile("moduleA/src/Main.java")
+    module.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceFile = projectDir.newVirtualFile("moduleA/src/Main.java")
 
     val librariesOnlyScope = libraryScopeCache.librariesOnlyScope
 
@@ -121,12 +135,12 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `library scope with sources`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val module = projectModel.createModule("moduleA")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val module = project.createModule("moduleA")
 
-    val libraryClassesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val librarySourcesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib/sources")
-    val library = projectModel.addProjectLevelLibrary("libWithSources") {
+    val libraryClassesRoot = projectDir.newVirtualDirectory("lib/classes")
+    val librarySourcesRoot = projectDir.newVirtualDirectory("lib/sources")
+    val library = project.addProjectLevelLibrary("libWithSources") {
       it.addRoot(libraryClassesRoot, OrderRootType.CLASSES)
       it.addRoot(librarySourcesRoot, OrderRootType.SOURCES)
     }
@@ -139,13 +153,13 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `multiple modules with different dependency scopes on same library`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("multiScopeLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("multiScopeLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -153,9 +167,9 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, library, DependencyScope.TEST, false)
     ModuleRootModificationUtil.addDependency(moduleC, library, DependencyScope.PROVIDED, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val scope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -166,14 +180,14 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `library use scope includes dependent modules transitively`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -181,10 +195,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, DependencyScope.COMPILE, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val useScope = libraryScopeCache.getLibraryUseScope(libraryRoot)
 
@@ -196,17 +210,17 @@ class LibraryScopeCacheTest {
 
   @Test
   fun `module level library scope`() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val module = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val module = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("moduleLib")
-    projectModel.addModuleLevelLibrary(module, "moduleLevelLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("moduleLib")
+    module.addModuleLevelLibrary("moduleLevelLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
-    val sourceRoot = projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
-    val moduleBSourceRoot = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
+    val sourceRoot = module.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val moduleBSourceRoot = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
     val scope = libraryScopeCache.getLibraryScope(libraryRoot)
     assertTrue(scope.contains(sourceRoot), "Module-level library scope should contain the module's sources")
     assertFalse(scope.contains(moduleBSourceRoot), "Module-level library scope should NOT contain other module's sources")
@@ -215,14 +229,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library use scope with exported library and exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -230,10 +244,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, true)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val useScope = libraryScopeCache.getLibraryUseScope(libraryRoot)
 
@@ -246,14 +260,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library use scope with exported library and non-exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -261,10 +275,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, false)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val useScope = libraryScopeCache.getLibraryUseScope(libraryRoot)
 
@@ -277,14 +291,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library use scope with non-exported library and exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -292,10 +306,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, true)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val useScope = libraryScopeCache.getLibraryUseScope(libraryRoot)
 
@@ -308,14 +322,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library use scope with non-exported library and non-exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -323,10 +337,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, false)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val useScope = libraryScopeCache.getLibraryUseScope(libraryRoot)
 
@@ -339,14 +353,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library scope with exported library and exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -354,10 +368,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, true)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val libraryScope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -370,14 +384,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library scope with exported library and non-exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -385,10 +399,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, false)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val libraryScope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -401,14 +415,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library scope with non-exported library and exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -416,10 +430,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, true)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val libraryScope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -432,14 +446,14 @@ class LibraryScopeCacheTest {
   @ParameterizedTest
   @EnumSource(DependencyScope::class)
   fun `library scope with non-exported library and non-exported module dependency`(scope: DependencyScope) {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val moduleC = projectModel.createModule("moduleC")
-    val moduleD = projectModel.createModule("moduleD")
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
+    val moduleA = project.createModule("moduleA")
+    val moduleB = project.createModule("moduleB")
+    val moduleC = project.createModule("moduleC")
+    val moduleD = project.createModule("moduleD")
 
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
-    val library = projectModel.addProjectLevelLibrary("chainLib") {
+    val libraryRoot = projectDir.newVirtualDirectory("lib")
+    val library = project.addProjectLevelLibrary("chainLib") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
 
@@ -447,10 +461,10 @@ class LibraryScopeCacheTest {
     ModuleRootModificationUtil.addDependency(moduleB, moduleC, scope, false)
     ModuleRootModificationUtil.addDependency(moduleA, moduleB, scope, false)
 
-    val sourceRootA = projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    val sourceRootB = projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val sourceRootC = projectModel.addSourceRoot(moduleC, "src", JavaSourceRootType.SOURCE)
-    val sourceRootD = projectModel.addSourceRoot(moduleD, "src", JavaSourceRootType.SOURCE)
+    val sourceRootA = moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootB = moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootC = moduleC.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val sourceRootD = moduleD.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val libraryScope = libraryScopeCache.getLibraryScope(libraryRoot)
 
@@ -462,23 +476,23 @@ class LibraryScopeCacheTest {
 
   @Test
   fun testSdkUseScopeContainsModuleSourcesWithInheritedSdk() {
-    val libraryScopeCache = LibraryScopeCache.getInstance(projectModel.project)
+    val libraryScopeCache = LibraryScopeCache.getInstance(project)
     libraryScopeCache.clear()
 
-    val module = projectModel.createModule("moduleWithSdk")
-    val sdkRoot = sdkDir.newVirtualDirectory("sdk")
-    val sdkFile = sdkDir.newVirtualFile("sdk/SomeClass.class")
+    val module = project.createModule("moduleWithSdk")
+    val sdkRoot = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(sdkDir.get().resolve("sdk").createDirectory())!!
+    val sdkFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(sdkDir.get().resolve("sdk/SomeClass.class").createFile())!!
 
-    val sdk = projectModel.addSdk("testSdk") {
+    val sdk = project.addSdk("testSdk", disposable) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
 
     runWriteActionAndWait {
-      ProjectRootManager.getInstance(projectModel.project).projectSdk = sdk
+      ProjectRootManager.getInstance(project).projectSdk = sdk
     }
     ModuleRootModificationUtil.setSdkInherited(module)
 
-    val sourceRoot = projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
+    val sourceRoot = module.addSourceRoot("src", JavaSourceRootType.SOURCE)
 
     val useScope = libraryScopeCache.getLibraryUseScope(sdkFile)
 

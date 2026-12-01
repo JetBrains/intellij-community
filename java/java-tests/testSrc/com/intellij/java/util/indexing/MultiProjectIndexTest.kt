@@ -19,8 +19,8 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.util.indexing.FileBasedIndexExtension
 import com.intellij.util.indexing.FileBasedIndexInfrastructureExtension
 import com.intellij.util.indexing.FileContent
@@ -31,9 +31,9 @@ import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.io.path.createDirectory
 import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -42,9 +42,7 @@ const val fileNameMarkerPrefix: String = "TestFoo"
 
 @TestApplication
 class MultiProjectIndexTest {
-  @JvmField
-  @RegisterExtension
-  val tempDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val tempDir = tempPathFixture()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -57,9 +55,9 @@ class MultiProjectIndexTest {
     }
     val ext = FileBasedIndexInfrastructureExtension.EP_NAME.findExtension(CountingTestExtension::class.java)!!
 
-    val projectPath1 = tempDir.newDirectory("project1").toPath()
-    val projectPath2 = tempDir.newDirectory("project2").toPath()
-    val commonContentRoot = tempDir.newDirectory("common-content-root").toPath()
+    val projectPath1 = tempDir.get().resolve("project1").createDirectory()
+    val projectPath2 = tempDir.get().resolve("project2").createDirectory()
+    val commonContentRoot = tempDir.get().resolve("common-content-root").createDirectory()
 
     commonContentRoot.resolve("${fileNameMarkerPrefix}1.txt").writeText("hidden gem")
     commonContentRoot.resolve("${fileNameMarkerPrefix}2.txt").writeText("foobar")

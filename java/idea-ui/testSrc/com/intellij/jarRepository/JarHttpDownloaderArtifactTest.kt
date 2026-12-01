@@ -6,7 +6,8 @@ import com.intellij.jarRepository.JarHttpDownloader.downloadArtifact
 import com.intellij.jarRepository.JarHttpDownloaderTestUtil.createContext
 import com.intellij.jarRepository.JarHttpDownloaderTestUtil.url
 import com.intellij.jarRepository.JarRepositoryAuthenticationDataProvider.AuthenticationData
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.DigestUtil
 import com.intellij.util.io.HttpRequests
 import io.ktor.http.HttpStatusCode
@@ -21,11 +22,13 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.nio.file.Path
+import kotlin.io.path.createDirectory
 import kotlin.io.path.readText
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+@TestFixtures
 class JarHttpDownloaderArtifactTest {
   @JvmField
   @RegisterExtension
@@ -33,12 +36,10 @@ class JarHttpDownloaderArtifactTest {
   private val server: Application get() = serverExtension.server.application
   private val engine: ApplicationEngine get() = serverExtension.server.engine
 
-  @JvmField
-  @RegisterExtension
-  internal val tempDirectory = TempDirectoryExtension()
+  private val tempDirectory = tempPathFixture()
 
   private val localRepository by lazy {
-    tempDirectory.newDirectoryPath("local")
+    tempDirectory.get().resolve("local").createDirectory()
   }
 
   private val remoteRepositories by lazy {

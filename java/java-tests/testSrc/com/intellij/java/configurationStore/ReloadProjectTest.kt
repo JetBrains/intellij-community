@@ -27,25 +27,22 @@ import com.intellij.platform.workspace.jps.entities.ModuleCustomImlDataEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.DummyParentEntitySource
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.configurationStore.copyFilesAndReloadProject
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadProjectAndCheckResults
 import com.intellij.workspaceModel.ide.impl.jps.serialization.BaseIdeSerializationContext
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Paths
 import kotlin.io.path.invariantSeparatorsPathString
 
 @TestApplication
 class ReloadProjectTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TemporaryDirectoryExtension()
+  private val tempDirectory = tempPathFixture()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -162,7 +159,7 @@ class ReloadProjectTest {
   private suspend fun loadProjectAndCheckResults(testDataDirName: String, checkProject: suspend (Project) -> Unit) {
     return loadProjectAndCheckResults(
       listOf(element = testDataRoot.resolve(testDataDirName)),
-      tempDirectory = tempDirectory,
+      tempDir = tempDirectory.get(),
       checkProject = { project ->
         edtWriteAction {
           val moduleManager = ModuleManager.getInstance(project)

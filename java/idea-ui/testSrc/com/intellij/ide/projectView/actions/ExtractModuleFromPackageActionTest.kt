@@ -2,6 +2,7 @@
 package com.intellij.ide.projectView.actions
 
 import com.intellij.ide.extractModule.ExtractModuleService
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.compiler.CompilerMessageCategory
 import com.intellij.openapi.components.service
@@ -16,31 +17,39 @@ import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.CompilerTester
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.addSourceRoot
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
 @TestApplication
 class ExtractModuleFromPackageActionTest {
-  @RegisterExtension
-  private val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
+
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun `extract module in place`() {
     val (main, directory) = prepareProject()
 
     extractModule(directory, main, null)
-    val xxx = projectModel.moduleManager.findModuleByName("main.xxx")!!
-    val dep1 = projectModel.moduleManager.findModuleByName("dep1")!!
-    val dep2 = projectModel.moduleManager.findModuleByName("dep2")!!
-    assertThat(xxx.moduleNioFile).isEqualTo(projectModel.baseProjectDir.rootPath.resolve("main/main.xxx.iml"))
+    val xxx = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
+    val dep1 = ModuleManager.getInstance(project).findModuleByName("dep1")!!
+    val dep2 = ModuleManager.getInstance(project).findModuleByName("dep2")!!
+    assertThat(xxx.moduleNioFile).isEqualTo(projectDir.resolve("main/main.xxx.iml"))
     val xxxRoots = ModuleRootManager.getInstance(xxx)
     assertThat(xxxRoots.sourceRoots).containsExactly(directory.virtualFile)
     assertThat(xxxRoots.dependencies).containsExactly(dep1)
@@ -53,19 +62,19 @@ class ExtractModuleFromPackageActionTest {
   fun `extract module to separate directory`() {
     val (main, directory) = prepareProject()
 
-    val targetSourceRoot = projectModel.baseProjectDir.rootPath.resolve("xxx/src").invariantSeparatorsPathString
+    val targetSourceRoot = projectDir.resolve("xxx/src").invariantSeparatorsPathString
     extractModule(directory, main, targetSourceRoot)
     val srcRoot = StandardFileSystems.local().findFileByPath(targetSourceRoot)!!
-    val xxx = projectModel.moduleManager.findModuleByName("main.xxx")!!
-    val dep1 = projectModel.moduleManager.findModuleByName("dep1")!!
-    assertThat(xxx.moduleNioFile).isEqualTo(projectModel.baseProjectDir.rootPath.resolve("xxx/main.xxx.iml"))
+    val xxx = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
+    val dep1 = ModuleManager.getInstance(project).findModuleByName("dep1")!!
+    assertThat(xxx.moduleNioFile).isEqualTo(projectDir.resolve("xxx/main.xxx.iml"))
     val xxxRoots = ModuleRootManager.getInstance(xxx)
     assertThat(xxxRoots.contentRoots).containsExactly(srcRoot.parent)
     assertThat(xxxRoots.dependencies).containsExactly(dep1)
     assertThat(xxxRoots.sourceRoots).containsExactly(srcRoot)
     assertThat(xxxRoots.contentEntries.single().sourceFolders.single().packagePrefix).isEqualTo("")
     assertThat(Path.of(targetSourceRoot, "xxx/Main.java")).exists()
-    assertThat(projectModel.baseProjectDir.rootPath.resolve("main/src/xxx/Main.java")).doesNotExist()
+    assertThat(projectDir.resolve("main/src/xxx/Main.java")).doesNotExist()
   }
 
   @Test
@@ -73,8 +82,8 @@ class ExtractModuleFromPackageActionTest {
     val (main, directory) = prepareProject(addDirectUsageOfExportedModule = true)
 
     extractModule(directory, main, null)
-    val exported = projectModel.moduleManager.findModuleByName("exported")!!
-    val dep2 = projectModel.moduleManager.findModuleByName("dep2")!!
+    val exported = ModuleManager.getInstance(project).findModuleByName("exported")!!
+    val dep2 = ModuleManager.getInstance(project).findModuleByName("dep2")!!
     val mainRoots = ModuleRootManager.getInstance(main)
     assertThat(mainRoots.dependencies).containsExactly(dep2, exported)
   }
@@ -82,15 +91,15 @@ class ExtractModuleFromPackageActionTest {
   @Test
   fun `add dependencies from others modules after extracting`() {
     val (main, directory) = prepareProject()
-    val otherModuleWithoutReference = projectModel.createModule("otherWithoutReference")
+    val otherModuleWithoutReference = project.createModule("otherWithoutReference")
 
-    val otherModuleWithReference = projectModel.createModule("otherWithReference")
-    projectModel.addSourceRoot(otherModuleWithReference, "src", JavaSourceRootType.SOURCE).let {
+    val otherModuleWithReference = project.createModule("otherWithReference")
+    otherModuleWithReference.addSourceRoot("src", JavaSourceRootType.SOURCE).let {
       VfsTestUtil.createFile(it, "other/Other.java", "package other;\npublic class Other { main.MyClass myClass; xxx.Main main; }")
     }
 
-    val otherModuleWithReferenceOnExtractedOnly = projectModel.createModule("otherWithReferenceOnExtractedOnly")
-    projectModel.addSourceRoot(otherModuleWithReferenceOnExtractedOnly, "src", JavaSourceRootType.SOURCE).let {
+    val otherModuleWithReferenceOnExtractedOnly = project.createModule("otherWithReferenceOnExtractedOnly")
+    otherModuleWithReferenceOnExtractedOnly.addSourceRoot("src", JavaSourceRootType.SOURCE).let {
       VfsTestUtil.createFile(it, "other2/Other2.java", "package other2;\npublic class Other2 { xxx.Main other2; }")
     }
 
@@ -99,7 +108,7 @@ class ExtractModuleFromPackageActionTest {
     ModuleRootModificationUtil.addDependency(otherModuleWithReferenceOnExtractedOnly, main)
 
     extractModule(directory, main, null)
-    val extracted = projectModel.moduleManager.findModuleByName("main.xxx")!!
+    val extracted = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
 
     with(SoftAssertions()) {
       assertThat(ModuleRootManager.getInstance(otherModuleWithReference).dependencies).containsExactly(main, extracted)
@@ -112,26 +121,26 @@ class ExtractModuleFromPackageActionTest {
   @Test
   fun `extract module with test roots`() {
     val (main, directory) = prepareProject()
-    val referencesNone = projectModel.createModule("none")
+    val referencesNone = project.createModule("none")
 
-    val referencesBothInTests = projectModel.createModule("bothInTests")
-    projectModel.addSourceRoot(referencesBothInTests, "test", JavaSourceRootType.TEST_SOURCE).let {
+    val referencesBothInTests = project.createModule("bothInTests")
+    referencesBothInTests.addSourceRoot("test", JavaSourceRootType.TEST_SOURCE).let {
       VfsTestUtil.createFile(it, "other1/OtherTest.java", "package other1;\npublic class OtherTest { main.MyClass myClass; xxx.Main main; }")
     }
 
-    val referencesModuleInProdExtractedInTests = projectModel.createModule("moduleInProdExtractedInTests")
-    projectModel.addSourceRoot(referencesModuleInProdExtractedInTests, "src", JavaSourceRootType.SOURCE).let {
+    val referencesModuleInProdExtractedInTests = project.createModule("moduleInProdExtractedInTests")
+    referencesModuleInProdExtractedInTests.addSourceRoot("src", JavaSourceRootType.SOURCE).let {
       VfsTestUtil.createFile(it, "other2/Other2.java", "package other2;\npublic class Other2 { main.MyClass myClass; }")
     }
-    projectModel.addSourceRoot(referencesModuleInProdExtractedInTests, "test", JavaSourceRootType.TEST_SOURCE).let {
+    referencesModuleInProdExtractedInTests.addSourceRoot("test", JavaSourceRootType.TEST_SOURCE).let {
       VfsTestUtil.createFile(it, "other2/Other2Test.java", "package other2;\npublic class Other2Test { xxx.Main main; }")
     }
     
-    val referencesExtractedInProdModuleInTests = projectModel.createModule("extractedInProdModuleInTests")
-    projectModel.addSourceRoot(referencesExtractedInProdModuleInTests, "src", JavaSourceRootType.SOURCE).let {
+    val referencesExtractedInProdModuleInTests = project.createModule("extractedInProdModuleInTests")
+    referencesExtractedInProdModuleInTests.addSourceRoot("src", JavaSourceRootType.SOURCE).let {
       VfsTestUtil.createFile(it, "other3/Other3.java", "package other3;\npublic class Other3 { xxx.Main other3; }")
     }
-    projectModel.addSourceRoot(referencesExtractedInProdModuleInTests, "test", JavaSourceRootType.TEST_SOURCE).let {
+    referencesExtractedInProdModuleInTests.addSourceRoot("test", JavaSourceRootType.TEST_SOURCE).let {
       VfsTestUtil.createFile(it, "other3/Other3Test.java", "package other3;\npublic class Other3Test { main.MyClass myClass; }")
     }
 
@@ -141,7 +150,7 @@ class ExtractModuleFromPackageActionTest {
     ModuleRootModificationUtil.addDependency(referencesExtractedInProdModuleInTests, main)
 
     extractModule(directory, main, null)
-    val extracted = projectModel.moduleManager.findModuleByName("main.xxx")!!
+    val extracted = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
     
     with(SoftAssertions()) {
       assertThat(ModuleRootManager.getInstance(referencesNone).dependencies).containsExactly(main)
@@ -161,12 +170,12 @@ class ExtractModuleFromPackageActionTest {
   @Test
   fun `extract package referenced from tests of the original module`() {
     val (main, directory) = prepareProject()
-    projectModel.addSourceRoot(main, "testSrc", JavaSourceRootType.TEST_SOURCE).let {
+    main.addSourceRoot("testSrc", JavaSourceRootType.TEST_SOURCE).let {
       VfsTestUtil.createFile(it, "tests/Test.java", "package tests;\npublic class Test { xxx.Main main; }")
     }
 
     extractModule(directory, main, targetSourceRoot = null)
-    val extracted = projectModel.moduleManager.findModuleByName("main.xxx")!!
+    val extracted = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
 
     val dependenciesOnExtracted = ModuleRootManager.getInstance(main).orderEntries.filterIsInstance<ModuleOrderEntry>().filter { it.module == extracted }
     assertThat(dependenciesOnExtracted).hasSize(1)
@@ -180,7 +189,7 @@ class ExtractModuleFromPackageActionTest {
     VfsTestUtil.createFile(mainSrc, "main/OtherClass.java", "package main;\npublic class OtherClass { xxx.Main main; }")
 
     extractModule(directory, main, targetSourceRoot = null)
-    val extracted = projectModel.moduleManager.findModuleByName("main.xxx")!!
+    val extracted = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
 
     val dependenciesOnExtracted = ModuleRootManager.getInstance(main).orderEntries.filterIsInstance<ModuleOrderEntry>().filter { it.module == extracted }
     assertThat(dependenciesOnExtracted).hasSize(1)
@@ -190,11 +199,11 @@ class ExtractModuleFromPackageActionTest {
   @Test
   fun `add dependency on module with implicitly referenced superclasses`() {
     val (main, directory) = prepareProject()
-    val implicitDep = projectModel.createModule("implicitDep")
-    projectModel.addSourceRoot(implicitDep, "implicitDep", JavaSourceRootType.SOURCE).let {
+    val implicitDep = project.createModule("implicitDep")
+    implicitDep.addSourceRoot("implicitDep", JavaSourceRootType.SOURCE).let {
       VfsTestUtil.createFile(it, "implicitDep/BaseClass.java", "package implicitDep;\npublic class BaseClass {}")
     }
-    val dep1 = projectModel.moduleManager.findModuleByName("dep1")!!
+    val dep1 = ModuleManager.getInstance(project).findModuleByName("dep1")!!
     ModuleRootModificationUtil.addDependency(dep1, implicitDep)
     ModuleRootModificationUtil.addDependency(main, implicitDep)
     val dep1Src = ModuleRootManager.getInstance(dep1).sourceRoots.single()
@@ -203,33 +212,33 @@ class ExtractModuleFromPackageActionTest {
 
     extractModule(directory, main, null)
 
-    val xxx = projectModel.moduleManager.findModuleByName("main.xxx")!!
+    val xxx = ModuleManager.getInstance(project).findModuleByName("main.xxx")!!
     val xxxRoots = ModuleRootManager.getInstance(xxx)
     assertThat(xxxRoots.dependencies).containsExactly(dep1, implicitDep)
   }
 
   private fun extractModule(directory: PsiDirectory, main: Module, targetSourceRoot: String?) {
-    val compilerTester = CompilerTester(projectModel.project, ModuleManager.getInstance(projectModel.project).modules.toList(), projectModel.disposableRule.disposable)
+    val compilerTester = CompilerTester(project, ModuleManager.getInstance(project).modules.toList(), disposable)
     val messages = compilerTester.rebuild()
     assertThat(messages.filter { it.category == CompilerMessageCategory.ERROR }).isEmpty()
     runBlocking {
-      projectModel.project.service<ExtractModuleService>().extractModuleFromDirectory(directory.virtualFile, main, "main.xxx",
-                                                                                      targetSourceRoot)
+      project.service<ExtractModuleService>().extractModuleFromDirectory(directory.virtualFile, main, "main.xxx",
+                                                                         targetSourceRoot)
     }
   }
 
   private fun prepareProject(addDirectUsageOfExportedModule: Boolean = false): Pair<Module, PsiDirectory> {
-    val main = projectModel.createModule("main")
-    val dep1 = projectModel.createModule("dep1")
-    val dep2 = projectModel.createModule("dep2")
-    val exported = projectModel.createModule("exported")
+    val main = project.createModule("main")
+    val dep1 = project.createModule("dep1")
+    val dep2 = project.createModule("dep2")
+    val exported = project.createModule("exported")
     ModuleRootModificationUtil.addDependency(main, dep1)
     ModuleRootModificationUtil.addDependency(dep1, exported, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(main, dep2)
-    val mainSrc = projectModel.addSourceRoot(main, "src", JavaSourceRootType.SOURCE)
-    val dep1Src = projectModel.addSourceRoot(dep1, "src", JavaSourceRootType.SOURCE)
-    val dep2Src = projectModel.addSourceRoot(dep2, "src", JavaSourceRootType.SOURCE)
-    val exportedSrc = projectModel.addSourceRoot(exported, "src", JavaSourceRootType.SOURCE)
+    val mainSrc = main.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val dep1Src = dep1.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val dep2Src = dep2.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val exportedSrc = exported.addSourceRoot("src", JavaSourceRootType.SOURCE)
     val mainClass = VfsTestUtil.createFile(mainSrc, "xxx/Main.java", "package xxx;\npublic class Main extends dep1.Dep1 { exported.Util u; }")
     VfsTestUtil.createFile(mainSrc, "xxx/AdditionalClassToExtract.java", "package xxx;\nclass AdditionalClassToExtract { Main main; }")
     VfsTestUtil.createFile(mainSrc, "main/MyClass.java", "package main;\npublic class MyClass { dep2.Dep2 d; }")
@@ -240,7 +249,7 @@ class ExtractModuleFromPackageActionTest {
     VfsTestUtil.createFile(dep2Src, "dep2/Dep2.java", "package dep2;\npublic class Dep2 {}")
     VfsTestUtil.createFile(exportedSrc, "exported/Util.java", "package exported;\npublic class Util {}")
 
-    val directory = runReadAction { PsiManager.getInstance(projectModel.project).findDirectory(mainClass.parent)!! }
+    val directory = runReadAction { PsiManager.getInstance(project).findDirectory(mainClass.parent)!! }
     return Pair(main, directory)
   }
 }

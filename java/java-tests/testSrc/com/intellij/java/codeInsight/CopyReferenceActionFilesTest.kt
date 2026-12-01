@@ -23,32 +23,35 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.WEB_MODULE_ENTITY_TYPE_ID_NAME
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class CopyReferenceActionFilesTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   lateinit var module: Module
   lateinit var rootDir: VirtualFile
   
   private val psiManager: PsiManager
-    get() = PsiManager.getInstance(projectModel.project)
+    get() = PsiManager.getInstance(project)
   
   @BeforeEach
   fun setUp() = runBlocking {
     edtWriteAction {
-      rootDir = projectModel.baseProjectDir.newVirtualDirectory("root")
-      module = projectModel.createModule()
+      rootDir = projectDir.newVirtualDirectory("root")
+      module = project.createModule()
       module.setModuleType(JavaModuleType.getModuleType().id)
     }
   }

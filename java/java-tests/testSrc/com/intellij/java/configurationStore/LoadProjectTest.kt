@@ -15,8 +15,8 @@ import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Computable
 import com.intellij.openapi.vfs.VfsUtilCore
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadProjectAndCheckResults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -24,15 +24,12 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.idea.maven.utils.library.RepositoryLibraryProperties
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.function.Consumer
 
 @TestApplication
 class LoadProjectTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TemporaryDirectoryExtension()
+  private val tempDirectory = tempPathFixture()
 
   @Test
   fun `load single module`(): Unit = runBlocking {
@@ -123,7 +120,7 @@ class LoadProjectTest {
   @Test
   fun `load repository libraries`(): Unit = runBlocking {
     val projectPath = jpsModelSerializationTestDataRoot.resolve("repositoryLibraries")
-    loadProjectAndCheckResults(listOf(projectPath), tempDirectory) { project ->
+    loadProjectAndCheckResults(listOf(projectPath), tempDirectory.get()) { project ->
       assertThat(ModuleManager.getInstance(project).modules).isEmpty()
       val libraries = LibraryTablesRegistrar.getInstance().getLibraryTable(project).libraries.sortedBy { it.name }
       assertThat(libraries).hasSize(3)
@@ -149,7 +146,7 @@ class LoadProjectTest {
   private suspend fun loadProjectAndCheckResults(testDataDirName: String, beforeOpen: Consumer<Project>? = null, checkProject: suspend (Project) -> Unit) {
     val testDataRoot = Path.of(JavaTestUtil.getJavaTestDataPath()).resolve("configurationStore")
     return loadProjectAndCheckResults(projectPaths = listOf(element = testDataRoot.resolve(testDataDirName)),
-                                      tempDirectory = tempDirectory,
+                                      tempDir = tempDirectory.get(),
                                       beforeOpen = beforeOpen,
                                       checkProject = checkProject)
   }

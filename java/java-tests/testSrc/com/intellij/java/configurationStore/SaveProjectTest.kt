@@ -3,15 +3,21 @@ package com.intellij.java.configurationStore
 
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.module.EmptyModuleType
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.removeModule
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContentOf
 import com.intellij.util.io.impl.FileTextMatchers
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
@@ -21,73 +27,75 @@ import kotlin.io.path.invariantSeparatorsPathString
  */
 @TestApplication
 class SaveProjectTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   @Test
   fun `save single module`() {
-    projectModel.createModule("foo")
-    projectModel.saveProjectState()
+    project.createModule("foo")
+    project.saveProjectState()
     assertMatches("single-module")
   }
 
   @Test
   fun `save module with group`() {
-    val module = projectModel.createModule("foo")
+    val module = project.createModule("foo")
     fun setGroupPath(path: Array<String>?) {
       runWriteActionAndWait {
-        val model = projectModel.moduleManager.getModifiableModel()
+        val model = ModuleManager.getInstance(project).getModifiableModel()
         model.setModuleGroupPath(module, path)
         model.commit()
       }
     }
 
     setGroupPath(arrayOf("group"))
-    projectModel.saveProjectState()
+    project.saveProjectState()
     assertMatches("module-in-group")
 
     setGroupPath(arrayOf("group", "subGroup"))
-    projectModel.saveProjectState()
+    project.saveProjectState()
     assertMatches("module-in-sub-group")
 
     setGroupPath(null)
-    projectModel.saveProjectState()
+    project.saveProjectState()
     assertMatches("single-module")
   }
 
   @Test
   fun `save detached module`() {
-    projectModel.createModule("foo")
-    val module = projectModel.createModule("bar")
-    projectModel.saveProjectState()
-    projectModel.removeModule(module)
-    projectModel.saveProjectState()
+    project.createModule("foo")
+    val module = project.createModule("bar")
+    project.saveProjectState()
+    project.removeModule(module)
+    project.saveProjectState()
     assertMatches("detached-module")
   }
 
   @Test
   fun `save single library`() {
-    projectModel.addProjectLevelLibrary("foo") {
-      it.addRoot(VfsUtil.pathToUrl(projectModel.baseProjectDir.rootPath.resolve("lib/classes").invariantSeparatorsPathString),
+    project.addProjectLevelLibrary("foo") {
+      it.addRoot(VfsUtil.pathToUrl(projectDir.resolve("lib/classes").invariantSeparatorsPathString),
                  OrderRootType.CLASSES)
     }
-    projectModel.saveProjectState()
+    project.saveProjectState()
     assertMatches("single-library")
   }
 
   @Test
   fun `save renamed module`() {
-    val model = runReadAction { projectModel.moduleManager.getModifiableModel() }
-    val module = projectModel.createModule("foo", model)
+    val model = runReadAction { ModuleManager.getInstance(project).getModifiableModel() }
+    val module = model.newModule(projectDir.resolve("foo/foo.iml"), EmptyModuleType.EMPTY_MODULE)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     model.renameModule(module, "bar")
     runWriteActionAndWait { model.commit() }
-    projectModel.saveProjectState()
+    project.saveProjectState()
     assertMatches("single-module-renamed")
   }
 
   private fun assertMatches(name: String) {
-    projectModel.baseProjectDir.root.assertMatches(
+    projectDir.assertMatches(
       directoryContentOf(configurationStoreTestDataRoot.resolve(name)),
       fileTextMatcher = FileTextMatchers.lines)
   }

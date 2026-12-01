@@ -4,22 +4,19 @@ package com.intellij.java.codeInspection.ex
 import com.intellij.codeInspection.ex.InspectionMetaInformationService
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadAndUseProjectInLoadComponentStateMode
 import com.intellij.testFramework.runInInitMode
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Paths
 
 @TestApplication
 class InspectionMetaInformationServiceTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirManager = TemporaryDirectoryExtension()
+  private val tempDirManager = tempPathFixture()
 
   @AfterEach
   fun invalidateMetaInformationService() {
@@ -29,7 +26,7 @@ class InspectionMetaInformationServiceTest {
   private fun doTest(task: suspend (Project) -> Unit) {
     runInInitMode {
       runBlocking {
-        loadAndUseProjectInLoadComponentStateMode(tempDirManager, { Paths.get(it.path) }, task)
+        loadAndUseProjectInLoadComponentStateMode(tempDirManager.get(), { Paths.get(it.path) }, task)
       }
     }
   }

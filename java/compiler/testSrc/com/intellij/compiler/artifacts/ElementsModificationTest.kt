@@ -4,6 +4,8 @@ package com.intellij.compiler.artifacts
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.JarFileSystem
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl
 import com.intellij.packaging.artifacts.Artifact
 import com.intellij.packaging.artifacts.ArtifactManager
 import com.intellij.packaging.elements.PackagingElementFactory
@@ -14,22 +16,27 @@ import com.intellij.packaging.impl.elements.LibraryPackagingElement
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
-import java.io.File
+import kotlin.io.path.readText
 
 @TestApplication
 class ElementsModificationTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
+
+  @AfterEach
+  fun tearDown() {
+    JarFileSystemImpl.cleanupForNextTest()
+  }
 
   @Test
   fun `create library artifact`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     WriteAction.runAndWait<RuntimeException> {
       val artifact = artifactManager.addArtifact("Artifact", PlainArtifactType.getInstance(),
@@ -55,8 +62,6 @@ class ElementsModificationTest {
 
   @Test
   fun `rename library artifact`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -88,8 +93,6 @@ class ElementsModificationTest {
 
   @Test
   fun `change level of library artifact`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -121,8 +124,6 @@ class ElementsModificationTest {
 
   @Test
   fun `change module name of library artifact`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -154,13 +155,11 @@ class ElementsModificationTest {
 
   @Test
   fun `change path in jar for extracted directory`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
 
-      val file = VfsTestUtil.createFile(projectModel.baseProjectDir.virtualFileRoot, "MyPath.jar", "")
+      val file = VfsTestUtil.createFile(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(projectDir)!!, "MyPath.jar", "")
       val jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(file)!!
       rootElement.addOrFindChild(PackagingElementFactory.getInstance().createExtractedDirectory(jarRoot))
       artifactManager.addArtifact("Artifact", PlainArtifactType.getInstance(), rootElement)
@@ -190,8 +189,6 @@ class ElementsModificationTest {
 
   @Test
   fun `update file copy packaging element`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -224,8 +221,6 @@ class ElementsModificationTest {
 
   @Test
   fun `update file copy packaging element rename`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -258,8 +253,6 @@ class ElementsModificationTest {
 
   @Test
   fun `update file copy packaging element set file path`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -292,8 +285,6 @@ class ElementsModificationTest {
 
   @Test
   fun `modification double modification`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -345,8 +336,6 @@ class ElementsModificationTest {
 
   @Test
   fun `modification with dispose`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     val artifact = WriteAction.computeAndWait<Artifact, Throwable> {
       val rootElement = PackagingElementFactory.getInstance().createArtifactRootElement()
@@ -398,6 +387,6 @@ class ElementsModificationTest {
 
   private fun assertArtifactFileTextEquals(expectedText: String) {
     assertEquals(StringUtil.convertLineSeparators(expectedText),
-                 StringUtil.convertLineSeparators(File(projectModel.baseProjectDir.root, ".idea/artifacts/Artifact.xml").readText()))
+                 StringUtil.convertLineSeparators(projectDir.resolve(".idea/artifacts/Artifact.xml").readText()))
   }
 }

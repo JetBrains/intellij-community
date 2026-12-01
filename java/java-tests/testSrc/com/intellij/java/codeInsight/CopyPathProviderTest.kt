@@ -8,26 +8,31 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import kotlin.io.path.createFile
+import kotlin.io.path.createParentDirectories
 
 @TestApplication
 class CopyPathProviderTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
-  @JvmField
-  @RegisterExtension
-  val baseNonProjectDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseNonProjectDir = tempPathFixture()
 
   lateinit var module: Module
   lateinit var rootDir: VirtualFile
@@ -35,14 +40,14 @@ class CopyPathProviderTest {
   @BeforeEach
   fun setUp() = runBlocking {
     edtWriteAction {
-      rootDir = projectModel.baseProjectDir.newVirtualDirectory("root")
-      module = projectModel.createModule()
+      rootDir = projectDir.newVirtualDirectory("root")
+      module = project.createModule()
     }
   }
 
   @Test
   fun `file under content root`() = runBlocking {
-    val file = projectModel.baseProjectDir.newVirtualFile("root/dir/a.txt")
+    val file = projectDir.newVirtualFile("root/dir/a.txt")
     ModuleRootModificationUtil.addContentRoot(module, rootDir)
     readAction {
       assertEquals("dir/a.txt", getPathFromContentRoot(file))
@@ -52,7 +57,8 @@ class CopyPathProviderTest {
   
   @Test
   fun `file not in project`() = runBlocking {
-    val file = baseNonProjectDir.newVirtualFile("root/dir/a.txt")
+    val path = baseNonProjectDir.get().resolve("root/dir/a.txt").createParentDirectories().createFile()
+    val file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(path)!!
     readAction {
       assertNull(getPathFromContentRoot(file))
       assertNull(getPathFromSourceRoot(file))
@@ -61,8 +67,8 @@ class CopyPathProviderTest {
   
   @Test
   fun `file under source root`() = runBlocking {
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("root/src") 
-    val file = projectModel.baseProjectDir.newVirtualFile("root/src/pack/A.java")
+    val srcRoot = projectDir.newVirtualDirectory("root/src") 
+    val file = projectDir.newVirtualFile("root/src/pack/A.java")
     ModuleRootModificationUtil.addContentRoot(module, rootDir)
     PsiTestUtil.addSourceRoot(module, srcRoot)
     readAction {

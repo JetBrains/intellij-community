@@ -13,22 +13,24 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.invariantSeparatorsPathString
 
 @TestApplication
 class JavaModuleExtensionsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   private fun setLanguageLevel(module: Module, newLevel: LanguageLevel) {
     IdeaTestUtil.setModuleLanguageLevel(module, newLevel)
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
   }
 
   private fun setLanguageLevel(project: Project, newLevel: LanguageLevel) {
@@ -37,12 +39,12 @@ class JavaModuleExtensionsTest {
 
   @Test
   fun `change custom language level`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
     setLanguageLevel(module, LanguageLevel.JDK_1_8)
     assertThat(LanguageLevelUtil.getCustomLanguageLevel(module)).isEqualTo(LanguageLevel.JDK_1_8)
 
     val listener = MyLanguageLevelListener()
-    listener.subscribe(projectModel.project)
+    listener.subscribe(project)
     setLanguageLevel(module, LanguageLevel.JDK_11)
     assertThat(LanguageLevelUtil.getCustomLanguageLevel(module)).isEqualTo(LanguageLevel.JDK_11)
     listener.assertInvoked()
@@ -50,17 +52,17 @@ class JavaModuleExtensionsTest {
 
   @Test
   fun `change project language level`() {
-    val module = projectModel.createModule()
+    val module = project.createModule()
     runWriteActionAndWait {
-      setLanguageLevel(projectModel.project, LanguageLevel.JDK_1_8)
+      setLanguageLevel(project, LanguageLevel.JDK_1_8)
       assertThat(LanguageLevelUtil.getCustomLanguageLevel(module)).isNull()
       assertThat(LanguageLevelUtil.getEffectiveLanguageLevel(module)).isEqualTo(LanguageLevel.JDK_1_8)
     }
 
     val listener = MyLanguageLevelListener()
-    listener.subscribe(projectModel.project)
+    listener.subscribe(project)
     runWriteActionAndWait {
-      setLanguageLevel(projectModel.project, LanguageLevel.JDK_11)
+      setLanguageLevel(project, LanguageLevel.JDK_11)
       assertThat(LanguageLevelUtil.getEffectiveLanguageLevel(module)).isEqualTo(LanguageLevel.JDK_11)
     }
     listener.assertInvoked()
@@ -68,10 +70,10 @@ class JavaModuleExtensionsTest {
 
   @Test
   fun `change module output`() {
-    val module = projectModel.createModule("foo")
-    val outputRoot = projectModel.baseProjectDir.rootPath.resolve("out")
+    val module = project.createModule("foo")
+    val outputRoot = projectDir.resolve("out")
     val outputRootUrl = VfsUtilCore.pathToUrl(outputRoot.invariantSeparatorsPathString)
-    CompilerProjectExtension.getInstance(projectModel.project)!!.apply {
+    CompilerProjectExtension.getInstance(project)!!.apply {
       runWriteActionAndWait {
         compilerOutputUrl = outputRootUrl
       }
@@ -96,9 +98,9 @@ class JavaModuleExtensionsTest {
 
   @Test
   fun `change project output`() {
-    val module = projectModel.createModule("foo")
-    val outputRoot = projectModel.baseProjectDir.rootPath.resolve("out")
-    val compilerProjectExtension = CompilerProjectExtension.getInstance(projectModel.project)!!
+    val module = project.createModule("foo")
+    val outputRoot = projectDir.resolve("out")
+    val compilerProjectExtension = CompilerProjectExtension.getInstance(project)!!
     val outputRootUrl = VfsUtilCore.pathToUrl(outputRoot.invariantSeparatorsPathString)
     runWriteActionAndWait {
       compilerProjectExtension.compilerOutputUrl = outputRootUrl
@@ -106,7 +108,7 @@ class JavaModuleExtensionsTest {
     assertThat(CompilerModuleExtension.getInstance(module)!!.compilerOutputUrl).isEqualTo(VfsUtilCore.pathToUrl(
       outputRoot.resolve("production/foo").invariantSeparatorsPathString))
 
-    val newOutputRoot = projectModel.baseProjectDir.rootPath.resolve("out")
+    val newOutputRoot = projectDir.resolve("out")
     val newOutputUrl = VfsUtilCore.pathToUrl(newOutputRoot.invariantSeparatorsPathString)
     runWriteActionAndWait {
       compilerProjectExtension.compilerOutputUrl = newOutputUrl

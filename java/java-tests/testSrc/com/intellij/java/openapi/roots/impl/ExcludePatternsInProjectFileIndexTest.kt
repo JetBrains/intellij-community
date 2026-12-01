@@ -19,33 +19,37 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertScope
 import com.intellij.openapi.util.Condition
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.util.indexing.FileBasedIndex
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class ExcludePatternsInProjectFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(project)
   
   lateinit var contentRoot: VirtualFile
   lateinit var module: Module
   
   @BeforeEach
   fun setUp() {
-    contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    module = projectModel.createModule()
+    contentRoot = projectDir.newVirtualDirectory("content")
+    module = project.createModule()
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
   }
 
@@ -58,10 +62,10 @@ class ExcludePatternsInProjectFileIndexTest {
         a.txt    <- excluded by pattern
         A.java
      */
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val txt1 = projectModel.baseProjectDir.newVirtualFile("root/a.txt")
-    val txt2 = projectModel.baseProjectDir.newVirtualFile("root/dir/a.txt")
-    val java = projectModel.baseProjectDir.newVirtualFile("root/A.java")
+    val libraryRoot = projectDir.newVirtualDirectory("root")
+    val txt1 = projectDir.newVirtualFile("root/a.txt")
+    val txt2 = projectDir.newVirtualFile("root/dir/a.txt")
+    val java = projectDir.newVirtualFile("root/A.java")
     registerLibrary(libraryRoot) { file: VirtualFile -> "a.txt".contentEquals(file.nameSequence) }
     fileIndex.assertScope(txt1, EXCLUDED)
     fileIndex.assertScope(txt2, EXCLUDED)
@@ -76,7 +80,7 @@ class ExcludePatternsInProjectFileIndexTest {
           return@iterateIndexableFiles Assertions.fail("$fileOrDir visited twice")
         }
         true
-      }, projectModel.project, null)
+      }, project, null)
     if (mustContain != null) assertThat(collected).containsAll(mustContain)
     if (mustNotContain != null) assertThat(collected).doesNotContainAnyElementsOf(mustNotContain)
   }
@@ -90,10 +94,10 @@ class ExcludePatternsInProjectFileIndexTest {
         a.txt
         A.java
      */
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val txt1 = projectModel.baseProjectDir.newVirtualFile("root/a.txt")
-    val txt2 = projectModel.baseProjectDir.newVirtualFile("root/dir/a.txt")
-    val java = projectModel.baseProjectDir.newVirtualFile("root/A.java")
+    val libraryRoot = projectDir.newVirtualDirectory("root")
+    val txt1 = projectDir.newVirtualFile("root/a.txt")
+    val txt2 = projectDir.newVirtualFile("root/dir/a.txt")
+    val java = projectDir.newVirtualFile("root/A.java")
     registerLibrary(libraryRoot) { file: VirtualFile -> "dir".contentEquals(file.nameSequence) }
     fileIndex.assertScope(txt2, EXCLUDED)
     fileIndex.assertScope(txt1, IN_LIBRARY or IN_SOURCE)
@@ -111,10 +115,10 @@ class ExcludePatternsInProjectFileIndexTest {
           a.txt
           A.java
      */
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("content/library")
-    val txt1 = projectModel.baseProjectDir.newVirtualFile("content/library/a.txt")
-    val txt2 = projectModel.baseProjectDir.newVirtualFile("content/library/dir/a.txt")
-    val java = projectModel.baseProjectDir.newVirtualFile("content/library/A.java")
+    val libraryRoot = projectDir.newVirtualDirectory("content/library")
+    val txt1 = projectDir.newVirtualFile("content/library/a.txt")
+    val txt2 = projectDir.newVirtualFile("content/library/dir/a.txt")
+    val java = projectDir.newVirtualFile("content/library/A.java")
     registerLibrary(libraryRoot) { file: VirtualFile -> "dir".contentEquals(file.nameSequence) }
     fileIndex.assertInModule(txt2, module, contentRoot, EXCLUDED)
     fileIndex.assertInModule(txt1, module, contentRoot, IN_CONTENT or IN_LIBRARY or IN_SOURCE or IN_LIBRARY_SOURCE_ONLY)
@@ -129,9 +133,9 @@ class ExcludePatternsInProjectFileIndexTest {
         a.txt
         A.java
      */
-    val libraryRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val txt = projectModel.baseProjectDir.newVirtualFile("root/a.txt")
-    val java = projectModel.baseProjectDir.newVirtualFile("root/A.java")
+    val libraryRoot = projectDir.newVirtualDirectory("root")
+    val txt = projectDir.newVirtualFile("root/a.txt")
+    val java = projectDir.newVirtualFile("root/A.java")
     registerLibrary(libraryRoot) { file: VirtualFile -> file == libraryRoot }
     fileIndex.assertScope(txt, EXCLUDED)
     fileIndex.assertScope(java, EXCLUDED)
@@ -145,9 +149,9 @@ class ExcludePatternsInProjectFileIndexTest {
           a.txt
           A.java
      */
-    val myLibraryRoot = projectModel.baseProjectDir.newVirtualDirectory("content/library")
-    val txt = projectModel.baseProjectDir.newVirtualFile("content/library/a.txt")
-    val java = projectModel.baseProjectDir.newVirtualFile("content/library/A.java")
+    val myLibraryRoot = projectDir.newVirtualDirectory("content/library")
+    val txt = projectDir.newVirtualFile("content/library/a.txt")
+    val java = projectDir.newVirtualFile("content/library/A.java")
     registerLibrary(myLibraryRoot) { file: VirtualFile -> file == myLibraryRoot }
     fileIndex.assertInModule(txt, module, contentRoot, EXCLUDED)
     fileIndex.assertInModule(java, module, contentRoot, EXCLUDED)
@@ -162,9 +166,9 @@ class ExcludePatternsInProjectFileIndexTest {
         subdir/
           dir  (file that is named as directory)
      */
-    val myLibraryRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val dir = projectModel.baseProjectDir.newVirtualDirectory("root/dir")
-    val txt = projectModel.baseProjectDir.newVirtualFile("root/subdir/dir")
+    val myLibraryRoot = projectDir.newVirtualDirectory("root")
+    val dir = projectDir.newVirtualDirectory("root/dir")
+    val txt = projectDir.newVirtualFile("root/subdir/dir")
     registerLibrary(myLibraryRoot) { file: VirtualFile -> !file.isDirectory && "dir".contentEquals(file.nameSequence) }
     fileIndex.assertScope(txt, EXCLUDED)
     fileIndex.assertScope(dir, IN_LIBRARY or IN_SOURCE)
@@ -172,16 +176,16 @@ class ExcludePatternsInProjectFileIndexTest {
 
   private fun registerLibrary(root: VirtualFile, excludePattern: Condition<in VirtualFile>?) {
     runWriteAction {
-      ProjectRootManagerEx.getInstanceEx(projectModel.project).makeRootsChange(
+      ProjectRootManagerEx.getInstanceEx(project).makeRootsChange(
         {
           AdditionalLibraryRootsProvider.EP_NAME.point.registerExtension(object : AdditionalLibraryRootsProvider() {
             override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
-              return if (projectModel.project === project) listOf(
+              return if (project === this@ExcludePatternsInProjectFileIndexTest.project) listOf(
                 SyntheticLibrary.newImmutableLibrary(listOf(root), emptyList<VirtualFile>(), emptySet<VirtualFile>(), excludePattern)
               )
               else emptyList()
             }
-          }, projectModel.project)
+          }, project)
         }, RootsChangeRescanningInfo.TOTAL_RESCAN)
     }
   }

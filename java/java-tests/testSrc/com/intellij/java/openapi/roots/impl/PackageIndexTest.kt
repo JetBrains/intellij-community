@@ -18,22 +18,32 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import org.jetbrains.jps.model.java.JavaModuleSourceRootTypes
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class PackageIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
+
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private lateinit var module: Module
 
@@ -41,13 +51,13 @@ class PackageIndexTest {
   private lateinit var sourcePackDir: VirtualFile
 
   private val packageIndex
-    get() = PackageIndex.getInstance(projectModel.project)
+    get() = PackageIndex.getInstance(project)
 
   @BeforeEach
   internal fun setUp() {
-    module = projectModel.createModule()
-    sourceRootDir = projectModel.baseProjectDir.newVirtualDirectory("src")
-    sourcePackDir = projectModel.baseProjectDir.newVirtualDirectory("src/pack") 
+    module = project.createModule()
+    sourceRootDir = projectDir.newVirtualDirectory("src")
+    sourcePackDir = projectDir.newVirtualDirectory("src/pack") 
   }
 
   @Test
@@ -124,7 +134,7 @@ class PackageIndexTest {
     PsiTestUtil.addSourceRoot(module, sourceRootDir)
     assertPackage("pack", sourcePackDir)
     assertPackage("pack.xxx")
-    val newDirectory = projectModel.baseProjectDir.newVirtualDirectory("src/pack/xxx")
+    val newDirectory = projectDir.newVirtualDirectory("src/pack/xxx")
     assertPackage("pack.xxx", newDirectory)
   }
   
@@ -140,7 +150,7 @@ class PackageIndexTest {
   @Test
   fun `move directory`() {
     PsiTestUtil.addSourceRoot(module, sourceRootDir)
-    val newParent = projectModel.baseProjectDir.newVirtualDirectory("src/xxx")
+    val newParent = projectDir.newVirtualDirectory("src/xxx")
     assertPackage("pack", sourcePackDir)
     assertPackage("xxx.pack")
     runWriteActionAndWait { sourcePackDir.move(this, newParent) }
@@ -150,22 +160,22 @@ class PackageIndexTest {
   @Test
   fun `project level library`() {
     doTestLibrary {
-      projectModel.addProjectLevelLibrary("lib", it)
+      project.addProjectLevelLibrary("lib", it)
     }
   }
 
   @Test
   fun `application level library`() {
     doTestLibrary {
-      projectModel.addApplicationLevelLibrary("lib", it)
+      project.addApplicationLevelLibrary("lib", testDisposable, it)
     }
   }
   
   private fun doTestLibrary(addLibrary: ((LibraryEx.ModifiableModelEx) -> Unit) -> Library) {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val excludedRoot = projectModel.baseProjectDir.newVirtualDirectory("classes/exc")
-    val classesPack = projectModel.baseProjectDir.newVirtualDirectory("classes/pack")
-    val docsRoot = projectModel.baseProjectDir.newVirtualDirectory("docs")
+    val classesRoot = projectDir.newVirtualDirectory("classes")
+    val excludedRoot = projectDir.newVirtualDirectory("classes/exc")
+    val classesPack = projectDir.newVirtualDirectory("classes/pack")
+    val docsRoot = projectDir.newVirtualDirectory("docs")
     val library = addLibrary {
       it.addRoot(classesRoot, OrderRootType.CLASSES)
       it.addRoot(sourceRootDir, OrderRootType.SOURCES)
@@ -182,9 +192,9 @@ class PackageIndexTest {
   
   @Test
   fun `module-level library`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val docsRoot = projectModel.baseProjectDir.newVirtualDirectory("docs")
-    projectModel.addModuleLevelLibrary(module, "lib") {
+    val classesRoot = projectDir.newVirtualDirectory("classes")
+    val docsRoot = projectDir.newVirtualDirectory("docs")
+    module.addModuleLevelLibrary("lib") {
       it.addRoot(classesRoot, OrderRootType.CLASSES)
       it.addRoot(sourceRootDir, OrderRootType.SOURCES)
       it.addRoot(docsRoot, OrderRootType.DOCUMENTATION)
@@ -197,10 +207,10 @@ class PackageIndexTest {
   @Test
   fun `package name with dots`() {
     PsiTestUtil.addSourceRoot(module, sourceRootDir)
-    val src2RootDir = projectModel.baseProjectDir.newVirtualDirectory("src2")
+    val src2RootDir = projectDir.newVirtualDirectory("src2")
     PsiTestUtil.addSourceRoot(module, src2RootDir)
-    val bar1 = projectModel.baseProjectDir.newVirtualDirectory("src/pack/foo/bar")
-    val bar2 = projectModel.baseProjectDir.newVirtualDirectory("src2/pack.foo/bar")
+    val bar1 = projectDir.newVirtualDirectory("src/pack/foo/bar")
+    val bar2 = projectDir.newVirtualDirectory("src2/pack.foo/bar")
     assertPackage("", sourceRootDir, src2RootDir)
     assertPackage("pack", sourcePackDir)
     assertPackage("pack.foo", bar1.parent, bar2.parent)
@@ -210,11 +220,11 @@ class PackageIndexTest {
   @Test
   fun `module and library roots`() {
     PsiTestUtil.addSourceRoot(module, sourceRootDir)
-    val libSrcRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib/src")
-    val libSrcPackDir = projectModel.baseProjectDir.newVirtualDirectory("lib/src/pack")
-    val libClassesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val libClassesPackDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes/pack")
-    projectModel.addModuleLevelLibrary(module, "lib") {
+    val libSrcRootDir = projectDir.newVirtualDirectory("lib/src")
+    val libSrcPackDir = projectDir.newVirtualDirectory("lib/src/pack")
+    val libClassesRootDir = projectDir.newVirtualDirectory("lib/classes")
+    val libClassesPackDir = projectDir.newVirtualDirectory("lib/classes/pack")
+    module.addModuleLevelLibrary("lib") {
       it.addRoot(libClassesRootDir, OrderRootType.CLASSES)
       it.addRoot(libSrcRootDir, OrderRootType.SOURCES)
     }
@@ -226,12 +236,12 @@ class PackageIndexTest {
 
   @Test
   fun `module root under library root`() {
-    val moduleSourceRoot1 = projectModel.baseProjectDir.newVirtualDirectory("src/module")
-    val libraryClassesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val moduleSourceRoot2 = projectModel.baseProjectDir.newVirtualDirectory("classes/module")
+    val moduleSourceRoot1 = projectDir.newVirtualDirectory("src/module")
+    val libraryClassesRoot = projectDir.newVirtualDirectory("classes")
+    val moduleSourceRoot2 = projectDir.newVirtualDirectory("classes/module")
     PsiTestUtil.addSourceRoot(module, moduleSourceRoot1)
     PsiTestUtil.addSourceRoot(module, moduleSourceRoot2)
-    projectModel.addModuleLevelLibrary(module, "lib") {
+    module.addModuleLevelLibrary("lib") {
       it.addRoot(libraryClassesRoot, OrderRootType.CLASSES)
       it.addRoot(sourceRootDir, OrderRootType.SOURCES)
     }
@@ -241,10 +251,10 @@ class PackageIndexTest {
 
   @Test
   fun `library root under module root`() {
-    val librarySourceRoot = projectModel.baseProjectDir.newVirtualDirectory("src/lib/source")
-    val libraryClassesRoot = projectModel.baseProjectDir.newVirtualDirectory("src/lib/classes")
+    val librarySourceRoot = projectDir.newVirtualDirectory("src/lib/source")
+    val libraryClassesRoot = projectDir.newVirtualDirectory("src/lib/classes")
     PsiTestUtil.addSourceRoot(module, sourceRootDir)
-    projectModel.addModuleLevelLibrary(module, "lib") {
+    module.addModuleLevelLibrary("lib") {
       it.addRoot(libraryClassesRoot, OrderRootType.CLASSES)
       it.addRoot(librarySourceRoot, OrderRootType.SOURCES)
     }
@@ -254,10 +264,10 @@ class PackageIndexTest {
 
   @Test
   fun `same source root in multiple libraries`() {
-    projectModel.addModuleLevelLibrary(module, "lib1") {
+    module.addModuleLevelLibrary("lib1") {
       it.addRoot(sourceRootDir, OrderRootType.SOURCES)
     }
-    projectModel.addModuleLevelLibrary(module, "lib2") {
+    module.addModuleLevelLibrary("lib2") {
       it.addRoot(sourceRootDir, OrderRootType.SOURCES)
     }
     assertPackage("", sourceRootDir)
@@ -266,8 +276,8 @@ class PackageIndexTest {
 
   @Test
   fun `synthetic java library`() {
-    val classesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val classesPackDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes/pack")
+    val classesRootDir = projectDir.newVirtualDirectory("lib/classes")
+    val classesPackDir = projectDir.newVirtualDirectory("lib/classes/pack")
     val library = JavaSyntheticLibrary("test", listOf(sourceRootDir), listOf(classesRootDir), emptySet())
 
     val disposable = registerSyntheticLibrary(library)
@@ -282,7 +292,7 @@ class PackageIndexTest {
 
   @Test
   fun `synthetic non-java library`() {
-    val classesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
+    val classesRootDir = projectDir.newVirtualDirectory("lib/classes")
     val library = SyntheticLibrary.newImmutableLibrary(listOf(sourceRootDir), listOf(classesRootDir), emptySet(), null)
     registerSyntheticLibrary(library)
     assertPackage(null, sourceRootDir, classesRootDir)
@@ -290,8 +300,8 @@ class PackageIndexTest {
 
   @Test
   fun `directories by package name after synthetic library change`() {
-    val classesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val addedClassesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib2/classes")
+    val classesRootDir = projectDir.newVirtualDirectory("lib/classes")
+    val addedClassesRootDir = projectDir.newVirtualDirectory("lib2/classes")
     val libraries = mutableListOf<SyntheticLibrary>(JavaSyntheticLibrary("lib", emptyList(), listOf(classesRootDir), emptySet()))
     registerSyntheticLibraries(libraries)
 
@@ -314,7 +324,7 @@ class PackageIndexTest {
   /** The provider returns [libraries] itself, so a later change to the collection is visible to the index after a reset. */
   private fun registerSyntheticLibraries(libraries: Collection<SyntheticLibrary>): Disposable {
     val disposable = Disposer.newDisposable()
-    Disposer.register(projectModel.project, disposable)
+    Disposer.register(project, disposable)
     ExtensionTestUtil.maskExtensions(AdditionalLibraryRootsProvider.EP_NAME, listOf(object : AdditionalLibraryRootsProvider() {
       override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> = libraries
     }), disposable)
@@ -324,7 +334,7 @@ class PackageIndexTest {
 
   /** Resets the index synchronously after a change of the providers. */
   private fun resetCustomContributors() {
-    runWriteActionAndWait { WorkspaceFileIndexEx.getInstance(projectModel.project).indexData.resetCustomContributors() }
+    runWriteActionAndWait { WorkspaceFileIndexEx.getInstance(project).indexData.resetCustomContributors() }
   }
 
   private fun assertPackage(packageName: String?, vararg directories: VirtualFile) {

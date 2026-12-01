@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.openapi.roots.impl
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.DependencyScope
@@ -16,33 +17,44 @@ import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class OrderEntryGraphTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
+
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(project)
 
   @Test
   fun `module content`() {
-    val module = projectModel.createModule()
-    val moduleDir = projectModel.baseProjectDir.newVirtualDirectory("module")
-    val srcDir = projectModel.baseProjectDir.newVirtualDirectory("module/src")
-    val excludedDir = projectModel.baseProjectDir.newVirtualDirectory("module/excluded")
-    val excludedUnderSrcDir = projectModel.baseProjectDir.newVirtualDirectory("module/src/excluded")
+    val module = project.createModule()
+    val moduleDir = projectDir.newVirtualDirectory("module")
+    val srcDir = projectDir.newVirtualDirectory("module/src")
+    val excludedDir = projectDir.newVirtualDirectory("module/excluded")
+    val excludedUnderSrcDir = projectDir.newVirtualDirectory("module/src/excluded")
     PsiTestUtil.addContentRoot(module, moduleDir)
     PsiTestUtil.addSourceRoot(module, srcDir)
     PsiTestUtil.addExcludedRoot(module, excludedDir)
@@ -61,20 +73,20 @@ class OrderEntryGraphTest {
 
   @Test
   fun `dependency on module`() {
-    val utilModule = projectModel.createModule("util")
-    val utilSrcDir = projectModel.baseProjectDir.newVirtualDirectory("util/src")
+    val utilModule = project.createModule("util")
+    val utilSrcDir = projectDir.newVirtualDirectory("util/src")
     PsiTestUtil.addSourceContentToRoots(utilModule, utilSrcDir)
-    val app1Module = projectModel.createModule("app1")
+    val app1Module = project.createModule("app1")
     ModuleRootModificationUtil.addDependency(app1Module, utilModule)
-    val app2Module = projectModel.createModule("app2")
+    val app2Module = project.createModule("app2")
     ModuleRootModificationUtil.addDependency(app2Module, utilModule, DependencyScope.COMPILE, true)
-    val testModule = projectModel.createModule("test")
+    val testModule = project.createModule("test")
     ModuleRootModificationUtil.addDependency(testModule, utilModule, DependencyScope.TEST, false)
-    val runtimeModule = projectModel.createModule("runtime")
+    val runtimeModule = project.createModule("runtime")
     ModuleRootModificationUtil.addDependency(runtimeModule, utilModule, DependencyScope.RUNTIME, false)
-    val ext1Module = projectModel.createModule("ext1")
+    val ext1Module = project.createModule("ext1")
     ModuleRootModificationUtil.addDependency(ext1Module, app1Module)
-    val ext2Module = projectModel.createModule("ext2")
+    val ext2Module = project.createModule("ext2")
     ModuleRootModificationUtil.addDependency(ext2Module, app2Module)
     
     val orderEntries = assertIncludesModuleSourceEntry(utilSrcDir, utilModule)
@@ -87,10 +99,10 @@ class OrderEntryGraphTest {
   @ParameterizedTest
   @EnumSource(LibraryLevel::class)
   fun `dependency on library`(level: LibraryLevel) {
-    val classesDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val sourceDir = projectModel.baseProjectDir.newVirtualDirectory("lib/src")
-    val docDir = projectModel.baseProjectDir.newVirtualDirectory("lib/doc")
-    val excludedDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes/excluded")
+    val classesDir = projectDir.newVirtualDirectory("lib/classes")
+    val sourceDir = projectDir.newVirtualDirectory("lib/src")
+    val docDir = projectDir.newVirtualDirectory("lib/doc")
+    val excludedDir = projectDir.newVirtualDirectory("lib/classes/excluded")
     fun setupLibrary(model: LibraryEx.ModifiableModelEx) {
       model.addRoot(classesDir, OrderRootType.CLASSES)
       model.addRoot(sourceDir, OrderRootType.SOURCES)
@@ -99,21 +111,21 @@ class OrderEntryGraphTest {
     }
     
     val library = when (level) {
-      LibraryLevel.PROJECT -> projectModel.addProjectLevelLibrary("lib", ::setupLibrary)
-      LibraryLevel.APPLICATION -> projectModel.addApplicationLevelLibrary("lib", ::setupLibrary)
+      LibraryLevel.PROJECT -> project.addProjectLevelLibrary("lib", ::setupLibrary)
+      LibraryLevel.APPLICATION -> project.addApplicationLevelLibrary("lib", disposable, ::setupLibrary)
     }
     
-    val app1Module = projectModel.createModule("app1")
+    val app1Module = project.createModule("app1")
     ModuleRootModificationUtil.addDependency(app1Module, library)
-    val app2Module = projectModel.createModule("app2")
+    val app2Module = project.createModule("app2")
     ModuleRootModificationUtil.addDependency(app2Module, library, DependencyScope.COMPILE, true)
-    val testModule = projectModel.createModule("test")
+    val testModule = project.createModule("test")
     ModuleRootModificationUtil.addDependency(testModule, library, DependencyScope.TEST, false)
-    val runtimeModule = projectModel.createModule("runtime")
+    val runtimeModule = project.createModule("runtime")
     ModuleRootModificationUtil.addDependency(runtimeModule, library, DependencyScope.RUNTIME, false)
-    val ext1Module = projectModel.createModule("ext1")
+    val ext1Module = project.createModule("ext1")
     ModuleRootModificationUtil.addDependency(ext1Module, app1Module)
-    val ext2Module = projectModel.createModule("ext2")
+    val ext2Module = project.createModule("ext2")
     ModuleRootModificationUtil.addDependency(ext2Module, app2Module)
 
     assertNoOrderEntries(excludedDir)
@@ -126,30 +138,30 @@ class OrderEntryGraphTest {
 
   @Test
   fun `dependency on module-level library`() {
-    val module = projectModel.createModule("module")
-    val classesDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val sourceDir = projectModel.baseProjectDir.newVirtualDirectory("lib/src")
-    val docDir = projectModel.baseProjectDir.newVirtualDirectory("lib/doc")
-    val excludedDir = projectModel.baseProjectDir.newVirtualDirectory("lib/classes/excluded")
-    val library = projectModel.addModuleLevelLibrary(module, "lib") { model ->
+    val module = project.createModule("module")
+    val classesDir = projectDir.newVirtualDirectory("lib/classes")
+    val sourceDir = projectDir.newVirtualDirectory("lib/src")
+    val docDir = projectDir.newVirtualDirectory("lib/doc")
+    val excludedDir = projectDir.newVirtualDirectory("lib/classes/excluded")
+    val library = module.addModuleLevelLibrary("lib") { model ->
       model.addRoot(classesDir, OrderRootType.CLASSES)
       model.addRoot(sourceDir, OrderRootType.SOURCES)
       model.addRoot(docDir, OrderRootType.DOCUMENTATION)
       model.addExcludedRoot(excludedDir.url)
     }
     
-    val testLibraryRoot = projectModel.baseProjectDir.newVirtualDirectory("test-lib")
-    val testLibrary = projectModel.addModuleLevelLibrary(module, "test-lib") {
+    val testLibraryRoot = projectDir.newVirtualDirectory("test-lib")
+    val testLibrary = module.addModuleLevelLibrary("test-lib") {
       it.addRoot(testLibraryRoot, OrderRootType.CLASSES)
     }
     
-    val runtimeLibraryRoot = projectModel.baseProjectDir.newVirtualDirectory("runtime-lib")
-    val runtimeLibrary = projectModel.addModuleLevelLibrary(module, "runtime-lib") {
+    val runtimeLibraryRoot = projectDir.newVirtualDirectory("runtime-lib")
+    val runtimeLibrary = module.addModuleLevelLibrary("runtime-lib") {
       it.addRoot(runtimeLibraryRoot, OrderRootType.CLASSES)
     }
 
-    val exportedLibraryRoot = projectModel.baseProjectDir.newVirtualDirectory("exported-lib")
-    val exportedLibrary = projectModel.addModuleLevelLibrary(module, "exported-lib") {
+    val exportedLibraryRoot = projectDir.newVirtualDirectory("exported-lib")
+    val exportedLibrary = module.addModuleLevelLibrary("exported-lib") {
       it.addRoot(exportedLibraryRoot, OrderRootType.CLASSES)
     }
 
@@ -160,7 +172,7 @@ class OrderEntryGraphTest {
       true
     }
 
-    val depModule = projectModel.createModule("dep")
+    val depModule = project.createModule("dep")
     ModuleRootModificationUtil.addDependency(depModule, module)
     
     assertNoOrderEntries(excludedDir)
@@ -184,19 +196,19 @@ class OrderEntryGraphTest {
 
   @Test
   fun `dependency on sdk`() {
-    val classesDir = projectModel.baseProjectDir.newVirtualDirectory("sdk/classes")
-    val sourceDir = projectModel.baseProjectDir.newVirtualDirectory("sdk/src")
-    val docDir = projectModel.baseProjectDir.newVirtualDirectory("sdk/doc")
+    val classesDir = projectDir.newVirtualDirectory("sdk/classes")
+    val sourceDir = projectDir.newVirtualDirectory("sdk/src")
+    val docDir = projectDir.newVirtualDirectory("sdk/doc")
 
-    val sdk = projectModel.addSdk {
+    val sdk = project.addSdk(disposable = disposable) {
       it.addRoot(classesDir, OrderRootType.CLASSES)
       it.addRoot(sourceDir, OrderRootType.SOURCES)
       it.addRoot(docDir, OrderRootType.DOCUMENTATION)
     }
 
-    val module1 = projectModel.createModule("module1")
+    val module1 = project.createModule("module1")
     ModuleRootModificationUtil.setModuleSdk(module1, sdk)
-    val module2 = projectModel.createModule("module2")
+    val module2 = project.createModule("module2")
     ModuleRootModificationUtil.setModuleSdk(module2, sdk)
 
     assertNoOrderEntries(docDir)
@@ -208,15 +220,15 @@ class OrderEntryGraphTest {
   
   @Test
   fun `inherited sdk`() {
-    val classesDir = projectModel.baseProjectDir.newVirtualDirectory("sdk/classes")
-    val sdk = projectModel.addSdk {
+    val classesDir = projectDir.newVirtualDirectory("sdk/classes")
+    val sdk = project.addSdk(disposable = disposable) {
       it.addRoot(classesDir, OrderRootType.CLASSES)
     }
 
-    runWriteAction {  ProjectRootManager.getInstance(projectModel.project).projectSdk = sdk }
+    runWriteAction {  ProjectRootManager.getInstance(project).projectSdk = sdk }
     assertNoOrderEntries(classesDir)
     
-    val module = projectModel.createModule("module")
+    val module = project.createModule("module")
     ModuleRootModificationUtil.setSdkInherited(module)
     val entriesForClasses = fileIndex.getOrderEntriesForFile(classesDir)
     assertThat(entriesForClasses.filterNot { it is JdkOrderEntry }).isEmpty()
@@ -225,12 +237,12 @@ class OrderEntryGraphTest {
 
   @Test
   fun `library root under module root`() {
-    val module = projectModel.createModule()
-    val moduleRoot = projectModel.baseProjectDir.newVirtualDirectory("module")
+    val module = project.createModule()
+    val moduleRoot = projectDir.newVirtualDirectory("module")
     PsiTestUtil.addSourceContentToRoots(module, moduleRoot)
-    val libraryClasses = projectModel.baseProjectDir.newVirtualDirectory("module/lib/classes")
-    val librarySource = projectModel.baseProjectDir.newVirtualDirectory("module/lib/source")
-    val library = projectModel.addModuleLevelLibrary(module, "lib") {
+    val libraryClasses = projectDir.newVirtualDirectory("module/lib/classes")
+    val librarySource = projectDir.newVirtualDirectory("module/lib/source")
+    val library = module.addModuleLevelLibrary("lib") {
       it.addRoot(libraryClasses, OrderRootType.CLASSES)
       it.addRoot(librarySource, OrderRootType.SOURCES)
     }
@@ -241,16 +253,16 @@ class OrderEntryGraphTest {
   
   @Test
   fun `module root under library root`() {
-    val libraryClasses = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
-    val librarySource = projectModel.baseProjectDir.newVirtualDirectory("lib/source")
-    val library = projectModel.addModuleLevelLibrary(projectModel.createModule("lib-module"), "lib") {
+    val libraryClasses = projectDir.newVirtualDirectory("lib/classes")
+    val librarySource = projectDir.newVirtualDirectory("lib/source")
+    val library = project.createModule("lib-module").addModuleLevelLibrary("lib") {
       it.addRoot(libraryClasses, OrderRootType.CLASSES)
       it.addRoot(librarySource, OrderRootType.SOURCES)
     }
     
-    val module = projectModel.createModule()
-    val moduleRoot1 = projectModel.baseProjectDir.newVirtualDirectory("lib/classes/module")
-    val moduleRoot2 = projectModel.baseProjectDir.newVirtualDirectory("lib/source/module")
+    val module = project.createModule()
+    val moduleRoot1 = projectDir.newVirtualDirectory("lib/classes/module")
+    val moduleRoot2 = projectDir.newVirtualDirectory("lib/source/module")
     PsiTestUtil.addSourceContentToRoots(module, moduleRoot1)
     PsiTestUtil.addSourceContentToRoots(module, moduleRoot2)
     
@@ -263,14 +275,14 @@ class OrderEntryGraphTest {
   
   @Test
   fun `same directory as module root and library root`() {
-    val libraryClasses = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val librarySource = projectModel.baseProjectDir.newVirtualDirectory("source")
-    val library = projectModel.addModuleLevelLibrary(projectModel.createModule("lib-module"), "lib") {
+    val libraryClasses = projectDir.newVirtualDirectory("classes")
+    val librarySource = projectDir.newVirtualDirectory("source")
+    val library = project.createModule("lib-module").addModuleLevelLibrary("lib") {
       it.addRoot(libraryClasses, OrderRootType.CLASSES)
       it.addRoot(librarySource, OrderRootType.SOURCES)
     }
     
-    val module = projectModel.createModule()
+    val module = project.createModule()
     PsiTestUtil.addSourceContentToRoots(module, libraryClasses)
     PsiTestUtil.addSourceContentToRoots(module, librarySource)
 

@@ -16,25 +16,24 @@ import com.intellij.packaging.ui.ArtifactEditorContext
 import com.intellij.packaging.ui.PackagingElementPresentation
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.xmlb.annotations.Attribute
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
-import java.io.File
 import java.util.function.Supplier
+import kotlin.io.path.readText
 
 @TestApplication
 class ArtifactsWithCustomElementsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   @Test
   fun `create custom artifact`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     WriteAction.runAndWait<RuntimeException> {
       val artifact = artifactManager.addArtifact("Artifact", PlainArtifactType.getInstance(),
@@ -61,8 +60,6 @@ class ArtifactsWithCustomElementsTest {
 
   @Test
   fun `modify custom artifact`() {
-    val project = projectModel.project
-
     val artifactManager = ArtifactManager.getInstance(project)
     WriteAction.runAndWait<RuntimeException> {
       val artifact = artifactManager.addArtifact("Artifact", PlainArtifactType.getInstance(),
@@ -95,7 +92,7 @@ class ArtifactsWithCustomElementsTest {
 
   private fun assertArtifactFileTextEquals(expectedText: String) {
     Assertions.assertEquals(StringUtil.convertLineSeparators(expectedText),
-                            StringUtil.convertLineSeparators(File(projectModel.baseProjectDir.root, ".idea/artifacts/Artifact.xml").readText()))
+                            StringUtil.convertLineSeparators(projectDir.resolve(".idea/artifacts/Artifact.xml").readText()))
   }
 }
 

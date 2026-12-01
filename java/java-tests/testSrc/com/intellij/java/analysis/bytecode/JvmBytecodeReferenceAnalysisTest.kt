@@ -3,20 +3,17 @@ package com.intellij.java.analysis.bytecode
 
 import com.intellij.compiler.JavaInMemoryCompiler
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.writeBytes
 
 @TestApplication
 internal class JvmBytecodeReferenceAnalysisTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDirectory = tempPathFixture()
 
   @Test
   fun `test field reference`() {
@@ -236,7 +233,7 @@ internal class JvmBytecodeReferenceAnalysisTest {
     val classpathForImplicitReferences = ArrayList<Path>()
     if (sourcesToSearchImplicitReferences.isNotEmpty()) {
       saveClassFiles(JavaInMemoryCompiler().compile(sourcesToSearchImplicitReferences))
-      classpathForImplicitReferences.add(tempDirectory.rootPath)
+      classpathForImplicitReferences.add(tempDirectory.get())
     }
     val compiler = JavaInMemoryCompiler(*classpathForImplicitReferences.map { it.toFile() }.toTypedArray())
     val compiledClasses = compiler.compile(sources)
@@ -263,7 +260,7 @@ internal class JvmBytecodeReferenceAnalysisTest {
 
   private fun saveClassFiles(classFiles: Map<String, ByteArray>) {
     for ((className, classFileContent) in classFiles) {
-      val classFilePath = tempDirectory.rootPath.resolve("${className.replace('.', '/')}.class")
+      val classFilePath = tempDirectory.get().resolve("${className.replace('.', '/')}.class")
       classFilePath.createParentDirectories()
       classFilePath.writeBytes(classFileContent)
     }

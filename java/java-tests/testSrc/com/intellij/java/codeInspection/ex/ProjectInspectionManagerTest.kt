@@ -13,10 +13,10 @@ import com.intellij.profile.codeInspection.PROFILE_DIR
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
 import com.intellij.project.stateStore
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.disableAllTools
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadAndUseProjectInLoadComponentStateMode
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.refreshProjectConfigDir
@@ -28,22 +28,19 @@ import com.intellij.util.io.write
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.readText
 
 @TestApplication
 class ProjectInspectionManagerTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirManager = TemporaryDirectoryExtension()
+  private val tempDirManager = tempPathFixture()
 
   private fun doTest(task: suspend (Project) -> Unit) {
     runInInitMode {
       runBlocking(Dispatchers.Default) {
         createOrLoadProject(
-          tempDirManager = tempDirManager,
+          tempDir = tempDirManager.get(),
           projectCreator = { Path.of(it.path) },
           task = task,
           runPostStartUpActivities = true,
@@ -243,7 +240,7 @@ class ProjectInspectionManagerTest {
         <?xml version="1.0" encoding="UTF-8"?>
         <project version="4">
         </project>""".trimIndent()
-      loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+      loadAndUseProjectInLoadComponentStateMode(tempDirManager.get(), {
         Paths.get(it.writeChild("test${ProjectFileType.DOT_DEFAULT_EXTENSION}", emptyProjectFile).path)
       }) { project ->
         val projectInspectionProfileManager = ProjectInspectionProfileManager.getInstance(project)

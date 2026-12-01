@@ -24,8 +24,8 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.configurationStore.copyFilesAndReloadProject
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.testFramework.waitUntil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -35,11 +35,11 @@ import org.jdom.Element
 import org.jetbrains.jps.model.serialization.JDomSerializationUtil
 import org.jetbrains.jps.model.serialization.JpsProjectLoader
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import java.nio.file.Path
+import kotlin.io.path.createDirectory
 import kotlin.io.path.invariantSeparatorsPathString
 
 @TestApplication
@@ -51,9 +51,7 @@ class AutomaticModuleUnloaderTest(private val reloadingMode: ReloadingMode) {
     fun modes(): Array<ReloadingMode> = ReloadingMode.values()
   }
 
-  @JvmField
-  @RegisterExtension
-  val tempDir = TempDirectoryExtension()
+  private val tempDir = tempPathFixture()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -340,7 +338,7 @@ class AutomaticModuleUnloaderTest(private val reloadingMode: ReloadingMode) {
   }
 
   private suspend fun createProject(): Project {
-    return ProjectManagerEx.getInstanceEx().openProjectAsync(tempDir.newDirectory("automaticReloaderTest").toPath(),
+    return ProjectManagerEx.getInstanceEx().openProjectAsync(tempDir.get().resolve("automaticReloaderTest").createDirectory(),
                                                              createTestOpenProjectOptions())!!
   }
 
@@ -351,7 +349,7 @@ class AutomaticModuleUnloaderTest(private val reloadingMode: ReloadingMode) {
   }
 
   private suspend fun createNewModuleFiles(moduleNames: List<String>, setup: (Map<String, Module>) -> Unit): List<Path> {
-    val newModulesProjectDir = tempDir.newDirectory("newModules").toPath()
+    val newModulesProjectDir = tempDir.get().resolve("newModules").createDirectory()
     val moduleFiles = moduleNames.map { newModulesProjectDir.resolve("$it.iml") }
     val project = ProjectManagerEx.getInstanceEx().newProjectAsync(newModulesProjectDir, createTestOpenProjectOptions())
     try {
@@ -403,7 +401,7 @@ class AutomaticModuleUnloaderTest(private val reloadingMode: ReloadingMode) {
 
     when (reloadingMode) {
       ReloadingMode.ON_THE_FLY -> {
-        val modulesXmlCopyDir = tempDir.newDirectory("modules-xml").toPath()
+        val modulesXmlCopyDir = tempDir.get().resolve("modules-xml").createDirectory()
         JDOMUtil.write(rootElement, modulesXmlCopyDir.resolve(".idea/modules.xml"))
         beforeReload()
         copyFilesAndReloadProject(project, modulesXmlCopyDir)

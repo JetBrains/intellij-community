@@ -7,11 +7,17 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
+import com.intellij.testFramework.addSourceRoot
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.utils.vfs.createFile
 import com.intellij.testFramework.workspaceModel.update
 import kotlinx.coroutines.runBlocking
@@ -24,30 +30,30 @@ import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @TestApplication
 class JavaSourceFilesFunctionsTest {
-  @RegisterExtension
-  @JvmField
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
   
   private val moduleEntity: ModuleEntity
-    get() = projectModel.project.workspaceModel.currentSnapshot.resolve(ModuleId(module.name))!!
+    get() = project.workspaceModel.currentSnapshot.resolve(ModuleId(module.name))!!
 
   private lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = project.createModule()
   }
 
   @Test
   fun `find file by path from source root`() = runBlocking {
     val (aFile, bFile) = edtWriteAction {
-      val srcRoot = projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
+      val srcRoot = module.addSourceRoot("src", JavaSourceRootType.SOURCE)
       val aFile = srcRoot.createFile("a.txt")
       val bFile = srcRoot.createFile("b/c.txt")
       aFile to bFile
@@ -60,10 +66,10 @@ class JavaSourceFilesFunctionsTest {
   @Test
   fun `find file by path from source root with package prefix`() = runBlocking {
     val aFile = edtWriteAction {
-      val srcRoot = projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
+      val srcRoot = module.addSourceRoot("src", JavaSourceRootType.SOURCE)
       srcRoot.createFile("a.txt")
     }
-    projectModel.project.workspaceModel.update { storage ->
+    project.workspaceModel.update { storage ->
       val entity = storage.entities(JavaSourceRootPropertiesEntity::class.java).first()
       storage.modifyEntity(JavaSourceRootPropertiesEntity.Builder::class.java, entity) {
         packagePrefix = "foo"
@@ -76,10 +82,10 @@ class JavaSourceFilesFunctionsTest {
   @Test
   fun `find file by path from resource root with prefix`() = runBlocking {
     val aFile = edtWriteAction {
-      val srcRoot = projectModel.addSourceRoot(module, "src", JavaResourceRootType.RESOURCE)
+      val srcRoot = module.addSourceRoot("src", JavaResourceRootType.RESOURCE)
       srcRoot.createFile("a.txt")
     }
-    projectModel.project.workspaceModel.update { storage ->
+    project.workspaceModel.update { storage ->
       val entity = storage.entities(JavaResourceRootPropertiesEntity::class.java).first()
       storage.modifyEntity(JavaResourceRootPropertiesEntity.Builder::class.java, entity) {
         relativeOutputPath = "foo"
@@ -185,7 +191,7 @@ class JavaSourceFilesFunctionsTest {
 
   @Test
   fun `skip directory with requested name`() {
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("${module.name}/first/example.xml")
+    val directory = projectDir.newVirtualDirectory("${module.name}/first/example.xml")
     val moduleXml = addFile("second/example.xml")
     addResourceRoot(directory.parent)
     addResourceRoot(moduleXml.parent)
@@ -202,7 +208,7 @@ class JavaSourceFilesFunctionsTest {
     assertEquals(expected, moduleEntity.findResourceFileByRelativePath("META-INF/Plugin.xml"))
   }
 
-  private fun addFile(path: String): VirtualFile = projectModel.baseProjectDir.newVirtualFile("${module.name}/$path")
+  private fun addFile(path: String): VirtualFile = projectDir.newVirtualFile("${module.name}/$path")
 
   private fun addResourceRoot(root: VirtualFile, relativeOutputPath: String = "") {
     addRoot(root, JavaResourceRootType.RESOURCE, JavaResourceRootProperties(relativeOutputPath, false))
@@ -210,7 +216,7 @@ class JavaSourceFilesFunctionsTest {
 
   private fun <P : JpsElement> addRoot(root: VirtualFile, rootType: JpsModuleSourceRootType<P>, properties: P) {
     ModuleRootModificationUtil.updateModel(module) { model ->
-      val moduleDir = projectModel.baseProjectDir.virtualFileRoot.findChild(module.name)!!
+      val moduleDir = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(projectDir)!!.findChild(module.name)!!
       val contentEntry = model.contentEntries.firstOrNull() ?: model.addContentEntry(moduleDir)
       contentEntry.addSourceFolder(root, rootType, properties)
     }

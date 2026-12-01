@@ -11,9 +11,9 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.project.stateStore
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.util.io.assertMatches
@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
@@ -60,8 +59,7 @@ class RepositoryLibraryUtilsTest {
     }
   }
 
-  @RegisterExtension
-  private val projectDirectory = TemporaryDirectoryExtension()
+  private val projectDirectory = tempPathFixture()
 
 
   private val testRemoteRepositoriesRoot = getCommunityDirAbsolutePath("java/idea-ui/testData/sampleRepositories")
@@ -174,7 +172,7 @@ class RepositoryLibraryUtilsTest {
 
     doNotEnableExternalStorageByDefaultInTests {
       runBlocking {
-        createOrLoadProject(projectDirectory, ::copyProjectFiles, loadComponentState = true, useDefaultProjectSettings = false) { project ->
+        createOrLoadProject(projectDirectory.get(), ::copyProjectFiles, loadComponentState = true, useDefaultProjectSettings = false) { project ->
           val utils = RepositoryLibraryUtils.getInstance(project)
           utils.setTestCoroutineScope(this)
           checkProject(project, utils)

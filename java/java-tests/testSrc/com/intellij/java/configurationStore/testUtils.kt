@@ -4,6 +4,7 @@ package com.intellij.java.configurationStore
 import com.intellij.JavaTestUtil
 import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.components.impl.stores.stateStore
+import com.intellij.openapi.project.Project
 import com.intellij.platform.bazel.runfiles.BazelLabel
 import com.intellij.platform.workspace.jps.CustomModuleEntitySource
 import com.intellij.platform.workspace.jps.JpsFileEntitySource
@@ -23,7 +24,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.testFramework.common.BazelTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -39,8 +39,8 @@ internal val jpsModelSerializationTestDataRoot: Path
     Path.of(PathManagerEx.getCommunityHomePath(), "jps/model-serialization/testData")
   }
 
-internal fun ProjectModelRule.saveProjectState() {
-  runBlocking { project.stateStore.save() }
+internal fun Project.saveProjectState() {
+  runBlocking { stateStore.save() }
 }
 
 internal class SampleCustomModuleRootsSerializer : CustomModuleRootsSerializer {

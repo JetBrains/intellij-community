@@ -6,7 +6,8 @@ import com.intellij.jarRepository.JarHttpDownloaderTestUtil.createContext
 import com.intellij.jarRepository.JarHttpDownloaderTestUtil.url
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.ThrowableComputable
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.HttpRequests
 import com.intellij.util.io.sha256Hex
 import io.ktor.http.HttpStatusCode
@@ -33,6 +34,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@TestFixtures
 class JarHttpDownloaderFileTest {
   @JvmField
   @RegisterExtension
@@ -41,9 +43,7 @@ class JarHttpDownloaderFileTest {
   }
   private val server: ApplicationEngine get() = serverExtension.server.engine
 
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDirectory = tempPathFixture()
 
   @BeforeEach
   fun setUp() {
@@ -58,7 +58,7 @@ class JarHttpDownloaderFileTest {
   @Test
   fun downloadFile_force_https() {
     JarHttpDownloader.forceHttps = true
-    val file = tempDirectory.rootPath.resolve("ant.pom")
+    val file = tempDirectory.get().resolve("ant.pom")
     val url = server.url + "/demo.data"
     val exception = assertFailsWith<IllegalStateException> {
       JarHttpDownloader.downloadFile(url, file, RetryProvider.disabled())
@@ -78,7 +78,7 @@ class JarHttpDownloaderFileTest {
         log.appendLine("reply with $code")
       })
 
-      val file = tempDirectory.rootPath.resolve("x")
+      val file = tempDirectory.get().resolve("x")
       val exception = assertFailsWith<HttpRequests.HttpStatusException> {
         JarHttpDownloader.downloadFile(url, file, retry = retry)
       }
@@ -110,7 +110,7 @@ class JarHttpDownloaderFileTest {
       }
     }
 
-    val file = tempDirectory.rootPath.resolve("x")
+    val file = tempDirectory.get().resolve("x")
     JarHttpDownloader.downloadFile(url, file, retry = retry)
     assertEquals("Hello, world!", file.readText())
 
@@ -140,7 +140,7 @@ class JarHttpDownloaderFileTest {
 
     val url = "http://127.0.0.1:${serverPort}/x"
     val exception = assertFailsWith<IOException> {
-      JarHttpDownloader.downloadFile(url, tempDirectory.rootPath.resolve("x"), retry = retry)
+      JarHttpDownloader.downloadFile(url, tempDirectory.get().resolve("x"), retry = retry)
     }
 
     assertTrue(exception.message!!.contains("Connection refused"), exception.message)
@@ -158,7 +158,7 @@ class JarHttpDownloaderFileTest {
       }
     }
 
-    val file = tempDirectory.rootPath.resolve("x")
+    val file = tempDirectory.get().resolve("x")
     val url = server.url + "/unknown-content-length.data"
     val exception = assertFailsWith<IllegalStateException> {
       JarHttpDownloader.downloadFile(url, file, RetryProvider.disabled())
@@ -168,7 +168,7 @@ class JarHttpDownloaderFileTest {
 
   @Test
   fun downloadFile_no_expected_checksum() {
-    val file = tempDirectory.rootPath.resolve("ant.pom")
+    val file = tempDirectory.get().resolve("ant.pom")
     JarHttpDownloader.downloadFile(server.url + "/demo.data", file, RetryProvider.disabled())
     assertEquals(13, file.fileSize())
     assertEquals("315f5bdb76d078c43b8ac0064e4a0164612b1fce77c869345bfc94c75894edd3", sha256Hex(file))
@@ -176,7 +176,7 @@ class JarHttpDownloaderFileTest {
 
   @Test
   fun downloadFile_expected_checksum() {
-    val file = tempDirectory.rootPath.resolve("ant.pom")
+    val file = tempDirectory.get().resolve("ant.pom")
     JarHttpDownloader.downloadFile(
       server.url + "/demo.data", file, RetryProvider.disabled(),
       expectedSha256 = "315f5bdb76d078c43b8ac0064e4a0164612b1fce77c869345bfc94c75894edd3")
@@ -198,7 +198,7 @@ class JarHttpDownloaderFileTest {
       }
     }
 
-    val file = tempDirectory.rootPath.resolve("ant.pom")
+    val file = tempDirectory.get().resolve("ant.pom")
     val url = server.url + "/demo.data"
     val exception = assertFailsWith<JarHttpDownloader.BadChecksumException> {
       JarHttpDownloader.downloadFile(

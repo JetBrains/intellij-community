@@ -5,7 +5,8 @@ import com.intellij.jarRepository.JarHttpDownloader.RemoteRepository
 import com.intellij.jarRepository.JarHttpDownloaderTestUtil.TestHttpServerExtension
 import com.intellij.jarRepository.JarHttpDownloaderTestUtil.createContext
 import com.intellij.jarRepository.JarHttpDownloaderTestUtil.url
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.engine.ApplicationEngine
 import kotlinx.coroutines.Dispatchers
@@ -17,22 +18,22 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.fail
 import java.nio.file.Path
+import kotlin.io.path.createDirectory
 import kotlin.io.path.readText
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+@TestFixtures
 class JarHttpDownloaderLibraryFilesTest {
   @JvmField
   @RegisterExtension
   internal val serverExtension = TestHttpServerExtension()
   private val server: ApplicationEngine get() = serverExtension.server.engine
 
-  @JvmField
-  @RegisterExtension
-  internal val tempDirectory = TempDirectoryExtension()
+  private val tempDirectory = tempPathFixture()
 
   private val localRepository by lazy {
-    tempDirectory.newDirectoryPath("local")
+    tempDirectory.get().resolve("local").createDirectory()
   }
 
   private val remoteRepositories by lazy {

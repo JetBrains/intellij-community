@@ -18,8 +18,11 @@ import com.intellij.platform.workspace.jps.entities.SourceRootEntity
 import com.intellij.platform.workspace.jps.entities.SourceRootTypeId
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.jps.entities.sourceRoots
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
@@ -34,25 +37,25 @@ import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootProperties
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class JavaSourceRootPropertiesTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = project.createModule()
   }
 
   @Test
   fun `add root with package prefix`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("content/src")
+    val contentRoot = projectDir.newVirtualDirectory("content")
+    val srcRoot = projectDir.newVirtualDirectory("content/src")
     ModuleRootModificationUtil.updateModel(module) { model ->
       model.addContentEntry(contentRoot).addSourceFolder(srcRoot, false, "foo")
     }
@@ -63,8 +66,8 @@ class JavaSourceRootPropertiesTest {
 
   @Test
   fun `change both packagePrefix and forGeneratedSources properties`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("content/src")
+    val contentRoot = projectDir.newVirtualDirectory("content")
+    val srcRoot = projectDir.newVirtualDirectory("content/src")
     ModuleRootModificationUtil.updateModel(module) { model ->
       model.addContentEntry(contentRoot).addSourceFolder(srcRoot, false)
     }
@@ -83,10 +86,10 @@ class JavaSourceRootPropertiesTest {
   @Test
   fun `load properties from entity`() {
     runBlocking {
-      val contentDir = projectModel.baseProjectDir.newVirtualDirectory("content")
-      val srcDir = projectModel.baseProjectDir.newVirtualDirectory("content/src")
-      val resourcesDir = projectModel.baseProjectDir.newVirtualDirectory("content/resources")
-      val workspaceModel = projectModel.project.workspaceModel
+      val contentDir = projectDir.newVirtualDirectory("content")
+      val srcDir = projectDir.newVirtualDirectory("content/src")
+      val resourcesDir = projectDir.newVirtualDirectory("content/resources")
+      val workspaceModel = project.workspaceModel
       workspaceModel.update { storage ->
         val moduleEntity = module.findModuleEntity()!!
         storage.modifyModuleEntity(moduleEntity) {
@@ -136,8 +139,8 @@ class JavaSourceRootPropertiesTest {
 
   @Test
   fun `change root type`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("content/src")
+    val contentRoot = projectDir.newVirtualDirectory("content")
+    val srcRoot = projectDir.newVirtualDirectory("content/src")
     ModuleRootModificationUtil.updateModel(module) { model ->
       val contentEntry = model.addContentEntry(contentRoot)
       val sourceFolder1 = contentEntry.addSourceFolder(srcRoot, false)
@@ -170,9 +173,9 @@ class JavaSourceRootPropertiesTest {
    * Then it marks the same directory with [addSourceFolder] and expects one root everywhere.
    */
   private fun checkBareRootIsReused(rootTypeId: SourceRootTypeId, addSourceFolder: (ContentEntry, VirtualFile) -> SourceFolder) {
-    val contentDir = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val srcDir = projectModel.baseProjectDir.newVirtualDirectory("content/src")
-    val workspaceModel = projectModel.project.workspaceModel
+    val contentDir = projectDir.newVirtualDirectory("content")
+    val srcDir = projectDir.newVirtualDirectory("content/src")
+    val workspaceModel = project.workspaceModel
     val urlManager = workspaceModel.getVirtualFileUrlManager()
     runBlocking {
       workspaceModel.update { storage ->

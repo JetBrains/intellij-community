@@ -23,10 +23,10 @@ import com.intellij.profile.codeInspection.PROFILE_DIR
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
 import com.intellij.project.stateStore
 import com.intellij.psi.PsiFileFactory
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.refreshProjectConfigDir
 import com.intellij.testFramework.runInInitMode
 import com.intellij.testFramework.writeChild
@@ -35,21 +35,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.readText
 
 @TestApplication
 class DisableInspectionToolModCommandActionTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirManager = TemporaryDirectoryExtension()
+  private val tempDirManager = tempPathFixture()
 
   /** @param setUp prepares the project directory before the project loads */
   private fun doTest(setUp: (VirtualFile) -> Unit = {}, task: suspend (Project) -> Unit) {
     runInInitMode {
       runBlocking(Dispatchers.Default) {
         createOrLoadProject(
-          tempDirManager = tempDirManager,
+          tempDir = tempDirManager.get(),
           projectCreator = { directory ->
             setUp(directory)
             directory.toNioPath()

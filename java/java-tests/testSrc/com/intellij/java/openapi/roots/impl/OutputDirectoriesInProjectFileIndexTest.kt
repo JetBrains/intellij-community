@@ -20,27 +20,30 @@ import com.intellij.openapi.vfs.VirtualFileListener
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class OutputDirectoriesInProjectFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
+  private val projectDir by projectDirFixture
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(project)
 
   private val compilerProjectExtension: CompilerProjectExtension
-    get() = CompilerProjectExtension.getInstance(projectModel.project)!!
+    get() = CompilerProjectExtension.getInstance(project)!!
 
   private lateinit var outputDir: VirtualFile
   private lateinit var module1Dir: VirtualFile
@@ -52,13 +55,13 @@ class OutputDirectoriesInProjectFileIndexTest {
   
   @BeforeEach
   fun setUp() {
-    outputDir = projectModel.baseProjectDir.newVirtualDirectory("out")
-    module1Dir = projectModel.baseProjectDir.newVirtualDirectory("module1")
-    srcDir1 = projectModel.baseProjectDir.newVirtualDirectory("module1/src1")
-    module1OutputDir = projectModel.baseProjectDir.newVirtualDirectory("out/module1")
-    module2Dir = projectModel.baseProjectDir.newVirtualDirectory("module1/module2")
-    module1 = projectModel.createModule("module1")
-    module2 = projectModel.createModule("module2")
+    outputDir = projectDir.newVirtualDirectory("out")
+    module1Dir = projectDir.newVirtualDirectory("module1")
+    srcDir1 = projectDir.newVirtualDirectory("module1/src1")
+    module1OutputDir = projectDir.newVirtualDirectory("out/module1")
+    module2Dir = projectDir.newVirtualDirectory("module1/module2")
+    module1 = project.createModule("module1")
+    module2 = project.createModule("module2")
     setCompilerOutput(outputDir.url)
     PsiTestUtil.addContentRoot(module1, module1Dir)
     PsiTestUtil.addSourceRoot(module1, srcDir1)
@@ -80,8 +83,8 @@ class OutputDirectoriesInProjectFileIndexTest {
     val moduleOutputUrl = module1OutputDir.url
     VfsTestUtil.deleteFile(outputDir)
     PsiTestUtil.setCompilerOutputPath(module1, moduleOutputUrl, false)
-    outputDir = projectModel.baseProjectDir.newVirtualDirectory("out")
-    module1OutputDir = projectModel.baseProjectDir.newVirtualDirectory("out/module1")
+    outputDir = projectDir.newVirtualDirectory("out")
+    module1OutputDir = projectDir.newVirtualDirectory("out/module1")
     fileIndex.assertScope(outputDir, EXCLUDED)
     fileIndex.assertScope(module1OutputDir, EXCLUDED)
     
@@ -93,22 +96,22 @@ class OutputDirectoriesInProjectFileIndexTest {
     fileIndex.assertScope(outputDir, EXCLUDED)
 
     // project output inside module content shouldn't be projectExcludeRoot
-    var projectOutputUnderContent = projectModel.baseProjectDir.newVirtualDirectory("module1/projectOutputUnderContent")
+    var projectOutputUnderContent = projectDir.newVirtualDirectory("module1/projectOutputUnderContent")
     setCompilerOutput(projectOutputUnderContent.url)
     fireRootsChanged()
     fileIndex.assertScope(outputDir, NOT_IN_PROJECT)
     fileIndex.assertInModule(projectOutputUnderContent, module1, module1Dir, EXCLUDED)
 
     VfsTestUtil.deleteFile(projectOutputUnderContent)
-    projectOutputUnderContent = projectModel.baseProjectDir.newVirtualDirectory("module1/projectOutputUnderContent")
+    projectOutputUnderContent = projectDir.newVirtualDirectory("module1/projectOutputUnderContent")
     fileIndex.assertScope(outputDir, NOT_IN_PROJECT)
     fileIndex.assertInModule(projectOutputUnderContent, module1, module1Dir, EXCLUDED)
   }
 
   @Test
   fun testResettingProjectOutputPath() {
-    val output1 = projectModel.baseProjectDir.newVirtualDirectory("module1/output1")
-    val output2 = projectModel.baseProjectDir.newVirtualDirectory("module1/output2")
+    val output1 = projectDir.newVirtualDirectory("module1/output1")
+    val output2 = projectDir.newVirtualDirectory("module1/output2")
     fileIndex.assertInModule(output1, module1, module1Dir)
     fileIndex.assertInModule(output2, module1, module1Dir)
 
@@ -125,9 +128,9 @@ class OutputDirectoriesInProjectFileIndexTest {
 
   @Test
   fun testExcludedOutputDirShouldBeExcludedRightAfterItsCreation(@TestDisposable disposable: Disposable) {
-    var projectOutput = projectModel.baseProjectDir.newVirtualDirectory("module1/projectOutput")
-    var module2Output = projectModel.baseProjectDir.newVirtualDirectory("module1/module2Output")
-    var module2TestOutput = projectModel.baseProjectDir.newVirtualDirectory("module1/module2/module2TestOutput")
+    var projectOutput = projectDir.newVirtualDirectory("module1/projectOutput")
+    var module2Output = projectDir.newVirtualDirectory("module1/module2Output")
+    var module2TestOutput = projectDir.newVirtualDirectory("module1/module2/module2TestOutput")
     fileIndex.assertInModule(projectOutput, module1, module1Dir)
     fileIndex.assertInModule(module2Output, module1, module1Dir)
     fileIndex.assertInModule(module2TestOutput, module2, module2Dir)
@@ -154,11 +157,11 @@ class OutputDirectoriesInProjectFileIndexTest {
       }
     }
     VirtualFileManager.getInstance().addVirtualFileListener(l, disposable)
-    projectOutput = projectModel.baseProjectDir.newVirtualDirectory("module1/${projectOutput.name}")
+    projectOutput = projectDir.newVirtualDirectory("module1/${projectOutput.name}")
     fileIndex.assertInModule(projectOutput, module1, module1Dir, EXCLUDED)
-    module2Output = projectModel.baseProjectDir.newVirtualDirectory("module1/${module2Output.name}")
+    module2Output = projectDir.newVirtualDirectory("module1/${module2Output.name}")
     fileIndex.assertInModule(module2Output, module1, module1Dir, EXCLUDED)
-    module2TestOutput = projectModel.baseProjectDir.newVirtualDirectory("module1/module2/${module2TestOutput.name}")
+    module2TestOutput = projectDir.newVirtualDirectory("module1/module2/${module2TestOutput.name}")
     fileIndex.assertInModule(module2TestOutput, module2, module2Dir, EXCLUDED)
     assertEquals(3, created.size, created.toString())
   }
@@ -171,8 +174,8 @@ class OutputDirectoriesInProjectFileIndexTest {
 
   private fun fireRootsChanged() {
     runWriteAction {
-      ProjectRootManagerEx.getInstanceEx(projectModel.project).makeRootsChange(EmptyRunnable.getInstance(), 
-                                                                               RootsChangeRescanningInfo.NO_RESCAN_NEEDED)
+      ProjectRootManagerEx.getInstanceEx(project).makeRootsChange(EmptyRunnable.getInstance(), 
+                                                                  RootsChangeRescanningInfo.NO_RESCAN_NEEDED)
     }
   }
 }

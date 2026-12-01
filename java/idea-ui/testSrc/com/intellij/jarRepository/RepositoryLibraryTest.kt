@@ -12,19 +12,22 @@ import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.replaceService
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import org.jetbrains.idea.maven.utils.library.RepositoryLibraryProperties
 import org.jetbrains.idea.maven.utils.library.RepositoryUtils
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.exists
 import kotlin.test.assertEquals
@@ -37,17 +40,13 @@ class RepositoryLibraryTest {
   @TestDisposable
   lateinit var disposable: Disposable
 
-  @JvmField
-  @RegisterExtension
-  val projectRule: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project by projectFixture
 
-  @JvmField
-  @RegisterExtension
-  val mavenRepo = TempDirectoryExtension()
+  private val mavenRepo = tempPathFixture()
 
-  @JvmField
-  @RegisterExtension
-  val localMavenCache = TempDirectoryExtension()
+  private val localMavenCache = tempPathFixture()
 
   private val ARTIFACT_NAME = "myArtifact"
   private val GROUP_NAME = "myGroup"
@@ -57,34 +56,39 @@ class RepositoryLibraryTest {
   fun setUp() {
 
     val repo = PathMacros.getInstance().getValue("MAVEN_REPOSITORY")
-    PathMacros.getInstance().setMacro("MAVEN_REPOSITORY", localMavenCache.root.absolutePath)
+    PathMacros.getInstance().setMacro("MAVEN_REPOSITORY", localMavenCache.get().toString())
     Disposer.register(disposable) {
       PathMacros.getInstance().setMacro("MAVEN_REPOSITORY", repo)
     }
 
-    val oldService = PathMacroManager.getInstance(projectRule.project)
-    projectRule.project.replaceService(PathMacroManager::class.java, object : PathMacroManager(null) {
+    val oldService = PathMacroManager.getInstance(project)
+    project.replaceService(PathMacroManager::class.java, object : PathMacroManager(null) {
       override fun expandPath(text: String?): String? {
-        if (text == JarRepositoryManager.MAVEN_REPOSITORY_MACRO) return localMavenCache.root.absolutePath
+        if (text == JarRepositoryManager.MAVEN_REPOSITORY_MACRO) return localMavenCache.get().toString()
         return oldService.expandPath(text)
       }
     }, disposable);
 
-    MavenRepoFixture(mavenRepo.root).apply {
+    MavenRepoFixture(mavenRepo.get().toFile()).apply {
       addLibraryArtifact(group = GROUP_NAME, artifact = ARTIFACT_NAME, version = "1.0")
       addLibraryArtifact(group = GROUP_NAME, artifact = ARTIFACT_NAME, version = "1.0-SNAPSHOT")
       generateMavenMetadata(GROUP_NAME, ARTIFACT_NAME)
     }
 
-    RemoteRepositoriesConfiguration.getInstance(projectRule.project).repositories = listOf(
-      RemoteRepositoryDescription("id", "name", mavenRepo.root.toURI().toURL().toString())
+    RemoteRepositoriesConfiguration.getInstance(project).repositories = listOf(
+      RemoteRepositoryDescription("id", "name", mavenRepo.get().toUri().toURL().toString())
     )
   }
 
+  @AfterEach
+  fun tearDown() {
+    JarFileSystemImpl.cleanupForNextTest()
+  }
+
   private fun createLibrary(version: String = "1.0", libraryName: String = LIBRARY_NAME, block: (LibraryEx.ModifiableModelEx) -> Unit = {}): Library {
-    val libraryTable = LibraryTablesRegistrar.getInstance().getLibraryTable(projectRule.project)
+    val libraryTable = LibraryTablesRegistrar.getInstance().getLibraryTable(project)
     val library = runWriteActionAndWait {
-      projectRule.addProjectLevelLibrary(libraryName) {
+      project.addProjectLevelLibrary(libraryName) {
         it.kind = RepositoryLibraryType.REPOSITORY_LIBRARY_KIND
         it.properties = RepositoryLibraryProperties(GROUP_NAME, ARTIFACT_NAME, version, false, emptyList())
         block(it)
@@ -107,7 +111,7 @@ class RepositoryLibraryTest {
 
   @Test
   fun libraryResolveWithoutRoots() {
-    val jar = localMavenCache.rootPath.resolve(GROUP_NAME).resolve(ARTIFACT_NAME).resolve("1.0").resolve("$ARTIFACT_NAME-1.0.jar")
+    val jar = localMavenCache.get().resolve(GROUP_NAME).resolve(ARTIFACT_NAME).resolve("1.0").resolve("$ARTIFACT_NAME-1.0.jar")
     assertFalse(jar.exists())
 
     val library = createLibrary()
@@ -121,7 +125,7 @@ class RepositoryLibraryTest {
     assertNull(mavenCoordinates.classifier)
 
     val modelVersionBefore = workspaceVersion()
-    val roots = RepositoryUtils.loadDependenciesToLibrary(projectRule.project, library as LibraryEx, false, false, null)
+    val roots = RepositoryUtils.loadDependenciesToLibrary(project, library as LibraryEx, false, false, null)
       .blockingGet(1, TimeUnit.MINUTES)!!
 
     assertTrue(jar.exists(), "$jar should exist")
@@ -135,7 +139,7 @@ class RepositoryLibraryTest {
 
   @Test
   fun libraryNoUpdateProjectModel() {
-    val jar = localMavenCache.rootPath.resolve(GROUP_NAME).resolve(ARTIFACT_NAME).resolve("1.0").resolve("$ARTIFACT_NAME-1.0.jar")
+    val jar = localMavenCache.get().resolve(GROUP_NAME).resolve(ARTIFACT_NAME).resolve("1.0").resolve("$ARTIFACT_NAME-1.0.jar")
     assertFalse(jar.exists())
     val jarUrl = VfsUtil.getUrlForLibraryRoot(jar)
 
@@ -144,12 +148,12 @@ class RepositoryLibraryTest {
     }
 
     val modelVersionBefore = workspaceVersion()
-    RepositoryUtils.loadDependenciesToLibrary(projectRule.project, library as LibraryEx, false, false, null)
+    RepositoryUtils.loadDependenciesToLibrary(project, library as LibraryEx, false, false, null)
       .blockingGet(1, TimeUnit.MINUTES)!!
     assertTrue(jar.exists(), "$jar should exist")
     assertEquals(listOf(OrderRootType.CLASSES to jarUrl), getLibraryRoots(library).toList())
     assertTrue(workspaceVersion() == modelVersionBefore)
   }
 
-  private fun workspaceVersion() = (WorkspaceModel.getInstance(projectRule.project) as WorkspaceModelInternal).entityStorage.version
+  private fun workspaceVersion() = (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).entityStorage.version
 }
