@@ -864,8 +864,10 @@ public final class EditorPainter implements TextDrawingCallback {
         prevY = y + visLinesIterator.getLineHeight();
         visLinesIterator.advance();
       }
-      addHighlightersAfterEndOfLine(myDocMarkup, afterLineEndEffects);
-      addHighlightersAfterEndOfLine(myEditorMarkup, afterLineEndEffects);
+      int visitedStartOffset = myFirstVisitedLine == myStartVisualLine ? myStartOffset : myView.visualLineToOffset(myFirstVisitedLine);
+      int visitedEndOffset = myLastVisitedLine == myEndVisualLine ? myEndOffset : myView.visualLineToOffset(myLastVisitedLine + 1);
+      addHighlightersAfterEndOfLine(myDocMarkup, visitedStartOffset, visitedEndOffset, afterLineEndEffects);
+      addHighlightersAfterEndOfLine(myEditorMarkup, visitedStartOffset, visitedEndOffset, afterLineEndEffects);
       myBackgroundFill.paintCollected(myGraphics, myLineHeight);
       if (calculateMarginWidths && myEndVisualLine >= lineCount - 1) {
         int length = marginPositions.y().length;
@@ -1615,10 +1617,14 @@ public final class EditorPainter implements TextDrawingCallback {
      * Without rounding, it paints each background at once. While the editor rounds, the model fills each one as a box of
      * its own. {@code effects} gets the effects of the highlighters that start in the clip.
      * It also takes the backgrounds of the highlighters that start on the dry-run rows.
+     * The offsets are the start of the first visited line and the start of the line after the last visited line.
      */
-    private void addHighlightersAfterEndOfLine(MarkupModelEx markupModel, List<Runnable> effects) {
-      int startOffset = myView.visualLineToOffset(myFirstVisitedLine);
-      int endOffset = myView.visualLineToOffset(myLastVisitedLine + 1);
+    private void addHighlightersAfterEndOfLine(
+      MarkupModelEx markupModel,
+      int startOffset,
+      int endOffset,
+      List<Runnable> effects
+    ) {
       markupModel.processRangeHighlightersOverlappingWith(startOffset, endOffset, highlighter -> {
         addHighlighterAfterEndOfLine(highlighter, startOffset, effects);
         return true;
