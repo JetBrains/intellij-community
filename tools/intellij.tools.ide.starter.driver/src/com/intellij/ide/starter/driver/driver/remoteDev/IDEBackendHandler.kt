@@ -26,9 +26,7 @@ internal class IDEBackendHandler(
   companion object {
     internal fun Driver.remoteDevDirectLink(): String {
       return waitNotNull("Join link", 20.seconds) {
-        val service = runCatching { service(UnattendedModeManagerImpl::class).also {it.remoteDevDirectLink()} }
-          .getOrElse { service(UnattendedModeManagerImplFallback::class) }
-        service.remoteDevDirectLink()
+        service(UnattendedModeManagerImpl::class).remoteDevDirectLink()
       }
     }
   }
@@ -86,12 +84,4 @@ internal class IDEBackendHandler(
   interface UnattendedModeManagerImpl {
     fun remoteDevDirectLink(): String?
   }
-
-  /**
-   * Needed for compatibility of 262 driver with older version of IDE.
-   * e.g. for update tests.
-   */
-  @Remote(value = "com.jetbrains.rdserver.unattendedHost.connection.UnattendedModeManagerImpl",
-          plugin = "com.jetbrains.remoteDevelopment")
-  interface UnattendedModeManagerImplFallback : UnattendedModeManagerImpl
 }
