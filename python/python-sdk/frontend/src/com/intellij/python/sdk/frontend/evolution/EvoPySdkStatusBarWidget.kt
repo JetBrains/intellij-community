@@ -140,7 +140,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   /** Current Eel interpreter (for display) + popup data (nodes, associated interpreters, shortcuts), fetched asynchronously over RPC. */
   private data class Cached(
     /**
-     * The structure generation at the start of the fetch, see [Followed.generation].
+     * The structure generation at the start of the fetch, see [ProjectState.generation].
      *
      * Each change of the Python project model, such as a reassigned interpreter or an added root, comes as a new
      * [Structure] and increments the generation. A mismatch so means that the entry is out of date. The widget then
@@ -173,12 +173,12 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   )
 
   /**
-   * The state of the widget for one project, the project of the current editor, see [targetProject].
+   * The state of the widget for one project: the project the widget shows, see [targetProject].
    *
    * A switch to another project replaces the whole object. A fetch writes only into the object that it started for.
    * So a late answer for the previous project lands in a dropped object.
    */
-  private class Followed(val project: Project, parentScope: CoroutineScope) {
+  private class ProjectState(val project: Project, parentScope: CoroutineScope) {
     /** The scope of the fetches for [project]. A switch cancels it, so the fetches of a dropped object stop. */
     val fetches: CoroutineScope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext.job))
 
@@ -280,8 +280,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
   }
 
-  /** The state for the project that the widget follows. [getWidgetState] replaces it when [targetProject] changes. */
-  private val followed = MutableStateFlow(Followed(project, scope))
+  /** The current project state. [getWidgetState] replaces it when [targetProject] changes. */
+  private val projectState = MutableStateFlow(ProjectState(project, scope))
 
   /**
    * The project the widget speaks for: the project of the current editor, or the project of the widget when no editor
@@ -297,7 +297,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   /** Hidden, and no target is on show — so a popup cannot be opened against a stale one. */
   private fun hidden(): WidgetState {
-    followed.value.shownKey = null
+    projectState.value.shownKey = null
     return WidgetState.HIDDEN
   }
 
@@ -307,32 +307,32 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   init {
     scope.launch {
-      followed.collectLatest { followed ->
+      projectState.collectLatest { state ->
         try {
-          subscribe(followed)
+          subscribe(state)
         }
         catch (e: Throwable) {
-          // a member project can close while the widget follows it
+          // a member project can close while the widget shows it
           rethrowControlFlowException(e)
-          LOG.warn("Cannot follow the Python structure of ${followed.project.name}", e)
+          LOG.warn("Cannot follow the Python structure of ${state.project.name}", e)
         }
       }
     }
   }
 
-  /** Follows the Python structure and the configuration lock of the project of [f] until the next switch. */
-  private suspend fun subscribe(f: Followed): Unit = coroutineScope {
-    val target = f.project
+  /** Collects the Python structure and the configuration lock of the project of [state] until the next switch. */
+  private suspend fun subscribe(state: ProjectState): Unit = coroutineScope {
+    val target = state.project
     launch {
       requestEvoPyProjects(target.projectId()).collect { dtos ->
         // Every entry is now behind the generation, so the next getWidgetState refetches the target in front of the
         // user while still showing what it has.
-        f.generation++
-        f.structure = Structure(dtos)
-        f.evictUnknown()
+        state.generation++
+        state.structure = Structure(dtos)
+        state.evictUnknown()
         // Also retire the built tree outright: it was built against the previous structure — its popup title names the
         // workspace a target takes part in — so reusing it would show what the project looked like a moment ago.
-        f.dropPopupTree()
+        state.dropPopupTree()
         update()
       }
     }
@@ -340,14 +340,14 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     // interpreter/actions while a create-or-select is running).
     launch {
       requestEvoSdkConfigurationInProgress(target.projectId()).collect { inProgress ->
-        f.configuring = inProgress
+        state.configuring = inProgress
         if (!inProgress) {
           target.service<EvoConfiguringTracker>().nodeId = null   // stop attributing the fade to a tool
           // A configuration can retype an interpreter in place, keeping the SDK's name and every root, so neither the
           // key this data is held under nor its generation moves and nothing else would retire it (PY-92507). Safe to
           // drop unconditionally: nothing cached is on screen while the lock is held.
-          f.cache.clear()
-          f.dropPopupTree()
+          state.cache.clear()
+          state.dropPopupTree()
         }
         update()
       }
@@ -367,35 +367,35 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   override fun getWidgetState(file: VirtualFile?): WidgetState {
     val targetProject = targetProject() ?: return hidden()
-    val f = followed.value
-    if (f.project !== targetProject) {
+    val state = projectState.value
+    if (state.project !== targetProject) {
       // the new object has no structure yet, and its subscription shows the widget when the structure arrives
-      val next = Followed(targetProject, scope)
-      if (followed.compareAndSet(f, next)) f.fetches.cancel() else next.fetches.cancel()
+      val next = ProjectState(targetProject, scope)
+      if (projectState.compareAndSet(state, next)) state.fetches.cancel() else next.fetches.cancel()
       return hidden()
     }
-    val structure = f.structure ?: return hidden()
+    val structure = state.structure ?: return hidden()
     val target = forFile(structure, file) ?: return hidden()
-    f.shownKey = target.key
+    state.shownKey = target.key
     val askedProject = structure.askedProjectOf(target)
     val dataKey = structure.dataKeyOf(target)
-    val cached = f.cache[dataKey]
+    val cached = state.cache[dataKey]
     // Nothing fetched yet, or out of date (an SDK changed under us) — fetch behind whatever we are showing, so the
     // widget never blinks out. Unlike before, there is no "is this Python at all" question to wait on: the target came
     // out of the structure, so it *is* a PyProject and the widget can show its loading state right away.
-    if (cached == null || cached.stamp != f.generation) refresh(f, askedProject, dataKey)
+    if (cached == null || cached.stamp != state.generation) refresh(state, askedProject, dataKey)
     // The suggestions the popup would show go stale on their own, without anything the checks above can see. Re-read
     // them here, where the widget is told about the edits that change them, so the next open is built from a fresh list.
     else if (cached.current == null && System.currentTimeMillis() - cached.shortcutsAt > SHORTCUTS_TTL_MS) {
-      refreshShortcuts(f, askedProject, dataKey)
+      refreshShortcuts(state, askedProject, dataKey)
     }
     // A probe that found no tools is not an answer, it is a probe that ran too early. Ask again rather than wait for
     // the user to open the popup twice.
     else if (cached.nodes.isEmpty() && System.currentTimeMillis() - cached.nodesAt > EMPTY_NODES_RETRY_MS) {
-      refreshNodes(f, askedProject, dataKey)
+      refreshNodes(state, askedProject, dataKey)
     }
 
-    if (f.configuring) {
+    if (state.configuring) {
       // Keep the widget enabled so its dynamic (self-animating) icon is painted directly — a disabled widget would
       // paint a static cached grayscale copy instead. The popup is blocked separately in createPopup while configuring.
       return WidgetState(
@@ -406,7 +406,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
 
     val interpreter = cached?.current
-    if (interpreter == null && askedProject in f.loading) {
+    if (interpreter == null && askedProject in state.loading) {
       // The interpreter is still being fetched — a neutral animated "loading" state, not the "No interpreter" warning.
       return WidgetState(
         PySdkFrontendBundle.message("evo.sdk.loading.description"),
@@ -439,17 +439,17 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * first and shown immediately, and the slower popup data loads afterwards. The previous value stays visible until the
    * new one arrives, so neither the initial load nor a refresh ever flashes "No interpreter".
    */
-  private fun refresh(f: Followed, askedProject: String, dataKey: String) {
-    if (!f.loading.add(askedProject)) return // already in flight
-    f.fetches.launch {
+  private fun refresh(state: ProjectState, askedProject: String, dataKey: String) {
+    if (!state.loading.add(askedProject)) return // already in flight
+    state.fetches.launch {
       // Read the generation before fetching, so a model change *during* the fetch leaves the result marked stale
       // rather than passing for current.
-      val stamp = f.generation
-      val projectId = f.project.projectId()
-      val prev = f.cache[dataKey]
+      val stamp = state.generation
+      val projectId = state.project.projectId()
+      val prev = state.cache[dataKey]
       fun publish(entry: Cached) {
-        f.cache[dataKey] = entry
-        f.dropPopupTreeBuiltFrom(dataKey) // the tree was built from what we just replaced
+        state.cache[dataKey] = entry
+        state.dropPopupTreeBuiltFrom(dataKey) // the tree was built from what we just replaced
         update()
       }
       try {
@@ -477,10 +477,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         // The associated interpreters fill a submenu, so the widget and the popup never wait for them: reading one
         // costs a look at its interpreter, and a project with several system Pythons among them used to hold up the
         // whole load for as long as that took (PY-91967).
-        refreshAssociated(f, askedProject, dataKey)
+        refreshAssociated(state, askedProject, dataKey)
       }
       finally {
-        f.loading.remove(askedProject)
+        state.loading.remove(askedProject)
         update()
       }
     }
@@ -492,20 +492,20 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * They fill a submenu of the popup, so this is deliberately fired and not awaited: nothing the status bar or the
    * popup's own rows show depends on it, and reading one asks its interpreter for a version.
    */
-  private fun refreshAssociated(f: Followed, askedProject: String, dataKey: String) {
-    if (f.refreshingAssociated) return
-    f.refreshingAssociated = true
-    f.fetches.launch {
+  private fun refreshAssociated(state: ProjectState, askedProject: String, dataKey: String) {
+    if (state.refreshingAssociated) return
+    state.refreshingAssociated = true
+    state.fetches.launch {
       try {
-        val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(f.project.projectId(), askedProject) }.orEmpty()
-        val base = f.cache[dataKey] ?: return@launch
+        val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(state.project.projectId(), askedProject) }.orEmpty()
+        val base = state.cache[dataKey] ?: return@launch
         if (!interpreterRowsChanged(base.associated, associated)) return@launch
-        f.cache[dataKey] = base.copy(associated = associated)
-        f.dropPopupTreeBuiltFrom(dataKey)
+        state.cache[dataKey] = base.copy(associated = associated)
+        state.dropPopupTreeBuiltFrom(dataKey)
         update()
       }
       finally {
-        f.refreshingAssociated = false
+        state.refreshingAssociated = false
       }
     }
   }
@@ -516,22 +516,22 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * scans of a full [refresh]. If the node set actually changed, the built tree is dropped so the next open rebuilds
    * from the fresh nodes. Skipped while a full refresh or another node re-probe is in flight.
    */
-  private fun refreshNodes(f: Followed, askedProject: String, dataKey: String) {
-    if (askedProject in f.loading || f.refreshingNodes) return
-    f.refreshingNodes = true
-    f.fetches.launch {
+  private fun refreshNodes(state: ProjectState, askedProject: String, dataKey: String) {
+    if (askedProject in state.loading || state.refreshingNodes) return
+    state.refreshingNodes = true
+    state.fetches.launch {
       try {
-        val nodes = evoRpcOrNull { requestEvoNodes(f.project.projectId(), askedProject) }.orEmpty()
-        val base = f.cache[dataKey] ?: return@launch
+        val nodes = evoRpcOrNull { requestEvoNodes(state.project.projectId(), askedProject) }.orEmpty()
+        val base = state.cache[dataKey] ?: return@launch
         // Compare by node ids (stable identity) — a newly available or removed tool changes this set; icon/label
         // identity is irrelevant and IconId equality is not guaranteed across fetches.
         if (base.nodes.map { it.id } == nodes.map { it.id }) return@launch
-        f.cache[dataKey] = base.copy(nodes = nodes, nodesAt = System.currentTimeMillis())
-        f.dropPopupTreeBuiltFrom(dataKey)
+        state.cache[dataKey] = base.copy(nodes = nodes, nodesAt = System.currentTimeMillis())
+        state.dropPopupTreeBuiltFrom(dataKey)
         update()
       }
       finally {
-        f.refreshingNodes = false
+        state.refreshingNodes = false
       }
     }
   }
@@ -543,22 +543,22 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    *
    * Skipped while a full [refresh] or another re-read is in flight.
    */
-  private fun refreshShortcuts(f: Followed, askedProject: String, dataKey: String) {
-    if (askedProject in f.loading || f.refreshingShortcuts) return
-    f.refreshingShortcuts = true
-    f.fetches.launch {
+  private fun refreshShortcuts(state: ProjectState, askedProject: String, dataKey: String) {
+    if (askedProject in state.loading || state.refreshingShortcuts) return
+    state.refreshingShortcuts = true
+    state.fetches.launch {
       try {
-        val shortcuts = evoRpcOrNull { requestEvoShortcuts(f.project.projectId(), askedProject) }.orEmpty()
-        val base = f.cache[dataKey] ?: return@launch
-        f.cache[dataKey] = base.copy(shortcuts = shortcuts, shortcutsAt = System.currentTimeMillis())
+        val shortcuts = evoRpcOrNull { requestEvoShortcuts(state.project.projectId(), askedProject) }.orEmpty()
+        val base = state.cache[dataKey] ?: return@launch
+        state.cache[dataKey] = base.copy(shortcuts = shortcuts, shortcutsAt = System.currentTimeMillis())
         // Compare by what a row says and what it does: an IconId is not guaranteed to be equal across fetches, so the
         // DTOs themselves cannot answer this.
         if (base.shortcuts.map { it.title to it.action } == shortcuts.map { it.title to it.action }) return@launch
-        f.dropPopupTreeBuiltFrom(dataKey)
+        state.dropPopupTreeBuiltFrom(dataKey)
         update()
       }
       finally {
-        f.refreshingShortcuts = false
+        state.refreshingShortcuts = false
       }
     }
   }
@@ -566,34 +566,34 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   override fun isEnabledForFile(file: VirtualFile?): Boolean = true
 
   override fun createPopup(context: DataContext): ListPopup? {
-    val f = followed.value
+    val state = projectState.value
     // the widget updates with a delay, so a click right after a switch can come before the update
-    if (f.project !== targetProject()) return null
-    if (f.configuring) return null // no popup while a configuration is in progress
+    if (state.project !== targetProject()) return null
+    if (state.configuring) return null // no popup while a configuration is in progress
     // The popup belongs to the target the widget is currently showing. It is re-resolved against the current structure
     // rather than trusted from the last render: a change between that render and this click may have retired the key,
     // and opening it would fail every row with "Python project not found".
-    val structure = f.structure ?: return null
-    val target = f.shownKey?.let { structure[it] } ?: return null
+    val structure = state.structure ?: return null
+    val target = state.shownKey?.let { structure[it] } ?: return null
     val askedProject = structure.askedProjectOf(target)
     val dataKey = structure.dataKeyOf(target)
-    val cached = f.cache[dataKey] ?: return null
+    val cached = state.cache[dataKey] ?: return null
     // Reuse the tree only for the target it was built from, and only within the window measured from the last close,
     // so a quick reopen after a mis-click doesn't rescan; otherwise rebuild. The window restarts on each close.
-    val reusable = f.popupTree?.takeIf { f.popupTreeKey == target.key && System.currentTimeMillis() - popupClosedAt < popupTreeTtlMs() }
+    val reusable = state.popupTree?.takeIf { state.popupTreeKey == target.key && System.currentTimeMillis() - popupClosedAt < popupTreeTtlMs() }
     // Outside the reuse window, also re-probe the available tools so one installed since the last scan (e.g. via
     // Settings | Python | Tools) shows up — otherwise the node list would stay cached for the widget's whole life.
     // The re-probe is async (takes effect from the next open) and availability is backed by PyExecutableCache, so a
     // warm cache makes it near-instant; it only does real work after an install invalidated that cache.
-    if (reusable == null) refreshNodes(f, askedProject, dataKey)
-    PyEvoWidgetCollector.popupOpened(f.project, hasInterpreter = cached.current != null, toolCount = cached.nodes.size)
-    val expandTools = f.expandToolsOnce
-    f.expandToolsOnce = false
-    val factory = EvoPySdkSwitchPopupFactory(f.project, target.key, target.name, structure.workspaceRootName(target),
+    if (reusable == null) refreshNodes(state, askedProject, dataKey)
+    PyEvoWidgetCollector.popupOpened(state.project, hasInterpreter = cached.current != null, toolCount = cached.nodes.size)
+    val expandTools = state.expandToolsOnce
+    state.expandToolsOnce = false
+    val factory = EvoPySdkSwitchPopupFactory(state.project, target.key, target.name, structure.workspaceRootName(target),
                                              cached.current, cached.nodes, cached.associated, cached.shortcuts, scope,
-                                             expandTools = { expandTools(f) }, cached.packageManagerActions,
+                                             expandTools = { expandTools(state) }, cached.packageManagerActions,
                                              target.toolsEnabled)
-    val tree = reusable ?: factory.buildTree().also { f.popupTree = it; f.popupTreeKey = target.key }
+    val tree = reusable ?: factory.buildTree().also { state.popupTree = it; state.popupTreeKey = target.key }
     // Written on every open, not only where it changes: the tree is reused, so a fold left over from the last popup
     // would decide this one. Every open the user starts is folded; only the reopen the "Show more…" row asks for is
     // not, and [expandToolsOnce] lasts exactly that long.
@@ -607,8 +607,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * The tree is kept, because it already holds every tool: unfolding shows the rows it was hiding. Rebuilding instead
    * threw away whatever the tool nodes had loaded, so a submenu the user had already opened was scanned again.
    */
-  private fun expandTools(f: Followed) {
-    f.expandToolsOnce = true
+  private fun expandTools(state: ProjectState) {
+    state.expandToolsOnce = true
     reopenPopup()
   }
 
