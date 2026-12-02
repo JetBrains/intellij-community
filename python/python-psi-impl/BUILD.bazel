@@ -42,7 +42,6 @@ jvm_library(
         # do not sort,
         "//platform/service-container",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
-        "//plugins/toml",
     ],
     deps = [
         # do not sort,

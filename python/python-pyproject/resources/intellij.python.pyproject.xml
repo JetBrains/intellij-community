@@ -1,7 +1,6 @@
 <idea-plugin visibility="internal">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
-    <plugin id="org.toml.lang"/>
     <module name="intellij.libraries.tuweni.toml"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.backend.observation"/>

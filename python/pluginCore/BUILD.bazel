@@ -1089,7 +1089,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//plugins/toml",
+        "//plugins/toml/basic-plugin",
         "//platform/lang-api:lang",
         "//python/basic-plugin",
     ],

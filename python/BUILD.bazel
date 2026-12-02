@@ -341,7 +341,6 @@ jvm_library(
         "@lib//:slf4j-jdk14",
         "//libraries/jsoup",
         "//libraries/javax/annotation",
-        "//plugins/toml",
         "//libraries/jsr305",
         "//platform/ml-api:ml",
         "//commandInterface",

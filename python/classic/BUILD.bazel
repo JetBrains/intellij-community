@@ -61,7 +61,6 @@ jvm_library(
         "//libraries/javax/annotation",
         "//python/python-navigation:navigation",
         "//python/python-spellchecker:spellchecker",
-        "//plugins/toml",
         "//libraries/jsr305",
         "//platform/ml-api:ml",
         "//commandInterface",
