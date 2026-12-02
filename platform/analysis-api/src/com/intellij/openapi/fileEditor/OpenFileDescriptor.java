@@ -154,6 +154,12 @@ public class OpenFileDescriptor implements FileEditorNavigatable, Comparable<Ope
     return myLogicalColumn;
   }
 
+  /**
+   * Opens the file and navigates in its editor. It waits for the editors on the EDT, so prefer {@link #requestNavigate(boolean)}.
+   * <p>
+   * Avoid an override of this method: {@link #requestNavigate(boolean)} calls the override on the EDT,
+   * and the override waits for the editors there.
+   */
   @Override
   public void navigate(boolean requestFocus) {
     FileNavigator.getInstance().navigate(this, requestFocus);
