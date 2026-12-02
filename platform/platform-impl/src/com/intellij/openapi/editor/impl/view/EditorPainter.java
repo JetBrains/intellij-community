@@ -832,19 +832,30 @@ public final class EditorPainter implements TextDrawingCallback {
             if (!collectBackgrounds) {
               return;
             }
-            List<BackgroundLayer> layers = it.getPastLineEndBackgroundLayers();
+            SoftWrapEx softWrap = visLinesIterator.getEndSoftWrap();
+            boolean endsWithSoftWrap = softWrap != null;
+            List<BackgroundLayer> breakLayers = it.getLineBreakLayers(endsWithSoftWrap);
+            List<BackgroundLayer> layers = it.getPastLineEndBackgroundLayers(endsWithSoftWrap);
             TextAttributes backgroundAttributes = it.getPastLineEndBackgroundAttributes(layers).clone();
             CustomFoldRegion cfr = visLinesIterator.getCustomFoldRegion();
             if (cfr != null) {
-              paintCustomFoldRegion(cfr, backgroundAttributes, layers, it.getLineBreakLayers(), x, y, dryRun, textTasks);
+              paintCustomFoldRegion(
+                cfr,
+                backgroundAttributes,
+                layers,
+                breakLayers,
+                x,
+                y,
+                dryRun,
+                textTasks
+              );
               return;
             }
             paintLayeredBackground(layers, x, y, myFillEndX - x);
             int offset = it.getEndOffset();
-            SoftWrapEx softWrap = visLinesIterator.getEndSoftWrap();
             if (softWrap == null) {
               if (dryRun) {
-                paintStubPastLineEnd(it, x, y);
+                paintStubPastLineEnd(breakLayers, x, y);
                 paintVirtualSelectionIfNecessary(visualLine, columnStart, x, y);
                 return;
               }
@@ -853,7 +864,7 @@ public final class EditorPainter implements TextDrawingCallback {
               float extensionsStartX = getExtensionsStartX(x, inlays);
               List<LineExtensionLayout> lineExtensions = myEditor.getLineExtensions().getLayout(logicalLine);
               paintLineExtensionsBackground(lineExtensions, extensionsStartX, y);
-              paintStubPastLineEnd(it, x, y);
+              paintStubPastLineEnd(breakLayers, x, y);
               paintVirtualSelectionIfNecessary(visualLine, columnStart, x, y);
               textTasks.add(g -> {
                 paintAfterLineEndInlays(x, y, g, inlays, backgroundAttributes);
@@ -861,7 +872,7 @@ public final class EditorPainter implements TextDrawingCallback {
               });
             }
             else {
-              paintStubPastLineEnd(it, x, y);
+              paintStubPastLineEnd(breakLayers, x, y);
               paintSelectionOnFirstSoftWrapLineIfNecessary(visualLine, columnStart, x, y, myCurrentSelectionStart, myCurrentSelectionEnd);
               if (!dryRun && paintSoftWraps && softWrap.isPaintable()) {
                 textTasks.add(g -> {
@@ -1121,10 +1132,11 @@ public final class EditorPainter implements TextDrawingCallback {
     /**
      * Paints the stub past the line end of a left-aligned editor, where a hugging background covers the line break.
      * The caller paints it after the backgrounds of the line extensions, so the stub covers them.
+     * {@code breakLayers} are the layers of the line break, see {@link IterationState#getLineBreakLayers(boolean)}.
      */
-    private void paintStubPastLineEnd(IterationState it, float x, int y) {
+    private void paintStubPastLineEnd(List<BackgroundLayer> breakLayers, float x, int y) {
       if (myHuggingHighlighting && !myState.isRightAligned()) {
-        paintStub(it.getLineBreakLayers(), x, x, y, myLineHeight);
+        paintStub(breakLayers, x, x, y, myLineHeight);
       }
     }
 

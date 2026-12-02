@@ -257,10 +257,12 @@ public class IterationStateTest {
         IterationState it = new IterationState((EditorEx)myFixture.getEditor(), 1, 2, null, false, false, false, false);
         it.advance();
         assertTrue(it.atEnd());
-        BackgroundLayer breakLayer = ContainerUtil.find(it.getLineBreakLayers(), layer -> layer.getColor() == Color.red);
+        List<BackgroundLayer> breakLayers = it.getLineBreakLayers(false);
+        BackgroundLayer breakLayer = ContainerUtil.find(breakLayers, layer -> layer.getColor() == Color.red);
         assertNotNull(breakLayer);
         assertTrue(breakLayer.getHugs());
-        assertFalse(ContainerUtil.exists(it.getPastLineEndBackgroundLayers(), layer -> layer.getColor() == Color.red));
+        List<BackgroundLayer> pastLineEndLayers = it.getPastLineEndBackgroundLayers(false);
+        assertFalse(ContainerUtil.exists(pastLineEndLayers, layer -> layer.getColor() == Color.red));
       } finally {
         IslandsState.Companion.setEnabled(oldIslands, false);
       }
@@ -281,7 +283,8 @@ public class IterationStateTest {
       assertFalse(it.atEnd());
       assertEquals(2, it.getStartOffset());
       assertEquals(3, it.getEndOffset());
-      assertEquals(Color.red, it.getPastLineEndBackgroundAttributes().getBackgroundColor());
+      TextAttributes pastLineEnd = it.getPastLineEndBackgroundAttributes(it.getPastLineEndBackgroundLayers(true));
+      assertEquals(Color.red, pastLineEnd.getBackgroundColor());
       assertEquals(Color.red, it.getBreakBackgroundLayers(false).get(0).getColor());
     });
   }

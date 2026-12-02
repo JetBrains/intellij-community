@@ -9,7 +9,6 @@ import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.HighlighterColors;
 import com.intellij.openapi.editor.RangeMarker;
 import com.intellij.openapi.editor.SelectionModel;
-import com.intellij.openapi.editor.SoftWrapModel;
 import com.intellij.openapi.editor.colors.EditorColors;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.ex.DocumentEx;
@@ -99,7 +98,6 @@ public final class IterationState {
   private final HighlighterSweep myEditorHighlighters;
   private final HighlighterSweep myDocumentHighlighters;
   private final FoldingModelEx myFoldingModel;
-  private final SoftWrapModel mySoftWrapModel;
   private final TextAttributes myFoldTextAttributes;
   private final TextAttributes mySelectionAttributes;
   private final TextAttributes myCaretRowAttributes;
@@ -153,11 +151,6 @@ public final class IterationState {
    * A right-aligned editor computes each step in {@link #advance()}, because it keeps the layers of the previous step.
    */
   private boolean myStepComputed;
-  /**
-   * Says that {@link #myHasSoftWrap} holds the answer of {@link #hasSoftWrap()} for the current step. {@link #advance()} clears it.
-   */
-  private boolean mySoftWrapComputed;
-  private boolean myHasSoftWrap;
   /**
    * The start of the syntax run that holds the current step, see {@link #getHighlighterEnd(int)}.
    */
@@ -276,7 +269,6 @@ public final class IterationState {
     myHighlighterIterator = useOnlyFullLineHighlighters ? null : highlighter.createIterator(start);
     myCaretData = ObjectUtils.notNull(caretData, CaretData.getNullCaret());
     myFoldingModel = !useFoldRegions ? null : getFoldingModel(editor);
-    mySoftWrapModel = getSoftWrapModel(editor);
     myFoldTextAttributes = useFoldRegions ? myFoldingModel.getPlaceholderAttributes() : null;
     mySelectionAttributes = appearance.selectionAttributes();
     myReadOnlyColor = appearance.readOnlyColor();
@@ -464,7 +456,6 @@ public final class IterationState {
   public void advance() {
     myNextIsFoldRegion = false;
     myBreakComputed = false;
-    mySoftWrapComputed = false;
     myStartOffset = myEndOffset;
     advanceSegmentHighlighters();
     advanceCurrentSelectionIndex();
@@ -595,13 +586,9 @@ public final class IterationState {
     return myNextIsFoldRegion;
   }
 
-  @ApiStatus.Internal
-  public @NotNull TextAttributes getPastLineEndBackgroundAttributes() {
-    return getPastLineEndBackgroundAttributes(getPastLineEndBackgroundLayers());
-  }
-
   /**
-   * Gives the attributes after the line end, with the background of these {@link #getPastLineEndBackgroundLayers()}.
+   * Gives the attributes after the line end, with the background of these
+   * {@link #getPastLineEndBackgroundLayers(boolean)}.
    */
   @ApiStatus.Internal
   public @NotNull TextAttributes getPastLineEndBackgroundAttributes(@NotNull List<BackgroundLayer> layers) {
@@ -621,20 +608,21 @@ public final class IterationState {
 
   /**
    * Gives the layers that fill the editor after the line end. A hugging layer is absent, because it stops at the text.
+   * {@code endsWithSoftWrap} says that the visual line ends at a soft wrap.
    */
   @ApiStatus.Internal
-  public @NotNull List<BackgroundLayer> getPastLineEndBackgroundLayers() {
-    return getFillingLayers(getLineBreakLayers());
+  public @NotNull List<BackgroundLayer> getPastLineEndBackgroundLayers(boolean endsWithSoftWrap) {
+    return getFillingLayers(getLineBreakLayers(endsWithSoftWrap));
   }
 
   /**
    * Gives every layer of the line break at the end of the visual line, the hugging ones included.
-   * At a soft wrap, the break is the soft wrap.
+   * {@code endsWithSoftWrap} says that the visual line ends at a soft wrap. Then the break is the soft wrap.
    * In a right-aligned editor without a soft wrap, it gives the layers of the last step before the break.
    */
   @ApiStatus.Internal
-  public @NotNull List<BackgroundLayer> getLineBreakLayers() {
-    if (hasSoftWrap()) {
+  public @NotNull List<BackgroundLayer> getLineBreakLayers(boolean endsWithSoftWrap) {
+    if (endsWithSoftWrap) {
       return getBreakBackgroundLayers(true);
     } else if (myEditorRightAligned && myLastBackgroundLayers != null) {
       return myLastBackgroundLayers;
@@ -1265,14 +1253,6 @@ public final class IterationState {
     return isInCaretRow ? myCaretRowAttributes : null;
   }
 
-  private boolean hasSoftWrap() {
-    if (!mySoftWrapComputed) {
-      myHasSoftWrap = mySoftWrapModel.getSoftWrap(myStartOffset) != null;
-      mySoftWrapComputed = true;
-    }
-    return myHasSoftWrap;
-  }
-
   private int alignOffset(int offset) {
     return isInsideSurrogatePair(offset) ? offset - 1 : offset;
   }
@@ -1455,13 +1435,6 @@ public final class IterationState {
       return editorImpl.getEditorModel().getHighlighter();
     }
     return editor.getHighlighter();
-  }
-
-  private static SoftWrapModel getSoftWrapModel(@NotNull EditorEx editor) {
-    if (editor instanceof EditorImpl editorImpl) {
-      return editorImpl.getEditorModel().getSoftWrapModel();
-    }
-    return editor.getSoftWrapModel();
   }
 
   private static SelectionModel getSelectionModel(@NotNull EditorEx editor) {
