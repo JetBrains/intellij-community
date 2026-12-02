@@ -1,19 +1,21 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.env.python;
 
-import com.google.common.collect.Sets;
 import com.intellij.execution.testframework.sm.runner.BaseSMTRunnerTestCase;
 import com.intellij.execution.testframework.sm.runner.SMTestProxy;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.python.test.env.core.CachingPyEnvironmentFactory;
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
+import com.intellij.python.test.env.common.PredefinedPyEnvironments;
 import com.intellij.python.test.env.core.PyEnvironment;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
-import com.jetbrains.env.EnvTestTagsRequired;
 import com.jetbrains.env.PyAbstractTestProcessRunner;
-import com.jetbrains.env.PyEnvTestCase;
 import com.jetbrains.env.PyProcessWithConsoleTestTask;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.SMRootTestsCounter;
 import com.jetbrains.python.testing.tox.PyToxConfiguration;
 import com.jetbrains.python.testing.tox.PyToxConfigurationFactory;
@@ -21,12 +23,10 @@ import com.jetbrains.python.testing.tox.PyToxTestTools;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import kotlinx.coroutines.Dispatchers;
 import org.assertj.core.api.Condition;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -43,26 +43,42 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VANILLA_2_7;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_10;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_11;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12_DJANGO;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_13;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_14;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_8_FULL;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_9;
 import static com.intellij.python.test.env.common.PyEnvironmentFactoriesKt.createPyEnvironmentFactory;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
 import static kotlinx.coroutines.BuildersKt.runBlocking;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * Ensure tox runner works
  *
  * @author Ilya.Kazakevich
  */
-@EnvTestTagsRequired(tags = "python3.8")
-public final class PyToxTest extends PyEnvTestCase {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(envs = VENV_3_8_FULL)
+public final class PyToxTest {
+  /**
+   * The environments that go on the {@code PATH} of tox, so that tox finds an interpreter for each Python version.
+   */
+  private static final List<PredefinedPyEnvironments> ENVIRONMENTS_ON_PATH =
+    List.of(VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14);
+
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
 
   private List<String> myRoots;
 
-  public PyToxTest() {
-    super("tox");
-  }
-
-  @Before
-  public void setUp() throws Exception {
+  @BeforeEach
+  public void setUp() {
     myRoots = getEnvironmentRoots();
   }
 
@@ -71,7 +87,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testToxSimpleRun() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxSimpleRun/", 2,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxSimpleRun/", 2,
                                                      () -> createTestProcessRunner(),
                                                      Collections.singletonList(
                                                        Pair.create("py39", new InterpreterExpectations("", true))
@@ -84,7 +100,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testToxPyTest() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxPyTest/", 1,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxPyTest/", 1,
                                                      () -> createTestProcessRunner(),
                                                      Arrays.asList(
                                                        Pair.create("py39", new InterpreterExpectations("", true)),
@@ -97,7 +113,7 @@ public final class PyToxTest extends PyEnvTestCase {
 
   @Test
   public void testToxPyTestXDist() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxPyTestXDist/", 1,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxPyTestXDist/", 1,
                                                      () -> createTestProcessRunner(),
                                                      Arrays.asList(
                                                        Pair.create("py38", new InterpreterExpectations("", false)),
@@ -111,8 +127,8 @@ public final class PyToxTest extends PyEnvTestCase {
                                                     @NotNull String all,
                                                     int exitCode) {
                       super.checkTestResults(runner, stdout, stderr, all, exitCode);
-                      Assert.assertEquals(5, runner.getPassedTestsCount());
-                      Assert.assertEquals(1, runner.getFailedTestsCount());
+                      assertEquals(5, runner.getPassedTestsCount());
+                      assertEquals(1, runner.getFailedTestsCount());
                       runner.getFormattedTestTree();
                     }
                   }
@@ -122,7 +138,7 @@ public final class PyToxTest extends PyEnvTestCase {
 
   @Test
   public void testToxPyTestPy3k() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxPyTestPy3k/", 1,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxPyTestPy3k/", 1,
                                                      () -> createTestProcessRunner(),
                                                      Collections.singletonList(
                                                        Pair.create("py38", new InterpreterExpectations("", true))
@@ -136,7 +152,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testToxUnitTest() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxUnitTest/", 1,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxUnitTest/", 1,
                                                      () -> createTestProcessRunner(),
                                                      Arrays.asList(
                                                        Pair.create("py39", new InterpreterExpectations("", true)),
@@ -151,7 +167,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void textToxOneInterpreter() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxOneInterpreter/", 0,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxOneInterpreter/", 0,
                                                      () -> createTestProcessRunner(),
                                                      Arrays.asList(
                                                        Pair.create("py39", new InterpreterExpectations("ython 3.9", true)),
@@ -167,7 +183,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testDoubleRun() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxDoubleRun/", 1,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxDoubleRun/", 1,
                                                      () -> createTestProcessRunner(),
                                                      Collections.singletonList(
                                                        Pair.create("py39", new InterpreterExpectations("", true))
@@ -181,7 +197,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testToxSuccessTest() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxSuccess/", 1,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxSuccess/", 1,
                                                      () -> createTestProcessRunner(),
                                                      Arrays.asList(
                                                        Pair.create("py39", new InterpreterExpectations("I am 3.9", true)),
@@ -197,7 +213,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testEnvRerun() {
-    runPythonTest(new MyPyProcessWithConsoleTestTask("/toxtest/toxConcreteEnv/", 0,
+    runner.get().run(new MyPyProcessWithConsoleTestTask("/toxtest/toxConcreteEnv/", 0,
                                                      () -> createTestProcessRunner(1),
                                                      Arrays.asList(
                                                        //26 and 39 only used for first time, they aren't used after rerun
@@ -218,7 +234,7 @@ public final class PyToxTest extends PyEnvTestCase {
 
   private static List<String> getEnvironmentRoots() {
     CachingPyEnvironmentFactory factory = createPyEnvironmentFactory();
-    return ContainerUtil.map(PyEnvTestCase.ALL_ENVIRONMENTS, e -> {
+    return ContainerUtil.map(ENVIRONMENTS_ON_PATH, e -> {
       try {
         PyEnvironment environment = runBlocking(Dispatchers.getIO(), (scope, continuation) -> factory.createEnvironment(e.getSpec(), continuation));
         return environment.getEnvPath().toString();
@@ -235,7 +251,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testToxPosArgs() {
-    runPythonTest(
+    runner.get().run(
       new PyProcessWithConsoleTestTask<PyAbstractTestProcessRunner<PyToxConfiguration>>("/toxtest/toxPosArgs/", SdkCreationType.EMPTY_SDK) {
 
         @NotNull
@@ -256,13 +272,7 @@ public final class PyToxTest extends PyEnvTestCase {
                                         @NotNull final String stdout,
                                         @NotNull final String stderr,
                                         @NotNull final String all, int exitCode) {
-          Assert.assertThat("Wrong sys.argv", stdout, Matchers.containsString("['spam.py', 'arg1']"));
-        }
-
-        @NotNull
-        @Override
-        public Set<String> getTags() {
-          return Sets.newHashSet("tox");
+          assertThat(stdout).describedAs("Wrong sys.argv").contains("['spam.py', 'arg1']");
         }
       });
   }
@@ -273,7 +283,7 @@ public final class PyToxTest extends PyEnvTestCase {
   @Test
   public void testConcreteEnv() {
     final String[] envsToRun = {"py39", "py38"};
-    runPythonTest(
+    runner.get().run(
       new PyProcessWithConsoleTestTask<PyAbstractTestProcessRunner<PyToxConfiguration>>("/toxtest/toxSuccess/", SdkCreationType.EMPTY_SDK) {
         @NotNull
         @Override
@@ -293,12 +303,6 @@ public final class PyToxTest extends PyEnvTestCase {
             .containsExactlyInAnyOrderElementsOf(Arrays.asList(envsToRun));
           assertThat(all).contains("-v");
         }
-
-        @NotNull
-        @Override
-        public Set<String> getTags() {
-          return Sets.newHashSet("tox");
-        }
       });
   }
 
@@ -307,7 +311,7 @@ public final class PyToxTest extends PyEnvTestCase {
    */
   @Test
   public void testDoubleDash() {
-    runPythonTest(
+    runner.get().run(
       new PyProcessWithConsoleTestTask<PyAbstractTestProcessRunner<PyToxConfiguration>>("/toxtest/toxDoubleDash/",
                                                                                         SdkCreationType.EMPTY_SDK) {
         @NotNull
@@ -322,20 +326,13 @@ public final class PyToxTest extends PyEnvTestCase {
                                         @NotNull final String stderr,
                                         @NotNull final String all,
                                         final int exitCode) {
-          Assert.assertThat("Pytest should provide version because of --version", runner.getAllConsoleText(),
-                            Matchers.containsString("pytest"));
-          Assert.assertEquals("Only 3.9 should be launched", """
+          assertThat(runner.getAllConsoleText()).describedAs("Pytest should provide version because of --version").contains("pytest");
+          assertEquals("""
             Test tree:
             [root](+)
             .py39(+)
-            """, runner.getFormattedTestTree());
+            """, runner.getFormattedTestTree(), "Only 3.9 should be launched");
           runner.getFormattedTestTree();
-        }
-
-        @NotNull
-        @Override
-        public Set<String> getTags() {
-          return Sets.newHashSet("tox");
         }
       });
   }
@@ -423,10 +420,9 @@ public final class PyToxTest extends PyEnvTestCase {
             continue;
           }
           // Some other error?
-          Assert
-            .assertFalse(String.format("Interpreter %s should not fail, but failed: %s", interpreterName, BaseSMTRunnerTestCase
-                           .getTestOutput(interpreterSuite)),
-                         expectations.myExpectedSuccess);
+          assertFalse(expectations.myExpectedSuccess,
+                      String.format("Interpreter %s should not fail, but failed: %s", interpreterName, BaseSMTRunnerTestCase
+                        .getTestOutput(interpreterSuite)));
           continue;
         }
 
@@ -484,12 +480,6 @@ public final class PyToxTest extends PyEnvTestCase {
       final Optional<String> children = root.getChildren().stream().map(o -> getTestTree(o, level + 1)).reduce((s, s2) -> s + s2);
       children.ifPresent(result::append);
       return result.toString();
-    }
-
-    @NotNull
-    @Override
-    public Set<String> getTags() {
-      return Sets.newHashSet("tox");
     }
 
     @NotNull
