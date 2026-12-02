@@ -7,6 +7,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.diagnostic.withLoggingForbiddingInternalCE
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.Project
@@ -126,16 +127,8 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
       while (true) {
         // the request carries its list, so a request that comes during the pass cannot lose its list
         val request = pendingRequest.getAndSet(null) ?: break
-        try {
+        LOG.withLoggingForbiddingInternalCE {
           runPass(request)
-        }
-        catch (e: CancellationException) {
-          if (project.isDisposed) return
-          currentCoroutineContext().ensureActive()
-          LOG.error(e)
-        }
-        catch (e: Exception) {
-          LOG.error(e)
         }
         if (pendingRequest.get() == null) {
           completedGeneration.value = request.generation
