@@ -31,12 +31,8 @@ abstract class AbstractK2MultiModuleHighlightingTest : AbstractMultiModuleTest()
         //do not create top level module
     }
 
-    @OptIn(KaPlatformInterface::class)
     override fun setUp() {
         super.setUp()
-
-        //TODO: MRI-5957 org.jetbrains.kotlin.idea.fir.resolve.K2MultiModuleHighlightingTestGenerated
-        VfsRootAccess.allowRootAccess(testRootDisposable, testDataPath)
 
         val stdLibrary = TestKotlinArtifacts.kotlinStdlib
         val dependencyModule = module("dependencyModule")
