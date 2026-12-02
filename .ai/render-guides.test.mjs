@@ -731,6 +731,47 @@ describe('render-guides skills', () => {
     }
   })
 
+  it('spends no budget on a skill that both Claude Code and Codex invoke only by name', async () => {
+    const {rootDir, communitySourceDir, agentsDir, claudeDir, communityClaudeDir} = createFixture()
+    try {
+      const skillDir = join(agentsDir, 'migration')
+      mkdirSync(join(skillDir, 'agents'), {recursive: true})
+      writeFileSync(
+        join(skillDir, 'SKILL.md'),
+        `---\nname: migration\ndescription: ${'x'.repeat(100)}\ndisable-model-invocation: true\n---\nbody\n`,
+        'utf8',
+      )
+      writeFileSync(join(skillDir, 'agents', 'openai.yaml'), 'policy:\n  allow_implicit_invocation: false\n', 'utf8')
+
+      const result = await renderSkills({communitySourceDir, agentsDir, claudeDir, communityClaudeDir, edition: 'ULTIMATE'})
+
+      equal(result.descriptionBytes, 'testing'.length + 'platform-deep-dives'.length)
+      ok(readFileSync(join(agentsDir, 'INDEX.md'), 'utf8').includes('[migration]'), 'the index still lists the skill')
+      ok(existsSync(join(claudeDir, 'migration', 'agents', 'openai.yaml')), 'the claude copy keeps the Codex policy file')
+    } finally {
+      rmSync(rootDir, {recursive: true, force: true})
+    }
+  })
+
+  it('rejects a skill that disables model invocation for Claude Code but not for Codex', async () => {
+    const {rootDir, communitySourceDir, agentsDir, claudeDir, communityClaudeDir} = createFixture()
+    try {
+      mkdirSync(join(agentsDir, 'migration'), {recursive: true})
+      writeFileSync(
+        join(agentsDir, 'migration', 'SKILL.md'),
+        '---\nname: migration\ndescription: migration\ndisable-model-invocation: true\n---\nbody\n',
+        'utf8',
+      )
+
+      await rejects(
+        renderSkills({communitySourceDir, agentsDir, claudeDir, communityClaudeDir, edition: 'ULTIMATE'}),
+        /'migration' sets disable-model-invocation, so it also needs agents\/openai\.yaml/,
+      )
+    } finally {
+      rmSync(rootDir, {recursive: true, force: true})
+    }
+  })
+
   it('reports the description bytes spent by the rendered edition', async () => {
     const {rootDir, communitySourceDir, agentsDir, claudeDir, communityClaudeDir} = createFixture()
     try {

@@ -108,6 +108,8 @@ Skill descriptions are always loaded into Codex context, so canonical `SKILL.md`
 
 An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders the replaced skill only into `community/.claude/skills`, leaves it out of `.agents/skills/INDEX.md`, and does not count its description. A name that is not a community skill fails the render.
 
+A skill that a developer starts only by name costs no budget. Such a skill sets `disable-model-invocation: true` in its frontmatter for Claude Code, and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for Codex. The renderer refuses a skill that sets only the first one, because Codex then loads its description. The 160-byte limit and the index row stay.
+
 The renderer validates the canonical sources available to the selected edition before writing or pruning generated files. If rendering fails on this budget, shorten the reported canonical descriptions and rerun the renderer; do not edit generated skill stubs.
 
 Every skill added spends from a fixed budget, so each run reports what is left:

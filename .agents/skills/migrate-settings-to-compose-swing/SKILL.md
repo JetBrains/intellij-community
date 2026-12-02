@@ -1,6 +1,7 @@
 ---
 name: migrate-settings-to-compose-swing
-description: Move a Swing settings page to Compose Swing, with previews and tests.
+description: Move a Swing settings page to Compose Swing, with previews and tests. Explicit invocation only.
+disable-model-invocation: true
 ---
 
 # Migrating Swing settings pages

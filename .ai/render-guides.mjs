@@ -703,6 +703,28 @@ async function pruneStaleCopies(targetDir, keepNames) {
   }
 }
 
+/** Codex reads `agents/openai.yaml` of a skill; `policy.allow_implicit_invocation: false` keeps the skill out of the model context. */
+async function isCodexImplicitInvocationOff(skillDir) {
+  let content;
+  try {
+    content = await readFile(join(skillDir, "agents", "openai.yaml"), "utf8");
+  } catch (error) {
+    if (error && error.code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+  return /^[ \t]+allow_implicit_invocation:[ \t]*false[ \t]*$/m.test(content.replace(/\r\n/g, "\n"));
+}
+
+/**
+ * The model of Claude Code gets no description of a skill with `disable-model-invocation: true`, and the model of
+ * Codex gets none with `policy.allow_implicit_invocation: false`. Only such a skill costs no description budget.
+ */
+function isExplicitOnlySkill(frontmatter) {
+  return /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(frontmatter);
+}
+
 /**
  * Collects skill directories that contain a SKILL.md file.
  * Returns Map<dirName, {skillPath, content, frontmatter, isGenerated}>.
@@ -739,6 +761,7 @@ async function collectSkillSources(dir) {
       content,
       frontmatter: extractFrontmatter(content),
       isGenerated: content.includes(generatedSkillMarker),
+      codexImplicitInvocationOff: await isCodexImplicitInvocationOff(join(dir, entry.name)),
     });
   }
   return skills;
@@ -749,7 +772,7 @@ async function collectCanonicalSkillSources(communitySourceDir, agentsDir, editi
   const agentsSkills = await collectSkillSources(agentsDir);
   const ultimateOnlySkills = new Map();
 
-  for (const [dirName, {skillPath, content, frontmatter, isGenerated}] of agentsSkills) {
+  for (const [dirName, {skillPath, content, frontmatter, isGenerated, codexImplicitInvocationOff}] of agentsSkills) {
     // Manual .agents/skills files are authoritative ultimate-only sources.
     // Name collisions with community source skills must fail fast to prevent overwrites.
     if (communitySkills.has(dirName)) {
@@ -766,7 +789,7 @@ async function collectCanonicalSkillSources(communitySourceDir, agentsDir, editi
     if (!frontmatter) {
       throw new Error(`Invalid ultimate skill source ${skillPath}: missing YAML frontmatter.`);
     }
-    ultimateOnlySkills.set(dirName, {content, frontmatter, skillPath});
+    ultimateOnlySkills.set(dirName, {content, frontmatter, skillPath, codexImplicitInvocationOff});
   }
 
   for (const {skillPath, frontmatter} of communitySkills.values()) {
@@ -810,7 +833,7 @@ function validateSkillDescriptions(communitySkills, ultimateOnlySkills, edition)
   const violations = [];
   let totalBytes = 0;
 
-  for (const [name, {frontmatter, skillPath}] of skills) {
+  for (const [name, {frontmatter, skillPath, codexImplicitInvocationOff}] of skills) {
     const description = extractSingleLineDescription(frontmatter);
     if (description === null) {
       violations.push(`${skillPath}: description must be a non-empty single-line YAML value.`);
@@ -818,7 +841,14 @@ function validateSkillDescriptions(communitySkills, ultimateOnlySkills, edition)
     }
 
     const descriptionBytes = Buffer.byteLength(description, "utf8");
-    totalBytes += descriptionBytes;
+    if (!isExplicitOnlySkill(frontmatter)) {
+      totalBytes += descriptionBytes;
+    } else if (!codexImplicitInvocationOff) {
+      violations.push(
+        `${skillPath}: '${name}' sets disable-model-invocation, so it also needs agents/openai.yaml with ` +
+        "policy.allow_implicit_invocation: false. Codex loads its description otherwise.",
+      );
+    }
     if (descriptionBytes > skillDescriptionMaxBytes) {
       violations.push(
         `${skillPath}: description for '${name}' is ${descriptionBytes} bytes; maximum is ${skillDescriptionMaxBytes}.`,

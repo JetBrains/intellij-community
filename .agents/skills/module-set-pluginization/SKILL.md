@@ -1,6 +1,7 @@
 ---
 name: module-set-pluginization
-description: Convert Product DSL module sets into bundled wrapper plugins.
+description: Convert Product DSL module sets into bundled wrapper plugins. Explicit invocation only.
+disable-model-invocation: true
 ---
 
 # Module Set Pluginization

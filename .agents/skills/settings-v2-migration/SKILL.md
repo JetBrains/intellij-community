@@ -1,6 +1,7 @@
 ---
 name: settings-v2-migration
-description: Move PSC to settings v2.
+description: Move PSC to settings v2. Explicit invocation only.
+disable-model-invocation: true
 ---
 
 # Migrating a `PersistentStateComponent` to settings v2
