@@ -1,8 +1,8 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.env.python;
 
-import com.intellij.execution.testframework.sm.runner.BaseSMTRunnerTestCase;
 import com.intellij.execution.testframework.sm.runner.SMTestProxy;
+import com.intellij.execution.testframework.sm.runner.ui.MockPrinter;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
@@ -412,7 +412,7 @@ public final class PyToxTest {
 
         if (interpreterSuite.getChildren().size() == 1 && interpreterSuite.getChildren().get(0).getName().endsWith("ERROR")) {
           // Interpreter failed to run
-          final String testOutput = BaseSMTRunnerTestCase.getTestOutput(interpreterSuite.getChildren().get(0));
+          final String testOutput = MockPrinter.fillPrinter(interpreterSuite.getChildren().get(0)).getAllOut();
           if (testOutput.contains("InterpreterNotFound")) {
             // Skipped with out of "skip_missing_interpreters = True"
             Logger.getInstance(PyToxTest.class).warn(String.format("Interpreter %s does not exit", interpreterName));
@@ -421,14 +421,14 @@ public final class PyToxTest {
           }
           // Some other error?
           assertFalse(expectations.myExpectedSuccess,
-                      String.format("Interpreter %s should not fail, but failed: %s", interpreterName, BaseSMTRunnerTestCase
-                        .getTestOutput(interpreterSuite)));
+                      String.format("Interpreter %s should not fail, but failed: %s", interpreterName,
+                                    MockPrinter.fillPrinter(interpreterSuite).getAllOut()));
           continue;
         }
 
         if (interpreterSuite.getChildren().size() == 1 && interpreterSuite.getChildren().get(0).getName().endsWith("SKIP")) {
           // The only reason it may be skipped is it does not exist and skip_missing_interpreters = True
-          final String output = BaseSMTRunnerTestCase.getTestOutput(interpreterSuite);
+          final String output = MockPrinter.fillPrinter(interpreterSuite).getAllOut();
           assertThat(output)
             .describedAs("Test marked skipped but not because interpreter not found")
             .contains("InterpreterNotFound");
@@ -452,7 +452,7 @@ public final class PyToxTest {
 
 
         assertThat(message)
-          .describedAs(BaseSMTRunnerTestCase.getTestOutput(interpreterSuite))
+          .describedAs(MockPrinter.fillPrinter(interpreterSuite).getAllOut())
           .contains(expectations.myExpectedOutput);
       }
 

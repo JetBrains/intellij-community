@@ -753,7 +753,6 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//platform/testIntegration",
         "//platform/testIntegration-ui",
-        "//libraries/junit4",
         "//python/python-lsp-core:lsp-core",
         "//platform/lsp",
         "//platform/lsp-impl",
