@@ -20,7 +20,9 @@ import org.jetbrains.kotlin.jps.buildtools.JvmCompilationOutcome
 import org.jetbrains.kotlin.jps.buildtools.JvmCompilationRequest
 import org.jetbrains.kotlin.jps.buildtools.JvmCompilationRunner
 import org.jetbrains.kotlin.jps.model.k2JvmCompilerArguments
+import org.jetbrains.kotlin.jps.model.k2JvmCompilerArgumentsForCommandLine
 import org.jetbrains.kotlin.jps.model.kotlinCompilerArguments
+import org.jetbrains.kotlin.jps.model.kotlinCompilerArgumentsForCommandLine
 import org.jetbrains.kotlin.jps.model.kotlinCompilerSettings
 import java.io.File
 import java.nio.file.Files
@@ -63,6 +65,8 @@ class KotlinJvmModuleBuildTarget(kotlinContext: KotlinCompileContext, jpsModuleB
       compilerRefIndexDirectory = compilerRefIndexDirectory(context),
       commonArguments = module.kotlinCompilerArguments,
       jvmArguments = module.k2JvmCompilerArguments,
+      commandLineCommonArguments = module.kotlinCompilerArgumentsForCommandLine,
+      commandLineJvmArguments = module.k2JvmCompilerArgumentsForCommandLine,
       compilerSettings = module.kotlinCompilerSettings,
       previousModuleMapping = KotlinModuleMappingStorage.of(context, jpsModuleBuildTarget).read(),
     )

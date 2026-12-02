@@ -46,8 +46,16 @@ class JvmCompilationRequest(
     val friendDirectories: List<File>,
     val modularJdkRoot: File?,
     val compilerRefIndexDirectory: Path,
+    /** The effective arguments: the settings fields with the additional command line parameters parsed into them. */
     val commonArguments: CommonCompilerArguments,
     val jvmArguments: K2JVMCompilerArguments,
+    /**
+     * The arguments of the settings fields, without the additional command line parameters. The command line
+     * serializes them and appends the additional parameters once; the effective arguments would pass the parsed
+     * parameters a second time (KTIJ-40969).
+     */
+    val commandLineCommonArguments: CommonCompilerArguments,
+    val commandLineJvmArguments: K2JVMCompilerArguments,
     val compilerSettings: CompilerSettings,
     /** The module mapping of the last successful compilation, or `null` when there is none. */
     val previousModuleMapping: ByteArray?,
@@ -193,13 +201,7 @@ class JvmCompilationRunner(
     private fun applyCompilerArguments(builder: JvmCompilationOperation.Builder, request: JvmCompilationRequest) {
         val arguments = mergeBeans(request.commonArguments, XmlSerializerUtil.createCopy(request.jvmArguments))
 
-        // The Build Tools API restricts these arguments. `-d` comes from the operation builder, the others cannot apply to
-        // a JPS build. Passing one of them aborts the operation.
-        arguments.destination = null
-        arguments.buildFile = null
-        arguments.expression = null
-        arguments.includeRuntime = false
-        arguments.incrementalCompilation = null
+        arguments.clearBuildToolsApiRestrictedArguments()
 
         // JPS puts the standard library and kotlin-reflect on the classpath itself
         arguments.noStdlib = true
@@ -214,7 +216,6 @@ class JvmCompilationRunner(
         arguments.allowNoSourceFiles = true
 
         arguments.moduleName = request.moduleName
-        arguments.commonSources = request.commonSources.map { it.path }.toTypedArray()
         arguments.friendPaths =
             (arguments.friendPaths.orEmpty().toList() + request.friendDirectories.map { it.path }).distinct().toTypedArray()
         val classpath = (arguments.classpath?.split(File.pathSeparator).orEmpty() + request.classpathRoots.map { it.path })
@@ -222,8 +223,19 @@ class JvmCompilationRunner(
             .distinct()
         arguments.classpath = classpath.takeIf { it.isNotEmpty() }?.joinToString(File.pathSeparator)
 
-        // An argument without a typed option (`-P`, `-Xplugin`, ...) still round-trips through the string form
-        val argumentStrings = (ArgumentUtils.convertArgumentsToStringList(arguments) + request.compilerSettings.additionalArgumentsAsList)
+        // An argument without a typed option (`-P`, `-Xplugin`, ...) still round-trips through the string form. The
+        // command line takes the settings fields, not the effective arguments: an additional parameter parsed into
+        // the effective arguments would appear a second time behind its parsed copy, which overrides the value of
+        // the field it came from (KTIJ-40969). The typed options below still take their values from the effective
+        // arguments.
+        val commandLineArguments = mergeBeans(
+            request.commandLineCommonArguments,
+            XmlSerializerUtil.createCopy(request.commandLineJvmArguments),
+        )
+        commandLineArguments.clearBuildToolsApiRestrictedArguments()
+        // No typed option carries the common sources, so they reach the compiler through the command line
+        commandLineArguments.commonSources = request.commonSources.map { it.path }.toTypedArray()
+        val argumentStrings = (ArgumentUtils.convertArgumentsToStringList(commandLineArguments) + request.compilerSettings.additionalArgumentsAsList)
             .filterDuplicatedCompilerPluginOptions()
             .filterDuplicatedWarningLevels()
             .filterNot { argument -> FRAGMENT_ARGUMENT_PREFIXES.any(argument::startsWith) }
@@ -247,6 +259,18 @@ class JvmCompilationRunner(
             this[JvmCompilerArguments.X_JAVA_SOURCE_ROOTS] = javaSourceRoots.map { it.toPath() }
             this[JvmCompilerArguments.X_FRIEND_PATHS] = arguments.friendPaths.orEmpty().map { Paths.get(it) }
         }
+    }
+
+    /**
+     * The Build Tools API restricts these arguments. `-d` comes from the operation builder, the others cannot apply
+     * to a JPS build. Passing one of them aborts the operation.
+     */
+    private fun K2JVMCompilerArguments.clearBuildToolsApiRestrictedArguments() {
+        destination = null
+        buildFile = null
+        expression = null
+        includeRuntime = false
+        incrementalCompilation = null
     }
 
     /**
