@@ -30,7 +30,7 @@ internal object GitWorktreesUiUtil {
       holder.getAll(),
       rootPath = { it.root.path },
       commonGitDirPath = { it.commonGitDirPath },
-      workingTrees = { it.state.workingTrees },
+      isMainCheckout = { model -> model.state.workingTrees.any { it.isCurrent && it.isMain } },
     )
   }
 

@@ -1,12 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.log
 
-import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.vcs.log.VcsLogProvider
 import com.intellij.vcs.log.impl.VcsLogManager
+import com.intellij.vcs.log.impl.VcsProjectLog
 import com.intellij.vcs.test.refresh
 import git4idea.repo.GitRepository
 import git4idea.test.GitPlatformTestContext
@@ -33,13 +32,11 @@ internal class GitLogProviderWorktreeMergeTest {
   @Test
   fun `test a linked worktree merges into the main checkout`(): Unit = with(context) {
     val main = createRepository(project, projectNioRoot, true)
-    val worktreeRepo = addWorktree(main.root.path, testNioRoot.resolve("main-feature").toString())
+    addWorktree(main.root.path, testNioRoot.resolve("main-feature").toString())
 
-    val logRoots = findLogRoots()
-    assertThat(logRoots.map { it.path })
+    assertThat(findLogRoots().map { it.path })
       .describedAs("The log must keep only the main checkout")
       .containsExactly(main.root.path)
-    assertThat(logRoots.map { it.path }).doesNotContain(worktreeRepo.root.path)
   }
 
   @Test
@@ -89,7 +86,7 @@ internal class GitLogProviderWorktreeMergeTest {
     val main = createRepository(project, projectNioRoot, true)
     val worktreeRepo = addWorktree(main.root.path, testNioRoot.resolve("main-feature").toString())
 
-    val provider = findLogProviders().getValue(main.root)
+    val provider = VcsProjectLog.getLogProviders(project).getValue(main.root)
     assertThat(provider.mergeAliasedRoots(project, listOf(worktreeRepo.root)))
       .describedAs("A lone worktree root must survive the merge")
       .containsExactly(worktreeRepo.root)
@@ -102,10 +99,5 @@ internal class GitLogProviderWorktreeMergeTest {
     return registerRepo(project, Path.of(worktreePath))
   }
 
-  private fun GitPlatformTestContext.findLogProviders(): Map<VirtualFile, VcsLogProvider> {
-    val roots = ProjectLevelVcsManager.getInstance(project).allVcsRoots.toList()
-    return VcsLogManager.findLogProviders(roots, project)
-  }
-
-  private fun GitPlatformTestContext.findLogRoots(): Set<VirtualFile> = findLogProviders().keys
+  private fun GitPlatformTestContext.findLogRoots(): Set<VirtualFile> = VcsProjectLog.getLogProviders(project).keys
 }

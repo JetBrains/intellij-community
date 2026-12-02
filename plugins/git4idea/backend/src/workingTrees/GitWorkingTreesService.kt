@@ -200,7 +200,7 @@ class GitWorkingTreesService(private val project: Project, val coroutineScope: C
         GitRepositoryManager.getInstance(project).repositories,
         rootPath = { it.root.path },
         commonGitDirPath = { it.repositoryFiles.commonGitDir.path },
-        workingTrees = { it.workingTreeHolder.getWorkingTrees() },
+        isMainCheckout = { it.repositoryFiles.worktreeGitDir == it.repositoryFiles.commonGitDir },
       )
 
     /**

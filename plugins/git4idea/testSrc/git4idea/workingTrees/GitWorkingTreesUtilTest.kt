@@ -61,7 +61,9 @@ internal class GitWorkingTreesUtilTest {
   private data class Repo(val root: String, val commonGitDir: String, val worktrees: List<GitWorkingTree>)
 
   private fun merge(repositories: List<Repo>): List<String> =
-    GitWorkingTreesUtil.mergeLinkedWorktreeRepositories(repositories, { it.root }, { it.commonGitDir }, { it.worktrees })
+    GitWorkingTreesUtil.mergeLinkedWorktreeRepositories(
+      repositories, { it.root }, { it.commonGitDir },
+      isMainCheckout = { repo -> repo.worktrees.any { it.isCurrent && it.isMain } })
       .map { it.root }
 
   /** A working tree list as the root at [currentPath] reports it: exactly its own entry is the current one. */

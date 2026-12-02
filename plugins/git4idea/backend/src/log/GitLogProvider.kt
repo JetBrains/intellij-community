@@ -23,6 +23,7 @@ import com.intellij.util.ArrayUtilRt
 import com.intellij.util.CollectConsumer
 import com.intellij.util.Consumer
 import com.intellij.util.containers.ContainerUtil
+import com.intellij.vcs.git.workingTrees.GitWorkingTreesUtil
 import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.TimedVcsCommit
 import com.intellij.vcs.log.VcsCommitMetadata
@@ -358,19 +359,16 @@ class GitLogProvider(private val project: Project) : VcsLogProvider, VcsIndexabl
   override fun mergeAliasedRoots(project: Project, roots: Collection<VirtualFile>): Collection<VirtualFile> {
     if (roots.size <= 1 || !Registry.`is`("git.vcs.log.merge.linked.worktrees")) return roots
 
-    val repositories = roots.map { it to findRepository(it) }
+    val repositories = roots.mapNotNull { findRepository(it) }
     // keep an unresolved root unmerged: an external log root has no registered repository
-    val unknown = repositories.mapNotNull { (root, repository) -> root.takeIf { repository == null } }
-    val merged = repositories
-      .mapNotNull { (root, repository) -> repository?.let { root to it } }
-      .groupBy { (_, repository) -> repository.repositoryFiles.commonGitDir.path }
-      .map { (_, group) ->
-        val main = group.firstOrNull { (_, repository) ->
-          repository.repositoryFiles.worktreeGitDir == repository.repositoryFiles.commonGitDir
-        }
-        (main ?: group.minBy { (root, _) -> root.path }).first
-      }
-    return merged + unknown
+    val unknownRoots = roots - repositories.mapTo(HashSet()) { it.root }
+    val mergedRoots = GitWorkingTreesUtil.mergeLinkedWorktreeRepositories(
+      repositories,
+      rootPath = { it.root.path },
+      commonGitDirPath = { it.repositoryFiles.commonGitDir.path },
+      isMainCheckout = { it.repositoryFiles.worktreeGitDir == it.repositoryFiles.commonGitDir },
+    ).map { it.root }
+    return mergedRoots + unknownRoots
   }
 
   private fun findRepository(root: VirtualFile): GitRepository? {

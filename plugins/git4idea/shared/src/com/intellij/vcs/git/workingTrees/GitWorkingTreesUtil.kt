@@ -69,13 +69,12 @@ object GitWorkingTreesUtil {
     repositories: List<T>,
     rootPath: (T) -> String,
     commonGitDirPath: (T) -> String,
-    workingTrees: (T) -> Collection<GitWorkingTree>,
+    isMainCheckout: (T) -> Boolean,
   ): List<T> =
     repositories
       .groupBy(commonGitDirPath)
       .map { (_, group) ->
-        // The main checkout is the root whose own working tree is the main one; a bare repository has no such root.
-        group.firstOrNull { repository -> workingTrees(repository).any { it.isCurrent && it.isMain } }
-        ?: group.minBy(rootPath)
+        // A bare repository has no main checkout.
+        group.firstOrNull(isMainCheckout) ?: group.minBy(rootPath)
       }
 }
