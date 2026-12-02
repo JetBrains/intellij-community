@@ -33,6 +33,7 @@ import com.intellij.openapi.editor.markup.SeparatorPlacement;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.util.registry.Registry;
+import com.intellij.openapi.wm.impl.IdeBackgroundUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.TestDataPath;
@@ -41,6 +42,7 @@ import com.intellij.ui.ExperimentalUI;
 import com.intellij.ui.JBColor;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.ui.ColorIcon;
+import com.intellij.util.ui.JBInsets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
@@ -102,6 +104,40 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
       setTokenEditorHighlighter(tokenStarts, tokenAttributes);
       TextAttributes strikeout = new TextAttributes(null, null, Color.green, EffectType.STRIKEOUT, Font.PLAIN);
       addRangeHighlighter(5, 7, HighlighterLayer.WARNING, strikeout);
+      checkResult();
+    });
+  }
+
+  /**
+   * Shows the whitespace over an editor background image. The image covers the background, but not the dots.
+   */
+  @Test
+  public void testWhitespaceOverBackgroundImage() {
+    myFixture.runTest(() -> {
+      myFixture.initText(" a  b ");
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      EditorSettings settings = editor.getSettings();
+      settings.setWhitespacesShown(true);
+      settings.setLeadingWhitespaceShown(true);
+      settings.setInnerWhitespaceShown(true);
+      settings.setTrailingWhitespaceShown(true);
+      EditorColorsScheme scheme = editor.getColorsScheme();
+      scheme.setColor(EditorColors.WHITESPACES_COLOR, Color.blue);
+      scheme.setEditorFontSize(26); // dots of 2 pixels, because the background painters skip a fill of 1 pixel
+      BufferedImage background = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+      Graphics2D backgroundGraphics = background.createGraphics();
+      backgroundGraphics.setColor(Color.green);
+      backgroundGraphics.fillRect(0, 0, 8, 8);
+      backgroundGraphics.dispose();
+      IdeBackgroundUtil.createTemporaryBackgroundTransform(
+        editor.getContentComponent(),
+        background,
+        IdeBackgroundUtil.Fill.SCALE,
+        IdeBackgroundUtil.Anchor.CENTER,
+        0.5f,
+        JBInsets.emptyInsets(),
+        myFixture.getTestRootDisposable()
+      );
       checkResult();
     });
   }
