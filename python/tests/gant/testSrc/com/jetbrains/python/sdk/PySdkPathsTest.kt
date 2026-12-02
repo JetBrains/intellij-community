@@ -6,6 +6,7 @@ import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -33,8 +34,10 @@ import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -54,7 +57,7 @@ import org.jdom.Element
 import org.jetbrains.annotations.NotNull
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @Subsystems.Interpreters
 @Layers.Functional
@@ -65,9 +68,10 @@ internal class PySdkPathsTest {
    * The test sets the interpreter of the module as the interpreter library flow does: it adds no SDK to the table, and
    * it checks the source roots that the flow derives.
    */
-  @RegisterExtension
-  @JvmField
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = tempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val project: Project get() = projectFixture.get()
+  private val projectRootDir: Path get() = projectDirFixture.get()
 
   @Test
   fun sysPathEntryIsExcludedPath() {
@@ -265,7 +269,7 @@ internal class PySdkPathsTest {
     val (outer, outerRoot) = createModule("outer")
     val nestedRoot = runWriteActionAndWait { outerRoot.createChildDirectory(this, "editable") }
     val nested = runWriteActionAndWait {
-      projectModel.moduleManager.newModule(projectModel.projectRootDir.resolve("nested/nested.iml"), PYTHON_MODULE_ID)
+      ModuleManager.getInstance(project).newModule(projectRootDir.resolve("nested/nested.iml"), PYTHON_MODULE_ID)
     }
     ModuleRootManager.getInstance(nested).modifiableModel.apply {
       addContentEntry(nestedRoot)
@@ -369,7 +373,7 @@ internal class PySdkPathsTest {
   @Test
   fun eelSdkIsNotInvalidWhenEelNativeModeIsOff() {
     mockPythonPluginDisposable()
-    Registry.get("python.eel.native").setValue(false, projectModel.project)
+    Registry.get("python.eel.native").setValue(false, project)
     val sdkType = PythonSdkType.getInstance()
 
     for (eelPath in listOf(
@@ -382,7 +386,7 @@ internal class PySdkPathsTest {
           homePath = eelPath
           sdkAdditionalData = PythonSdkAdditionalData(
             PyFlavorAndData(PyFlavorData.Empty, VirtualEnvSdkFlavor.getInstance()),
-            projectModel.projectRootDir
+            projectRootDir
           )
           commitChanges()
         }
@@ -414,12 +418,12 @@ internal class PySdkPathsTest {
       VfsUtil.createDirectoryIfMissing(PythonSdkUtil.getSkeletonsRootPath(PathManager.getSystemPath()))
     }!!
 
-    val module = projectModel.createModule("home")
+    val module = project.createModule("home", projectRootDir)
     ModuleRootManager.getInstance(module).modifiableModel.apply {
       addContentEntry(skeletonsRoot)
       runWriteActionAndWait { commit() }
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     module.setPythonSdkForTests(sdk)
 
     updateSdkPaths(sdk)
@@ -465,16 +469,16 @@ internal class PySdkPathsTest {
     // A Python module, so the snapshot holds a Python project for it: the updater transfers roots only to a module whose
     // Python project uses the SDK.
     val module = runWriteActionAndWait {
-      projectModel.moduleManager.newModule(projectModel.projectRootDir.resolve("$name/$name.iml"), PYTHON_MODULE_ID)
+      ModuleManager.getInstance(project).newModule(projectRootDir.resolve("$name/$name.iml"), PYTHON_MODULE_ID)
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     assertThat(PyUtil.getSourceRoots(module)).isEmpty()
 
     ModuleRootManager.getInstance(module).modifiableModel.apply {
       addContentEntry(moduleRoot)
       runWriteActionAndWait { commit() }
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     assertThat(PyUtil.getSourceRoots(module)).containsOnly(moduleRoot)
 
     return module to moduleRoot
@@ -503,34 +507,34 @@ internal class PySdkPathsTest {
   }
 
   private fun mockPythonPluginDisposable() {
-    ApplicationManager.getApplication().replaceService(PythonPluginDisposable::class.java, PythonPluginDisposable(), projectModel.project)
-    Disposer.register(projectModel.project, PythonPluginDisposable.getInstance())
+    ApplicationManager.getApplication().replaceService(PythonPluginDisposable::class.java, PythonPluginDisposable(), project)
+    Disposer.register(project, PythonPluginDisposable.getInstance())
   }
 
   /** Writes [paths] as the paths that the user added to the interpreter of [sdk], see [PythonInterpreterDetails]. */
   private fun setAddedPaths(sdk: Sdk, paths: Set<VirtualFile>) {
-    writeAddedPathsForTests(projectModel.project, interpreterOf(sdk), paths.map { it.toNioPath() })
+    writeAddedPathsForTests(project, interpreterOf(sdk), paths.map { it.toNioPath() })
   }
 
   /** Writes [paths] as the paths that the user excluded from the interpreter of [sdk], see [PythonInterpreterDetails]. */
   private fun setExcludedPaths(sdk: Sdk, paths: Set<VirtualFile>) {
-    writeExcludedPathsForTests(projectModel.project, interpreterOf(sdk), paths.mapTo(HashSet()) { it.toNioPath() })
+    writeExcludedPathsForTests(project, interpreterOf(sdk), paths.mapTo(HashSet()) { it.toNioPath() })
   }
 
   private fun interpreterOf(sdk: Sdk): PythonInterpreter {
-    awaitPythonInterpreters(projectModel.project)
-    return checkNotNull(runBlockingMaybeCancellable { sdk.buildInterpreterForTests(projectModel.project) }.successOrNull) { "$sdk names no interpreter" }
+    awaitPythonInterpreters(project)
+    return checkNotNull(runBlockingMaybeCancellable { sdk.buildInterpreterForTests(project) }.successOrNull) { "$sdk names no interpreter" }
   }
 
   /**
    * Updates the facts of [sdk], see [updateInterpreterFacts], with [project] as the project that asks. In the interpreter
    * library flow a module gets the source roots of its interpreter from the library sync, so the sync runs next.
    */
-  private fun updateSdkPaths(sdk: @NotNull Sdk, project: Project = projectModel.project) {
-    awaitPythonInterpreters(projectModel.project)
+  private fun updateSdkPaths(sdk: @NotNull Sdk, project: Project = this.project) {
+    awaitPythonInterpreters(this.project)
     runBlockingMaybeCancellable { updateInterpreterFacts(interpreterOf(sdk), project) }.orThrow()
     ApplicationManager.getApplication().invokeAndWait { PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue() }
-    syncPythonInterpreterLibraries(projectModel.project)
+    syncPythonInterpreterLibraries(this.project)
   }
 
   private fun checkRoots(
@@ -559,6 +563,6 @@ internal class PySdkPathsTest {
   }
 
   private fun deleteOnTearDown(file: VirtualFile) {
-    Disposer.register(projectModel.project) { VfsTestUtil.deleteFile(file) }
+    Disposer.register(project) { VfsTestUtil.deleteFile(file) }
   }
 }

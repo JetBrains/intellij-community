@@ -12,20 +12,22 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.impl.FilePropertyPusher
 import com.intellij.openapi.util.ThrowableComputable
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.writeChild
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher
 import com.jetbrains.python.fixtures.awaitPythonInterpreters
 import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @Subsystems.IDE
 @Layers.Functional
@@ -35,20 +37,19 @@ class PyPushingTest {
   /**
    * The test sets the interpreter of the module as the interpreter library flow does: it adds no SDK to the table.
    */
-  @RegisterExtension
-  @JvmField
-  val projectModelRule = ProjectModelExtension()
+  private val projectDirFixture = tempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  val project: Project get() = projectModelRule.project
+  val project: Project get() = projectFixture.get()
 
   @Test
   fun `language level shouldn't be pushed into excluded directories`() {
-    val module = projectModelRule.createPythonModule("moduleName")
-    val contentRootDir = projectModelRule.baseProjectDir.newVirtualDirectory("contentRoot")
+    val module = createPythonModule("moduleName")
+    val contentRootDir = newVirtualDirectory("contentRoot")
     PsiTestUtil.addContentRoot(module, contentRootDir)
 
     ModuleRootModificationUtil.updateExcludedFolders(module, contentRootDir, emptyList(), listOf(contentRootDir.url + "/excluded"))
-    val excludedDir = projectModelRule.baseProjectDir.newVirtualDirectory("contentRoot/excluded")
+    val excludedDir = newVirtualDirectory("contentRoot/excluded")
     excludedDir.writeChild("someDir/ExcludedFile.py", "")
     val languageLevel = LanguageLevel.PYTHON312
     val sdk = PythonMockSdk.create(languageLevel)
@@ -71,8 +72,16 @@ class PyPushingTest {
     }.isNull()
   }
 
-  private fun ProjectModelRule.createPythonModule(moduleName: String): Module {
-    val moduleRoot = baseProjectDir.newVirtualDirectory(moduleName)
+  /** Creates a new directory at [relativePath] in the project directory, and returns its virtual file. */
+  private fun newVirtualDirectory(relativePath: String): VirtualFile {
+    val root = checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(projectDirFixture.get()))
+    val existing = root.findFileByRelativePath(relativePath)
+    require(existing == null) { "Already exists: ${existing!!.path}" }
+    return VfsTestUtil.createDir(root, relativePath)
+  }
+
+  private fun createPythonModule(moduleName: String): Module {
+    val moduleRoot = newVirtualDirectory(moduleName)
     return WriteCommandAction.writeCommandAction(project).compute(
       ThrowableComputable<Module, RuntimeException> {
         val moduleModel = ModuleManager.getInstance(project).getModifiableModel()
