@@ -86,8 +86,8 @@ abstract class AbstractOutsiderHighlightingTest {
             val diffKaModule = runReadAction { fixture.file.getKaModule(fixture.project, useSiteModule = null) }
             assertInstanceOf(KaSourceModuleForOutsider::class.java, diffKaModule)
 
-            // Note: errors from outsider files are explicitly disabled. Use warnings instead.
-            // See OutsidersPsiFileSupport.HighlightFilter.
+            // Note: outsider files show only syntax errors. Use warnings instead.
+            // See SyntheticPsiFileSupport.HighlightFilter.
             runInEdtAndWait { fixture.checkHighlighting() }
         }
     }

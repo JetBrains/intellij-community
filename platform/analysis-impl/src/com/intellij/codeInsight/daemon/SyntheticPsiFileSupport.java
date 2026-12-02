@@ -7,10 +7,13 @@ import com.intellij.codeInsight.daemon.impl.IntentionActionFilter;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.util.Key;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
+import com.intellij.psi.PsiErrorElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.SyntaxTraverser;
 import com.intellij.util.io.URLUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -21,20 +24,30 @@ import org.jetbrains.annotations.Nullable;
  * To do so we need some context - SDK, the rest of the project, etc.
  * We can't get "real" context, but local state is often a good enough approximation.
  * <p>
- * This helper is used to disable error highlighting and inspections in such files,
+ * This helper is used to hide most errors in such files and to turn off inspections by default,
  * as they tend to be false-positive due to context differences.
+ * {@link HighlightFilter} tells which errors stay.
  */
 public final class SyntheticPsiFileSupport {
   private static final Key<Boolean> KEY = Key.create("OutsidersPsiFileSupport");
   private static final Key<String> VFS_URL_KEY = Key.create("OutsidersPsiFileSupport.FilePath");
 
+  /**
+   * Hides the errors of an outsider file.
+   * A syntax error stays, because it depends only on the text of the file.
+   */
   @ApiStatus.Internal
   public static class HighlightFilter implements HighlightInfoFilter {
     @Override
     public boolean accept(@NotNull HighlightInfo info, @Nullable PsiFile psiFile) {
-      if (!isOutsiderFile(psiFile)) return true;
-      if (info.getSeverity() == HighlightSeverity.ERROR) return false;
-      return true;
+      if (psiFile == null || !isOutsiderFile(psiFile)) return true;
+      if (info.getSeverity() != HighlightSeverity.ERROR) return true;
+      int offset = info.getStartOffset();
+      return SyntaxTraverser.psiTraverser(psiFile)
+        .onRange(TextRange.from(offset, 0))
+        .filter(PsiErrorElement.class)
+        .filter(element -> element.getTextRange().getStartOffset() == offset)
+        .isNotEmpty();
     }
   }
 
