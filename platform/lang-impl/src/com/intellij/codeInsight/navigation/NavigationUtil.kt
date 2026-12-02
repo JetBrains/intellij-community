@@ -56,6 +56,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.Strings
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.navigation.NavigationOptions
+import com.intellij.platform.ide.navigation.impl.IdeNavigationServiceExecutor
 import com.intellij.platform.ide.navigation.requestNavigate
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -398,7 +399,8 @@ private suspend fun doNavigateAsync(
   val navigationItem = element as NavigationItem
   val canNavigate = readAction { navigationItem.canNavigate() }
   if (canNavigate) {
-    withContext(Dispatchers.EDT) { navigationItem.navigate(requestFocus) }
+    val options = NavigationOptions.defaultOptions().requestFocus(requestFocus)
+    IdeNavigationServiceExecutor.getInstanceAsync(element.project).navigate(navigationItem, options)
     return true
   }
   return false

@@ -7,7 +7,6 @@ import com.intellij.ide.highlighter.ArchiveFileType
 import com.intellij.ide.projectView.PresentationData
 import com.intellij.ide.projectView.ViewSettings
 import com.intellij.ide.projectView.impl.ProjectRootsUtil
-import com.intellij.ide.util.PsiNavigationSupport
 import com.intellij.ide.util.treeView.AbstractTreeNode
 import com.intellij.ide.util.treeView.PathElementIdProvider
 import com.intellij.ide.util.treeView.TreeState
@@ -16,9 +15,6 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.editor.colors.CodeInsightColors
-import com.intellij.openapi.fileEditor.FileNavigator
-import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.contextNavigationEditor
 import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.fileTypes.FileTypes
 import com.intellij.openapi.project.Project
@@ -33,13 +29,12 @@ import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.platform.ide.navigation.impl.AsyncNavigatable
+import com.intellij.platform.ide.navigation.impl.IdeNavigationServiceExecutor
 import com.intellij.pom.NavigatableWithText
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.impl.PsiElementBase
-import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.ui.IconManager
 import com.intellij.util.ReflectionUtil
 import kotlinx.coroutines.Dispatchers
@@ -196,7 +191,9 @@ open class PsiFileNode(project: Project?, value: PsiFile, viewSettings: ViewSett
       openFileWithPsiElementAsync(element = element, searchForOpen = true, requestFocus = true)
     }
     else {
-      navigateWithoutFocus()
+      val item = readAction { navigationItem } ?: return
+      val options = NavigationOptions.defaultOptions().requestFocus(false)
+      IdeNavigationServiceExecutor.getInstanceAsync(element.project).navigate(item, options)
     }
   }
 
@@ -207,36 +204,6 @@ open class PsiFileNode(project: Project?, value: PsiFile, viewSettings: ViewSett
   private fun navigatesAsBaseNode(): Boolean {
     val booleanType = Boolean::class.javaPrimitiveType
     return ReflectionUtil.getMethodDeclaringClass(javaClass, "navigate", booleanType, booleanType) == AbstractPsiBasedNode::class.java
-  }
-
-  /**
-   * The same as `navigationItem.navigate(false)`.
-   * A PSI element that navigates through its file descriptor does not wait for the editors on the EDT.
-   */
-  private suspend fun navigateWithoutFocus() {
-    val (item, descriptor) = readAction {
-      val item = navigationItem
-      item to if (item is PsiElement && item.isValid && navigatesThroughDescriptor(item)) {
-        PsiNavigationSupport.getInstance().getDescriptor(item)
-      }
-      else {
-        null
-      }
-    }
-    if (item == null) {
-      return
-    }
-    if (descriptor is OpenFileDescriptor && descriptor.keepsBaseNavigation()) {
-      val editor = withContext(Dispatchers.EDT) {
-        contextNavigationEditor()
-      }
-      serviceAsync<FileNavigator>().navigate(descriptor, requestFocus = false, requestedEditor = editor)
-    }
-    else {
-      withContext(Dispatchers.EDT) {
-        item.navigate(/* requestFocus = */ false)
-      }
-    }
   }
 
   override fun getNavigateActionText(focusEditor: Boolean): String? {
@@ -319,13 +286,4 @@ private fun extension(vFile: VirtualFile?): String? {
       return if (extension.isNullOrEmpty()) defaultExtension else extension.lowercase()
     }
   }
-}
-
-/**
- * @return `true` when [element] keeps the `navigate` of the platform, which navigates through the descriptor of the element;
- * `false` for a PSI class that overrides `navigate`
- */
-private fun navigatesThroughDescriptor(element: PsiElement): Boolean {
-  val declaringClass = ReflectionUtil.getMethodDeclaringClass(element.javaClass, "navigate", Boolean::class.javaPrimitiveType)
-  return declaringClass == PsiFileImpl::class.java || declaringClass == PsiElementBase::class.java
 }
