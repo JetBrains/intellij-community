@@ -37,19 +37,13 @@ import java.util.Set;
 public class ValidationConfigurable implements SearchableConfigurable, Configurable.NoScroll {
 
   private ValidationConfigurableUi ui;
-  private final ElementsChooser<Validator> myValidators;
+  private ElementsChooser<Validator> myValidators;
   private final Project myProject;
   private final ValidationConfiguration myConfiguration;
   private final ExcludedEntriesConfigurable myExcludedConfigurable;
 
   public ValidationConfigurable(@NotNull Project project) {
     myProject = project;
-    myValidators = new ElementsChooser<>(true) {
-      @Override
-      protected String getItemText(final @NotNull Validator validator) {
-        return validator.getDescription();
-      }
-    };
     myConfiguration = ValidationConfiguration.getInstance(myProject);
     myExcludedConfigurable = createExcludedConfigurable(project);
   }
@@ -86,6 +80,12 @@ public class ValidationConfigurable implements SearchableConfigurable, Configura
 
   @Override
   public JComponent createComponent() {
+    myValidators = new ElementsChooser<>(true) {
+      @Override
+      protected String getItemText(final @NotNull Validator validator) {
+        return validator.getDescription();
+      }
+    };
     ui = new ValidationConfigurableUi(myProject, myValidators, myExcludedConfigurable.createComponent());
     return ui.panel;
   }
