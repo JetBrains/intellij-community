@@ -67,6 +67,7 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.ui.CachingPainter;
 import com.intellij.ui.ColorUtil;
 import com.intellij.ui.JBColor;
+import com.intellij.ui.JreHiDpiUtil;
 import com.intellij.ui.paint.EffectPainter;
 import com.intellij.ui.paint.LinePainter2D;
 import com.intellij.ui.paint.PaintUtil;
@@ -572,9 +573,15 @@ public final class EditorPainter implements TextDrawingCallback {
       if (!(myGraphics.getStroke() instanceof BasicStroke stroke)) {
         return false;
       }
-      double devicePixel = 1 / PaintUtil.devValue(1, scaleContext());
-      double reach = Math.ceil(stroke.getLineWidth()) + Math.max(1, devicePixel);
+      double reach = Math.ceil(stroke.getLineWidth()) + Math.max(1, devicePixel());
       return x + reach <= myClip.x || x - reach >= myClip.x + myClip.width;
+    }
+
+    /**
+     * Gives the size of a device pixel in the user space. It is the value of {@link PaintUtil#devPixel}.
+     */
+    private double devicePixel() {
+      return JreHiDpiUtil.isJreHiDPIEnabled() ? 1.0 / JBUIScale.sysScale(myGraphics) : 1;
     }
 
     private void paintRightMargin(@Nullable MarginPositions marginPositions) {
