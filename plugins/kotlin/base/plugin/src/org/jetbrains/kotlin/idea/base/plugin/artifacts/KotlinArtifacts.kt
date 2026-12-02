@@ -39,6 +39,9 @@ object KotlinArtifactConstants {
     @NlsSafe
     const val KOTLIN_BUILD_TOOLS_IMPL_ARTIFACT_ID: String = "kotlin-build-tools-impl"
 
+    @NlsSafe
+    const val KOTLIN_SCRIPTING_COMPILER_EMBEDDABLE_ARTIFACT_ID: String = "kotlin-scripting-compiler-embeddable"
+
     val KOTLIN_DIST_LOCATION_PREFIX_PATH: Path = PathManager.getSystemDir().resolve("kotlin-dist-for-ide")
 
     val KOTLIN_BUILD_TOOLS_IMPL_LOCATION_PREFIX_PATH: Path = PathManager.getSystemDir() / "kotlin" / KOTLIN_BUILD_TOOLS_IMPL_ARTIFACT_ID

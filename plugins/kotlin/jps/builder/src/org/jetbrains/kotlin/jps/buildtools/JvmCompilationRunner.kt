@@ -235,7 +235,9 @@ class JvmCompilationRunner(
         commandLineArguments.clearBuildToolsApiRestrictedArguments()
         // No typed option carries the common sources, so they reach the compiler through the command line
         commandLineArguments.commonSources = request.commonSources.map { it.path }.toTypedArray()
-        val argumentStrings = (ArgumentUtils.convertArgumentsToStringList(commandLineArguments) + request.compilerSettings.additionalArgumentsAsList)
+        val argumentStrings = (ArgumentUtils.convertArgumentsToStringList(commandLineArguments) +
+                request.compilerSettings.additionalArgumentsAsList +
+                scriptingPluginArgument(arguments))
             .filterDuplicatedCompilerPluginOptions()
             .filterDuplicatedWarningLevels()
             .filterNot { argument -> FRAGMENT_ARGUMENT_PREFIXES.any(argument::startsWith) }
@@ -271,6 +273,18 @@ class JvmCompilationRunner(
         expression = null
         includeRuntime = false
         incrementalCompilation = null
+    }
+
+    /**
+     * The `-Xplugin` classpath of the scripting compiler plugin, for a compilation with script templates. The
+     * implementation directory replaces the `lib` directory that the compiler distribution provides to the legacy
+     * runner: without the classpath the compiler cannot load the plugin, and the scripts compile without their
+     * definitions (KTIJ-41221).
+     */
+    private fun scriptingPluginArgument(arguments: K2JVMCompilerArguments): List<String> {
+        if (arguments.scriptTemplates.isEmpty()) return emptyList()
+        val jars = KotlinBuildToolsLoader.scriptingPluginJars() ?: return emptyList()
+        return listOf("-Xplugin=" + jars.joinToString(",") { it.toString() })
     }
 
     /**

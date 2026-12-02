@@ -2,7 +2,10 @@
 
 The tests of the `intellij.kotlin.builder.jps.tests` module (`plugins/kotlin/jps/builder/tests`) build Kotlin projects
 with the bundled JPS Kotlin builder through a pinned Build Tools API implementation. The implementation jars are not on
-the test classpath: the test hands their directory to the builder, as the IDE hands it to the build process.
+the test classpath: the test hands their directory to the builder, as the IDE hands it to the build process. The
+directory also carries the scripting compiler artifacts of the same version, because the builder passes the scripting
+plugin to the compiler from the directory jars and a module with script definitions does not compile without it
+(KTIJ-41221).
 
 ## The two pinned implementations
 
@@ -38,7 +41,11 @@ Two files hold the same versions; a change always touches both.
    entry.
 4. The fixed classpath entries — `annotations-13.0`, `kotlin-reflect-1.6.10`, `kotlinx-coroutines-core-jvm-1.8.0` —
    change only when the run-time classpath of the implementation changes.
-5. Generate the tests and refresh the golden files (see below).
+5. The scripting entries — `kotlin-scripting-compiler-embeddable`, `kotlin-scripting-compiler-impl-embeddable`,
+   `kotlin-scripting-common`, `kotlin-scripting-jvm` — change their `sha256` with the version like the other
+   versioned entries: the embeddable variants pair with the embeddable compiler, and a scripted module compiles only
+   when the builder passes the plugin from the home directory jars (KTIJ-41221).
+6. Generate the tests and refresh the golden files (see below).
 
 ## Test data and golden files
 

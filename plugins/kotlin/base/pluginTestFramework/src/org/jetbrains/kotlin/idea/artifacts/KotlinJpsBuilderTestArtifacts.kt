@@ -68,6 +68,13 @@ object KotlinJpsBuilderTestArtifacts {
         "typescript-export-standalone-embeddable",
     )
 
+    private val BUILD_TOOLS_IMPL_SCRIPTING_CLASSPATH = listOf(
+        "kotlin-scripting-compiler-embeddable",
+        "kotlin-scripting-compiler-impl-embeddable",
+        "kotlin-scripting-common",
+        "kotlin-scripting-jvm",
+    )
+
     private const val MAVEN_CENTRAL_URL = "https://cache-redirector.jetbrains.com/repo.maven.apache.org/maven2"
     private const val INTELLIJ_DEPENDENCIES_URL =
         "https://cache-redirector.jetbrains.com/maven/ultimate-public"
@@ -105,8 +112,9 @@ object KotlinJpsBuilderTestArtifacts {
     private val buildToolsImplHomes = ConcurrentHashMap<String, Path>()
 
     /**
-     * The directory with `kotlin-build-tools-impl` of [version] and its run-time classpath. It is the directory that the
-     * Kotlin JPS builder expects in `kotlin.jps.build.tools.impl.home`.
+     * The directory with `kotlin-build-tools-impl` of [version], its run-time classpath and the scripting compiler
+     * artifacts of the version. It is the directory that the Kotlin JPS builder expects in
+     * `kotlin.jps.build.tools.impl.home`.
      */
     @JvmStatic
     fun buildToolsImplHome(version: String): Path = buildToolsImplHomes.computeIfAbsent(version) {
@@ -116,12 +124,14 @@ object KotlinJpsBuilderTestArtifacts {
         // Each entry names the Bazel file of the run files and the Maven file name it takes in the home directory.
         val jars: List<Pair<Path, String>> = if (BazelTestUtil.isUnderBazelTest) {
             BUILD_TOOLS_IMPL_FIXED_CLASSPATH.map { bazelFile("$it.jar") to "$it.jar" } +
-                    BUILD_TOOLS_IMPL_VERSIONED_CLASSPATH.map { bazelFile("$it-${bazelBucketOf(version)}.jar") to "$it-$version.jar" }
+                    BUILD_TOOLS_IMPL_VERSIONED_CLASSPATH.map { bazelFile("$it-${bazelBucketOf(version)}.jar") to "$it-$version.jar" } +
+                    BUILD_TOOLS_IMPL_SCRIPTING_CLASSPATH.map { bazelFile("$it-${bazelBucketOf(version)}.jar") to "$it-$version.jar" }
         }
         else {
             resolve(BUILD_TOOLS_IMPL_ARTIFACT_ID, version, transitive = true)
                 .filter { it.fileName.toString().endsWith(".jar") }
-                .map { it to it.fileName.toString() }
+                .map { it to it.fileName.toString() } +
+                    BUILD_TOOLS_IMPL_SCRIPTING_CLASSPATH.map { resolve(it, version, transitive = false).single() to "$it-$version.jar" }
         }
         check(jars.isNotEmpty()) { "No jars for $KOTLIN_MAVEN_GROUP_ID:$BUILD_TOOLS_IMPL_ARTIFACT_ID:$version" }
 

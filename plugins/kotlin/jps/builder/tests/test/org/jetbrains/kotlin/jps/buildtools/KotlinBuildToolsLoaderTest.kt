@@ -33,4 +33,36 @@ class KotlinBuildToolsLoaderTest {
 
     assertNull(KotlinBuildToolsLoader.resolveImplementationVersion(classpath))
   }
+
+  @Test
+  fun testResolvesTheScriptingPluginJarsOfTheImplementation(@TempDir home: Path) {
+    for (jar in listOf(
+      "kotlin-scripting-compiler-embeddable-2.5.20-dev-3865.jar",
+      "kotlin-scripting-compiler-impl-embeddable-2.5.20-dev-3865.jar",
+      "kotlin-scripting-common-2.5.20-dev-3865.jar",
+      "kotlin-scripting-jvm-2.5.20-dev-3865.jar",
+      "kotlin-script-runtime-2.5.20-dev-3865.jar",
+    )) {
+      Files.createFile(home.resolve(jar))
+    }
+
+    val jars = KotlinBuildToolsLoader.scriptingPluginJars(home.toString())!!
+
+    assertEquals(
+      listOf(
+        "kotlin-scripting-compiler-embeddable-2.5.20-dev-3865.jar",
+        "kotlin-scripting-compiler-impl-embeddable-2.5.20-dev-3865.jar",
+        "kotlin-scripting-common-2.5.20-dev-3865.jar",
+        "kotlin-scripting-jvm-2.5.20-dev-3865.jar",
+      ),
+      jars.map { it.fileName.toString() },
+    )
+  }
+
+  @Test
+  fun testResolvesNoScriptingPluginWithoutEveryJar(@TempDir home: Path) {
+    Files.createFile(home.resolve("kotlin-scripting-compiler-embeddable-2.5.20-dev-3865.jar"))
+
+    assertNull(KotlinBuildToolsLoader.scriptingPluginJars(home.toString()))
+  }
 }

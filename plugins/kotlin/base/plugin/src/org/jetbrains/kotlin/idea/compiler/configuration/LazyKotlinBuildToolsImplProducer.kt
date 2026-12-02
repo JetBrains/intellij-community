@@ -5,6 +5,7 @@ import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.eel.fs.EelFileUtils
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.AbstractLazyFileOutputProducer
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifactConstants.KOTLIN_BUILD_TOOLS_IMPL_ARTIFACT_ID
+import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifactConstants.KOTLIN_SCRIPTING_COMPILER_EMBEDDABLE_ARTIFACT_ID
 import org.jetbrains.kotlin.idea.base.plugin.artifacts.update
 import org.jetbrains.kotlin.idea.compiler.configuration.LazyKotlinMavenArtifactDownloader.DownloadContext
 import java.nio.file.Files
@@ -15,15 +16,20 @@ import java.security.MessageDigest
 internal class LazyKotlinBuildToolsImplProducer(version: String) {
     private val artifactVersion = IdeKotlinVersion.get(version).artifactVersion
 
-    private val downloader = LazyKotlinMavenArtifactDownloader(KOTLIN_BUILD_TOOLS_IMPL_ARTIFACT_ID, artifactVersion)
+    private val downloaders = listOf(
+        LazyKotlinMavenArtifactDownloader(KOTLIN_BUILD_TOOLS_IMPL_ARTIFACT_ID, artifactVersion),
+        LazyKotlinMavenArtifactDownloader(KOTLIN_SCRIPTING_COMPILER_EMBEDDABLE_ARTIFACT_ID, artifactVersion),
+    )
 
     private val layoutProducer = LazyBuildToolsImplDirLayoutProducer(
         artifactVersion,
         KotlinArtifactsDownloader.getBuildToolsImplDirectory(version),
     )
 
-    fun lazyProduceDirectory(context: DownloadContext): Path? =
-        layoutProducer.lazyProduceDirectory(downloader.lazyDownload(context))
+    fun lazyProduceDirectory(context: DownloadContext): Path? {
+        val jars = downloaders.flatMap { it.lazyDownload(context) }.distinctBy { it.name }
+        return layoutProducer.lazyProduceDirectory(jars)
+    }
 }
 
 @Suppress("IO_FILE_USAGE") // The artifact pipeline uses the File-based AbstractLazyFileOutputProducer API

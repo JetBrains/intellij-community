@@ -491,6 +491,32 @@ download_file(
     sha256 = "32cb246f5dcc5e4b8c9831e44b3ede0015e28bbf7291cccdd59207f88daf9175",
 )
 
+# The scripting compiler jars of the implementation directory: the builder passes the plugin to the compiler from
+# the directory jars. The embeddable variants pair with the embeddable compiler of the implementation (KTIJ-41221)
+download_file(
+    name = "kotlin-scripting-compiler-embeddable-bootstrap.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-compiler-embeddable/{1}/kotlin-scripting-compiler-embeddable-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplBootstrapVersion),
+    sha256 = "c1ceefa12a9a608162b76ef870b04ec176e514b9b974209449e045fc683bb89a",
+)
+
+download_file(
+    name = "kotlin-scripting-compiler-impl-embeddable-bootstrap.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-compiler-impl-embeddable/{1}/kotlin-scripting-compiler-impl-embeddable-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplBootstrapVersion),
+    sha256 = "f15855ac9c458c4f5c1a0e34595dbc399a4be218e5852c683a34ab849d08e9ef",
+)
+
+download_file(
+    name = "kotlin-scripting-common-bootstrap.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-common/{1}/kotlin-scripting-common-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplBootstrapVersion),
+    sha256 = "6fa2736164bfc3b068e2e5d8c72cad3d979e87aeb691d491f1ea2060491735ae",
+)
+
+download_file(
+    name = "kotlin-scripting-jvm-bootstrap.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-jvm/{1}/kotlin-scripting-jvm-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplBootstrapVersion),
+    sha256 = "0f4160e233e4df7e21e1ad87fbe07c673a37731e1b43b6dfb8193cffbc38d11f",
+)
+
 download_file(
     name = "kotlin-compiler-embeddable-bootstrap.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-compiler-embeddable/{1}/kotlin-compiler-embeddable-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplBootstrapVersion),
@@ -561,6 +587,32 @@ download_file(
     name = "kotlin-build-tools-impl-stable.jar",
     url = "{0}/org/jetbrains/kotlin/kotlin-build-tools-impl/{1}/kotlin-build-tools-impl-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplStableVersion),
     sha256 = "d621e2037191db1f0fc459f1262903b56cacef13b635368c41bbab241e4b5b03",
+)
+
+# The scripting compiler jars of the implementation directory: the builder passes the plugin to the compiler from
+# the directory jars. The embeddable variants pair with the embeddable compiler of the implementation (KTIJ-41221)
+download_file(
+    name = "kotlin-scripting-compiler-embeddable-stable.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-compiler-embeddable/{1}/kotlin-scripting-compiler-embeddable-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplStableVersion),
+    sha256 = "40877bf2d3d153573126ccdc480324bda7b89a69fa2a051b223ef39bf70ace21",
+)
+
+download_file(
+    name = "kotlin-scripting-compiler-impl-embeddable-stable.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-compiler-impl-embeddable/{1}/kotlin-scripting-compiler-impl-embeddable-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplStableVersion),
+    sha256 = "630c0930dd80bfdd62d3e46ffa916ffdf87c4c1aba8e2859b9f80f209ad41c2d",
+)
+
+download_file(
+    name = "kotlin-scripting-common-stable.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-common/{1}/kotlin-scripting-common-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplStableVersion),
+    sha256 = "5ef6cc3c40fee47d355d3cdd411bc6677e246a97b97b5789468584675dca9b88",
+)
+
+download_file(
+    name = "kotlin-scripting-jvm-stable.jar",
+    url = "{0}/org/jetbrains/kotlin/kotlin-scripting-jvm/{1}/kotlin-scripting-jvm-{1}.jar".format(kotlincRepositoryUrl, kotlinBuildToolsImplStableVersion),
+    sha256 = "b61c77ff5012a9f0c462b5d577c016d23cbf22fc00490899ba18f413391b0688",
 )
 
 download_file(

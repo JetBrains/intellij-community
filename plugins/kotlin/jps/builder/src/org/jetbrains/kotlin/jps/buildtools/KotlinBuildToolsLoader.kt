@@ -46,6 +46,28 @@ object KotlinBuildToolsLoader {
       .map { it.toPath() }
       .takeIf { it.isNotEmpty() }
 
+  /** The file-name prefixes of the scripting compiler artifacts in the implementation directory. */
+  private val SCRIPTING_PLUGIN_JARS = listOf(
+    "kotlin-scripting-compiler-embeddable-",
+    "kotlin-scripting-compiler-impl-embeddable-",
+    "kotlin-scripting-common-",
+    "kotlin-scripting-jvm-",
+  )
+
+  /**
+   * The jars of the scripting compiler plugin in the implementation directory, or `null` when the directory holds no
+   * complete set.
+   *
+   * The embeddable compiler of the implementation has no distribution directory whose `lib` would carry the plugin,
+   * so a compilation with script templates passes these jars as an ordinary compiler plugin classpath (KTIJ-41221).
+   */
+  fun scriptingPluginJars(implDirectory: String? = implHomeProperty): List<Path>? {
+    val jars = resolveClasspath(implDirectory) ?: return null
+    return SCRIPTING_PLUGIN_JARS
+      .mapNotNull { prefix -> jars.firstOrNull { it.fileName.toString().startsWith(prefix) } }
+      .takeIf { it.size == SCRIPTING_PLUGIN_JARS.size }
+  }
+
   /**
    * @return the version of the implementation jar in [classpath], or `null` when the classpath holds none.
    *
