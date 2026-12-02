@@ -68,7 +68,6 @@ import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -1099,7 +1098,7 @@ public class LiveTemplateTest {
       """);
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.type("iter\t");
-      LightPlatformCodeInsightTestCase.delete(myFixture.getEditor(), myFixture.getProject());
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE);
       myFixture.checkResult("""
                               class Foo {{
                                   for (Object o : <caret> {
@@ -1123,7 +1122,7 @@ public class LiveTemplateTest {
       int startOffset = myFixture.getEditor().getCaretModel().getOffset();
       myFixture.type("foo");
       myFixture.getEditor().getSelectionModel().setSelection(startOffset, myFixture.getEditor().getCaretModel().getOffset());
-      LightPlatformCodeInsightTestCase.delete(myFixture.getEditor(), myFixture.getProject());
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE);
       assertNotNull(lt.get().getState());
     });
   }

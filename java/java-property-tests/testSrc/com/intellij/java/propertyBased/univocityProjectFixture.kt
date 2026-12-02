@@ -18,6 +18,7 @@ import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.impl.JavaAwareProjectJdkTableImpl
 import com.intellij.openapi.roots.ModuleRootModificationUtil
@@ -26,14 +27,15 @@ import com.intellij.openapi.roots.ex.ProjectRootManagerEx
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pom.java.LanguageLevel
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
+import com.intellij.psi.impl.PsiDocumentManagerEx
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.CompilerTester
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.IndexingTestUtil
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestApplicationManager
 import com.intellij.testFramework.TestDataProvider
@@ -81,7 +83,11 @@ fun univocityProjectFixture(languageLevel: LanguageLevel = LanguageLevel.JDK_1_8
           }
         }
       }
-      LightPlatformTestCase.clearUncommittedDocuments(project)
+      (PsiDocumentManager.getInstance(project) as PsiDocumentManagerEx).clearUncommittedDocuments()
+      val projectManager = ProjectManagerEx.getInstanceEx()
+      if (projectManager.isDefaultProjectInitialized) {
+        (projectManager.defaultProject.getServiceIfCreated(PsiDocumentManager::class.java) as? PsiDocumentManagerEx)?.clearUncommittedDocuments()
+      }
       (FileTypeManager.getInstance() as FileTypeManagerImpl).drainReDetectQueue()
     }
     IndexingTestUtil.suspendUntilIndexesAreReady(project, 10.minutes)

@@ -115,7 +115,6 @@ jvm_library(
         "//java/structuralsearch-java:structuralSearch",
         "//java/java-psi-api:psi",
         "//platform/lang-api:lang",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",

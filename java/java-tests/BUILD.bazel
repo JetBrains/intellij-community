@@ -232,7 +232,6 @@ jvm_library(
         "//platform/testRunner",
         "//java/java-features-trainer:featuresTrainer",
         "//plugins/ide-features-trainer:featuresTrainer",
-        "//libraries/junit4",
         "//libraries/junit6-params",
         "//platform/bazel-runfiles",
         "//platform/scratch/plugin",

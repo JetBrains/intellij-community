@@ -120,7 +120,6 @@ jvm_library(
         "//java/typeMigration",
         "//java/java-frontback-psi-api:frontback-psi",
         "//aether-dependency-resolver/plugin",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//libraries/junit6-params",

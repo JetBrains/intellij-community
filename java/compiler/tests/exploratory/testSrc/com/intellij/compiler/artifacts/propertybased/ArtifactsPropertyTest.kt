@@ -37,8 +37,8 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.VersionedEntityStorageImpl
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.propertyBased.MadTestingUtil.assertNoErrorLoggedIn
-import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.util.ui.EmptyIcon
 import org.assertj.core.api.Assertions.assertThat
@@ -51,7 +51,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.function.Supplier
 import javax.swing.Icon
 
@@ -61,9 +60,8 @@ class ArtifactsPropertyTest {
     private const val MAX_ARTIFACT_NUMBER = 50
   }
 
-  @RegisterExtension
-  @JvmField
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project: Project get() = projectFixture.get()
 
   @TestDisposable
   lateinit var testDisposable: Disposable
@@ -117,14 +115,14 @@ class ArtifactsPropertyTest {
         finally {
           codeMaker.finish()
           makeChecksHappy {
-            val artifacts = ArtifactManager.getInstance(projectModel.project).artifacts
-            val modifiableModel = ArtifactManager.getInstance(projectModel.project).createModifiableModel()
+            val artifacts = ArtifactManager.getInstance(project).artifacts
+            val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
             artifacts.forEach {
               modifiableModel.removeArtifact(it)
             }
             modifiableModel.commit()
 
-            WorkspaceModel.getInstance(projectModel.project).updateProjectModel {
+            WorkspaceModel.getInstance(project).updateProjectModel {
               it.replaceBySource({ true }, MutableEntityStorage.create())
             }
           }
@@ -140,7 +138,7 @@ class ArtifactsPropertyTest {
     override fun performCommand(env: ImperativeCommand.Environment) {
       val artifactBridge = selectArtifactBridge(env, "get packaging element") ?: return
       makeChecksHappy {
-        val modifiableModel = ArtifactManager.getInstance(projectModel.project).createModifiableModel()
+        val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
         val modifiableArtifact = modifiableModel.getOrCreateModifiableArtifact(artifactBridge)
         val (parent, child) = chooseSomeElementFromTree(env, modifiableArtifact)
         if (parent == null) {
@@ -161,7 +159,7 @@ class ArtifactsPropertyTest {
     override fun performCommand(env: ImperativeCommand.Environment) {
       val artifactBridge = selectArtifactBridge(env, "get packaging element") ?: return
       makeChecksHappy {
-        val modifiableModel = ArtifactManager.getInstance(projectModel.project).createModifiableModel()
+        val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
         val modifiableArtifact = modifiableModel.getOrCreateModifiableArtifact(artifactBridge)
         val (parent, child) = chooseSomeElementFromTree(env, modifiableArtifact)
         if (parent == null || child !is CompositePackagingElement<*>) {
@@ -187,7 +185,7 @@ class ArtifactsPropertyTest {
     override fun performCommand(env: ImperativeCommand.Environment) {
       val artifactBridge = selectArtifactBridge(env, "get packaging element") ?: return
       val (rootElement, removedChild, parent) = makeChecksHappy {
-        val modifiableModel = ArtifactManager.getInstance(projectModel.project).createModifiableModel()
+        val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
         val modifiableArtifact = modifiableModel.getOrCreateModifiableArtifact(artifactBridge)
 
         val modifiableModelVal = codeMaker.makeVal("modifiableModel", "ArtifactManager.getInstance(project).createModifiableModel()")
@@ -217,18 +215,18 @@ class ArtifactsPropertyTest {
       } ?: return
 
       checkResult(env) {
-        val manager = ArtifactManager.getInstance(projectModel.project)
+        val manager = ArtifactManager.getInstance(project)
         val foundArtifact = runReadAction { manager.findArtifact(artifactBridge.name) }!!
         val managerVal = codeMaker.makeVal("manager", "ArtifactManager.getInstance(project)")
         val foundArtifactVal = codeMaker.makeVal("foundArtifact",
                                                  "$managerVal.findArtifact(${codeMaker.v("chosenArtifact")}.name)!!")
 
-        val artifactEntity = WorkspaceModel.getInstance(projectModel.project).currentSnapshot
+        val artifactEntity = WorkspaceModel.getInstance(project).currentSnapshot
           .entities(ArtifactEntity::class.java).find { it.name == artifactBridge.name }!!
 
         assertElementsEquals(rootElement, foundArtifact.rootElement)
 
-        assertTreesEquals(projectModel.project, foundArtifact.rootElement, artifactEntity.rootElement!!)
+        assertTreesEquals(project, foundArtifact.rootElement, artifactEntity.rootElement!!)
 
         codeMaker.scope("$foundArtifactVal.rootElement.forThisAndFullTree") {
           codeMaker.scope("if (it === ${codeMaker.v("happyResult")}.third)") {
@@ -270,12 +268,12 @@ class ArtifactsPropertyTest {
       checkResult(env) {
         val foundArtifact = runReadAction { manager.findArtifact(selectedArtifact.name) }!!
 
-        val artifactEntity = WorkspaceModel.getInstance(projectModel.project).currentSnapshot
+        val artifactEntity = WorkspaceModel.getInstance(project).currentSnapshot
           .entities(ArtifactEntity::class.java).find { it.name == selectedArtifact.name }!!
 
         assertElementsEquals(rootElement, foundArtifact.rootElement)
 
-        assertTreesEquals(projectModel.project, foundArtifact.rootElement, artifactEntity.rootElement!!)
+        assertTreesEquals(project, foundArtifact.rootElement, artifactEntity.rootElement!!)
       }
     }
 
@@ -292,7 +290,7 @@ class ArtifactsPropertyTest {
 
   inner class CreateViaWorkspaceModel : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
       val artifactName = selectArtifactName(
         env,
         workspaceModel.currentSnapshot
@@ -316,7 +314,7 @@ class ArtifactsPropertyTest {
       env.logMessage("Add artifact via model: $artifactName")
 
       checkResult(env) {
-        val foundArtifact = runReadAction { ArtifactManager.getInstance(projectModel.project).findArtifact(artifactName) }
+        val foundArtifact = runReadAction { ArtifactManager.getInstance(project).findArtifact(artifactName) }
         assertNotNull(foundArtifact)
       }
     }
@@ -324,7 +322,7 @@ class ArtifactsPropertyTest {
 
   inner class RenameViaWorkspaceModel : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
       val artifactName = selectArtifactName(
         env,
         workspaceModel.currentSnapshot
@@ -362,7 +360,7 @@ class ArtifactsPropertyTest {
 
   inner class ChangeOnBuildViaWorkspaceModel : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
 
       val selectedArtifact = selectArtifactViaModel(env, workspaceModel, "changing option") ?: return
       env.logMessage("Change build on make option for ${selectedArtifact.name}: Prev value: ${selectedArtifact.includeInProjectBuild}")
@@ -388,7 +386,7 @@ class ArtifactsPropertyTest {
 
   inner class ChangeArtifactTypeViaWorkspaceModel : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
 
       val selectedArtifact = selectArtifactViaModel(env, workspaceModel, "changing artifact type") ?: return
       val (_, id, _) = selectArtifactType(env)
@@ -402,7 +400,7 @@ class ArtifactsPropertyTest {
       }
 
       checkResult(env) {
-        val artifactEntity = artifactEntity(projectModel.project, selectedArtifact.name)
+        val artifactEntity = artifactEntity(project, selectedArtifact.name)
         assertEquals(id, artifactEntity.artifactType)
 
         onManager(env) { manager ->
@@ -415,7 +413,7 @@ class ArtifactsPropertyTest {
 
   inner class RemoveViaWorkspaceModel : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
 
       val selectedArtifact = selectArtifactViaModel(env, workspaceModel, "removing") ?: return
       env.logMessage("Remove artifact: ${selectedArtifact.name}")
@@ -451,7 +449,7 @@ class ArtifactsPropertyTest {
 
   inner class FindByNameNonExisting : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val artifactEntities = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(
+      val artifactEntities = WorkspaceModel.getInstance(project).currentSnapshot.entities(
         ArtifactEntity::class.java).toList()
 
       val artifactName = selectArtifactName(env, artifactEntities.map { it.name }) ?: run {
@@ -468,7 +466,7 @@ class ArtifactsPropertyTest {
 
   inner class FindByNameExisting : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val artifactEntities = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(
+      val artifactEntities = WorkspaceModel.getInstance(project).currentSnapshot.entities(
         ArtifactEntity::class.java).toList()
       if (artifactEntities.isEmpty()) {
         env.logMessage("Cannot select artifact for finding")
@@ -486,7 +484,7 @@ class ArtifactsPropertyTest {
 
   inner class GetAllArtifactsIncludingInvalid : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val manager = ArtifactManager.getInstance(projectModel.project)
+      val manager = ArtifactManager.getInstance(project)
       env.logMessage("Get all artifacts including invalid")
       val artifacts = runReadAction {  manager.allArtifactsIncludingInvalid }
       artifacts.forEach { _ ->
@@ -497,7 +495,7 @@ class ArtifactsPropertyTest {
 
   inner class GetAllArtifacts : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val manager = ArtifactManager.getInstance(projectModel.project)
+      val manager = ArtifactManager.getInstance(project)
       env.logMessage("Get all artifacts")
       val artifacts = runReadAction { manager.artifacts }
       artifacts.forEach { _ ->
@@ -508,7 +506,7 @@ class ArtifactsPropertyTest {
 
   inner class GetSortedArtifacts : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val manager = ArtifactManager.getInstance(projectModel.project)
+      val manager = ArtifactManager.getInstance(project)
       env.logMessage("Get all artifacts sorted")
       val artifacts = runReadAction { manager.sortedArtifacts }
       artifacts.forEach { _ ->
@@ -521,7 +519,7 @@ class ArtifactsPropertyTest {
     override fun performCommand(env: ImperativeCommand.Environment) {
       val (artifactForRemoval, _) = selectArtifactViaBridge(env, "removing") ?: return
 
-      val manager = ArtifactManager.getInstance(projectModel.project)
+      val manager = ArtifactManager.getInstance(project)
       val initialArtifactsSize = runReadAction { manager.artifacts }.size
 
       val removalName = artifactForRemoval.name
@@ -538,7 +536,7 @@ class ArtifactsPropertyTest {
         assertEquals(initialArtifactsSize - 1, newArtifactsList.size)
         assertTrue(newArtifactsList.none { it.name == removalName })
 
-        val artifactEntities = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(ArtifactEntity::class.java)
+        val artifactEntities = WorkspaceModel.getInstance(project).currentSnapshot.entities(ArtifactEntity::class.java)
         assertTrue(artifactEntities.none { it.name == removalName })
       }
     }
@@ -552,27 +550,27 @@ class ArtifactsPropertyTest {
       val newArtifact = makeChecksHappy {
         val (instance, _, typeVal) = selectArtifactType(env)
         codeMaker.addLine("ArtifactManager.getInstance(project).addArtifact(\"$artifactName\", $typeVal, $rootVal)")
-        ArtifactManager.getInstance(projectModel.project).addArtifact(artifactName, instance, rootElement)
+        ArtifactManager.getInstance(project).addArtifact(artifactName, instance, rootElement)
       }
       val newArtifactName = newArtifact.name
       env.logMessage("Add new artifact via bridge: $newArtifactName. Final name: $newArtifactName")
 
       checkResult(env) {
         val bridgeVal = codeMaker.makeVal("bridgeArtifact", "artifact(project, \"$newArtifactName\")")
-        val bridgeArtifact = artifact(projectModel.project, newArtifactName)
+        val bridgeArtifact = artifact(project, newArtifactName)
 
         val artifactEntityVal = codeMaker.makeVal("artifactEntity", "artifactEntity(project, \"$newArtifactName\")")
-        val artifactEntity = artifactEntity(projectModel.project, newArtifactName)
+        val artifactEntity = artifactEntity(project, newArtifactName)
 
         codeMaker.addLine("assertTreesEquals(project, $bridgeVal.rootElement, $artifactEntityVal.rootElement)")
-        assertTreesEquals(projectModel.project, bridgeArtifact.rootElement, artifactEntity.rootElement!!)
+        assertTreesEquals(project, bridgeArtifact.rootElement, artifactEntity.rootElement!!)
       }
     }
   }
 
   inner class RenameArtifact : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val manager = ArtifactManager.getInstance(projectModel.project)
+      val manager = ArtifactManager.getInstance(project)
       val artifacts = runReadAction { manager.artifacts }
       if (artifacts.isEmpty()) return
 
@@ -595,7 +593,7 @@ class ArtifactsPropertyTest {
       checkResult(env) {
         assertEquals(newName, runReadAction{ manager.artifacts }[index].name)
 
-        val artifactEntities = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(ArtifactEntity::class.java)
+        val artifactEntities = WorkspaceModel.getInstance(project).currentSnapshot.entities(ArtifactEntity::class.java)
         assertTrue(artifactEntities.any { it.name == newName })
         assertTrue(artifactEntities.none { it.name == oldName })
       }
@@ -604,7 +602,7 @@ class ArtifactsPropertyTest {
 
   inner class ChangeBuildOnMake : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
-      val manager = ArtifactManager.getInstance(projectModel.project)
+      val manager = ArtifactManager.getInstance(project)
       val artifacts = runReadAction {  manager.artifacts }
       if (artifacts.isEmpty()) return
 
@@ -622,7 +620,7 @@ class ArtifactsPropertyTest {
       checkResult(env) {
         assertEquals(!oldBuildOnMake, runReadAction{ manager.artifacts }[index].isBuildOnMake)
 
-        val artifactEntities = WorkspaceModel.getInstance(projectModel.project).currentSnapshot.entities(ArtifactEntity::class.java)
+        val artifactEntities = WorkspaceModel.getInstance(project).currentSnapshot.entities(ArtifactEntity::class.java)
         assertTrue(artifactEntities.single { it.name == artifact.name }.includeInProjectBuild == !oldBuildOnMake)
       }
     }
@@ -642,18 +640,18 @@ class ArtifactsPropertyTest {
       }
 
       checkResult(env) {
-        assertEquals(newArtifactType, artifact(projectModel.project, artifact.name).artifactType)
+        assertEquals(newArtifactType, artifact(project, artifact.name).artifactType)
 
         val artifactEntityVal = codeMaker.makeVal("artifactEntity", "artifactEntity(project, \"${artifact.name}\")")
         codeMaker.addLine("assertTrue($artifactEntityVal.artifactType == \"$id\")")
-        val artifactEntity = artifactEntity(projectModel.project, artifact.name)
+        val artifactEntity = artifactEntity(project, artifact.name)
         assertTrue(artifactEntity.artifactType == id)
       }
     }
   }
 
   private fun modifyArtifact(artifact: Artifact, artifactVal: String, modification: ModifiableArtifact.(String) -> Unit) {
-    val modifiableModel = ArtifactManager.getInstance(projectModel.project).createModifiableModel()
+    val modifiableModel = ArtifactManager.getInstance(project).createModifiableModel()
     val modifiableArtifact = modifiableModel.getOrCreateModifiableArtifact(artifact)
 
     val modifiableModelVal = codeMaker.makeVal("modifiableModel", "ArtifactManager.getInstance(project).createModifiableModel()")
@@ -824,7 +822,7 @@ class ArtifactsPropertyTest {
   }
 
   private fun selectArtifactViaBridge(env: ImperativeCommand.Environment, reason: String): Pair<Artifact, ArtifactManager>? {
-    val manager = ArtifactManager.getInstance(projectModel.project)
+    val manager = ArtifactManager.getInstance(project)
     val artifacts = runReadAction { manager.artifacts }
     if (artifacts.isEmpty()) {
       env.logMessage("Cannot select artifact for $reason")
@@ -861,7 +859,7 @@ class ArtifactsPropertyTest {
       selectArtifactViaBridge(env, reason)?.first
     }
     else {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(project)
       val entity = selectArtifactViaModel(env, workspaceModel, reason) ?: return null
 
       codeMaker.makeVal("chosenArtifact", "WorkspaceModel.getInstance(project).currentSnapshot.artifactsMap.getDataByEntity(${codeMaker.v("chosenArtifactEntity")})")
@@ -884,10 +882,10 @@ class ArtifactsPropertyTest {
     val onModifiableModel = env.generateValue(Generator.booleans(), null)
 
     val manager = if (onModifiableModel) {
-      ArtifactManager.getInstance(projectModel.project).createModifiableModel()
+      ArtifactManager.getInstance(project).createModifiableModel()
     }
     else {
-      ArtifactManager.getInstance(projectModel.project)
+      ArtifactManager.getInstance(project)
     }
 
     action(manager)
@@ -896,7 +894,7 @@ class ArtifactsPropertyTest {
   }
 
   private fun assertArtifactsHaveStableStore() {
-    val manager = ArtifactManager.getInstance(projectModel.project)
+    val manager = ArtifactManager.getInstance(project)
     runReadAction{ manager.artifacts }.forEach {
       assertTrue((it as ArtifactBridge).entityStorage is VersionedEntityStorageImpl)
     }

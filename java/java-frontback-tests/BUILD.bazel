@@ -65,7 +65,6 @@ jvm_library(
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//platform/util/concurrency",
         "//jps/model-api:model",
-        "//libraries/junit4",
         "//platform/testFramework/junit5/codeInsight",
         "//platform/platform-tests/testFramework",
         "//libraries/junit6",

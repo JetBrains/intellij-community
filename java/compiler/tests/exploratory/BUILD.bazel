@@ -47,7 +47,6 @@ jvm_library(
         "//java/compiler/openapi:java-compiler",
         "//java/testFramework",
         "//java/openapi:java",
-        "//libraries/junit4",
         "//java/compiler/instrumentation-util",
         "//java/idea-ui:ui",
         "//java/java-syntax:syntax",

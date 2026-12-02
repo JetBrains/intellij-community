@@ -14,6 +14,7 @@ import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.platform.syntax.tree.SyntaxNode;
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.ParsingTestFixture;
 import com.intellij.pom.java.LanguageLevel;
@@ -33,8 +34,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.ParsingTestFixtureKt.parsingFixture;
-import static com.intellij.testFramework.UsefulTestCase.assertSameLines;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public abstract class AbstractBasicJavaParsingTestCase {
   private static final TestFixture<Project> projectFixture = projectFixture();
@@ -158,7 +159,7 @@ public abstract class AbstractBasicJavaParsingTestCase {
     }
 
     String normalizedExpected = JavaTestSyntaxParsingUtil.removeEmptyListLines(expectedText);
-    assertSameLines(normalizedExpected, kmpTreeDump);
+    assertEquals(StringUtil.convertLineSeparators(normalizedExpected.trim()), StringUtil.convertLineSeparators(kmpTreeDump.trim()));
   }
 
   private @NotNull String getExpectedFileName(@NotNull String targetDataName) {

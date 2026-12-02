@@ -27,7 +27,6 @@ import com.intellij.testFramework.HeavyTestHelper;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
-import com.intellij.testFramework.TemporaryDirectory;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -47,11 +46,12 @@ public class CopyPasteHeavyTest {
   private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
   private final TestFixture<Disposable> disposableFixture = disposableFixture();
   private final TestFixture<Path> structureDirFixture = tempPathFixture();
+  private final TestFixture<Path> alienProjectDirFixture = tempPathFixture();
 
   @Test
   public void testMoveFileFromTheOtherProjectDoesntCrash() {
     Project project = projectFixture.get();
-    Path tempPath = TemporaryDirectory.generateTemporaryPath("second");
+    Path tempPath = alienProjectDirFixture.get();
     Project alienProject =
       EdtTestUtil.runInEdtAndGet(() -> PlatformTestUtil.loadAndOpenProject(tempPath.resolve("alienProj.ipr"), disposableFixture.get()));
     Path alienModuleFile = ProjectKt.getStateStore(alienProject).getProjectBasePath().resolve("x.iml");
