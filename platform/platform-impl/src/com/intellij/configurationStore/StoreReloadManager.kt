@@ -5,6 +5,7 @@ import com.intellij.openapi.components.StateStorage
 import com.intellij.openapi.components.impl.stores.IComponentStore
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -12,6 +13,13 @@ import org.jetbrains.annotations.ApiStatus.Internal
 interface StoreReloadManager {
   companion object {
     fun getInstance(project: Project): StoreReloadManager = project.service<StoreReloadManager>()
+
+    /**
+     * Marks a project that closes for [reloadProject]: the same project opens again at once. A listener of the close
+     * reads the mark to tell the reload from a close by the user. A project that refuses to close loses the mark.
+     */
+    @JvmField
+    val CLOSES_FOR_RELOAD: Key<Boolean> = Key.create("project.closes.for.reload")
   }
 
   fun reloadProject()
