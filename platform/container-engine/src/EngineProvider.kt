@@ -20,8 +20,12 @@ interface EngineProvider {
 
   /**
    * Finds the engines that [accessEnvironment] can reach. Only the settings page and a chooser call it.
+   *
+   * A [EngineResult.Success] with an empty list means that the tool of the engine answered and knows no engine.
+   * Each other result tells why the discovery found nothing. For example, [EngineResult.MissingPrerequisite] has a localized reason
+   * for an absent executable or a tool that did not answer in time.
    */
-  suspend fun discover(accessEnvironment: EelDescriptor): List<EngineCandidate>
+  suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>>
 
   /**
    * Chooses a connector for [connection] and returns its operations.

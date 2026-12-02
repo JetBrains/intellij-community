@@ -6,7 +6,9 @@ import com.intellij.platform.containerEngine.EngineCandidate
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineProviderId
+import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.eel.EelDescriptor
+import org.jetbrains.annotations.Nls
 
 /** The identity of one row of the settings page. It stays the same while the user edits the row. */
 internal sealed interface EngineRowKey {
@@ -60,6 +62,15 @@ internal sealed interface EngineRow {
 }
 
 /**
+ * A provider whose discovery in [accessEnvironment] did not succeed.
+ *
+ * @property reason the localized reason of [problemReason].
+ */
+internal data class DiscoveryProblem(val accessEnvironment: EelDescriptor, val providerId: EngineProviderId, val reason: @Nls String)
+
+private data class DiscoveryKey(val accessEnvironment: EelDescriptor, val providerId: EngineProviderId)
+
+/**
  * The state of the Container Engines settings page, without Swing.
  *
  * The rows come in this order: the saved connections, the manual drafts, then the candidates of discovery.
@@ -67,6 +78,7 @@ internal sealed interface EngineRow {
  * A candidate that equals a saved connection is not shown. Equal means the same provider, access environment and parameters.
  *
  * Discovery never makes the page modified. [apply] writes the changes to [store], and [reset] drops them.
+ * The model also keeps the state of each discovery: [isDiscovering] and [discoveryProblems].
  * The model is not thread-safe. The page calls it on the UI thread only.
  */
 internal class EngineSettingsModel(private val store: MutableEngineConnectionList) {
@@ -75,6 +87,8 @@ internal class EngineSettingsModel(private val store: MutableEngineConnectionLis
   private val removed = LinkedHashSet<EngineConnectionId>()
   private val drafts = ArrayList<EngineRow.Draft>()
   private val discovered = LinkedHashMap<EelDescriptor, LinkedHashMap<EngineProviderId, List<EngineCandidate>>>()
+  private val running = LinkedHashSet<DiscoveryKey>()
+  private val problems = LinkedHashMap<DiscoveryKey, @Nls String>()
   private var nextSerial = 0
 
   val rows: List<EngineRow>
@@ -99,11 +113,39 @@ internal class EngineSettingsModel(private val store: MutableEngineConnectionLis
   val isModified: Boolean
     get() = removed.isNotEmpty() || drafts.isNotEmpty() || edits.isNotEmpty()
 
+  /** True while the discovery of a provider runs. */
+  val isDiscovering: Boolean
+    get() = running.isNotEmpty()
+
+  /** The last discovery of each provider and access environment that did not succeed, in the order of their first problem. */
+  val discoveryProblems: List<DiscoveryProblem>
+    get() = problems.map { (key, reason) -> DiscoveryProblem(key.accessEnvironment, key.providerId, reason) }
+
   fun row(key: EngineRowKey): EngineRow? = rows.firstOrNull { it.key == key }
 
-  /** Replaces the candidates that [providerId] found in [accessEnvironment]. */
-  fun onDiscovered(accessEnvironment: EelDescriptor, providerId: EngineProviderId, candidates: List<EngineCandidate>) {
+  /** Marks the discovery of [providerId] in [accessEnvironment] as running. */
+  fun onDiscoveryStarted(accessEnvironment: EelDescriptor, providerId: EngineProviderId) {
+    running += DiscoveryKey(accessEnvironment, providerId)
+  }
+
+  /**
+   * Replaces the candidates that [providerId] found in [accessEnvironment] and ends the running state of that discovery.
+   *
+   * A result that is not a success gives no candidates. A result with a reason of [problemReason] replaces the problem of that discovery.
+   * Each other result removes it.
+   */
+  fun onDiscovered(accessEnvironment: EelDescriptor, providerId: EngineProviderId, result: EngineResult<List<EngineCandidate>>) {
+    val key = DiscoveryKey(accessEnvironment, providerId)
+    running -= key
+    val candidates = when (result) {
+      is EngineResult.Success -> result.value
+      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer,
+      is EngineResult.Failure,
+      -> emptyList()
+    }
     discovered.getOrPut(accessEnvironment) { LinkedHashMap() }[providerId] = candidates
+    val reason = problemReason(result)
+    if (reason == null) problems.remove(key) else problems[key] = reason
   }
 
   fun addDraft(name: @NlsSafe String, providerId: EngineProviderId, accessEnvironment: EelDescriptor): EngineRowKey.Draft {

@@ -111,7 +111,7 @@ internal class FakeProvider(
 ) : EngineProvider {
   override val displayName: String get() = "Fake ${id.value}"
 
-  override suspend fun discover(accessEnvironment: EelDescriptor): List<EngineCandidate> = throw AssertionError("Unexpected discovery")
+  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> = throw AssertionError("Unexpected discovery")
 
   override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = operationsResult(connection)
 }

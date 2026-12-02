@@ -23,6 +23,9 @@ class FixtureCliLauncher(vararg stems: String) : EngineCliLauncher {
   /** When true, [run] answers as a launcher that finds no executable. */
   var absentExecutable: Boolean = false
 
+  /** When not null, [run] gives this result and reads no fixture. For example, a test sets the result of a tool that did not answer. */
+  var runResult: EngineResult<EngineCliOutput>? = null
+
   /** The result of [start]. */
   var startResult: EngineResult<EelProcess> = EngineResult.Success(fakeProcess)
 
@@ -31,6 +34,7 @@ class FixtureCliLauncher(vararg stems: String) : EngineCliLauncher {
     if (absentExecutable) {
       return EngineResult.MissingPrerequisite("no $executable")
     }
+    runResult?.let { return it }
     return EngineResult.Success(fixture(stems.removeFirst()))
   }
 

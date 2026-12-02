@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.settings
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
@@ -8,12 +9,14 @@ import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelPathBoundDescriptor
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.CollectionListModel
 import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.ScrollPaneFactory
@@ -21,7 +24,9 @@ import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBList
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.AlignY
 import com.intellij.ui.dsl.builder.COLUMNS_LARGE
+import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.Row
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
@@ -35,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.Nls
 import javax.swing.JComponent
 import javax.swing.ListSelectionModel
 
@@ -50,6 +56,7 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
   private val listModel = CollectionListModel<EngineRow>()
   private val list = JBList(listModel)
   private val detailHolder = BorderLayoutPanel().withBorder(JBUI.Borders.empty(5, 10))
+  private val noticeHolder = BorderLayoutPanel()
   private var detail: Detail? = null
   private var updatingList = false
 
@@ -90,7 +97,7 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
       .disableUpDownActions()
       .createPanel()
     component = OnePixelSplitter(false, "ContainerEngines.splitter.proportion", 0.3f).apply {
-      firstComponent = decorated
+      firstComponent = BorderLayoutPanel().addToCenter(decorated).addToBottom(noticeHolder)
       secondComponent = ScrollPaneFactory.createScrollPane(detailHolder, true)
     }
   }
@@ -128,11 +135,49 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
 
   private fun startDiscovery(accessEnvironment: EelDescriptor) {
     val modality = ModalityState.current().asContextElement()
-    discovery.start(accessEnvironment) { environment, providerId, candidates ->
+    discovery.start(accessEnvironment, model::onDiscoveryStarted) { environment, providerId, result ->
       withContext(Dispatchers.UI + modality) {
-        model.onDiscovered(environment, providerId, candidates)
+        model.onDiscovered(environment, providerId, result)
         renderList()
+        renderNotices()
       }
+    }
+    renderNotices()
+  }
+
+  /** Shows a busy line while discovery runs, and one line for each provider whose discovery did not succeed. */
+  private fun renderNotices() {
+    noticeHolder.removeAll()
+    val discovering = model.isDiscovering
+    val problems = model.discoveryProblems
+    if (discovering || problems.isNotEmpty()) {
+      val notices = panel {
+        if (discovering) {
+          row {
+            icon(AnimatedIcon.Default.INSTANCE).gap(RightGap.SMALL)
+            comment(ContainerEngineSettingsBundle.message("discovery.running"))
+          }
+        }
+        for (problem in problems) {
+          row {
+            icon(AllIcons.General.Warning).align(AlignY.TOP).gap(RightGap.SMALL)
+            comment(HtmlChunk.text(problemText(problem)).toString())
+          }
+        }
+      }
+      noticeHolder.addToCenter(BorderLayoutPanel().withBorder(JBUI.Borders.empty(4, 8)).addToCenter(notices))
+    }
+    noticeHolder.revalidate()
+    noticeHolder.repaint()
+  }
+
+  private fun problemText(problem: DiscoveryProblem): @Nls String {
+    val provider = EngineProvider.find(problem.providerId)?.displayName ?: problem.providerId.value
+    return if (problem.accessEnvironment == LocalEelDescriptor) {
+      ContainerEngineSettingsBundle.message("discovery.problem", provider, problem.reason)
+    }
+    else {
+      ContainerEngineSettingsBundle.message("discovery.problem.environment", provider, problem.accessEnvironment.name, problem.reason)
     }
   }
 

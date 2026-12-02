@@ -51,7 +51,7 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
   @Test
   fun `discovery finds one candidate for each system connection`() {
     val launcher = FixtureCliLauncher("connection-list")
-    val candidates = runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }
+    val candidates = success(runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }).value
     assertEquals(listOf("podman", "system", "connection", "list", "--format", "json"), launcher.calls.single())
     assertEquals(
       listOf("podman-machine-default", "podman-machine-default-root"),
@@ -63,7 +63,7 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
   @Test
   fun `discovery without system connections finds the native engine`() {
     val launcher = FixtureCliLauncher("ps-all-connection-user")
-    val candidate = runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }.single()
+    val candidate = success(runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }).value.single()
     assertEquals(PodmanConnectionParameters(), PodmanConnectionParameters.of(candidate.parameters))
   }
 

@@ -31,3 +31,14 @@ sealed interface EngineResult<out T> {
    */
   class Failure(val exitCode: Int?, val stderr: @NonNls String) : EngineResult<Nothing>
 }
+
+/** Returns a [EngineResult.Success] with the value that [transform] gives. Each other result stays the same. */
+@ApiStatus.Internal
+inline fun <T, R> EngineResult<T>.mapSuccess(transform: (T) -> R): EngineResult<R> =
+  when (this) {
+    is EngineResult.Success -> EngineResult.Success(transform(value))
+    is EngineResult.Unsupported -> this
+    is EngineResult.MissingPrerequisite -> this
+    is EngineResult.MissingContainer -> this
+    is EngineResult.Failure -> this
+  }

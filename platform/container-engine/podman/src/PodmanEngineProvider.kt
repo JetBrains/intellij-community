@@ -10,6 +10,7 @@ import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.firstConnectorOperations
+import com.intellij.platform.containerEngine.mapSuccess
 import com.intellij.platform.containerEngine.runAndParse
 import com.intellij.platform.eel.EelDescriptor
 import org.jetbrains.annotations.Nls
@@ -25,30 +26,30 @@ internal class PodmanEngineProvider(private val launcher: EngineCliLauncher = Ee
   /**
    * Returns one candidate for each system connection of `podman system connection list`.
    * Without a system connection, the result is one candidate for the native engine.
-   * The result is empty when the CLI is absent or fails.
+   * A CLI that is absent, fails or does not answer gives the result of the launcher or of the parser.
    */
-  override suspend fun discover(accessEnvironment: EelDescriptor): List<EngineCandidate> {
+  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> {
     val arguments = PodmanCli.connectionListArguments()
     val listed = launcher.runAndParse(accessEnvironment, PodmanCli.DEFAULT_EXECUTABLE, arguments, PodmanCli::parseConnections)
-    val connections = when (listed) {
-      is EngineResult.Success -> listed.value
-      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer, is EngineResult.Failure -> return emptyList()
-    }
-    if (connections.isEmpty()) {
-      return listOf(EngineCandidate(
-        name = ContainerEnginePodmanBundle.message("podman.candidate.default.name"),
-        providerId = PODMAN_PROVIDER_ID,
-        accessEnvironment = accessEnvironment,
-        parameters = PodmanConnectionParameters().toMap(),
-      ))
-    }
-    return connections.map { connection ->
-      EngineCandidate(
-        name = ContainerEnginePodmanBundle.message("podman.candidate.name", connection.name),
-        providerId = PODMAN_PROVIDER_ID,
-        accessEnvironment = accessEnvironment,
-        parameters = PodmanConnectionParameters(connection = connection.name).toMap(),
-      )
+    return listed.mapSuccess { connections ->
+      if (connections.isEmpty()) {
+        listOf(EngineCandidate(
+          name = ContainerEnginePodmanBundle.message("podman.candidate.default.name"),
+          providerId = PODMAN_PROVIDER_ID,
+          accessEnvironment = accessEnvironment,
+          parameters = PodmanConnectionParameters().toMap(),
+        ))
+      }
+      else {
+        connections.map { connection ->
+          EngineCandidate(
+            name = ContainerEnginePodmanBundle.message("podman.candidate.name", connection.name),
+            providerId = PODMAN_PROVIDER_ID,
+            accessEnvironment = accessEnvironment,
+            parameters = PodmanConnectionParameters(connection = connection.name).toMap(),
+          )
+        }
+      }
     }
   }
 

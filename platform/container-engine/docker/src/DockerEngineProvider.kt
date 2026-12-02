@@ -10,6 +10,7 @@ import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.firstConnectorOperations
+import com.intellij.platform.containerEngine.mapSuccess
 import com.intellij.platform.containerEngine.runAndParse
 import com.intellij.platform.eel.EelDescriptor
 import org.jetbrains.annotations.Nls
@@ -22,21 +23,22 @@ internal class DockerEngineProvider(private val launcher: EngineCliLauncher = Ee
   override val displayName: @Nls String
     get() = ContainerEngineDockerBundle.message("docker.provider.name")
 
-  /** Returns one candidate for each context of `docker context ls`. The result is empty when the CLI is absent or fails. */
-  override suspend fun discover(accessEnvironment: EelDescriptor): List<EngineCandidate> {
+  /**
+   * Returns one candidate for each context of `docker context ls`.
+   * A CLI that is absent, fails or does not answer gives the result of the launcher or of the parser.
+   */
+  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> {
     val arguments = DockerCli.contextListArguments()
     val listed = launcher.runAndParse(accessEnvironment, DockerCli.DEFAULT_EXECUTABLE, arguments, DockerCli::parseContexts)
-    val contexts = when (listed) {
-      is EngineResult.Success -> listed.value
-      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer, is EngineResult.Failure -> return emptyList()
-    }
-    return contexts.map { context ->
-      EngineCandidate(
-        name = ContainerEngineDockerBundle.message("docker.candidate.name", context.name),
-        providerId = DOCKER_PROVIDER_ID,
-        accessEnvironment = accessEnvironment,
-        parameters = DockerConnectionParameters(context = context.name).toMap(),
-      )
+    return listed.mapSuccess { contexts ->
+      contexts.map { context ->
+        EngineCandidate(
+          name = ContainerEngineDockerBundle.message("docker.candidate.name", context.name),
+          providerId = DOCKER_PROVIDER_ID,
+          accessEnvironment = accessEnvironment,
+          parameters = DockerConnectionParameters(context = context.name).toMap(),
+        )
+      }
     }
   }
 

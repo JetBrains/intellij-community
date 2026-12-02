@@ -49,10 +49,16 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   @Test
   fun `discovery finds one candidate for each context`() {
     val launcher = FixtureCliLauncher("context-ls")
-    val candidates = runBlocking { DockerEngineProvider(launcher).discover(TestAccessEnvironment) }
+    val candidates = success(runBlocking { DockerEngineProvider(launcher).discover(TestAccessEnvironment) }).value
     assertEquals(listOf("docker", "context", "ls", "--format", "json"), launcher.calls.single())
     assertEquals(listOf("colima", "default", "desktop-linux", "podman"), candidates.map { DockerConnectionParameters.of(it.parameters).context })
     assertTrue(candidates.all { it.providerId == DOCKER_PROVIDER_ID && it.accessEnvironment == TestAccessEnvironment })
+  }
+
+  @Test
+  fun `discovery of a CLI without contexts is an empty success`() {
+    val candidates = success(runBlocking { DockerEngineProvider(FixtureCliLauncher("ps-all-empty")).discover(TestAccessEnvironment) }).value
+    assertEquals(emptyList<Any>(), candidates)
   }
 
   companion object {

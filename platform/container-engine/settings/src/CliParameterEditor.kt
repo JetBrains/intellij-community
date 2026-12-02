@@ -6,7 +6,9 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.platform.containerEngine.EngineProviderId
+import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.eel.provider.toEelApi
@@ -29,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.NonNls
+import javax.swing.JEditorPane
 import javax.swing.event.DocumentEvent
 import javax.swing.text.JTextComponent
 
@@ -67,6 +70,7 @@ internal class CliParameterKeys(private val executableKey: @NonNls String, priva
  * The provider section of an engine with a CLI: the automatic detection of the CLI, the path of the CLI, and an editable selector.
  *
  * The choices of the selector come from the CLI in the background. The selector stays editable, so a failed listing does not block the user.
+ * The comment of the selector shows the reason of a failed listing, until a later listing succeeds.
  */
 internal abstract class CliParameterEditor(
   final override val providerId: EngineProviderId,
@@ -78,8 +82,8 @@ internal abstract class CliParameterEditor(
   protected abstract val selectorLabel: @NlsContexts.Label String
   protected abstract val selectorComment: @NlsContexts.DetailedDescription String
 
-  /** Returns the choices of the selector. The result is empty when the CLI is absent or fails. */
-  protected abstract suspend fun listSelectors(accessEnvironment: EelDescriptor, executable: String): List<String>
+  /** Returns the choices of the selector, or the result of a CLI that is absent, fails or does not answer. */
+  protected abstract suspend fun listSelectors(accessEnvironment: EelDescriptor, executable: String): EngineResult<List<String>>
 
   override fun createSection(panel: Panel, context: EngineParameterContext): EngineParameterSection {
     val initial = keys.formOf(context.parameters)
@@ -87,6 +91,7 @@ internal abstract class CliParameterEditor(
     lateinit var automatic: JBCheckBox
     lateinit var executable: JBTextField
     lateinit var selector: ComboBox<String>
+    var selectorCommentPane: JEditorPane? = null
     val choices = CollectionComboBoxModel(listOfNotNull(initial.selector.ifEmpty { null }).toMutableList(), initial.selector)
     var listing: Job? = null
 
@@ -99,11 +104,20 @@ internal abstract class CliParameterEditor(
       val toRun = executableToRun()
       listing = context.scope.launch(modality) {
         delay(delayMillis)
-        val names = listSelectors(context.accessEnvironment, toRun)
+        val listed = listSelectors(context.accessEnvironment, toRun)
+        val names = when (listed) {
+          is EngineResult.Success -> listed.value
+          is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer,
+          is EngineResult.Failure,
+          -> emptyList()
+        }
+        val comment = HtmlBuilder().append(selectorComment)
+        problemReason(listed)?.let { comment.br().append(it) }
         withContext(Dispatchers.UI) {
           val current = selector.editor.item
           choices.replaceAll(names)
           choices.selectedItem = current
+          selectorCommentPane?.text = comment.toString()
         }
       }
     }
@@ -125,8 +139,10 @@ internal abstract class CliParameterEditor(
         executable = textField().text(initial.executable).columns(COLUMNS_LARGE).align(AlignX.FILL).component
       }.enabledIf(!automatic.selected)
       row(selectorLabel) {
-        selector = comboBox(choices).applyToComponent { isEditable = true }.columns(COLUMNS_LARGE).align(AlignX.FILL)
-          .comment(selectorComment).component
+        val selectorCell = comboBox(choices).applyToComponent { isEditable = true }.columns(COLUMNS_LARGE).align(AlignX.FILL)
+          .comment(selectorComment)
+        selector = selectorCell.component
+        selectorCommentPane = selectorCell.comment
       }
     }
 

@@ -8,6 +8,7 @@ import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -35,9 +36,7 @@ class EngineSettingsModelTest {
     val mutex = Mutex()
     coroutineScope {
       val discovery = EngineDiscovery(this) { listOf(FakeProvider(docker, desktop, colima), FakeProvider(podman, machine)) }
-      discovery.start(LocalEelDescriptor) { environment, providerId, candidates ->
-        mutex.withLock { model.onDiscovered(environment, providerId, candidates) }
-      }
+      discovery.startInto(model, mutex)
     }
 
     assertEquals(setOf(desktop, colima, machine), model.rows.map { (it as EngineRow.Detected).candidate }.toSet())
@@ -45,20 +44,128 @@ class EngineSettingsModelTest {
   }
 
   @Test
-  fun `the discovery runs once for each environment, and a failed provider gives no candidates`(): Unit = timeoutRunBlocking {
+  fun `the discovery runs once for each environment, and a failed provider gives no candidates and a problem`(): Unit = timeoutRunBlocking {
     val model = EngineSettingsModel(EngineConnectionStore())
     val provider = FakeProvider(docker, desktop)
     val mutex = Mutex()
     coroutineScope {
       val discovery = EngineDiscovery(this) { listOf(provider, FailingProvider(podman)) }
-      discovery.start(LocalEelDescriptor) { environment, providerId, candidates ->
-        mutex.withLock { model.onDiscovered(environment, providerId, candidates) }
+      discovery.startInto(model, mutex)
+      discovery.start(LocalEelDescriptor, { _, _ -> error("The second start must not start a provider") }) { _, _, _ ->
+        error("The second start must not run the discovery")
       }
-      discovery.start(LocalEelDescriptor) { _, _, _ -> error("The second start must not run the discovery") }
     }
 
     assertEquals(1, provider.calls)
     assertEquals(listOf(EngineRow.Detected(desktop)), model.rows)
+    assertFalse(model.isDiscovering)
+    assertEquals(listOf(DiscoveryProblem(LocalEelDescriptor, podman, failed(null, "no engine"))), model.discoveryProblems)
+  }
+
+  @Test
+  fun `a running discovery is busy until its result comes`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    model.onDiscoveryStarted(LocalEelDescriptor, docker)
+    model.onDiscoveryStarted(LocalEelDescriptor, podman)
+    assertTrue(model.isDiscovering)
+
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop)))
+    assertTrue(model.isDiscovering)
+    model.onDiscovered(LocalEelDescriptor, podman, EngineResult.Success(emptyList()))
+    assertFalse(model.isDiscovering)
+  }
+
+  @Test
+  fun `an absent executable gives its reason`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    model.onDiscoveryStarted(LocalEelDescriptor, docker)
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.MissingPrerequisite("docker is not found in Local."))
+
+    assertEquals(listOf(DiscoveryProblem(LocalEelDescriptor, docker, "docker is not found in Local.")), model.discoveryProblems)
+    assertEquals(emptyList<EngineRow>(), model.rows)
+    assertFalse(model.isDiscovering)
+  }
+
+  @Test
+  fun `a tool that did not answer gives its reason`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    val reason = "podman in Local did not answer in 20 seconds."
+    model.onDiscovered(LocalEelDescriptor, podman, EngineResult.MissingPrerequisite(reason))
+    assertEquals(listOf(DiscoveryProblem(LocalEelDescriptor, podman, reason)), model.discoveryProblems)
+  }
+
+  @Test
+  fun `a failure gives the exit code and the first line of stderr`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Failure(1, "\n  Error: the host is down  \nmore details\n"))
+    assertEquals(listOf(failed(1, "Error: the host is down")), model.discoveryProblems.map { it.reason })
+    assertEquals("The CLI failed (exit code 1): Error: the host is down", model.discoveryProblems.single().reason)
+
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Failure(125, " \n"))
+    assertEquals(ContainerEngineSettingsBundle.message("problem.cli.failed.exit.code", "125"), model.discoveryProblems.single().reason)
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Failure(null, ""))
+    assertEquals(ContainerEngineSettingsBundle.message("problem.cli.failed"), model.discoveryProblems.single().reason)
+  }
+
+  @Test
+  fun `a success without candidates is not a problem`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    model.onDiscoveryStarted(LocalEelDescriptor, docker)
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(emptyList()))
+    assertEquals(emptyList<DiscoveryProblem>(), model.discoveryProblems)
+    assertEquals(emptyList<EngineRow>(), model.rows)
+    assertFalse(model.isDiscovering)
+  }
+
+  @Test
+  fun `a success after a failure clears the problem and shows the candidates`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Failure(1, "Error"))
+    assertEquals(1, model.discoveryProblems.size)
+
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop)))
+    assertEquals(emptyList<DiscoveryProblem>(), model.discoveryProblems)
+    assertEquals(listOf(EngineRow.Detected(desktop)), model.rows)
+  }
+
+  @Test
+  fun `a failure after a success drops the candidates`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop)))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.MissingPrerequisite("gone"))
+    assertEquals(emptyList<EngineRow>(), model.rows)
+    assertEquals(listOf("gone"), model.discoveryProblems.map { it.reason })
+  }
+
+  @Test
+  fun `two providers with different outcomes`(): Unit = timeoutRunBlocking {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    val mutex = Mutex()
+    coroutineScope {
+      val providers = listOf(
+        FakeProvider(docker, EngineResult.Failure(1, "Cannot reach the host")),
+        FakeProvider(podman, EngineResult.Success(listOf(machine))),
+      )
+      val discovery = EngineDiscovery(this) { providers }
+      discovery.startInto(model, mutex)
+    }
+
+    assertEquals(listOf(DiscoveryProblem(LocalEelDescriptor, docker, failed(1, "Cannot reach the host"))), model.discoveryProblems)
+    assertEquals(listOf(EngineRow.Detected(machine)), model.rows)
+    assertFalse(model.isDiscovering)
+  }
+
+  @Test
+  fun `the problems of two access environments stay apart`() {
+    val model = EngineSettingsModel(EngineConnectionStore())
+    val other = object : EelDescriptor {
+      override val name: String = "other"
+      override val osFamily: EelOsFamily = EelOsFamily.Posix
+    }
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.MissingPrerequisite("local"))
+    model.onDiscovered(other, docker, EngineResult.MissingPrerequisite("other"))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(emptyList()))
+    assertEquals(listOf(DiscoveryProblem(other, docker, "other")), model.discoveryProblems)
   }
 
   @Test
@@ -66,7 +173,7 @@ class EngineSettingsModelTest {
     val store = EngineConnectionStore()
     store.add("My Docker", docker, LocalEelDescriptor, desktop.parameters)
     val model = EngineSettingsModel(store)
-    model.onDiscovered(LocalEelDescriptor, docker, listOf(desktop, colima))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop, colima)))
 
     assertEquals(listOf("My Docker", colima.name), model.rows.map { it.name })
     assertFalse(model.isModified)
@@ -76,7 +183,7 @@ class EngineSettingsModelTest {
   fun `an added candidate becomes a draft in its place and apply saves it`() {
     val store = EngineConnectionStore()
     val model = EngineSettingsModel(store)
-    model.onDiscovered(LocalEelDescriptor, docker, listOf(desktop, colima))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop, colima)))
 
     val draftKey = model.adopt(EngineRowKey.Detected(desktop))!!
     assertTrue(model.isModified)
@@ -99,7 +206,7 @@ class EngineSettingsModelTest {
   @Test
   fun `reset returns an added candidate to the detected state and drops a manual draft`() {
     val model = EngineSettingsModel(EngineConnectionStore())
-    model.onDiscovered(LocalEelDescriptor, docker, listOf(desktop))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop)))
     val adopted = model.adopt(EngineRowKey.Detected(desktop))!!
     model.setName(adopted, "Renamed")
     model.addDraft("Podman", podman, LocalEelDescriptor)
@@ -133,7 +240,7 @@ class EngineSettingsModelTest {
     val store = EngineConnectionStore()
     val connection = store.add("Docker", docker, LocalEelDescriptor, desktop.parameters)
     val model = EngineSettingsModel(store)
-    model.onDiscovered(LocalEelDescriptor, docker, listOf(desktop))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop)))
     assertEquals(listOf(EngineRow.Saved(connection)), model.rows)
 
     assertTrue(model.remove(EngineRowKey.Saved(connection.id)))
@@ -180,7 +287,7 @@ class EngineSettingsModelTest {
   @Test
   fun `a removed added candidate is detected again`() {
     val model = EngineSettingsModel(EngineConnectionStore())
-    model.onDiscovered(LocalEelDescriptor, docker, listOf(desktop))
+    model.onDiscovered(LocalEelDescriptor, docker, EngineResult.Success(listOf(desktop)))
     val draft = model.adopt(EngineRowKey.Detected(desktop))!!
     assertTrue(model.remove(draft))
     assertEquals(listOf(EngineRow.Detected(desktop)), model.rows)
@@ -215,14 +322,27 @@ class EngineSettingsModelTest {
     assertEquals(CliParameterForm(automatic = true, executable = "", selector = ""), keys.formOf(emptyMap()))
   }
 
-  private class FakeProvider(override val id: EngineProviderId, vararg val candidates: EngineCandidate) : EngineProvider {
+  /** Starts the discovery in the local environment and gives each event to [model]. The test runs in one thread. */
+  private fun EngineDiscovery.startInto(model: EngineSettingsModel, mutex: Mutex) {
+    start(LocalEelDescriptor, model::onDiscoveryStarted) { environment, providerId, result ->
+      mutex.withLock { model.onDiscovered(environment, providerId, result) }
+    }
+  }
+
+  private fun failed(exitCode: Int?, line: String): String =
+    if (exitCode == null) ContainerEngineSettingsBundle.message("problem.cli.failed.output", line)
+    else ContainerEngineSettingsBundle.message("problem.cli.failed.exit.code.output", exitCode.toString(), line)
+
+  private class FakeProvider(override val id: EngineProviderId, val result: EngineResult<List<EngineCandidate>>) : EngineProvider {
+    constructor(id: EngineProviderId, vararg candidates: EngineCandidate) : this(id, EngineResult.Success(candidates.toList()))
+
     var calls = 0
 
     override val displayName: String get() = id.value
 
-    override suspend fun discover(accessEnvironment: EelDescriptor): List<EngineCandidate> {
+    override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> {
       calls++
-      return candidates.filter { it.accessEnvironment == accessEnvironment }
+      return result
     }
 
     override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = EngineResult.Unsupported
@@ -231,7 +351,8 @@ class EngineSettingsModelTest {
   private class FailingProvider(override val id: EngineProviderId) : EngineProvider {
     override val displayName: String get() = id.value
 
-    override suspend fun discover(accessEnvironment: EelDescriptor): List<EngineCandidate> = throw IllegalStateException("no engine")
+    override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
+      throw IllegalStateException("no engine")
 
     override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = EngineResult.Unsupported
   }

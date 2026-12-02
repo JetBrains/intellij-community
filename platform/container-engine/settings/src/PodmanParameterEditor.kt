@@ -3,6 +3,7 @@ package com.intellij.platform.containerEngine.settings
 
 import com.intellij.platform.containerEngine.EelEngineCliLauncher
 import com.intellij.platform.containerEngine.EngineResult
+import com.intellij.platform.containerEngine.mapSuccess
 import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
 import com.intellij.platform.containerEngine.podman.PodmanCli
 import com.intellij.platform.containerEngine.podman.PodmanConnectionParameters
@@ -19,12 +20,9 @@ internal class PodmanParameterEditor : CliParameterEditor(PODMAN_PROVIDER_ID, KE
   override val selectorLabel: String get() = ContainerEngineSettingsBundle.message("podman.connection.label")
   override val selectorComment: String get() = ContainerEngineSettingsBundle.message("podman.connection.comment")
 
-  override suspend fun listSelectors(accessEnvironment: EelDescriptor, executable: String): List<String> =
-    when (val listed = EelEngineCliLauncher.runAndParse(accessEnvironment, executable, PodmanCli.connectionListArguments(),
-                                                         PodmanCli::parseConnections)) {
-      is EngineResult.Success -> listed.value.map { it.name }
-      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer, is EngineResult.Failure -> emptyList()
-    }
+  override suspend fun listSelectors(accessEnvironment: EelDescriptor, executable: String): EngineResult<List<String>> =
+    EelEngineCliLauncher.runAndParse(accessEnvironment, executable, PodmanCli.connectionListArguments(), PodmanCli::parseConnections)
+      .mapSuccess { connections -> connections.map { it.name } }
 
   companion object {
     val KEYS: CliParameterKeys = CliParameterKeys(PodmanConnectionParameters.EXECUTABLE_KEY, PodmanConnectionParameters.CONNECTION_KEY)

@@ -177,9 +177,31 @@ abstract class EngineCliContractTest {
   // region The provider
 
   @Test
-  fun `discovery without the executable finds nothing`() {
+  fun `discovery without the executable gives the missing prerequisite of the launcher`() {
     val launcher = FixtureCliLauncher().apply { absentExecutable = true }
-    assertEquals(emptyList<Any>(), runBlocking { provider(launcher).discover(TestAccessEnvironment) })
+    val result = runBlocking { provider(launcher).discover(TestAccessEnvironment) }
+    assertEquals("no $defaultExecutable", assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result).reason)
+  }
+
+  @Test
+  fun `discovery gives the result of a tool that did not answer`() {
+    val timeout = EngineResult.MissingPrerequisite("$defaultExecutable did not answer")
+    val launcher = FixtureCliLauncher().apply { runResult = timeout }
+    assertSame(timeout, runBlocking { provider(launcher).discover(TestAccessEnvironment) })
+  }
+
+  @Test
+  fun `discovery of a failing tool is a failure with the exit code and stderr`() {
+    val result = runBlocking { provider(FixtureCliLauncher("exec-exited")).discover(TestAccessEnvironment) }
+    val failure = assertInstanceOf(EngineResult.Failure::class.java, result)
+    assertEquals(otherErrorExitCode, failure.exitCode)
+    assertEquals(FixtureCliLauncher.fixture("exec-exited").stderr, failure.stderr)
+  }
+
+  @Test
+  fun `discovery of malformed output is a failure`() {
+    val result = runBlocking { provider(FixtureCliLauncher("version-server")).discover(TestAccessEnvironment) }
+    assertEquals(0, assertInstanceOf(EngineResult.Failure::class.java, result).exitCode)
   }
 
   @Test
