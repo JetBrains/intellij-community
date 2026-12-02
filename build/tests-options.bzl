@@ -37,13 +37,16 @@ JAVA_TEST_ARGS = [
 ]
 
 # The JVM of an Air test compiles with C1 only. The JIT threads of C2 use more CPU than the short tests gain from C2.
-# The tag `jvm-c2` on a jps_test target keeps C2 for it.
-C1_ONLY_JVM_FLAGS = ["-XX:TieredStopAtLevel=1"]
+# The tag `jvm-c2` on a jps_test target keeps C2 for it. With C1 only, the JVM reserves a code cache of 48 MB instead of
+# 240 MB. An Air test JVM fills the small cache, and each fill starts a collection that unloads compiled code. The flag
+# gives the code cache the size of a JVM with C2.
+C1_ONLY_JVM_FLAGS = ["-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=240m"]
 
 # The JVM of an Air test uses the fonts of the JBR without a version check against the fonts of the system. On macOS, the
 # check asks CoreText about each JBR font when the first editor of the JVM creates the font manager. JetBrains Light
-# ships the same flag.
-AIR_TEST_JVM_FLAGS = ["-Djava2d.font.noVersionCheck=true"]
+# ships the same flag. The first metaspace collection of an Air test JVM comes at 256 MB, as in JetBrains Light. At the
+# default mark of 21 MB, the JVM collects again and again while it loads the classes of the application.
+AIR_TEST_JVM_FLAGS = ["-Djava2d.font.noVersionCheck=true", "-XX:MetaspaceSize=256m"]
 
 # The JUnit settings of `jps_test(junit_parallel = <threads>)`: the top-level classes run in that many parallel threads, and
 # the tests of one class run one after another. A class with `@TestApplication` is `@Isolated`, so no other test runs
