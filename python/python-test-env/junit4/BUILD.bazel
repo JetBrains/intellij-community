@@ -44,7 +44,6 @@ jvm_library(
         "//python:python-community-impl",
         "//platform/execution-impl",
         "//platform/ide-core",
-        "//libraries/junit4",
         "//libraries/kotlinx/coroutines/core",
         "//commandInterface",
         "//platform/consoleView/impl",
