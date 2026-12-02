@@ -147,9 +147,12 @@ open class SelfElementInfo internal constructor(
   override val documentToSynchronize: Document?
     get() = ourFileDocManager.getCachedDocument(virtualFile)
 
-  override fun restoreElement(manager: SmartPointerManagerEx): PsiElement? {
+  override fun restoreElement(manager: SmartPointerManagerEx): PsiElement? =
+    restoreElement(manager, InternalPsiVersioning.isInsideVersioningButNotLocks())
+
+  internal fun restoreElement(manager: SmartPointerManagerEx, insideVersioning: Boolean): PsiElement? {
     val segment = getPsiRange(manager) ?: return null
-    val file = restoreFile(manager)?.takeIf { it.isValid } ?: return null
+    val file = restoreFile(manager, insideVersioning)?.takeIf { it.isValid } ?: return null
     return actualIdentikit.findPsiElement(file, segment.startOffset, segment.endOffset)
   }
 
@@ -157,10 +160,13 @@ open class SelfElementInfo internal constructor(
 
   private fun calcPsiRange(): TextRange? = psiRange
 
-  override fun restoreFile(manager: SmartPointerManagerEx): PsiFile? {
+  override fun restoreFile(manager: SmartPointerManagerEx): PsiFile? =
+    restoreFile(manager, InternalPsiVersioning.isInsideVersioningButNotLocks())
+
+  internal fun restoreFile(manager: SmartPointerManagerEx, insideVersioning: Boolean): PsiFile? {
     val language = elementIdentikit.fileLanguage ?: return null
     val holder = fileHolder
-    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+    if (insideVersioning) {
       return restoreFileInVersionedEnvironment(holder, manager.project, language)
     }
 
@@ -324,11 +330,10 @@ open class SelfElementInfo internal constructor(
       }
     }
 
-    internal fun restoreVFile(virtualFile: VirtualFile): VirtualFile? {
-      if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
-        // no access to VFS inside versioning
-        return virtualFile
-      }
+    /**
+     * Replaces an invalid [virtualFile] with the child of the same name in its valid parent.
+     */
+    private fun restoreVFile(virtualFile: VirtualFile): VirtualFile? {
       if (virtualFile.isValid()) {
         return virtualFile
       }

@@ -63,15 +63,15 @@ internal class AnchorElementInfo : SelfElementInfo {
     if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
       // At this point, it is not allowed to touch stubs in versioned environment, and the PSI restoration should be performed by syntax trees
       // since AnchorElementInfo extends SelfElementInfo, we can directly reuse the functionality provided by the parent class
-      return super.restoreElement(manager)
+      return restoreElement(manager, insideVersioning = true)
     }
     val typeAndId = myStubElementTypeAndId
     val stubId = typeAndId.toInt()
     if (stubId == -1) {
-      return super.restoreElement(manager)
+      return restoreElement(manager, insideVersioning = false)
     }
 
-    val file = restoreFile(manager) as? PsiFileWithStubSupport ?: return null
+    val file = restoreFile(manager, insideVersioning = false) as? PsiFileWithStubSupport ?: return null
     val index = (typeAndId shr 32).toShort()
     val stubElementType = IElementType.find(index)
     return PsiAnchor.restoreFromStubIndex(file, stubId, stubElementType, false)
