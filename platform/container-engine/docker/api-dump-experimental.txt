@@ -1,0 +1,82 @@
+*f:com.intellij.platform.containerEngine.docker.eel.DockerContainerEelDescriptor
+- com.intellij.platform.containerEngine.docker.eel.DockerEelDescriptor
+- <init>(com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation):V
+- equals(java.lang.Object):Z
+- getContainerIdentifier-K9Ofh9A():java.lang.String
+- getEndpoint():java.lang.String
+- getName():java.lang.String
+- hashCode():I
+*f:com.intellij.platform.containerEngine.docker.eel.DockerDevcontainerEelDescriptor
+- com.intellij.platform.containerEngine.docker.eel.DockerEelDescriptor
+- <init>(com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation):V
+- equals(java.lang.Object):Z
+- getContainerIdentifier-10r5F-s():java.lang.String
+- getEndpoint():java.lang.String
+- getName():java.lang.String
+- hashCode():I
+*:com.intellij.platform.containerEngine.docker.eel.DockerEelDescriptor
+- com.intellij.platform.eel.EelDescriptor
+- com.intellij.platform.eel.EelPathBoundDescriptor
+- a:getContainerIdentifier():com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier
+- a:getEndpoint():java.lang.String
+- a:getIdentityKey():java.lang.String
+- getOsFamily():com.intellij.platform.eel.EelOsFamily
+- getRootPath():java.nio.file.Path
+- a:getRootPathString():java.lang.String
+*:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
+- *sf:Companion:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$Companion
+- a:buildRootPath(com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier,java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
+- a:getPathPrefix():java.lang.String
+- a:matches(java.lang.String):Z
+- a:parse(java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
+*f:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$Companion
+- f:detect(java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
+- f:detect(java.lang.String,Z):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
+*:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier
+- a:getValue():java.lang.String
+*f:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier$DevcontainerId
+- com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier
+- bsf:box-impl(java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier$DevcontainerId
+- s:constructor-impl(java.lang.String):java.lang.String
+- equals(java.lang.Object):Z
+- s:equals-impl(java.lang.String,java.lang.Object):Z
+- sf:equals-impl0(java.lang.String,java.lang.String):Z
+- getValue():java.lang.String
+- hashCode():I
+- s:hashCode-impl(java.lang.String):I
+- s:toString-impl(java.lang.String):java.lang.String
+- bf:unbox-impl():java.lang.String
+*f:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier$Id
+- com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier
+- bsf:box-impl(java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier$Id
+- s:constructor-impl(java.lang.String):java.lang.String
+- equals(java.lang.Object):Z
+- s:equals-impl(java.lang.String,java.lang.Object):Z
+- sf:equals-impl0(java.lang.String,java.lang.String):Z
+- getValue():java.lang.String
+- hashCode():I
+- s:hashCode-impl(java.lang.String):I
+- s:toString-impl(java.lang.String):java.lang.String
+- bf:unbox-impl():java.lang.String
+*f:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$Devcontainer
+- com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
+- <init>():V
+- buildRootPath(com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier,java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
+- getPathPrefix():java.lang.String
+- matches(java.lang.String):Z
+- parse(java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
+*f:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
+- equals(java.lang.Object):Z
+- f:getContainerIdentifier():com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier
+- f:getEndpoint():java.lang.String
+- f:getInnerPath():java.lang.String
+- f:getPrefix():java.lang.String
+- f:getStringRoot():java.lang.String
+- hashCode():I
+*f:com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$Standard
+- com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
+- <init>():V
+- buildRootPath(com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$ContainerIdentifier,java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
+- getPathPrefix():java.lang.String
+- matches(java.lang.String):Z
+- parse(java.lang.String):com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat$PathRepresentation
