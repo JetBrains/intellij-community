@@ -29,12 +29,7 @@
       "remote-dev",
       "split-mode-debug-run-config"
     ],
-    "teamcity": [
-      "find-test-on-teamcity",
-      "fix-project-leak-from-tc-report",
-      "mute-teamcity-test",
-      "teamcity-batch-verify"
-    ],
+    "teamcity": ["fix-project-leak-from-tc-report"],
     "toolbox": ["tbx-update-jetbrainsd"],
     "ui": [
       "compose-ui",
