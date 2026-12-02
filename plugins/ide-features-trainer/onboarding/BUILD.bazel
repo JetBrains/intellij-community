@@ -1,5 +1,10 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.featuresTrainer.onboarding` start
+content_module_jar(module = ":onboarding")
+### auto-generated section `dev intellij.featuresTrainer.onboarding` end
 
 ### auto-generated section `build intellij.featuresTrainer.onboarding` start
 jvm_library(
