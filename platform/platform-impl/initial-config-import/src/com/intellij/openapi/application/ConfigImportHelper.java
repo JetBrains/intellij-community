@@ -897,7 +897,7 @@ public final class ConfigImportHelper {
     return oldPluginsDir;
   }
 
-  /// **Note:** do not call directly; use [ConfigImportHelperBaseTest#doImport] instead.
+  /// **Note:** do not call directly. In a test, use `doImport` of the `configImportFixture()` test fixture instead.
   @VisibleForTesting
   public static void doImport(
     @NotNull Path oldConfigDir,
