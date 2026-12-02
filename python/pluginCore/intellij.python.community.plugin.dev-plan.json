@@ -254,33 +254,7 @@
             "module": "intellij.python.community.communityOnly"
         },
         {
-            "destination": "lib/python-ce.jar",
-            "recipe": {
-                "sources": [
-                    {
-                        "input": "descriptor:intellij.python.community.plugin",
-                        "kind": "file",
-                        "filter": "none",
-                        "entry": "META-INF/plugin.xml",
-                        "options": [
-                            "patch"
-                        ]
-                    },
-                    {
-                        "input": "intellij.python.community.plugin",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    },
-                    {
-                        "input": "intellij.commandInterface",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    }
-                ],
-                "writer": {
-                    "mergeEntities": true
-                }
-            }
+            "module": "intellij.commandInterface"
         },
         {
             "module": "intellij.python.community.plugin.impl"
@@ -443,6 +417,30 @@
                         "input": "@lib//:libraries-tuweni-toml-tuweni-toml",
                         "kind": "library",
                         "filter": "library-v1"
+                    }
+                ],
+                "writer": {
+                    "mergeEntities": true
+                }
+            }
+        },
+        {
+            "destination": "lib/python-ce.jar",
+            "recipe": {
+                "sources": [
+                    {
+                        "input": "descriptor:intellij.python.community.plugin",
+                        "kind": "file",
+                        "filter": "none",
+                        "entry": "META-INF/plugin.xml",
+                        "options": [
+                            "patch"
+                        ]
+                    },
+                    {
+                        "input": "intellij.python.community.plugin",
+                        "kind": "module",
+                        "filter": "module-v1"
                     }
                 ],
                 "writer": {

@@ -1,4 +1,4 @@
-<idea-plugin visibility="public" package="com.intellij.commandInterface">
+<idea-plugin visibility="public">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <!-- The module is backend-only: it registers a parser, an inspection, and a reference contributor. -->

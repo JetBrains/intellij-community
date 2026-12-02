@@ -180,7 +180,6 @@ dist_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
-        "//commandInterface:commandInterface.jar": "intellij.commandInterface",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -262,6 +261,7 @@ dist_complex_plugin(
         "//python/pluginMinor:community-plugin-minor_content_module_jar",
         "//python/pluginMinorRider:community-plugin-minorRider_content_module_jar",
         "//python/intellij.python.community.communityOnly:community-communityOnly_content_module_jar",
+        "//commandInterface:commandInterface_content_module_jar",
         "//python/pluginCore/impl:impl_content_module_jar",
         "//python/pluginJava:community-plugin-java_content_module_jar",
         "//python/python-copyright:copyright_content_module_jar",
@@ -298,10 +298,7 @@ dist_complex_plugin(
     platforms = ["windows_x64"],
     remainder_executables = ["{platform:destination}"],
     remainder_files = {
-        "lib/python-ce.jar": [
-            "intellij.python.community.plugin",
-            "intellij.commandInterface",
-        ],
+        "lib/python-ce.jar": ["intellij.python.community.plugin"],
         "{platform:destination}": [],
     },
     remainder_trees = [
@@ -328,7 +325,6 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
-        "//commandInterface:commandInterface.jar": "intellij.commandInterface",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -410,6 +406,7 @@ dist_complex_plugin(
         "//python/pluginMinor:community-plugin-minor_content_module_jar",
         "//python/pluginMinorRider:community-plugin-minorRider_content_module_jar",
         "//python/intellij.python.community.communityOnly:community-communityOnly_content_module_jar",
+        "//commandInterface:commandInterface_content_module_jar",
         "//python/pluginCore/impl:impl_content_module_jar",
         "//python/pluginJava:community-plugin-java_content_module_jar",
         "//python/python-copyright:copyright_content_module_jar",
@@ -446,10 +443,7 @@ dist_complex_plugin(
     platforms = ["windows_aarch64"],
     remainder_executables = ["{platform:destination}"],
     remainder_files = {
-        "lib/python-ce.jar": [
-            "intellij.python.community.plugin",
-            "intellij.commandInterface",
-        ],
+        "lib/python-ce.jar": ["intellij.python.community.plugin"],
         "{platform:destination}": [],
     },
     remainder_trees = [
@@ -476,7 +470,6 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
-        "//commandInterface:commandInterface.jar": "intellij.commandInterface",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -558,6 +551,7 @@ dist_complex_plugin(
         "//python/pluginMinor:community-plugin-minor_content_module_jar",
         "//python/pluginMinorRider:community-plugin-minorRider_content_module_jar",
         "//python/intellij.python.community.communityOnly:community-communityOnly_content_module_jar",
+        "//commandInterface:commandInterface_content_module_jar",
         "//python/pluginCore/impl:impl_content_module_jar",
         "//python/pluginJava:community-plugin-java_content_module_jar",
         "//python/python-copyright:copyright_content_module_jar",
@@ -594,10 +588,7 @@ dist_complex_plugin(
     platforms = ["darwin_x64"],
     remainder_executables = ["{platform:destination}"],
     remainder_files = {
-        "lib/python-ce.jar": [
-            "intellij.python.community.plugin",
-            "intellij.commandInterface",
-        ],
+        "lib/python-ce.jar": ["intellij.python.community.plugin"],
         "{platform:destination}": [],
     },
     remainder_trees = [
@@ -624,7 +615,6 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
-        "//commandInterface:commandInterface.jar": "intellij.commandInterface",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -706,6 +696,7 @@ dist_complex_plugin(
         "//python/pluginMinor:community-plugin-minor_content_module_jar",
         "//python/pluginMinorRider:community-plugin-minorRider_content_module_jar",
         "//python/intellij.python.community.communityOnly:community-communityOnly_content_module_jar",
+        "//commandInterface:commandInterface_content_module_jar",
         "//python/pluginCore/impl:impl_content_module_jar",
         "//python/pluginJava:community-plugin-java_content_module_jar",
         "//python/python-copyright:copyright_content_module_jar",
@@ -742,10 +733,7 @@ dist_complex_plugin(
     platforms = ["darwin_aarch64"],
     remainder_executables = ["{platform:destination}"],
     remainder_files = {
-        "lib/python-ce.jar": [
-            "intellij.python.community.plugin",
-            "intellij.commandInterface",
-        ],
+        "lib/python-ce.jar": ["intellij.python.community.plugin"],
         "{platform:destination}": [],
     },
     remainder_trees = [
@@ -772,7 +760,6 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
-        "//commandInterface:commandInterface.jar": "intellij.commandInterface",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -854,6 +841,7 @@ dist_complex_plugin(
         "//python/pluginMinor:community-plugin-minor_content_module_jar",
         "//python/pluginMinorRider:community-plugin-minorRider_content_module_jar",
         "//python/intellij.python.community.communityOnly:community-communityOnly_content_module_jar",
+        "//commandInterface:commandInterface_content_module_jar",
         "//python/pluginCore/impl:impl_content_module_jar",
         "//python/pluginJava:community-plugin-java_content_module_jar",
         "//python/python-copyright:copyright_content_module_jar",
@@ -890,10 +878,7 @@ dist_complex_plugin(
     platforms = ["linux_x64"],
     remainder_executables = ["{platform:destination}"],
     remainder_files = {
-        "lib/python-ce.jar": [
-            "intellij.python.community.plugin",
-            "intellij.commandInterface",
-        ],
+        "lib/python-ce.jar": ["intellij.python.community.plugin"],
         "{platform:destination}": [],
     },
     remainder_trees = [
@@ -920,7 +905,6 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
-        "//commandInterface:commandInterface.jar": "intellij.commandInterface",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -1002,6 +986,7 @@ dist_complex_plugin(
         "//python/pluginMinor:community-plugin-minor_content_module_jar",
         "//python/pluginMinorRider:community-plugin-minorRider_content_module_jar",
         "//python/intellij.python.community.communityOnly:community-communityOnly_content_module_jar",
+        "//commandInterface:commandInterface_content_module_jar",
         "//python/pluginCore/impl:impl_content_module_jar",
         "//python/pluginJava:community-plugin-java_content_module_jar",
         "//python/python-copyright:copyright_content_module_jar",
@@ -1038,10 +1023,7 @@ dist_complex_plugin(
     platforms = ["linux_aarch64"],
     remainder_executables = ["{platform:destination}"],
     remainder_files = {
-        "lib/python-ce.jar": [
-            "intellij.python.community.plugin",
-            "intellij.commandInterface",
-        ],
+        "lib/python-ce.jar": ["intellij.python.community.plugin"],
         "{platform:destination}": [],
     },
     remainder_trees = [
