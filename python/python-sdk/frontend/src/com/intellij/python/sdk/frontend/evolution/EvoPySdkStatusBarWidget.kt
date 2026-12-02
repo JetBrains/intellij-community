@@ -136,19 +136,21 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val model = targetProject.service<PyInterpreterWidgetModel>()
     val structure = model.structure.value ?: return WidgetState.HIDDEN
     val target = forFile(structure, file) ?: return WidgetState.HIDDEN
-    val shown = shown?.takeIf { it.project === targetProject && it.target.key == target.key }
+    val dataKey = structure.dataKeyOf(target)
+    val shown = shown?.takeIf { it.project === targetProject && it.structure.dataKeyOf(it.target) == dataKey }
+    val configuring = shown?.configuring ?: model.lock.value.configuring
+    val data = shown?.data ?: model.data(dataKey).value
 
-    if (shown?.configuring == true) {
+    if (configuring) {
       // Keep the widget enabled so its dynamic (self-animating) icon is painted directly — a disabled widget would
       // paint a static cached grayscale copy instead. The popup is blocked separately in createPopup while configuring.
       return WidgetState(
         PySdkFrontendBundle.message("evo.sdk.status.bar.configuring.description"),
         PySdkFrontendBundle.message("evo.sdk.status.bar.configuring.title"),
         true,
-      ).apply { icon = configuringIcon(targetProject, shown.data) }
+      ).apply { icon = configuringIcon(targetProject, data) }
     }
 
-    val data = shown?.data
     if (data == null || data.current == null && data.loading) {
       // The interpreter is still being fetched — a neutral animated "loading" state, not the "No interpreter" warning.
       return WidgetState(
@@ -182,7 +184,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   override fun createPopup(context: DataContext): ListPopup? {
     val shown = shown ?: return null
-    if (shown.project !== targetProject()) return null
+    val targetProject = targetProject() ?: return null
+    val current = targetProject.service<PyInterpreterWidgetModel>().structure.value ?: return null
+    if (shown.project !== targetProject || forFile(current, getSelectedFile())?.key != shown.target.key) return null
     if (shown.configuring) return null // no popup while a configuration is in progress
     val data = shown.data ?: return null
     val structure = shown.structure
