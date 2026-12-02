@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.updateSettings.impl.productMigration
 
+import com.intellij.openapi.application.productMigration.DEFAULT_REDIRECT_WIDTH
+import com.intellij.openapi.application.productMigration.MAX_REDIRECT_WIDTH
+import com.intellij.openapi.application.productMigration.MIN_REDIRECT_WIDTH
 import com.intellij.openapi.application.productMigration.MigrationRedirectTexts
 import com.intellij.openapi.util.NlsSafe
 import kotlinx.serialization.Serializable
@@ -30,6 +33,20 @@ class MigrationImages(val sourceLogo: MigrationImage, val targetLogo: MigrationI
 class MigrationLink(val text: @NlsSafe String, val url: String)
 
 /**
+ * A benefit of the move: a title, an optional second line, and an optional icon.
+ * A benefit with no [icon] shows with a bullet.
+ */
+@ApiStatus.Internal
+class MigrationBenefit(
+  val title: @NlsSafe String,
+  val detail: @NlsSafe String?,
+  /** An icon from the server. It wins over [platformIcon]. */
+  val icon: MigrationImage?,
+  /** The path of an icon of the IDE, for example `expui/general/language.svg`. */
+  val platformIcon: String?,
+)
+
+/**
  * The texts of the migration offer in one locale. Each text is plain text, not HTML.
  */
 @ApiStatus.Internal
@@ -40,7 +57,15 @@ class MigrationOfferTexts(
   val learnMore: MigrationLink?,
   val primaryButton: @NlsSafe String,
   val secondaryButton: @NlsSafe String,
+  /** When it is not empty, the dialog shows it instead of [bullets]. An older IDE does not know it and shows [bullets]. */
+  val benefits: List<MigrationBenefit> = emptyList(),
+  /** The width of the offer window in points. The client keeps it between [MIN_OFFER_WIDTH] and [MAX_OFFER_WIDTH]. */
+  val width: Int = DEFAULT_OFFER_WIDTH,
 )
+
+internal const val MIN_OFFER_WIDTH = 400
+internal const val MAX_OFFER_WIDTH = 600
+internal const val DEFAULT_OFFER_WIDTH = 500
 
 /**
  * The texts of the notification after the install, in one locale. Each text is plain text, not HTML.
@@ -160,6 +185,14 @@ private fun OfferDto.toModel(allowFileUrls: Boolean): MigrationOfferTexts? {
     val text = link.text?.takeIf { it.isNotBlank() } ?: return null
     MigrationLink(text, checkedUrl(link.url ?: return null, allowFileUrls))
   }
+  val benefits = benefits.map { benefit ->
+    MigrationBenefit(
+      title = benefit.title?.takeIf { it.isNotBlank() } ?: return null,
+      detail = benefit.detail?.takeIf { it.isNotBlank() },
+      icon = benefit.icon?.toModel("benefits.icon", allowFileUrls),
+      platformIcon = benefit.platformIcon?.takeIf { it.startsWith("expui/") && it.endsWith(".svg") && ".." !in it },
+    )
+  }
   return MigrationOfferTexts(
     title = title?.takeIf { it.isNotBlank() } ?: return null,
     body = body?.takeIf { it.isNotBlank() } ?: return null,
@@ -167,6 +200,8 @@ private fun OfferDto.toModel(allowFileUrls: Boolean): MigrationOfferTexts? {
     learnMore = learnMore,
     primaryButton = primaryButton?.takeIf { it.isNotBlank() } ?: return null,
     secondaryButton = secondaryButton?.takeIf { it.isNotBlank() } ?: return null,
+    benefits = benefits,
+    width = (width ?: DEFAULT_OFFER_WIDTH).coerceIn(MIN_OFFER_WIDTH, MAX_OFFER_WIDTH),
   )
 }
 
@@ -185,6 +220,7 @@ private fun RedirectDto.toModel(): MigrationRedirectTexts? {
     title = title?.takeIf { it.isNotBlank() } ?: return null,
     body = body?.takeIf { it.isNotBlank() } ?: return null,
     primaryButton = primaryButton?.takeIf { it.isNotBlank() } ?: return null,
+    width = (width ?: DEFAULT_REDIRECT_WIDTH).coerceIn(MIN_REDIRECT_WIDTH, MAX_REDIRECT_WIDTH),
   )
 }
 
@@ -221,10 +257,15 @@ private class OfferDto(
   val title: String? = null,
   val body: String? = null,
   val bullets: List<String> = emptyList(),
+  val benefits: List<BenefitDto> = emptyList(),
+  val width: Int? = null,
   val learnMore: LinkDto? = null,
   val primaryButton: String? = null,
   val secondaryButton: String? = null,
 )
+
+@Serializable
+private class BenefitDto(val title: String? = null, val detail: String? = null, val icon: ImageDto? = null, val platformIcon: String? = null)
 
 @Serializable
 private class ReadyDto(val title: String? = null, val action: String? = null)
@@ -235,6 +276,7 @@ private class RedirectDto(
   val title: String? = null,
   val body: String? = null,
   val primaryButton: String? = null,
+  val width: Int? = null,
 )
 
 @Serializable
