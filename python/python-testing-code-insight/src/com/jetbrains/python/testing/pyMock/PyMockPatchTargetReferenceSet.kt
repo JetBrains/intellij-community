@@ -64,7 +64,9 @@ private class PyMockSegmentReference(
 
   override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
     val context = fromFoothold(element).copyWithMembers()
-    val resolved = resolveSegmentAt(segments, segmentIndex, context) ?: return emptyArray()
+    val resolved = resolveSegmentAt(segments, segmentIndex, context, codeAnalysisContext())
+                   ?: resolveFromSource(context)
+                   ?: return emptyArray()
     // For packages, navigate to __init__.py instead of the directory
     val navigable = if (resolved is PsiDirectory) {
       PyUtil.turnDirIntoInitPy(resolved) ?: PyUtil.turnDirIntoInit(resolved) ?: resolved
@@ -72,16 +74,35 @@ private class PyMockSegmentReference(
     return arrayOf(PsiElementResolveResult(navigable))
   }
 
-  override fun isSoft(): Boolean = createAllowed
+  /** Soft when the parent segment is unresolved or its attributes cannot be checked. */
+  override fun isSoft(): Boolean = createAllowed || !canCheckMembersOfParent()
+
+  private fun canCheckMembersOfParent(): Boolean {
+    if (segmentIndex == 0) return true
+    val typeContext = codeAnalysisContext()
+    val parent = resolveSegmentAt(segments, segmentIndex - 1, fromFoothold(element).copyWithMembers(), typeContext) ?: return false
+    // A namespace package has no `__init__.py`, and all its attributes are its submodules
+    if (parent is PsiDirectory && PyUtil.turnDirIntoInit(parent) == null) return true
+    return canCheckMembersOf(typeOfOwner(parent, typeContext), segments[segmentIndex], element, typeContext)
+  }
+
+  /** Reads the source of other files only when the code analysis context cannot check the parent. */
+  private fun resolveFromSource(context: PyQualifiedNameResolveContext): PsiElement? {
+    if (canCheckMembersOfParent()) return null
+    val userInitiated = TypeEvalContext.userInitiated(element.project, element.containingFile)
+    return resolveSegmentAt(segments, segmentIndex, context, userInitiated)
+  }
 
   override fun getVariants(): Array<Any> {
     if (segmentIndex == 0) {
       return getTopLevelModuleVariants()
     }
     val context = fromFoothold(element).copyWithMembers()
-    val parent = resolveSegmentAt(segments, segmentIndex - 1, context) ?: return emptyArray()
+    val parent = resolveSegmentAt(segments, segmentIndex - 1, context, codeAnalysisContext()) ?: return emptyArray()
     return getMemberVariants(parent, element).toTypedArray()
   }
+
+  private fun codeAnalysisContext(): TypeEvalContext = TypeEvalContext.codeAnalysis(element.project, element.containingFile)
 
   /**
    * Provides completion for the first segment — lists top-level packages/modules
@@ -109,6 +130,7 @@ internal fun resolveSegmentAt(
   segments: List<String>,
   upToIndex: Int,
   context: PyQualifiedNameResolveContext,
+  typeContext: TypeEvalContext,
 ): PsiElement? {
   val fullName = QualifiedName.fromComponents(segments.take(upToIndex + 1))
 
@@ -122,15 +144,12 @@ internal fun resolveSegmentAt(
 
   // Finally, resolve the parent and look up this segment as a member of it
   if (upToIndex > 0) {
-    val parent = resolveSegmentAt(segments, upToIndex - 1, context) ?: return null
-    return resolveMemberIn(parent, segments[upToIndex])
+    val parent = resolveSegmentAt(segments, upToIndex - 1, context, typeContext) ?: return null
+    return resolvePatchedMember(parent, segments[upToIndex], typeContext)
   }
 
   return null
 }
-
-private fun resolveMemberIn(element: PsiElement, name: String): PsiElement? =
-  findMemberByName(element, name)
 
 /**
  * Returns completion variants for members of [element].

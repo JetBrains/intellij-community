@@ -1,10 +1,24 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.testing.pyMock
 
+import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
+import com.jetbrains.python.PyNames
+import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyClass
+import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.PyUtil
+import com.jetbrains.python.psi.impl.PyBuiltinCache
+import com.jetbrains.python.psi.resolve.PyResolveContext
+import com.jetbrains.python.psi.types.PyClassType
+import com.jetbrains.python.psi.types.PyImportedModuleType
+import com.jetbrains.python.psi.types.PyModuleType
+import com.jetbrains.python.psi.types.PyType
+import com.jetbrains.python.psi.types.PyTypeChecker
+import com.jetbrains.python.psi.types.PyUnionType
+import com.jetbrains.python.psi.types.TypeEvalContext
 
 /**
  * Looks up [name] as an attribute, method, or nested class of [element].
@@ -22,6 +36,51 @@ internal fun findMemberByName(element: PsiElement, name: String): PsiElement? {
                   ?: target.findClassAttribute(name, false, null)
     else -> null
   }
+}
+
+/** Looks up [name] through the type of [owner], so inherited, star-imported and instance attributes resolve too. */
+internal fun resolvePatchedMember(owner: PsiElement, name: String, context: TypeEvalContext): PsiElement? {
+  val ownerType = typeOfOwner(owner, context)
+  return ownerType?.let { resolveMemberOfType(it, name, context) } ?: findMemberByName(owner, name)
+}
+
+/** [location] lets the lookup see the submodules that its file imports. */
+internal fun resolveMemberOfType(type: PyType, name: String, context: TypeEvalContext, location: PyExpression? = null): PsiElement? {
+  val resolveContext = PyResolveContext.defaultContext(context)
+  return type.resolveMember(name, location, AccessDirection.READ, resolveContext)
+    ?.firstNotNullOfOrNull { it.element }
+}
+
+internal fun typeOfOwner(owner: PsiElement, context: TypeEvalContext): PyType? {
+  val target = PyUtil.turnDirIntoInit(owner) ?: owner
+  val typedTarget = target as? PyTypedElement ?: return null
+  return context.getType(typedTarget)
+}
+
+/** Whether [type] is a module or a class whose attributes are all known, so a missing [name] is an error. */
+internal fun canCheckMembersOf(type: PyType?, name: String, anchor: PsiElement, context: TypeEvalContext): Boolean = when (type) {
+  is PyUnionType -> type.members.all { canCheckMembersOf(it, name, anchor, context) }
+  is PyModuleType -> !PyTypeChecker.definesGetAttr(type.module, context)
+  is PyImportedModuleType -> canCheckMembersOfImportedModule(type, context)
+  is PyClassType -> !standsForAnyClass(type, anchor) &&
+                    !PyUtil.hasUnresolvedAncestors(type.pyClass, context) &&
+                    !PyTypeChecker.overridesGetAttr(type, context, name)
+  else -> false
+}
+
+private fun canCheckMembersOfImportedModule(type: PyImportedModuleType, context: TypeEvalContext): Boolean {
+  val resolved = type.importedModule.resolve() ?: return false
+  // A namespace package has no `__init__.py`, and all its attributes are its submodules
+  if (resolved is PsiDirectory && PyUtil.turnDirIntoInit(resolved) == null) return true
+  val module = PyUtil.turnDirIntoInit(resolved) ?: resolved
+  return module is PyFile && !PyTypeChecker.definesGetAttr(module, context)
+}
+
+/** An instance of `object`, or of `type` as for `type[Any]`, can be an instance of any class or any class. */
+private fun standsForAnyClass(type: PyType?, anchor: PsiElement): Boolean {
+  if (type !is PyClassType || type.isDefinition || type.name != PyNames.OBJECT && type.name != PyNames.TYPE) return false
+  val builtins = PyBuiltinCache.getInstance(anchor)
+  return type == builtins.objectType || type == builtins.typeType
 }
 
 /**

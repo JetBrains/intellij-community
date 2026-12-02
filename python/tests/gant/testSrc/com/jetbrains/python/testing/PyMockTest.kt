@@ -208,7 +208,7 @@ class PyMockTest {
 
     // The last segment 'DoesNotExist' should not be soft and should not resolve
     val lastRef = refs.last()
-    assertFalse(lastRef.isSoft, "Reference should not be soft without create=True")
+    assertFalse(readAction { lastRef.isSoft }, "Reference should not be soft without create=True")
     readAction { assertNull(lastRef.resolve(), "Unresolved segment should not resolve") }
   }
 
@@ -224,7 +224,7 @@ class PyMockTest {
     val refs = readAction { PyMockPatchTargetReferenceSet(strArg, true).createReferences() }
 
     val lastRef = refs.last()
-    assertTrue(lastRef.isSoft, "Reference should be soft when create=True")
+    assertTrue(readAction { lastRef.isSoft }, "Reference should be soft when create=True")
   }
 
   // --- Type Inference ---
@@ -450,7 +450,7 @@ class PyMockTest {
     val refs = readAction { strArg.references }
     assertTrue(refs.isNotEmpty(), "Reference should exist")
     val lastRef = refs.last()
-    assertFalse(lastRef.isSoft, "Reference should not be soft without create=True")
+    assertFalse(readAction { lastRef.isSoft }, "Reference should not be soft without create=True")
     readAction { assertNull(lastRef.resolve(), "Unresolved attribute should not resolve") }
   }
 
@@ -466,7 +466,7 @@ class PyMockTest {
 
     val refs = readAction { strArg.references }
     assertTrue(refs.isNotEmpty(), "Reference should exist")
-    assertTrue(refs.last().isSoft, "Reference should be soft with create=True")
+    assertTrue(readAction { refs.last().isSoft }, "Reference should be soft with create=True")
   }
 
   @Test

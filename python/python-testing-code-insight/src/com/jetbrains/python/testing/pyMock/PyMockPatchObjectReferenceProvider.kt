@@ -1,23 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.testing.pyMock
 
-import com.intellij.openapi.util.TextRange
-import com.intellij.psi.ElementManipulators
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiElementResolveResult
-import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiReferenceProvider
-import com.intellij.psi.ResolveResult
 import com.intellij.util.ProcessingContext
 import com.jetbrains.python.psi.PyArgumentList
 import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyDecorator
+import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyKeywordArgument
 import com.jetbrains.python.psi.PyStringLiteralExpression
-import com.jetbrains.python.psi.PyUtil
-import com.jetbrains.python.psi.resolve.PyResolveContext
-import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
 
@@ -39,12 +32,9 @@ internal class PyMockPatchObjectReferenceProvider : PsiReferenceProvider() {
     if (str.isInterpolated) return emptyArray()
     val callExpr = getPatchObjectCall(str) ?: return emptyArray()
 
-    val createAllowed = isCreateAllowed(callExpr)
-    val valueRange = ElementManipulators.getValueTextRange(str)
-    val attrName = str.stringValue
-    if (attrName.isEmpty()) return emptyArray()
-
-    return arrayOf(PyMockPatchObjectAttrReference(str, valueRange, callExpr, createAllowed))
+    if (str.stringValue.isEmpty()) return emptyArray()
+    val target = callExpr.getArgument(0, "target", PyExpression::class.java) ?: return emptyArray()
+    return arrayOf(PyPatchedAttributeReference(str, target, isCreateAllowed(callExpr)))
   }
 
   private fun isCreateAllowed(callExpr: PyCallExpression): Boolean {
@@ -89,49 +79,4 @@ fun getPatchObjectCall(str: PyStringLiteralExpression): PyCallExpression? {
   if (attrKeyword == str) return patchObjectCall
 
   return null
-}
-
-private class PyMockPatchObjectAttrReference(
-  element: PyStringLiteralExpression,
-  rangeInElement: TextRange,
-  private val callExpr: PyCallExpression,
-  private val createAllowed: Boolean,
-) : PsiPolyVariantReferenceBase<PyStringLiteralExpression>(element, rangeInElement) {
-
-  override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-    val targetClass = resolveTarget() ?: return emptyArray()
-    val attrName = element.stringValue
-    val member = findMember(targetClass, attrName) ?: return emptyArray()
-    return arrayOf(PsiElementResolveResult(member))
-  }
-
-  override fun isSoft(): Boolean = createAllowed
-
-  override fun getVariants(): Array<Any> {
-    val targetClass = resolveTarget() ?: return emptyArray()
-    return getMemberVariantsOf(targetClass).toTypedArray()
-  }
-
-  private fun resolveTarget(): PsiElement? {
-    val args = callExpr.argumentList?.arguments ?: return null
-    val targetExpr = args.firstOrNull() ?: return null
-
-    // Try type-based resolution first (works for classes)
-    val context = TypeEvalContext.codeAnalysis(element.project, element.containingFile)
-    val type = context.getType(targetExpr)
-    if (type is PyClassType) {
-      return type.pyClass
-    }
-
-    // Fall back to PSI resolution (works for modules and other references)
-    return PyUtil.multiResolveTopPriority(
-      targetExpr, PyResolveContext.defaultContext(context),
-    ).firstOrNull()
-  }
-
-  private fun findMember(target: PsiElement, name: String): PsiElement? =
-    findMemberByName(target, name)
-
-  private fun getMemberVariantsOf(target: PsiElement): List<PsiElement> =
-    collectMemberVariants(target)
 }

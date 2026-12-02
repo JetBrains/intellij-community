@@ -167,7 +167,7 @@ class PyMonkeypatchTest {
 
     val refs = readAction { PyMockPatchTargetReferenceSet(strArg!!, false).createReferences() }
     val lastRef = refs.last()
-    assertFalse(lastRef.isSoft, "Reference should be hard")
+    assertFalse(readAction { lastRef.isSoft }, "Reference should be hard")
     readAction { assertNull(lastRef.resolve(), "DoesNotExist should not resolve") }
   }
 
