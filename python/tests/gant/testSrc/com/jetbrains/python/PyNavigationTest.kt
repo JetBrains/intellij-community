@@ -411,6 +411,96 @@ class PyNavigationTest {
     }
   }
 
+  @TestFor(issues = ["PY-90908"])
+  @Test
+  fun `test gtd on collections abc Callable in import goes to _collections_abc`() {
+    assertGotoCollectionsAbcCallable("""
+      from collections.abc import Calla<caret>ble
+    """.trimIndent())
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  @Test
+  fun `test gtd on collections abc Callable in annotation goes to _collections_abc`() {
+    assertGotoCollectionsAbcCallable("""
+      from collections.abc import Callable
+
+      f: Calla<caret>ble
+    """.trimIndent())
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  @Test
+  fun `test gtd on typing Callable goes to _collections_abc`() {
+    py.runWithAdditionalFileInLibDir("typing.py", "Callable = object()") {
+      assertGotoCollectionsAbcCallable("""
+        from typing import Calla<caret>ble
+      """.trimIndent())
+    }
+  }
+
+  private fun assertGotoCollectionsAbcCallable(text: String) {
+    py.runWithAdditionalFileInLibDir("_collections_abc.py", "class Callable: ...") {
+      py.fixture.configureByText("test.py", text)
+      val target = gotoDeclaration()
+      timeoutRunBlocking {
+        readAction {
+          val targetClass = assertInstanceOf(PyClass::class.java, target)
+          assertEquals("Callable", targetClass.name)
+          assertEquals("_collections_abc.py", targetClass.containingFile.name)
+        }
+      }
+    }
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  @Test
+  fun `test gtd on typing name without a redirection goes to typing py`() {
+    py.runWithAdditionalFileInLibDir("typing.py", "Union = object()") {
+      assertGotoTypingPyTarget("Union", """
+        from typing import Un<caret>ion
+      """.trimIndent())
+    }
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  @Test
+  fun `test gtd on typing Deque with a skeleton of _collections goes to typing py`() {
+    py.runWithAdditionalFileInLibDir("typing.py", "Deque = object()") {
+      py.runWithAdditionalFileInSkeletonDir("_collections.py", "class deque: ...") {
+        assertGotoTypingPyTarget("Deque", """
+          from typing import Deque
+
+          d: De<caret>que[int]
+        """.trimIndent())
+      }
+    }
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  @Test
+  fun `test gtd on typing DefaultDict without _collections goes to typing py`() {
+    py.runWithAdditionalFileInLibDir("typing.py", "DefaultDict = object()") {
+      assertGotoTypingPyTarget("DefaultDict", """
+        from typing import DefaultDict
+
+        d: Default<caret>Dict[str, int]
+      """.trimIndent())
+    }
+  }
+
+  private fun assertGotoTypingPyTarget(name: String, text: String) {
+    py.fixture.configureByText("test.py", text)
+    val target = gotoDeclaration()
+    timeoutRunBlocking {
+      readAction {
+        val targetExpression = assertInstanceOf(PyTargetExpression::class.java, target)
+        assertEquals(name, targetExpression.name)
+        assertEquals("typing.py", targetExpression.containingFile.name)
+      }
+    }
+  }
+
   // PY-80931
   @Test
   fun testUnionAttribute() {

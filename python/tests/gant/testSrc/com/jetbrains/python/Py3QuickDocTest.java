@@ -1171,6 +1171,23 @@ public class Py3QuickDocTest {
     });
   }
 
+  @TestFor(issues = "PY-90908")
+  @Test
+  public void testCollectionsAbcCallableRealOrigin() {
+    marked.get().runWithAdditionalFileInLibDir("_collections_abc.py", "class Callable: ...", ignored -> {
+      final Map<String, PsiElement> marks = marked.get().configureByFileText("""
+        from collections.abc import Callable
+
+        f: <the_ref>Callable
+        """, "a.py", PyMarkedTestFixture.MARKER);
+      final PsiElement originalElement = marks.get("<the_ref>");
+      final PsiElement target = ReadAction.computeBlocking(() -> originalElement.getParent().getReference().resolve());
+      final String doc = ReadAction.computeBlocking(() -> myProvider.generateDoc(target, originalElement));
+      assertNotNull(doc);
+      assertTrue(doc.contains("psi_element://#module#_collections_abc"), "The module of the doc is _collections_abc:\n" + doc);
+    });
+  }
+
   // PY-76922
   @Test
   public void testIntersectionType() {
