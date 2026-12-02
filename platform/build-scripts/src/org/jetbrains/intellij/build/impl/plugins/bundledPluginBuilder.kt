@@ -225,7 +225,8 @@ private fun buildOsSpecificBundledPlugins(
               additionalScrambleDescriptorsProvider = { commonPlugins },
               layoutOnly = layoutOnly,
             ) { result, layout, _ ->
-              if (layout != null) {
+              // a planned pack writes no generated resource
+              if (layout != null && !context.options.planOnlyPackaging) {
                 buildBundledPlatformVariantResources(plugin = layout, dist = task.dist, pluginDir = result.dir, context = context)
               }
               emptyList()
@@ -280,7 +281,13 @@ internal fun buildBundledPlugins(
           val pluginDirs = platformSpecificPluginDirs.map {
             it.first to it.second.resolve(layout.directoryName)
           }
-          buildPlatformSpecificPluginResources(plugin = layout, pluginDirs = pluginDirs, context = context, isDevMode = false)
+          buildPlatformSpecificPluginResources(
+            plugin = layout,
+            pluginDirs = pluginDirs,
+            context = context,
+            isDevMode = false,
+            write = !context.options.planOnlyPackaging,
+          )
         }
         else {
           emptyList()

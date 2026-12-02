@@ -142,6 +142,13 @@ interface BuildContext : CompilationContext {
    */
   fun getDistFiles(os: OsFamily?, arch: JvmArchitecture?, libcImpl: LibcImpl?): Collection<DistFile>
 
+  /**
+   * Returns `true` when the distribution has [file]: the file exists, or the packer planned the jar under
+   * [BuildOptions.planOnlyPackaging]. Call it instead of [Files.exists] for a jar that the packer writes.
+   */
+  @Internal
+  fun hasDistributionFile(file: Path): Boolean = Files.exists(file)
+
   fun patchInspectScript(path: Path)
 
   /**
