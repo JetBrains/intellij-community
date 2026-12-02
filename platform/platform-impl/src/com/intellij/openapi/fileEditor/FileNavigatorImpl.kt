@@ -1,9 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor
 
+import com.intellij.codeWithMe.ClientId
 import com.intellij.ide.DataManager
 import com.intellij.ide.IdeBundle
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.Logger
@@ -11,7 +14,9 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.ex.resolveOpenMode
+import com.intellij.openapi.fileEditor.impl.EditorOpenTracker
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.launchEditorOpenFuture
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
@@ -25,6 +30,7 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.EDT
+import fleet.util.runIf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
@@ -54,9 +60,17 @@ open class FileNavigatorImpl : FileNavigator {
   }
 
   override fun requestNavigate(descriptor: OpenFileDescriptor, requestFocus: Boolean): CompletableFuture<Void?> {
-    // the editor that the blocking `navigate` takes, read while the data context of the caller is current
-    val editor = if (EDT.isCurrentThreadEdt()) contextNavigationEditor() else null
-    return submitEditorRequest(descriptor.project) {
+    val editor = runIf(EDT.isCurrentThreadEdt()) {
+      contextNavigationEditor()
+    }
+    val project = descriptor.project
+    if (project.isDisposed) {
+      // the request of a closed project gives a canceled future
+      return submitEditorRequest(project) { null }
+    }
+    // tracker registers the request, so the pending editor open also taken into account
+    val context = Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement() + ClientId.coroutineContext()
+    return EditorOpenTracker.getInstance(project).launchEditorOpenFuture(context) {
       navigate(descriptor, requestFocus, editor)
       null
     }

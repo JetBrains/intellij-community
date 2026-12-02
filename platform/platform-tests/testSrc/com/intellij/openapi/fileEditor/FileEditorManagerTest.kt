@@ -122,6 +122,7 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.awaitPendingEditorOpen
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
@@ -1149,6 +1150,24 @@ class FileEditorManagerTest {
         EditorTestUtil.waitForLoading(editor)
         assertThat(manager.selectedFiles).containsExactly(file)
         assertThat(editor.caretModel.offset).isEqualTo(3)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) { manager.closeFile(file) }
+    }
+  }
+
+  @Test
+  fun testRequestNavigateIsPendingEditorOpen(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("pending.txt", PlainTextFileType.INSTANCE, "abcdef")
+    try {
+      withContext(Dispatchers.EDT) {
+        OpenFileDescriptor(project, file, 3).requestNavigate(true)
+      }
+      // the wait does not take the future of the request
+      project.awaitPendingEditorOpen()
+      withContext(Dispatchers.EDT) {
+        assertThat(manager.selectedFiles).containsExactly(file)
       }
     }
     finally {
