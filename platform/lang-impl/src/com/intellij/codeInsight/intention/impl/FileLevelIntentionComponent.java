@@ -10,7 +10,6 @@ import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInsight.intention.IntentionActionWithOptions;
 import com.intellij.codeInsight.intention.IntentionManager;
 import com.intellij.codeInsight.intention.IntentionSource;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import com.intellij.icons.AllIcons;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.application.ModalityState;
@@ -79,15 +78,8 @@ public final class FileLevelIntentionComponent extends EditorNotificationPanel {
 
             @Override
             public void handleQuickFixClick(@NotNull Editor editor, @NotNull PsiFile psiFile) {
-              PsiDocumentManager.getInstance(project).commitAllDocuments();
-              ShowIntentionActionsHandler.chooseActionAndInvoke(psiFile, editor, action, text, IntentionSource.FILE_LEVEL_ACTIONS);
             }
-
-            @Override
-            public @NotNull IntentionPreviewInfo generatePreview(@NotNull Editor editor, @NotNull PsiFile psiFile) {
-              return action.generatePreview(project, editor, psiFile);
-            }
-          }, true);
+          }, false);
         }
       };
       for (Pair<HighlightInfo.IntentionActionDescriptor, TextRange> intention : intentions) {
