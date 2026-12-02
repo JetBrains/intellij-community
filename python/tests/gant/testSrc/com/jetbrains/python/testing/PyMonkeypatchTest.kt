@@ -421,6 +421,27 @@ class PyMonkeypatchTest {
     assertEquals("object", (resolved as PyFunction).containingClass?.name)
   }
 
+  @TestFor(issues = ["PY-91101"])
+  @Test
+  fun `test re-exported name and inherited method are resolved`(): Unit = timeoutRunBlocking {
+    py.fixture.configureByText("test_members.py", """
+      import asyncio
+
+      class Base:
+          def base_method(self): ...
+
+      class Child(Base):
+          pass
+
+      def test_foo(monkeypatch):
+          monkeypatch.setattr(asyncio, "sleep", None)
+          monkeypatch.setattr(Child, "base_method", None)
+          monkeypatch.setattr(asyncio, "<error descr="Unresolved reference 'does_not_exist'">does_not_exist</error>", None)
+    """.trimIndent())
+    py.fixture.enableInspections(PyUnresolvedReferencesInspection::class.java)
+    py.fixture.checkHighlighting(true, false, false)
+  }
+
   private fun addClientModule() {
     py.fixture.addFileToProject("bla/__init__.py", "")
     py.fixture.addFileToProject("bla/_client.py", """
