@@ -15,7 +15,6 @@ import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
 import com.intellij.platform.project.projectId
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
 import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
-import com.intellij.python.sdk.common.evolution.PyInterpreterDto
 import com.intellij.python.sdk.common.evolution.evoRpcOrNull
 import com.intellij.python.sdk.common.evolution.requestEvoNodes
 import com.intellij.python.sdk.common.evolution.requestEvoPackageManagerActions
@@ -199,15 +198,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         if (loading != null) opening.cancel()
       }.also { show(it) }
     }
-    lateinit var tree: EvoTreeStaticNodeElement
-    lateinit var factory: EvoPySdkSwitchPopupFactory
-    suspend fun showTree(): Nothing = showUntilClosed { onClose -> factory.createPopup(tree, context, this, onClose) }
-    fun expandTools() {
-      tree.isFolded = false
-      session = scope.launch(Dispatchers.EDT) { showTree() }
-    }
-    val loaded = try {
-      popupFactory(shown, ::expandTools)
+    val factory = try {
+      popupFactory(shown) { tree -> showMore(this, tree, context) }
     }
     finally {
       timer.cancel()
@@ -215,17 +207,25 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         loading = null
         it.cancel()
       }
-    }
-    factory = loaded ?: showUntilClosed { onClose ->
+    } ?: showUntilClosed { onClose ->
       messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.failed"), State.DONE, this, onClose)
     }
-    tree = factory.buildTree()
+    val tree = factory.buildTree()
     PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = factory.currentInterpreter != null, toolCount = factory.nodes.size)
-    showTree()
+    showUntilClosed { onClose -> factory.createPopup(tree, context, this, onClose) }
+  }
+
+  /** Shows [tree] again, unfolded, in a session of its own. */
+  private fun showMore(factory: EvoPySdkSwitchPopupFactory, tree: EvoTreeStaticNodeElement, context: DataContext) {
+    tree.isFolded = false
+    session = scope.launch(Dispatchers.EDT) { showUntilClosed { onClose -> factory.createPopup(tree, context, this, onClose) } }
   }
 
   /** The popup data of [shown], asked of the backend now. `null` when the backend cannot list the tools. */
-  private suspend fun popupFactory(shown: Shown, expandTools: () -> Unit): EvoPySdkSwitchPopupFactory? = coroutineScope {
+  private suspend fun popupFactory(
+    shown: Shown,
+    expandTools: EvoPySdkSwitchPopupFactory.(EvoTreeStaticNodeElement) -> Unit,
+  ): EvoPySdkSwitchPopupFactory? = coroutineScope {
     val project = shown.project
     val structure = shown.structure
     val target = shown.target
@@ -233,11 +233,14 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val askedProject = structure.askedProjectOf(target)
     val current = project.service<PyInterpreterWidgetModel>().data(structure.dataKeyOf(target)).filterNotNull().first().current
     val nodes = async { evoRpcOrNull { requestEvoNodes(projectId, askedProject) } }
-    val shortcuts = async { if (current != null) emptyList() else evoRpcOrNull { requestEvoShortcuts(projectId, askedProject) }.orEmpty() }
-    val actions = async { if (current == null) emptyList() else evoRpcOrNull { requestEvoPackageManagerActions(projectId, askedProject) }.orEmpty() }
+    // the shortcuts set a first interpreter, and the package manager rows act on the current one
+    val rows = evoRpcOrNull {
+      if (current == null) requestEvoShortcuts(projectId, askedProject) else requestEvoPackageManagerActions(projectId, askedProject)
+    }.orEmpty()
     EvoPySdkSwitchPopupFactory(project, target.key, target.name, structure.workspaceRootName(target), current,
-                               nodes.await() ?: return@coroutineScope null, shortcuts.await(), scope, expandTools,
-                               actions.await(), target.toolsEnabled)
+                               nodes.await() ?: return@coroutineScope null,
+                               shortcuts = if (current == null) rows else emptyList(), scope, expandTools,
+                               packageManagerActions = if (current == null) emptyList() else rows, target.toolsEnabled)
   }
 
   /** Shows the popup of [create] until it closes. A close ends the session, and the session end closes the popup. */
@@ -321,26 +324,3 @@ fun pyProjectForPath(dtos: List<EvoPyProjectDto>, path: @NonNls String): EvoPyPr
     .filter { (root, _) -> path == root || path.startsWith("$root/") }
     .maxByOrNull { (root, _) -> root.length }
     ?.second
-
-/**
- * Whether [fresh] rows would draw differently from the [shown] ones, which is when the popup has to be rebuilt.
- *
- * Everything a row renders counts, except the icon: an [com.intellij.ide.ui.icons.IconId] is not guaranteed to be
- * equal across fetches, so weighing it would rebuild the popup on every read.
- *
- * [PyInterpreterDto.title] is the field this exists for. It carries the version, and a comparison by
- * [PyInterpreterDto.ref] alone missed it: an environment recreated on another Python keeps its SDK name, so the refs
- * still matched, the fresh list was dropped, and the popup went on showing a version that was gone.
- *
- * Keep [rowIdentity] in step with [PyInterpreterDto]. A field added there and not here is a change the popup will
- * not show.
- *
- * Public only to be reachable from `intellij.python.sdk.tests`, which is its own Kotlin module.
- */
-@ApiStatus.Internal
-fun interpreterRowsChanged(shown: List<PyInterpreterDto>, fresh: List<PyInterpreterDto>): Boolean =
-  shown.map { it.rowIdentity() } != fresh.map { it.rowIdentity() }
-
-/** Everything [PyInterpreterDto] renders, less the icon. See [interpreterRowsChanged]. */
-private fun PyInterpreterDto.rowIdentity(): List<Any?> =
-  listOf(action, title, description, dependencyFileUrl, activeNodeId, problem)

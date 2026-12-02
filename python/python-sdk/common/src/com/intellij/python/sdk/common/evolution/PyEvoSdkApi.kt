@@ -316,8 +316,7 @@ data class PyInterpreterDto(
    *
    * It is what the package-manager rows apply to, so a change to it changes which of them apply. The frontend never
    * opens it: those rows are gated and run on the backend, against the file resolved there — see
-   * [PyEvoSdkApi.listPackageManagerActions]. What it is read for here is telling one interpreter's rendering from
-   * another's, so a popup built before the file changed is rebuilt after it (`interpreterRowsChanged`).
+   * [PyEvoSdkApi.listPackageManagerActions].
    */
   val dependencyFileUrl: @NonNls String? = null,
   /**
