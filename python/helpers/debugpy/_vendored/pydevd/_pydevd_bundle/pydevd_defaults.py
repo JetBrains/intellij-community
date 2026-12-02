@@ -14,8 +14,6 @@ class PydevdCustomization(object):
     #
     # In 'debugpy-dap' mode the following settings are done to PyDB:
     #
-    # py_db.skip_suspend_on_breakpoint_exception = (BaseException,)
-    # py_db.skip_print_breakpoint_exception = (NameError,)
     # py_db.multi_threads_single_notification = True
     DEBUG_MODE: str = ""
 
@@ -39,8 +37,9 @@ class PydevdCustomization(object):
 def on_pydb_init(py_db):
     if PydevdCustomization.DEBUG_MODE == "debugpy-dap":
         pydev_log.debug("Apply debug mode: debugpy-dap")
-        py_db.skip_suspend_on_breakpoint_exception = (BaseException,)
-        py_db.skip_print_breakpoint_exception = (NameError,)
+        # JetBrains extension (PY-94569): a breakpoint condition that raises stops the session and prints the error,
+        # as in pydevd. So the mode keeps the empty skip_suspend_on_breakpoint_exception and
+        # skip_print_breakpoint_exception of PyDB.
         py_db.multi_threads_single_notification = True
     elif not PydevdCustomization.DEBUG_MODE:
         pydev_log.debug("Apply debug mode: default")
