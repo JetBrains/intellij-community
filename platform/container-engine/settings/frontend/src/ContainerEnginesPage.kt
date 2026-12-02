@@ -81,6 +81,7 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
     list.cellRenderer = listCellRenderer<EngineRow> {
       val row = value
       val name = row.name.ifBlank { ContainerEngineSettingsBundle.message("row.unnamed") }
+      icon(engineIcon(row.providerId))
       when (row) {
         is EngineRow.Saved -> text(name)
         is EngineRow.Draft -> text(name) { attributes = SimpleTextAttributes.REGULAR_ITALIC_ATTRIBUTES }
@@ -331,7 +332,11 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
         }
         row(ContainerEngineSettingsBundle.message("detail.engine.label")) {
           if (isManualDraft(row)) {
-            comboBox(providers, textListCellRenderer<EngineProviderDto?> { it?.displayName })
+            comboBox(providers, listCellRenderer<EngineProviderDto?> {
+              val provider = value
+              if (provider != null) icon(engineIcon(provider.id))
+              text(provider?.displayName ?: "")
+            })
               .applyToComponent { selectedItem = providers.firstOrNull { it.id == row.providerId } }
               .columns(COLUMNS_LARGE)
               .onChanged { combo -> (combo.selectedItem as EngineProviderDto?)?.let(::selectProvider) }

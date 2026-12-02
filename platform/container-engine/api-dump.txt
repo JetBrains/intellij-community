@@ -1,0 +1,3 @@
+f:com.intellij.platform.containerEngine.icons.PlatformContainerEngineIcons
+- sf:Podman:javax.swing.Icon
+- <init>():V

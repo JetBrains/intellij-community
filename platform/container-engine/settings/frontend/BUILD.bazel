@@ -101,6 +101,7 @@ jvm_library(
         "//platform/container-engine/docker",
         "//platform/container-engine/podman",
         "//platform/util",
+        "//platform/util:util-ui",
         "//platform/core-api:core",
         "//platform/platform-api:ide",
         "//platform/ide-core",

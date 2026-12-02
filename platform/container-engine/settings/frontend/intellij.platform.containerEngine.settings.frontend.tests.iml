@@ -30,6 +30,7 @@
     <orderEntry type="module" module-name="intellij.platform.containerEngine.docker" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.containerEngine.podman" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.util.ui" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide.core" scope="TEST" />
