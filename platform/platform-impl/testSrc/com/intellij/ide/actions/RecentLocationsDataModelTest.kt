@@ -116,6 +116,51 @@ internal class RecentLocationsDataModelTest {
     assertThat(model.getPlaces(false).map { it.info }).containsExactly(newer)
   }
 
+  @Test
+  fun `an item names its project when another project has a place of a file with the same name`() {
+    val placeOfProject1 = placeInfo(timeStamp = 10, LightVirtualFile("same-name.txt"))
+    val placeOfProject2 = placeInfo(timeStamp = 20, LightVirtualFile("same-name.txt"))
+    val otherPlaceOfProject2 = placeInfo(timeStamp = 30)
+    replaceHistory(project1, backPlaces = mutableListOf(placeOfProject1))
+    replaceHistory(project2, backPlaces = mutableListOf(placeOfProject2, otherPlaceOfProject2))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+    val places = model.getPlaces(false)
+
+    assertThat(places.map { it.info }).containsExactly(otherPlaceOfProject2, placeOfProject2, placeOfProject1)
+    assertThat(places.map { it.namesProject }).containsExactly(false, true, true)
+  }
+
+  @Test
+  fun `the places of one project name no project`() {
+    val older = placeInfo(timeStamp = 10, LightVirtualFile("same-name.txt"))
+    val newer = placeInfo(timeStamp = 20, LightVirtualFile("same-name.txt"))
+    replaceHistory(project1, backPlaces = mutableListOf(older, newer))
+    replaceHistory(project2, backPlaces = mutableListOf(placeInfo(timeStamp = 30)))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+
+    assertThat(model.getPlaces(false).map { it.namesProject }).containsExactly(false, false, false)
+  }
+
+  @Test
+  fun `an item names no project after the item of the other project is removed`() {
+    val placeOfProject1 = placeInfo(timeStamp = 10, LightVirtualFile("same-name.txt"))
+    val placeOfProject2 = placeInfo(timeStamp = 20, LightVirtualFile("same-name.txt"))
+    replaceHistory(project1, backPlaces = mutableListOf(placeOfProject1))
+    replaceHistory(project2, backPlaces = mutableListOf(placeOfProject2))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+    val places = model.getPlaces(false)
+    assertThat(places.map { it.namesProject }).containsExactly(true, true)
+
+    model.removeItems(false, places.filter { it.project === project2 })
+
+    val placesAfterRemove = model.getPlaces(false)
+    assertThat(placesAfterRemove.map { it.info }).containsExactly(placeOfProject1)
+    assertThat(placesAfterRemove.map { it.namesProject }).containsExactly(false)
+  }
+
   private fun placeInfo(timeStamp: Long, file: VirtualFile = LightVirtualFile("recent-location-$timeStamp.txt")): PlaceInfo {
     val document = EditorFactory.getInstance().createDocument("line1\nline2\nline3\n")
     val caretPosition = document.createRangeMarker(0, 0)

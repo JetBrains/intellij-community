@@ -105,7 +105,16 @@ internal class RecentLocationsDataModel(
         }
       }
     }
-    return result
+    return withProjectNames(result)
+  }
+
+  /** Gives a copy of [items] where each item has its [RecentLocationItem.namesProject]. */
+  private fun withProjectNames(items: List<RecentLocationItem>): List<RecentLocationItem> {
+    val projectsByFileName = HashMap<String, MutableSet<Project>>()
+    for (item in items) {
+      projectsByFileName.getOrPut(item.info.file.name) { HashSet() }.add(item.project)
+    }
+    return items.map { it.copy(namesProject = projectsByFileName.getValue(it.info.file.name).size > 1) }
   }
 
   private fun newLocationItem(project: Project, place: PlaceInfo): RecentLocationItem? {
@@ -214,7 +223,12 @@ internal data class RecentLocationItem(
   @JvmField val info: PlaceInfo,
   @JvmField val text: String,
   @JvmField val linesShift: Int,
-  @JvmField val ranges: Array<TextRange>
+  @JvmField val ranges: Array<TextRange>,
+  /**
+   * True when another project of the list has an item of a file with the same name.
+   * The row of the item then shows the name of [project].
+   */
+  @JvmField val namesProject: Boolean = false,
 ) {
   override fun equals(other: Any?): Boolean {
     if (other !is RecentLocationItem) {

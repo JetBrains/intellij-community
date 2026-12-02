@@ -159,7 +159,11 @@ final class RecentLocationsRenderer extends EditorTextFieldCellRenderer.SimpleWi
 
   @NotNull String getSpeedSearchText(@NotNull RecentLocationItem item) {
     String breadcrumb = myModel.getBreadcrumbsMap(myCheckBox.isSelected()).get(item.info);
-    return breadcrumb + " " + item.info.getFile().getName() + " " + item.text;
+    var title = breadcrumb + " " + item.info.getFile().getName();
+    if (item.namesProject) {
+      title += " " + item.project.getName();
+    }
+    return title + " " + item.text;
   }
 
   private static @NotNull Color getBackgroundColor(@NotNull EditorColorsScheme colorsScheme, boolean selected) {
@@ -234,6 +238,10 @@ final class RecentLocationsRenderer extends EditorTextFieldCellRenderer.SimpleWi
     if (StringUtil.isNotEmpty(breadcrumbs) && !StringUtil.equals(breadcrumbs, fileName)) {
       myTitle.append("  ");
       myTitle.append(breadcrumbs, SimpleTextAttributes.GRAYED_ATTRIBUTES);
+    }
+    if (item.namesProject) {
+      myTitle.append("  ");
+      myTitle.append(item.project.getName(), SimpleTextAttributes.GRAYED_ATTRIBUTES);
     }
 
     Icon icon = IconUtil.getIcon(place.getFile(), Iconable.ICON_FLAG_READ_STATUS, item.project);
