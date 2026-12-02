@@ -14,6 +14,8 @@ pub(crate) struct Report {
     /// The tests which started and reported no result yet.
     running: HashSet<String>,
     started: bool,
+    /// When each test started and when it reported its last result, in seconds of the clock of the run.
+    times: HashMap<String, (Option<f64>, f64)>,
 }
 
 /// How many tests reached each outcome.
@@ -41,6 +43,7 @@ impl Report {
             index: HashMap::new(),
             running: HashSet::new(),
             started: false,
+            times: HashMap::new(),
         }
     }
 
@@ -91,6 +94,35 @@ impl Report {
         }
     }
 
+    /// Adds one event that the tool read `at` seconds after the start of the run. A test then has a span: from its
+    /// first start to its last result.
+    pub(crate) fn record_at(&mut self, event: Event, at: f64) {
+        match &event {
+            Event::TestStarted { name } => {
+                self.times.entry(name.clone()).or_insert((Some(at), at)).0.get_or_insert(at);
+            }
+            Event::TestFinished(result) => {
+                self.times.entry(result.name.clone()).or_insert((None, at)).1 = at;
+            }
+            _ => (),
+        }
+        self.record(event);
+    }
+
+    /// The seconds from the first start to the last result of the tests `names`, when the run read the start and the
+    /// result of one of them. libtest runs tests in parallel, so this is the time the tests took together, and not the
+    /// sum of their times.
+    pub(crate) fn span<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> Option<f64> {
+        let mut span: Option<(f64, f64)> = None;
+        for (start, end) in names.into_iter().filter_map(|name| self.times.get(name)) {
+            let Some(start) = *start else {
+                continue;
+            };
+            span = Some(span.map_or((start, *end), |(first, last)| (first.min(start), last.max(*end))));
+        }
+        span.map(|(first, last)| last - first)
+    }
+
     /// Every result, in the order libtest reported it.
     pub(crate) fn results(&self) -> &[TestResult] {
         &self.results
@@ -98,20 +130,23 @@ impl Report {
 
     /// How many tests reached each outcome.
     pub(crate) fn counts(&self) -> Counts {
-        let mut counts = Counts {
-            total: self.results.len(),
-            ..Counts::default()
-        };
-        for result in &self.results {
-            match result.outcome {
-                Outcome::Passed => (),
-                Outcome::Failed => counts.failures += 1,
-                Outcome::TimedOut => counts.errors += 1,
-                Outcome::Ignored => counts.skipped += 1,
-            }
-        }
-        counts
+        counts_of(&self.results)
     }
+}
+
+/// How many of `results` reached each outcome.
+pub(crate) fn counts_of<'a>(results: impl IntoIterator<Item = &'a TestResult>) -> Counts {
+    let mut counts = Counts::default();
+    for result in results {
+        counts.total += 1;
+        match result.outcome {
+            Outcome::Passed => (),
+            Outcome::Failed => counts.failures += 1,
+            Outcome::TimedOut => counts.errors += 1,
+            Outcome::Ignored => counts.skipped += 1,
+        }
+    }
+    counts
 }
 
 #[cfg(test)]

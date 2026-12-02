@@ -46,7 +46,9 @@ follow it.
   wrapper, which never reach libtest. With one of them, the wrapper lists the tests, keeps those in the module or those
   outside it, applies `--test_filter`, `--exact` and `--skip` as libtest does, shards the rest, and runs them by their
   exact names. A module is a segment of the module path of a test name. A sharded run chooses its tests the same way,
-  so a positional filter of the target runs each test in one shard only.
+  so a positional filter of the target runs each test in one shard only. The repeatable argument
+  `--wrapper-class-for-module=<module>=<class>` gives the tests of a module their own class. One target then runs the
+  tests of several JUnit classes in one process, and the report holds one suite for each class.
 - `.jscpd.json`: the jscpd configuration of the copy-paste gate over the community workspaces: BT, the Air UI-lane
   tooling, the distribution tools, this directory and `community/tools/jscpd-test`. The thresholds are those of
   the Air gate, 50 tokens and 5 lines, and there is no baseline.

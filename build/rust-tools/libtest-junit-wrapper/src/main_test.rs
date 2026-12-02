@@ -1,9 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use super::{
-    batches, check_case_names, crash_message, failed, filters, is_jvm_flag, parse_shard,
-    record_crash, select, split_event, test_names, LibtestFilters, ModuleSplit, Shard,
+    batches, crash_message, failed, filters, is_jvm_flag, libtest_positional, parse_shard,
+    record_crash, select, split_event, test_names, Filter, LibtestFilters, ModuleSplit, Shard,
 };
+use crate::classes::Classes;
 use crate::event::{Event, Outcome, TestResult};
 use crate::report::Report;
 use std::ffi::{OsStr, OsString};
@@ -17,14 +18,20 @@ fn drops_the_options_of_the_java_launcher() {
     assert!(!is_jvm_flag(OsStr::new("jvm_flag")));
 }
 
+/// The positional filters of libtest for the test names Bazel asks for, as a target without a split, a shard or a class
+/// of a module gives them to libtest.
+fn positional(value: &str, class: Option<&str>) -> Vec<String> {
+    libtest_positional(&filters(value, &Classes::new(class.map(str::to_owned), vec![])))
+}
+
 #[test]
 fn asks_for_no_filter_when_bazel_names_no_test() {
-    assert_eq!(filters("", None), Vec::<String>::new());
+    assert_eq!(positional("", None), Vec::<String>::new());
 }
 
 #[test]
 fn splits_the_test_names_bazel_asks_for() {
-    assert_eq!(filters("a::b,c", None), vec!["a::b".to_owned(), "c".to_owned()]);
+    assert_eq!(positional("a::b,c", None), vec!["a::b".to_owned(), "c".to_owned()]);
 }
 
 /// The report names a test at the root of the crate with the class `crate`, and the rerun hint of `bt` copies that
@@ -32,15 +39,15 @@ fn splits_the_test_names_bazel_asks_for() {
 #[test]
 fn reads_a_filter_of_a_test_at_the_root_of_the_crate() {
     assert_eq!(
-        filters("crate::reads_the_home,agent_home::crate::x", None),
+        positional("crate::reads_the_home,agent_home::crate::x", None),
         vec!["reads_the_home".to_owned(), "agent_home::crate::x".to_owned()]
     );
-    assert_eq!(filters("crate_name::x", None), vec!["crate_name::x".to_owned()]);
+    assert_eq!(positional("crate_name::x", None), vec!["crate_name::x".to_owned()]);
 }
 
 #[test]
 fn drops_an_empty_name() {
-    assert_eq!(filters("a,,b,", None), vec!["a".to_owned(), "b".to_owned()]);
+    assert_eq!(positional("a,,b,", None), vec!["a".to_owned(), "b".to_owned()]);
 }
 
 /// `bt` passes a JUnit filter: `<class>#<case>` for one case, and the class alone for every case.
@@ -49,29 +56,78 @@ fn reads_a_junit_filter_of_the_class_of_the_report() {
     let class = Some("com.example.ModelTest");
 
     assert_eq!(
-        filters("com.example.ModelTest#authoredModelIsValid", class),
+        positional("com.example.ModelTest#authoredModelIsValid", class),
         vec!["authoredModelIsValid".to_owned()]
     );
-    assert_eq!(filters("com.example.ModelTest", class), Vec::<String>::new());
-    assert_eq!(filters("model::a,b", class), vec!["model::a".to_owned(), "b".to_owned()]);
+    assert_eq!(positional("com.example.ModelTest", class), Vec::<String>::new());
+    assert_eq!(positional("model::a,b", class), vec!["model::a".to_owned(), "b".to_owned()]);
     assert_eq!(
-        filters("com.example.ModelTest#a", None),
+        positional("com.example.ModelTest#a", None),
         vec!["com.example.ModelTest#a".to_owned()]
     );
 }
 
-#[test]
-fn refuses_two_tests_of_one_case_name_under_one_class() {
-    let names = ["model::a".to_owned(), "descriptors::a".to_owned()];
+const GATE_TESTS: [&str; 5] = [
+    "hop::noHopSumsAContext",
+    "hop::tests::scan_reads_code",
+    "bundle::everyKeyExists",
+    "bundle::tests::scan_reads_code",
+    "root_case",
+];
 
-    let error = check_case_names(&names, "com.example.ModelTest").expect_err("a refusal");
+fn gate_classes() -> Classes {
+    Classes::new(
+        None,
+        vec![
+            ("hop".to_owned(), "com.example.HopTest".to_owned()),
+            ("bundle".to_owned(), "com.example.BundleTest".to_owned()),
+        ],
+    )
+}
+
+/// With a class for each module, `<class>#<case>` and the class alone select within the tests of that class only.
+#[test]
+fn a_junit_filter_selects_the_tests_of_the_class_of_a_module() {
+    let classes = gate_classes();
+    let select_by = |value: &str| {
+        select(
+            names(&GATE_TESTS),
+            &filters(value, &classes),
+            &LibtestFilters::default(),
+            &ModuleSplit::default(),
+            &classes,
+        )
+    };
 
     assert_eq!(
-        error.to_string(),
-        "The tests model::a and descriptors::a have the one case name a under the class \
-         com.example.ModelTest. Rename one of them."
+        select_by("com.example.HopTest"),
+        names(&["hop::noHopSumsAContext", "hop::tests::scan_reads_code"])
     );
-    check_case_names(&["model::a".to_owned(), "model::b".to_owned()], "C").expect("no refusal");
+    assert_eq!(
+        select_by("com.example.BundleTest#scan_reads_code"),
+        names(&["bundle::tests::scan_reads_code"])
+    );
+    assert_eq!(select_by("com.example.HopTest#everyKeyExists"), Vec::<String>::new());
+    assert_eq!(
+        select_by("com.example.HopTest,root_case"),
+        names(&["hop::noHopSumsAContext", "hop::tests::scan_reads_code", "root_case"])
+    );
+    assert_eq!(select_by(""), names(&GATE_TESTS));
+}
+
+#[test]
+fn reads_the_class_of_a_module_in_a_filter() {
+    assert_eq!(
+        filters(
+            "com.example.HopTest#a,com.example.BundleTest,com.example.OtherTest#b",
+            &gate_classes()
+        ),
+        vec![
+            Filter { class: Some("com.example.HopTest".to_owned()), name: Some("a".to_owned()) },
+            Filter { class: Some("com.example.BundleTest".to_owned()), name: None },
+            Filter { class: None, name: Some("com.example.OtherTest#b".to_owned()) },
+        ]
+    );
 }
 
 #[test]
@@ -176,12 +232,16 @@ fn a_shard_past_the_last_test_runs_nothing() {
     assert_eq!(Shard { index: 1, total: 2 }.slice(names), Vec::<String>::new());
 }
 
-fn os_args(args: &[&str]) -> Vec<OsString> {
+pub(crate) fn os_args(args: &[&str]) -> Vec<OsString> {
     args.iter().map(OsString::from).collect()
 }
 
-fn names(names: &[&str]) -> Vec<String> {
+pub(crate) fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+fn name_filters(texts: &[&str]) -> Vec<Filter> {
+    texts.iter().map(|text| Filter { class: None, name: Some((*text).to_owned()) }).collect()
 }
 
 const SPLIT_TESTS: [&str; 5] = [
@@ -219,11 +279,11 @@ fn a_split_keeps_or_drops_the_tests_of_a_module() {
     let none = LibtestFilters::default();
 
     assert_eq!(
-        select(names(&SPLIT_TESTS), &[], &none, &only("real_git")),
+        select(names(&SPLIT_TESTS), &[], &none, &only("real_git"), &Classes::default()),
         names(&["a::real_git::reads", "a::real_git::reads_more"])
     );
     assert_eq!(
-        select(names(&SPLIT_TESTS), &[], &none, &without("real_git")),
+        select(names(&SPLIT_TESTS), &[], &none, &without("real_git"), &Classes::default()),
         names(&["a::tests::reads", "a::real_git_cache::reads", "real_git"])
     );
 }
@@ -233,7 +293,7 @@ fn a_split_keeps_or_drops_the_tests_of_a_module() {
 fn a_filter_selects_within_the_part_of_the_split() {
     let none = LibtestFilters::default();
     let select_by = |filter: &str, split: &ModuleSplit| {
-        select(names(&SPLIT_TESTS), &names(&[filter]), &none, split)
+        select(names(&SPLIT_TESTS), &name_filters(&[filter]), &none, split, &Classes::default())
     };
 
     assert_eq!(
@@ -261,23 +321,23 @@ fn exact_and_skip_of_the_target_hold_in_a_split() {
         LibtestFilters { filters: vec![], exact: true, skip: names(&["a::real_git::reads_more"]) }
     );
     assert_eq!(rest, os_args(&["--shuffle"]));
-    let filter = names(&["a::real_git::reads"]);
+    let filter = name_filters(&["a::real_git::reads"]);
     assert_eq!(
-        select(names(&SPLIT_TESTS), &filter, &exact, &only("real_git")),
+        select(names(&SPLIT_TESTS), &filter, &exact, &only("real_git"), &Classes::default()),
         names(&["a::real_git::reads"])
     );
     assert_eq!(
-        select(names(&SPLIT_TESTS), &filter, &exact, &without("real_git")),
+        select(names(&SPLIT_TESTS), &filter, &exact, &without("real_git"), &Classes::default()),
         Vec::<String>::new()
     );
     assert_eq!(
-        select(names(&SPLIT_TESTS), &[], &exact, &only("real_git")),
+        select(names(&SPLIT_TESTS), &[], &exact, &only("real_git"), &Classes::default()),
         names(&["a::real_git::reads"])
     );
 
     let (substring, _) = LibtestFilters::take_from(os_args(&["--skip=more"]));
     assert_eq!(
-        select(names(&SPLIT_TESTS), &[], &substring, &only("real_git")),
+        select(names(&SPLIT_TESTS), &[], &substring, &only("real_git"), &Classes::default()),
         names(&["a::real_git::reads"])
     );
 }
@@ -286,7 +346,8 @@ fn exact_and_skip_of_the_target_hold_in_a_split() {
 /// part once.
 #[test]
 fn a_shard_slices_the_tests_of_the_split() {
-    let chosen = select(names(&SPLIT_TESTS), &[], &LibtestFilters::default(), &without("real_git"));
+    let none = LibtestFilters::default();
+    let chosen = select(names(&SPLIT_TESTS), &[], &none, &without("real_git"), &Classes::default());
 
     let first = Shard { index: 0, total: 2 }.slice(chosen.clone());
     let second = Shard { index: 1, total: 2 }.slice(chosen);
@@ -313,7 +374,7 @@ fn takes_the_positional_filters_from_the_arguments() {
 #[test]
 fn a_shard_runs_only_the_tests_of_a_positional_filter_of_the_target() {
     let (libtest, rest) = LibtestFilters::take_from(os_args(&["a::keep"]));
-    let chosen = select(names(&["a::keep", "b::other"]), &[], &libtest, &ModuleSplit::default());
+    let chosen = select(names(&["a::keep", "b::other"]), &[], &libtest, &ModuleSplit::default(), &Classes::default());
 
     assert_eq!(rest, Vec::<OsString>::new());
     assert_eq!(Shard { index: 0, total: 2 }.slice(chosen.clone()), names(&["a::keep"]));
@@ -328,7 +389,7 @@ fn an_empty_positional_filter_keeps_every_test() {
 
     assert_eq!(rest, Vec::<OsString>::new());
     assert_eq!(
-        select(names(&["a::keep", "b::other"]), &[], &libtest, &ModuleSplit::default()),
+        select(names(&["a::keep", "b::other"]), &[], &libtest, &ModuleSplit::default(), &Classes::default()),
         names(&["a::keep", "b::other"])
     );
 }
@@ -343,7 +404,7 @@ fn a_positional_filter_of_a_split_target_selects_within_its_part() {
 
     assert_eq!(rest, Vec::<OsString>::new());
     assert_eq!(
-        select(names(&SPLIT_TESTS), &[], &libtest, &split),
+        select(names(&SPLIT_TESTS), &[], &libtest, &split, &Classes::default()),
         names(&["a::tests::reads", "a::real_git_cache::reads"])
     );
 }
