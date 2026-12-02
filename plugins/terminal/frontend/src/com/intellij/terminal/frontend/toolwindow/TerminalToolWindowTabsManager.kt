@@ -3,6 +3,7 @@ package com.intellij.terminal.frontend.toolwindow
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.terminal.frontend.view.TerminalView
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentManager
@@ -64,8 +65,12 @@ interface TerminalToolWindowTabsManager {
   fun addListener(parentDisposable: Disposable, listener: TerminalTabsManagerListener)
 
   companion object {
+    /**
+     * The manager of the Terminal tool window that shows [project].
+     * A frame guest shares the tool window of its frame owner, so it gets the manager of the frame owner.
+     */
     @JvmStatic
-    fun getInstance(project: Project): TerminalToolWindowTabsManager = project.service()
+    fun getInstance(project: Project): TerminalToolWindowTabsManager = IdeFrameGuests.frameOwnerOf(project).service()
   }
 }
 

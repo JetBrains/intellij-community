@@ -25,6 +25,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.openapi.wm.ex.ToolWindowEx;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.openapi.wm.impl.content.ToolWindowContentUi;
 import com.intellij.terminal.JBTerminalWidget;
 import com.intellij.terminal.JBTerminalWidgetListener;
@@ -133,8 +134,12 @@ public final class TerminalToolWindowManager implements Disposable {
     }
   }
 
+  /**
+   * The manager of the Terminal tool window that shows {@code project}.
+   * A frame guest shares the tool window of its frame owner, so it gets the manager of the frame owner.
+   */
   public static TerminalToolWindowManager getInstance(@NotNull Project project) {
-    return project.getService(TerminalToolWindowManager.class);
+    return IdeFrameGuests.frameOwnerOf(project).getService(TerminalToolWindowManager.class);
   }
 
   void initToolWindow(@NotNull ToolWindowEx toolWindow) {
