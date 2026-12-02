@@ -79,7 +79,7 @@ internal class QuickChangeIdeScaleAction : QuickSwitchSchemeAction(), ActionRemo
         popupSession = null
         if (!event.isOk) {
           applyUserScale(initialScale, false)
-          logSwitcherClosed(false)
+          logSwitcherClosed(applied = false, finalScale = initialScale)
         }
       }
     })
@@ -142,14 +142,15 @@ internal class QuickChangeIdeScaleAction : QuickSwitchSchemeAction(), ActionRemo
     override fun getActionUpdateThread() = ActionUpdateThread.EDT
     override fun actionPerformed(e: AnActionEvent) {
       applyUserScale(scale, true)
-      logSwitcherClosed(true)
+      logSwitcherClosed(applied = true, finalScale = scale)
     }
   }
 
   companion object {
     private fun applyUserScale(scale: Float, shouldLog: Boolean) {
-      if (UISettingsUtils.getInstance().currentIdeScale.percentValue == scale.percentValue) return
-      if (shouldLog) logIdeZoomChanged(scale)
+      if (shouldLog && UISettingsUtils.getInstance().currentIdeScale.percentValue != scale.percentValue) {
+        logIdeZoomChanged(scale)
+      }
 
       UISettingsUtils.getInstance().setCurrentIdeScale(scale)
     }
@@ -208,10 +209,11 @@ private fun logIdeZoomChanged(value: Float) {
   )
 }
 
-private fun logSwitcherClosed(applied: Boolean) {
+/** Logs the close of the switcher. [finalScale] is the scale that the switcher writes last, because the write applies later. */
+private fun logSwitcherClosed(applied: Boolean, finalScale: Float) {
   IdeZoomSwitcherClosed.log(
     IdeZoomEventFields.applied.with(applied),
-    IdeZoomEventFields.finalZoomScalePercent.with(UISettingsUtils.getInstance().currentIdeScale.percentValue),
+    IdeZoomEventFields.finalZoomScalePercent.with(finalScale.percentValue),
     IdeZoomEventFields.presentationMode.with(UISettings.getInstance().presentationMode)
   )
 }

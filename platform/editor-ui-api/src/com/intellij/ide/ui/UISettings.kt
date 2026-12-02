@@ -679,11 +679,7 @@ class UISettings private constructor(
   var currentIdeScale: Float
     get() = temporaryIdeScale ?: if (presentationMode) presentationModeIdeScale else ideScale
     set(scale) {
-      when {
-        scale.percentValue == currentIdeScale.percentValue -> return
-        presentationMode -> presentationModeIdeScale = scale
-        else -> ideScale = scale
-      }
+      if (presentationMode) presentationModeIdeScale = scale else ideScale = scale
     }
 
   /**

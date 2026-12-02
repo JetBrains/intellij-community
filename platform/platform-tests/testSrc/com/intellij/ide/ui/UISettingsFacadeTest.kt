@@ -154,6 +154,18 @@ class UISettingsFacadeTest {
   }
 
   @Test
+  fun `a quick return of the current scale ends with the scale before the calls`(): Unit = timeoutRunBlocking(60.seconds) {
+    val scaleBeforeCalls = settings.currentIdeScale
+
+    settings.currentIdeScale = 1.5f
+    // The getter reads the scale before the calls here, and the setter must not take it for the current scale.
+    settings.currentIdeScale = scaleBeforeCalls
+
+    assertUISettingsKeyStores(UISettingsKeyIdentities.IDE_SCALE, scaleBeforeCalls)
+    assertEquals(scaleBeforeCalls, settings.currentIdeScale)
+  }
+
+  @Test
   fun `a setter of the value that the key already reads stores nothing`(): Unit = timeoutRunBlocking(60.seconds) {
     settings.ideScale = settings.ideScale
     settings.overrideLafFonts = settings.overrideLafFonts
