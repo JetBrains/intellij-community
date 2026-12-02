@@ -1,6 +1,12 @@
-package com.intellij.terminal.frontend.view.typeahead
+package com.intellij.terminal.frontend.view.typeahead.v3
 
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
+import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelController
+import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadSession
+import com.intellij.terminal.frontend.view.typeahead.TerminalTypingPrediction
+import com.intellij.terminal.frontend.view.typeahead.getCursorPosition
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
@@ -16,7 +22,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   private val epochs: ArrayDeque<TerminalTypeAheadSession> = ArrayDeque()
 
   override fun type(string: String) {
-    TODO("not implemented")
+    handleTyping(string)
   }
 
   override fun backspace() {
@@ -35,9 +41,20 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     TODO("not implemented")
   }
 
-  private fun startNewEpoch() {
+  private fun handleTyping(string: String){
+    val epoch = getActiveEpoch()
+    val prediction = TerminalTypingPrediction(epoch.cursorPosition, string, epoch.isTentative)
+    epoch.applyPrediction(prediction)
+  }
+
+  private fun getActiveEpoch(): TerminalTypeAheadSession {
+    return epochs.lastOrNull() ?: startNewEpoch()
+  }
+
+  private fun startNewEpoch(): TerminalTypeAheadSession {
     val epoch = createEpoch(getLastLogicalCursorPosition())
     epochs.add(epoch)
+    return epoch
   }
 
   private fun removeConfirmedEpochs() {
@@ -62,5 +79,9 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       return outputModel.getCursorPosition()
     }
     return epochs.last().cursorPosition
+  }
+
+  companion object {
+    private val LOG = logger<TerminalTypeAheadOutputModelControllerV3>()
   }
 }
