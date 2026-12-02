@@ -134,6 +134,11 @@ internal object TerminalProcessesClosingNotifier : VetoableProjectManagerListene
   private fun getTerminalToolWindowTabs(project: Project): List<TerminalTabToClose> {
     val terminalToolWindow = ToolWindowManager.getInstance(project).getToolWindow(TerminalToolWindowFactory.TOOL_WINDOW_ID)
                              ?: return emptyList()
+    if (terminalToolWindow.project !== project) {
+      // In a workspace, getToolWindow returns the host project.
+      // Guest project owns no terminal tabs, so closing it shouldn't ask for any confirmation.
+      return emptyList()
+    }
     // Use `contentManagerIfCreated` to avoid initializing the tool window if it is not yet created.
     val contents = terminalToolWindow.contentManagerIfCreated?.contentsRecursively ?: emptyList()
     return contents.mapNotNull { it.toTabToClose()  }
