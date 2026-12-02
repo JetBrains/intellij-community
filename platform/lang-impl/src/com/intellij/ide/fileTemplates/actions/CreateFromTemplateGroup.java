@@ -35,6 +35,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+import static com.intellij.ide.fileTemplates.actions.CreateFromTemplateGroupUtilKt.loadAllFileTemplatesForActions;
+
 @ApiStatus.Internal
 public final class CreateFromTemplateGroup extends ActionGroup implements DumbAware {
   @Override
@@ -49,9 +51,9 @@ public final class CreateFromTemplateGroup extends ActionGroup implements DumbAw
     Project project = e.getProject();
     if (project == null || project.isDisposed()) return EMPTY_ARRAY;
 
-    FileTemplateManager manager = FileTemplateManager.getInstance(project);
-    FileTemplate[] templates = manager.getAllTemplates();
+    FileTemplate[] templates = loadAllFileTemplatesForActions(project);
 
+    FileTemplateManager manager = FileTemplateManager.getInstance(project);
     boolean showAll = templates.length <= FileTemplateManager.RECENT_TEMPLATES_SIZE;
     if (!showAll) {
       Collection<String> recentNames = manager.getRecentNames();
