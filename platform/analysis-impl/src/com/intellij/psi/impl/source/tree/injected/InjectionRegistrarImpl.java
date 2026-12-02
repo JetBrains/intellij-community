@@ -674,11 +674,13 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
       if (newInjectionHostRange == null) {
         return null;
       }
-      PsiLanguageInjectionHost newDummyInjectionHost = findNewInjectionHost(hostPsiFile, oldRoot, newRoot, oldHost, newInjectionHostRange);
-      if (newDummyInjectionHost == null) {
+      Pair<PsiLanguageInjectionHost, TextRange> newHost =
+        findNewInjectionHost(hostPsiFile, oldRoot, newRoot, oldHost, newInjectionHostRange);
+      if (newHost == null) {
         return null;
       }
-      newInjectionHostRange = newDummyInjectionHost.getTextRange().shiftRight(oldRoot.getTextRange().getStartOffset());
+      PsiLanguageInjectionHost newDummyInjectionHost = newHost.first;
+      newInjectionHostRange = newHost.second;
       Segment hostInjectionRange = shred.getHostRangeMarker(); // in the new document
       if (hostInjectionRange == null) {
         return null;
@@ -738,8 +740,9 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
                     TextRange rangeInHostElementPSI = info.getRangeInHostElement();
                     // now find the injection host in the newly committed file
                     FileASTNode root = hostPsiFile.getNode();
-                    PsiLanguageInjectionHost newHost =
+                    Pair<PsiLanguageInjectionHost, TextRange> found =
                       findNewInjectionHost(hostPsiFile, root, root, info.getHost(), info.getNewInjectionHostRange());
+                    PsiLanguageInjectionHost newHost = Pair.getFirst(found);
                     ShredImpl newShred =
                       ((ShredImpl)shred).withRange(rangeInDecodedPSI, rangeInHostElementPSI, newHost);
                     return newShred;
@@ -826,28 +829,31 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     return parsedNodes;
   }
 
-  // find PsiLanguageInjectionHost in range "newInjectionHostRange" in the file which is almost "hostPsiFile" but where "oldRoot" replaced with "newRoot"
-  private static PsiLanguageInjectionHost findNewInjectionHost(@NotNull PsiFile hostPsiFile,
-                                                               @NotNull ASTNode oldRoot,
-                                                               @NotNull ASTNode newRoot,
-                                                               @NotNull PsiLanguageInjectionHost oldInjectionHost,
-                                                               @NotNull Segment newInjectionHostRange) {
+  /**
+   * Finds the host at {@code newInjectionHostRange} in {@code hostPsiFile} with {@code newRoot} in place of {@code oldRoot}.
+   * {@code newInjectionHostRange} is in the new document.
+   * Returns the host and its range shifted by the start offset of {@code oldRoot}, or null if no such host exists.
+   * A host left or right of {@code oldRoot} is in {@code hostPsiFile}, and a host inside the change is in {@code newRoot}.
+   */
+  private static @Nullable Pair<PsiLanguageInjectionHost, TextRange> findNewInjectionHost(@NotNull PsiFile hostPsiFile,
+                                                                                         @NotNull ASTNode oldRoot,
+                                                                                         @NotNull ASTNode newRoot,
+                                                                                         @NotNull PsiLanguageInjectionHost oldInjectionHost,
+                                                                                         @NotNull Segment newInjectionHostRange) {
     TextRange oldRootRange = oldRoot.getTextRange();
-    TextRange newRootRange = newRoot.getTextRange();
+    int lengthDelta = newRoot.getTextLength() - oldRootRange.getLength();
     PsiElement toLookIn;
-    int startToLook;
-    int endToLook;
+    // the shift from the offsets in toLookIn to the offsets in newInjectionHostRange
+    int shift;
     if (newInjectionHostRange.getEndOffset() <= oldRootRange.getStartOffset()) {
-      // find left of the change
+      // left of the change
       toLookIn = hostPsiFile;
-      startToLook = newInjectionHostRange.getStartOffset();
-      endToLook = newInjectionHostRange.getEndOffset();
+      shift = 0;
     }
-    else if (newInjectionHostRange.getStartOffset() >= oldRootRange.getStartOffset() + newRootRange.getLength()) {
-      // find right of the change
+    else if (newInjectionHostRange.getStartOffset() >= oldRootRange.getStartOffset() + newRoot.getTextLength()) {
+      // right of the change
       toLookIn = hostPsiFile;
-      startToLook = newInjectionHostRange.getStartOffset() + newRootRange.getLength() - oldRootRange.getLength();
-      endToLook = newInjectionHostRange.getEndOffset() + newRootRange.getLength() - oldRootRange.getLength();
+      shift = -lengthDelta;
     }
     else {
       // inside
@@ -856,12 +862,14 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
         FileViewProvider viewProvider = psiFile.getViewProvider();
         toLookIn = ObjectUtils.notNull(viewProvider.getPsi(hostPsiFile.getLanguage()), viewProvider.getPsi(viewProvider.getBaseLanguage()));
       }
-      startToLook = newInjectionHostRange.getStartOffset() - oldRootRange.getStartOffset();
-      endToLook = newInjectionHostRange.getEndOffset() - oldRootRange.getStartOffset();
+      shift = oldRootRange.getStartOffset();
     }
     try {
       Identikit.ByType kit = Identikit.fromPsi(oldInjectionHost, hostPsiFile.getLanguage());
-      return (PsiLanguageInjectionHost)kit.findInside(toLookIn, startToLook, endToLook);
+      PsiLanguageInjectionHost host = (PsiLanguageInjectionHost)
+        kit.findInside(toLookIn, newInjectionHostRange.getStartOffset() - shift, newInjectionHostRange.getEndOffset() - shift);
+      if (host == null) return null;
+      return Pair.create(host, host.getTextRange().shiftRight(oldRootRange.getStartOffset()));
     }
     // JavaParserDefinition.create() throws this.
     // DO not over-generalize this exception type to avoid swallowing meaningful exceptions
