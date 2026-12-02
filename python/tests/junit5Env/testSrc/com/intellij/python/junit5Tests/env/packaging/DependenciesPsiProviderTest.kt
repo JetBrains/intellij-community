@@ -28,7 +28,6 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.TestApplicationManager
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.TestDataProvider
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
@@ -56,6 +55,7 @@ import com.jetbrains.python.sdk.createSdk
 import com.jetbrains.python.sdk.poetry.PyPoetrySdkAdditionalData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -299,8 +299,8 @@ internal class DependenciesPsiProviderTest {
         val availableIntentions = fixture.availableIntentions.map { it.text }
         val updateFixText = PyBundle.message("QFIX.NAME.update.requirement", pkg)
 
-        assertContainsElements(availableIntentions, updateFixText)
-        assertContainsElements(availableIntentions, PyBundle.message("QFIX.NAME.update.all.requirements"))
+        assertThat(availableIntentions).containsOnlyOnce(updateFixText)
+        assertThat(availableIntentions).containsOnlyOnce(PyBundle.message("QFIX.NAME.update.all.requirements"))
       }
 
       for (pkg in listOf("numpy", "pandas")) {
@@ -311,7 +311,7 @@ internal class DependenciesPsiProviderTest {
         val installFixText = PyBundle.message("QFIX.NAME.install.requirement", pkg)
 
         assert(availableIntentions.any { it.startsWith(installFixText) })
-        assertContainsElements(availableIntentions, PyBundle.message("QFIX.NAME.install.all.requirements"))
+        assertThat(availableIntentions).containsOnlyOnce(PyBundle.message("QFIX.NAME.install.all.requirements"))
       }
 
       assertEquals(

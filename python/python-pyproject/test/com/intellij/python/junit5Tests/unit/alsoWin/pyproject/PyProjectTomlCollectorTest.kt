@@ -8,9 +8,9 @@ import com.intellij.python.junit5Tests.framework.PyDefaultTestApplication
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.statistics.DEPENDENCY_GROUP_OTHER
 import com.intellij.python.pyproject.statistics.PyProjectTomlCollector
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.toml.lang.psi.TomlFileType
 
@@ -28,9 +28,9 @@ class PyProjectTomlCollectorTest(val project: Project) {
     val backends = PyProjectTomlCollector.findBuildSystemRequiresTools(psiFile)
     val dependencyGroups = PyProjectTomlCollector.findDependencyGroups(psiFile)
 
-    UsefulTestCase.assertSameElements(tools, toolNames)
-    UsefulTestCase.assertSameElements(backends, backendNames)
-    UsefulTestCase.assertSameElements(dependencyGroups, dependencyGroupsNames)
+    assertThat(tools).containsExactlyInAnyOrderElementsOf(toolNames)
+    assertThat(backends).containsExactlyInAnyOrderElementsOf(backendNames)
+    assertThat(dependencyGroups).containsExactlyInAnyOrderElementsOf(dependencyGroupsNames)
   }
 
   @Test
