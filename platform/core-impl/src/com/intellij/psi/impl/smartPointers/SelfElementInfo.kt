@@ -21,6 +21,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.PsiDocumentManagerEx
+import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference
 import org.jetbrains.annotations.ApiStatus
@@ -287,7 +288,9 @@ open class SelfElementInfo internal constructor(
       if (project.isDisposed()) return null
       val context = fileHolder.context ?: return null
       val viewProvider = withAllowedIrrelevantContexts {
-        PsiManager.getInstance(project).findViewProvider(fileHolder.virtualFile, context)
+        val manager = PsiManagerEx.getInstanceEx(project)
+        val file = fileHolder.virtualFile
+        if (file.isValid) manager.findViewProvider(file, context) else manager.fileManager.findCachedViewProvider(file, context)
       } ?: return null
       val effectiveLanguage = if (language === Language.ANY) viewProvider.baseLanguage else language
       return viewProvider.getPsi(effectiveLanguage)

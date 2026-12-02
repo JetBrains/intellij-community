@@ -139,6 +139,41 @@ internal class SmartPsiElementPointerVersioningTest {
 
   /** AI-generated test. */
   @Test
+  fun `a frozen reader does not restore pointers after a file is recreated`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    val oldFile = stubFileFixture.get().virtualFile
+    val (filePointer, rangePointer) = readAction {
+      val original = assertNotNull(PsiManager.getInstance(project).findFile(oldFile))
+      SmartPointerManager.createPointer(original) to
+        SmartPointerManager.getInstance(project).createSmartPsiFileRangePointer(original, TextRange(0, 5))
+    }
+    val beforeDeletion = PsiVersioningService.forkTimeline()
+    try {
+      val replacement = writeCommandAction(project, "Recreate file") {
+        val parent = oldFile.parent
+        val name = oldFile.name
+        val contents = oldFile.contentsToByteArray()
+        oldFile.delete(this)
+        parent.createChildData(this, name).also { it.setBinaryContent(contents) }
+      }
+      assertFalse(oldFile.isValid)
+      assertTrue(replacement.isValid)
+      PsiVersioningService.freezePsiVersion {
+        assertAll(
+          { assertNull(filePointer.element) },
+          { assertNull(rangePointer.containingFile) },
+        )
+      }
+      PsiVersioningService.executeWithTimeline(beforeDeletion) {
+        assertEquals(oldFile, filePointer.element?.virtualFile)
+        assertEquals(oldFile, rangePointer.containingFile?.virtualFile)
+      }
+    }
+    finally {
+      PsiVersioningService.forgetForkedTimeline(beforeDeletion)
+    }
+  }
+
+  @Test
   fun `a frozen file pointer keeps its committed range after the file grows`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     val (pointer, initialRange) = readAction {
       val original = file

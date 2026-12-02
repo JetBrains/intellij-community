@@ -33,6 +33,7 @@ import com.intellij.psi.impl.FreeThreadedFileViewProvider;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference;
 import com.intellij.psi.stubs.LanguageStubDescriptor;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -99,6 +100,10 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
   }
 
   private boolean isPossiblyChanged() {
+    if (myElementInfo instanceof ContextAwareInfo && InternalPsiVersioning.isInsideVersioningButNotLocks() &&
+        !myElementInfo.getVirtualFile().isValid()) {
+      return true;
+    }
     SmartPointerTracker.PointerReference reference = pointerReference;
     if (reference == null) return false;
     return reference.isPossiblyInvalidated(myManager);
