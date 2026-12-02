@@ -282,6 +282,8 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
       .getOrDefault(default)
 
   @ManualWaitForIndicators
+  @Deprecated("Call Driver.waitForIndicators(timeout), preferably waitSmartLongEnough = false.",
+              ReplaceWith("driver.waitForIndicators(timeout)", "com.intellij.driver.sdk.waitForIndicators"))
   fun waitForIndicators(timeout: Duration = 5.minutes) {
     driver.waitForIndicators(::project, timeout)
   }
