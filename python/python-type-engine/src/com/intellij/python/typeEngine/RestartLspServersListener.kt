@@ -57,6 +57,9 @@ internal class RestartLspServersListener(val project: Project) : PyLspListener, 
     if (ApplicationManager.getApplication().isUnitTestMode) {
       return
     }
+    if (!project.isInitialized) {
+      return
+    }
     val typeEngineProjectSettings = PyTypeEngineProjectSettings.getInstance(project)
 
     if (typeEngineProjectSettings.typeEngine != PyTypeEngineType.PYREFLY)
