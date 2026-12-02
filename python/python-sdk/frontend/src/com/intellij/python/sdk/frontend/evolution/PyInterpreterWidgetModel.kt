@@ -31,9 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
-private val KEEP_UPSTREAM_MS = 5.seconds.inWholeMilliseconds
-
-private val KEEP_UPSTREAM = SharingStarted.WhileSubscribed(KEEP_UPSTREAM_MS)
+private val KEEP_UPSTREAM = SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds)
 
 /** The Python structure and the interpreter data of one project, as the interpreter widget shows them. */
 @Service(Service.Level.PROJECT)
@@ -148,8 +146,7 @@ internal class PyInterpreterWidgetModel(private val project: Project, private va
           emit(Data(current = fetched?.takeIf { it.problem == null }, unavailable = fetched?.takeIf { it.problem != null }))
         }
       }
-      // the interpreter can change while nobody follows the key, so a stopped key forgets its answer
-      .stateIn(keyScope, SharingStarted.WhileSubscribed(KEEP_UPSTREAM_MS, replayExpirationMillis = 0), null)
+      .stateIn(keyScope, KEEP_UPSTREAM, null)
     return KeyFlow(keyScope, data)
   }
 }
