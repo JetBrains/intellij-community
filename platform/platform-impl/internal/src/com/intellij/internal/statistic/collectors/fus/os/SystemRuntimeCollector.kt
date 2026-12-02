@@ -37,12 +37,29 @@ import kotlin.math.roundToInt
 @ApiStatus.Internal
 @OptIn(LowLevelLocalMachineAccess::class)
 class SystemRuntimeCollector : ApplicationUsagesCollector() {
-  private val GROUP = EventLogGroup("system.runtime", 26)
+  private val GROUP = EventLogGroup("system.runtime", 27)
 
   private val COLLECTORS = listOf("Serial", "Parallel", "CMS", "G1", "Z", "Shenandoah", "Epsilon", "Other")
   private val ARCHITECTURES = listOf("x86", "x86_64", "arm64", "other", "unknown")
   private val VENDORS = listOf("JetBrains", "Apple", "Oracle", "Sun", "IBM", "Azul", "Other")
   private val VM_OPTIONS = listOf("Xmx", "Xms", "SoftRefLRUPolicyMSPerMB", "ReservedCodeCacheSize")
+
+  /**
+   * The megabyte steps of the `-Xmx` and `-Xms` options.
+   * The list holds the default of a product and the popular manual values.
+   * It goes up to 128 GB, because a workstation of this size runs an IDE today.
+   */
+  private val HEAP_STEPS = longArrayOf(
+    64, 128, 192, 256, 384, 512, 750, 1000, 1024, 1500, 2000, 2048, 2500, 3000, 4000, 4096, 5000, 6000, 8000, 8192,
+    10000, 12000, 12288, 16000, 16384, 20000, 24000, 24576, 32000, 32768, 40000, 49152, 64000, 65536, 98304, 131072,
+  )
+
+  /** The megabyte steps of the `-XX:ReservedCodeCacheSize` option. */
+  private val CODE_CACHE_STEPS = longArrayOf(64, 128, 240, 256, 300, 400, 500, 512, 600, 800, 1000, 1024, 2048)
+
+  /** The millisecond steps of the `-XX:SoftRefLRUPolicyMSPerMB` option. The value is a time, not a memory size. */
+  private val SOFT_REF_STEPS = longArrayOf(1, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000)
+
   private val SYSTEM_PROPERTIES = listOf("splash", "nosplash", "ide.native.launcher")
   private val RENDERING_PIPELINES = listOf("Metal", "Vulkan", "Other")
   @Suppress("SpellCheckingInspection")
@@ -214,21 +231,29 @@ class SystemRuntimeCollector : ApplicationUsagesCollector() {
     else -> "Other"
   }
 
+  /**
+   * Reports an option value as the nearest step at or below it.
+   * A value below the first step gives 0, and a value above the last step gives the last step.
+   * A step list holds the popular values, so a usual configuration reports its exact value.
+   * An unusual value goes down to a step, because an exact value is close to a machine fingerprint.
+   */
+  private fun roundDownToStep(value: Long, steps: LongArray): Long = steps.findLast { it <= value } ?: 0
+
   private fun collectJvmOptions(): Map<String, Long> =
     ManagementFactory.getRuntimeMXBean().inputArguments.asSequence()
       .mapNotNull { arg ->
         try {
-          fun parse(arg: String, start: Int) = VMOptions.parseMemoryOption(arg.substring(start)) shr 20
-          fun roundDown(value: Long, vararg steps: Long) = steps.findLast { it <= value } ?: 0
+          fun megabytes(start: Int) = VMOptions.parseMemoryOption(arg.substring(start)) shr 20
           when {
-            arg.startsWith("-Xms") -> "Xms" to roundDown(parse(arg, 4), 64, 128, 256, 512)
-            arg.startsWith("-Xmx") -> "Xmx" to roundDown(parse(arg, 4), 512, 750, 1000, 1024, 1500, 2000, 2048, 3000, 4000, 4096, 6000, 8000)
-            arg.startsWith("-XX:SoftRefLRUPolicyMSPerMB=") -> "SoftRefLRUPolicyMSPerMB" to roundDown(parse(arg, 28), 50, 100)
-            arg.startsWith("-XX:ReservedCodeCacheSize=") -> "ReservedCodeCacheSize" to roundDown(parse(arg, 26), 240, 300, 400, 500)
+            arg.startsWith("-Xms") -> "Xms" to roundDownToStep(megabytes(4), HEAP_STEPS)
+            arg.startsWith("-Xmx") -> "Xmx" to roundDownToStep(megabytes(4), HEAP_STEPS)
+            // the value is a time in milliseconds, so it keeps its unit
+            arg.startsWith("-XX:SoftRefLRUPolicyMSPerMB=") -> "SoftRefLRUPolicyMSPerMB" to roundDownToStep(arg.substring(28).toLong(), SOFT_REF_STEPS)
+            arg.startsWith("-XX:ReservedCodeCacheSize=") -> "ReservedCodeCacheSize" to roundDownToStep(megabytes(26), CODE_CACHE_STEPS)
             else -> null
           }
         }
-        catch (_: IllegalArgumentException) {
+        catch (_: IllegalArgumentException) {  // also a NumberFormatException of a bad option value
           null
         }
       }
