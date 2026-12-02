@@ -42,6 +42,8 @@ object PyCodeInsightCounters {
     DJANGO_ASSIGNMENT_CALL_SCANS("django.assignment.callScans"),
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
+    /** The parses of the default and the bound of a PEP 695 type parameter from their text. */
+    TYPE_PARAMETER_FRAGMENT_PARSES("type.typeParameter.fragmentParses"),
   }
 
   /** The counter values at one moment. */
