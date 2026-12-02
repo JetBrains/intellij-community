@@ -10,7 +10,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.impl.wsl.WslConstants
+import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.withEnvVars
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -30,6 +32,7 @@ import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERMINAL_EMULATOR
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERM_SESSION_ID
 import java.nio.file.FileSystems
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.pathString
 import kotlin.reflect.KMutableProperty0
@@ -455,6 +458,57 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
       .isNotEqualTo(contextualDirectory.pathString)
   }
 
+  fun testProcessInFolderOfFrameGuestTakesEnvOfFrameGuest() {
+    val guestFolder = createTmpDirectory("guest")
+    val guest = openFrameGuest(guestFolder)
+    setEnvDataForTest(EnvironmentVariablesData.create(mapOf("OWNER_ENV" to "owner"), true))
+    setEnvDataForTest(EnvironmentVariablesData.create(mapOf("GUEST_ENV" to "guest"), true), guest)
+    val workingDirectory = guestFolder.resolve("src").createDirectories()
+
+    val actual = LocalOptionsConfigurer.configureStartupOptions(
+      ShellStartupOptions.Builder().shellCommand(listOf("some-shell")).workingDirectory(workingDirectory.pathString).build(),
+      project
+    )
+
+    assertEquals(workingDirectory.pathString, actual.workingDirectory)
+    assertEquals("guest", actual.envVariables["GUEST_ENV"])
+    assertFalse(actual.envVariables.containsKey("OWNER_ENV"))
+  }
+
+  fun testProcessOutsideFoldersOfFrameGuestsTakesEnvOfFrameOwner() {
+    openFrameGuest(createTmpDirectory("guest"))
+    setEnvDataForTest(EnvironmentVariablesData.create(mapOf("OWNER_ENV" to "owner"), true))
+
+    val actual = LocalOptionsConfigurer.configureStartupOptions(
+      ShellStartupOptions.Builder().shellCommand(listOf("some-shell")).workingDirectory(tempDirectory.pathString).build(),
+      project
+    )
+
+    assertEquals("owner", actual.envVariables["OWNER_ENV"])
+  }
+
+  fun testNewTabOfFrameOwnerStartsInStartingDirectoryOfActiveFrameGuest() {
+    setDefaultStartingDirectory(tempDirectory.pathString)
+    val guest = openFrameGuest(createTmpDirectory("guest"))
+    val guestStartingDirectory = createTmpDirectory("guest-start")
+    setValueForTest(TerminalProjectOptionsProvider.getInstance(guest)::startingDirectory, guestStartingDirectory.pathString)
+    WindowManagerEx.getInstanceEx().setActiveProject(guest)
+
+    val actual = configureWorkingDirectory(requestedWorkingDirectory = null)
+
+    assertEquals(guestStartingDirectory.pathString, actual)
+  }
+
+  /** Opens a project on [folder] as a frame guest of [project], as a member project of a workspace. */
+  private fun openFrameGuest(folder: Path): Project {
+    folder.resolve(Project.DIRECTORY_STORE_FOLDER).createDirectories()
+    val guest = PlatformTestUtil.loadAndOpenProject(folder, testRootDisposable)
+    val windowManager = WindowManagerEx.getInstanceEx()
+    windowManager.addFrameGuest(project, guest)
+    Disposer.register(testRootDisposable) { windowManager.removeFrameGuest(guest) }
+    return guest
+  }
+
   private fun configureWorkingDirectory(requestedWorkingDirectory: String?): String? {
     return LocalOptionsConfigurer.configureStartupOptions(
       ShellStartupOptions.Builder()
@@ -525,7 +579,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
-  private fun setEnvDataForTest(envData: EnvironmentVariablesData) {
+  private fun setEnvDataForTest(envData: EnvironmentVariablesData, project: Project = this.project) {
     val provider = TerminalProjectOptionsProvider.getInstance(project)
     val prevValue = provider.getEnvData()
     provider.setEnvData(envData)

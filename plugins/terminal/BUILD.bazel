@@ -214,6 +214,7 @@ jvm_library(
         "//platform/util:util-ui",
         "//platform/ijent",
         "//platform/util/diff",
+        "//platform/project-frame",
         ":libraries_opentelemetry_provided",
     ],
 )

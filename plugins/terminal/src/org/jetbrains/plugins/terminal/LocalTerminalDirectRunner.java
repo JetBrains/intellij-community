@@ -94,7 +94,8 @@ public class LocalTerminalDirectRunner extends AbstractTerminalRunner<Process> {
     if (updatedOptions.getProcessType() == TerminalProcessType.SHELL) {
       updatedOptions = TerminalPSReadLineUpdateUtil.configureOptions(updatedOptions);
     }
-    return TerminalExecOptionsCustomizationKt.applyExecOptionsCustomizers(myProject, updatedOptions);
+    Project contextProject = LocalOptionsConfigurer.getContextProject(myProject, updatedOptions.getWorkingDirectory());
+    return TerminalExecOptionsCustomizationKt.applyExecOptionsCustomizers(contextProject, updatedOptions);
   }
 
   /**

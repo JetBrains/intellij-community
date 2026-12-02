@@ -3,8 +3,12 @@ package org.jetbrains.plugins.terminal.runner;
 
 import com.intellij.execution.configuration.EnvironmentVariablesData;
 import com.intellij.execution.wsl.WslPath;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService;
+import com.intellij.openapi.wm.ex.ProjectFrameCapability;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.platform.eel.EelDescriptor;
 import com.intellij.platform.eel.EelPlatform;
 import com.intellij.platform.eel.EelPlatformKt;
@@ -46,13 +50,14 @@ public final class LocalOptionsConfigurer {
     Path requestedWorkingDirectory = findValidWorkingDirectory(baseOptions.getWorkingDirectory());
     boolean isRequestedWorkingDirectoryInvalid = baseOptions.getWorkingDirectory() != null && requestedWorkingDirectory == null;
     Path workingDir = requestedWorkingDirectory != null ? requestedWorkingDirectory : getDefaultStartingDirectory(project);
-    List<String> initialCommand = getInitialCommand(baseOptions, project, workingDir, isRequestedWorkingDirectoryInvalid);
+    Project contextProject = getContextProject(project, workingDir);
+    List<String> initialCommand = getInitialCommand(baseOptions, contextProject, workingDir, isRequestedWorkingDirectoryInvalid);
     var eelContext = buildStartupEelContext(workingDir, initialCommand);
     Map<String, String> envs = getTerminalEnvironment(
       baseOptions.getEnvVariables(),
       baseOptions.getRemovedEnvVariables(),
       baseOptions.getProcessType(),
-      project,
+      contextProject,
       eelContext.getEelDescriptor(),
       eelContext.getPlatform(),
       eelContext.getShellCommand().getCommand()
@@ -74,7 +79,42 @@ public final class LocalOptionsConfigurer {
       .build();
   }
 
+  /**
+   * The project whose settings and customizers configure a process in {@code workingDirectory}: the frame guest of
+   * {@code project} whose folder holds the directory, the deepest one, or else {@code project}.
+   * The frame guests share the Terminal tool window of {@code project}, see {@link IdeFrameGuests}.
+   */
+  public static @NotNull Project getContextProject(@NotNull Project project, @Nullable String workingDirectory) {
+    Path workingDir = findValidWorkingDirectory(workingDirectory);
+    return workingDir != null ? getContextProject(project, workingDir) : project;
+  }
+
+  private static @NotNull Project getContextProject(@NotNull Project project, @NotNull Path workingDir) {
+    Project contextProject = project;
+    int contextDepth = -1;
+    for (Project guest : IdeFrameGuests.frameGuestsOf(project)) {
+      if (guest.isDisposed() || !guest.isInitialized()) continue;
+      Path folder = RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(guest);
+      if (folder != null && folder.getNameCount() > contextDepth && workingDir.startsWith(folder)) {
+        contextProject = guest;
+        contextDepth = folder.getNameCount();
+      }
+    }
+    return contextProject;
+  }
+
   private static @NotNull Path getDefaultStartingDirectory(@NotNull Project project) {
+    // A frame owner shows the tabs of its frame guests, so a new tab starts as a tab of the active frame guest.
+    Project activeProject = IdeFrameGuests.activeProjectOf(project);
+    if (activeProject != project && !IdeFrameGuests.isFrameGuest(project)) {
+      return getDefaultStartingDirectory(activeProject);
+    }
+    ProjectFrameCapabilitiesService capabilities = ApplicationManager.getApplication().getService(ProjectFrameCapabilitiesService.class);
+    if (capabilities.has(project, ProjectFrameCapability.SUPPRESS_OWN_PROJECT_SETTINGS)) {
+      // The project has no folder of the user, as the host of a workspace.
+      return TerminalStartupKt.getUserHomePathBlocking(EelProviderUtil.getEelDescriptor(project));
+    }
+
     Path contextualStartingDirectory = toExistentNioDirectory(
       TerminalStartupKt.getContextualStartWorkingDirectoryBlocking(project),
       "Contextual directory"
