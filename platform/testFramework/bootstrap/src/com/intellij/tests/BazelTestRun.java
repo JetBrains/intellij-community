@@ -295,7 +295,7 @@ public final class BazelTestRun {
         .addShutdownHook(
           new Thread(() -> bazelJUnitOutputListener.closeForInterrupt(), "BazelJUnitOutputListenerShutdownHook")
         );
-      testExecutionListeners.add(bazelJUnitOutputListener);
+      testExecutionListeners.add(rerunFailed ? FailedTestRerun.reportKeepingApplication(bazelJUnitOutputListener) : bazelJUnitOutputListener);
       TestExecutionResultInterceptor interceptor = loadTestExecutionResultInterceptor();
       Stream<InterceptingTestExecutionListener> listeners =
         testExecutionListeners.stream().map(it -> new InterceptingTestExecutionListener(it, interceptor));

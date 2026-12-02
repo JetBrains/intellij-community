@@ -101,6 +101,23 @@ const val LEAKED_PROJECTS: String = "leakedProjects"
 val isApplicationInitialized: Boolean
   get() = appInitResult?.isSuccess == true
 
+/**
+ * The system property that `FailedTestRerun` of `intellij.tools.testsBootstrap` sets to `true` while a later test plan of
+ * this JVM runs the failed tests again. See [isTestRerunPending].
+ */
+@TestOnly
+@Internal
+const val TEST_RERUN_PENDING_PROPERTY: String = "intellij.build.test.rerunPending"
+
+/**
+ * Whether a later test plan of this JVM runs the failed tests again. Then the end of the current test plan keeps the test
+ * application and skips the checks of the suite end, and the end of the rerun runs them. The JVM starts the test
+ * application only once, so the rerun needs the application of the first plan.
+ */
+@TestOnly
+@Internal
+fun isTestRerunPending(): Boolean = System.getProperty(TEST_RERUN_PENDING_PROPERTY).toBoolean()
+
 @TestOnly
 @Internal
 fun initTestApplication(): Result<Unit> {

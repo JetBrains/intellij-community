@@ -15,6 +15,7 @@ import com.intellij.testFramework.common.cleanApplicationState
 import com.intellij.testFramework.common.disposeTestApplication
 import com.intellij.testFramework.common.initTestApplication
 import com.intellij.testFramework.common.isApplicationInitialized
+import com.intellij.testFramework.common.isTestRerunPending
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitForAppLeakingThreads
 import com.intellij.util.ui.EDT
@@ -82,7 +83,7 @@ private class TestApplicationResource(val initializationResult: Result<Unit>) : 
       return
     }
 
-    if (skipTestApplicationDispose()) {
+    if (skipTestApplicationDispose() || isTestRerunPending()) {
       return
     }
 

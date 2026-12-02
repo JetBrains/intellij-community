@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.tests
 
+import com.intellij.testFramework.common.TEST_RERUN_PENDING_PROPERTY
 import com.intellij.tests.bazel.BazelJUnitOutputListener
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
@@ -33,6 +35,26 @@ class FailedTestRerunTest {
     val attempts = run.testCases.filter { it.name == "flaky()" }
     assertThat(attempts.map { it.failed }).containsExactly(true, false)
     assertThat(attempts.map { it.className }.distinct()).hasSize(1)
+  }
+
+  @Test
+  fun `the first plan keeps the test application for the rerun, and the rerun disposes it at its end`(@TempDir tempDir: Path) {
+    FailsOnceScenario.calls = 0
+    FailsOnceScenario.rerunPendingAtClassEnd.clear()
+    runWithRerun(FailsOnceScenario::class.java, tempDir.resolve("keepsApplication.xml"))
+
+    assertThat(FailsOnceScenario.rerunPendingAtClassEnd).containsExactly("true", null)
+    assertThat(System.getProperty(TEST_RERUN_PENDING_PROPERTY)).isNull()
+  }
+
+  @Test
+  fun `a plan without a failure disposes the test application at its end`(@TempDir tempDir: Path) {
+    FailsOnceScenario.calls = 1
+    FailsOnceScenario.rerunPendingAtClassEnd.clear()
+    val run = runWithRerun(FailsOnceScenario::class.java, tempDir.resolve("passes.xml"))
+
+    assertThat(run.failed).isFalse()
+    assertThat(FailsOnceScenario.rerunPendingAtClassEnd).containsExactly(null)
   }
 
   @Test
@@ -90,7 +112,7 @@ class FailedTestRerunTest {
       .build()
     val log = ByteArrayOutputStream()
     val failed = BazelJUnitOutputListener(xmlOutputFile).use { report ->
-      launcher.registerTestExecutionListeners(report)
+      launcher.registerTestExecutionListeners(FailedTestRerun.reportKeepingApplication(report))
       val testPlan = launcher.discover(request)
       launcher.execute(testPlan)
       PrintStream(log, true).use { FailedTestRerun.rerun(launcher, testPlan, report, it) }
@@ -113,6 +135,16 @@ class FailedTestRerunTest {
     companion object {
       @JvmField
       var calls: Int = 0
+
+      /** The value of the rerun property at each end of the class, before the platform reads it at the end of the plan. */
+      @JvmField
+      val rerunPendingAtClassEnd: MutableList<String?> = ArrayList()
+
+      @JvmStatic
+      @AfterAll
+      fun recordRerunPending() {
+        rerunPendingAtClassEnd.add(System.getProperty(TEST_RERUN_PENDING_PROPERTY))
+      }
     }
 
     @Test
