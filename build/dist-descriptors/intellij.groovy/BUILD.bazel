@@ -73,7 +73,7 @@ dev_plugin(
         "lib/intellij.groovy.rt.jar",
         "lib/intellij.groovy.rt.classLoader.jar",
         "lib/intellij.groovy.psi.jar",
-        "lib/groovy.jar",
+        "lib/modules/intellij.groovy.git.jar",
         "lib/modules/intellij.groovy.ant.jar",
         "lib/modules/intellij.groovy.copyright.jar",
         "lib/modules/intellij.groovy.byteCodeViewer.jar",
@@ -84,6 +84,7 @@ dev_plugin(
         "lib/intellij.libraries.hamcrest.jar",
         "lib/intellij.libraries.junit4.jar",
         "lib/intellij.libraries.opentest4j.jar",
+        "lib/groovy.jar",
     ],
     content_module_jars = [
         "//libraries/hamcrest:hamcrest_content_module_jar",
@@ -91,6 +92,7 @@ dev_plugin(
         "//libraries/opentest4j:opentest4j_content_module_jar",
         "//plugins/groovy/ant:ant_content_module_jar",
         "//plugins/groovy/byteCodeViewer:byteCodeViewer_content_module_jar",
+        "//plugins/groovy/git:git_content_module_jar",
         "//plugins/groovy/groovy-psi:psi_content_module_jar",
         "//plugins/groovy/intellij.groovy.copyright:copyright_content_module_jar",
         "//plugins/groovy/jps-plugin:jps_content_module_jar",
@@ -118,7 +120,6 @@ dev_plugin(
     jars = {
         "lib/groovy.jar": [
             "intellij.groovy",
-            "intellij.groovy.git",
         ],
     },
     main_module = "intellij.groovy",
@@ -134,7 +135,6 @@ dev_plugin(
     },
     modules = {
         "//plugins/groovy": "intellij.groovy",
-        "//plugins/groovy/git": "intellij.groovy.git",
     },
     plugin_directory = "plugins/groovy",
     stamp_class_modes = [
