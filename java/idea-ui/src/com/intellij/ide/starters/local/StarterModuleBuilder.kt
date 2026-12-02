@@ -215,6 +215,15 @@ abstract class StarterModuleBuilder : ModuleBuilder() {
     return true
   }
 
+  internal fun getLibraryVersionInternal(library: Library, dependencyConfig: DependencyConfig): String? {
+    return getLibraryVersion(library, dependencyConfig)
+  }
+
+  protected open fun getLibraryVersion(library: Library, dependencyConfig: DependencyConfig): String? {
+    if (library.group == null || library.artifact == null) return null
+    return dependencyConfig.getVersion(library.group, library.artifact)
+  }
+
   override fun isSuitableSdkType(sdkType: SdkTypeId): Boolean {
     return sdkType is JavaSdkType && !sdkType.isDependent
   }

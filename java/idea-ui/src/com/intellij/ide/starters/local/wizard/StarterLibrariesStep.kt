@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.starters.local.wizard
 
 import com.intellij.icons.AllIcons
@@ -103,10 +103,10 @@ open class StarterLibrariesStep(contextProvider: StarterContextProvider) : Modul
 
   @NlsSafe
   private fun getLibraryVersion(library: Library): String? {
-    if (library.group == null || library.artifact == null) return null
     val selectedStarter = startersComboBox.selectedItem as? Starter ?: return null
+    val starterDependencyConfig = dependencyConfig[selectedStarter.id] ?: return null
 
-    return dependencyConfig[selectedStarter.id]?.getVersion(library.group, library.artifact)
+    return moduleBuilder.getLibraryVersionInternal(library, starterDependencyConfig)
   }
 
   override fun getPreferredFocusedComponent(): JComponent {
