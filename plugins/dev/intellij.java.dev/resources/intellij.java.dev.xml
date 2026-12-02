@@ -1,4 +1,4 @@
-<idea-plugin visibility="internal" package="com.intellij.java.dev">
+<idea-plugin visibility="internal">
   <resource-bundle>messages.JavaDevBundle</resource-bundle>
 
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->

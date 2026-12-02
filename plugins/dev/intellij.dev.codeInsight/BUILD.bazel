@@ -1,5 +1,10 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.dev.codeInsight` start
+content_module_jar(module = ":codeInsight")
+### auto-generated section `dev intellij.dev.codeInsight` end
 
 ### auto-generated section `build intellij.dev.codeInsight` start
 jvm_library(
