@@ -331,6 +331,7 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//platform/execution/testFramework",
         "//platform/testIntegration",
+        "//platform/lang-impl/documentation",
         "//platform/platform-impl/hint-popups:ide-hint-popups",
     ],
 )

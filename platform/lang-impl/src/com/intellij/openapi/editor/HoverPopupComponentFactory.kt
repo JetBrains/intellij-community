@@ -2,12 +2,12 @@
 package com.intellij.openapi.editor
 
 import com.intellij.codeInsight.hint.LineTooltipRenderer
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel
+import com.intellij.lang.documentation.ide.impl.DocumentationBrowser
+import com.intellij.lang.documentation.ide.ui.PopupContent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.components.serviceOrNull
+import com.intellij.openapi.components.service
 import org.jetbrains.annotations.ApiStatus
-import javax.swing.JComponent
 
 @ApiStatus.Internal
 interface HoverPopupComponentFactory {
@@ -15,13 +15,15 @@ interface HoverPopupComponentFactory {
     parentDisposable: Disposable,
     editor: Editor,
     diagnostics: List<LineTooltipRenderer>,
-    documentation: DocumentationPopupModel?,
+    documentation: DocumentationBrowser?,
+    jointHover: Boolean,
     requestFocus: Boolean,
     onDismiss: Runnable,
-  ): JComponent?
+    onOpenInToolWindow: Runnable,
+  ): PopupContent?
 
   companion object {
     @JvmStatic
-    fun getInstanceOrNull(): HoverPopupComponentFactory? = ApplicationManager.getApplication().serviceOrNull()
+    fun getInstance(): HoverPopupComponentFactory = ApplicationManager.getApplication().service()
   }
 }

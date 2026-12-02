@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.documentation
 
+import com.intellij.codeInsight.CodeInsightBundle
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
 import com.intellij.icons.AllIcons
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_BOTTOM
@@ -9,6 +10,10 @@ import com.intellij.lang.documentation.DocumentationMarkup.CLASS_DEFINITION
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_SECTION
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_SECTIONS
 import com.intellij.lang.documentation.DocumentationMarkup.CLASS_TOP
+import com.intellij.lang.documentation.DocumentationMarkup.CONTENT_END
+import com.intellij.lang.documentation.DocumentationMarkup.CONTENT_START
+import com.intellij.lang.documentation.DocumentationMarkup.EXTERNAL_LINK_ICON
+import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
@@ -16,7 +21,11 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.module.ModuleTypeManager
 import com.intellij.openapi.module.UnknownModuleType
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.text.HtmlBuilder
+import com.intellij.openapi.util.text.HtmlChunk
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.components.JBHtmlPane
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
@@ -28,6 +37,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StyleSheetUtil
 import org.intellij.lang.annotations.Language
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Contract
 import org.jetbrains.annotations.Nls
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Comment
@@ -43,6 +53,9 @@ import java.awt.Component
 import java.awt.Graphics
 import java.awt.RenderingHints
 import java.awt.geom.RoundRectangle2D
+import java.net.MalformedURLException
+import java.net.URI
+import java.net.URISyntaxException
 import java.util.function.Function
 import javax.swing.Icon
 import javax.swing.text.html.HTML
@@ -51,6 +64,10 @@ import javax.swing.text.html.StyleSheet
 
 @ApiStatus.Internal
 object DocumentationHtmlUtil {
+
+  const val NEW_JAVADOC_LOCATION_AND_SIZE: String = "javadoc.popup.new"
+  @JvmField
+  val SELECTED_QUICK_DOC_TEXT: DataKey<String> = DataKey.create("QUICK_DOC.SELECTED_TEXT")
 
   const val EXPAND_DEFINITION_ICON: String = "documentation.expandDefinition"
   const val COLLAPSE_DEFINITION_ICON: String = "documentation.collapseDefinition"
@@ -85,18 +102,6 @@ object DocumentationHtmlUtil {
 
   @JvmStatic
   val docPopupPreferredMaxWidth: Int get() = 500
-
-  @JvmStatic
-  val docPopupMinWidth: Int get() = PopupLayoutConstraints.MIN_WIDTH
-
-  @JvmStatic
-  val docPopupCodeOnlyMinWidth: Int get() = PopupLayoutConstraints.CODE_ONLY_MIN_WIDTH
-
-  @JvmStatic
-  val docPopupMaxWidth: Int get() = PopupLayoutConstraints.MAX_WIDTH
-
-  @JvmStatic
-  val docPopupMaxHeight: Int get() = PopupLayoutConstraints.DOCUMENTATION_MAX_HEIGHT
 
   @JvmStatic
   val lookupDocPopupWidth: Int get() = 450
@@ -329,6 +334,103 @@ object DocumentationHtmlUtil {
   private val aElementQuery = QueryParser.parse("a")
   private val pElementQuery = QueryParser.parse("p")
   private val externalLinkIconQuery = QueryParser.parse("icon[src=AllIcons.Ide.External_link_arrow]")
+
+  @JvmStatic
+  @Contract(pure = true)
+  @Suppress("HardCodedStringLiteral")
+  fun decorate(@Nls text: String, location: HtmlChunk?, links: HtmlChunk?): @Nls String {
+    var html = StringUtil.replaceIgnoreCase(text, "</html>", "")
+    html = StringUtil.replaceIgnoreCase(html, "</body>", "")
+
+    var document = parseHtml(html)
+    if (document.select(".$CLASS_DEFINITION, .$CLASS_CONTENT, .$CLASS_SECTIONS").isEmpty()) {
+      val bodyStart = findContentStart(html)
+      html = if (bodyStart > 0) {
+        html.substring(0, bodyStart) + CONTENT_START + html.substring(bodyStart) + CONTENT_END
+      }
+      else {
+        CONTENT_START + html + CONTENT_END
+      }
+      document = parseHtml(html)
+    }
+
+    removeEmptySections(document)
+    if (location != null) {
+      document.body().append(HtmlChunk.div().setClass(CLASS_BOTTOM).child(location).toString())
+    }
+    if (links != null) {
+      document.body().append(HtmlChunk.div().setClass(CLASS_BOTTOM).child(links).toString())
+    }
+
+    document.select(".$CLASS_DEFINITION, .$CLASS_CONTENT, .$CLASS_SECTIONS").forEach { div ->
+      val nextSibling = div.nextElementSibling() ?: return@forEach
+      if (nextSibling.hasClass(CLASS_DEFINITION) ||
+          (nextSibling.hasClass(CLASS_CONTENT) && !div.hasClass(CLASS_SECTIONS)) ||
+          (div.hasClass(CLASS_DEFINITION) && (nextSibling.hasClass(CLASS_SECTIONS) || nextSibling.hasClass(CLASS_BOTTOM)))) {
+        div.after(Element("hr"))
+      }
+    }
+    addParagraphsIfNeeded(document, ".$CLASS_CONTENT, table.$CLASS_SECTIONS td[valign=top]")
+    wrapInlineContentNextToParagraphs(document)
+    addExternalLinkIcons(document)
+    document.outputSettings().prettyPrint(false)
+    return document.html()
+  }
+
+  @JvmStatic
+  fun getExternalLinks(@Nls title: String?, urls: List<String>): HtmlChunk? {
+    val result = SmartList<HtmlChunk>()
+    for (url in urls) {
+      val link = getLink(title, url) ?: return null
+      result.add(link)
+    }
+    val builder = HtmlBuilder()
+    builder.appendWithSeparators(HtmlChunk.p(), result)
+    return builder.toFragment()
+  }
+
+  @JvmStatic
+  fun getGenericExternalDocumentationLink(title: String?): HtmlChunk {
+    val linkText = CodeInsightBundle.message("html.external.documentation.component.header", title, if (title == null) 0 else 1)
+    return HtmlChunk.link("external_doc", linkText).child(EXTERNAL_LINK_ICON)
+  }
+
+  @JvmStatic
+  fun getLink(@Nls title: String?, @NlsSafe url: String): HtmlChunk? {
+    val hostname = getHostname(url) ?: return null
+    val linkText = if (title == null) {
+      CodeInsightBundle.message("link.text.documentation.on", hostname)
+    }
+    else {
+      CodeInsightBundle.message("link.text.element.documentation.on.url", title, hostname)
+    }
+    return HtmlChunk.link(url, linkText)
+  }
+
+  private fun getHostname(url: String): String? {
+    try {
+      return URI(url).toURL().toURI().host
+    }
+    catch (_: URISyntaxException) {
+    }
+    catch (_: MalformedURLException) {
+    }
+    catch (_: IllegalArgumentException) {
+    }
+    return null
+  }
+
+  private fun findContentStart(text: String): Int {
+    var index = StringUtil.indexOfIgnoreCase(text, "<body>", 0)
+    if (index >= 0) return index + 6
+    index = StringUtil.indexOfIgnoreCase(text, "</head>", 0)
+    if (index >= 0) return index + 7
+    index = StringUtil.indexOfIgnoreCase(text, "</style>", 0)
+    if (index >= 0) return index + 8
+    index = StringUtil.indexOfIgnoreCase(text, "<html>", 0)
+    if (index >= 0) return index + 6
+    return -1
+  }
 
   private val blockElementNames = setOf("p", "div", "pre", "table", "blockquote", "ol", "ul", "li", "dl", "dt", "dd", "hr",
                                         "details", "summary", "h1", "h2", "h3", "h4", "h5", "h6")

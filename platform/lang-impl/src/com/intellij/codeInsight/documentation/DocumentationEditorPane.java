@@ -28,15 +28,18 @@ import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
 import javax.swing.KeyStroke;
+import javax.swing.text.AbstractDocument;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.Highlighter;
 import javax.swing.text.StyledDocument;
+import javax.swing.text.View;
 import javax.swing.text.html.HTML;
 import javax.swing.text.html.HTMLDocument;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Insets;
 import java.awt.event.ActionListener;
 import java.util.Map;
 import java.util.function.Function;
@@ -63,6 +66,11 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
     }
     return scheme.getDefaultBackground();
   });
+
+  @Internal
+  public static @NotNull Color getDefaultBackground() {
+    return BACKGROUND_COLOR;
+  }
 
   private Dimension myCachedPreferredSize = null;
 
@@ -153,6 +161,28 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
     return myCachedPreferredSize.height;
   }
 
+  /**
+   * The preferred height of the pane at {@code width}, read from the root view of the text.
+   * Unlike {@link #getPackedSize}, it does not resize the pane.
+   */
+  @Internal
+  public int getPackedHeight(int width) {
+    Document document = getDocument();
+    AbstractDocument abstractDocument = document instanceof AbstractDocument ? (AbstractDocument)document : null;
+    if (abstractDocument != null) abstractDocument.readLock();
+    int height;
+    try {
+      Insets insets = getInsets();
+      View rootView = getUI().getRootView(this);
+      rootView.setSize(Math.max(width - insets.left - insets.right, 1), Short.MAX_VALUE - insets.top - insets.bottom);
+      height = (int)Math.min((long)rootView.getPreferredSpan(View.Y_AXIS) + insets.top + insets.bottom, Integer.MAX_VALUE);
+    }
+    finally {
+      if (abstractDocument != null) abstractDocument.readUnlock();
+    }
+    return height + getExtraHeight(height, contentsPreferredWidth(), width);
+  }
+
   @Internal
   @ApiStatus.Experimental
   protected int getExtraHeight(int height, int contentPreferredWidth, int expectedWidth) {
@@ -236,7 +266,11 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
     return myFontSize != null ? ((float)myFontSize.getSize()) / FontSize.SMALL.getSize() : 1f;
   }
 
+  @Internal
+  public static final String HIGHLIGHTED_LINK_PROPERTY = "documentation.highlightedLink";
+
   private Object myHighlightedTag;
+  private int myHighlightedLink = -1;
 
   private @Nullable HTMLDocument.Iterator getLink(int n) {
     if (n >= 0) {
@@ -279,6 +313,9 @@ public abstract class DocumentationEditorPane extends JBHtmlPane implements Disp
       highlighter.removeHighlight(myHighlightedTag);
       myHighlightedTag = null;
     }
+    int oldLink = myHighlightedLink;
+    myHighlightedLink = n;
+    firePropertyChange(HIGHLIGHTED_LINK_PROPERTY, oldLink, n);
   }
 
   @Nullable

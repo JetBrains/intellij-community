@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.lang.documentation.ide.ui
+package com.intellij.platform.ide.documentation.ui
 
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
@@ -12,47 +12,40 @@ import java.awt.Rectangle
 import java.awt.Shape
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import javax.swing.JEditorPane
 import javax.swing.text.Highlighter
 import javax.swing.text.JTextComponent
 import kotlin.math.roundToInt
 
-internal fun JEditorPane.installBackLinkHover() {
-  val hover = BackLinkHover(this)
-  addMouseListener(hover)
-  addMouseMotionListener(hover)
-  addPropertyChangeListener("document") { hover.reset() }
-}
-
-private class BackLinkHover(private val pane: JEditorPane) : MouseAdapter() {
+internal class BackLinkHover : MouseAdapter() {
   private var highlight: Any? = null
 
   override fun mouseMoved(e: MouseEvent) {
-    update(backLink(pane)?.takeIf { hoverBounds(pane, it)?.contains(e.point) == true })
+    val pane = e.component as JTextComponent
+    update(pane, backLink(pane)?.takeIf { hoverBounds(pane, it)?.contains(e.point) == true })
   }
 
   override fun mousePressed(e: MouseEvent) {
-    update(null)
+    update(e.component as JTextComponent, null)
   }
 
   override fun mouseExited(e: MouseEvent) {
-    update(null)
+    update(e.component as JTextComponent, null)
   }
 
-  fun reset() {
+  fun reset(pane: JTextComponent) {
     highlight?.let(pane.highlighter::removeHighlight)
     highlight = null
   }
 
-  private fun update(link: TextRange?) {
+  private fun update(pane: JTextComponent, link: TextRange?) {
     if ((link != null) == (highlight != null)) return
-    reset()
+    reset(pane)
     highlight = link?.let { pane.highlighter.addHighlight(it.startOffset, it.endOffset, BackLinkHoverPainter) }
     (link ?: backLink(pane))?.let { hoverBounds(pane, it) }?.let(pane::repaint)
   }
 }
 
-private fun backLink(c: JTextComponent): TextRange? = DocumentationHtmlUtil.findLink(c.document, DisplayedContent.BACK_LINK)
+private fun backLink(c: JTextComponent): TextRange? = DocumentationHtmlUtil.findLink(c.document, BACK_LINK)
 
 private object BackLinkHoverPainter : Highlighter.HighlightPainter {
   override fun paint(g: Graphics, p0: Int, p1: Int, bounds: Shape, c: JTextComponent) {

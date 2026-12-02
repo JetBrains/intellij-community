@@ -128,6 +128,7 @@
     <orderEntry type="module" module-name="intellij.platform.execution.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.xml.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.testIntegration" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.ide.documentation" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide.hint.popups" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.platform.lang.impl" />

@@ -1,6 +1,4 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:Suppress("DEPRECATION")
-
 package com.intellij.lang.documentation.ide.impl
 
 import com.intellij.ide.lightEdit.LightEdit
@@ -8,20 +6,14 @@ import com.intellij.injected.editor.EditorWindow
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
 import com.intellij.lang.documentation.ide.impl.DocumentationBrowser.Companion.waitForContent
 import com.intellij.lang.documentation.ide.ui.DEFAULT_UI_RESPONSE_TIMEOUT
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupComponentFactory
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
-import com.intellij.lang.documentation.ide.ui.DocumentationUI
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.DocumentationHoverInfo
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorProjection
-import com.intellij.openapi.editor.PopupBridge
-import com.intellij.openapi.editor.ex.util.EditorUtil
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -33,6 +25,7 @@ import com.intellij.ui.popup.AbstractPopup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 internal fun calcTargetDocumentationInfo(project: Project, hostEditor: Editor, hostOffset: Int): DocumentationHoverInfo? {
   ApplicationManager.getApplication().assertIsNonDispatchThread()
@@ -56,7 +49,7 @@ internal fun calcTargetDocumentationInfo(project: Project, hostEditor: Editor, h
       }
     }
     val browser = DocumentationBrowser.createBrowser(project, requests)
-    val hasContent: Boolean? = withTimeoutOrNull(DEFAULT_UI_RESPONSE_TIMEOUT) {
+    val hasContent: Boolean? = withTimeoutOrNull(DEFAULT_UI_RESPONSE_TIMEOUT.milliseconds) {
       // to avoid flickering: wait a bit before showing the hover popup,
       // otherwise, the popup will be shown with "Fetching..." message,
       // which will immediately get replaced with loaded docs
@@ -111,32 +104,14 @@ private class DocumentationTargetHoverInfo(
   private val browser: DocumentationBrowser,
 ) : DocumentationHoverInfo {
 
-  override fun showInPopup(project: Project): Boolean = DocumentationPopupComponentFactory.getInstanceOrNull() != null
+  override fun getBrowser(): DocumentationBrowser = browser
 
-  override fun createQuickDocModel(editor: Editor, jointPopup: Boolean, bridge: PopupBridge): DocumentationPopupModel {
-    val project = editor.project!!
-    val documentationUI = DocumentationUI(project, browser, isPopup = true)
-    val popupUI = DocumentationPopupUI(project, documentationUI)
-    if (jointPopup) {
-      popupUI.jointHover()
+  override fun popupShown(editor: Editor, popup: AbstractPopup, jointPopup: Boolean) {
+    val fileType = FileDocumentManager.getInstance().getFile(editor.document)?.fileType
+    DocumentationUsageCollector.QUICK_DOC_SHOWN.log(fileType)
+    val startTime = System.currentTimeMillis()
+    Disposer.register(popup) {
+      DocumentationUsageCollector.QUICK_DOC_CLOSED.log(fileType, jointPopup, System.currentTimeMillis() - startTime)
     }
-    bridge.performWhenAvailable { popup: AbstractPopup ->
-      popupUI.setPopup(popup)
-      popupUI.updatePopup {
-        resizePopup(popup, it)
-        writeIntentReadAction {
-          bridge.updateLocation()
-        }
-      }
-      val fileType = editor.virtualFile?.fileType
-      DocumentationUsageCollector.QUICK_DOC_SHOWN.log(fileType)
-      val startTime = System.currentTimeMillis()
-      Disposer.register(popup) {
-        DocumentationUsageCollector.QUICK_DOC_CLOSED.log(fileType, jointPopup, System.currentTimeMillis() - startTime)
-      }
-
-    }
-    EditorUtil.disposeWithEditor(editor, popupUI)
-    return popupUI.model
   }
 }

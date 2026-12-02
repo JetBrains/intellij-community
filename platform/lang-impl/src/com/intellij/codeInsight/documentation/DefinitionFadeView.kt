@@ -5,7 +5,6 @@ import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.DEFINITION_F
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.paint.useCopy
 import com.intellij.util.ui.ExtendableHTMLViewFactory
-import org.jetbrains.annotations.ApiStatus
 import java.awt.Color
 import java.awt.Graphics
 import java.awt.LinearGradientPaint
@@ -21,8 +20,7 @@ import kotlin.math.roundToInt
 
 private val DEFINITION_FADE_FRACTIONS: List<Float> = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
-@ApiStatus.Internal
-fun definitionFadeStops(background: Color): List<Pair<Float, Color>> =
+private fun definitionFadeStops(background: Color): List<Pair<Float, Color>> =
   DEFINITION_FADE_FRACTIONS.map { fraction ->
     val opacity = 1 - (1 - fraction) * (1 - fraction)
     fraction to ColorUtil.toAlpha(background, (255 * opacity).roundToInt())

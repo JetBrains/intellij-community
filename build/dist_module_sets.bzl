@@ -765,6 +765,22 @@ DIST_MODULE_SETS = {
             ],
         },
     ),
+    "intellij.moduleSets.documentation": struct(
+        modules = [
+            "intellij.platform.ide.documentation",
+        ],
+        nested = [
+        ],
+        descriptors = {
+            "intellij.platform.ide.documentation": "@community//platform/lang-impl/documentation:resources/intellij.platform.ide.documentation.xml",
+        },
+        packed = {
+            "intellij.platform.ide.documentation": "@community//platform/lang-impl/documentation:documentation_content_module_jar",
+        },
+        module_system_loaded = [
+            "intellij.platform.ide.documentation",
+        ],
+    ),
     "intellij.moduleSets.duplicates": struct(
         modules = [
             "intellij.platform.duplicates.analysis",
@@ -2043,6 +2059,7 @@ DIST_MODULE_SETS = {
             "intellij.platform.ide.hint.popups",
         ],
         nested = [
+            "intellij.moduleSets.documentation",
         ],
         descriptors = {
             "intellij.platform.ide.hint.popups": "@community//platform/platform-impl/hint-popups:resources/intellij.platform.ide.hint.popups.xml",

@@ -2,8 +2,6 @@
 package com.intellij.codeInsight.documentation
 
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.contentOuterPadding
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.docPopupCodeOnlyMinWidth
-import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.docPopupMinWidth
 import com.intellij.codeInsight.documentation.DocumentationHtmlUtil.spaceAfterParagraph
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
 import com.intellij.ui.scale.JBUIScale
@@ -15,7 +13,8 @@ data class DocumentationContentLayout(
   private val codeOnly: Boolean,
   private val endsWithDefinitionToggle: Boolean,
 ) {
-  fun popupMinWidth(): Int = JBUIScale.scale(if (codeOnly) docPopupCodeOnlyMinWidth else docPopupMinWidth)
+  fun popupMinWidth(): Int =
+    JBUIScale.scale(if (codeOnly) PopupLayoutConstraints.CODE_ONLY_MIN_WIDTH else PopupLayoutConstraints.MIN_WIDTH)
 
   fun contentsPreferredWidth(elementsPreferredWidth: Int, textPreferredWidth: Int): Int =
     if (codeOnly && elementsPreferredWidth >= 0) elementsPreferredWidth else max(elementsPreferredWidth, textPreferredWidth)

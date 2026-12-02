@@ -47,10 +47,9 @@ class DocumentationToolWindowUITest {
     try {
       val browser = withContext(Dispatchers.EDT) {
         val browser = DocumentationBrowser.createBrowser(project, listOf(first))
-        val ui = DocumentationUI(project, browser)
         val content = ContentFactory.getInstance().createContent(JPanel(), null, false)
         Disposer.register(disposable, content)
-        DocumentationToolWindowUI(project, ui, content) {
+        DocumentationToolWindowUI(project, browser, content) {
           check(refreshes.trySend(browser.history.canBackward()).isSuccess)
         }
         browser

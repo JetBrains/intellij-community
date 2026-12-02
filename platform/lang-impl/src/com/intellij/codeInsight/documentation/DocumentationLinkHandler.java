@@ -10,11 +10,13 @@ import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.ui.EventListeners;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import javax.swing.event.HyperlinkEvent;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Internal
 public final class DocumentationLinkHandler {
@@ -44,51 +46,98 @@ public final class DocumentationLinkHandler {
     myEditorPane.highlightLink(n);
   }
 
-  private final class PreviousLinkAction extends AnAction implements ActionToIgnore {
+  private void highlightPreviousLink() {
+    int linkCount = myEditorPane.getLinkCount();
+    if (linkCount <= 0) return;
+    highlightLink(myHighlightedLink < 0 ? (linkCount - 1) : (myHighlightedLink + linkCount - 1) % linkCount);
+  }
 
-    PreviousLinkAction() {
-      setShortcutSet(CustomShortcutSet.fromString("shift TAB"));
-    }
+  private void highlightNextLink() {
+    int linkCount = myEditorPane.getLinkCount();
+    if (linkCount <= 0) return;
+    highlightLink((myHighlightedLink + 1) % linkCount);
+  }
 
-    @Override
-    public void actionPerformed(@NotNull AnActionEvent e) {
-      int linkCount = myEditorPane.getLinkCount();
-      if (linkCount <= 0) return;
-      highlightLink(myHighlightedLink < 0 ? (linkCount - 1) : (myHighlightedLink + linkCount - 1) % linkCount);
+  private void activateHighlightedLink() {
+    String href = myEditorPane.getLinkHref(myHighlightedLink);
+    if (href != null) {
+      myUrlConsumer.accept(href);
     }
   }
 
-  private final class NextLinkAction extends AnAction implements ActionToIgnore {
+  private abstract static class LinkAction extends AnAction implements ActionToIgnore {
 
-    NextLinkAction() {
-      setShortcutSet(CustomShortcutSet.fromString("TAB"));
+    private final @NotNull Function<? super @NotNull AnActionEvent, @Nullable DocumentationLinkHandler> myHandler;
+
+    LinkAction(
+      @NotNull String shortcut,
+      @NotNull Function<? super @NotNull AnActionEvent, @Nullable DocumentationLinkHandler> handler
+    ) {
+      myHandler = handler;
+      setShortcutSet(CustomShortcutSet.fromString(shortcut));
     }
 
     @Override
-    public void actionPerformed(@NotNull AnActionEvent e) {
-      int linkCount = myEditorPane.getLinkCount();
-      if (linkCount <= 0) return;
-      highlightLink((myHighlightedLink + 1) % linkCount);
-    }
-  }
-
-  private final class ActivateLinkAction extends AnAction implements ActionToIgnore {
-
-    ActivateLinkAction() {
-      setShortcutSet(CustomShortcutSet.fromString("ENTER"));
-    }
-
-    @Override
-    public void actionPerformed(@NotNull AnActionEvent e) {
-      String href = myEditorPane.getLinkHref(myHighlightedLink);
-      if (href != null) {
-        myUrlConsumer.accept(href);
+    public final void actionPerformed(@NotNull AnActionEvent e) {
+      DocumentationLinkHandler handler = myHandler.apply(e);
+      if (handler != null) {
+        perform(handler);
       }
+    }
+
+    abstract void perform(@NotNull DocumentationLinkHandler handler);
+  }
+
+  private static final class PreviousLinkAction extends LinkAction {
+
+    PreviousLinkAction(@NotNull Function<? super @NotNull AnActionEvent, @Nullable DocumentationLinkHandler> handler) {
+      super("shift TAB", handler);
+    }
+
+    @Override
+    void perform(@NotNull DocumentationLinkHandler handler) {
+      handler.highlightPreviousLink();
+    }
+  }
+
+  private static final class NextLinkAction extends LinkAction {
+
+    NextLinkAction(@NotNull Function<? super @NotNull AnActionEvent, @Nullable DocumentationLinkHandler> handler) {
+      super("TAB", handler);
+    }
+
+    @Override
+    void perform(@NotNull DocumentationLinkHandler handler) {
+      handler.highlightNextLink();
+    }
+  }
+
+  private static final class ActivateLinkAction extends LinkAction {
+
+    ActivateLinkAction(@NotNull Function<? super @NotNull AnActionEvent, @Nullable DocumentationLinkHandler> handler) {
+      super("ENTER", handler);
+    }
+
+    @Override
+    void perform(@NotNull DocumentationLinkHandler handler) {
+      handler.activateHighlightedLink();
     }
   }
 
   public @Unmodifiable @NotNull List<? extends @NotNull AnAction> createLinkActions() {
-    return List.of(new PreviousLinkAction(), new NextLinkAction(), new ActivateLinkAction());
+    return createLinkActions(_ -> this);
+  }
+
+  public static @Unmodifiable @NotNull List<? extends @NotNull AnAction> createLinkActions(
+    @NotNull Function<? super @NotNull AnActionEvent, @Nullable DocumentationLinkHandler> handler
+  ) {
+    return List.of(new PreviousLinkAction(handler), new NextLinkAction(handler), new ActivateLinkAction(handler));
+  }
+
+  public static @NotNull DocumentationLinkHandler create(@NotNull DocumentationEditorPane pane) {
+    return new DocumentationLinkHandler(pane, href -> {
+      pane.fireHyperlinkUpdate(new HyperlinkEvent(pane, HyperlinkEvent.EventType.ACTIVATED, null, href));
+    });
   }
 
   public static @NotNull DocumentationLinkHandler createAndRegister(

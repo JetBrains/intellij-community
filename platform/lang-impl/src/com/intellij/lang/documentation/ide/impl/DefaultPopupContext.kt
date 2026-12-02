@@ -2,8 +2,6 @@
 package com.intellij.lang.documentation.ide.impl
 
 import com.intellij.ide.DataManager
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
-import com.intellij.lang.documentation.ide.ui.PopupUpdateEvent
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.EditorEx
@@ -12,6 +10,7 @@ import com.intellij.openapi.ui.popup.ComponentPopupBuilder
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.ui.popup.AbstractPopup
 import com.intellij.util.ui.EDT
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.yield
 import java.awt.Component
 import java.lang.ref.WeakReference
@@ -26,7 +25,7 @@ internal open class DefaultPopupContext(
     builder.setCancelOnClickOutside(true)
   }
 
-  override fun setUpPopup(popup: AbstractPopup, popupUI: DocumentationPopupUI) {}
+  override fun setUpPopup(popup: AbstractPopup, browser: DocumentationBrowser, scope: CoroutineScope) {}
 
   override fun boundsHandler(): PopupBoundsHandler {
     return DataContextPopupBoundsHandler(::dataContext)
@@ -70,9 +69,9 @@ internal class DataContextPopupBoundsHandler(
     popup.showInBestPositionFor(dataContext(popup))
   }
 
-  override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, popupUpdateEvent: PopupUpdateEvent) {
+  override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, navigated: Boolean) {
     if (!resized) {
-      resizePopup(popup, popupUpdateEvent)
+      resizePopup(popup, navigated)
       yield()
     }
     popup.setLocation(popup.getBestPositionFor(dataContext(popup)))

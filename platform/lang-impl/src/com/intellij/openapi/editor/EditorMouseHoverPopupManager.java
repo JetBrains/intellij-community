@@ -12,6 +12,7 @@ import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInsight.multiverse.CodeInsightContext;
 import com.intellij.codeInsight.multiverse.EditorContextManager;
 import com.intellij.ide.IdeEventQueue;
+import com.intellij.lang.documentation.ide.impl.PopupKt;
 import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
@@ -67,7 +68,6 @@ import javax.swing.MenuSelectionManager;
 import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Window;
@@ -162,18 +162,9 @@ public class EditorMouseHoverPopupManager implements Disposable {
   void validatePopupSize(@NotNull AbstractPopup popup) {
     JComponent component = popup.getComponent();
     if (component != null) {
-      updateMinimumSize(popup);
-      popup.setSize(component.getPreferredSize());
+      PopupKt.resizePopup(popup, false);
       popup.moveToFitScreen();
     }
-  }
-
-  private static void updateMinimumSize(@NotNull AbstractPopup popup) {
-    Insets insets = popup.getContent().getInsets();
-    Dimension minimumSize = popup.getComponent().getMinimumSize();
-    int width = minimumSize.width + insets.left + insets.right;
-    int height = minimumSize.height + insets.top + insets.bottom;
-    popup.setMinimumSize(new Dimension(width, height));
   }
 
   private void handleMouseMoved(@NotNull EditorMouseEvent e) {
@@ -431,7 +422,7 @@ public class EditorMouseHoverPopupManager implements Disposable {
       .setRequestFocus(requestFocus)
       .setModalContext(false)
       .createPopup();
-    updateMinimumSize(popup);
+    PopupKt.updatePopupMinimumSize(popup);
     popupBridge.setPopup(popup);
     return popup;
   }

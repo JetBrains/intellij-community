@@ -1,7 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.documentation.actions;
 
-import com.intellij.codeInsight.documentation.DocumentationManager;
+import com.intellij.codeInsight.documentation.DocumentationHtmlUtil;
 import com.intellij.codeInsight.hint.HintManagerImpl;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
@@ -20,7 +20,7 @@ public final class CopyQuickDocAction extends AnAction implements DumbAware, Hin
 
   @Override
   public void actionPerformed(@NotNull AnActionEvent e) {
-    String selected = e.getData(DocumentationManager.SELECTED_QUICK_DOC_TEXT);
+    String selected = e.getData(DocumentationHtmlUtil.SELECTED_QUICK_DOC_TEXT);
     if (selected == null || selected.isEmpty()) {
       return;
     }
@@ -30,7 +30,7 @@ public final class CopyQuickDocAction extends AnAction implements DumbAware, Hin
 
   @Override
   public void update(@NotNull AnActionEvent e) {
-    String selected = e.getData(DocumentationManager.SELECTED_QUICK_DOC_TEXT);
+    String selected = e.getData(DocumentationHtmlUtil.SELECTED_QUICK_DOC_TEXT);
     e.getPresentation().setEnabledAndVisible(selected != null && !selected.isEmpty());
   }
 

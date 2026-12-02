@@ -54,6 +54,7 @@ jps_module(
         "generated/META-INF/intellij.moduleSets.core.lang.xml",
         "generated/META-INF/intellij.moduleSets.credentialStore.xml",
         "generated/META-INF/intellij.moduleSets.debugger.xml",
+        "generated/META-INF/intellij.moduleSets.documentation.xml",
         "generated/META-INF/intellij.moduleSets.duplicates.xml",
         "generated/META-INF/intellij.moduleSets.elevation.xml",
         "generated/META-INF/intellij.moduleSets.essential.xml",

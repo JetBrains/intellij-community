@@ -6,7 +6,6 @@ package com.intellij.lang.documentation.ide.impl
 import com.intellij.ide.DataManager
 import com.intellij.ide.actions.searcheverywhere.PSIPresentationBgRendererWrapper
 import com.intellij.ide.util.gotoByName.QuickSearchComponent
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
 import com.intellij.lang.documentation.psi.psiDocumentationTargets
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
@@ -21,6 +20,7 @@ import com.intellij.ui.popup.AbstractPopup
 import com.intellij.ui.popup.HintUpdateSupply
 import com.intellij.ui.popup.PopupUpdateProcessor
 import com.intellij.util.ui.EDT
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -84,8 +84,8 @@ private class QuickSearchPopupContext(
   // otherwise, selecting SE items by mouse would close the popup
   override val closeOnClickOutside: Boolean get() = false
 
-  override fun setUpPopup(popup: AbstractPopup, popupUI: DocumentationPopupUI) {
-    super.setUpPopup(popup, popupUI)
+  override fun setUpPopup(popup: AbstractPopup, browser: DocumentationBrowser, scope: CoroutineScope) {
+    super.setUpPopup(popup, browser, scope)
     searchComponent.registerHint(popup)
     Disposer.register(popup) {
       searchComponent.unregisterHint()
@@ -105,8 +105,8 @@ private class HintUpdateSupplyPopupContext(
 
   override val closeOnClickOutside: Boolean get() = true
 
-  override fun setUpPopup(popup: AbstractPopup, popupUI: DocumentationPopupUI) {
-    super.setUpPopup(popup, popupUI)
+  override fun setUpPopup(popup: AbstractPopup, browser: DocumentationBrowser, scope: CoroutineScope) {
+    super.setUpPopup(popup, browser, scope)
     hintUpdateSupply.registerHint(popup)
   }
 

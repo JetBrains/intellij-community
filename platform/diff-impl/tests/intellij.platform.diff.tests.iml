@@ -34,5 +34,6 @@
     <orderEntry type="module" module-name="intellij.platform.diff.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.lang.impl" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.analysis.impl" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.ide.hint.popups" scope="RUNTIME" />
   </component>
 </module>

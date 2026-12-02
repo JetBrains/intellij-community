@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.lang.documentation.ide.impl
 
-import com.intellij.lang.documentation.ide.ui.PopupUpdateEvent
 import com.intellij.openapi.application.UI
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -77,7 +76,7 @@ class ComponentAreaPopupContextTest {
       doAnswer { popupSize = it.getArgument(0) }.whenever(popup).size = any<Dimension>()
       doAnswer { popupLocation = it.getArgument(0) }.whenever(popup).setLocation(any<Point>())
 
-      context.boundsHandler().updatePopup(popup, true, PopupUpdateEvent.FontChanged)
+      context.boundsHandler().updatePopup(popup, resized = true, navigated = false)
 
       assertTrue(popupSize.height < 600, "The popup must shrink to its content")
       val locations = argumentCaptor<Point>()

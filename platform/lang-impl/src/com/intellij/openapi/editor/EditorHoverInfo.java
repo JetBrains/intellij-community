@@ -4,7 +4,12 @@ package com.intellij.openapi.editor;
 import com.intellij.codeInsight.daemon.impl.DaemonTooltipRendererProvider;
 import com.intellij.codeInsight.hint.LineTooltipRenderer;
 import com.intellij.codeInsight.hint.TooltipRenderer;
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel;
+import com.intellij.lang.documentation.ide.impl.DocumentationBrowser;
+import com.intellij.lang.documentation.ide.impl.DocumentationToolWindowManager;
+import com.intellij.lang.documentation.ide.impl.PopupKt;
+import com.intellij.lang.documentation.ide.impl.PopupNavigation;
+import com.intellij.lang.documentation.ide.ui.PopupContent;
+import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.editor.ex.EditorMarkupModel;
 import com.intellij.openapi.editor.ex.ErrorStripTooltipRendererProvider;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
@@ -33,31 +38,35 @@ public final class EditorHoverInfo {
 
   public @Nullable JComponent createComponent(@NotNull Editor editor, @NotNull PopupBridge popupBridge, boolean requestFocus) {
     List<LineTooltipRenderer> renderers = createRenderers(editor);
-    HoverPopupComponentFactory componentFactory = HoverPopupComponentFactory.getInstanceOrNull();
-    if (componentFactory == null) return null;
-
     Project project = Objects.requireNonNull(editor.getProject());
-    boolean quickDocShownInPopup = documentationHoverInfo != null && documentationHoverInfo.showInPopup(project);
-    DocumentationPopupModel documentation = documentationHoverInfo == null
-                                            ? null
-                                            : documentationHoverInfo.createQuickDocModel(editor, !renderers.isEmpty(), popupBridge);
-    assert quickDocShownInPopup == (documentation != null);
+    boolean jointPopup = !renderers.isEmpty();
 
     var lifetime = Disposer.newDisposable("editor hover popup");
     EditorUtil.disposeWithEditor(editor, lifetime);
     popupBridge.setContentDisposable(lifetime);
+    DocumentationBrowser browser = documentationHoverInfo == null ? null : documentationHoverInfo.getBrowser();
+    if (browser != null) {
+      Disposer.register(lifetime, browser);
+    }
 
-    var popupLifetime = new PopupLifetime(popupBridge);
-    var component = componentFactory.createComponent(
-      lifetime, editor, renderers, documentation, requestFocus,
-      popupLifetime::dismissPopup
+    var popupLifetime = new PopupLifetime(popupBridge, new PopupNavigation(browser));
+    PopupContent content = HoverPopupComponentFactory.getInstance().createComponent(
+      lifetime, editor, renderers, browser, jointPopup, requestFocus,
+      popupLifetime::dismissPopup,
+      () -> popupLifetime.openInToolWindow(project, browser)
     );
-    if (component == null) {
+    if (content == null) {
       Disposer.dispose(lifetime);
       return null;
     }
-    popupBridge.performWhenAvailable(popup -> popup.setContentFitter(() -> popupLifetime.validatePopupSize(popup)));
-    return component;
+    popupBridge.performWhenAvailable(popup -> {
+      content.attach(popup);
+      popup.setContentFitter(() -> popupLifetime.followContent(popup));
+      if (documentationHoverInfo != null) {
+        documentationHoverInfo.popupShown(editor, popup, jointPopup);
+      }
+    });
+    return content.getComponent();
   }
 
   private @NotNull List<LineTooltipRenderer> createRenderers(@NotNull Editor editor) {
@@ -77,7 +86,7 @@ public final class EditorHoverInfo {
     return renderers;
   }
 
-  record PopupLifetime(PopupBridge popupBridge) {
+  record PopupLifetime(PopupBridge popupBridge, PopupNavigation navigation) {
     void dismissPopup() {
       switch (popupBridge.getPopup()) {
         case AbstractPopup popup -> popup.cancel();
@@ -85,8 +94,15 @@ public final class EditorHoverInfo {
       }
     }
 
-    void validatePopupSize(@NotNull AbstractPopup popup) {
-      EditorMouseHoverPopupManager.getInstance().validatePopupSize(popup);
+    void followContent(@NotNull AbstractPopup popup) {
+      PopupKt.resizePopup(popup, navigation.navigated());
+      WriteIntentReadAction.run(popupBridge::updateLocation);
+    }
+
+    void openInToolWindow(@NotNull Project project, @Nullable DocumentationBrowser browser) {
+      if (browser != null) {
+        DocumentationToolWindowManager.getInstance(project).showFromPopup(browser, popupBridge.getPopup());
+      }
     }
   }
 }

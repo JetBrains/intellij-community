@@ -11,7 +11,6 @@ import com.intellij.ui.WindowMoveListener;
 import com.intellij.ui.scale.JBUIScale;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import javax.swing.KeyStroke;
 import java.awt.Component;
@@ -26,7 +25,7 @@ import java.util.Map;
 import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocPopupPreferredMinWidth;
 
 @Internal
-public final class DocumentationHintEditorPane extends DocumentationEditorPane {
+public class DocumentationHintEditorPane extends DocumentationEditorPane {
 
   private final Project myProject;
   private final WindowMoveListener moveListener = new DocumentationWindowMoveListener(this);
@@ -122,19 +121,5 @@ public final class DocumentationHintEditorPane extends DocumentationEditorPane {
     FontMetrics fontMetrics = this.getFontMetrics(getFont());
     int lineHeight = fontMetrics.getHeight();
     return JBUIScale.scale((lines - 1) * lineHeight);
-  }
-
-  @Nullable
-  private Integer forcedMinWidth;
-
-  @Internal
-  @Override
-  protected int getForcedMinWidth() {
-    return forcedMinWidth == null ? 0 : forcedMinWidth;
-  }
-
-  @Internal
-  public void setForcedMinWidth(int width) {
-    forcedMinWidth = width;
   }
 }

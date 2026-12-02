@@ -46,11 +46,14 @@ import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
 import com.intellij.ui.popup.AbstractPopup
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.EDT
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -60,7 +63,6 @@ import java.awt.Component
 import java.awt.Dimension
 import java.lang.ref.WeakReference
 import javax.swing.JComponent
-import javax.swing.JScrollPane
 
 /**
  * Logic is partially copied from [com.intellij.lang.documentation.ide.impl.DocumentationManager],
@@ -149,9 +151,11 @@ internal class TerminalDocumentationManager(private val project: Project, privat
         handleDocRequest(docComponent, it)
       }
     }
+    val contentUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    popup.setContentFitter { contentUpdates.tryEmit(Unit) }
     popupScope.launch(Dispatchers.EDT) {
-      docComponent.contentSizeUpdates.collectLatest {
-        boundsHandler.updatePopup(popup, false, it)
+      contentUpdates.collectLatest {
+        boundsHandler.updatePopup(popup, resized = false, navigated = false)
       }
     }
     Disposer.register(parentDisposable) {
@@ -198,11 +202,10 @@ internal class TerminalDocumentationManager(private val project: Project, privat
       add(TerminalToggleAutoShowDocumentationAction())
       add(AdjustFontSizeAction())
     }
-    val scrollPane = docComponent.getComponent() as? JScrollPane ?: error("JScrollPane expected")
-    val docPanel = scrollPane.viewport.view as JComponent
-    val docEditor = docPanel.components.find { it is DocumentationEditorPane }
-    val moreButton = actionButton(actions, docEditor ?: docPanel)
-    return scrollPaneWithCorner(parentDisposable, scrollPane, moreButton)
+    val component = docComponent.getComponent()
+    val docEditor = UIUtil.findComponentOfType(component, DocumentationEditorPane::class.java)
+    val moreButton = actionButton(actions, docEditor ?: component)
+    return scrollPaneWithCorner(parentDisposable, component, moreButton)
   }
 
   private fun createDocPopup(project: Project, component: JComponent): AbstractPopup {

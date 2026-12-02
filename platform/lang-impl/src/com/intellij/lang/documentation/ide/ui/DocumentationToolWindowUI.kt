@@ -1,44 +1,38 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.lang.documentation.ide.ui
 
-import com.intellij.codeInsight.documentation.DocumentationEditorPane
 import com.intellij.lang.documentation.ide.impl.DocumentationBrowser
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
-import com.intellij.ui.components.panels.NonOpaquePanel
 import com.intellij.ui.content.Content
 import com.intellij.util.ui.EDT
-import com.intellij.util.ui.update.UiNotifyConnector
+import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.awt.BorderLayout
 import javax.swing.JComponent
-import javax.swing.JPanel
 import kotlin.coroutines.EmptyCoroutineContext
 
 internal class DocumentationToolWindowUI(
   project: Project,
-  val ui: DocumentationUI,
+  val browser: DocumentationBrowser,
   private val content: Content,
   private val refreshTitleActions: () -> Unit = {},
 ) : Disposable {
 
-  val browser: DocumentationBrowser get() = ui.browser
-
-  val contentComponent: JComponent = NonOpaquePanel(BorderLayout()).also { panel: JPanel ->
-    panel.add(ui.scrollPane, BorderLayout.CENTER)
-    panel.add(ui.switcherToolbarComponent, BorderLayout.NORTH)
+  init {
+    Disposer.register(this, browser)
   }
 
-  val editorPane: DocumentationEditorPane get() = ui.editorPane
+  val contentComponent: JComponent = DocumentationViewFactory.getInstance().createToolWindowComponent(project, browser, this)
 
   private var reusable: Disposable?
 
@@ -62,21 +56,18 @@ internal class DocumentationToolWindowUI(
   // Disposable tree:
   // content
   // > this
-  // - > ui
+  // - > browser
+  // - > view component
   // - > autoUpdate
   // - > reuse
   // - - > asterisk content tab updater
   // - > content tab updater (after tab is kept)
-  // - > search handler
   init {
     content.putUserData(TW_UI_KEY, this)
-    ui.useToolwindowBackground = true
     Disposer.register(content, this)
-    Disposer.register(this, ui)
     reusable = cs.updateContentTab(browser, content, asterisk = true).also {
       Disposer.register(this, it)
     }
-    Disposer.register(this, DocumentationSearchHandler(this))
     cs.launch(Dispatchers.EDT + CoroutineName("DocumentationToolWindowUI title actions update")) {
       browser.pageFlow.collect {
         refreshTitleActions()
@@ -94,7 +85,16 @@ internal class DocumentationToolWindowUI(
     EDT.assertIsEdt()
     if (state) {
       check(!isAutoUpdate)
-      autoUpdate = UiNotifyConnector.installOn(ui.scrollPane, autoUpdater).also {
+      val autoUpdateJob = contentComponent.launchOnShow("DocumentationToolWindowUI auto update") {
+        autoUpdater.showNotify()
+        try {
+          awaitCancellation()
+        }
+        finally {
+          autoUpdater.hideNotify()
+        }
+      }
+      autoUpdate = Disposable { autoUpdateJob.cancel() }.also {
         Disposer.register(this, it)
       }
     }

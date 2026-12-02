@@ -22,42 +22,59 @@ import com.intellij.openapi.actionSystem.UiDataRule
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.openapi.options.FontSize
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.ide.documentation.DOCUMENTATION_BROWSER
 import com.intellij.platform.ide.documentation.DOCUMENTATION_TARGETS
 import com.intellij.psi.util.PsiUtilBase
+import com.intellij.ui.FontSizeModel
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.ui.accessibility.ScreenReader
 import org.jetbrains.annotations.ApiStatus
-import javax.swing.JComponent
 
-internal val DOCUMENTATION_POPUP: DataKey<JBPopup> = DataKey.create("documentation.popup")
+@ApiStatus.Internal
+val DOCUMENTATION_POPUP: DataKey<JBPopup> = DataKey.create("documentation.popup")
 
-internal const val PRIMARY_GROUP_ID: String = "Documentation.PrimaryGroup"
-internal const val TOGGLE_SHOW_IN_POPUP_ACTION_ID: String = "Documentation.ToggleShowInPopup"
-internal const val TOGGLE_AUTO_SHOW_ACTION_ID: String = "Documentation.ToggleAutoShow"
-internal const val TOGGLE_AUTO_UPDATE_ACTION_ID: String = "Documentation.ToggleAutoUpdate"
-internal const val NAVIGATION_GROUP_ID: String = "Documentation.Navigation"
-internal const val EDIT_SOURCE_ACTION_ID: String = "Documentation.EditSource"
+@ApiStatus.Internal
+val DOCUMENTATION_FONT_SIZE: DataKey<FontSizeModel<FontSize>> = DataKey.create("documentation.font.size")
 
-internal fun primaryActions(): List<AnAction> = groupActions(PRIMARY_GROUP_ID)
+@ApiStatus.Internal
+const val PRIMARY_GROUP_ID: String = "Documentation.PrimaryGroup"
+@ApiStatus.Internal
+const val TOGGLE_SHOW_IN_POPUP_ACTION_ID: String = "Documentation.ToggleShowInPopup"
+@ApiStatus.Internal
+const val TOGGLE_AUTO_SHOW_ACTION_ID: String = "Documentation.ToggleAutoShow"
+@ApiStatus.Internal
+const val TOGGLE_AUTO_UPDATE_ACTION_ID: String = "Documentation.ToggleAutoUpdate"
+@ApiStatus.Internal
+const val NAVIGATION_GROUP_ID: String = "Documentation.Navigation"
+@ApiStatus.Internal
+const val EDIT_SOURCE_ACTION_ID: String = "Documentation.EditSource"
+
+@ApiStatus.Internal
+fun primaryActions(): List<AnAction> = groupActions(PRIMARY_GROUP_ID)
 internal fun navigationActions(): List<AnAction> = groupActions("Documentation.Navigation")
 private fun groupActions(groupId: String) = listOf(*requireNotNull(ActionUtil.getActionGroup(groupId)).run {
   (this as? DefaultActionGroup)?.getChildren(ActionManager.getInstance()) ?: getChildren(null)
 })
 
-internal fun registerBackForwardActions(component: JComponent) {
-  ActionUtil.wrap("Documentation.Back").registerCustomShortcutSet(CustomShortcutSet(
-    KeyboardShortcut.fromString(if (ScreenReader.isActive()) "alt LEFT" else "LEFT"),
-    KeymapUtil.parseMouseShortcut("button4"),
-  ), component)
-    ActionUtil.wrap("Documentation.Forward").registerCustomShortcutSet(CustomShortcutSet(
-    KeyboardShortcut.fromString(if (ScreenReader.isActive()) "alt RIGHT" else "RIGHT"),
-    KeymapUtil.parseMouseShortcut("button5")
-  ), component)
-}
+@ApiStatus.Internal
+fun backForwardActions(): List<AnAction> = listOf(
+  ActionUtil.wrap("Documentation.Back").apply {
+    shortcutSet = CustomShortcutSet(
+      KeyboardShortcut.fromString(if (ScreenReader.isActive()) "alt LEFT" else "LEFT"),
+      KeymapUtil.parseMouseShortcut("button4"),
+    )
+  },
+  ActionUtil.wrap("Documentation.Forward").apply {
+    shortcutSet = CustomShortcutSet(
+      KeyboardShortcut.fromString(if (ScreenReader.isActive()) "alt RIGHT" else "RIGHT"),
+      KeymapUtil.parseMouseShortcut("button5"),
+    )
+  },
+)
 
 class DocumentationTargetsDataRule : UiDataRule {
   override fun uiDataSnapshot(sink: DataSink, snapshot: DataSnapshot) {

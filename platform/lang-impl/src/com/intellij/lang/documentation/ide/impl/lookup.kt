@@ -11,11 +11,8 @@ import com.intellij.codeInsight.lookup.LookupListener
 import com.intellij.codeInsight.lookup.LookupManager
 import com.intellij.codeInsight.lookup.impl.LookupImpl
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.ui.popup.JBPopupListener
-import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.backend.documentation.impl.DocumentationRequest
 import com.intellij.platform.backend.documentation.impl.documentationRequest
@@ -28,6 +25,8 @@ import com.intellij.ui.scale.JBUIScale.scale
 import com.intellij.util.applyIf
 import com.intellij.util.ui.EDT
 import com.intellij.util.ui.JBUI
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -52,42 +51,28 @@ internal class LookupPopupContext(val lookup: LookupEx) : SecondaryPopupContext(
   // otherwise, selecting lookup items by mouse would close the popup
   override val closeOnClickOutside: Boolean get() = false
 
-  override fun setUpPopup(popup: AbstractPopup, popupUI: DocumentationPopupUI) {
+  private var scrolled = false
+
+  override fun setUpPopup(popup: AbstractPopup, browser: DocumentationBrowser, scope: CoroutineScope) {
     if ((lookup as LookupImpl).isLookupDisposed) {
       throw CancellationException()
     }
-    super.setUpPopup(popup, popupUI)
+    super.setUpPopup(popup, browser, scope)
     cancelPopupWhenLookupIsClosed(lookup, popup)
-    emitDocContentsScrolledEvents(popup, popupUI)
+  }
+
+  override fun contentScrolled(scope: CoroutineScope) {
+    if (scrolled) return
+    scrolled = true
+    scope.launch(Dispatchers.Default) {
+      lookup.project.messageBus.syncPublisher(DocumentationPopupListener.TOPIC).contentsScrolled()
+    }
   }
 
   override fun requestFlow(): Flow<DocumentationRequest?> = lookup.elementFlow().map(lookupElementToRequestMapper(lookup))
 
   override fun baseBoundsHandler(): PopupBoundsHandler {
     return LookupPopupBoundsHandler(lookup)
-  }
-
-  private fun emitDocContentsScrolledEvents(popup: AbstractPopup, popupUI: DocumentationPopupUI) {
-    var scrolled = false
-    val project = popupUI.ui.project
-    val coroutineScope = popupUI.coroutineScope
-    val model = popupUI.model
-
-    model.onVerticalScroll = { value ->
-      if (!scrolled && value != 0) {
-        scrolled = true
-        model.onVerticalScroll = null
-        coroutineScope.launch {
-          project.messageBus.syncPublisher(DocumentationPopupListener.TOPIC).contentsScrolled()
-        }
-      }
-    }
-
-    popup.addListener(object: JBPopupListener {
-      override fun onClosed(event: LightweightWindowEvent) {
-        model.onVerticalScroll = null
-      }
-    })
   }
 }
 

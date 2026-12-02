@@ -107,8 +107,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @see com.intellij.lang.documentation.ide.ui.DocumentationUI
- * @see com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
  * @see com.intellij.lang.documentation.ide.ui.DocumentationToolWindowUI
  * @deprecated Unused in v2 implementation. Unsupported: use at own risk.
  */

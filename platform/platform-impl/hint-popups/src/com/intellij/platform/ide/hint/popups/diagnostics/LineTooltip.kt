@@ -35,7 +35,7 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.compose.swing.components.ActionLink
 import com.intellij.platform.compose.swing.components.ActionToolbar
 import com.intellij.platform.compose.swing.components.style.reservePlaceAutoPopupIcon
-import com.intellij.platform.ide.hint.popups.WrappingScrollPane
+import com.intellij.platform.ide.documentation.ui.WrappingScrollPane
 import com.intellij.platform.ide.hint.popups.contentBoundedMinSize
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.accessibility.ScreenReader

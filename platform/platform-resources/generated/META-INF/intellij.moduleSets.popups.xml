@@ -4,6 +4,12 @@
 <!-- Note: Files are kept under VCS to support running products without dev mode (deprecated) -->
 <idea-plugin>
   <content namespace="jetbrains">
+    <!-- region nested: documentation -->
+    <module name="intellij.platform.ide.documentation"/>
+    <!-- endregion -->
+
+    <!-- region direct modules -->
     <module name="intellij.platform.ide.hint.popups"/>
+    <!-- endregion -->
   </content>
 </idea-plugin>

@@ -185,8 +185,8 @@ import static com.intellij.lang.documentation.DocumentationMarkup.PRE_ELEMENT;
 @Deprecated(forRemoval = true)
 public class DocumentationManager extends DockablePopupManager<DocumentationComponent> implements Disposable {
   public static final String JAVADOC_LOCATION_AND_SIZE = "javadoc.popup";
-  public static final String NEW_JAVADOC_LOCATION_AND_SIZE = "javadoc.popup.new";
-  public static final DataKey<String> SELECTED_QUICK_DOC_TEXT = DataKey.create("QUICK_DOC.SELECTED_TEXT");
+  public static final String NEW_JAVADOC_LOCATION_AND_SIZE = DocumentationHtmlUtil.NEW_JAVADOC_LOCATION_AND_SIZE;
+  public static final DataKey<String> SELECTED_QUICK_DOC_TEXT = DocumentationHtmlUtil.SELECTED_QUICK_DOC_TEXT;
 
   static final Logger LOG = Logger.getInstance(DocumentationManager.class);
   private static final String SHOW_DOCUMENTATION_IN_TOOL_WINDOW = "ShowDocumentationInToolWindow";
@@ -1785,56 +1785,7 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
   @Internal
   @Contract(pure = true)
   public static @Nls String decorate(@Nls @NotNull String text, @Nullable HtmlChunk location, @Nullable HtmlChunk links) {
-    text = StringUtil.replaceIgnoreCase(text, "</html>", "");
-    text = StringUtil.replaceIgnoreCase(text, "</body>", "");
-
-    var document = DocumentationHtmlUtil.parseHtml(text);
-    if (document.select("." + CLASS_DEFINITION + ", ." + CLASS_CONTENT + ", ." + CLASS_SECTIONS).isEmpty()) {
-      int bodyStart = findContentStart(text);
-      if (bodyStart > 0) {
-        text = text.substring(0, bodyStart) +
-               CONTENT_START +
-               text.substring(bodyStart) +
-               CONTENT_END;
-      }
-      else {
-        text = CONTENT_START + text + CONTENT_END;
-      }
-      // reparse the document
-      document = DocumentationHtmlUtil.parseHtml(text);
-    }
-
-    DocumentationHtmlUtil.removeEmptySections$intellij_platform_lang_impl(document);
-    if (location != null) {
-      document.body().append(getBottom().child(location).toString());
-    }
-    if (links != null) {
-      document.body().append(getBottom().child(links).toString());
-    }
-
-    document.select("." + CLASS_DEFINITION + ", ." + CLASS_CONTENT + ", ." + CLASS_SECTIONS).forEach(
-      div -> {
-        var nextSibling = div.nextElementSibling();
-        if (nextSibling == null) {
-          return;
-        }
-        if (nextSibling.hasClass(CLASS_DEFINITION)
-            || (nextSibling.hasClass(CLASS_CONTENT) && !div.hasClass(CLASS_SECTIONS))
-            || (div.hasClass(CLASS_DEFINITION)
-                && (
-                  nextSibling.hasClass(CLASS_SECTIONS)
-                  || nextSibling.hasClass(CLASS_BOTTOM)
-                ))) {
-          div.after(new Element("hr"));
-        }
-      }
-    );
-    DocumentationHtmlUtil.addParagraphsIfNeeded$intellij_platform_lang_impl(
-      document, "." + CLASS_CONTENT + ", table." + CLASS_SECTIONS + " td[valign=top]");
-    DocumentationHtmlUtil.wrapInlineContentNextToParagraphs$intellij_platform_lang_impl(document);
-    DocumentationHtmlUtil.addExternalLinkIcons$intellij_platform_lang_impl(document);
-    document.outputSettings().prettyPrint(false);
-    return document.html();
+    return DocumentationHtmlUtil.decorate(text, location, links);
   }
 
   @RequiresReadLock
@@ -1871,40 +1822,16 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
   }
 
   public static @Nullable HtmlChunk getExternalLinks(@Nls String title, @NotNull List<String> urls) {
-    List<HtmlChunk> result = new SmartList<>();
-    for (String url : urls) {
-      HtmlChunk link = getLink(title, url);
-      if (link == null) {
-        return null;
-      }
-      else {
-        result.add(link);
-      }
-    }
-    HtmlBuilder builder = new HtmlBuilder();
-    builder.appendWithSeparators(HtmlChunk.p(), result);
-    return builder.toFragment();
+    return DocumentationHtmlUtil.getExternalLinks(title, urls);
   }
 
   public static @NotNull HtmlChunk getGenericExternalDocumentationLink(@Nullable String title) {
-    String linkText = CodeInsightBundle.message("html.external.documentation.component.header", title, title == null ? 0 : 1);
-    return HtmlChunk.link("external_doc", linkText).child(EXTERNAL_LINK_ICON);
+    return DocumentationHtmlUtil.getGenericExternalDocumentationLink(title);
   }
 
   @Internal
   public static @Nullable HtmlChunk getLink(@Nls String title, @NlsSafe String url) {
-    String hostname = getHostname(url);
-    if (hostname == null) {
-      return null;
-    }
-    String linkText;
-    if (title == null) {
-      linkText = CodeInsightBundle.message("link.text.documentation.on", hostname);
-    }
-    else {
-      linkText = CodeInsightBundle.message("link.text.element.documentation.on.url", title, hostname);
-    }
-    return HtmlChunk.link(url, linkText);
+    return DocumentationHtmlUtil.getLink(title, url);
   }
 
   static boolean shouldShowExternalDocumentationLink(DocumentationProvider provider,
@@ -1922,30 +1849,5 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
       return ((ExternalDocumentationHandler)provider).canHandleExternal(element, originalElement);
     }
     return true;
-  }
-
-  private static String getHostname(String url) {
-    try {
-      return new URL(url).toURI().getHost();
-    }
-    catch (URISyntaxException | MalformedURLException ignored) {
-    }
-    return null;
-  }
-
-  private static int findContentStart(String text) {
-    int index = StringUtil.indexOfIgnoreCase(text, "<body>", 0);
-    if (index >= 0) return index + 6;
-    index = StringUtil.indexOfIgnoreCase(text, "</head>", 0);
-    if (index >= 0) return index + 7;
-    index = StringUtil.indexOfIgnoreCase(text, "</style>", 0);
-    if (index >= 0) return index + 8;
-    index = StringUtil.indexOfIgnoreCase(text, "<html>", 0);
-    if (index >= 0) return index + 6;
-    return -1;
-  }
-
-  private static @NotNull HtmlChunk.Element getBottom() {
-    return HtmlChunk.div().setClass(CLASS_BOTTOM);
   }
 }

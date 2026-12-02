@@ -2,9 +2,11 @@
 package com.intellij.platform.ide.hint.popups.hover
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import com.intellij.codeInsight.hint.LineTooltipRenderer
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupModel
+import com.intellij.lang.documentation.ide.impl.DocumentationBrowser
+import com.intellij.lang.documentation.ide.ui.PopupContent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.HoverPopupComponentFactory
@@ -13,8 +15,11 @@ import com.intellij.platform.ide.hint.popups.VerticalSplitMeasurePolicy
 import com.intellij.platform.ide.hint.popups.diagnostics.DiagnosticsPopup
 import com.intellij.platform.ide.hint.popups.diagnostics.HoverDiagnostic
 import com.intellij.platform.ide.hint.popups.diagnostics.HoverDiagnostics
+import com.intellij.platform.ide.hint.popups.documentation.AttachablePopupContent
 import com.intellij.platform.ide.hint.popups.documentation.DocumentationPopup
-import com.intellij.platform.ide.hint.popups.documentation.DocumentationPopupModelImpl
+import com.intellij.platform.ide.hint.popups.documentation.documentationPopupDataProvider
+import com.intellij.ui.AppUIUtil
+import com.intellij.ui.popup.AbstractPopup
 import com.intellij.util.ui.JBUI
 import org.jetbrains.compose.swing.foundation.layout.Layout
 import org.jetbrains.compose.swing.foundation.layout.widthIn
@@ -26,56 +31,69 @@ internal class HoverPopupComponentFactoryImpl : HoverPopupComponentFactory {
     parentDisposable: Disposable,
     editor: Editor,
     diagnostics: List<LineTooltipRenderer>,
-    documentation: DocumentationPopupModel?,
+    documentation: DocumentationBrowser?,
+    jointHover: Boolean,
     requestFocus: Boolean,
     onDismiss: Runnable,
-  ): JComponent? {
-    val hoverDiagnostics = diagnostics.mapNotNull { renderer ->
+    onOpenInToolWindow: Runnable,
+  ): PopupContent? {
+    val diagnosticItems = diagnostics.mapNotNull { renderer ->
       renderer.getContent(editor, false)?.let { HoverDiagnostic(renderer, it) }
     }
-    if (hoverDiagnostics.isEmpty() && documentation == null) return null
-    val documentationModel = documentation as DocumentationPopupModelImpl?
+    if (diagnosticItems.isEmpty() && documentation == null) return null
+    val hoverDiagnostics = HoverDiagnostics(diagnosticItems)
 
-    return composeSwingPopupContent(parentDisposable, documentation?.parameters?.dataProvider) {
+    val popup = mutableStateOf<AbstractPopup?>(null)
+    lateinit var root: JComponent
+    val dataProvider = documentation?.let { documentationPopupDataProvider(it, popup) { root } }
+    root = composeSwingPopupContent(parentDisposable, dataProvider) {
       HoverPopup(
-        diagnostics = HoverDiagnostics(hoverDiagnostics),
-        documentation = documentationModel,
+        diagnostics = hoverDiagnostics,
         editor = editor,
         requestFocus = requestFocus,
         onDismiss = onDismiss::run,
+        modifier = SwingModifier.widthIn(
+          min = JBUI.scale(PopupLayoutConstraints.MIN_WIDTH),
+          max = JBUI.scale(PopupLayoutConstraints.MAX_WIDTH),
+        ),
+        content = documentation?.let { browser ->
+          {
+            DocumentationPopup(
+              project = browser.project,
+              browser = browser,
+              jointHover = jointHover,
+              popup = popup.value,
+              onOpenInToolWindow = onOpenInToolWindow::run,
+            )
+          }
+        },
       )
     }
+    AppUIUtil.targetToDevice(root, editor.component.rootPane?.layeredPane)
+    return AttachablePopupContent(root, popup)
   }
 }
 
 @Composable
 private fun HoverPopup(
   diagnostics: HoverDiagnostics,
-  documentation: DocumentationPopupModelImpl?,
   editor: Editor,
   requestFocus: Boolean,
   onDismiss: () -> Unit,
   modifier: SwingModifier = SwingModifier,
+  content: (@Composable () -> Unit)? = null,
 ) {
   Layout(measurePolicy = HoverPopupMeasurePolicy, modifier = modifier) {
-    val width = SwingModifier.widthIn(
-      min = JBUI.scale(PopupLayoutConstraints.MIN_WIDTH),
-      max = JBUI.scale(PopupLayoutConstraints.MAX_WIDTH),
-    )
-
     if (diagnostics.items.isNotEmpty()) {
       DiagnosticsPopup(
         diagnostics = diagnostics,
         editor = editor,
         requestFocus = requestFocus,
         onDismiss = onDismiss,
-        modifier = width,
       )
     }
 
-    if (documentation != null) {
-      DocumentationPopup(documentation, width)
-    }
+    content?.invoke()
   }
 }
 

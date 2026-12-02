@@ -25,8 +25,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import org.jetbrains.annotations.ApiStatus
 
-internal class DocumentationPage(
+@ApiStatus.Internal
+class DocumentationPage(
   val requests: List<DocumentationRequest>,
   val project: Project,
   val request: DocumentationRequest = requests.first(),
@@ -85,7 +87,7 @@ internal class DocumentationPage(
     uiState: UIState?,
     updateDefinition: Boolean = true,
   ): DocumentationPageContent.Content {
-    if (!updateDefinition) return DocumentationPageContent.Content(content, links, uiState, definitionToggled = true)
+    if (!updateDefinition) return DocumentationPageContent.Content(content, links, uiState)
     val previous = expandableDefinition
     val definition = createExpandableDefinition(content, previous?.expansion ?: DefinitionExpansion())
     if (previous?.isCollapsible != true && definition?.isCollapsible == true) {
@@ -125,14 +127,15 @@ internal class DocumentationPage(
         // Expected: scroll state and selected link from 2 are restored.
         // Without the following line: the doc scrolls to the anchor, computed in 1.
         // Regardless of last computed UIState, we always want to restore the snapshot.
-        myContentFlow.value = pageContent.copy(uiState = UIState.RestoreFromSnapshot(snapshot), definitionToggled = false)
+        myContentFlow.value = pageContent.copy(uiState = UIState.RestoreFromSnapshot(snapshot))
         return true
       }
     }
   }
 }
 
-internal sealed class DocumentationPageContent {
+@ApiStatus.Internal
+sealed class DocumentationPageContent {
 
   object Empty : DocumentationPageContent()
 
@@ -140,6 +143,5 @@ internal sealed class DocumentationPageContent {
     val content: DocumentationContentData,
     val links: LinkData,
     val uiState: UIState?,
-    val definitionToggled: Boolean = false,
   ) : DocumentationPageContent()
 }

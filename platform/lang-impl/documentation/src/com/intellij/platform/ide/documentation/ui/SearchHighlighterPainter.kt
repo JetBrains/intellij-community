@@ -1,7 +1,7 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("DuplicatedCode") // extracted from org.jetbrains.r.rendering.toolwindow.RDocumentationComponent
 
-package com.intellij.lang.documentation.ide.ui
+package com.intellij.platform.ide.documentation.ui
 
 import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.colors.GlobalEditorScheme
@@ -13,14 +13,16 @@ import java.awt.Rectangle
 import java.awt.Shape
 import javax.swing.text.Highlighter
 import javax.swing.text.JTextComponent
+import javax.swing.text.Position
 
-internal class SearchHighlighterPainter(private val current: Boolean) : Highlighter.HighlightPainter {
+internal class SearchHighlighterPainter(private val selectedOffset: Int) : Highlighter.HighlightPainter {
 
   override fun paint(g: Graphics, p0: Int, p1: Int, bounds: Shape, c: JTextComponent) {
+    val current = p0 == selectedOffset
     val mapper = c.ui
 
-    val rec0: Rectangle = mapper.modelToView(c, p0)
-    val rec1: Rectangle = mapper.modelToView(c, p1)
+    val rec0: Rectangle = mapper.modelToView2D(c, p0, Position.Bias.Forward)?.bounds ?: return
+    val rec1: Rectangle = mapper.modelToView2D(c, p1, Position.Bias.Forward)?.bounds ?: return
 
     val borderColor = getBorderColor(current)
     val backgroundColor = getBackgroundColor(current)
@@ -77,21 +79,25 @@ private fun drawMultiLineSelection(
   if (multiline) {
     drawRectangle(g2d, Rectangle(area.x, secondLineY, area.width, rec1.y - secondLineY), backgroundColor, borderColor)
     // clear border between the first and the middle
-    g2d.color = backgroundColor
-    g2d.fillRect(firstLineRectangle.x, firstLineRectangle.y + firstLineRectangle.height - 2, firstLineRectangle.width - 1, 5)
+    if (backgroundColor != null) {
+      g2d.color = backgroundColor
+      g2d.fillRect(firstLineRectangle.x, firstLineRectangle.y + firstLineRectangle.height - 2, firstLineRectangle.width - 1, 5)
+    }
   }
   // draw last line
   drawRectangle(g2d, lastLineRectangle, backgroundColor, borderColor)
-  g2d.color = backgroundColor
-  if (multiline) {
-    // clear border between the middle and the last
-    g2d.fillRect(lastLineRectangle.x + 1, lastLineRectangle.y - 2, lastLineRectangle.width - 1, 5)
-  }
-  else {
-    val lastMaxX = lastLineRectangle.x + lastLineRectangle.width
-    // clear border between the first and the last
-    if (firstLineRectangle.x + 1 <= lastMaxX - 1) {
-      g2d.fillRect(firstLineRectangle.x + 1, lastLineRectangle.y - 2, lastMaxX - firstLineRectangle.x - 1, 5)
+  if (backgroundColor != null) {
+    g2d.color = backgroundColor
+    if (multiline) {
+      // clear border between the middle and the last
+      g2d.fillRect(lastLineRectangle.x + 1, lastLineRectangle.y - 2, lastLineRectangle.width - 1, 5)
+    }
+    else {
+      val lastMaxX = lastLineRectangle.x + lastLineRectangle.width
+      // clear border between the first and the last
+      if (firstLineRectangle.x + 1 <= lastMaxX - 1) {
+        g2d.fillRect(firstLineRectangle.x + 1, lastLineRectangle.y - 2, lastMaxX - firstLineRectangle.x - 1, 5)
+      }
     }
   }
 }
@@ -111,10 +117,5 @@ private fun getBackgroundColor(current: Boolean): Color? {
 }
 
 private fun getBorderColor(current: Boolean): Color? {
-  if (current) {
-    return GlobalEditorScheme.getDefaultForeground()
-  }
-  else {
-    return null
-  }
+  return if (current) GlobalEditorScheme.getDefaultForeground() else null
 }

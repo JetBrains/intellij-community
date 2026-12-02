@@ -12,7 +12,7 @@ import com.intellij.lang.documentation.ide.actions.TOGGLE_AUTO_UPDATE_ACTION_ID
 import com.intellij.lang.documentation.ide.actions.TOGGLE_SHOW_IN_POPUP_ACTION_ID
 import com.intellij.lang.documentation.ide.actions.navigationActions
 import com.intellij.lang.documentation.ide.ui.DocumentationToolWindowUI
-import com.intellij.lang.documentation.ide.ui.DocumentationUI
+import com.intellij.lang.documentation.ide.ui.UISnapshot
 import com.intellij.lang.documentation.ide.ui.isReusable
 import com.intellij.lang.documentation.ide.ui.toolWindowUI
 import com.intellij.openapi.actionSystem.ActionManager
@@ -35,21 +35,25 @@ import com.intellij.openapi.wm.impl.ToolWindowImpl
 import com.intellij.platform.backend.documentation.impl.DocumentationRequest
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.popup.AbstractPopup
 import com.intellij.util.ui.EDT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.JPanel
 
+@ApiStatus.Internal
 @Service(Service.Level.PROJECT)
-internal class DocumentationToolWindowManager(
+class DocumentationToolWindowManager(
   private val project: Project,
   private val cs: CoroutineScope,
 ) {
   companion object {
     const val TOOL_WINDOW_ID: String = "documentation.v2"
 
+    @JvmStatic
     fun getInstance(project: Project): DocumentationToolWindowManager = project.service()
 
     fun getInstanceIfCreated(project: Project): DocumentationToolWindowManager? = project.serviceIfCreated()
@@ -156,7 +160,7 @@ internal class DocumentationToolWindowManager(
     val reusableContent = getReusableContent()
     if (reusableContent == null) {
       val browser = DocumentationBrowser.createBrowser(project, requests)
-      showInNewTab(DocumentationUI(project, browser))
+      showInNewTab(browser)
     }
     else {
       reusableContent.toolWindowUI.browser.resetBrowser(requests.first())
@@ -165,31 +169,37 @@ internal class DocumentationToolWindowManager(
   }
 
   /**
-   * Creates a new reusable tab, or replaces existing tab content, and displays [ui] in it.
-   * The [ui] will be disposed once the tab is closed.
+   * Creates a new reusable tab, or replaces existing tab content, and displays [browser] in it.
+   * The [browser] will be disposed once the tab is closed.
    */
-  fun showInToolWindow(ui: DocumentationUI) {
+  fun showInToolWindow(browser: DocumentationBrowser) {
     EDT.assertIsEdt()
     val reusableContent = getReusableContent()
     if (reusableContent == null) {
-      showInNewTab(ui)
+      showInNewTab(browser)
     }
     else {
       Disposer.dispose(reusableContent.toolWindowUI)
-      initUI(ui, reusableContent)
+      initUI(browser, reusableContent)
       makeVisible(reusableContent)
     }
-    ui.updateSwitcherVisibility()
   }
 
-  private fun showInNewTab(ui: DocumentationUI) {
+  fun showFromPopup(browser: DocumentationBrowser, popup: AbstractPopup?) {
+    val snapshot = browser.host?.uiSnapshot() ?: UISnapshot.EMPTY
+    browser.page.restorePage(snapshot)
+    showInToolWindow(browser)
+    popup?.cancel()
+  }
+
+  private fun showInNewTab(browser: DocumentationBrowser) {
     val content = addNewContent()
-    initUI(ui, content)
+    initUI(browser, content)
     makeVisible(content)
   }
 
-  private fun initUI(ui: DocumentationUI, content: Content) {
-    val newUI = DocumentationToolWindowUI(project, ui, content, ::refreshTitleActions)
+  private fun initUI(browser: DocumentationBrowser, content: Content) {
+    val newUI = DocumentationToolWindowUI(project, browser, content, ::refreshTitleActions)
     if (autoUpdate) {
       newUI.toggleAutoUpdate(state = true)
     }

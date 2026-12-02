@@ -16,8 +16,6 @@ import com.intellij.featureStatistics.FeatureUsageTracker
 import com.intellij.ide.util.propComponentProperty
 import com.intellij.lang.documentation.DocumentationSettings
 import com.intellij.lang.documentation.ide.DocumentationLinkNavigatable
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupComponentFactory
-import com.intellij.lang.documentation.ide.ui.DocumentationUI
 import com.intellij.lang.documentation.ide.ui.toolWindowUI
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -220,14 +218,6 @@ class DocumentationManager(private val project: Project, private val coroutineSc
   ): Boolean {
     val toolWindowManager = DocumentationToolWindowManager.getInstance(project)
     val initial = requests.first()
-    if (DocumentationPopupComponentFactory.getInstanceOrNull() == null) {
-      popupDependencies?.let(Disposer::dispose)
-      documentationUiDependencies?.let(Disposer::dispose)
-      if (popupContext !is LookupPopupContext && popupContext !is ComponentAreaPopupContext) {
-        toolWindowManager.showInToolWindow(requests)
-      }
-      return false
-    }
     if (skipPopup) {
       toolWindowManager.showInToolWindow(requests)
       return false
@@ -241,7 +231,7 @@ class DocumentationManager(private val project: Project, private val coroutineSc
     }
     popupScope.coroutineContext.job.cancelChildren()
     popupScope.launch(context = Dispatchers.EDT + ModalityState.current().asContextElement(), start = CoroutineStart.UNDISPATCHED) {
-      val popup = showDocumentationPopup(project, requests, popupContext, popupDependencies, documentationUiDependencies)
+      val popup = showDocumentationPopup(this, project, requests, popupContext, popupDependencies, documentationUiDependencies)
       setPopup(popup)
     }
     return true

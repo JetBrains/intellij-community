@@ -4,7 +4,6 @@ package com.intellij.lang.documentation.ide.impl
 import com.intellij.codeInsight.hints.presentation.translateNew
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.IdeEventQueue.Companion.getInstance
-import com.intellij.lang.documentation.ide.ui.PopupUpdateEvent
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.PopupShowOptions
 import com.intellij.ui.MouseMovementTracker
@@ -216,17 +215,17 @@ internal class ComponentAreaPopupContext(
     }
 
 
-    override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, popupUpdateEvent: PopupUpdateEvent) {
+    override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, navigated: Boolean) {
       if (myComponentReference.get()?.isShowing != true) {
         popup.cancel()
         return
       }
       val bottom = bottomAboveArea(popup)
       if (!resized) {
-        resizePopup(popup, popupUpdateEvent)
+        resizePopup(popup, navigated)
         yield()
       }
-      adjustPopupHeight(popup, popupUpdateEvent)
+      adjustPopupHeight(popup, navigated)
       if (bottom != null) {
         // A popup above the area keeps its bottom edge when its height changes.
         val location = popup.locationOnScreen
@@ -247,7 +246,7 @@ internal class ComponentAreaPopupContext(
 
     private fun adjustPopupHeight(
       popup: AbstractPopup,
-      popupUpdateEvent: PopupUpdateEvent,
+      navigated: Boolean,
     ) {
       val width = popup.width - JBUI.scale(1) -
                   generateSequence(popup.component as Container) { it.parent }.sumOf { it.insets.width }
@@ -263,8 +262,7 @@ internal class ComponentAreaPopupContext(
         }
         popup.size = Dimension(width, hMax)
       }
-      else if (popupUpdateEvent is PopupUpdateEvent.ContentChanged
-               && popupUpdateEvent.updateKind == PopupUpdateEvent.ContentUpdateKind.DocumentationPageOpened
+      else if (!navigated
                && hMax > currentHeight
                && defaultPopupHeight != null) {
         // restore popup height after showing a notification

@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.lang.documentation.ide.impl
 
-import com.intellij.lang.documentation.ide.ui.DocumentationPopupUI
-import com.intellij.lang.documentation.ide.ui.PopupUpdateEvent
 import com.intellij.openapi.ui.popup.ComponentPopupBuilder
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.backend.documentation.impl.DocumentationRequest
@@ -30,8 +28,8 @@ internal abstract class SecondaryPopupContext : PopupContext {
     builder.setCancelOnClickOutside(closeOnClickOutside)
   }
 
-  override fun setUpPopup(popup: AbstractPopup, popupUI: DocumentationPopupUI) {
-    popupUI.updateFromRequests(requestFlow())
+  override fun setUpPopup(popup: AbstractPopup, browser: DocumentationBrowser, scope: CoroutineScope) {
+    scope.updateFromRequests(requestFlow(), browser)
   }
 
   protected abstract fun requestFlow(): Flow<DocumentationRequest?>
@@ -53,13 +51,9 @@ private class SecondaryPopupBoundsHandler(
     popup.popupWindow.focusableWindowState = true
   }
 
-  override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, popupUpdateEvent: PopupUpdateEvent) {
-    original.updatePopup(popup, resized, popupUpdateEvent)
+  override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, navigated: Boolean) {
+    original.updatePopup(popup, resized, navigated)
   }
-}
-
-private fun DocumentationPopupUI.updateFromRequests(requests: Flow<DocumentationRequest?>) {
-  coroutineScope.updateFromRequests(requests, browser)
 }
 
 private fun CoroutineScope.updateFromRequests(requests: Flow<DocumentationRequest?>, browser: DocumentationBrowser) {
@@ -79,8 +73,8 @@ abstract class BaseAdjustingPopupBoundsHandler(
     installPositionAdjuster(popup, referenceComponent) // move popup when reference component changes its width
   }
 
-  override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, popupUpdateEvent: PopupUpdateEvent) {
-    repositionPopup(popup, referenceComponent, popupSize(popup, resized).adjustForEvent(popup, popupUpdateEvent))
+  override suspend fun updatePopup(popup: AbstractPopup, resized: Boolean, navigated: Boolean) {
+    repositionPopup(popup, referenceComponent, popupSize(popup, resized).adjustForNavigation(popup, navigated))
   }
 
   protected abstract fun componentResized(anchor: Component, popup: AbstractPopup)

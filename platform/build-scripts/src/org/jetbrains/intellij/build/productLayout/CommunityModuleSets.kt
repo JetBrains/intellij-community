@@ -325,11 +325,20 @@ object CommunityModuleSets {
   }
 
   /**
+   * The documentation view, rendered with Compose Swing.
+   * The module implements the platform service for the documentation tool window and embedded components, and depends on [composeRuntime].
+   */
+  fun documentation(): ModuleSet = moduleSet("documentation") {
+    module("intellij.platform.ide.documentation")
+  }
+
+  /**
    * The editor hint popups and the documentation popups, rendered with Compose Swing.
-   * The module implements the platform services for these popups, and depends on [composeRuntime].
-   * A product that adds [composeRuntime] adds this set too. Without it, the platform shows no such popup.
+   * The module implements the platform services for these popups, and depends on [composeRuntime] and [documentation].
+   * A product that adds [composeRuntime] adds this set too. The platform needs this set to show these popups.
    */
   fun popups(): ModuleSet = moduleSet("popups") {
+    moduleSet(documentation())
     module("intellij.platform.ide.hint.popups")
   }
 

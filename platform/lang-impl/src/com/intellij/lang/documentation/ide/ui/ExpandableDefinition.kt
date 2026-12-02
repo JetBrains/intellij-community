@@ -20,7 +20,6 @@ import com.intellij.ui.ColorUtil
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.annotations.Nls
-import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
@@ -105,16 +104,6 @@ private fun definitionToggle(label: @Nls String, icon: String): Element =
       HtmlChunk.text(label), HtmlChunk.tag("icon").attr("src", icon)
     )).toString()
   )
-
-internal fun definitionDetailsExpanded(document: Document): Boolean? {
-  val link = document.selectFirst(".$DEFINITION_TOGGLE_CLASS a[href=$TOGGLE_EXPANDABLE_DEFINITION]") ?: return null
-  return link.selectFirst("icon[src=$COLLAPSE_DEFINITION_ICON]") != null
-}
-
-internal fun replaceDefinitionToggleWithPlaceholder(document: Document) {
-  document.selectFirst(".$DEFINITION_TOGGLE_CLASS a[href=$TOGGLE_EXPANDABLE_DEFINITION]")?.html("&nbsp;")
-  document.selectFirst("pre.$DEFINITION_FADE_CLASS")?.removeClass(DEFINITION_FADE_CLASS)
-}
 
 const val TOGGLE_EXPANDABLE_DEFINITION: String = "toggle.expandable.definition"
 

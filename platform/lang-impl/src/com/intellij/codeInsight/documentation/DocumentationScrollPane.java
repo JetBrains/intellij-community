@@ -1,10 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.documentation;
 
+import com.intellij.codeInsight.hint.PopupLayoutConstraints;
+import com.intellij.ui.ComponentUtil;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.ui.components.JBViewport;
 import com.intellij.util.ui.JBUI;
-import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.accessibility.ScreenReader;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
@@ -19,18 +20,18 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
-import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocPopupMaxHeight;
-import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getDocPopupMaxWidth;
-import static com.intellij.lang.documentation.ide.ui.UiKt.FORCED_WIDTH;
+import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getContentOuterPadding;
+import static com.intellij.codeInsight.documentation.DocumentationHtmlUtil.getSpaceAfterParagraph;
 import static com.intellij.ui.scale.JBUIScale.scale;
 
 @Internal
@@ -44,10 +45,9 @@ public final class DocumentationScrollPane extends JBScrollPane {
 
   @Override
   public Dimension getPreferredSize() {
-    Integer forcedWidth = UIUtil.getClientProperty(this, FORCED_WIDTH);
-    int minWidth = forcedWidth == null ? getContentLayout().popupMinWidth() : forcedWidth;
-    int maxWidth = forcedWidth == null ? scale(getDocPopupMaxWidth()) : forcedWidth;
-    return getPreferredSize(minWidth, maxWidth, scale(getDocPopupMaxHeight()));
+    return getPreferredSize(scale(PopupLayoutConstraints.MIN_WIDTH),
+                            scale(PopupLayoutConstraints.MAX_WIDTH),
+                            scale(PopupLayoutConstraints.DOCUMENTATION_MAX_HEIGHT));
   }
 
   public void setViewportView(@NotNull DocumentationEditorPane editorPane,
@@ -70,19 +70,6 @@ public final class DocumentationScrollPane extends JBScrollPane {
     setViewportView(panel);
   }
 
-  private @NotNull DocumentationContentLayout getContentLayout() {
-    Component view = getViewport().getView();
-    if (view instanceof DocumentationEditorPane editorPane) {
-      return editorPane.getContentLayout();
-    }
-    if (view instanceof JPanel panel &&
-        panel.getComponentCount() > 0 &&
-        panel.getComponent(0) instanceof DocumentationEditorPane editorPane) {
-      return editorPane.getContentLayout();
-    }
-    return DocumentationContentLayout.DEFAULT;
-  }
-
   private @NotNull Dimension getPreferredSize(int minWidth, int maxWidth, int maxHeight) {
     Component view = getViewport().getView();
     Dimension paneSize;
@@ -97,11 +84,10 @@ public final class DocumentationScrollPane extends JBScrollPane {
       Component[] components = panel.getComponents();
       Insets viewInsets = panel.getInsets();
       insetWidth = viewInsets.left + viewInsets.right;
-      DocumentationEditorPane editorPane = (DocumentationEditorPane)components[0];
-      Dimension editorPaneSize = editorPane.getPackedSize(minWidth, maxWidth);
+      Dimension editorPaneSize = ((DocumentationEditorPane)components[0]).getPackedSize(minWidth, maxWidth);
       int locationLabelSizeHeight = components.length > 1 && panel.getComponents()[1].isVisible()
                                     ? panel.getComponents()[1].getPreferredSize().height
-                                    : editorPane.getContentLayout().bottomPadding();
+                                    : Math.max(JBUI.scale(getContentOuterPadding() - getSpaceAfterParagraph()), 0);
       paneSize = new Dimension(editorPaneSize.width + vBar.getPreferredSize().width + insetWidth,
                                editorPaneSize.height + locationLabelSizeHeight + viewInsets.top + viewInsets.bottom);
     }
@@ -124,10 +110,16 @@ public final class DocumentationScrollPane extends JBScrollPane {
   }
 
   public static @NotNull Map<KeyStroke, ActionListener> keyboardActions(@NotNull JScrollPane target) {
-    return keyboardActions(() -> target);
+    return keyboardActions(_ -> target);
   }
 
-  public static @NotNull Map<KeyStroke, ActionListener> keyboardActions(@NotNull Supplier<? extends @Nullable JScrollPane> target) {
+  public static @NotNull Map<KeyStroke, ActionListener> keyboardActions() {
+    return keyboardActions(e -> e.getSource() instanceof Component source
+                                ? ComponentUtil.getParentOfType(JScrollPane.class, source)
+                                : null);
+  }
+
+  private static @NotNull Map<KeyStroke, ActionListener> keyboardActions(@NotNull Function<ActionEvent, @Nullable JScrollPane> target) {
     if (ScreenReader.isActive()) {
       // With screen readers, we want the default keyboard behavior inside
       // the document text editor, i.e. the caret moves with cursor keys, etc.
@@ -147,11 +139,11 @@ public final class DocumentationScrollPane extends JBScrollPane {
     return result;
   }
 
-  private static @NotNull ActionListener scroll(@NotNull Supplier<? extends @Nullable JScrollPane> target,
+  private static @NotNull ActionListener scroll(@NotNull Function<ActionEvent, @Nullable JScrollPane> target,
                                                 boolean vertical,
                                                 @NotNull ToIntFunction<JScrollBar> value) {
-    return _ -> {
-      JScrollPane scrollPane = target.get();
+    return e -> {
+      JScrollPane scrollPane = target.apply(e);
       if (scrollPane == null) return;
       JScrollBar scrollBar = vertical ? scrollPane.getVerticalScrollBar() : scrollPane.getHorizontalScrollBar();
       scrollBar.setValue(Math.clamp(value.applyAsInt(scrollBar), 0, scrollBar.getMaximum()));

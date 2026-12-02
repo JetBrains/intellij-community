@@ -1,8 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.ide.hint.popups
+package com.intellij.platform.ide.documentation.ui
 
 import androidx.compose.runtime.Composable
 import com.intellij.ui.components.JBScrollPane
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.compose.swing.annotations.HorizontalScrollbarPolicy
 import org.jetbrains.compose.swing.annotations.InternalSwingUiApi
 import org.jetbrains.compose.swing.annotations.SwingComposable
@@ -28,8 +29,9 @@ import javax.swing.border.Border
 import org.jetbrains.compose.swing.components.layout.ScrollPane as ComposeSwingScrollPane
 
 @Composable
+@ApiStatus.Internal
 @OptIn(InternalSwingUiApi::class)
-internal fun WrappingScrollPane(
+fun WrappingScrollPane(
   modifier: SwingModifier = SwingModifier,
   style: SwingStyle<ContainerStyleScope> = SwingStyle,
   viewportStyle: SwingStyle<ContainerStyleScope> = SwingStyle,
