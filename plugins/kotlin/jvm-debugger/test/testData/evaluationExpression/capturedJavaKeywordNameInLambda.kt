@@ -10,6 +10,6 @@ fun main() {
     }
 }
 
-// A source name that is a Java keyword is not supported: the prefill keeps the synthesized name and does not fail.
+// A captured value named with a Java keyword is prefilled by its source name.
 // VARIABLE_PATH: default
-// EVAL_EXPRESSION: $default
+// EVAL_EXPRESSION: default

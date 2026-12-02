@@ -53,6 +53,11 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/capturedJavaKeywordNameInLambda.kt");
     }
 
+    @TestMetadata("capturedKeywordNamedArray.kt")
+    public void testCapturedKeywordNamedArray() throws Exception {
+        runTest("../testData/evaluationExpression/capturedKeywordNamedArray.kt");
+    }
+
     @TestMetadata("capturedShadowedByLocalInLambda.kt")
     public void testCapturedShadowedByLocalInLambda() throws Exception {
         runTest("../testData/evaluationExpression/capturedShadowedByLocalInLambda.kt");

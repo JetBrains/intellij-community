@@ -20,6 +20,7 @@ import com.intellij.xdebugger.frame.XValueModifier
 import com.sun.jdi.Field
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
+import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
 data class CapturedAsFieldValueData(
     val valueName: String,
@@ -55,8 +56,11 @@ class DelegateDescriptor(
     override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? = delegate.calcValue(evaluationContext)
 
     override fun getDescriptorEvaluation(context: DebuggerContext?): PsiExpression {
-        // Java PSI cannot parse a source name that is not a Java identifier, such as the keyword `default`.
-        if (delegate is LocalVariableDescriptorImpl && PsiNameHelper.getInstance(project).isIdentifier(valueName)) {
+        if (isKotlinContext(context) && needsKotlinSourceName(valueName, project)) {
+            return kotlinTreeRoot(valueName.quoteIfNeeded(), project, null)
+        }
+        if (PsiNameHelper.getInstance(project).isIdentifier(valueName)) {
+            // VariableFinder resolves the source name to the synthesized `$name` local or field.
             return JavaPsiFacade.getElementFactory(project).createExpressionFromText(valueName, null)
         }
         return delegate.getDescriptorEvaluation(context)
