@@ -4,11 +4,15 @@ package com.intellij.ide.structureView.impl;
 import com.intellij.ide.structureView.StructureViewFactory;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.wm.MultiProjectToolWindowFactory;
 import com.intellij.openapi.wm.ToolWindow;
-import com.intellij.openapi.wm.ToolWindowFactory;
 import org.jetbrains.annotations.NotNull;
 
-final class StructureViewToolWindowFactory implements ToolWindowFactory, DumbAware {
+/**
+ * The Structure tool window. A frame that shows several projects has one Structure tool window, of the frame owner. It shows
+ * the structure of the selected file of each project of the frame, see {@link com.intellij.ide.impl.StructureViewWrapperImpl}.
+ */
+final class StructureViewToolWindowFactory implements MultiProjectToolWindowFactory, DumbAware {
   @Override
   public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
     ((StructureViewFactoryImpl)StructureViewFactory.getInstance(project)).initToolWindow(toolWindow);

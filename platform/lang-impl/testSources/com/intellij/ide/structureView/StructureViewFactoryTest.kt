@@ -55,7 +55,7 @@ class StructureViewFactoryTest : HeavyPlatformTestCase() {
   }
 }
 
-private class TestToolWindowManager(project: Project) : ToolWindowHeadlessManagerImpl(project) {
+internal class TestToolWindowManager(project: Project) : ToolWindowHeadlessManagerImpl(project) {
   val structureToolWindow: ToolWindow = object : MockToolWindow(project) {
     override fun getId(): String = ToolWindowId.STRUCTURE_VIEW
 
@@ -67,7 +67,7 @@ private class TestToolWindowManager(project: Project) : ToolWindowHeadlessManage
   }
 }
 
-private class TestFileEditorManager(
+internal class TestFileEditorManager(
   private val file: VirtualFile,
   private val editor: FileEditor,
 ) : Mock.MyFileEditorManager() {
@@ -88,7 +88,7 @@ private class TestFileEditorManager(
   }
 }
 
-private class DynamicStructureFileEditor(private val file: VirtualFile) : Mock.MyFileEditor() {
+internal class DynamicStructureFileEditor(private val file: VirtualFile) : Mock.MyFileEditor() {
   val builderQueried = CountDownLatch(1)
   val structureView = TestStructureView()
 
@@ -113,7 +113,7 @@ private class DynamicStructureFileEditor(private val file: VirtualFile) : Mock.M
   }
 }
 
-private class TestStructureView : StructureView {
+internal class TestStructureView : StructureView {
   val installed = CountDownLatch(1)
   private val model = TestStructureViewModel()
 

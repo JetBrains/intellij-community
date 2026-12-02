@@ -6,6 +6,7 @@ import com.intellij.ide.plugins.DynamicPluginListener;
 import com.intellij.ide.plugins.IdeaPluginDescriptor;
 import com.intellij.ide.structureView.StructureView;
 import com.intellij.ide.structureView.StructureViewExtension;
+import com.intellij.ide.structureView.StructureViewFactory;
 import com.intellij.ide.structureView.StructureViewFactoryEx;
 import com.intellij.ide.structureView.StructureViewModel;
 import com.intellij.ide.structureView.StructureViewWrapper;
@@ -22,11 +23,13 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.wm.ToolWindow;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.psi.PsiElement;
 import com.intellij.util.ReflectionUtil;
 import kotlinx.coroutines.CoroutineScope;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 import java.util.ArrayList;
@@ -75,7 +78,15 @@ public final class StructureViewFactoryImpl extends StructureViewFactoryEx
 
   @Override
   public StructureViewWrapper getStructureViewWrapper() {
-    return myStructureViewWrapperImpl;
+    StructureViewFactoryImpl frameOwnerFactory = getFrameOwnerFactory();
+    return frameOwnerFactory != null ? frameOwnerFactory.getStructureViewWrapper() : myStructureViewWrapperImpl;
+  }
+
+  /** The factory of the frame owner for a frame guest, which has no Structure tool window of its own, else {@code null}. */
+  private @Nullable StructureViewFactoryImpl getFrameOwnerFactory() {
+    Project frameOwner = IdeFrameGuests.frameOwnerOf(myProject);
+    if (myStructureViewWrapperImpl != null || frameOwner == myProject || frameOwner.isDisposed()) return null;
+    return (StructureViewFactoryImpl)StructureViewFactory.getInstance(frameOwner);
   }
 
   @Override
@@ -148,7 +159,11 @@ public final class StructureViewFactoryImpl extends StructureViewFactoryEx
 
   @Override
   public void runWhenInitialized(@NotNull Runnable runnable) {
-    if (myStructureViewWrapperImpl != null) {
+    StructureViewFactoryImpl frameOwnerFactory = getFrameOwnerFactory();
+    if (frameOwnerFactory != null) {
+      frameOwnerFactory.runWhenInitialized(runnable);
+    }
+    else if (myStructureViewWrapperImpl != null) {
       runnable.run();
     }
     else {
@@ -158,7 +173,11 @@ public final class StructureViewFactoryImpl extends StructureViewFactoryEx
 
   @Override
   public void refreshStructureView() {
-    if (myStructureViewWrapperImpl != null) {
+    StructureViewFactoryImpl frameOwnerFactory = getFrameOwnerFactory();
+    if (frameOwnerFactory != null) {
+      frameOwnerFactory.refreshStructureView();
+    }
+    else if (myStructureViewWrapperImpl != null) {
       myStructureViewWrapperImpl.rebuildNow("structure view refresh requested");
     }
   }

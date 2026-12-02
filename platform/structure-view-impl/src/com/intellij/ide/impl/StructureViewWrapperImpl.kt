@@ -29,6 +29,8 @@ import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.LangDataKeys
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.actionSystem.impl.Utils
@@ -43,6 +45,7 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager.Companion.getInstance
 import com.intellij.openapi.fileEditor.ex.StructureViewFileEditorProvider
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -51,6 +54,7 @@ import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectCloseListener
+import com.intellij.openapi.project.ProjectLocator
 import com.intellij.openapi.project.impl.ProjectManagerImpl.Companion.isLight
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.Comparing
@@ -66,6 +70,7 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ToolWindowManager.Companion.getInstance
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener.ToolWindowManagerEventType
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.PsiElement
 import com.intellij.ui.ExperimentalUI
@@ -84,6 +89,7 @@ import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -106,6 +112,10 @@ import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
 
+/**
+ * The content of the Structure tool window of [project]. In a frame with guests only the frame owner has the tool window,
+ * and the view shows the file of the project that [fileProjectOf] gives.
+ */
 @OptIn(FlowPreview::class)
 class StructureViewWrapperImpl(
   private val project: Project,
@@ -114,7 +124,8 @@ class StructureViewWrapperImpl(
 ) : StructureViewWrapper, Disposable {
   private val coroutineScope = parentCoroutineScope.childScope("StructureViewWrapperImpl")
 
-  private var myFile: VirtualFile? = null
+  /** The file of the view and its project; `null` shows the selected file of [project]. Used on the EDT. */
+  private var myTarget: Target? = null
   private var myStructureView: StructureView? = null
   private var myFileEditor: FileEditor? = null
   private var myModuleStructureComponent: ModuleStructureComponent? = null
@@ -166,7 +177,7 @@ class StructureViewWrapperImpl(
           ToolWindowManagerEventType.ActivateToolWindow,
           ToolWindowManagerEventType.ShowToolWindow -> loggedRun("update file") { checkUpdate() }
           ToolWindowManagerEventType.HideToolWindow -> if (!project.isDisposed) {
-            myFile = null
+            myTarget = null
             myFirstRun = true
             rebuildNow("clear a structure on hide")
           }
@@ -216,6 +227,14 @@ class StructureViewWrapperImpl(
         myToolWindow.contentManager.selectedContent?.tabName
           ?.takeIf { it.isNotEmpty() }
           ?.let { StructureViewState.getInstance(project).selectedTab = it }
+      }
+
+      override fun projectClosing(project: Project) {
+        if (project !== this@StructureViewWrapperImpl.project && myTarget?.project === project) {
+          myTarget = null
+          pendingSelectionFunc.set(null)
+          rebuildNow("the project of the file closes")
+        }
       }
     })
 
@@ -297,18 +316,21 @@ class StructureViewWrapperImpl(
     // hence the second condition is != false and not == true, to cover the second case (a null editor is a valid one).
     if (WRAPPER_DATA_KEY.getData(dataContext) === this && myFileEditor?.isValid != false) return
     val aProject = CommonDataKeys.PROJECT.getData(dataContext)
-    if (aProject != null && aProject !== project) return
+    if (aProject != null && IdeFrameGuests.frameOwnerOf(aProject) !== project) return
     if (insideToolwindow) {
       if (myFirstRun) {
-        setFileFromSelectionHistory()
+        setFileFromSelectionHistory(frameProject(IdeFrameGuests.activeProjectOf(project)) ?: project)
         myFirstRun = false
       }
     }
     else {
       val asyncDataContext = Utils.createAsyncDataContext(dataContext)
-      ReadAction.nonBlocking<VirtualFile?> { getTargetVirtualFile(asyncDataContext) }
+      ReadAction.nonBlocking<Pair<VirtualFile?, Project>> {
+        val file = getTargetVirtualFile(asyncDataContext)
+        file to fileProjectOf(asyncDataContext, file)
+      }
         .coalesceBy(*if (owner != null) arrayOf(this, owner) else arrayOf(this))
-        .finishOnUiThread(ModalityState.defaultModalityState()) { file: VirtualFile? ->
+        .finishOnUiThread(ModalityState.defaultModalityState()) { (file, fileProject) ->
           val firstRun = myFirstRun
           myFirstRun = false
 
@@ -317,13 +339,13 @@ class StructureViewWrapperImpl(
               return@launch
             }
             else if (file != null) {
-              setFile(file)
+              setFile(file, fileProject)
             }
             else if (firstRun) {
-              setFileFromSelectionHistory()
+              setFileFromSelectionHistory(fileProject)
             }
             else {
-              setFile(project.serviceAsync<FileEditorManager>().selectedFiles.firstOrNull())
+              setFile(fileProject.serviceAsync<FileEditorManager>().selectedFiles.firstOrNull(), fileProject)
             }
           }
         }
@@ -331,33 +353,35 @@ class StructureViewWrapperImpl(
     }
   }
 
-  private fun setFileFromSelectionHistory() {
-    val editorManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
+  private fun setFileFromSelectionHistory(fileProject: Project) {
+    val editorManager = FileEditorManager.getInstance(fileProject) as? FileEditorManagerImpl ?: return
     val firstInHistory = editorManager.getSelectionHistoryList().firstOrNull()
     if (firstInHistory != null) {
       coroutineScope.launch {
-        setFile(firstInHistory.first)
+        setFile(firstInHistory.first, fileProject)
       }
     }
   }
 
-  private suspend fun setFile(file: VirtualFile?) {
+  private suspend fun setFile(file: VirtualFile?, fileProject: Project) {
     if (file?.fileSystem is NonPhysicalFileSystem && PlatformUtils.isIdeaUltimate()) {
       val notInEditor = withContext(Dispatchers.EDT) {
-        !project.serviceAsync<FileEditorManager>().selectedFiles.contains(file)
+        !fileProject.serviceAsync<FileEditorManager>().selectedFiles.contains(file)
       }
       if (notInEditor) return
     }
 
     suspend fun setFileAndRebuild() = withContext(Dispatchers.EDT) {
-      // myFile access on EDT
-      myFile = file
+      // myTarget access on EDT
+      myTarget = Target(fileProject, file)
       LOG.debug("show structure for file: ", file)
       scheduleRebuild()
     }
 
     // File is different
-    val differentFiles = withContext(Dispatchers.EDT) { !Comparing.equal(file, myFile) }
+    val differentFiles = withContext(Dispatchers.EDT) {
+      !Comparing.equal(file, myTarget?.file) || fileProject !== (myTarget?.project ?: project)
+    }
     if (differentFiles) {
       setFileAndRebuild()
       return
@@ -391,7 +415,7 @@ class StructureViewWrapperImpl(
     // editor is different
     if (file != null) {
       val editorIsDifferent = withContext(Dispatchers.EDT) {
-        project.serviceAsync<FileEditorManager>().getSelectedEditor(file) !== myFileEditor
+        fileProject.serviceAsync<FileEditorManager>().getSelectedEditor(file) !== myFileEditor
       }
       if (editorIsDifferent) {
         LOG.debug("Editor is different, rebuilding it")
@@ -412,12 +436,13 @@ class StructureViewWrapperImpl(
   }
 
   override fun selectCurrentElement(fileEditor: FileEditor?, file: VirtualFile?, requestFocus: Boolean): Boolean {
+    val fileProject = fileProjectOf(fileEditor, contextProject = null, file)
     //todo [kirillk]
     // this is dirty hack since some bright minds decided to used different TreeUi every time, so selection may be followed
     // by rebuild on completely different instance of TreeUi
     suspend fun selectLater() = withContext(Dispatchers.EDT) {
-      if (!Comparing.equal(myFileEditor, fileEditor)) {
-        myFile = file
+      if (!Comparing.equal(myFileEditor, fileEditor) || fileProject !== (myTarget?.project ?: project)) {
+        myTarget = Target(fileProject, file)
         LOG.debug("replace file on selection: ", file)
         rebuildNow("selected file changed")
       }
@@ -469,8 +494,12 @@ class StructureViewWrapperImpl(
     val container: Container = myToolWindow.component
     val contentManager = myToolWindow.contentManager
     var wasFocused: Boolean
+    var target: Target?
     withContext(Dispatchers.EDT) {
       wasFocused = UIUtil.isFocusAncestor(container)
+      // a target of a project that closes or leaves the frame shows the selected file of the frame owner
+      target = myTarget?.takeIf { frameProject(it.project) != null }
+      myTarget = target
       if (myStructureView != null) {
         LOG.debug("Removing all view options on structure view deletion")
         myActionGroup.removeAll()
@@ -489,14 +518,17 @@ class StructureViewWrapperImpl(
       if (!isStructureViewShowing) {
         LOG.debug("updating Structure View on hidden window")
         contentManager.removeAllContents(true)
+        // the panels of a hidden window must not keep the view of a project that closes
+        panels = emptyList()
       }
     }
     if (!isStructureViewShowing) {
       return
     }
 
-    val file = myFile ?: run {
-      val selectedFiles = project.serviceAsync<FileEditorManager>().selectedFiles
+    val fileProject = target?.project ?: project
+    val file = target?.file ?: run {
+      val selectedFiles = fileProject.serviceAsync<FileEditorManager>().selectedFiles
       if (selectedFiles.isNotEmpty()) selectedFiles[0] else null
     }
 
@@ -504,11 +536,11 @@ class StructureViewWrapperImpl(
     if (file != null && file.isValid) {
       if (file.isDirectory) {
         val module = readAction {
-          if (!ProjectRootsUtil.isModuleContentRoot(file, project)) {
+          if (!ProjectRootsUtil.isModuleContentRoot(file, fileProject)) {
             null
           }
           else {
-            ModuleUtilCore.findModuleForFile(file, project)
+            ModuleUtilCore.findModuleForFile(file, fileProject)
           }
         }
 
@@ -521,13 +553,16 @@ class StructureViewWrapperImpl(
         }
       }
       else {
-        val editor = project.serviceAsync<FileEditorManager>().getSelectedEditor(file)
+        val editor = fileProject.serviceAsync<FileEditorManager>().getSelectedEditor(file)
         val structureViewBuilder = if (editor != null && editor.isValid)
-          readAction { editor.structureViewBuilder } else createStructureViewBuilder(file)
+          readAction { editor.structureViewBuilder } else createStructureViewBuilder(file, fileProject)
         if (structureViewBuilder != null) {
-          val structureView = structureViewBuilder.createStructureViewSuspend(editor, project)
+          val structureView = structureViewBuilder.createStructureViewSuspend(editor, fileProject)
           Disposer.register(this@StructureViewWrapperImpl, structureView)
-          withContext(Dispatchers.EDT) {
+          // the next rebuild disposes an installed view, so a cancellation must not drop the view before the install
+          withContext(NonCancellable + Dispatchers.EDT) {
+            // the dispose of the wrapper disposes the view
+            if (Disposer.isDisposed(structureView)) return@withContext
             writeIntentReadAction {
               myStructureView = structureView
 
@@ -645,7 +680,7 @@ class StructureViewWrapperImpl(
     return panel
   }
 
-  private suspend fun createStructureViewBuilder(file: VirtualFile): StructureViewBuilder? {
+  private suspend fun createStructureViewBuilder(file: VirtualFile, project: Project): StructureViewBuilder? {
     if (file.isTooLargeForIntellijSense()) return null
     val providers = getInstance().getProvidersAsync(project, file)
     val provider = (if (providers.isEmpty()) null else providers[0]) ?: return null
@@ -660,6 +695,31 @@ class StructureViewWrapperImpl(
       withContext(Dispatchers.EDT) { Disposer.dispose(editor) }
     }
   }
+
+  /**
+   * The project of [file] for [dataContext]: the project of a text editor, else the context project of another editor,
+   * else the guess of [ProjectLocator]. A project outside the frame of [project] gives [project].
+   */
+  @ApiStatus.Internal
+  fun fileProjectOf(dataContext: DataContext, file: VirtualFile?): Project {
+    val editor = (PlatformCoreDataKeys.FILE_EDITOR.getData(dataContext) ?: PlatformDataKeys.LAST_ACTIVE_FILE_EDITOR.getData(dataContext))
+      ?.takeIf { file == null || it.file == file }
+    return fileProjectOf(editor, CommonDataKeys.PROJECT.getData(dataContext), file)
+  }
+
+  private fun fileProjectOf(editor: FileEditor?, contextProject: Project?, file: VirtualFile?): Project {
+    val candidate = (editor as? TextEditor)?.editor?.project
+                    ?: contextProject?.takeIf { editor != null }
+                    ?: file?.let { ProjectLocator.getInstance().guessProjectForFile(it) }
+    return candidate?.let(::frameProject) ?: project
+  }
+
+  /** [candidate] if it is a live project of the frame of [project], else `null`. */
+  private fun frameProject(candidate: Project): Project? {
+    return candidate.takeIf { !it.isDisposed && IdeFrameGuests.frameOwnerOf(it) === project }
+  }
+
+  private class Target(@JvmField val project: Project, @JvmField val file: VirtualFile?)
 
   private val isStructureViewShowing: Boolean
     get() {
