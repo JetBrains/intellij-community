@@ -21,12 +21,16 @@ import com.intellij.ide.plugins.PluginInstaller;
 import com.intellij.ide.plugins.PluginMainDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.ide.plugins.PluginVersionIsSuperseded;
+import com.intellij.ide.plugins.PluginXmlPathResolver;
 import com.intellij.ide.plugins.PluginsDiscoveryResult;
 import com.intellij.ide.plugins.PluginsSourceContext;
 import com.intellij.ide.plugins.marketplace.IdeCompatibleUpdate;
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests;
 import com.intellij.ide.startup.StartupActionScriptManager;
 import com.intellij.ide.startup.StartupActionScriptManager.ActionCommand;
+import com.intellij.ide.startup.StartupActionScriptManager.CopyCommand;
+import com.intellij.ide.startup.StartupActionScriptManager.DeleteCommand;
+import com.intellij.ide.startup.StartupActionScriptManager.UnzipCommand;
 import com.intellij.ide.ui.laf.LookAndFeelThemeAdapterKt;
 import com.intellij.idea.AppMode;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
@@ -94,6 +98,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.PropertyResourceBundle;
 import java.util.ServiceLoader;
 import java.util.Set;
@@ -108,6 +113,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 import static com.intellij.ide.plugins.BundledPluginsStateKt.BUNDLED_PLUGINS_FILENAME;
 
 @ApiStatus.Internal
@@ -890,7 +896,7 @@ public final class ConfigImportHelper {
 
   /// **Note:** do not call directly. In a test, use `doImport` of the `configImportFixture()` test fixture instead.
   @VisibleForTesting
-  public static void doImport(
+  public static @NotNull StartupPluginMigrationResult doImport(
     @NotNull Path oldConfigDir,
     @NotNull Path newConfigDir,
     @Nullable Path oldIdeHome,
@@ -940,14 +946,16 @@ public final class ConfigImportHelper {
 
     var actionScript = findStartupActionScript(oldConfigDir, oldIdeHome, oldPluginsDir);
     var actionCommands = actionScript != null ? StartupActionScriptManager.loadActionScript(actionScript) : null;
+    var pluginMigration = StartupPluginMigrationResult.EMPTY;
+    var pendingPlugins = getPendingPluginUpdatesData(actionCommands, oldPluginsDir.getFileSystem(), log);
 
     // copying plugins, unless the target directory is not empty (the plugin manager will sort out incompatible ones)
     if (!isEmptyDirectory(newPluginsDir)) {
       log.info("non-empty plugins directory: " + newPluginsDir);
     }
     else {
-      var pendingUpdates = getPendingPluginUpdates(actionCommands, oldPluginsDir.getFileSystem(), options.log);
-      migratePlugins(oldPluginsDir, oldConfigDir, newPluginsDir, newConfigDir, options, pendingUpdates);
+      var pendingIds = ContainerUtil.map2Set(pendingPlugins.values(), pending -> pending.descriptor.getPluginId());
+      pluginMigration = migratePlugins(oldPluginsDir, oldConfigDir, newPluginsDir, newConfigDir, options, pendingIds);
     }
 
     migrateLocalization(oldConfigDir, oldPluginsDir);
@@ -959,7 +967,12 @@ public final class ConfigImportHelper {
     if (actionCommands != null) {
       try {
         // applying prepared updates to copied plugins
-        StartupActionScriptManager.executeActionScriptCommands(actionCommands, oldPluginsDir, newPluginsDir);
+        var executedCommands = StartupActionScriptManager.executeActionScriptCommands(actionCommands, oldPluginsDir, newPluginsDir);
+        var fs = oldPluginsDir.getFileSystem();
+        var installedIds = getInstalledPendingPluginIds(executedCommands, pendingPlugins, fs, log);
+        pluginMigration = new StartupPluginMigrationResult(
+          pluginMigration.copiedPluginIds(), pluginMigration.downloadedPluginIds(), installedIds
+        );
       }
       finally {
         Files.deleteIfExists(actionScript);
@@ -967,6 +980,7 @@ public final class ConfigImportHelper {
     }
 
     updateVMOptions(newConfigDir, oldConfigDir, log);
+    return pluginMigration;
   }
 
   @SuppressWarnings("UnnecessaryFullyQualifiedName")
@@ -994,7 +1008,21 @@ public final class ConfigImportHelper {
     return null;
   }
 
-  public static void migratePlugins(
+  public record StartupPluginMigrationResult(
+    @NotNull Set<PluginId> copiedPluginIds,
+    @NotNull Set<PluginId> downloadedPluginIds,
+    @NotNull Set<PluginId> installedPendingPluginIds
+  ) {
+    private static final StartupPluginMigrationResult EMPTY = new StartupPluginMigrationResult(Set.of(), Set.of(), Set.of());
+
+    public StartupPluginMigrationResult {
+      copiedPluginIds = Set.copyOf(copiedPluginIds);
+      downloadedPluginIds = Set.copyOf(downloadedPluginIds);
+      installedPendingPluginIds = Set.copyOf(installedPendingPluginIds);
+    }
+  }
+
+  public static @NotNull StartupPluginMigrationResult migratePlugins(
     @NotNull Path oldPluginsDir,
     @NotNull Path oldConfigDir,
     @NotNull Path newPluginsDir,
@@ -1013,7 +1041,8 @@ public final class ConfigImportHelper {
     if (!collectPluginsToMigrate(oldPluginsDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, currentProduct)) {
       log.info("Error loading list of plugins from the old dir, migrating the entire plugin directory");
       NioFiles.copyRecursively(oldPluginsDir, newPluginsDir);
-      return;
+      var copiedPluginIds = collectCopiedPlugins(oldPluginsDir, newPluginsDir, log);
+      return new StartupPluginMigrationResult(copiedPluginIds, Set.of(), Set.of());
     }
 
     if (options.importSettings != null) {
@@ -1047,21 +1076,36 @@ public final class ConfigImportHelper {
     };
 
     pluginsToMigrate.removeIf(filter);
-    if (!pluginsToMigrate.isEmpty()) {
-      migratePlugins(newPluginsDir, pluginsToMigrate, log);
-    }
+    var copiedPluginIds = migratePlugins(newPluginsDir, pluginsToMigrate, log);
 
+    var downloadedPluginIds = new HashSet<PluginId>();
     pluginsToDownload.removeIf(filter);
     if (!pluginsToDownload.isEmpty()) {
-      downloadUpdatesForPlugins(newPluginsDir, options, pluginsToDownload, brokenPluginVersions);
+      downloadUpdatesForPlugins(newPluginsDir, options, pluginsToDownload, brokenPluginVersions, downloadedPluginIds);
 
       // migrating plugins for which we weren't able to download updates
-      migratePlugins(newPluginsDir, pluginsToDownload, log);
+      copiedPluginIds.addAll(migratePlugins(newPluginsDir, pluginsToDownload, log));
     }
 
     if (!pluginsToDisable.isEmpty()) {
       amendDisabledPluginsFile(newConfigDir, ContainerUtil.map(pluginsToDisable, PluginId::getIdString), log);
     }
+    return new StartupPluginMigrationResult(copiedPluginIds, downloadedPluginIds, Set.of());
+  }
+
+  private static Set<PluginId> collectCopiedPlugins(
+    @NotNull Path oldPluginsDir,
+    @NotNull Path newPluginsDir,
+    Logger log
+  ) {
+    var copiedPluginIds = new HashSet<PluginId>();
+    for (var source : NioFiles.list(oldPluginsDir)) {
+      var descriptor = loadPluginDescriptor(source, log);
+      if (descriptor != null && hasMigrated(descriptor, newPluginsDir.resolve(source.getFileName().toString()), log)) {
+        copiedPluginIds.add(descriptor.getPluginId());
+      }
+    }
+    return copiedPluginIds;
   }
 
   /// Collects plugins which should be migrated from the previous version and stores plugins which should be copied in
@@ -1317,34 +1361,102 @@ public final class ConfigImportHelper {
     }
   }
 
-  private static Set<PluginId> getPendingPluginUpdates(@Nullable List<ActionCommand> actionCommands, FileSystem fs, Logger log) {
-    if (actionCommands == null) return Set.of();
+  private record PendingPluginData(PluginMainDescriptor descriptor, @Nullable String rootEntryName) { }
 
-    var result = new LinkedHashSet<PluginId>();
+  private static Map<Path, PendingPluginData> getPendingPluginUpdatesData(
+    @Nullable List<ActionCommand> actionCommands,
+    FileSystem fs,
+    Logger log
+  ) {
+    if (actionCommands == null) return Map.of();
+
+    var result = new HashMap<Path, PendingPluginData>();
 
     for (var command : actionCommands) {
-      var source = switch (command) {
-        case StartupActionScriptManager.CopyCommand cc -> cc.getSource();
-        case StartupActionScriptManager.UnzipCommand uzc -> uzc.getSource();
-        default -> null;
-      };
+      var source = getPendingPluginSource(command, fs);
       if (source == null) continue;
 
+      PluginMainDescriptor descriptor = null;
       try {
-        var descriptor = PluginDescriptorLoader.loadDescriptorFromArtifact(fs.getPath(source), null);
-        if (descriptor != null) {
-          result.add(descriptor.getPluginId());
+        descriptor = PluginDescriptorLoader.loadDescriptorFromArtifact(source, null);
+      }
+      catch (Exception e) {
+        rethrowControlFlowException(e);
+        log.info("Failed to load plugin descriptor from pending update: " + source, e);
+      }
+      if (descriptor == null) {
+        log.info("No plugin descriptor in pending update: " + source);
+        continue;
+      }
+
+      String rootEntryName = null;
+      if (command instanceof UnzipCommand) {
+        try {
+          rootEntryName = PluginInstaller.rootEntryName(source);
         }
-        else {
-          log.info("No plugin descriptor in pending update: " + source);
+        catch (IOException e) {
+          log.info("Failed to load root entry name from pending update: " + source, e);
         }
       }
-      catch (IOException e) {
-        log.info("Failed to load plugin descriptor from pending update: " + source);
-      }
+      result.put(source, new PendingPluginData(descriptor, rootEntryName));
     }
 
     return result;
+  }
+
+  private static Set<PluginId> getInstalledPendingPluginIds(
+    List<ActionCommand> executedCommands,
+    Map<Path, PendingPluginData> pendingPlugins,
+    FileSystem fs,
+    Logger log
+  ) {
+    var result = new HashSet<PluginId>();
+    for (var command : executedCommands) {
+      var source = getPendingPluginSource(command, fs);
+      if (source == null) continue;
+      var pendingPlugin = pendingPlugins.get(source);
+      if (pendingPlugin == null) continue;
+
+      var target = switch (command) {
+        case CopyCommand copy -> fs.getPath(copy.getDestination());
+        case UnzipCommand unzip when pendingPlugin.rootEntryName != null ->
+          fs.getPath(unzip.getDestination()).resolve(pendingPlugin.rootEntryName);
+        case UnzipCommand _ -> null;
+        case DeleteCommand _ -> throw new AssertionError(command);
+      };
+      if (hasMigrated(pendingPlugin.descriptor, target, log)) {
+        result.add(pendingPlugin.descriptor.getPluginId());
+      }
+    }
+    return result;
+  }
+
+  private static @Nullable Path getPendingPluginSource(ActionCommand command, FileSystem fs) {
+    return switch (command) {
+      case CopyCommand copy -> fs.getPath(copy.getSource()).toAbsolutePath();
+      case UnzipCommand unzip -> fs.getPath(unzip.getSource()).toAbsolutePath();
+      case DeleteCommand _ -> null;
+    };
+  }
+
+  private static boolean hasMigrated(PluginMainDescriptor source, @Nullable Path targetPath, Logger log) {
+    if (targetPath == null) return false;
+    var actual = loadPluginDescriptor(targetPath, log);
+    return actual != null &&
+           source.getPluginId().equals(actual.getPluginId()) &&
+           Objects.equals(source.getVersion(), actual.getVersion());
+  }
+
+  private static @Nullable PluginMainDescriptor loadPluginDescriptor(@NotNull Path artifact, @NotNull Logger log) {
+    if (!Files.exists(artifact)) return null;
+    try {
+      return PluginDescriptorLoader.loadDescriptor(artifact, false, PluginXmlPathResolver.DEFAULT_PATH_RESOLVER);
+    }
+    catch (Exception e) {
+      rethrowControlFlowException(e);
+      log.info("Failed to load migrated plugin descriptor: " + artifact, e);
+      return null;
+    }
   }
 
   /**
@@ -1383,13 +1495,14 @@ public final class ConfigImportHelper {
     Path newPluginsDir,
     ConfigImportOptions options,
     List<IdeaPluginDescriptor> plugins,
-    Map<PluginId, Set<String>> brokenPluginVersions
+    Map<PluginId, Set<String>> brokenPluginVersions,
+    Set<PluginId> downloadedPluginIds
   ) {
     if (options.headless) {
       runSynchronouslyInBackground(() -> {
         @SuppressWarnings("UsagesOfObsoleteApi") var indicator =
           options.headlessProgressIndicator == null ? new EmptyProgressIndicator(ModalityState.nonModal()) : options.headlessProgressIndicator;
-        downloadUpdatesForPlugins(newPluginsDir, options, plugins, brokenPluginVersions, indicator);
+        downloadUpdatesForPlugins(newPluginsDir, options, plugins, brokenPluginVersions, indicator, downloadedPluginIds);
       });
     }
     else {
@@ -1401,7 +1514,9 @@ public final class ConfigImportHelper {
       SplashManagerKt.hideSplash();
       runSynchronouslyInBackground(() -> {
         try {
-          downloadUpdatesForPlugins(newPluginsDir, options, plugins, brokenPluginVersions, dialog.getIndicator());
+          downloadUpdatesForPlugins(
+            newPluginsDir, options, plugins, brokenPluginVersions, dialog.getIndicator(), downloadedPluginIds
+          );
         }
         catch (Throwable e) {
           options.log.info("Failed to download updates for plugins", e);
@@ -1418,7 +1533,8 @@ public final class ConfigImportHelper {
     ConfigImportOptions options,
     List<IdeaPluginDescriptor> plugins,
     Map<PluginId, Set<String>> brokenPluginVersions,
-    ProgressIndicator indicator
+    ProgressIndicator indicator,
+    Set<PluginId> downloadedPluginIds
   ) {
     ThreadingAssertions.assertBackgroundThread();
 
@@ -1434,6 +1550,7 @@ public final class ConfigImportHelper {
 
         if (downloader.prepareToInstall(indicator)) {
           PluginInstaller.unpackPlugin(downloader.getFilePath(), newPluginsDir);
+          downloadedPluginIds.add(downloader.getDescriptor().getPluginId());
           log.info("Downloaded and unpacked compatible version of plugin '" + pluginId + "'");
           iterator.remove();
         }

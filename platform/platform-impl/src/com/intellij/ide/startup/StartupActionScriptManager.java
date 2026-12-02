@@ -54,18 +54,21 @@ public final class StartupActionScriptManager {
   }
 
   @ApiStatus.Internal
-  public static void executeActionScriptCommands(
+  public static @NotNull List<ActionCommand> executeActionScriptCommands(
     @NotNull List<? extends ActionCommand> commands,
     @NotNull Path oldTarget,
     @NotNull Path newTarget
   ) throws IOException {
     var fs = oldTarget.getFileSystem();
+    var executedCommands = new ArrayList<ActionCommand>();
     for (var command : commands) {
       var toExecute = mapPaths(command, fs, oldTarget, newTarget);
       if (toExecute != null) {
         toExecute.execute(fs);
+        executedCommands.add(toExecute);
       }
     }
+    return executedCommands;
   }
 
   public static synchronized void addActionCommand(@NotNull ActionCommand command) throws IOException {
@@ -315,6 +318,11 @@ public final class StartupActionScriptManager {
     public String getSource() {
       return mySource;
     }
+
+    @ApiStatus.Internal
+    public String getDestination() {
+      return myDestination;
+    }
   }
 
   public static final class UnzipCommand implements Serializable, ActionCommand {
@@ -371,6 +379,11 @@ public final class StartupActionScriptManager {
 
     public String getSource() {
       return mySource;
+    }
+
+    @ApiStatus.Internal
+    public String getDestination() {
+      return myDestination;
     }
   }
 

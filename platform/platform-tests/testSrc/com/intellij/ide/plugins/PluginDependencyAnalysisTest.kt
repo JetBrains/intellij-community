@@ -57,10 +57,7 @@ class PluginDependencyAnalysisTest {
     }
   }
 
-  private fun discoverPlugins(): List<PluginMainDescriptor> {
-    val (_, discoveryResult) = PluginSetTestBuilder.fromPath(pluginsDirPath).discoverPlugins()
-    return discoveryResult.pluginLists.flatMap { it.plugins }
-  }
+  private fun discoverPlugins(): List<PluginMainDescriptor> = PluginSetTestBuilder.fromPath(pluginsDirPath).discoverPluginDescriptors()
 
   @Nested
   inner class BFSTests {

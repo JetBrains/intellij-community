@@ -8,7 +8,6 @@ import com.intellij.ide.ConfigImportOptions
 import com.intellij.ide.ConfigImportSettings
 import com.intellij.ide.SpecialConfigFiles
 import com.intellij.ide.plugins.DisabledPluginsState.Companion.saveDisabledPluginsAndInvalidate
-import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.plugins.PluginNode
 import com.intellij.ide.plugins.marketplace.MarketplacePluginDownloadService
 import com.intellij.ide.plugins.marketplace.utils.MarketplaceCustomizationService
@@ -26,11 +25,13 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.util.BuildNumber
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.platform.pluginSystem.testFramework.PluginSetTestBuilder
+import com.intellij.platform.testFramework.plugins.PluginUpdateSourceTestUtil
 import com.intellij.platform.testFramework.plugins.buildMainJar
 import com.intellij.platform.testFramework.plugins.buildZip
 import com.intellij.platform.testFramework.plugins.dependsIntellijModulesLang
+import com.intellij.platform.testFramework.plugins.installAt
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.testFramework.PlatformTestUtil.useAppConfigDir
 import com.intellij.testFramework.PlatformTestUtil.withSystemProperty
@@ -263,33 +264,54 @@ class ConfigImportHelperTest {
 
     val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
-    configImport.doImport(oldConfigDir, newConfigDir, options)
+    val result = configImport.doImport(oldConfigDir, newConfigDir, options)
+    assertThat(result.copiedPluginIds()).containsExactly(PluginId.getId("my-plugin"))
+    assertThat(result.downloadedPluginIds()).isEmpty()
+    assertThat(result.installedPendingPluginIds()).isEmpty()
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin.jar" }
   }
 
   @Test fun `reports only copied plugin IDs`() {
-    fun pluginAt(id: String, path: Path): IdeaPluginDescriptor = object : IdeaPluginDescriptor by PluginNode(PluginId.getId(id)) {
-      override fun getPluginPath(): Path = path
-      override fun getOrganization(): @NlsSafe String? {
-        return super.getOrganization()
-      }
+    val oldPluginsDir = configImport.newTempDir("oldPlugins")
+    plugin("jar-plugin") {}.installAt(oldPluginsDir)
+    val directoryPluginPath = oldPluginsDir.resolve("directory-plugin/lib/directory-plugin.jar")
+    plugin("directory-plugin") {}.buildMainJar(directoryPluginPath)
+    val discovered = PluginSetTestBuilder.fromPath(oldPluginsDir).discoverPluginDescriptors()
+    assertThat(discovered.map { it.pluginId.idString }).containsExactlyInAnyOrder("jar-plugin", "directory-plugin")
+    val pluginWithoutPath = PluginNode(PluginId.getId("plugin-without-path"))
+    val newPluginsDir = configImport.newTempDir("newConfig").resolve("plugins")
+
+    val copiedIds = ConfigImportHelper.migratePlugins(newPluginsDir, discovered + pluginWithoutPath, LOG)
+
+    assertThat(copiedIds).containsExactlyInAnyOrder(PluginId.getId("jar-plugin"), PluginId.getId("directory-plugin"))
+    assertThat(newPluginsDir.resolve("jar-plugin.jar")).hasSameBinaryContentAs(oldPluginsDir.resolve("jar-plugin.jar"))
+    assertThat(newPluginsDir.resolve("directory-plugin/lib/directory-plugin.jar")).hasSameBinaryContentAs(directoryPluginPath)
+  }
+
+  @Test fun `report plugins copied during recursive migration`() {
+    val oldConfigDir = configImport.newTempDir("oldConfig")
+    val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
+    plugin("copied-plugin") { dependsIntellijModulesLang() }.buildMainJar(oldPluginsDir.resolve("copied.jar"))
+    oldPluginsDir.resolve("loose.txt").writeText("copied without a descriptor")
+    oldPluginsDir.resolve("existing-plugin").createDirectories()
+
+    val newConfigDir = configImport.newTempDir("newConfig")
+    val newPluginsDir = newConfigDir.resolve("plugins").createDirectories()
+    val existingPluginLib = newPluginsDir.resolve("existing-plugin/lib").createDirectories()
+    plugin("existing-plugin") { dependsIntellijModulesLang() }.buildMainJar(existingPluginLib.resolve("existing.jar"))
+
+    Thread.currentThread().interrupt()
+    val result = try {
+      ConfigImportHelper.migratePlugins(oldPluginsDir, oldConfigDir, newPluginsDir, newConfigDir, options, emptySet())
+    }
+    finally {
+      Thread.interrupted()
     }
 
-    val oldPluginsDir = newTempDir("oldPlugins")
-    val jar = oldPluginsDir.resolve("jar-plugin.jar")
-    jar.writeText("plugin jar")
-    val directory = oldPluginsDir.resolve("directory-plugin").createDirectories()
-    directory.resolve("content.txt").writeText("plugin content")
-    val jarPlugin = pluginAt("jar-plugin", jar)
-    val directoryPlugin = pluginAt("directory-plugin", directory)
-    val pluginWithoutPath = PluginNode(PluginId.getId("plugin-without-path"))
-    val newPluginsDir = newTempDir("newConfig").resolve("plugins")
-
-    val copiedIds = ConfigImportHelper.migratePlugins(newPluginsDir, listOf(jarPlugin, pluginWithoutPath, directoryPlugin), LOG)
-
-    assertThat(copiedIds).containsExactlyInAnyOrder(jarPlugin.pluginId, directoryPlugin.pluginId)
-    assertThat(newPluginsDir.resolve("jar-plugin.jar")).hasContent("plugin jar")
-    assertThat(newPluginsDir.resolve("directory-plugin/content.txt")).hasContent("plugin content")
+    assertThat(result.copiedPluginIds()).containsExactly(PluginId.getId("copied-plugin"))
+    assertThat(result.downloadedPluginIds()).isEmpty()
+    assertThat(result.installedPendingPluginIds()).isEmpty()
+    assertThat(newPluginsDir.resolve("loose.txt")).hasContent("copied without a descriptor")
   }
 
   @Test fun `download incompatible plugin`() {
@@ -331,7 +353,9 @@ class ConfigImportHelperTest {
     options.downloadService = object : MarketplacePluginDownloadService() {
       override fun downloadPlugin(pluginUrl: String, indicator: ProgressIndicator?) = throw IOException("404")
     }
-    configImport.doImport(oldConfigDir, newConfigDir, options)
+    val result = configImport.doImport(oldConfigDir, newConfigDir, options)
+    assertThat(result.copiedPluginIds()).containsExactly(PluginId.getId("my-plugin"))
+    assertThat(result.downloadedPluginIds()).isEmpty()
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin.jar" }
   }
 
@@ -389,7 +413,10 @@ class ConfigImportHelperTest {
     val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
-    configImport.doImport(oldConfigDir, newConfigDir, options)
+    val result = configImport.doImport(oldConfigDir, newConfigDir, options)
+    assertThat(result.copiedPluginIds()).isEmpty()
+    assertThat(result.downloadedPluginIds()).isEmpty()
+    assertThat(result.installedPendingPluginIds()).containsExactly(PluginId.getId("my-plugin"))
     assertThat(newPluginsDir)
       .isDirectoryContaining { it.name == "my-plugin-1.1.jar" }
       .isDirectoryNotContaining { it.name == "my-plugin-1.0.jar" }
@@ -442,10 +469,42 @@ class ConfigImportHelperTest {
     val newConfigDir = configImport.newTempDir("newConfig")
     val newPluginsDir = newConfigDir.resolve("plugins")
 
-    configImport.doImport(oldConfigDir, newConfigDir, options)
+    val result = configImport.doImport(oldConfigDir, newConfigDir, options)
+    assertThat(result.copiedPluginIds()).isEmpty()
+    assertThat(result.installedPendingPluginIds()).containsExactly(PluginId.getId("my-plugin"))
     assertThat(newPluginsDir)
       .isDirectoryContaining { it.name == "my-plugin" && it.isDirectory() }
       .isDirectoryNotContaining { it.name == "my-plugin-1.0.jar" }
+  }
+
+  @Test fun `report pending installs that remain in an existing plugins directory`() {
+    val oldConfigDir = configImport.newTempDir("old/config")
+    val oldPluginsDir = oldConfigDir.resolve("plugins").createDirectories()
+    val oldPluginsTempDir = configImport.newTempDir("old/system/plugins")
+
+    fun pendingJar(id: String): Path =
+      oldPluginsTempDir.resolve("$id.jar").also { plugin(id) { dependsIntellijModulesLang() }.buildMainJar(it) }
+
+    val removedPlugin = oldPluginsDir.resolve("removed.jar")
+    val commands = listOf(
+      StartupActionScriptManager.CopyCommand(pendingJar("installed"), oldPluginsDir.resolve("installed.jar")),
+      StartupActionScriptManager.CopyCommand(pendingJar("ignored"), oldConfigDir.resolve("ignored.jar")),
+      StartupActionScriptManager.CopyCommand(pendingJar("removed"), removedPlugin),
+      StartupActionScriptManager.DeleteCommand(removedPlugin),
+    )
+    StartupActionScriptManager.saveActionScript(commands, oldPluginsTempDir.resolve(StartupActionScriptManager.ACTION_SCRIPT_FILE))
+
+    val newConfigDir = configImport.newTempDir("newConfig")
+    val newPluginsDir = newConfigDir.resolve("plugins").createDirectories()
+    newPluginsDir.resolve("existing.txt").createFile()
+
+    val result = configImport.doImport(oldConfigDir, newConfigDir, options)
+
+    assertThat(result.installedPendingPluginIds()).containsExactly(PluginId.getId("installed"))
+    assertThat(result.copiedPluginIds()).isEmpty()
+    assertThat(newPluginsDir.listDirectoryEntries()).containsExactlyInAnyOrder(
+      newPluginsDir.resolve("existing.txt"), newPluginsDir.resolve("installed.jar")
+    )
   }
 
   @Test fun `do not migrate plugins to existing directory`() {
@@ -871,8 +930,12 @@ class ConfigImportHelperTest {
       headless = true
       compatibleBuildNumber = BuildNumber.fromString("201.1")
     }
-    configImport.doImport(oldConfigDir, newConfigDir, options)
+    val result = configImport.doImport(oldConfigDir, newConfigDir, options)
 
+    val migratedId = PluginId.getId("migrate")
+    val updatedIds = setOf(PluginId.getId("update"), PluginId.getId("disabled"))
+    assertThat(result.copiedPluginIds()).isEqualTo(if (updateIncompatibleOnly) updatedIds + migratedId else setOf(migratedId))
+    assertThat(result.downloadedPluginIds()).isEqualTo(if (updateIncompatibleOnly) emptySet() else updatedIds)
     assertThat(updateRequests).hasValue(if (updateIncompatibleOnly) 0 else 1)
     assertThat(metadataRequests).hasValue(0)
     assertThat(newPluginsDir).exists()

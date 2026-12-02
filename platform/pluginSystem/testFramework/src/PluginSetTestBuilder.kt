@@ -148,6 +148,8 @@ class PluginSetTestBuilder private constructor(
     return loadingContext to discoveryResult
   }
 
+  fun discoverPluginDescriptors(): List<PluginMainDescriptor> = discoverPlugins().second.pluginLists.flatMap { it.plugins }
+
   fun build(configureClassLoaders: Boolean = true): PluginSet {
     val initContext = buildInitContext()
     val loadingContext = PluginDescriptorLoadingContext(getBuildNumberForDefaultDescriptorVersion = { productBuildNumber })

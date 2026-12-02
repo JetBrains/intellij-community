@@ -36,10 +36,7 @@ class PluginSetBuildersTest {
   private val rootPath get() = inMemoryFs.fs.getPath("/")
   private val pluginsDirPath get() = rootPath.resolve("wd/plugins")
 
-  private fun discoverPlugins(): List<PluginMainDescriptor> {
-    val (_, discoveryResult) = PluginSetTestBuilder.fromPath(pluginsDirPath).discoverPlugins()
-    return discoveryResult.pluginLists.flatMap { it.plugins }
-  }
+  private fun discoverPlugins(): List<PluginMainDescriptor> = PluginSetTestBuilder.fromPath(pluginsDirPath).discoverPluginDescriptors()
 
   @Nested
   inner class UnambiguousPluginSetTests {
