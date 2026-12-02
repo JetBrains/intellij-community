@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package org.jetbrains.kotlin.testGenerator.generator
+package org.jetbrains.kotlin.idea.fir.testGenerator
 
+import org.jetbrains.kotlin.testGenerator.generator.TestGenerator
 import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
 import org.jetbrains.kotlin.testGenerator.model.model
 import org.jetbrains.kotlin.testGenerator.model.testClass
@@ -99,7 +100,8 @@ class Junit5TestGeneratorTest {
                 }
             }
         }
+        TestGenerator.write(workspace)
         val group = workspace.groups.single()
-        return renderKotlinSuite(group.suites.single(), group)
+        return File(group.testSourcesRoot, "generated/WarningTest.kt").readText()
     }
 }
