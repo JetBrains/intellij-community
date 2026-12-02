@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.execution.impl.frontend
 
 import com.intellij.icons.AllIcons
@@ -117,7 +117,7 @@ internal class HideAction : AnAction() {
     }
   }
 
-  override fun getActionUpdateThread() = ActionUpdateThread.EDT
+  override fun getActionUpdateThread() = ActionUpdateThread.BGT
   override fun update(e: AnActionEvent) {
     e.presentation.icon = AllIcons.Actions.Close
     e.presentation.text = IdeBundle.message("tooltip.hide")
