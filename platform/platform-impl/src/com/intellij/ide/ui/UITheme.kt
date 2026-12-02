@@ -240,6 +240,10 @@ class UITheme internal constructor(
       }
 
       val parentTheme = theme.parentTheme ?: return false
+      // a direct child needs no theme list; the early look and feel of a window before the application exists relies on it
+      if (parentTheme == baseThemeId) {
+        return true
+      }
       val parentUiTheme =
         (UiThemeProviderListManager.getInstance().findThemeById(parentTheme) as? UIThemeLookAndFeelInfoImpl)?.theme ?: return false
       return isBasedOnTheme(parentUiTheme, baseThemeId)
