@@ -62,6 +62,9 @@ object DockerCli : EngineCliDialect {
   /** Docker 29 prints this text when it cannot reach the socket of the engine. See the fixture `context-colima-ps`. */
   private const val ENGINE_NOT_RUNNING_TEXT = "Cannot connect to the Docker daemon"
 
+  /** Docker 29 prints this text when a start or a stop names an absent container. See the fixtures `start-missing` and `stop-missing`. */
+  private const val NO_SUCH_CONTAINER_TEXT = "No such container"
+
   /** Docker 29 prints this text for a context that does not exist. See the fixture `context-missing-ps`. */
   private val CONTEXT_NOT_FOUND_REGEX = Regex("""context "([^"]*)": context not found""")
 
@@ -81,6 +84,8 @@ object DockerCli : EngineCliDialect {
     val context = CONTEXT_NOT_FOUND_REGEX.find(stderr) ?: return null
     return EngineResult.MissingPrerequisite(ContainerEngineDockerBundle.message("docker.context.not.found", context.groupValues[1]))
   }
+
+  override fun isMissingContainer(stderr: String): Boolean = stderr.contains(NO_SUCH_CONTAINER_TEXT)
 
   override fun parseList(output: EngineCliOutput): EngineResult<List<ContainerSnapshot>> = parseOutput(output) { stdout ->
     val snapshots = stdout.lineSequence().filter { it.isNotBlank() }.map { line ->

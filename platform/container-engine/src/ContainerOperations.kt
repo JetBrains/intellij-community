@@ -47,6 +47,7 @@ data class ContainerExecRequest(
  * The operations on one engine instance through one access channel.
  *
  * Each function propagates cancellation. No function retries an operation that has a side effect.
+ * [start] and [stop] are optional. Each other operation is required.
  */
 @ApiStatus.Internal
 interface ContainerOperations {
@@ -62,4 +63,19 @@ interface ContainerOperations {
    * The caller reads the exit code of the process.
    */
   suspend fun exec(container: ContainerRef, request: ContainerExecRequest): EngineResult<EelProcess>
+
+  /**
+   * Starts [container]. A start of a running container is a success, so the caller does not inspect the state first.
+   *
+   * The default implementation returns [EngineResult.Unsupported]. A provider without this operation keeps the default.
+   */
+  suspend fun start(container: ContainerRef): EngineResult<Unit> = EngineResult.Unsupported
+
+  /**
+   * Stops [container]. The engine sends the stop signal, waits for the grace period of the container, and then kills the container.
+   * A stop of a container that does not run is a success. Each process in [container] ends, also a process of [exec].
+   *
+   * The default implementation returns [EngineResult.Unsupported]. A provider without this operation keeps the default.
+   */
+  suspend fun stop(container: ContainerRef): EngineResult<Unit> = EngineResult.Unsupported
 }

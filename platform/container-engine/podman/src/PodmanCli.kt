@@ -59,6 +59,9 @@ object PodmanCli : EngineCliDialect {
   /** Podman 6 prints this text when it cannot reach the socket of the engine. See the fixture `url-down-ps`. */
   private const val ENGINE_NOT_RUNNING_TEXT = "Cannot connect to Podman"
 
+  /** Podman 6 prints this text when a start or a stop names an absent container. See the fixtures `start-missing` and `stop-missing`. */
+  private const val NO_SUCH_CONTAINER_TEXT = "no such container"
+
   /** Podman 6 prints this text for a system connection that does not exist. See the fixture `connection-missing-ps`. */
   private val CONNECTION_NOT_FOUND_REGEX = Regex("""connection "([^"]*)" not found""")
 
@@ -78,6 +81,8 @@ object PodmanCli : EngineCliDialect {
     val connection = CONNECTION_NOT_FOUND_REGEX.find(stderr) ?: return null
     return EngineResult.MissingPrerequisite(ContainerEnginePodmanBundle.message("podman.connection.not.found", connection.groupValues[1]))
   }
+
+  override fun isMissingContainer(stderr: String): Boolean = stderr.contains(NO_SUCH_CONTAINER_TEXT)
 
   override fun parseList(output: EngineCliOutput): EngineResult<List<ContainerSnapshot>> = parseOutput(output) { stdout ->
     val snapshots = json.decodeFromString(ListSerializer(PodmanPsRow.serializer()), stdout).map { row ->

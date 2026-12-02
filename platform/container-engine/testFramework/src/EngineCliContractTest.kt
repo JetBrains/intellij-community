@@ -5,6 +5,7 @@ import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerState
+import com.intellij.platform.containerEngine.ENGINE_CLI_STOP_TIMEOUT
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineConnectionId
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The contract that the CLI connector and the provider of each engine pass on the recorded output of the engine CLI.
@@ -46,6 +48,9 @@ abstract class EngineCliContractTest {
   /** The full ID of the exited container `ijpl-263058-exited`. */
   protected abstract val exitedId: String
 
+  /** The full ID of the container `ijpl-263058-startstop-*` of the start and stop fixtures. */
+  protected abstract val startStopId: String
+
   /** The stem of a list output without rows. */
   protected abstract val emptyListFixture: String
 
@@ -60,6 +65,9 @@ abstract class EngineCliContractTest {
 
   /** The name of the unknown selector in [unknownSelectorFixture]. */
   protected abstract val unknownSelector: String
+
+  /** The exit code of `container start` and `container stop` for an absent container. */
+  protected abstract val missingContainerExitCode: Int
 
   /** The exit code of `exec` in an exited container or with an unknown user. */
   protected abstract val otherErrorExitCode: Int
@@ -174,6 +182,74 @@ abstract class EngineCliContractTest {
   }
 
   // endregion
+  // region The start and stop operations
+
+  @Test
+  fun `start of a stopped container runs one start with the full ID and the default time limit`() {
+    val launcher = FixtureCliLauncher("start-stopped")
+    assertSame(Unit, success(operations(launcher).run { runBlocking { start(ContainerRef(providerId, startStopId)) } }).value)
+    assertEquals(listOf(defaultExecutable, "container", "start", startStopId), launcher.calls.single())
+    assertEquals(emptyList<Any>(), launcher.timeouts)
+  }
+
+  @Test
+  fun `start of a running container is a success`() {
+    success(start("start-running", startStopId))
+  }
+
+  @Test
+  fun `stop of a running container runs one stop with the full ID and the stop time limit`() {
+    val launcher = FixtureCliLauncher("stop-running")
+    success(operations(launcher).run { runBlocking { stop(ContainerRef(providerId, startStopId)) } })
+    assertEquals(listOf(defaultExecutable, "container", "stop", startStopId), launcher.calls.single())
+    assertEquals(listOf(ENGINE_CLI_STOP_TIMEOUT), launcher.timeouts)
+  }
+
+  @Test
+  fun `the stop time limit is longer than the default grace period of the engine`() {
+    assertTrue(ENGINE_CLI_STOP_TIMEOUT > 10.seconds, "$ENGINE_CLI_STOP_TIMEOUT")
+  }
+
+  @Test
+  fun `stop of a stopped container is a success`() {
+    success(stop("stop-stopped", startStopId))
+  }
+
+  @Test
+  fun `start and stop of an unknown container are a missing container`() {
+    for (stem in listOf("start-missing", "stop-missing")) {
+      assertEquals(missingContainerExitCode, FixtureCliLauncher.fixture(stem).exitCode, stem)
+    }
+    assertSame(EngineResult.MissingContainer, start("start-missing", "no-such-container"))
+    assertSame(EngineResult.MissingContainer, stop("stop-missing", "no-such-container"))
+  }
+
+  @Test
+  fun `start and stop of an engine that does not run are a missing prerequisite`() {
+    assertInstanceOf(EngineResult.MissingPrerequisite::class.java, start(notRunningListFixture, startStopId))
+    assertInstanceOf(EngineResult.MissingPrerequisite::class.java, stop(notRunningListFixture, startStopId))
+    val unknown = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, stop(unknownSelectorFixture, startStopId))
+    assertTrue(unknown.reason.contains(unknownSelector))
+  }
+
+  @Test
+  fun `other errors of start and stop are failures with the exit code and stderr`() {
+    for (result in listOf(start("exec-exited", startStopId), stop("exec-exited", startStopId))) {
+      val failure = assertInstanceOf(EngineResult.Failure::class.java, result)
+      assertEquals(otherErrorExitCode, failure.exitCode)
+      assertEquals(FixtureCliLauncher.fixture("exec-exited").stderr, failure.stderr)
+    }
+  }
+
+  @Test
+  fun `a stop that does not end in the time limit gives the result of the launcher`() {
+    val timeout = EngineResult.MissingPrerequisite("$defaultExecutable did not answer")
+    val launcher = FixtureCliLauncher().apply { runResult = timeout }
+    assertSame(timeout, operations(launcher).run { runBlocking { stop(ContainerRef(providerId, startStopId)) } })
+    assertEquals(1, launcher.calls.size)
+  }
+
+  // endregion
   // region The provider
 
   @Test
@@ -238,6 +314,12 @@ abstract class EngineCliContractTest {
   }
 
   private fun list(stem: String) = operations(FixtureCliLauncher(stem)).run { runBlocking { list() } }
+
+  private fun start(stem: String, containerId: String) =
+    operations(FixtureCliLauncher(stem)).run { runBlocking { start(ContainerRef(providerId, containerId)) } }
+
+  private fun stop(stem: String, containerId: String) =
+    operations(FixtureCliLauncher(stem)).run { runBlocking { stop(ContainerRef(providerId, containerId)) } }
 
   private fun inspect(stem: String, containerId: String) =
     operations(FixtureCliLauncher(stem)).run { runBlocking { inspect(ContainerRef(providerId, containerId)) } }

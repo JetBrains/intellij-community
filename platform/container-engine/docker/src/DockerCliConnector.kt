@@ -14,6 +14,7 @@ import org.jetbrains.annotations.ApiStatus
  * The connector of the Docker provider that runs the `docker` CLI in the access environment.
  *
  * `docker exec` ends with the exit code 1 for a container that does not run or an unknown user, and 127 for an absent command.
+ * `docker container start` and `docker container stop` end with the exit code 1 for an absent container.
  */
 @ApiStatus.Internal
 class DockerCliConnector(private val launcher: EngineCliLauncher = EelEngineCliLauncher) : EngineConnector {

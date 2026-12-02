@@ -31,3 +31,13 @@ The format of each line is: stem, argv, CLI version, scenario.
 - `container-inspect-missing` | `docker container inspect no-such-container` | Docker 29.9.2 | Inspect of a container that does not exist fails. The connector uses this argv form.
 - `context-colima-container-inspect` | `docker --context colima container inspect no-such-container` | Docker 29.9.2 | Inspect against the colima context, whose engine does not run, fails and prints `[]`.
 - `ps-all-empty` | `docker ps -a --no-trunc --filter name=ijpl-263058-no-such- --format json` | Docker 29.9.2 | No container matches the filter; the output is empty.
+
+The start and stop fixtures use the container `ijpl-263058-startstop-d`, which `docker create --pull=never --name ijpl-263058-startstop-d alpine:latest sleep infinity` created.
+The argv has the full ID of that container in place of `<ID>`.
+
+- `start-stopped` | `docker container start <ID>` | Docker 29.9.2 | Start of a created container succeeds and prints the ID.
+- `start-running` | `docker container start <ID>` | Docker 29.9.2 | Start of a running container also succeeds.
+- `stop-running` | `docker container stop <ID>` | Docker 29.9.2 | Stop of a running container succeeds after the grace period.
+- `stop-stopped` | `docker container stop <ID>` | Docker 29.9.2 | Stop of a stopped container also succeeds.
+- `start-missing` | `docker container start no-such-container` | Docker 29.9.2 | Start of a container that does not exist fails.
+- `stop-missing` | `docker container stop no-such-container` | Docker 29.9.2 | Stop of a container that does not exist fails.

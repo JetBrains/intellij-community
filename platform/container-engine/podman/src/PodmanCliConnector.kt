@@ -14,6 +14,7 @@ import org.jetbrains.annotations.ApiStatus
  * The connector of the Podman provider that runs the `podman` CLI in the access environment.
  *
  * `podman exec` ends with the exit code 125 for a container that does not run or an unknown user, and 127 for an absent command.
+ * `podman container start` and `podman container stop` end with the exit code 125 for an absent container.
  */
 @ApiStatus.Internal
 class PodmanCliConnector(private val launcher: EngineCliLauncher = EelEngineCliLauncher) : EngineConnector {

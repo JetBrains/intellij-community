@@ -25,11 +25,13 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   override val image: String = "alpine:latest"
   override val runUserId: String = RUN_USER_ID
   override val exitedId: String = "4ba5ea76b50837184c72bdb434f5531d0b7929e439dec578cb4543bc901d54e8"
+  override val startStopId: String = "b0d9b51252e155e9a04b6f24ec01f16c0a6c30ef2ddbf8dae6fa8f6c4bb71d5b"
   override val emptyListFixture: String = "ps-all-empty"
   override val notRunningListFixture: String = "context-colima-ps"
   override val notRunningInspectFixture: String = "context-colima-container-inspect"
   override val unknownSelectorFixture: String = "context-missing-ps"
   override val unknownSelector: String = "no-such-context"
+  override val missingContainerExitCode: Int = 1
   override val otherErrorExitCode: Int = 1
   override val fullParameters: Map<String, String> = DockerConnectionParameters(executable = "/opt/docker", context = "colima").toMap()
   override val selectorKey: String = DockerConnectionParameters.CONTEXT_KEY
@@ -44,6 +46,21 @@ class DockerCliConnectorTest : EngineCliContractTest() {
     assertEquals(
       listOf("/opt/docker", "--context", "desktop-linux", "exec", "-i", "-u", "nobody", "-w", "/tmp", "-e", "A=1", "-e", "B=x y", RUN_USER_ID, "id"),
       launcher.calls.single(),
+    )
+  }
+
+  @Test
+  fun `start and stop use the global arguments`() {
+    val launcher = FixtureCliLauncher("start-stopped", "stop-running")
+    val operations = operations(launcher, DockerConnectionParameters(executable = "/opt/docker", context = "desktop-linux").toMap())
+    success(runBlocking { operations.start(ContainerRef(DOCKER_PROVIDER_ID, startStopId)) })
+    success(runBlocking { operations.stop(ContainerRef(DOCKER_PROVIDER_ID, startStopId)) })
+    assertEquals(
+      listOf(
+        listOf("/opt/docker", "--context", "desktop-linux", "container", "start", startStopId),
+        listOf("/opt/docker", "--context", "desktop-linux", "container", "stop", startStopId),
+      ),
+      launcher.calls,
     )
   }
 

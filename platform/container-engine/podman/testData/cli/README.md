@@ -28,3 +28,13 @@ The format of each line is: stem, argv, CLI version, scenario.
 - `container-inspect-missing` | `podman container inspect no-such-container` | Podman 6.0.2 | Inspect of a container that does not exist fails. The connector uses this argv form.
 - `url-down-ps` | `podman --url unix:///tmp/ijpl-263058-no-such.sock ps -a --no-trunc --format json` | Podman 6.0.2 | No engine listens on the socket. It stands for an engine that does not run.
 - `url-down-inspect` | `podman --url unix:///tmp/ijpl-263058-no-such.sock container inspect no-such-container` | Podman 6.0.2 | Inspect when no engine listens on the socket.
+
+The start and stop fixtures use the container `ijpl-263058-startstop-p`, which `podman create --pull=never --name ijpl-263058-startstop-p alpine:latest sleep infinity` created.
+The argv has the full ID of that container in place of `<ID>`.
+
+- `start-stopped` | `podman container start <ID>` | Podman 6.0.2 | Start of a created container succeeds and prints the ID.
+- `start-running` | `podman container start <ID>` | Podman 6.0.2 | Start of a running container also succeeds.
+- `stop-running` | `podman container stop <ID>` | Podman 6.0.2 | Stop of a running container succeeds after the grace period.
+- `stop-stopped` | `podman container stop <ID>` | Podman 6.0.2 | Stop of a stopped container also succeeds.
+- `start-missing` | `podman container start no-such-container` | Podman 6.0.2 | Start of a container that does not exist fails.
+- `stop-missing` | `podman container stop no-such-container` | Podman 6.0.2 | Stop of a container that does not exist fails.

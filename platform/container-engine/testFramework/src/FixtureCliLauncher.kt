@@ -8,6 +8,7 @@ import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.EelProcess
 import java.lang.reflect.Proxy
+import kotlin.time.Duration
 
 /**
  * Replays the recorded CLI output from the classpath directory `/cli`. Each call takes the next stem of [stems].
@@ -19,6 +20,9 @@ class FixtureCliLauncher(vararg stems: String) : EngineCliLauncher {
 
   /** The calls in their order. Each call is the executable and then the arguments. */
   val calls: MutableList<List<String>> = mutableListOf()
+
+  /** The time limit of each [run] call with a time limit, in the order of the calls. A [run] call without a time limit adds nothing. */
+  val timeouts: MutableList<Duration> = mutableListOf()
 
   /** When true, [run] answers as a launcher that finds no executable. */
   var absentExecutable: Boolean = false
@@ -36,6 +40,17 @@ class FixtureCliLauncher(vararg stems: String) : EngineCliLauncher {
     }
     runResult?.let { return it }
     return EngineResult.Success(fixture(stems.removeFirst()))
+  }
+
+  /** Records [timeout] and then runs like the default implementation. */
+  override suspend fun run(
+    accessEnvironment: EelDescriptor,
+    executable: String,
+    arguments: List<String>,
+    timeout: Duration,
+  ): EngineResult<EngineCliOutput> {
+    timeouts += timeout
+    return super.run(accessEnvironment, executable, arguments, timeout)
   }
 
   override suspend fun start(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EelProcess> {

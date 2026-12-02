@@ -25,11 +25,13 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
   override val image: String = "docker.io/library/alpine:latest"
   override val runUserId: String = RUN_USER_ID
   override val exitedId: String = "04ca2da129a1636699de69b2a1733234d4eb33d216d1e2538584ac040fcd9faf"
+  override val startStopId: String = "18a97849f75f3b2de8dc1223447850d9534315e22de1db679593f01ebcfdf653"
   override val emptyListFixture: String = "ps-all-connection-user"
   override val notRunningListFixture: String = "url-down-ps"
   override val notRunningInspectFixture: String = "url-down-inspect"
   override val unknownSelectorFixture: String = "connection-missing-ps"
   override val unknownSelector: String = "no-such-connection"
+  override val missingContainerExitCode: Int = 125
   override val otherErrorExitCode: Int = 125
   override val fullParameters: Map<String, String> =
     PodmanConnectionParameters(executable = "/opt/podman", connection = "podman-machine-default").toMap()
@@ -46,6 +48,21 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
       listOf("/opt/podman", "--connection", "podman-machine-default-root",
              "exec", "-i", "-u", "nobody", "-w", "/tmp", "-e", "A=1", "-e", "B=x y", RUN_USER_ID, "id"),
       launcher.calls.single(),
+    )
+  }
+
+  @Test
+  fun `start and stop use the global arguments`() {
+    val launcher = FixtureCliLauncher("start-stopped", "stop-running")
+    val operations = operations(launcher, PodmanConnectionParameters(executable = "/opt/podman", connection = "podman-machine-default-root").toMap())
+    success(runBlocking { operations.start(ContainerRef(PODMAN_PROVIDER_ID, startStopId)) })
+    success(runBlocking { operations.stop(ContainerRef(PODMAN_PROVIDER_ID, startStopId)) })
+    assertEquals(
+      listOf(
+        listOf("/opt/podman", "--connection", "podman-machine-default-root", "container", "start", startStopId),
+        listOf("/opt/podman", "--connection", "podman-machine-default-root", "container", "stop", startStopId),
+      ),
+      launcher.calls,
     )
   }
 
