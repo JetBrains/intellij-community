@@ -9,13 +9,15 @@ import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.process.ProcessListener;
 import com.intellij.ide.GeneralSettings;
 import com.intellij.ide.ProcessCloseConfirmation;
-import com.intellij.ide.nls.NlsMessages;
 import com.intellij.lang.LangBundle;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DoNotAskOption;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.openapi.util.NlsSafe;
+import com.intellij.openapi.util.text.HtmlBuilder;
+import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -136,17 +138,21 @@ public final class TerminateRemoteProcessDialog {
 
   private static @NlsContexts.DialogTitle String getTitleText(@NotNull List<@NotNull String> sessionNames) {
     if (sessionNames.size() == 1) {
-      return LangBundle.message("process.is.running.dialog.title", sessionNames.getFirst());
+      return LangBundle.message("one.process.is.running.dialog.title");
     }
     return LangBundle.message("processes.are.running.dialog.title");
   }
 
-  private static @NlsContexts.DialogMessage String getMessageText(@NotNull List<@NotNull String> sessionNames) {
+  private static @NlsContexts.DialogMessage String getMessageText(@NotNull List<@NotNull @NlsSafe String> sessionNames) {
     if (sessionNames.size() == 1) {
       return LangBundle.message("terminate.process.confirmation.text", sessionNames.getFirst());
     }
-    List<String> namesInQuotes = ContainerUtil.map(sessionNames, name -> "'%s'".formatted(name));
-    return LangBundle.message("terminate.processes.confirmation.text", NlsMessages.formatNarrowAndList(namesInQuotes));
+    HtmlChunk.Element list = HtmlChunk.tag("ol").children(ContainerUtil.map(sessionNames, name -> HtmlChunk.tag("li").addText(name)));
+    return new HtmlBuilder()
+      .append(LangBundle.message("terminate.processes.confirmation.text", sessionNames.size()))
+      .append(list)
+      .wrapWithHtmlBody()
+      .toString();
   }
 
   private static ProcessCloseConfirmationResult getConfirmationResult(int button, boolean withDisconnect) {
