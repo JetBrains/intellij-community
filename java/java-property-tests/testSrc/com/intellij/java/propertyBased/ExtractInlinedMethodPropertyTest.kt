@@ -2,10 +2,12 @@
 package com.intellij.java.propertyBased
 
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
@@ -23,34 +25,50 @@ import com.intellij.refactoring.extractMethod.newImpl.MethodExtractor
 import com.intellij.refactoring.inline.InlineMethodHandler
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.CompilerTester
 import com.intellij.testFramework.SkipSlowTestLocally
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.propertyBased.MadTestingUtil
 import com.intellij.testFramework.propertyBased.RandomActivityInterceptor
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.UiInterceptors
 import kotlinx.coroutines.job
 import org.jetbrains.jetCheck.Generator
 import org.jetbrains.jetCheck.ImperativeCommand
 import org.jetbrains.jetCheck.PropertyChecker
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.jetbrains.plugins.groovy.lang.psi.util.isWhiteSpaceOrNewLine
 import java.util.concurrent.TimeUnit.SECONDS
 
 @SkipSlowTestLocally
-class ExtractInlinedMethodPropertyTest : BaseUnivocityTest() {
+@TestApplication
+class ExtractInlinedMethodPropertyTest {
+  private val univocity = univocityProjectFixture()
+  private val project: Project get() = univocity.get().project
+  private val compilerTester: CompilerTester get() = checkNotNull(univocity.get().compilerTester)
 
-  override fun setUp() {
-    super.setUp()
-    (PsiDocumentManager.getInstance(myProject) as PsiDocumentManagerEx).disableBackgroundCommit(testRootDisposable)
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    (PsiDocumentManager.getInstance(project) as PsiDocumentManagerEx).disableBackgroundCommit(testRootDisposable)
     TemplateManagerImpl.setTemplateTesting(testRootDisposable)
   }
 
+  @Test
   fun testInlineExtractMethodCompilation() {
-    initCompiler()
-    myCompilerTester.rebuild()
+    univocity.get().initCompiler()
+    compilerTester.rebuild()
 
-    val fileGenerator = psiJavaFiles()
-    PropertyChecker.customized()
-      .withIterationCount(30)
-      .checkScenarios { inlineExtractMethodCompilation(fileGenerator) }
+    val fileGenerator = univocity.get().psiJavaFiles()
+    runInEdtAndWait {
+      PropertyChecker.customized()
+        .withIterationCount(30)
+        .checkScenarios { inlineExtractMethodCompilation(fileGenerator) }
+    }
   }
 
   private fun inlineExtractMethodCompilation(javaFiles: Generator<PsiJavaFile>) = ImperativeCommand { env ->
@@ -58,11 +76,11 @@ class ExtractInlinedMethodPropertyTest : BaseUnivocityTest() {
     try {
       UiInterceptors.register(RandomActivityInterceptor(env, disposable))
       val file = env.generateValue(javaFiles, null)
-      if (myCompilerTester.make().isNotEmpty()) return@ImperativeCommand
+      if (compilerTester.make().isNotEmpty()) return@ImperativeCommand
 
       env.logMessage("Open file in editor: ${file.virtualFile.path}")
-      val editor = FileEditorManager.getInstance(myProject)
-                     .openTextEditor(OpenFileDescriptor(myProject, file.virtualFile), true)
+      val editor = FileEditorManager.getInstance(project)
+                     .openTextEditor(OpenFileDescriptor(project, file.virtualFile), true)
                    ?: return@ImperativeCommand
 
       val methodCalls = methodCalls(file) ?: return@ImperativeCommand
@@ -73,7 +91,7 @@ class ExtractInlinedMethodPropertyTest : BaseUnivocityTest() {
       val parentStatement = PsiTreeUtil.getParentOfType(methodCall, PsiStatement::class.java) ?: return@ImperativeCommand
       val rangeToExtract = createGreedyMarker(editor.document, parentStatement)
 
-      MadTestingUtil.changeAndRevert(myProject) {
+      MadTestingUtil.changeAndRevert(project) {
         val caret = methodCall.methodExpression.textRange.endOffset
         val logicalPosition = editor.offsetToLogicalPosition(caret)
         env.logMessage("Move caret to ${logicalPosition.line + 1}:${logicalPosition.column + 1}")
@@ -81,8 +99,8 @@ class ExtractInlinedMethodPropertyTest : BaseUnivocityTest() {
 
         ignoreRefactoringErrorHints {
           env.logMessage("Inline method call: ${methodCall.text}")
-          InlineMethodHandler.performInline(myProject, editor, method, true)
-          PsiDocumentManager.getInstance(myProject).commitAllDocuments()
+          InlineMethodHandler.performInline(project, editor, method, true)
+          PsiDocumentManager.getInstance(project).commitAllDocuments()
           val numberOfMethods = countMethodsInsideFile(file) + 1
 
           val range = rangeToExtract.textRange
@@ -92,13 +110,13 @@ class ExtractInlinedMethodPropertyTest : BaseUnivocityTest() {
           val deadline = System.currentTimeMillis() + SECONDS.toMillis(10)
           while (extractJob.children.any() && System.currentTimeMillis() < deadline) {
             // The extractor waits for committed documents, and setUp disables the background commit.
-            PsiDocumentManager.getInstance(myProject).commitAllDocuments()
+            PsiDocumentManager.getInstance(project).commitAllDocuments()
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
           }
           require(numberOfMethods == countMethodsInsideFile(file)) { "Method is not extracted" }
-          PsiDocumentManager.getInstance(myProject).commitAllDocuments()
+          PsiDocumentManager.getInstance(project).commitAllDocuments()
 
-          checkCompiles(myCompilerTester.make())
+          univocity.get().checkCompiles(compilerTester.make())
         }
       }
     }

@@ -2,9 +2,12 @@
 package com.intellij.java.propertyBased;
 
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.module.ModuleManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ex.ProjectEx;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.util.Disposer;
@@ -22,8 +25,12 @@ import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.util.PsiModificationTracker;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
+import com.intellij.testFramework.CompilerTester;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.SkipSlowTestLocally;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.propertyBased.ActionOnFile;
 import com.intellij.testFramework.propertyBased.DeleteRange;
 import com.intellij.testFramework.propertyBased.FilePropertiesChanged;
@@ -36,8 +43,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jetCheck.Generator;
 import org.jetbrains.jetCheck.IntDistribution;
 import org.jetbrains.jetCheck.PropertyChecker;
-import org.junit.Assume;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -45,77 +54,83 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
+import static com.intellij.java.propertyBased.UnivocityProjectFixtureKt.univocityProjectFixture;
+
 @SkipSlowTestLocally
-public class UnivocityTest extends BaseUnivocityTest {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    ((PsiDocumentManagerEx)PsiDocumentManager.getInstance(myProject)).disableBackgroundCommit(getTestRootDisposable());
-    MadTestingUtil.enableAllInspections(myProject, JavaLanguage.INSTANCE, "GrazieInspection", "GrazieStyle");
+@TestApplication
+public class UnivocityTest {
+  private final TestFixture<UnivocityProject> univocity = univocityProjectFixture();
+
+  @TestDisposable
+  private Disposable testDisposable;
+
+  @BeforeEach
+  void setUp() {
+    Project project = univocity.get().getProject();
+    ((PsiDocumentManagerEx)PsiDocumentManager.getInstance(project)).disableBackgroundCommit(testDisposable);
+    MadTestingUtil.enableAllInspections(project, JavaLanguage.INSTANCE, "GrazieInspection", "GrazieStyle");
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      Disposer.dispose(((ProjectEx)myProject).getEarlyDisposable());
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    Disposer.dispose(((ProjectEx)univocity.get().getProject()).getEarlyDisposable());
   }
 
+  @Test
   public void testCompilabilityAfterIntentions() {
-    JavaPsiFacade facade = JavaPsiFacade.getInstance(myProject);
-    GlobalSearchScope allScope = GlobalSearchScope.allScope(myProject);
-    Assume.assumeTrue("Maven import failed",
-                      facade.findClass("java.lang.Object", allScope) != null && // verify that JDK is attached
-                      facade.findClass("org.testng.Assert", allScope) != null &&
-                      facade.findClass("com.univocity.test.OutputTester", allScope) != null);
+    UnivocityProject univocityProject = univocity.get();
+    Project project = univocityProject.getProject();
+    JavaPsiFacade facade = JavaPsiFacade.getInstance(project);
+    GlobalSearchScope allScope = GlobalSearchScope.allScope(project);
+    Assumptions.assumeTrue(ReadAction.computeBlocking(() ->
+                             facade.findClass("java.lang.Object", allScope) != null && // verify that JDK is attached
+                             facade.findClass("org.testng.Assert", allScope) != null &&
+                             facade.findClass("com.univocity.test.OutputTester", allScope) != null),
+                           "Maven import failed");
 
-    initCompiler();
-    PsiModificationTracker tracker = PsiManager.getInstance(myProject).getModificationTracker();
+    CompilerTester compilerTester = univocityProject.initCompiler();
+    PsiModificationTracker tracker = PsiManager.getInstance(project).getModificationTracker();
 
     AtomicLong rebuildStamp = new AtomicLong();
 
-    PropertyChecker.customized()
+    EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.customized()
       .withIterationCount(30).checkScenarios(() -> env -> {
       long startModCount = tracker.getModificationCount();
 
       if (rebuildStamp.getAndSet(startModCount) != startModCount) {
-        checkCompiles(myCompilerTester.rebuild());
+        univocityProject.checkCompiles(compilerTester.rebuild());
       }
 
-      MadTestingUtil.changeAndRevert(myProject, () -> {
+      MadTestingUtil.changeAndRevert(project, () -> {
         env.executeCommands(Generator.constant(env1 -> {
-          PsiJavaFile file = env1.generateValue(psiJavaFiles(), null);
+          PsiJavaFile file = env1.generateValue(univocityProject.psiJavaFiles(), null);
           env1.logMessage("Open " + file.getVirtualFile().getPath() + " in editor");
           if ("Example.java".equals(file.getName())) {
             env1.logMessage("OutputTester class: " + facade.findClass("com.univocity.test.OutputTester", allScope));
             env1.logMessage("OutputTester files: " + FilenameIndex.getVirtualFilesByName("OutputTester.java", allScope));
             env1.logMessage("content roots: " + Arrays.toString(
-              ModuleRootManager.getInstance(ModuleManager.getInstance(myProject).getModules()[0]).getSourceRoots(true)));
+              ModuleRootManager.getInstance(ModuleManager.getInstance(project).getModules()[0]).getSourceRoots(true)));
           }
           env1.executeCommands(IntDistribution.uniform(1, 5), Generator.constant(new InvokeIntention(file, new JavaGreenIntentionPolicy())));
         }));
 
         if (tracker.getModificationCount() != startModCount) {
-          checkCompiles(myCompilerTester.make());
+          univocityProject.checkCompiles(compilerTester.make());
         }
       });
-    });
+    }));
   }
 
+  @Test
   public void testRandomActivity() {
-    RecursionManager.disableMissedCacheAssertions(getTestRootDisposable());
-    Generator<PsiJavaFile> javaFiles = psiJavaFiles();
-    initCompiler();
-    PropertyChecker.customized()
+    UnivocityProject univocityProject = univocity.get();
+    Project project = univocityProject.getProject();
+    RecursionManager.disableMissedCacheAssertions(testDisposable);
+    Generator<PsiJavaFile> javaFiles = univocityProject.psiJavaFiles();
+    univocityProject.initCompiler();
+    EdtTestUtil.runInEdtAndWait(() -> PropertyChecker.customized()
       .withIterationCount(30).checkScenarios(() -> env ->
-      MadTestingUtil.changeAndRevert(myProject, () ->
+      MadTestingUtil.changeAndRevert(project, () ->
         env.executeCommands(Generator.constant(env1 -> {
           PsiJavaFile file = env1.generateValue(javaFiles, "Open %s in editor");
 
@@ -131,12 +146,12 @@ public class UnivocityTest extends BaseUnivocityTest {
           }
 
           actionWeights.put(Generator.constant(new InvokeCompletion(file, new JavaCompletionPolicy())), 1);
-          actionWeights.put(Generator.constant(new RehighlightAllEditors(myProject)), 2);
+          actionWeights.put(Generator.constant(new RehighlightAllEditors(project)), 2);
           actionWeights.put(javaFiles.flatMap(f -> Generator.sampledFrom(new FilePropertiesChanged(f), new AddImportExternally(f))), 5);
           actionWeights.put(Generator.constant(new InvokeIntention(file, new JavaIntentionPolicy())), 10);
 
           env1.executeCommands(IntDistribution.uniform(1, 7), Generator.frequency(actionWeights));
-        }))));
+        })))));
   }
 
   private static class AddImportExternally extends ActionOnFile {

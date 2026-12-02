@@ -11,6 +11,7 @@ import com.intellij.codeInsight.javadoc.JavaDocUtil
 import com.intellij.idea.IgnoreJUnit3
 import com.intellij.java.syntax.parser.JavaKeywords
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
@@ -54,36 +55,53 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
 import com.intellij.testFramework.SkipSlowTestLocally
 import com.intellij.testFramework.TestModeFlags
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.propertyBased.MadTestingUtil
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ArrayUtilRt
 import com.siyeh.ig.psiutils.TypeUtils
 import org.jetbrains.jetCheck.Generator
 import org.jetbrains.jetCheck.ImperativeCommand
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jetCheck.PropertyChecker
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import kotlin.math.absoluteValue
 
 @SkipSlowTestLocally
 @IgnoreJUnit3
-class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
-  override fun setUp() {
+@TestApplication
+class ProjectProblemsViewPropertyTest {
+  private val univocity = univocityProjectFixture()
+  private val project: Project get() = univocity.get().project
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
     TestModeFlags.set(ProjectProblemUtils.ourTestingProjectProblems, true, testRootDisposable)
-    super.setUp()
   }
 
+  @Test
   fun testStressAllFilesWithMemberNameReported() {
     TestModeFlags.set(CodeVisionHost.isCodeVisionTestKey, true, testRootDisposable)
     RecursionManager.disableMissedCacheAssertions(testRootDisposable)
-    val filesGenerator = psiJavaFiles()
-    PropertyChecker.customized()
-      .withIterationCount(30)
-      .checkScenarios { ImperativeCommand { this.doTestAllFilesWithMemberNameReported(it, filesGenerator) } }
+    val filesGenerator = univocity.get().psiJavaFiles()
+    runInEdtAndWait {
+      PropertyChecker.customized()
+        .withIterationCount(30)
+        .checkScenarios { ImperativeCommand { this.doTestAllFilesWithMemberNameReported(it, filesGenerator) } }
+    }
   }
 
   private fun doTestAllFilesWithMemberNameReported(env: ImperativeCommand.Environment, filesGenerator: Generator<PsiJavaFile>) {
     val changedFiles = mutableMapOf<VirtualFile, Set<VirtualFile>>()
 
-    MadTestingUtil.changeAndRevert(myProject) {
+    MadTestingUtil.changeAndRevert(project) {
       val nFilesToChange = env.generateValue(Generator.integers(1, 3), "Files to change: %s")
       var i = 0
       while (i < nFilesToChange) {
@@ -106,14 +124,14 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
         changedFiles[fileToChange.virtualFile] = relatedFiles
 
         val expected = findFilesWithProblems(relatedFiles, members)
-        assertContainsElements(actual, expected)
+        assertThat(actual).containsAll(expected)
 
         i++
       }
     }
 
     // check that all problems disappeared after revert
-    val psiManager = PsiManager.getInstance(myProject)
+    val psiManager = PsiManager.getInstance(project)
     for ((changedFile, relatedFiles) in changedFiles) {
       val psiFile = psiManager.findFile(changedFile)!!
       val editor = openEditor(changedFile)
@@ -143,11 +161,11 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
     val reportedFiles = mutableSetOf<VirtualFile>()
     val nChanges = env.generateValue(Generator.integers(1, 5), "Changes to make: %s")
     for (j in 0 until nChanges) {
-      val editor = (FileEditorManager.getInstance(myProject).selectedEditor as TextEditor).editor
+      val editor = (FileEditorManager.getInstance(project).selectedEditor as TextEditor).editor
       val member = env.generateValue(Generator.sampledFrom(members), null)
       val psiMember = member.psiMember
       val prevScope = psiMember.useScope
-      env.logMessage("Changing member: ${JavaDocUtil.getReferenceText(myProject, psiMember)}")
+      env.logMessage("Changing member: ${JavaDocUtil.getReferenceText(project, psiMember)}")
       val usages = findUsages(psiMember)
       if (usages.isNullOrEmpty()) {
         env.logMessage("Member has no usages (or too many). Skipping.")
@@ -169,7 +187,7 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
       }
 
       rehighlight(fileToChange, editor)
-      WriteCommandAction.runWriteCommandAction(myProject) { modification.apply(myProject) }
+      WriteCommandAction.runWriteCommandAction(project) { modification.apply(project) }
       env.logMessage("Modification applied")
       rehighlight(fileToChange, editor)
       if (!isCheapToSearch(psiMember)) {
@@ -190,12 +208,12 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
   }
 
   private fun rehighlight(psiFile: PsiFile, editor: Editor): List<HighlightInfo> {
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments()
+    PsiDocumentManager.getInstance(project).commitAllDocuments()
     return CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, true)
   }
 
   private fun openEditor(virtualFile: VirtualFile) =
-    FileEditorManager.getInstance(myProject).openTextEditor(OpenFileDescriptor(myProject, virtualFile), true)!!
+    FileEditorManager.getInstance(project).openTextEditor(OpenFileDescriptor(project, virtualFile), true)!!
 
   private fun findRelatedFiles(psiFile: PsiFile): Set<VirtualFile> {
     val targetFile = psiFile.virtualFile
@@ -246,7 +264,7 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
     val module = ModuleUtilCore.findModuleForPsiElement(member) ?: return false
     val scope = GlobalSearchScope.moduleScope(module)
     val memberFile = member.containingFile
-    return PsiSearchHelper.getInstance(myProject).isCheapEnoughToSearch(name, scope, memberFile) != TOO_MANY_OCCURRENCES
+    return PsiSearchHelper.getInstance(project).isCheapEnoughToSearch(name, scope, memberFile) != TOO_MANY_OCCURRENCES
   }
 
   private fun isOverride(possibleOverride: PsiMethod, target: PsiMember): Boolean {
@@ -258,7 +276,7 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
   }
 
   private fun findFilesWithProblems(relatedFiles: Set<VirtualFile>, members: List<ScopedMember>): Set<VirtualFile> {
-    val psiManager = PsiManager.getInstance(myProject)
+    val psiManager = PsiManager.getInstance(project)
     val filesWithErrors = mutableSetOf<VirtualFile>()
     for (file in relatedFiles) {
       val psiFile = psiManager.findFile(file) ?: continue
@@ -310,7 +328,7 @@ class ProjectProblemsViewPropertyTest : BaseUnivocityTest() {
       val psiFile = reportedElement.containingFile
       val fileName = psiFile.name
       val offset = reportedElement.textOffset
-      val textEditor = FileEditorManager.getInstance(myProject).openFile(psiFile.virtualFile, true)[0] as TextEditor
+      val textEditor = FileEditorManager.getInstance(project).openFile(psiFile.virtualFile, true)[0] as TextEditor
       val fileErrors = rehighlight(psiFile, textEditor.editor).filter { it.severity == HighlightSeverity.ERROR }
       return ProblemData(fileName, offset, reportedElement.text, context.text, fileErrors)
     }
