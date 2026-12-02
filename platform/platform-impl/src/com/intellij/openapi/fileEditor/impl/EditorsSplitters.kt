@@ -37,12 +37,12 @@ import com.intellij.openapi.editor.colors.CodeInsightColors
 import com.intellij.openapi.editor.colors.ColorKey
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.EditorColorsScheme
-import com.intellij.openapi.editor.impl.EditorComponentImpl
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.ClientFileEditorManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.text.FileEditorDropHandler
 import com.intellij.openapi.keymap.Keymap
@@ -125,6 +125,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -178,10 +179,12 @@ import javax.swing.TransferHandler
 import javax.swing.UIManager
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 private val OPEN_FILES_ACTIVITY = Key.create<Activity>("open.files.activity")
 private val LOG = logger<EditorsSplitters>()
 private const val IDE_FINGERPRINT: @NonNls String = "ideFingerprint"
+private val DEFAULT_STARTUP_PAINT_REPORT_TIMEOUT = 30.seconds
 
 @Suppress("LeakingThis", "IdentifierGrammar")
 @DirtyUI
@@ -250,6 +253,10 @@ open class EditorsSplitters internal constructor(
 
   // the first paint after the startup restore is reported to the startup timeline
   private var reportStartupPaint = false
+
+  private var startupPaintReportTimeout: Duration = DEFAULT_STARTUP_PAINT_REPORT_TIMEOUT
+
+  private var isShownForStartupPaint: (Component) -> Boolean = Component::isShowing
 
   /**
    * How many times presentation of the empty state has been held back while project open is still opening editors of its own
@@ -457,6 +464,14 @@ open class EditorsSplitters internal constructor(
       return
     }
     reportStartupPaint = manager.initJob.isCompleted && this === manager.mainSplitters
+    if (reportStartupPaint) {
+      // the selected editor can stay hidden, and `isPaintingOrigin` must not stay true for the life of the frame
+      val context = Dispatchers.UI + ModalityState.any().asContextElement() + CoroutineName("EditorSplitters startup paint report timeout")
+      coroutineScope.launch(context) {
+        delay(startupPaintReportTimeout)
+        reportStartupPaint = false
+      }
+    }
     // `mainSplitters` is a lateinit assigned inside `initJob`, so it must not be touched before that job completes
     if (manager.initJob.isCompleted && this === manager.mainSplitters && shouldReopenEditorsOnStartup()) {
       enableRichEmptyStateComponents()
@@ -631,16 +646,40 @@ open class EditorsSplitters internal constructor(
     borderPainter.paintBeforeChildren(this, g)
     super.paintChildren(g)
     borderPainter.paintAfterChildren(this, g)
-    if (reportStartupPaint && (windows.isEmpty() || hasShowingEditorComponent())) {
-      reportStartupPaint = false
-      StartUpMeasurer.addInstantEvent("editor area painted")
+    if (reportStartupPaint) {
+      reportStartupPaintIfSelectedEditorShown()
     }
   }
 
-  // the restored editor component is in the tree and sized, so this paint of the whole splitters includes its text
-  private fun hasShowingEditorComponent(): Boolean {
-    val editor = UIUtil.findComponentOfType(this, EditorComponentImpl::class.java) ?: return false
-    return editor.isShowing && editor.width > 0 && editor.height > 0
+  private fun reportStartupPaintIfSelectedEditorShown() {
+    if (windows.isEmpty()) {
+      reportStartupPaint = false
+      StartUpMeasurer.addInstantEvent("editor area painted")
+      return
+    }
+
+    val fileEditor = (currentWindow?.selectedComposite ?: windows.firstNotNullOfOrNull { it.selectedComposite })?.selectedEditor ?: return
+    // the selected editor comes from the model, so the check does not walk the component tree of a large editor
+    val component = if (fileEditor is TextEditor) fileEditor.editor.contentComponent else fileEditor.component
+    if (!isShownForStartupPaint(component) || component.width <= 0 || component.height <= 0) {
+      return
+    }
+
+    reportStartupPaint = false
+    StartUpMeasurer.addInstantEvent("editor area painted")
+  }
+
+  @TestOnly
+  internal fun isStartupPaintReportPending(): Boolean = reportStartupPaint
+
+  @TestOnly
+  internal fun setStartupPaintReportTimeoutForTests(timeout: Duration?) {
+    startupPaintReportTimeout = timeout ?: DEFAULT_STARTUP_PAINT_REPORT_TIMEOUT
+  }
+
+  @TestOnly
+  internal fun setStartupPaintShownCheckForTests(isShown: ((Component) -> Boolean)?) {
+    isShownForStartupPaint = isShown ?: Component::isShowing
   }
 
   @Internal
