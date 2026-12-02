@@ -1,12 +1,15 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.python.propertyBased;
 
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.SkipSlowTestLocally;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.propertyBased.CompletionPolicy;
 import com.intellij.testFramework.propertyBased.DeleteRange;
 import com.intellij.testFramework.propertyBased.IntentionPolicy;
@@ -15,25 +18,39 @@ import com.intellij.testFramework.propertyBased.InvokeIntention;
 import com.intellij.testFramework.propertyBased.MadTestingAction;
 import com.intellij.testFramework.propertyBased.MadTestingUtil;
 import com.intellij.testFramework.propertyBased.StripTestDataMarkup;
-import com.jetbrains.env.PyEnvTestCase;
 import com.jetbrains.env.PyExecutionFixtureTestTask;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.python.PythonLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.jetCheck.Generator;
 import org.jetbrains.jetCheck.PropertyChecker;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VANILLA_2_7;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_10;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_11;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12_DJANGO;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_13;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_14;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_8_FULL;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_9;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
+
 /**
  * @author Ilya.Kazakevich
  */
 @SkipSlowTestLocally
-public class PythonCodeInsightSanityTest extends PyEnvTestCase {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(envs = {VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14})
+public class PythonCodeInsightSanityTest {
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
+
   /**
    * When this test fail please record its rechecking seed and create stable test providing it to {@link #runActivity(Pair)}
    */
@@ -95,7 +112,7 @@ public class PythonCodeInsightSanityTest extends PyEnvTestCase {
   private void runSanityTest(@NotNull final Consumer<Pair<String, CodeInsightTestFixture>> test) {
 
     final String subfolder = "sanity";
-    runPythonTest(new PyExecutionFixtureTestTask(subfolder) {
+    runner.get().run(new PyExecutionFixtureTestTask(subfolder) {
       @Override
       public void runTestOn(@NotNull String sdkHome, @Nullable PythonInterpreter interpreter) {
         ApplicationManager.getApplication().invokeAndWait(() -> {
