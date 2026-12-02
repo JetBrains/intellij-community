@@ -27,6 +27,7 @@ internal class MissingFrontendOrBackendRuntimeDependencyInspection : DevKitPlugi
     val inspectedFile = holder.fileElement.file
     return super.isAllowed(holder)
            && SplitModeQodanaInspectionScopeLimiter.getInstance(inspectedFile.project).shouldInspectFileInQodanaMode(inspectedFile)
+           && !SplitModeInspectionUtil.shouldSuppressForTestSupportModule(inspectedFile)
            && SplitModeInspectionUtil.ensureRestrictionsServiceIsLoaded(SplitModeApiRestrictionsService.getInstance(inspectedFile.project))
            && !SplitModeInspectionUtil.shouldSuppressForLiteModuleKind(inspectedFile)
   }

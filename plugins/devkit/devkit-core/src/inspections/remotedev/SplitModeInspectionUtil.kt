@@ -7,6 +7,9 @@ import com.intellij.lang.xml.XMLLanguage
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.IntelliJProjectUtil
+import com.intellij.openapi.roots.DependencyScope
+import com.intellij.openapi.roots.ModuleOrderEntry
+import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.psi.PsiFile
@@ -146,6 +149,9 @@ internal object SplitModeInspectionUtil {
     if (shouldSuppressForSingleModuleExternalPlugin(file)) {
       return false
     }
+    if (shouldSuppressForTestSupportModule(file)) {
+      return false
+    }
     if (!ensureRestrictionsServiceIsLoaded(restrictionsService)) {
       return false
     }
@@ -223,6 +229,22 @@ internal object SplitModeInspectionUtil {
     }
   }
 
+  /**
+   * Returns `true` when [file] belongs to a test support module. The split-mode inspections do not check such a module.
+   *
+   * A test support module keeps test code in its production roots, for example `intellij.platform.testFramework`.
+   * Its name follows the naming convention of test framework modules,
+   * or its production scope depends on a JUnit library module or on `intellij.platform.testFramework.core`.
+   * A file in a test source root needs no such check, because the DevKit inspections skip test sources.
+   */
+  fun shouldSuppressForTestSupportModule(file: PsiFile): Boolean {
+    val module = ModuleUtilCore.findModuleForPsiElement(file) ?: return false
+    val project = module.project
+    return CachedValuesManager.getManager(project).getCachedValue(module) {
+      CachedValueProvider.Result.create(isTestSupportModule(module), ProjectRootModificationTracker.getInstance(project))
+    }
+  }
+
   internal fun findDependingContentModuleEntriesInFile(contentModuleDescriptor: XmlFile): Sequence<ModuleDescriptor> {
     val moduleVirtualFile = contentModuleDescriptor.virtualFile ?: return emptySequence()
     val moduleName = moduleVirtualFile.nameWithoutExtension
@@ -268,6 +290,26 @@ internal object SplitModeInspectionUtil {
     return ideaPlugin.content.isEmpty() || ideaPlugin.content.all { it.moduleEntry.isEmpty() }
   }
 
+  private fun isTestSupportModule(module: Module): Boolean {
+    if (hasTestFrameworkModuleName(module.name)) {
+      return true
+    }
+    return ModuleRootManager.getInstance(module).orderEntries.any { orderEntry ->
+      orderEntry is ModuleOrderEntry && orderEntry.scope != DependencyScope.TEST && isTestFrameworkDependency(orderEntry.moduleName)
+    }
+  }
+
+  private fun hasTestFrameworkModuleName(moduleName: String): Boolean {
+    return moduleName.endsWith(".testFramework")
+           || moduleName.contains(".testFramework.")
+           || moduleName.endsWith("TestFramework")
+           || moduleName.contains(".test.framework")
+  }
+
+  private fun isTestFrameworkDependency(dependencyName: String): Boolean {
+    return dependencyName == PLATFORM_TEST_FRAMEWORK_CORE_MODULE_NAME || dependencyName.startsWith(JUNIT_LIBRARY_MODULE_NAME_PREFIX)
+  }
+
   private fun isMainPluginXml(currentXmlFile: XmlFile, module: Module): Boolean {
     val pluginXml = PluginModuleType.getPluginXml(module) ?: return false
     if (pluginXml.virtualFile != currentXmlFile.virtualFile) {
@@ -277,6 +319,9 @@ internal object SplitModeInspectionUtil {
     val contentModuleDescriptor = PluginModuleType.getContentModuleDescriptorXml(module)
     return contentModuleDescriptor?.virtualFile != currentXmlFile.virtualFile
   }
+
+  private const val PLATFORM_TEST_FRAMEWORK_CORE_MODULE_NAME = "intellij.platform.testFramework.core"
+  private const val JUNIT_LIBRARY_MODULE_NAME_PREFIX = "intellij.libraries.junit"
 
   private val IMPLICIT_PLUGIN_XML_KINDS = setOf(
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,

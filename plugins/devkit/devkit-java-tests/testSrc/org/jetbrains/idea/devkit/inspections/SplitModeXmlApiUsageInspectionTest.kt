@@ -3,6 +3,8 @@ package org.jetbrains.idea.devkit.inspections
 
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.IntelliJProjectUtil
+import com.intellij.openapi.roots.DependencyScope
+import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
@@ -1185,6 +1187,108 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
     myFixture.checkHighlighting()
+  }
+
+  fun testTestFrameworkModuleIsNotInspected() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.testFramework",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.core"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <fileEditorProvider/>
+            <localInspection/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  fun testModuleWithJUnitInProductionScopeIsNotInspected() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.66",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.core"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <fileEditorProvider/>
+            <localInspection/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    addModuleDependency("unique.module.name.66", "intellij.libraries.junit4", DependencyScope.COMPILE)
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  fun testModuleWithPlatformTestFrameworkCoreInProductionScopeIsNotInspected() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.67",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.core"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <fileEditorProvider/>
+            <localInspection/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    addModuleDependency("unique.module.name.67", "intellij.platform.testFramework.core", DependencyScope.PROVIDED)
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  fun testModuleWithJUnitInTestScopeIsInspected() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.68",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.core"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <<warning descr="'com.intellij.fileEditorProvider' should be used in 'frontend' module type. Actual module type is 'shared'.
+
+Computed module kind reasoning:
+
+No frontend or backend dependencies were found for descriptor 'plugin.xml' in module 'unique.module.name.68'">fileEditorProvider</warning>/>
+            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
+
+Computed module kind reasoning:
+
+No frontend or backend dependencies were found for descriptor 'plugin.xml' in module 'unique.module.name.68'">localInspection</warning>/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    addModuleDependency("unique.module.name.68", "intellij.libraries.junit4", DependencyScope.TEST)
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  private fun addModuleDependency(moduleName: String, dependencyName: String, scope: DependencyScope) {
+    val module = requireNotNull(ModuleManager.getInstance(project).findModuleByName(moduleName)) { "No module $moduleName" }
+    ModuleRootModificationUtil.updateModel(module) { model ->
+      model.addInvalidModuleEntry(dependencyName).scope = scope
+    }
   }
 
   private fun addModuleWithXmlDescriptor(
