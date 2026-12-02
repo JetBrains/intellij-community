@@ -104,7 +104,7 @@ Use `AbstractKotlinInspection` only for these cases. Write the reason in one sen
 - The quick fix cannot be a ModCommand. For example, it opens a dialog or starts a refactoring.
 - The inspection must report many elements from one traversal, and one element per visit does not fit.
 
-Do not use `AbstractApplicabilityBasedInspection` or `IntentionBasedInspection`. They are legacy.
+Do not use `AbstractApplicabilityBasedInspection`. It is legacy.
 
 ### Structure of an applicable inspection
 

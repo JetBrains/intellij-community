@@ -16,7 +16,6 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.kotlin.idea.codeinsight.api.classic.inspections.IntentionBasedInspection
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.psiUtil.containsInside
@@ -129,10 +128,6 @@ abstract class SelfTargetingIntention<TElement : PsiElement>(
     final override fun isAvailable(project: Project, editor: Editor, file: PsiFile): Boolean =
         getTarget(editor, file) != null
 
-    @FileModifier.SafeFieldForPreview // inspection should not depend on the file where the fix is applied
-    var inspection: IntentionBasedInspection<TElement>? = null
-        internal set
-
     final override fun invoke(project: Project, editor: Editor?, file: PsiFile) {
         editor ?: return
         val target = getTarget(editor, file) ?: return
@@ -158,7 +153,6 @@ abstract class SelfTargetingIntention<TElement : PsiElement>(
     override fun equals(other: Any?): Boolean {
         // Nasty code because IntentionWrapper itself does not override equals
         if (other is IntentionWrapper) return this == other.action
-        if (other is IntentionBasedInspection<*>.IntentionBasedQuickFix) return this == other.intention
         return other is SelfTargetingIntention<*> && javaClass == other.javaClass && text == other.text
     }
 
