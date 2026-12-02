@@ -178,47 +178,17 @@ open class KotlinClassRenderer : ClassRenderer() {
         val project = context.project
         val scope = context.debugProcess?.searchScope ?: GlobalSearchScope.allScope(project)
 
-        fun findClass(name: String): PsiClass? = DebuggerUtils.findClass(name, project, scope)
-
-        if (findClass(type.name()) != null) {
+        if (DebuggerUtils.findClass(type.name(), project, scope) != null) {
             return super.getChildValueExpression(node, context)
         }
 
         val propertyName = descriptor.name
         val declaredType = (node.parent?.descriptor as? ValueDescriptorImpl)?.declaredType
-        var contextClass = declaredType?.let(::findClass)?.takeIf { it.hasProperty(propertyName) }
-        if (contextClass == null && type is ClassType) {
-            // If we cannot find the PSI for the object itself, it might be missing because it is an anonymous object
-            // and Java has no PSI for anonymous Kotlin objects.
-            // Instead, we try to find the first superclass that contains the requested property.
-            val superclass = generateSequence(type.superclass()) {
-                it.superclass()
-            }.firstNotNullOfOrNull { findClass(it.name()) }
-            contextClass = superclass?.takeIf { it.hasProperty(propertyName) }
-
-            if (contextClass == null) {
-                contextClass = type.allInterfaces().asSequence().mapNotNull {
-                    findClass(it.name())
-                }.firstOrNull { it.hasProperty(propertyName) }
-            }
-        }
-        if (contextClass == null) {
-            contextClass = findClass(CommonClassNames.JAVA_LANG_OBJECT)
-        }
-
+        val contextClass = findThisClass(type, propertyName, declaredType, context)
         try {
             return JavaPsiFacade.getElementFactory(project).createExpressionFromText("this.$propertyName", contextClass)
         } catch (e: IncorrectOperationException) {
             throw EvaluateException(JavaDebuggerBundle.message("error.invalid.field.name", propertyName), e)
-        }
-    }
-
-    private fun PsiClass.hasProperty(name: String): Boolean {
-        if (findFieldByName(name, true) != null) return true
-        val matchingMethods = findMethodsByName(JvmAbi.getterName(name), true)
-
-        return matchingMethods.any {
-            it.parameterList.isEmpty && !it.hasModifierProperty(PsiModifier.STATIC)
         }
     }
 
@@ -310,4 +280,41 @@ open class KotlinClassRenderer : ClassRenderer() {
 
     private fun Field.isInstanceFieldOfType(type: Type) =
         isStatic && isFinal && name() == "INSTANCE" && safeType() == type
+}
+
+/** Returns the class of `this` in the evaluation expression `this.<propertyName>` of a member of an object of [type]. */
+internal fun findThisClass(type: ReferenceType, propertyName: String, declaredType: String?, context: DebuggerContext): PsiClass? {
+    val project = context.project
+    val scope = context.debugProcess?.searchScope ?: GlobalSearchScope.allScope(project)
+
+    fun findClass(name: String): PsiClass? = DebuggerUtils.findClass(name, project, scope)
+
+    findClass(type.name())?.let { return it }
+
+    var contextClass = declaredType?.let(::findClass)?.takeIf { it.hasProperty(propertyName) }
+    if (contextClass == null && type is ClassType) {
+        // If we cannot find the PSI for the object itself, it might be missing because it is an anonymous object
+        // and Java has no PSI for anonymous Kotlin objects.
+        // Instead, we try to find the first superclass that contains the requested property.
+        val superclass = generateSequence(type.superclass()) {
+            it.superclass()
+        }.firstNotNullOfOrNull { findClass(it.name()) }
+        contextClass = superclass?.takeIf { it.hasProperty(propertyName) }
+
+        if (contextClass == null) {
+            contextClass = type.allInterfaces().asSequence().mapNotNull {
+                findClass(it.name())
+            }.firstOrNull { it.hasProperty(propertyName) }
+        }
+    }
+    return contextClass ?: findClass(CommonClassNames.JAVA_LANG_OBJECT)
+}
+
+private fun PsiClass.hasProperty(name: String): Boolean {
+    if (findFieldByName(name, true) != null) return true
+    val matchingMethods = findMethodsByName(JvmAbi.getterName(name), true)
+
+    return matchingMethods.any {
+        it.parameterList.isEmpty && !it.hasModifierProperty(PsiModifier.STATIC)
+    }
 }
