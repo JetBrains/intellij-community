@@ -5,6 +5,8 @@ import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.editor.ex.util.LayeredTextAttributes
 import org.jetbrains.kotlin.codeMetaInfo.model.CodeMetaInfo
 import org.jetbrains.kotlin.codeMetaInfo.renderConfigurations.AbstractCodeMetaInfoRenderConfiguration
+import org.jetbrains.kotlin.idea.base.test.sanitizeLineBreaks
+import org.jetbrains.kotlin.idea.base.test.sanitizeLineMarkerTooltip
 import org.jetbrains.kotlin.idea.codeInsight.lineMarkers.TestableLineMarkerNavigator
 import org.jetbrains.kotlin.idea.codeMetaInfo.models.FileLevelHighlightingCodeMetaInfo
 import org.jetbrains.kotlin.idea.codeMetaInfo.models.HighlightingCodeMetaInfo

@@ -24,7 +24,7 @@ internal fun KtFile.fileCanBeAffectedByCompilerPlugins(project: Project): Boolea
         return false
     }
     val pluginsProvider = KotlinCompilerPluginsProvider.getInstance(project) ?: return false
-    val extensions = pluginsProvider.getRegisteredExtensions(module, FirExtensionRegistrarAdapter)
+    val extensions = pluginsProvider.getRegisteredExtensions(module, FirExtensionRegistrarAdapter::class.java)
     return extensions.isNotEmpty()
 }
 

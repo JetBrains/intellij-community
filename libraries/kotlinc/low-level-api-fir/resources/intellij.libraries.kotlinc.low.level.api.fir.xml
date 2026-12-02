@@ -1,4 +1,7 @@
-<idea-plugin visibility="public">
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" visibility="public">
+  <!-- comes from the Kotlin compiler -->
+  <xi:include href="/META-INF/analysis-api/low-level-api-fir-scripting.xml"/>
+
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <module name="intellij.libraries.kotlinc.analysis.api"/>
