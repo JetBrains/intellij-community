@@ -97,6 +97,18 @@ class MarkdownHighlightingAnnotatorTest {
   }
 
   @Test
+  fun testInlineWebLinkFollowedByClosingCurlyQuoteKeepsDestinationHighlighting() {
+    val url = "http://www.voiceofdharma.org/indology/ReplytoWitzel.html"
+    val text = "[$url]($url)”"
+    myFixture.configureByText("test.md", text)
+    val highlights = myFixture.doHighlighting()
+
+    assertElementHighlightedWithKey(highlights, url, MarkdownHighlighterColors.LINK_LABEL, HighlightingState.NOT_HIGHLIGHTED)
+    assertElementHighlightedWithKey(highlights, url, MarkdownHighlighterColors.LINK_DESTINATION, startOffset = text.lastIndexOf(url))
+    assertElementHighlightedWithKey(highlights, "”", MarkdownHighlighterColors.LINK_DESTINATION, HighlightingState.NOT_HIGHLIGHTED)
+  }
+
+  @Test
   fun testHighlightCoversTextAndMarkers() {
     val text = "A ==marked **bold**== text"
     myFixture.configureByText("test.md", text)
