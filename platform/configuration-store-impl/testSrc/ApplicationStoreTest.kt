@@ -3,7 +3,6 @@ package com.intellij.configurationStore
 
 import com.intellij.concurrency.currentTemporaryThreadContextOrNull
 import com.intellij.configurationStore.schemeManager.ROOT_CONFIG
-import com.intellij.diagnostic.PluginException
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
@@ -27,7 +26,6 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.ProjectBundle
 import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.platform.settings.SettingsController
 import com.intellij.platform.settings.local.clearCacheStore
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
@@ -1081,24 +1079,6 @@ class ApplicationStoreTest {
       data[roamingType]?.remove(fileSpec)
       return true
     }
-  }
-
-  private class TestComponentStore(testAppConfigPath: Path) : ComponentStoreWithExtraComponents() {
-    override val serviceContainer: ComponentManagerEx
-      get() = ApplicationManager.getApplication() as ComponentManagerEx
-
-    override val storageManager = ApplicationStateStorageManager(pathMacroManager = null, service<SettingsController>())
-
-    init {
-      setPath(testAppConfigPath)
-    }
-
-    override fun setPath(path: Path) {
-      // yes, in tests APP_CONFIG equals to ROOT_CONFIG (as ICS does)
-      storageManager.setMacros(listOf(Macro(APP_CONFIG, path), Macro(ROOT_CONFIG, path), Macro(StoragePathMacros.CACHE_FILE, path)))
-    }
-
-    override fun error(error: PluginException): Unit = throw error
   }
 
   private abstract class FooComponent : PersistentStateComponent<Foo> {

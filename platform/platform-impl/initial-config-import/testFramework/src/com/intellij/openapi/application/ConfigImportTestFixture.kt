@@ -98,10 +98,14 @@ class ConfigImportTestFixture internal constructor(private val fsProvider: () ->
   }
 
   /** Imports [oldConfigDir] into [newConfigDir], with the `plugins` subdirectories as the plugin directories. */
-  fun doImport(oldConfigDir: Path, newConfigDir: Path, importOptions: ConfigImportOptions) {
+  fun doImport(
+    oldConfigDir: Path,
+    newConfigDir: Path,
+    importOptions: ConfigImportOptions,
+  ): ConfigImportHelper.StartupPluginMigrationResult {
     val oldPluginsDir = oldConfigDir.resolve("plugins")
     val newPluginsDir = newConfigDir.resolve("plugins")
-    ConfigImportHelper.doImport(oldConfigDir, newConfigDir, null, oldPluginsDir, newPluginsDir, importOptions)
+    return ConfigImportHelper.doImport(oldConfigDir, newConfigDir, null, oldPluginsDir, newPluginsDir, importOptions)
   }
 
   /** Calls [ConfigImportHelper.findInheritedDirectory] with the custom import settings of the current product. */

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.application
 
+import com.intellij.configurationStore.deserialize
 import com.intellij.configurationStore.getPerOsSettingsStorageFolderName
 import com.intellij.diagnostic.VMOptions
 import com.intellij.ide.ConfigImportOptions
@@ -20,7 +21,9 @@ import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.observable.util.setSystemProperty
 import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.util.BuildNumber
+import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.testFramework.plugins.buildMainJar
 import com.intellij.platform.testFramework.plugins.buildZip
@@ -735,6 +738,27 @@ class ConfigImportHelperTest {
   @Test fun `update only incompatible plugins`(): Unit = updatePlugins(updateIncompatibleOnly = true)
 
   @Test fun `update all plugins`(): Unit = updatePlugins(updateIncompatibleOnly = false)
+
+  @Test fun `full configuration copy preserves custom plugin repository hosts`() {
+    val source = configImport.newTempDir("source")
+    val destination = configImport.newTempDir("destination")
+    val updatesPath = "${PathManager.OPTIONS_DIRECTORY}/updates.xml"
+    source.resolve(updatesPath).createParentDirectories().writeText("""
+      <application>
+        <component name="UpdatesConfigurable">
+          <pluginHosts>
+            <item value="https://first.example.com/plugins.xml" />
+            <item value="https://second.example.com/plugins.xml" />
+          </pluginHosts>
+        </component>
+      </application>
+    """.trimIndent())
+
+    configImport.doImport(source, destination, options)
+
+    val state = JDOMUtil.load(destination.resolve(updatesPath)).getChild("component").deserialize(UpdateOptions::class.java)
+    assertThat(state.pluginHosts).containsExactly("https://first.example.com/plugins.xml", "https://second.example.com/plugins.xml")
+  }
 
   private fun updatePlugins(updateIncompatibleOnly: Boolean) {
     // com.intellij.openapi.application.ConfigImportHelper.UPDATE_INCOMPATIBLE_PLUGINS_PROPERTY

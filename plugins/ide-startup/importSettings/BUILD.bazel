@@ -113,6 +113,7 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
         "//platform/extensions",
         "//platform/util/jdom",
     ],

@@ -252,7 +252,7 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
       defaultProjectStore.reinitComponents(projectDefaultComponentNames, setOf(defaultProjectStorage), emptySet())
     }
     progressIndicator.checkCanceled()
-    JbImportSpecialHandler.postProcess(configDirPath)
+    JbImportSpecialHandler.postProcess(configDirPath, categories)
     RegistryManager.getInstanceAsync().resetValueChangeListener()
 
     // there's currently only one reason to restart after reading configs

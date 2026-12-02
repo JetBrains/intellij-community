@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.startup.importSettings.jb
 
+import com.intellij.configurationStore.ForeignStateReader
 import com.intellij.configurationStore.jdomSerializer
 import com.intellij.ide.actions.DistractionFreeModeController
 import com.intellij.ide.ui.NotRoamableUiSettings
@@ -8,8 +9,11 @@ import com.intellij.ide.util.AppPropertyService
 import com.intellij.ide.util.BasePropertyService
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.StoragePathMacros
+import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.updateSettings.impl.UpdateSettings
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.toolWindow.SingleStripeHelper
 import com.intellij.util.io.fileSizeSafe
@@ -20,30 +24,27 @@ import kotlin.io.path.div
 import kotlin.io.path.isRegularFile
 
 internal object JbImportSpecialHandler {
-  private val specialHandlers = listOf<JbImportXmlHandler>(OtherXmlHandler)
+  private val specialHandlers = listOf(OtherXmlHandler, UpdatesXmlHandler)
 
-  fun postProcess(prevConfigDir: Path) {
+  fun postProcess(prevConfigDir: Path, categories: Set<SettingsCategory>) {
     for (handler in specialHandlers) {
-      try {
-        handler.process(prevConfigDir)
-      }
-      catch (th: Throwable) {
-        logger.warn("error during special import handler ${handler.name}", th)
-      }
+      runCatching {
+        handler.process(prevConfigDir, categories)
+      }.getOrHandleException { logger.warn("error during special import handler ${handler.name}", it) }
     }
   }
 }
 
 internal interface JbImportXmlHandler {
   val name: String
-  fun process(configDir: Path)
+  fun process(configDir: Path, categories: Set<SettingsCategory>)
 }
 
 private object OtherXmlHandler : JbImportXmlHandler {
   private const val MAX_FILE_SIZE = 16 * 1024 * 1024L // 16MB
   override val name = "OtherXmlHandler"
 
-  override fun process(configDir: Path) {
+  override fun process(configDir: Path, categories: Set<SettingsCategory>) {
     val otherXmlFile = configDir / PathManager.OPTIONS_DIRECTORY / StoragePathMacros.NON_ROAMABLE_FILE
     if (!otherXmlFile.isRegularFile() || otherXmlFile.fileSizeSafe(MAX_FILE_SIZE) >= MAX_FILE_SIZE) {
       logger.warn("Won't process handler $name, because the file is missing or too large")
@@ -78,6 +79,23 @@ private object OtherXmlHandler : JbImportXmlHandler {
       NotRoamableUiSettings.getInstance().experimentalSingleStripe = false
     }
     SingleStripeHelper.setSingleStripeEnabled(false)
+  }
+}
+
+private object UpdatesXmlHandler : JbImportXmlHandler {
+  override val name = "PluginUpdateSettingsXmlHandler"
+
+  override fun process(configDir: Path, categories: Set<SettingsCategory>) {
+    if (SettingsCategory.PLUGINS !in categories) return
+
+    val source = ForeignStateReader.readApplicationState(UpdateSettings::class.java, configDir) ?: return
+
+    val settings = UpdateSettings.getInstance()
+    val hosts = settings.storedPluginHosts
+    if (hosts != source.pluginHosts) {
+      hosts.clear()
+      hosts.addAll(source.pluginHosts)
+    }
   }
 }
 
