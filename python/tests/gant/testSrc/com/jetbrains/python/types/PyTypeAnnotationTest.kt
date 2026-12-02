@@ -1835,18 +1835,6 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
-  @TestCaseOptions(languageLevel = LanguageLevel.PYTHON38)
-  fun `parameterized builtin collections before 39`() = test(
-    """
-    xs: type[str]
-    #   ^^^^^^^^^ WARNING Builtin 'type' cannot be parameterized directly
-    ys: tuple[int, str]
-    #   ^^^^^^^^^^^^^^^ WARNING Builtin 'tuple' cannot be parameterized directly
-    zs: dict[int, str]
-    #   ^^^^^^^^^^^^^^ WARNING Builtin 'dict' cannot be parameterized directly
-    """.trimIndent())
-
-  @Test
   @TestFor(issues = ["PY-42418"])
   fun `parameterized builtin collections`() = test("""
     xs: type[str]

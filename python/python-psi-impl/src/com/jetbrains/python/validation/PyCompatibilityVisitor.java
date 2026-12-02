@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.validation;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Sets;
 import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.util.InspectionMessage;
@@ -19,7 +20,9 @@ import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiErrorElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiFileSystemItem;
 import com.intellij.psi.PsiWhiteSpace;
+import com.intellij.psi.ResolveResult;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
@@ -29,11 +32,15 @@ import com.jetbrains.python.PyNames;
 import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.PyTokenTypes;
 import com.jetbrains.python.PythonUiService;
+import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil;
+import com.jetbrains.python.codeInsight.functionTypeComments.psi.PyFunctionTypeAnnotationFile;
 import com.jetbrains.python.codeInsight.imports.AddImportHelper;
+import com.jetbrains.python.codeInsight.typeHints.PyTypeHintFile;
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider;
 import com.jetbrains.python.inspections.quickfix.CompatibilityPrintCallQuickFix;
 import com.jetbrains.python.inspections.quickfix.PyRemoveArgumentQuickFix;
 import com.jetbrains.python.inspections.quickfix.PyRemoveUnderscoresInNumericLiteralsQuickFix;
+import com.jetbrains.python.inspections.quickfix.PyReplaceWithTypingGenericAliasQuickFix;
 import com.jetbrains.python.inspections.quickfix.PyReplaceStarByUnpackQuickFix;
 import com.jetbrains.python.inspections.quickfix.RemovePrefixQuickFix;
 import com.jetbrains.python.inspections.quickfix.RemoveTrailingSuffixQuickFix;
@@ -86,6 +93,7 @@ import com.jetbrains.python.psi.PyParenthesizedExpression;
 import com.jetbrains.python.psi.PyPrefixExpression;
 import com.jetbrains.python.psi.PyPrintStatement;
 import com.jetbrains.python.psi.PyRaiseStatement;
+import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyReprExpression;
 import com.jetbrains.python.psi.PyReturnStatement;
 import com.jetbrains.python.psi.PySlashParameter;
@@ -102,7 +110,11 @@ import com.jetbrains.python.psi.PyTypeParameterList;
 import com.jetbrains.python.psi.PyWithItem;
 import com.jetbrains.python.psi.PyWithStatement;
 import com.jetbrains.python.psi.PyYieldExpression;
+import com.jetbrains.python.psi.impl.PyBuiltinCache;
+import com.jetbrains.python.psi.impl.PyImportedModule;
 import com.jetbrains.python.psi.impl.PyPsiUtils;
+import com.jetbrains.python.psi.resolve.PyResolveUtil;
+import com.jetbrains.python.psi.resolve.QualifiedNameFinder;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyUnionType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
@@ -116,6 +128,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -133,6 +146,45 @@ public abstract class PyCompatibilityVisitor extends PyElementVisitor {
 
   private static final @NotNull Set<String> PYTHON314_PREFIXES =
     Sets.newHashSet("R", "U", "B", "BR", "RB", "F", "FR", "RF", "T", "TR", "RT");
+
+  /** The standard library classes outside {@code builtins} that PEP 585 makes generic, with their {@code typing} aliases. */
+  private static final @NotNull Map<String, String> STANDARD_GENERIC_ALIASES = ImmutableMap.<String, String>builder()
+    .put("collections.deque", "Deque")
+    .put("collections.defaultdict", "DefaultDict")
+    .put("collections.OrderedDict", "OrderedDict")
+    .put("collections.Counter", "Counter")
+    .put("collections.ChainMap", "ChainMap")
+    .put("collections.abc.Awaitable", "Awaitable")
+    .put("collections.abc.Coroutine", "Coroutine")
+    .put("collections.abc.AsyncIterable", "AsyncIterable")
+    .put("collections.abc.AsyncIterator", "AsyncIterator")
+    .put("collections.abc.AsyncGenerator", "AsyncGenerator")
+    .put("collections.abc.Iterable", "Iterable")
+    .put("collections.abc.Iterator", "Iterator")
+    .put("collections.abc.Generator", "Generator")
+    .put("collections.abc.Reversible", "Reversible")
+    .put("collections.abc.Container", "Container")
+    .put("collections.abc.Collection", "Collection")
+    .put("collections.abc.Callable", "Callable")
+    .put("collections.abc.Set", "AbstractSet")
+    .put("collections.abc.MutableSet", "MutableSet")
+    .put("collections.abc.Mapping", "Mapping")
+    .put("collections.abc.MutableMapping", "MutableMapping")
+    .put("collections.abc.Sequence", "Sequence")
+    .put("collections.abc.MutableSequence", "MutableSequence")
+    .put("collections.abc.ByteString", "ByteString")
+    .put("collections.abc.MappingView", "MappingView")
+    .put("collections.abc.KeysView", "KeysView")
+    .put("collections.abc.ItemsView", "ItemsView")
+    .put("collections.abc.ValuesView", "ValuesView")
+    .put("contextlib.AbstractContextManager", "ContextManager")
+    .put("contextlib.AbstractAsyncContextManager", "AsyncContextManager")
+    .put("re.Pattern", "Pattern")
+    .put("re.Match", "Match")
+    .build();
+
+  private static final @NotNull Set<String> STANDARD_GENERIC_ALIAS_NAMES =
+    ContainerUtil.map2Set(STANDARD_GENERIC_ALIASES.keySet(), name -> StringUtil.substringAfterLast(name, "."));
 
   protected final @NotNull List<LanguageLevel> myVersionsToProcess;
 
@@ -984,6 +1036,96 @@ public abstract class PyCompatibilityVisitor extends PyElementVisitor {
                                        node, new ReplaceWithOldStyleUnionQuickFix());
       }
     }
+  }
+
+  @Override
+  public void visitPySubscriptionExpression(@NotNull PySubscriptionExpression node) {
+    super.visitPySubscriptionExpression(node);
+
+    checkParameterizedGenericClass(node);
+  }
+
+  private void checkParameterizedGenericClass(@NotNull PySubscriptionExpression node) {
+    if (!ContainerUtil.exists(myVersionsToProcess, level -> level.isOlderThan(LanguageLevel.PYTHON39))) return;
+    if (!(node.getOperand() instanceof PyReferenceExpression operand)) return;
+    final String name = operand.getName();
+    if (name == null) return;
+    final boolean builtinName = PyTypingTypeProvider.Companion.getTYPING_BUILTINS_GENERIC_ALIASES().containsKey(name);
+    if (!builtinName && !STANDARD_GENERIC_ALIAS_NAMES.contains(name) && !isImportAlias(operand, name)) return;
+
+    final PsiFile file = node.getContainingFile();
+    if (file instanceof PyTypeHintFile || file instanceof PyFunctionTypeAnnotationFile) return;
+
+    final PyAnnotation annotation = PsiTreeUtil.getParentOfType(node, PyAnnotation.class, true, PyStatement.class);
+    if (annotation != null) {
+      if (file instanceof PyFile pyFile && pyFile.hasImportFromFuture(FutureFeature.ANNOTATIONS)) return;
+      if (isLocalVariableAnnotation(annotation)) return;
+    }
+
+    final String message;
+    final String alias;
+    if (builtinName) {
+      final PsiElement resolved = operand.getReference().resolve();
+      if (resolved == null || !PyBuiltinCache.getInstance(operand).isBuiltin(resolved)) return;
+      message = PyPsiBundle.message("INSP.compatibility.feature.support.parameterized.builtin", name);
+      alias = PyTypingTypeProvider.Companion.getTYPING_BUILTINS_GENERIC_ALIASES().get(name);
+    }
+    else {
+      final String qualifiedName = findStandardGenericClass(operand, name);
+      if (qualifiedName == null) return;
+      message = PyPsiBundle.message("INSP.compatibility.feature.support.parameterized.class", qualifiedName);
+      alias = STANDARD_GENERIC_ALIASES.get(qualifiedName);
+    }
+
+    final List<LocalQuickFix> fixes = new ArrayList<>();
+    // The alias would clash with the imported name that it replaces.
+    if (operand.isQualified() || !name.equals(alias)) {
+      fixes.add(new PyReplaceWithTypingGenericAliasQuickFix(alias));
+    }
+    if (annotation != null) {
+      fixes.add(new AddFromFutureImportAnnotationsQuickFix());
+    }
+    registerForAllMatchingVersions(level -> level.isOlderThan(LanguageLevel.PYTHON39) && registerForLanguageLevel(level),
+                                   message, node, fixes.toArray(LocalQuickFix.EMPTY_ARRAY));
+  }
+
+  private static boolean isImportAlias(@NotNull PyReferenceExpression operand, @NotNull String name) {
+    return !operand.isQualified() &&
+           operand.getContainingFile() instanceof PyFile file &&
+           ContainerUtil.exists(file.getFromImports(),
+                                statement -> ContainerUtil.exists(statement.getImportElements(),
+                                                                  element -> name.equals(element.getAsName())));
+  }
+
+  /**
+   * Finds the class of {@link #STANDARD_GENERIC_ALIASES} that the operand names through a module or an import.
+   * Typeshed declares most of these classes as re-exports of their {@code typing} aliases.
+   * Thus, the check does not resolve the operand to its class.
+   */
+  private static @Nullable String findStandardGenericClass(@NotNull PyReferenceExpression operand, @NotNull String name) {
+    if (operand.getQualifier() instanceof PyReferenceExpression qualifier) {
+      for (ResolveResult result : qualifier.getReference().multiResolve(false)) {
+        final QualifiedName moduleName = result.getElement() instanceof PyImportedModule importedModule
+                                         ? importedModule.getImportedPrefix()
+                                         : result.getElement() instanceof PsiFileSystemItem module
+                                           ? QualifiedNameFinder.findShortestImportableQName(module)
+                                           : null;
+        if (moduleName == null) continue;
+        final String qualifiedName = moduleName.append(name).toString();
+        if (STANDARD_GENERIC_ALIASES.containsKey(qualifiedName)) return qualifiedName;
+      }
+      return null;
+    }
+    if (operand.isQualified()) return null;
+    return ContainerUtil.find(ContainerUtil.map(PyResolveUtil.resolveImportedElementQNameLocally(operand), QualifiedName::toString),
+                              STANDARD_GENERIC_ALIASES::containsKey);
+  }
+
+  // The interpreter does not evaluate the annotation of a local variable.
+  private static boolean isLocalVariableAnnotation(@NotNull PyAnnotation annotation) {
+    final PsiElement parent = annotation.getParent();
+    return !(parent instanceof PyFunction || parent instanceof PyNamedParameter) &&
+           ScopeUtil.getScopeOwner(annotation) instanceof PyFunction;
   }
 
   private static class ReplaceWithOldStyleUnionQuickFix extends PsiUpdateModCommandQuickFix {

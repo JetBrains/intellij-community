@@ -35,8 +35,6 @@ import com.jetbrains.python.codeInsight.controlflow.ReadWriteInstruction
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.codeInsight.functionTypeComments.PyFunctionTypeAnnotationDialect
-import com.jetbrains.python.codeInsight.imports.AddImportHelper
-import com.jetbrains.python.codeInsight.imports.AddImportHelper.ImportPriority
 import com.jetbrains.python.codeInsight.typeHints.PyTypeHintFile
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider
 import com.jetbrains.python.documentation.PythonDocumentationProvider
@@ -212,7 +210,6 @@ class PyTypeHintsInspection : PyInspection() {
       if (!isInsideTypingAnnotatedMetadata(node)) {
         checkParameters(node)
       }
-      checkParameterizedBuiltins(node)
     }
 
     override fun visitPyTypeAliasStatement(node: PyTypeAliasStatement) {
@@ -278,20 +275,6 @@ class PyTypeHintsInspection : PyInspection() {
         }
         PyAstTypeParameter.Kind.ParamSpec -> checkParamSpecDefaultValue(defaultExpression)
         PyAstTypeParameter.Kind.TypeVarTuple -> checkTypeVarTupleDefaultValue(defaultExpression, typeParameter)
-      }
-    }
-
-    private fun checkParameterizedBuiltins(node: PySubscriptionExpression) {
-      if (LanguageLevel.forElement(node).isAtLeast(LanguageLevel.PYTHON39)) return
-
-      val qualifier = node.qualifier
-      if (qualifier is PyReferenceExpression) {
-        val hasImportFromFuture = (node.containingFile as? PyFile)?.hasImportFromFuture(FutureFeature.ANNOTATIONS) ?: false
-        if (PyBuiltinCache.isInBuiltins(qualifier) && qualifier.name in PyTypingTypeProvider.TYPING_BUILTINS_GENERIC_ALIASES &&
-            !hasImportFromFuture) {
-          registerProblem(node, PyPsiBundle.problemMessage("INSP.type.hints.builtin.cannot.be.parameterized.directly", qualifier.name),
-                          ProblemHighlightType.GENERIC_ERROR_OR_WARNING, ReplaceWithTypingGenericAliasQuickFix())
-        }
       }
     }
 
@@ -2628,22 +2611,6 @@ private class RemoveSquareBracketsQuickFix : PsiUpdateModCommandQuickFix() {
 
       index.replace(newIndex)
     }
-  }
-}
-
-private class ReplaceWithTypingGenericAliasQuickFix : PsiUpdateModCommandQuickFix() {
-  override fun getFamilyName(): String = PyPsiBundle.message("QFIX.replace.with.typing.alias")
-
-  override fun applyFix(project: Project, element: PsiElement, updater: ModPsiUpdater) {
-    if (element !is PySubscriptionExpression) return
-    val refExpr = element.operand as? PyReferenceExpression ?: return
-    val alias = PyTypingTypeProvider.TYPING_BUILTINS_GENERIC_ALIASES[refExpr.name] ?: return
-
-    val languageLevel = LanguageLevel.forElement(element)
-    val priority = if (languageLevel.isAtLeast(LanguageLevel.PYTHON35)) ImportPriority.THIRD_PARTY else ImportPriority.BUILTIN
-    AddImportHelper.addOrUpdateFromImportStatement(element.containingFile, "typing", alias, null, priority, element)
-    val newRefExpr = PyElementGenerator.getInstance(project).createExpressionFromText(languageLevel, alias)
-    refExpr.replace(newRefExpr)
   }
 }
 

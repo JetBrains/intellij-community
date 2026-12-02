@@ -184,18 +184,4 @@ class PyTypeHintsQuickFixTest {
       }
     )
   }
-
-  // PY-42418
-  @Test
-  fun testReplacingParameterizedBuiltinWithItsTypingAliasBefore39() {
-    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java,"Replace with typing alias", LanguageLevel.PYTHON38)
-  }
-
-  // PY-42418
-  @Test
-  fun testBatchReplacingParameterizedBuiltinsWithTheirTypingAliasesBefore39() {
-    quickFix.doQuickFixTest(PyTypeHintsInspection::class.java,
-                   "Fix all 'Invalid type hints definitions and usages' problems in file",
-                   LanguageLevel.PYTHON38)
-  }
 }
