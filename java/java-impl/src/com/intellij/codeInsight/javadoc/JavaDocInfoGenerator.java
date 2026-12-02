@@ -1195,7 +1195,7 @@ public class JavaDocInfoGenerator {
   }
 
   private void generatePackageJavaDoc(StringBuilder buffer, PsiPackage psiPackage, boolean generatePrologue) {
-    var documentation = findPackageDocumentation(psiPackage);
+    var documentation = JavaDocUtil.findPackageDocumentation(psiPackage);
     if (documentation instanceof PsiDocComment comment) {
       generatePackageJavaDoc(buffer, comment, generatePrologue);
     }
@@ -1205,26 +1205,6 @@ public class JavaDocInfoGenerator {
     else {
       generateDefaultPackageDoc(buffer, psiPackage, generatePrologue);
     }
-  }
-
-  private static @Nullable PsiElement findPackageDocumentation(PsiPackage psiPackage) {
-    GlobalSearchScope scope = GlobalSearchScope.everythingScope(psiPackage.getProject());
-    for (PsiFile packageInfoFile : psiPackage.getPackageInfoFiles(scope)) {
-      ASTNode node = packageInfoFile.getNode();
-      if (node != null) {
-        ASTNode docCommentNode = findRelevantCommentNode(node);
-        if (docCommentNode != null) {
-          return docCommentNode.getPsi();
-        }
-      }
-    }
-    for (var directory : psiPackage.getDirectories(scope)) {
-      PsiFile packageHtmlFile = directory.findFile("package.html");
-      if (packageHtmlFile != null) {
-        return packageHtmlFile;
-      }
-    }
-    return null;
   }
 
   private void generateDefaultPackageDoc(StringBuilder buffer, PsiPackage aPackage, boolean generatePrologue) {
@@ -1266,18 +1246,6 @@ public class JavaDocInfoGenerator {
       generateCommonSection(buffer, comment);
       myPrinter.printSectionsEnd(buffer);
     }
-  }
-
-  /**
-   * Finds doc comment immediately preceding package statement
-   */
-  private static @Nullable ASTNode findRelevantCommentNode(@NotNull ASTNode fileNode) {
-    ASTNode node = fileNode.findChildByType(JavaElementType.PACKAGE_STATEMENT);
-    if (node == null) node = fileNode.getLastChildNode();
-    while (node != null && !JavaDocElementType.DOC_COMMENT_TOKENS.contains(node.getElementType())) {
-      node = node.getTreePrev();
-    }
-    return node;
   }
 
   public void generateCommonSection(StringBuilder buffer, PsiDocComment docComment) {
@@ -1849,7 +1817,7 @@ public class JavaDocInfoGenerator {
       context = JavaPsiFacade.getInstance(myProject).findPackage(statement.getPackageName());
     }
     if (context instanceof PsiPackage psiPackage) {
-      context = findPackageDocumentation(psiPackage);
+      context = JavaDocUtil.findPackageDocumentation(psiPackage);
     }
     if (context != null) {
       PsiElement element = context.getNavigationElement();

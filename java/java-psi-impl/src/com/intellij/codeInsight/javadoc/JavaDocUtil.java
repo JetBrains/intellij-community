@@ -1,13 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.javadoc;
 
+import com.intellij.lang.ASTNode;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.pom.java.LanguageLevel;
-import com.intellij.psi.JavaDirectoryService;
 import com.intellij.psi.JavaDocTokenType;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnonymousClass;
@@ -36,6 +36,8 @@ import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.codeStyle.JavaFileCodeStyleFacade;
 import com.intellij.psi.impl.JavaOptionalServices;
 import com.intellij.psi.impl.source.javadoc.PsiDocMethodOrFieldRef;
+import com.intellij.psi.impl.source.tree.JavaDocElementType;
+import com.intellij.psi.impl.source.tree.JavaElementType;
 import com.intellij.psi.javadoc.PsiDocComment;
 import com.intellij.psi.javadoc.PsiDocFragmentRef;
 import com.intellij.psi.javadoc.PsiDocTagValue;
@@ -120,6 +122,14 @@ public final class JavaDocUtil {
     LOG.assertTrue(context == null || context.isValid());
     if (context != null) {
       context = context.getNavigationElement();
+
+      // package-info.java file is required to get the associated imports
+      if (context instanceof PsiPackage) {
+        PsiFile packageInfo = getContainingFile(context);
+        if (packageInfo != null) {
+          context = packageInfo;
+        }
+      }
     }
 
     final JavaPsiFacade facade = JavaPsiFacade.getInstance(manager.getProject());
@@ -501,8 +511,9 @@ public final class JavaDocUtil {
     if (!StringUtil.endsWithChar(memberText, ')')) return memberText;
     String parms = memberText.substring(parenthIndex + 1, memberText.length() - 1);
     StringBuilder buffer = new StringBuilder();
-    boolean spaceBeforeComma = JavaFileCodeStyleFacade.forContext(context.getContainingFile()).isSpaceBeforeComma();
-    boolean spaceAfterComma = JavaFileCodeStyleFacade.forContext(context.getContainingFile()).isSpaceAfterComma();
+    JavaFileCodeStyleFacade facade = JavaFileCodeStyleFacade.forContext(getContainingFile(context));
+    boolean spaceBeforeComma = facade.isSpaceBeforeComma();
+    boolean spaceAfterComma = facade.isSpaceAfterComma();
     StringTokenizer tokenizer = new StringTokenizer(parms, ",");
     while (tokenizer.hasMoreTokens()) {
       String param = tokenizer.nextToken().trim();
@@ -564,6 +575,18 @@ public final class JavaDocUtil {
       return false;
     }
     return true;
+  }
+
+  /// Variant of [PsiElement#getContainingFile()] that returns a `package-info.java` file when a [PsiPackage] is passed
+  private static @Nullable PsiFile getContainingFile(@NotNull PsiElement context) {
+    if (context instanceof PsiPackage) {
+      PsiElement newContext = findPackageDocumentation((PsiPackage)context);
+      if (newContext != null) {
+        return newContext.getContainingFile();
+      }
+      return null;
+    }
+    return context.getContainingFile();
   }
 
   /**
@@ -634,5 +657,35 @@ public final class JavaDocUtil {
     }
 
     return false;
+  }
+
+  public static @Nullable PsiElement findPackageDocumentation(PsiPackage psiPackage) {
+    GlobalSearchScope scope = GlobalSearchScope.everythingScope(psiPackage.getProject());
+    for (PsiFile packageInfoFile : psiPackage.getPackageInfoFiles(scope)) {
+      ASTNode node = packageInfoFile.getNode();
+      if (node != null) {
+        ASTNode docCommentNode = findPackageDocCommentNode(node);
+        if (docCommentNode != null) {
+          return docCommentNode.getPsi();
+        }
+      }
+    }
+    for (PsiDirectory directory : psiPackage.getDirectories(scope)) {
+      PsiFile packageHtmlFile = directory.findFile("package.html");
+      if (packageHtmlFile != null) {
+        return packageHtmlFile;
+      }
+    }
+    return null;
+  }
+
+  /// Finds doc comment immediately preceding package statement
+  private static @Nullable ASTNode findPackageDocCommentNode(@NotNull ASTNode fileNode) {
+    ASTNode node = fileNode.findChildByType(JavaElementType.PACKAGE_STATEMENT);
+    if (node == null) node = fileNode.getLastChildNode();
+    while (node != null && !JavaDocElementType.DOC_COMMENT_TOKENS.contains(node.getElementType())) {
+      node = node.getTreePrev();
+    }
+    return node;
   }
 }
