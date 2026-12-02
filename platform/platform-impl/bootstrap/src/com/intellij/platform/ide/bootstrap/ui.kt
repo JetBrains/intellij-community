@@ -12,6 +12,7 @@ import com.intellij.ide.ui.laf.LookAndFeelThemeAdapter
 import com.intellij.ide.ui.laf.createBaseLaF
 import com.intellij.ide.ui.laf.isLinuxSystemFontCached
 import com.intellij.ide.ui.laf.isLinuxSystemFontWithoutGtkLaf
+import com.intellij.ide.ui.laf.preloadDefaultUiFont
 import com.intellij.ide.ui.laf.readCachedLinuxSystemFont
 import com.intellij.ide.ui.laf.readLinuxSystemFont
 import com.intellij.ide.ui.laf.refreshLinuxSystemFontCache
@@ -67,6 +68,15 @@ internal suspend fun initUi(initAwtToolkitJob: Job, isHeadless: Boolean, asyncSc
 
   initAwtToolkitJob.join()
 
+  // the font manager setup needs only the toolkit, so it runs in parallel with the plugin loading and the base LaF creation
+  val defaultUiFontJob = if (isHeadless) null else {
+    asyncScope.launch(CoroutineName("default UI font preloading") + Dispatchers.IO) {
+      span("default UI font preloading") {
+        preloadDefaultUiFont()
+      }
+    }
+  }
+
   val linuxSystemFontDeferred = if (isHeadless || OS.CURRENT != OS.Linux || !isLinuxSystemFontWithoutGtkLaf) null else {
     asyncScope.async(CoroutineName("system font reading") + Dispatchers.IO) {
       val cachedFont = if (isLinuxSystemFontCached) readCachedLinuxSystemFont() else null
@@ -88,8 +98,10 @@ internal suspend fun initUi(initAwtToolkitJob: Job, isHeadless: Boolean, asyncSc
     initLafAndScale(isHeadless, linuxSystemFontDeferred)
   }
 
-  if (!isHeadless) {
+  if (defaultUiFontJob != null) {
     asyncScope.launch(CoroutineName("system fonts loading") + Dispatchers.IO) {
+      // the scan starts after the preload, so the preload does not compete with the scan
+      defaultUiFontJob.join()
       // forces loading of all system fonts; the following statement alone might not do it (see JBR-1825)
       Font("N0nEx1st5ntF0nt", Font.PLAIN, 1).family
       // caches available font family names for the default locale to speed up editor reopening (see `ComplementaryFontsRegistry`)

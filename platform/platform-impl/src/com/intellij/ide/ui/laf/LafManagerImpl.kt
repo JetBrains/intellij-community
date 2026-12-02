@@ -5,6 +5,7 @@ package com.intellij.ide.ui.laf
 
 import com.intellij.CommonBundle
 import com.intellij.diagnostic.StartUpMeasurer
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.diagnostic.runActivity
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
@@ -123,6 +124,7 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.annotations.VisibleForTesting
 import java.awt.Color
 import java.awt.Component
 import java.awt.Dimension
@@ -1479,6 +1481,67 @@ private fun fixPopupWeight() {
     PopupFactory.setSharedInstance(factory)
   }
   PopupUtil.setPopupType(factory, popupWeight)
+}
+
+/**
+ * Creates the JDK font manager and the composite font of Inter before the system font scan.
+ * The JDK caches both, so the LaF initialization in the EDT finds them ready.
+ */
+@Internal
+@Suppress("JAVA_MODULE_DOES_NOT_EXPORT_PACKAGE")
+suspend fun preloadDefaultUiFont() {
+  val shouldPreload = shouldPreloadDefaultUiFont(
+    isMac = SystemInfoRt.isMac,
+    isJetBrainsJvm = SystemInfo.isJetBrainsJvm,
+    fallbackToSystemFont = shouldFallbackToSystemFont,
+    isNewUi = ExperimentalUI.isNewUI(),
+    isInterForced = Registry.`is`("ide.ui.font.force.use.inter.font", false),
+    isCustomUiFont = UISettings.instanceOrNull?.overrideLafFonts == true,
+  )
+  if (!shouldPreload) {
+    return
+  }
+
+  try {
+    span("font manager creation") {
+      sun.font.FontManagerFactory.getInstance()
+      Unit
+    }
+  }
+  catch (e: Exception) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot create the font manager", e)
+  }
+  try {
+    span("Inter composite font creation") {
+      StartupUiUtil.getFontWithFallback(INTER_NAME, Font.PLAIN, INTER_SIZE.toFloat())
+    }
+  }
+  catch (e: Exception) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot preload the Inter font", e)
+  }
+}
+
+/**
+ * Says if the startup preloads the default UI font.
+ * The preload helps only when the LaF uses Inter, with the condition of [useInterFont].
+ * macOS builds no composite font. A custom UI font replaces Inter.
+ */
+@Internal
+@VisibleForTesting
+fun shouldPreloadDefaultUiFont(
+  isMac: Boolean,
+  isJetBrainsJvm: Boolean,
+  fallbackToSystemFont: Boolean,
+  isNewUi: Boolean,
+  isInterForced: Boolean,
+  isCustomUiFont: Boolean,
+): Boolean {
+  if (isMac || isCustomUiFont) {
+    return false
+  }
+  return ((isNewUi && isJetBrainsJvm) || isInterForced) && !fallbackToSystemFont
 }
 
 private fun useInterFont(): Boolean {
