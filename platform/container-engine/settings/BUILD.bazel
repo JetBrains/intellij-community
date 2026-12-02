@@ -7,6 +7,7 @@ load("//build:compiler-options.bzl", "create_kotlinc_options")
 jps_test(
     name = "containerEngine-settings-tests_test",
     jvm_flags = MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS,
+    tags = ["community-aggregator"],
     runtime_deps = [":containerEngine-settings-tests_test_lib"],
 )
 

@@ -3,6 +3,14 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
+jps_test(
+    name = "containerEngine-settings-frontend-tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":containerEngine-settings-frontend-tests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.containerEngine.settings.frontend.tests`
+
 ### auto-generated section `build intellij.platform.containerEngine.settings.frontend` start
 create_kotlinc_options(
     name = "custom_frontend",
@@ -108,10 +116,3 @@ jps_module(
     target = "containerEngine-settings-frontend-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.containerEngine.settings.frontend.tests` end
-
-### auto-generated section `test intellij.platform.containerEngine.settings.frontend.tests` start
-jps_test(
-    name = "containerEngine-settings-frontend-tests_test",
-    runtime_deps = [":containerEngine-settings-frontend-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.containerEngine.settings.frontend.tests` end
