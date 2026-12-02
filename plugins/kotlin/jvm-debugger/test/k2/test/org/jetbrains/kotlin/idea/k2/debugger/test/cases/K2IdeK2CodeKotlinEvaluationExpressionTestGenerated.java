@@ -118,6 +118,26 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/genericSuperclassNoStarProjection.kt");
     }
 
+    @TestMetadata("keywordNamedArrayChain.kt")
+    public void testKeywordNamedArrayChain() throws Exception {
+        runTest("../testData/evaluationExpression/keywordNamedArrayChain.kt");
+    }
+
+    @TestMetadata("keywordNamedFieldInJavaFrame.kt")
+    public void testKeywordNamedFieldInJavaFrame() throws Exception {
+        runTest("../testData/evaluationExpression/keywordNamedFieldInJavaFrame.kt");
+    }
+
+    @TestMetadata("keywordNamedFields.kt")
+    public void testKeywordNamedFields() throws Exception {
+        runTest("../testData/evaluationExpression/keywordNamedFields.kt");
+    }
+
+    @TestMetadata("keywordNamedNestedChain.kt")
+    public void testKeywordNamedNestedChain() throws Exception {
+        runTest("../testData/evaluationExpression/keywordNamedNestedChain.kt");
+    }
+
     @TestMetadata("mapEntry.kt")
     public void testMapEntry() throws Exception {
         runTest("../testData/evaluationExpression/mapEntry.kt");

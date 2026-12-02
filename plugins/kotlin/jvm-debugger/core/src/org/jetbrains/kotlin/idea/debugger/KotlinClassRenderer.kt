@@ -14,9 +14,12 @@ import com.intellij.debugger.engine.evaluation.EvaluationContext
 import com.intellij.debugger.impl.DebuggerUtilsAsync
 import com.intellij.debugger.impl.instanceOf
 import com.intellij.debugger.settings.NodeRendererSettings
+import com.intellij.debugger.ui.impl.watch.NodeDescriptorFactoryImpl
 import com.intellij.debugger.ui.impl.watch.ValueDescriptorImpl
 import com.intellij.debugger.ui.tree.DebuggerTreeNode
 import com.intellij.debugger.ui.tree.DescriptorWithParentObject
+import com.intellij.debugger.ui.tree.FieldDescriptor
+import com.intellij.debugger.ui.tree.NodeDescriptorFactory
 import com.intellij.debugger.ui.tree.NodeManager
 import com.intellij.debugger.ui.tree.ValueDescriptor
 import com.intellij.debugger.ui.tree.render.ChildrenBuilder
@@ -48,6 +51,8 @@ import org.jetbrains.kotlin.idea.debugger.core.KotlinMetadataCacheService
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSources
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSourcesAsync
 import org.jetbrains.kotlin.idea.debugger.core.render.GetterDescriptor
+import org.jetbrains.kotlin.idea.debugger.core.stackFrame.KotlinFieldData
+import org.jetbrains.kotlin.idea.debugger.core.stackFrame.needsKotlinSourceName
 import org.jetbrains.kotlin.load.java.JvmAbi
 import java.util.concurrent.CompletableFuture
 import java.util.function.Function
@@ -190,6 +195,20 @@ open class KotlinClassRenderer : ClassRenderer() {
         } catch (e: IncorrectOperationException) {
             throw EvaluateException(JavaDebuggerBundle.message("error.invalid.field.name", propertyName), e)
         }
+    }
+
+    override fun createFieldDescriptor(
+        parentDescriptor: ValueDescriptorImpl,
+        nodeDescriptorFactory: NodeDescriptorFactory,
+        objRef: ObjectReference,
+        field: Field,
+        evaluationContext: EvaluationContext,
+    ): FieldDescriptor {
+        // Through the factory, so the Variables view keeps the change history.
+        if (nodeDescriptorFactory is NodeDescriptorFactoryImpl && needsKotlinSourceName(field.name(), parentDescriptor.project)) {
+            return nodeDescriptorFactory.getDescriptor(parentDescriptor, KotlinFieldData(objRef, field))
+        }
+        return super.createFieldDescriptor(parentDescriptor, nodeDescriptorFactory, objRef, field, evaluationContext)
     }
 
     override fun shouldDisplay(context: EvaluationContext?, objInstance: ObjectReference, field: Field): Boolean {

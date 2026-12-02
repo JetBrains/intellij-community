@@ -1,0 +1,10 @@
+LineBreakpoint created at keywordNamedFields.kt:8
+Run Java
+Connected to the target VM
+keywordNamedFields.kt:8
+Compile bytecode for obj.default
+Compile bytecode for obj.`when`
+Compile bytecode for obj.`my value`
+Disconnected from the target VM
+
+Process finished with exit code 0
