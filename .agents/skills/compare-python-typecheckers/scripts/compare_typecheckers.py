@@ -2,8 +2,9 @@
 """Run a Python file or snippet through several third-party type checkers and
 collate their output into a single Markdown report.
 
-Checkers (each fetched on demand with `uvx`, so no pre-install is needed; the
-network is used on first run): ty, pyrefly, basedpyright, mypy, zuban.
+Checkers (each fetched on demand with `uvx`, so no pre-install is needed; each
+run uses the network to get the latest release): ty, basedpython, pyrefly,
+basedpyright, mypy, zuban.
 
 Examples:
     compare_typecheckers.py test.py
@@ -24,14 +25,19 @@ from datetime import datetime
 from pathlib import Path
 
 # name -> argv prefix; the target file path is appended. Order = report order.
-# Quirks worth remembering: basedpyright takes the file positionally (no `check`
-# subcommand); zuban emits mypy-compatible output.
+# `@latest` makes uvx refresh its cache and skip a tool installed with
+# `uv tool install`; without it, uvx reuses the version it fetched first.
+# Quirks worth remembering: basedpython ships the `by` executable; pyrefly
+# falls back to its lax `basic` preset without a config, so pin `default`;
+# basedpyright takes the file positionally (no `check` subcommand); zuban emits
+# mypy-compatible output.
 CHECKERS: dict[str, list[str]] = {
-    "ty": ["uvx", "ty", "check"],
-    "pyrefly": ["uvx", "pyrefly", "check"],
-    "basedpyright": ["uvx", "basedpyright"],
-    "mypy": ["uvx", "mypy"],
-    "zuban": ["uvx", "zuban", "check"],
+    "ty": ["uvx", "ty@latest", "check"],
+    "basedpython": ["uvx", "--from", "basedpython@latest", "by", "check"],
+    "pyrefly": ["uvx", "pyrefly@latest", "check", "--preset", "default"],
+    "basedpyright": ["uvx", "basedpyright@latest"],
+    "mypy": ["uvx", "mypy@latest"],
+    "zuban": ["uvx", "zuban@latest", "check"],
 }
 
 
@@ -87,7 +93,7 @@ def build_report(target: Path, results: list[dict], source: str | None, now: str
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
-        description="Compare Python type checkers (ty, pyrefly, basedpyright, mypy, zuban) via uvx.",
+        description="Compare Python type checkers (ty, basedpython, pyrefly, basedpyright, mypy, zuban) via uvx.",
     )
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("file", nargs="?", help="Python file to check")
