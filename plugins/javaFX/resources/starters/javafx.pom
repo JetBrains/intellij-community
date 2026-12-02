@@ -6,11 +6,16 @@
 
   <properties>
     <gradle.version>8.14.8</gradle.version>
+    <gradle17.version>9.9.3</gradle17.version>
     <maven.version>3.9.16</maven.version>
     <maven.wrapper.version>3.3.4</maven.wrapper.version>
     <junit.version>5.14.5</junit.version>
+    <junit17.version>6.1.3</junit17.version>
     <kotlin.version>2.4.21</kotlin.version>
-    <javamodularity.version>1.8.15</javamodularity.version>
+    <kotlin.jvmTarget.max>26</kotlin.jvmTarget.max>
+    <javamodularity.version>2.1.0</javamodularity.version>
+    <jlink.version>2.25.0</jlink.version>
+    <jlink17.version>4.2.0</jlink17.version>
 
     <!-- OpenJFX release trains. See https://gluonhq.com/products/javafx -->
     <fx.default.version>21.0.13.1</fx.default.version>
@@ -36,6 +41,11 @@
     <fxgl11.version>11.17</fxgl11.version>
     <fxgl17.version>17.3</fxgl17.version>
     <fxgl21.version>21.1</fxgl21.version>
+    <fxgl25.version>25.0.1</fxgl25.version>
+
+    <tilesfx11.version>11.48</tilesfx11.version>
+    <tilesfx17.version>17.1.31</tilesfx17.version>
+    <tilesfx21.version>21.0.9</tilesfx21.version>
   </properties>
 
   <dependencyManagement>
@@ -58,7 +68,7 @@
       <dependency>
         <groupId>org.beryx</groupId>
         <artifactId>badass-jlink-plugin</artifactId>
-        <version>2.25.0</version>
+        <version>${jlink.version}</version>
       </dependency>
 
       <dependency>
@@ -89,7 +99,7 @@
       <dependency>
         <groupId>eu.hansolo</groupId>
         <artifactId>tilesfx</artifactId>
-        <version>21.0.9</version>
+        <version>${tilesfx21.version}</version>
       </dependency>
       <dependency>
         <groupId>com.github.almasb</groupId>

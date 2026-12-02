@@ -11,7 +11,7 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    #if ($context.testRunnerId == "junit")<junit.version>${context.getVersion("org.junit.jupiter", "junit-jupiter-api")}</junit.version>#end
+    #if ($context.testRunnerId == "junit")<junit.version>#if ($context.sdkFeatureVersion >= 17)${context.getBomProperty("junit17.version")}#else${context.getBomProperty("junit.version")}#end</junit.version>#end
     #if ($context.hasLanguage("kotlin"))<kotlin.version>${context.getVersion("org.jetbrains.kotlin", "kotlin-maven-plugin")}</kotlin.version>#end
   </properties>
 
@@ -30,6 +30,14 @@
       <groupId>org.openjfx</groupId>
       <artifactId>javafx-web</artifactId>
       <version>${context.getProperty("javafx.version")}</version>
+#if ($context.sdkFeatureVersion >= 23 && $context.sdkFeatureVersion < 26)
+      <exclusions>
+        <exclusion>
+          <groupId>org.openjfx</groupId>
+          <artifactId>jdk-jsobject</artifactId>
+        </exclusion>
+      </exclusions>
+#end
     </dependency>
       <dependency>
         <groupId>org.openjfx</groupId>
@@ -82,7 +90,7 @@
     #if ($context.hasLibrary("tilesfx"))<dependency>
       <groupId>eu.hansolo</groupId>
       <artifactId>tilesfx</artifactId>
-      <version>${context.getVersion("eu.hansolo", "tilesfx")}</version>
+      <version>${context.getProperty("tilesfx.version")}</version>
       <exclusions>
         <exclusion>
           <groupId>org.openjfx</groupId>
@@ -93,7 +101,7 @@
     #if ($context.hasLibrary("fxgl"))<dependency>
       <groupId>com.github.almasb</groupId>
       <artifactId>fxgl</artifactId>
-      <version>#if ($context.sdkFeatureVersion >= 17)${context.getBomProperty("fxgl17.version")}#else${context.getBomProperty("fxgl11.version")}#end</version>
+      <version>${context.getProperty("fxgl.version")}</version>
       <exclusions>
         <exclusion>
           <groupId>org.openjfx</groupId>

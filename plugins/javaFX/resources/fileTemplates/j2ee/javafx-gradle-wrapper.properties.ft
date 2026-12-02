@@ -1,5 +1,5 @@
 distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-${context.getBomProperty("gradle.version")}-bin.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-#if ($context.sdkFeatureVersion >= 17)${context.getBomProperty("gradle17.version")}#else${context.getBomProperty("gradle.version")}#end-bin.zip
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
