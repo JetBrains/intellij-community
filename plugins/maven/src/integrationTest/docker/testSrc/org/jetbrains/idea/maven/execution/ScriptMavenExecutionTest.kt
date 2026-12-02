@@ -6,6 +6,7 @@ import com.intellij.execution.configurations.ParametersList
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.idea.TestFor
 import com.intellij.maven.testFramework.fixtures.MavenVersionArguments
+import com.intellij.maven.testFramework.fixtures.assumeVersionAtLeast
 import com.intellij.maven.testFramework.fixtures.createModulePom
 import com.intellij.maven.testFramework.fixtures.createPomXml
 import com.intellij.maven.testFramework.fixtures.createProjectSubFile
@@ -29,6 +30,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ThrowableRunnable
 import com.intellij.util.io.copyRecursively
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.idea.maven.config.MavenArgs
 import org.jetbrains.idea.maven.execution.run.MAVEN_EXECUTION_CONFIGURATOR
 import org.jetbrains.idea.maven.execution.run.MavenExecutionConfigurator
 import org.jetbrains.idea.maven.execution.run.MavenExecutionConfiguratorProvider
@@ -595,6 +597,18 @@ class ScriptMavenExecutionTest(mavenVersion: String, modelVersion: String) {
     })
 
     assertTrue(log.contains("[100% complete][user value]"), "Maven should receive the property and the variable, but the log was: $log")
+  }
+
+  @Test
+  fun testShouldPassMavenArgsOfRunConfigurationToMaven() = runBlocking {
+    maven.assumeVersionAtLeast("3.9.0")
+    importProjectWithName($$"[${probe}]")
+
+    val log = executeAndReadLog(emptyList(), MavenRunnerSettings().also {
+      it.environmentProperties = mapOf(MavenArgs.VARIABLE_NAME to "-Dprobe=fromMavenArgs")
+    })
+
+    assertTrue(log.contains("[fromMavenArgs]"), "Maven should read the arguments of the variable, but the log was: $log")
   }
 
   private suspend fun importProjectWithName(name: String) {

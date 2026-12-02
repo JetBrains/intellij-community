@@ -14,6 +14,7 @@ import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil;
+import com.intellij.openapi.externalSystem.util.environment.Environment;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.options.ShowSettingsUtil;
@@ -35,6 +36,8 @@ import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.encoding.EncodingManager;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager;
+import com.intellij.platform.eel.provider.EelProviderUtil;
+import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.util.PathUtil;
 import com.intellij.util.io.Compressor;
 import org.jetbrains.annotations.ApiStatus;
@@ -44,6 +47,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jetbrains.idea.maven.artifactResolver.MavenArtifactResolvedM31RtMarker;
 import org.jetbrains.idea.maven.artifactResolver.common.MavenModuleMap;
+import org.jetbrains.idea.maven.config.MavenArgs;
 import org.jetbrains.idea.maven.model.MavenConstants;
 import org.jetbrains.idea.maven.project.MavenGeneralSettings;
 import org.jetbrains.idea.maven.project.MavenHomeType;
@@ -189,10 +193,29 @@ public final class MavenExternalParameters {
     EncodingManager encodingManager = EncodingProjectManager.getInstance(project);
     params.setCharset(encodingManager.getDefaultCharset());
 
+    addMavenArgs(project, params.getProgramParametersList(), runnerSettings, mavenVersion);
     addMavenParameters(project, params.getProgramParametersList(), mavenHome, coreSettings, runnerSettings, parameters);
     MavenUtil.addEventListener(mavenVersion, params);
 
     return params;
+  }
+
+  /**
+   * Adds the arguments of the {@code MAVEN_ARGS} environment variable before the arguments of the IDE.
+   * The {@code mvn} script of Maven 3.9.0 and later does the same, and this runner starts Maven without the script.
+   * The environment of the IDE applies only to a project on the local machine.
+   */
+  private static void addMavenArgs(@NotNull Project project,
+                                   ParametersList parametersList,
+                                   MavenRunnerSettings runnerSettings,
+                                   String mavenVersion) {
+    if (!MavenArgs.isSupportedBy(mavenVersion)) return;
+
+    String mavenArgs = runnerSettings.getEnvironmentProperties().get(MavenArgs.VARIABLE_NAME);
+    if (mavenArgs == null && runnerSettings.isPassParentEnv() && EelProviderUtil.getEelDescriptor(project) instanceof LocalEelDescriptor) {
+      mavenArgs = Environment.getVariable(MavenArgs.VARIABLE_NAME);
+    }
+    parametersList.addAll(MavenArgs.split(mavenArgs));
   }
 
   @VisibleForTesting

@@ -9,12 +9,18 @@ import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.configurations.JavaParameters;
 import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.externalSystem.util.environment.Environment;
+import com.intellij.openapi.externalSystem.util.environment.TestEnvironment;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import kotlin.Pair;
 import org.jdom.Element;
+import org.jetbrains.idea.maven.config.MavenArgs;
 import org.jetbrains.idea.maven.config.MavenConfigSettings;
 import org.jetbrains.idea.maven.project.MavenGeneralSettings;
 import org.jetbrains.idea.maven.project.MavenProjectsManager;
@@ -25,6 +31,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -231,6 +238,47 @@ public class MavenRunConfigurationTest {
     assertEquals(environment, parameters.getEnv());
     assertEquals("mp2", parameters.getProgramParametersList().getPropertyValue("mp2"));
     assertFalse(parameters.getProgramParametersList().hasProperty("mp1"));
+  }
+
+  @Test
+  public void testMavenArgsOfRunnerEnvironmentGoBeforeIdeArguments() throws ExecutionException {
+    MavenGeneralSettings generalSettings = MavenProjectsManager.getInstance(project.get()).getGeneralSettings();
+    generalSettings.setUserSettingsFile("ideUserSettings");
+    MavenRunnerSettings runnerSettings = MavenRunner.getInstance(project.get()).getSettings();
+    runnerSettings.setEnvironmentProperties(Map.of(MavenArgs.VARIABLE_NAME, "-X -s \"dir with space/settings.xml\""));
+
+    List<String> programParameters = createProgramParameters();
+
+    int mavenArgsIndex = Collections.indexOfSubList(programParameters, List.of("-X", "-s", "dir with space/settings.xml"));
+    assertTrue(mavenArgsIndex >= 0, programParameters.toString());
+    // Maven reads the first settings option, so the arguments of the variable must be the first.
+    assertTrue(mavenArgsIndex < programParameters.indexOf("ideUserSettings"), programParameters.toString());
+    assertTrue(mavenArgsIndex < programParameters.indexOf("clean"), programParameters.toString());
+  }
+
+  @Test
+  public void testMavenArgsOfIdeEnvironment() throws ExecutionException {
+    TestEnvironment environment = new TestEnvironment();
+    environment.variables(new Pair<>(MavenArgs.VARIABLE_NAME, "--update-snapshots"));
+    ServiceContainerUtil.replaceService(ApplicationManager.getApplication(), Environment.class, environment, disposable.get());
+    MavenRunnerSettings runnerSettings = MavenRunner.getInstance(project.get()).getSettings();
+
+    assertTrue(createProgramParameters().contains("--update-snapshots"));
+
+    runnerSettings.setPassParentEnv(false);
+    assertFalse(createProgramParameters().contains("--update-snapshots"));
+  }
+
+  private List<String> createProgramParameters() throws ExecutionException {
+    MavenRunnerParameters mavenRunnerParameters = new MavenRunnerParameters();
+    mavenRunnerParameters.setGoals(List.of("clean"));
+    mavenRunnerParameters.setWorkingDirPath("workingDirPath");
+
+    RunnerAndConfigurationSettings settings = RunManager.getInstance(project.get())
+      .createConfiguration("name", MavenRunConfigurationType.class);
+    MavenRunConfiguration runConfiguration = (MavenRunConfiguration)settings.getConfiguration();
+    runConfiguration.setRunnerParameters(mavenRunnerParameters);
+    return runConfiguration.createJavaParameters(project.get()).getProgramParametersList().getList();
   }
 
   private static void notContainMavenKey(JavaParameters parameters, MavenConfigSettings mavenConfigSettings) {
