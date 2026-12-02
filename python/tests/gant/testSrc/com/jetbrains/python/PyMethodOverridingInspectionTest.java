@@ -140,6 +140,45 @@ public class PyMethodOverridingInspectionTest {
                    """);
   }
 
+  @TestFor(issues = "PY-94681")
+  @Test
+  public void testBaseMethodWithSignatureChangingDecorator() {
+    inspection.get().doTestByText("""
+                   from typing import overload
+                   from unittest import mock
+
+                   class Host:
+                       def check(self): pass
+
+                   def my_decorator(func):
+                       pass
+
+                   class Base:
+                       @mock.patch.object(Host, "check")
+                       def test_x(self, mock_check): pass
+
+                       @mock.patch("os.getcwd")
+                       def test_y(self, getcwd_mock): pass
+
+                       @my_decorator
+                       def method(self, arg1, arg2): pass
+
+                   class Child(Base):
+                       def test_x(self): pass
+
+                       def test_y(self): pass
+
+                       def method(self, arg1): pass
+
+                   class OverloadedChild(Base):
+                       @overload
+                       def test_x(self) -> None: ...
+                       @overload
+                       def test_x(self, arg: int) -> None: ...
+                       def test_x(self, arg=None): pass
+                   """);
+  }
+
   // PY-28506
   @Test
   public void testDunderPostInitInDataclassHierarchy() {

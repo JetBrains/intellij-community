@@ -74,7 +74,10 @@ public final class PyMethodOverridingInspection extends PyInspection {
       PyTypeChecker.GenericSubstitutions substitutions = collectAncestorSubstitutions(containingClass);
       for (PsiElement psiElement : superMethods) {
         if (psiElement instanceof PyFunction baseMethod) {
-          if (functionOverloaded || isOverloaded(baseMethod)) {
+          boolean baseOverloaded = isOverloaded(baseMethod);
+          // The callers of an overloaded base method see its overloads, not the decorated implementation.
+          if (!baseOverloaded && PyKnownDecoratorUtil.hasUnknownOrChangingSignatureDecorator(baseMethod, myTypeEvalContext)) continue;
+          if (functionOverloaded || baseOverloaded) {
             validateOverriddenOverloadGroup(function, baseMethod, containingClass, substitutions);
           }
           else {
