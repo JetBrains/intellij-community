@@ -106,6 +106,26 @@ class ParenthesesLinkDestinationReferenceTest {
     }
   }
 
+  @Test
+  fun `test escaped parentheses in image resolve`() {
+    createFile("image(1).png")
+    myFixture.configureByText("document.md", "![alt](image\\(1\\).png)")
+    assertLinkResolvesTo("image(1).png")
+  }
+
+  @Test
+  fun `test rename of image escapes parentheses`() {
+    val target = createFile("image.png")
+    myFixture.configureByText("document.md", "![alt](image.png)")
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        myFixture.renameElement(target, "image(1).png", false, false)
+        myFixture.checkResult("![alt](image\\(1\\).png)")
+      }
+    }
+    assertLinkResolvesTo("image(1).png")
+  }
+
   private fun createFile(path: String, text: String = ""): PsiFileSystemItem = myFixture.addFileToProject(path, text)
 
   private fun createdFile(path: String): PsiFileSystemItem {
