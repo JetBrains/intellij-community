@@ -14,20 +14,36 @@ import com.intellij.execution.runners.ProgramRunner
 import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.Ref
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.jetbrains.env.PyEnvTestCase
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.PyExecutionFixtureTestTask
 import com.jetbrains.env.PyTestTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.python.run.PythonConfigurationType
 import com.jetbrains.python.run.PythonRunConfiguration
 import com.jetbrains.python.run.PythonRunner
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-class PyRunTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(
+  PredefinedPyEnvironments.VANILLA_2_7,
+  PredefinedPyEnvironments.VENV_3_8_FULL,
+  PredefinedPyEnvironments.VENV_3_9,
+  PredefinedPyEnvironments.VENV_3_10,
+  PredefinedPyEnvironments.VENV_3_11,
+  PredefinedPyEnvironments.VENV_3_12_DJANGO,
+  PredefinedPyEnvironments.VENV_3_13,
+  PredefinedPyEnvironments.VENV_3_14,
+)
+class PyRunTest {
+  private val runner by pyTaskRunnerFixture()
+
   @Test
   fun testInputRedirection() {
     test {
@@ -50,9 +66,9 @@ class PyRunTest : PyEnvTestCase() {
     }
   }
 
-  // DSL entry-point bound to the test class to access protected helpers
+  // DSL entry-point bound to the test class to access the task runner
   private fun test(block: TestDslBuilder.() -> Unit) {
-    val builder = TestDslBuilder { runPythonTestWithException(it) }
+    val builder = TestDslBuilder { runner.runWithException(it) }
     builder.block()
   }
 }
@@ -151,7 +167,7 @@ private class TestDslBuilder(private val executor: (PyTestTask) -> Unit) {
         }
         val await = latch.await(NORMAL_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)
         handlerRef.get()?.destroyProcess()
-        Assert.assertTrue("Test frozen", await)
+        Assertions.assertTrue(await, "Test frozen")
         connection.disconnect()
       }
     }
