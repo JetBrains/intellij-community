@@ -4,7 +4,7 @@ import java.util.stream.Stream
 internal class Test {
     fun main() {
         val activities = Stream.of<String>("12")
-            .map<String?> { v: String? -> v + "nya" }
+            .map<String?> { v: String? -> "${v}nya" }
             .filter { v: String? -> v != null }
             .flatMap<String?> { v: String? ->
                 Stream.of<String>(v)

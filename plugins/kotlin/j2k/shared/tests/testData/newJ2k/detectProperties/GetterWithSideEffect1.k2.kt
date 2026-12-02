@@ -11,6 +11,6 @@ class C {
         }
 
     fun foo() {
-        println("myX = " + myX)
+        println("myX = $myX")
     }
 }

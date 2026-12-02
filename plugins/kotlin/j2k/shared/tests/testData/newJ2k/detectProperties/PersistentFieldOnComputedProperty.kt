@@ -9,6 +9,6 @@ class Event {
     private var name: String? = null
 
     var label: String? = null
-        get() = "Label: " + name
+        get() = "Label: $name"
         private set
 }

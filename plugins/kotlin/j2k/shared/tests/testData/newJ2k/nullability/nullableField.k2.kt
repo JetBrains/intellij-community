@@ -28,7 +28,7 @@ class Test {
 
     fun test5() {
         val b = "aaa" == myProp
-        val s = "aaa" + myProp
+        val s = "aaa$myProp"
     }
 
     fun test6() {

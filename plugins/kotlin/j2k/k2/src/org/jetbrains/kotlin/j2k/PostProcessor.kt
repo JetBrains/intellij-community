@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.analysis.api.diagnostics.KaDiagnosticWithPsi
 import org.jetbrains.kotlin.idea.base.psi.imports.addImport
 import org.jetbrains.kotlin.j2k.PostProcessingTarget.MultipleFilesPostProcessingTarget
 import org.jetbrains.kotlin.j2k.PostProcessingTarget.PieceOfCodePostProcessingTarget
+import org.jetbrains.kotlin.j2k.postProcessings.ConvertToStringTemplateProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.FormatCodeProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.K2ConvertGettersAndSettersToPropertyProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.K2ShortenReferenceProcessing
@@ -181,6 +182,7 @@ private val processings: List<NamedPostProcessingGroup> = listOf(
     NamedPostProcessingGroup(
         KotlinJ2kBundle.message("processing.step.formatting"),
         listOf(
+            ConvertToStringTemplateProcessing(),
             FormatCodeProcessing()
         )
     )

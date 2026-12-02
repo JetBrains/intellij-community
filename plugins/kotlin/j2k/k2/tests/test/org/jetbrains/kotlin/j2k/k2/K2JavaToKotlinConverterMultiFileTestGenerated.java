@@ -133,6 +133,11 @@ public class K2JavaToKotlinConverterMultiFileTestGenerated extends AbstractK2Jav
         runTest("../../shared/tests/testData/multiFile/StaticAnnotation/");
     }
 
+    @TestMetadata("StringConcatenation")
+    public void testStringConcatenation() throws Exception {
+        runTest("../../shared/tests/testData/multiFile/StringConcatenation/");
+    }
+
     @TestMetadata("ToCompanionObject")
     public void testToCompanionObject() throws Exception {
         runTest("../../shared/tests/testData/multiFile/ToCompanionObject/");

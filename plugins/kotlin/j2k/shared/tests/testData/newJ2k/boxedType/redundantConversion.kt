@@ -10,21 +10,21 @@ object J {
         println(d)
 
         if (obj is Boolean) {
-            println("Boolean: " + obj)
+            println("Boolean: $obj")
         } else if (obj is Char) {
-            println("Character: " + obj)
+            println("Character: $obj")
         } else if (obj is Byte) {
-            println("Byte: " + obj)
+            println("Byte: $obj")
         } else if (obj is Short) {
-            println("Short: " + obj)
+            println("Short: $obj")
         } else if (obj is Int) {
-            println("Integer: " + obj)
+            println("Integer: $obj")
         } else if (obj is Long) {
-            println("Long: " + obj)
+            println("Long: $obj")
         } else if (obj is Float) {
-            println("Float: " + obj)
+            println("Float: $obj")
         } else if (obj is Double) {
-            println("Double: " + obj)
+            println("Double: $obj")
         }
     }
 }
