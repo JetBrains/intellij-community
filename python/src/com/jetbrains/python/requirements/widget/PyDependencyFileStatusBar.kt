@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import java.awt.event.MouseEvent
 import javax.swing.Icon
 
@@ -51,7 +52,10 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
     @OptIn(ExperimentalCoroutinesApi::class)
     return context.currentFileEditor.flatMapLatest { fileEditor ->
       val target = targetProject(fileEditor) ?: return@flatMapLatest flowOf(null)
-      EvoPyProjectModel.getInstance(target).snapshotFlow().mapLatest { computeState(target, fileEditor) }
+      EvoPyProjectModel.getInstance(target).snapshotFlow()
+        .mapLatest<_, State?> { computeState(target, fileEditor) }
+        // the state of the previous project must not answer the tooltip or the click until the first state of this one
+        .onStart { if (currentState?.project !== target) emit(null) }
     }.map { state ->
       currentState = state
       state?.file?.icon
@@ -78,7 +82,7 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
   }
 
   override fun getClickConsumer(): (MouseEvent) -> Unit = {
-    currentState?.let { state ->
+    currentState?.takeIf { it.project === targetProject(context.currentFileEditor.value) }?.let { state ->
       FileEditorManager.getInstance(state.project).requestOpenFile(state.file.virtualFile, FileEditorOpenRequest.withFocus(true))
     }
   }
