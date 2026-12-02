@@ -221,6 +221,7 @@ private fun RedirectDto.toModel(): MigrationRedirectTexts? {
     body = body?.takeIf { it.isNotBlank() } ?: return null,
     primaryButton = primaryButton?.takeIf { it.isNotBlank() } ?: return null,
     width = (width ?: DEFAULT_REDIRECT_WIDTH).coerceIn(MIN_REDIRECT_WIDTH, MAX_REDIRECT_WIDTH),
+    cancelButton = cancelButton?.takeIf { it.isNotBlank() },
   )
 }
 
@@ -277,6 +278,7 @@ private class RedirectDto(
   val body: String? = null,
   val primaryButton: String? = null,
   val width: Int? = null,
+  val cancelButton: String? = null,
 )
 
 @Serializable

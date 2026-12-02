@@ -86,6 +86,22 @@ class MigrationContentManifestTest {
   }
 
   @Test
+  fun `redirect cancel text comes from the manifest`() {
+    val localized = redirect("GoLand is now part of Unified IDE", extra = ""","cancelButton": "Abbrechen"""")
+    val redirect = valid(manifest(locales = mapOf("en" to offer("English", redirect = localized))), Locale.ENGLISH).redirect!!
+    assertEquals("Abbrechen", redirect.cancelButton)
+  }
+
+  @Test
+  fun `redirect without a cancel text has none, so the window shows the English text`() {
+    val redirect = valid(manifest(locales = mapOf("en" to offer("English", redirect = redirect("GoLand is now part of Unified IDE")))),
+                         Locale.ENGLISH).redirect!!
+    assertNull(redirect.cancelButton)
+    val blank = redirect("GoLand is now part of Unified IDE", extra = ""","cancelButton": " """")
+    assertNull(valid(manifest(locales = mapOf("en" to offer("English", redirect = blank))), Locale.ENGLISH).redirect!!.cancelButton)
+  }
+
+  @Test
   fun `manifest without a valid redirect section is valid`() {
     assertNull(valid(manifest(), Locale.ENGLISH).redirect)
     val blank = offer("English", redirect = redirect(" "))
@@ -244,11 +260,11 @@ class MigrationContentManifestTest {
       }${ready?.let { """, "ready": ${it}""" } ?: ""}${redirect?.let { """, "redirect": ${it}""" } ?: ""}
     }"""
 
-  private fun redirect(title: String): String = """
+  private fun redirect(title: String, extra: String = ""): String = """
     {
       "windowTitle": "GoLand",
       "title": "${title}",
       "body": "This icon now opens Unified IDE.",
-      "primaryButton": "Launch Unified IDE"
+      "primaryButton": "Launch Unified IDE"${extra}
     }"""
 }
