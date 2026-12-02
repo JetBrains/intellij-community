@@ -237,40 +237,6 @@ enum class PredefinedPyEnvironments(val spec: PyEnvironmentSpec<*>) {
   CONDA_25(condaEnvironment("py312_25.11.1-1") {
     pythonVersion = pythonVersion("3.12")
   });
-
-  companion object {
-
-    /**
-     * Environment tags for finding which tags an environment supports
-     */
-    val ENVIRONMENTS_TO_TAGS: Map<PredefinedPyEnvironments, Set<String>> = mapOf(
-      VANILLA_2_7 to setOf("python2.7"),
-      VENV_3_8_FULL to setOf(
-        "python3", "python3.8", "pytest", "django", "django2", "behave", "behave-django",
-        "ipython", "ipython780", "skeletons", "tox", "jinja2", "packaging", "nose",
-        "django-nose", "xdist", "untangle", "pandas"
-      ),
-      VENV_3_9 to setOf("python3", "python3.9", "pytest", "xdist", "packaging"),
-      VENV_3_10 to setOf("python3.10", "untangle"),
-      VENV_3_11 to setOf("python3", "python3.11", "black", "poetry", "uv", "joblib", "tensorflow"),
-      VENV_3_12 to setOf(
-        "python3", "python3.12", "poetry", "uv", "hatch", "pipenv", "pytest",
-        "black", "black-fragments-formatting", "messages", "twisted"
-      ),
-      VENV_3_12_DJANGO to setOf(
-        "python3.12", "django", "django2", "django20", "behave", "behave-django",
-        "pytest", "untangle"
-      ),
-      VENV_3_12_PANDAS to setOf("python3.12", "pandas", "numpy"),
-      VENV_3_12_IPYTHON to setOf("python3.12", "ipython"),
-      VENV_3_13 to setOf("python3.13", "ruff"),
-      VENV_3_14 to setOf("python3", "python3.14", "ruff"),
-      VANILLA_3_14 to setOf("vanilla"),
-      CONDA to setOf("conda"),
-      CONDA_24 to setOf("conda", "conda24"),
-      CONDA_25 to setOf("conda", "conda25")
-    )
-  }
 }
 
 suspend fun PyEnvironmentFactory.createEnvironment(env: PredefinedPyEnvironments) = createEnvironment(env.spec)

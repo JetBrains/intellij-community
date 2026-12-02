@@ -2,8 +2,6 @@
 package com.jetbrains.env.debug.tasks;
 
 import com.intellij.python.sdk.backend.PythonInterpreter;
-import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import com.intellij.execution.console.LanguageConsoleView;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
@@ -43,7 +41,6 @@ import org.junit.Assert;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -76,12 +73,6 @@ public class PyConsoleTask extends PyExecutionFixtureTestTask {
 
   public PyConsoleTask(String relativeTestDataPath) {
     super(relativeTestDataPath);
-  }
-
-  @Nullable
-  @Override
-  public Set<String> getTagsToCover() {
-    return Sets.newHashSet("python3.8", "python2.7", "ipython", "ipython780");
   }
 
   public PythonConsoleView getConsoleView() {
@@ -218,7 +209,7 @@ public class PyConsoleTask extends PyExecutionFixtureTestTask {
 
     PydevConsoleRunner consoleRunner = PythonConsoleStarter.createConsoleRunnerForTest(getProject(), PyProjectRootsKt.getPyProject(myFixture.getModule()));
 
-    // The env tests give the interpreter that the registry holds, see `ProviderTestEnvironment.prepareInterpreter`.
+    // The env tests give the interpreter that the registry holds, see `PyTaskRunner.run`.
     consoleRunner.setPythonInterpreter(interpreter);
 
     before();
@@ -474,11 +465,5 @@ public class PyConsoleTask extends PyExecutionFixtureTestTask {
 
   public PsiFile getConsoleFile() {
     return myConsoleView.getFile();
-  }
-
-  @NotNull
-  @Override
-  public Set<String> getTags() {
-    return ImmutableSet.of("-iron"); // PY-36349
   }
 }

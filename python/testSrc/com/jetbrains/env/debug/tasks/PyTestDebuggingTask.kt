@@ -3,7 +3,6 @@ package com.jetbrains.env.debug.tasks
 
 import com.jetbrains.python.testing.PyAbstractTestFactory
 import com.jetbrains.python.testing.PyTestFactory
-import java.util.Collections
 
 open class PyTestDebuggingTask(relativeTestDataPath: String, scriptName: String, targetName: String? = null) : PyUnitTestDebuggingTask(relativeTestDataPath, scriptName, targetName) {
 
@@ -13,9 +12,5 @@ open class PyTestDebuggingTask(relativeTestDataPath: String, scriptName: String,
 
   override fun getRunConfigurationFactoryClass(): Class<out PyAbstractTestFactory<*>?> {
     return PyTestFactory::class.java
-  }
-
-  override fun getTags(): Set<String?> {
-    return Collections.singleton("pytest")
   }
 }

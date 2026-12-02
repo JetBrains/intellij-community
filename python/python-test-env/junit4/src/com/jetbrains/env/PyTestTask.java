@@ -11,8 +11,6 @@ import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Set;
 
 public abstract class PyTestTask {
   private String myScriptName;
@@ -85,14 +83,6 @@ public abstract class PyTestTask {
   }
 
   /**
-   * @return tags this task needs to exist on interpreter to run
-   */
-  @NotNull
-  public Set<String> getTags() {
-    return new HashSet<>();
-  }
-
-  /**
    * Checks if task supports this language level
    *
    * @param level level to check
@@ -100,17 +90,5 @@ public abstract class PyTestTask {
    */
   public boolean isLanguageLevelSupported(@NotNull final LanguageLevel level) {
     return true;
-  }
-
-  /**
-   * Provides a way to filter out non-relevant environments
-   *
-   * @return the set of a tags that interpreter should run on, if an environment doesn't contain one of them, it won't be
-   * used to run this test task.
-   * null in case filtering shouldn't be used
-   */
-  @Nullable
-  public Set<String> getTagsToCover() {
-    return null;
   }
 }

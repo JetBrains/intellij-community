@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 /**
  * A task for testing the drop to the debugger on a test failure capabilities.
- * Call {@link com.jetbrains.env.PyEnvTestCase#runPythonTest(PyTestTask)} with an instance of this class as an argument
+ * Call {@link com.jetbrains.env.PyTaskRunner#run(PyTestTask)} with an instance of this class as an argument
  * in a test method to test the drop to the debugger related logic.
  */
 public class PyUnitTestDebuggingTask extends PyCustomConfigDebuggerTask {

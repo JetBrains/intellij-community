@@ -41,7 +41,6 @@ import org.junit.Assert;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
-import static com.jetbrains.env.PyEnvTestCase.escapeTestMessage;
 
 /**
  * <h1>Task that knows how to execute some process with console.</h1>
@@ -205,6 +204,13 @@ public abstract class PyProcessWithConsoleTestTask<T extends ProcessWithConsoleR
     catch (Throwable e) {
       throw new RuntimeException(escapeTestMessage(stdAll.toString()), e);
     }
+  }
+
+  /**
+   * Escapes the test output, so that the test results do not include the output of a Python test.
+   */
+  private static @NotNull String escapeTestMessage(@NotNull String message) {
+    return message.replace("##teamcity", "from test: \\[sharp][sharp]");
   }
 
   /**

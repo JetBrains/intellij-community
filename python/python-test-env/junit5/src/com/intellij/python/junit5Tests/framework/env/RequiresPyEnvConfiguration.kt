@@ -9,7 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith
  * The env test configuration sets the environment variable `PYCHARM_ENV` or the system property `pycharm.env`.
  * Outside TeamCity, the class runs.
  *
- * Use it on the env tests that come from the JUnit 4 `PyEnvTestCase`. That base has the same check.
+ * Use it on the env tests that only the env test configuration runs, for example the tests with `pyTaskRunnerFixture()`.
  * The condition stops all invocations of [RunOnEnvironments] and [TestOnEnvironments] before an environment is created.
  *
  * Do not put it on [PyEnvTestCase]: the JUnit 5 env builds do not set `PYCHARM_ENV`.
