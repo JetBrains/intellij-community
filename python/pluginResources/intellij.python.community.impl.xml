@@ -236,6 +236,8 @@
     <listener class="com.jetbrains.python.debugger.PyDapPluginInstallGotItListener"
               topic="com.intellij.xdebugger.XDebuggerManagerListener"
               activeInHeadlessMode="false"/>
+    <listener class="com.jetbrains.python.sdk.inspections.PyInterpreterFixModelRebuiltListener"
+              topic="com.intellij.python.pyproject.model.api.ModelRebuiltListener"/>
   </projectListeners>
 
   <applicationListeners>

@@ -7,6 +7,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.python.pytools.backend.getOrLoad
@@ -129,6 +130,15 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
      */
     fun invalidate(pyProject: PyProject) {
       pyProject.project.service<PySdkConfiguratorsCache>().cancel(pyProject.residesOnModule)
+    }
+
+    /**
+     * Drops the answers for [modules] of [project], for a caller that has just changed what a probe finds for them (a
+     * rebuild of the `pyproject.toml` model that gave them other tools). Running probes are cancelled, as in [invalidate].
+     */
+    fun invalidate(project: Project, modules: Collection<Module>) {
+      val cache = project.serviceIfCreated<PySdkConfiguratorsCache>() ?: return
+      modules.forEach(cache::cancel)
     }
   }
 }

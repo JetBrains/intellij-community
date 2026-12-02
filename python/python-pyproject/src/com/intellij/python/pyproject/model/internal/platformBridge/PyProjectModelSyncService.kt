@@ -20,8 +20,10 @@ import com.intellij.workspaceModel.ide.toPath
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.project.stateStore
 import com.intellij.python.pyproject.PY_PROJECT_TOML
+import com.intellij.python.pyproject.model.internal.modulesWithOtherTools
 import com.intellij.python.pyproject.model.internal.notifyModelRebuilt
 import com.intellij.python.pyproject.model.internal.pyProjectToml.findPyProjectTomlWithContent
+import com.intellij.python.pyproject.model.internal.toolsByModule
 import com.intellij.python.pyproject.model.internal.workspaceBridge.collectExcludedPaths
 import com.intellij.python.pyproject.model.internal.workspaceBridge.rebuildProjectModel
 import kotlinx.coroutines.CoroutineScope
@@ -200,10 +202,11 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     log.debug { "Build $build found ${files.tomlFiles.size} pyproject.toml files in $searchTime" }
     log.debug { "Files found: ${files.tomlFiles.keys.joinToString(", ")}" }
 
+    val toolsBefore = toolsByModule(project)
     val applyTime = measureTime { rebuildProjectModel(project, files) }
     log.debug { "Build $build applied the model of ${files.tomlFiles.size} pyproject.toml files in $applyTime" }
     // Even though we have no entities, we still "rebuilt" the model, time to configure SDK
-    notifyModelRebuilt(project)
+    notifyModelRebuilt(project, modulesWithOtherTools(project, toolsBefore))
   }
 
   /**

@@ -20,6 +20,7 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.platform.util.coroutines.sync.OverflowSemaphore
 import com.intellij.psi.PsiFile
+import com.intellij.python.pyproject.model.api.ModelRebuiltListener
 import com.intellij.ui.EditorNotifications
 import com.intellij.ui.components.ActionLink
 import com.jetbrains.python.PythonPluginDisposable
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -62,11 +64,11 @@ class PyAsyncFileInspectionRunner(
     })
   }
 
-  private val cache: LoadingCache<Module, Deferred<InspectionRunnerResult>> = Caffeine.newBuilder()
+  private val cache: LoadingCache<Module, Computation> = Caffeine.newBuilder()
     .refreshAfterWrite(cacheTtl.toJavaDuration())
-    .evictionListener<Module, Deferred<InspectionRunnerResult>> { _, value, _ -> value?.cancel() }
-    .build(object : CacheLoader<Module, Deferred<InspectionRunnerResult>> {
-      override fun load(key: Module): Deferred<InspectionRunnerResult> {
+    .evictionListener<Module, Computation> { _, value, _ -> value?.result?.cancel() }
+    .build(object : CacheLoader<Module, Computation> {
+      override fun load(key: Module): Computation {
         // Eagerly remove the cache entry when the module is disposed to break strong reference
         // chains from cache values (e.g., CreateSdkInfo.sdkCreator capturing Module) that would
         // otherwise prevent GC of disposed projects.
@@ -76,34 +78,38 @@ class PyAsyncFileInspectionRunner(
       }
 
       /**
-       * On refresh, the old (completed) [Deferred] is served to callers while the new one is loading.
-       * The cache entry is replaced only when the new [Deferred] completes.
+       * On refresh, the old (completed) [Computation] is served to callers while the new one is loading.
+       * The cache entry is replaced only when the new [Computation] completes.
        * This prevents the notification from flickering (disappearing and reappearing on cache refresh).
        */
       override fun asyncReload(
         key: Module,
-        oldValue: Deferred<InspectionRunnerResult>,
+        oldValue: Computation,
         executor: Executor,
-      ): CompletableFuture<out Deferred<InspectionRunnerResult>> {
-        val deferred = startComputation(key)
-        return deferred.asCompletableFuture().thenApply { deferred }
+      ): CompletableFuture<out Computation> {
+        val computation = startComputation(key)
+        return computation.result.asCompletableFuture().thenApply { computation }
       }
     })
 
-  private fun startComputation(module: Module): Deferred<InspectionRunnerResult> {
+  private fun startComputation(module: Module): Computation {
     val project = module.project
-    val deferred = project.service<InterpreterFixExecutor>().scope.async {
+    val executor = project.service<InterpreterFixExecutor>()
+    // Read before the start, so that a change of the inputs during the computation makes its result stale.
+    val inputsGeneration = executor.inputsGeneration
+    val deferred = executor.scope.async {
       withBackgroundProgress(project, progressTitle) {
         cacheLoader(module)
       }
     }
     deferred.invokeOnCompletion { updateNotifications(module) }
-    return deferred
+    return Computation(deferred, inputsGeneration)
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   fun runInspection(module: Module): List<InterpreterFix>? {
-    val inspectionResult = cache.get(module).takeIf { it.isCompleted } ?: return null
+    val computation = cache.get(module)
+    val inspectionResult = computation.result.takeIf { it.isCompleted } ?: return null
 
     if (inspectionResult.isCancelled) {
       cache.invalidate(module)
@@ -113,6 +119,10 @@ class PyAsyncFileInspectionRunner(
     val (fixes, shouldCache) = inspectionResult.getCompleted()
     if (!shouldCache) {
       cache.invalidate(module)
+    }
+    else if (computation.inputsGeneration != module.project.service<InterpreterFixExecutor>().inputsGeneration) {
+      // The old fixes stay on screen until the new ones are ready. The end of the refresh updates the notification.
+      cache.refresh(module)
     }
     return fixes.map { CacheEvictingFix(it) { cache.invalidate(module) } }
   }
@@ -127,6 +137,12 @@ class PyAsyncFileInspectionRunner(
     }
   }
 }
+
+/**
+ * The fixes for one module that [PyAsyncFileInspectionRunner] computes, and the [InterpreterFixExecutor.inputsGeneration]
+ * at the start of the computation.
+ */
+private class Computation(val result: Deferred<InspectionRunnerResult>, val inputsGeneration: Long)
 
 @ApiStatus.Internal
 data class InspectionRunnerResult(
@@ -162,6 +178,21 @@ private class CacheEvictingFix(
 class InterpreterFixExecutor(private val project: Project, internal val scope: CoroutineScope) : BusyGuardExecutor {
   override val isBusy: StateFlow<Boolean> = project.isSdkConfigurationInProgress
 
+  private val inputsChanges = AtomicLong()
+
+  /**
+   * The count of the changes of the files that the interpreter fixes come from. [PyAsyncFileInspectionRunner] computes
+   * the fixes again when this count changes after their computation.
+   */
+  internal val inputsGeneration: Long
+    get() = inputsChanges.get()
+
+  /** Makes the computed fixes stale, and updates the notifications, so that they show the fixes of the changed files. */
+  internal fun inputsChanged() {
+    inputsChanges.incrementAndGet()
+    scope.launch { EditorNotifications.getInstance(project).updateAllNotifications() }
+  }
+
   init {
     scope.launch {
       isBusy.collect { EditorNotifications.getInstance(project).updateAllNotifications() }
@@ -179,5 +210,15 @@ class InterpreterFixExecutor(private val project: Project, internal val scope: C
 
   companion object {
     private val LOG = logger<InterpreterFixExecutor>()
+  }
+}
+
+/**
+ * Makes the interpreter fixes stale after a rebuild of the `pyproject.toml` model. A tool table that the user adds to a
+ * `pyproject.toml` changes the tool that the notification suggests.
+ */
+internal class PyInterpreterFixModelRebuiltListener : ModelRebuiltListener {
+  override fun modelRebuilt(project: Project) {
+    project.serviceIfCreated<InterpreterFixExecutor>()?.inputsChanged()
   }
 }

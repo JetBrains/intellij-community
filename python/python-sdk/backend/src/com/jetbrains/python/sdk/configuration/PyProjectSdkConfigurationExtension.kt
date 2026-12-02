@@ -7,6 +7,8 @@ import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.resolveHomeEnvRef
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
 import com.intellij.python.community.common.tools.ToolId
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
@@ -87,6 +89,14 @@ interface PyProjectSdkConfigurationExtension {
      */
     fun invalidateCached(pyProject: PyProject) {
       PySdkConfiguratorsCache.invalidate(pyProject)
+    }
+
+    /**
+     * Drops what [findAllSortedCached] remembers about the Python projects on [modules] of [project], for a caller that
+     * has just changed what a probe finds for them: a `pyproject.toml` that now declares another tool gives other options.
+     */
+    fun invalidateCached(project: Project, modules: Collection<Module>) {
+      PySdkConfiguratorsCache.invalidate(project, modules)
     }
 
     /**

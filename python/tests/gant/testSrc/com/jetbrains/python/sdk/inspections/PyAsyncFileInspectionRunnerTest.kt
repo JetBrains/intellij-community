@@ -4,6 +4,7 @@ package com.jetbrains.python.sdk.inspections
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 
+import com.intellij.idea.TestFor
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiFile
@@ -11,18 +12,22 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
+import com.intellij.python.pyproject.model.internal.MODEL_REBUILD
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val PROGRESS_TITLE = "Test Progress"
@@ -118,6 +123,36 @@ class PyAsyncFileInspectionRunnerTest {
       assertNotNull(result)
       assertEquals(expectedFixes.size, result!!.size)
       assertEquals(2, callCount)
+    }
+  }
+
+  /** The cache lives longer than the test, so only the rebuild can make the runner compute the fixes again. */
+  @Test
+  @TestFor(issues = ["PY-89606"])
+  fun testRebuildOfPyProjectModelComputesFixesAgain(): Unit = timeoutRunBlocking {
+    val fixCount = AtomicInteger(1)
+    val computations = AtomicInteger()
+    val laterComputations = CompletableDeferred<Unit>()
+    val runner = PyAsyncFileInspectionRunner(PROGRESS_TITLE, cacheTtl = 10.minutes) {
+      if (computations.incrementAndGet() > 1) laterComputations.await()
+      InspectionRunnerResult(List(fixCount.get()) { TestInterpreterFix("Fix $it") }, true)
+    }
+    waitUntilAssertSucceeds(timeout = 5.seconds) {
+      assertThat(runner.runInspection(module)).hasSize(1)
+    }
+
+    fixCount.set(2)
+    val project = module.project
+    project.messageBus.syncPublisher(MODEL_REBUILD).modelRebuilt(project)
+
+    assertThat(runner.runInspection(module))
+      .describedAs("the old fixes stay on screen while the new ones are computed")
+      .hasSize(1)
+    laterComputations.complete(Unit)
+    waitUntilAssertSucceeds(timeout = 5.seconds) {
+      assertThat(runner.runInspection(module))
+        .describedAs("the fixes computed after the rebuild of the pyproject.toml model")
+        .hasSize(2)
     }
   }
 }
