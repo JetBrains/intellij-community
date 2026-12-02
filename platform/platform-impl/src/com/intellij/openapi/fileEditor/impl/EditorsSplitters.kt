@@ -667,6 +667,10 @@ open class EditorsSplitters internal constructor(
 
     reportStartupPaint = false
     StartUpMeasurer.addInstantEvent("editor area painted")
+    if (fileEditor !is TextEditor) {
+      // the paint of an `EditorComponentImpl` ends this activity, and an editor of another kind has none
+      stopOpenFilesActivity(manager.project)
+    }
   }
 
   @TestOnly
