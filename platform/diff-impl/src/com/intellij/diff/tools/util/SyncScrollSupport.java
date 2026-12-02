@@ -366,7 +366,8 @@ public final class SyncScrollSupport {
         offset = viewRect.y;
       }
       else if (myAnchor == null) {
-        int middleY = viewRect.height / 3;
+        // near the top of the document, the anchor moves up to the top edge
+        int middleY = Math.min(viewRect.height / 3, viewRect.y);
         int masterOffset = viewRect.y + middleY;
 
         int masterVisualLine = master.yToVisualLine(masterOffset);
