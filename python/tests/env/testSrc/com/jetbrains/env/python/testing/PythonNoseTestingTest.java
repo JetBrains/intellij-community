@@ -4,9 +4,11 @@
 package com.jetbrains.env.python.testing;
 
 import com.intellij.execution.configurations.RuntimeConfigurationWarning;
-import com.jetbrains.env.EnvTestTagsRequired;
-import com.jetbrains.env.PyEnvTestCase;
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.env.PyProcessWithConsoleTestTask;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.python.testing.CreateConfigurationTestTask.PyConfigurationValidationTask;
 import com.jetbrains.env.ut.PyNoseTestProcessRunner;
 import com.jetbrains.python.testing.PyNoseTestConfiguration;
@@ -14,21 +16,26 @@ import com.jetbrains.python.testing.PyNoseTestFactory;
 import com.jetbrains.python.testing.PythonTestConfigurationType;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
-import static org.junit.Assert.assertEquals;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_8_FULL;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * User : catherine
  */
-@EnvTestTagsRequired(tags = "nose")
-public final class PythonNoseTestingTest extends PyEnvTestCase {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(envs = VENV_3_8_FULL)
+public final class PythonNoseTestingTest {
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
 
   @Test
   public void testNoseGenerators() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose/generators", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose/generators", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyNoseTestProcessRunner createProcessRunner() {
@@ -40,7 +47,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        assertEquals("Nose genenerator produced bad tree", """
+        assertEquals("""
           Test tree:
           [root](-)
           .test_nose_generator(-)
@@ -50,7 +57,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
           ...(2, 6)(+)
           ...(3, 9)(-)
           ...(4, 12)(+)
-          """, runner.getFormattedTestTree());
+          """, runner.getFormattedTestTree(), "Nose genenerator produced bad tree");
       }
     });
   }
@@ -58,7 +65,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
   // Ensures setup/teardown does not break anything
   @Test
   public void testSetupTearDown() {
-    runPythonTest(new SetupTearDownTestTask<PyNoseTestProcessRunner>() {
+    runner.get().run(new SetupTearDownTestTask<PyNoseTestProcessRunner>() {
       @NotNull
       @Override
       protected PyNoseTestProcessRunner createProcessRunner() {
@@ -72,7 +79,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
    */
   @Test
   public void testRunModuleAsFile() {
-    runPythonTest(new RunModuleAsFileTask<PyNoseTestProcessRunner>() {
+    runner.get().run(new RunModuleAsFileTask<PyNoseTestProcessRunner>() {
       @NotNull
       @Override
       protected PyNoseTestProcessRunner createProcessRunner() {
@@ -83,7 +90,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
 
   @Test
   public void testRerunSubfolder() {
-    runPythonTest(new RerunSubfolderTask<PyNoseTestProcessRunner>(2) {
+    runner.get().run(new RerunSubfolderTask<PyNoseTestProcessRunner>(2) {
       @NotNull
       @Override
       protected PyNoseTestProcessRunner createProcessRunner() {
@@ -95,22 +102,22 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
   // Ensure slow test is not run when --attr="!slow"  is provided
   @Test
   public void testMarkerWithSlow() {
-    runPythonTest(new SlowRunnerTask("--attr=\"!slow\" -vvv"));
+    runner.get().run(new SlowRunnerTask("--attr=\"!slow\" -vvv"));
   }
 
   @Test
   public void testMarkerWithSlowSingleQuotes() {
-    runPythonTest(new SlowRunnerTask("--attr='!slow' -vvv"));
+    runner.get().run(new SlowRunnerTask("--attr='!slow' -vvv"));
   }
 
   @Test
   public void testMarkerWithSlowRegexp() {
-    runPythonTest(new SlowRunnerTask("--attr='!slow' -vvv -m \"(?:^|[\\b_\\./-])[Tt]est\""));
+    runner.get().run(new SlowRunnerTask("--attr='!slow' -vvv -m \"(?:^|[\\b_\\./-])[Tt]est\""));
   }
 
   @Test
   public void testMultipleCases() {
-    runPythonTest(
+    runner.get().run(
       new CreateConfigurationMultipleCasesTask<>(new PyNoseTestFactory(PythonTestConfigurationType.getInstance()).getId(),
                                                  PyNoseTestConfiguration.class));
   }
@@ -120,7 +127,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
    */
   @Test
   public void testTestsInSubFolderResolvable() {
-    runPythonTest(
+    runner.get().run(
       new PyTestsInSubFolderRunner<PyNoseTestProcessRunner>("test_metheggs", "test_funeggs",
                                                             "test_first") {
         @NotNull
@@ -142,7 +149,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
    */
   @Test
   public void testOutput() {
-    runPythonTest(
+    runner.get().run(
       new PyTestsOutputRunner<PyNoseTestProcessRunner>("test_metheggs", "test_funeggs", "test_first") {
         @NotNull
         @Override
@@ -159,34 +166,34 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
   }
 
 
-  @Test(expected = RuntimeConfigurationWarning.class)
-  public void testValidation() throws Throwable {
-    runPythonTestWithException(
+  @Test
+  public void testValidation() {
+    assertThrows(RuntimeConfigurationWarning.class, () -> runner.get().runWithException(
       new PyConfigurationValidationTask<PyNoseTestConfiguration>() {
         @NotNull
         @Override
         protected PyNoseTestFactory createFactory() {
           return new PyNoseTestFactory(PythonTestConfigurationType.getInstance());
         }
-      });
+      }));
   }
 
   @Test
   public void testConfigurationProducer() {
-    runPythonTest(
+    runner.get().run(
       new CreateConfigurationByFileTask<>(getFrameworkId(), PyNoseTestConfiguration.class));
   }
 
   @Test
   public void testConfigurationProducerOnDirectory() {
-    runPythonTest(
+    runner.get().run(
       new CreateConfigurationByFileTask.CreateConfigurationTestAndRenameFolderTask<>(getFrameworkId(),
                                                                                      PyNoseTestConfiguration.class));
   }
 
   @Test
   public void testRenameClass() {
-    runPythonTest(
+    runner.get().run(
       new CreateConfigurationByFileTask.CreateConfigurationTestAndRenameClassTask<>(
         getFrameworkId(),
         PyNoseTestConfiguration.class));
@@ -195,7 +202,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
   @Test
   public void testNoseRunner() {
 
-    runPythonTest(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose", SdkCreationType.EMPTY_SDK) {
 
       @NotNull
       @Override
@@ -216,7 +223,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
 
   @Test
   public void testNoseRunner2() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyNoseTestProcessRunner createProcessRunner() {
@@ -238,7 +245,7 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
 
   @Test
   public void testExceptionAndLog() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyNoseTestProcessRunner>("/testRunner/env/nose", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyNoseTestProcessRunner createProcessRunner() {
@@ -284,13 +291,13 @@ public final class PythonNoseTestingTest extends PyEnvTestCase {
                                     @NotNull String stdout,
                                     @NotNull String stderr,
                                     @NotNull String all, int exitCode) {
-      assertEquals("--slow runner broken on arguments" + myArguments, """
+      assertEquals("""
                      Test tree:
                      [root](+)
                      .test_with_slow(+)
                      ..test_fast(+)
                      """,
-                   runner.getFormattedTestTree());
+                   runner.getFormattedTestTree(), "--slow runner broken on arguments" + myArguments);
     }
   }
 

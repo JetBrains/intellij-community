@@ -1,37 +1,50 @@
 package com.jetbrains.env.python.testing;
 
-import com.jetbrains.env.PyEnvTestCase;
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.env.PyProcessWithConsoleTestTask;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.ut.PyDocTestProcessRunner;
 import com.jetbrains.python.testing.AbstractPythonLegacyTestRunConfiguration;
 import com.jetbrains.python.testing.doctest.PythonDocTestRunConfiguration;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VANILLA_2_7;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_10;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_11;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12_DJANGO;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_13;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_14;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_8_FULL;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_9;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * User : catherine
  */
-public final class PythonDocTestingTest extends PyEnvTestCase {
-
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(envs = {VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14})
+public final class PythonDocTestingTest {
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
 
   @Test
   public void testConfigurationProducer() {
-    runPythonTest(
+    runner.get().run(
       new CreateConfigurationByFileTask<>(null, PythonDocTestRunConfiguration.class, "doctest_test.py"));
   }
 
   // ensure no pattern provided if checkbox disabled
   @Test
   public void testNoPatternIfDisabled() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -51,14 +64,14 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        Assert.assertThat("Pattern used while it should not", all, Matchers.not(Matchers.containsString("ABC123")));
+        assertThat(all).describedAs("Pattern used while it should not").doesNotContain("ABC123");
       }
     });
   }
 
   @Test
   public void testUTRunner() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -79,7 +92,7 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
 
   @Test
   public void testClass() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -99,7 +112,7 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
 
   @Test
   public void testDiff() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -112,18 +125,18 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
         final String text = runner.getConsole().getText();
-        Assert.assertThat("No diff link", text, Matchers.containsString("<Click to see difference>"));
-        Assert.assertThat("Wrong actual", text, Matchers.containsString("Got"));
-        Assert.assertThat("Wrong actual", text, Matchers.containsString("2"));
-        Assert.assertThat("Wrong expected", text, Matchers.containsString("Expected"));
-        Assert.assertThat("Wrong expected", text, Matchers.containsString("3"));
+        assertThat(text).describedAs("No diff link").contains("<Click to see difference>");
+        assertThat(text).describedAs("Wrong actual").contains("Got");
+        assertThat(text).describedAs("Wrong actual").contains("2");
+        assertThat(text).describedAs("Wrong expected").contains("Expected");
+        assertThat(text).describedAs("Wrong expected").contains("3");
       }
     });
   }
 
   @Test
   public void testMethod() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -143,7 +156,7 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
 
   @Test
   public void testFunction() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -163,7 +176,7 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
 
   @Test
   public void testUTRunner2() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
@@ -184,12 +197,12 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
 
   @Test
   public void testWithParameters() {
-    runPythonTest(new PyDocTestWithParametersTask("-v"));
-    runPythonTest(new PyDocTestWithParametersTask("-f"));
-    runPythonTest(new PyDocTestWithParametersTask("-o DONT_ACCEPT_TRUE_FOR_1"));
-    runPythonTest(new PyDocTestWithParametersTask("-o NORMALIZE_WHITESPACE"));
-    runPythonTest(new PyDocTestWithParametersTask("-o NORMALIZE_WHITESPACE -o DONT_ACCEPT_TRUE_FOR_1"));
-    runPythonTest(new PyDocTestWithParametersTask("-v -f -o NORMALIZE_WHITESPACE -o DONT_ACCEPT_TRUE_FOR_1"));
+    runner.get().run(new PyDocTestWithParametersTask("-v"));
+    runner.get().run(new PyDocTestWithParametersTask("-f"));
+    runner.get().run(new PyDocTestWithParametersTask("-o DONT_ACCEPT_TRUE_FOR_1"));
+    runner.get().run(new PyDocTestWithParametersTask("-o NORMALIZE_WHITESPACE"));
+    runner.get().run(new PyDocTestWithParametersTask("-o NORMALIZE_WHITESPACE -o DONT_ACCEPT_TRUE_FOR_1"));
+    runner.get().run(new PyDocTestWithParametersTask("-v -f -o NORMALIZE_WHITESPACE -o DONT_ACCEPT_TRUE_FOR_1"));
   }
 
   private static class PyDocTestWithParametersTask extends PyProcessWithConsoleTestTask<PyDocTestProcessRunner> {
@@ -241,7 +254,7 @@ public final class PythonDocTestingTest extends PyEnvTestCase {
 
   @Test
   public void testRerun() {
-    runPythonTest(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
+    runner.get().run(new PyProcessWithConsoleTestTask<PyDocTestProcessRunner>("/testRunner/env/doc", SdkCreationType.EMPTY_SDK) {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
