@@ -2,25 +2,29 @@
 package com.jetbrains.env.python.testing
 
 import com.intellij.execution.testframework.sm.ServiceMessageUtil
-import com.jetbrains.env.EnvTestTagsRequired
-import com.jetbrains.env.PyEnvTestCase
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.PyProcessWithConsoleTestTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.env.ut.PyTestTestProcessRunner
 import com.jetbrains.python.testing.PyTestConfiguration
 import com.jetbrains.python.tools.sdkTools.SdkCreationType
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.net.ServerSocket
 
-@EnvTestTagsRequired(tags = ["pytest"])
-class PyTestScriptViaTcpSocketTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(PredefinedPyEnvironments.VENV_3_8_FULL, PredefinedPyEnvironments.VENV_3_9, PredefinedPyEnvironments.VENV_3_12_DJANGO)
+class PyTestScriptViaTcpSocketTest {
+  private val runner by pyTaskRunnerFixture()
 
   @Test
   fun testReceivedMessageTypes() {
     val messageReceiver = TcpSocketMessageReceiver()
 
-    runPythonTest(object : PyProcessWithConsoleTestTask<PyTestTestProcessRunner?>("/testRunner/env/pytest", SdkCreationType.EMPTY_SDK) {
+    runner.run(object : PyProcessWithConsoleTestTask<PyTestTestProcessRunner?>("/testRunner/env/pytest", SdkCreationType.EMPTY_SDK) {
       protected override fun createProcessRunner(): PyTestTestProcessRunner {
         return object : PyTestTestProcessRunner("test2.py", 0) {
           override fun configurationCreatedAndWillLaunch(configuration: PyTestConfiguration) {
@@ -41,12 +45,12 @@ class PyTestScriptViaTcpSocketTest : PyEnvTestCase() {
         all: String,
         exitCode: Int,
       ) {
-        Assert.assertEquals(runner.formattedTestTree, 0, runner.allTestsCount)
+        Assertions.assertEquals(0, runner.allTestsCount, runner.formattedTestTree)
 
         messageReceiver.join()
 
         // with buffering disabled, we want to receive exactly these message types via socket
-        Assert.assertEquals(
+        Assertions.assertEquals(
           messageReceiver.messages.map { it.messageName }.toSet(),
           setOf("enteredTheMatrix", "testCount", "testSuiteStarted", "testStarted", "testFailed", "testFinished", "testSuiteFinished")
         )
@@ -58,7 +62,7 @@ class PyTestScriptViaTcpSocketTest : PyEnvTestCase() {
   fun testKeyboardInterrupt() {
     val messageReceiver = TcpSocketMessageReceiver()
 
-    runPythonTest(object : PyProcessWithConsoleTestTask<PyTestTestProcessRunner?>("/testRunner/env/pytest", SdkCreationType.EMPTY_SDK) {
+    runner.run(object : PyProcessWithConsoleTestTask<PyTestTestProcessRunner?>("/testRunner/env/pytest", SdkCreationType.EMPTY_SDK) {
       protected override fun createProcessRunner(): PyTestTestProcessRunner {
         return object : PyTestTestProcessRunner("test_keyboard_interrupt.py", 0) {
           override fun configurationCreatedAndWillLaunch(configuration: PyTestConfiguration) {
@@ -79,13 +83,13 @@ class PyTestScriptViaTcpSocketTest : PyEnvTestCase() {
         all: String,
         exitCode: Int,
       ) {
-        Assert.assertEquals(runner.formattedTestTree, 0, runner.allTestsCount)
+        Assertions.assertEquals(0, runner.allTestsCount, runner.formattedTestTree)
 
         messageReceiver.join()
 
         val ignoredMessage = messageReceiver.messages.firstOrNull { it.messageName == "testIgnored" }
-        Assert.assertNotNull("No ignored message received", ignoredMessage)
-        Assert.assertEquals("Missing stopped information", "true", ignoredMessage!!.attributes["stopped"])
+        Assertions.assertNotNull(ignoredMessage, "No ignored message received")
+        Assertions.assertEquals("true", ignoredMessage!!.attributes["stopped"], "Missing stopped information")
       }
     })
   }
@@ -101,7 +105,7 @@ private class TcpSocketMessageReceiver {
           while (true) {
             val line = reader.readLine() ?: break
             val message = ServiceMessageUtil.parse(line, true)
-            Assert.assertNotNull("Failed to parse message: $line", message)
+            Assertions.assertNotNull(message, "Failed to parse message: $line")
             if (message != null) {
               receivedMessages.add(message)
             }

@@ -3,19 +3,21 @@ package com.jetbrains.env.python.testing
 
 import com.intellij.execution.RunManager
 import com.intellij.openapi.project.Project
-import com.jetbrains.env.EnvTestTagsRequired
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.PyConfigurationProducerForRunner
-import com.jetbrains.env.PyEnvTestCase
 import com.jetbrains.env.PyProcessWithConsoleTestTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.env.ut.PyScriptTestProcessRunner
 import com.jetbrains.env.ut.PyScriptTestProcessRunner.TEST_TARGET_PREFIX
 import com.jetbrains.python.testing.PyTestConfiguration
 import com.jetbrains.python.testing.PyTestFactory
 import com.jetbrains.python.testing.PythonTestConfigurationType
 import com.jetbrains.python.tools.sdkTools.SdkCreationType
-import org.junit.Assert
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 const val DOCTEST_MODULES_ARG = "--doctest-modules"
 const val DOCTEST_DIR_PATH = "/testRunner/env/doc/via_pytest"
@@ -48,16 +50,19 @@ internal abstract class DocTestViaPytestTask(private val target: String,
   override fun createProcessRunner(): PyDocTestViaPytestRunner = PyDocTestViaPytestRunner(target, timesToRerun)
 }
 
-@EnvTestTagsRequired(tags = ["pytest"])
-class PythonDocTestingViaPytestTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(PredefinedPyEnvironments.VENV_3_8_FULL, PredefinedPyEnvironments.VENV_3_9, PredefinedPyEnvironments.VENV_3_12_DJANGO)
+class PythonDocTestingViaPytestTest {
+  private val runner by pyTaskRunnerFixture()
+
   @Test
   fun testConfigurationProducer() {
-    runPythonTest(CreateConfigurationByFileTask(PyTestFactory.id, PyTestConfiguration::class.java, "doctest_via_pytest_test.py"))
+    runner.run(CreateConfigurationByFileTask(PyTestFactory.id, PyTestConfiguration::class.java, "doctest_via_pytest_test.py"))
   }
 
   @Test
   fun testScript() {
-    runPythonTest(object : DocTestViaPytestTask(DOCTEST_SIMPLE_FILE) {
+    runner.run(object : DocTestViaPytestTask(DOCTEST_SIMPLE_FILE) {
       override fun checkTestResults(runner: PyDocTestViaPytestRunner, stdout: String, stderr: String, all: String, exitCode: Int) {
         assertEquals(3, runner.passedTestsCount)
         assertEquals(2, runner.failedTestsCount)
@@ -69,28 +74,28 @@ class PythonDocTestingViaPytestTest : PyEnvTestCase() {
 
   @Test
   fun testClass() {
-    runPythonTest(object : DocTestViaPytestTask("$TEST_TARGET_PREFIX$DOCTEST_SIMPLE_PACKAGE.$DOCTEST_SIMPLE_MODULE.$DOCTEST_SIMPLE_CLASS") {
+    runner.run(object : DocTestViaPytestTask("$TEST_TARGET_PREFIX$DOCTEST_SIMPLE_PACKAGE.$DOCTEST_SIMPLE_MODULE.$DOCTEST_SIMPLE_CLASS") {
       override fun checkTestResults(runner: PyDocTestViaPytestRunner, stdout: String, stderr: String, all: String, exitCode: Int) {
-        Assert.assertTrue(runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_$DOCTEST_SIMPLE_CLASS").isPassed)
+        Assertions.assertTrue(runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_$DOCTEST_SIMPLE_CLASS").isPassed)
       }
     })
   }
 
   @Test
   fun testFunTrue() {
-    runPythonTest(object : DocTestViaPytestTask("$TEST_TARGET_PREFIX$DOCTEST_SIMPLE_PACKAGE.$DOCTEST_SIMPLE_MODULE.$DOCTEST_SIMPLE_CLASS.$DOCTEST_SIMPLE_FUN_TRUE") {
+    runner.run(object : DocTestViaPytestTask("$TEST_TARGET_PREFIX$DOCTEST_SIMPLE_PACKAGE.$DOCTEST_SIMPLE_MODULE.$DOCTEST_SIMPLE_CLASS.$DOCTEST_SIMPLE_FUN_TRUE") {
       override fun checkTestResults(runner: PyDocTestViaPytestRunner, stdout: String, stderr: String, all: String, exitCode: Int) {
-        Assert.assertTrue(runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_${DOCTEST_SIMPLE_CLASS}_$DOCTEST_SIMPLE_FUN_TRUE").isPassed)
+        Assertions.assertTrue(runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_${DOCTEST_SIMPLE_CLASS}_$DOCTEST_SIMPLE_FUN_TRUE").isPassed)
       }
     })
   }
 
   @Test
   fun testFunFalse() {
-    runPythonTest(object : DocTestViaPytestTask("$TEST_TARGET_PREFIX$DOCTEST_SIMPLE_PACKAGE.$DOCTEST_SIMPLE_MODULE.$DOCTEST_SIMPLE_CLASS.$DOCTEST_SIMPLE_FUN_FALSE", 1) {
+    runner.run(object : DocTestViaPytestTask("$TEST_TARGET_PREFIX$DOCTEST_SIMPLE_PACKAGE.$DOCTEST_SIMPLE_MODULE.$DOCTEST_SIMPLE_CLASS.$DOCTEST_SIMPLE_FUN_FALSE", 1) {
       override fun checkTestResults(runner: PyDocTestViaPytestRunner, stdout: String, stderr: String, all: String, exitCode: Int) {
         val test = runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_${DOCTEST_SIMPLE_CLASS}_$DOCTEST_SIMPLE_FUN_FALSE")
-        Assert.assertFalse(test.isPassed)
+        Assertions.assertFalse(test.isPassed)
         assertEquals("pkg/doctest_simple.py:24 ([doctest] pkg.doctest_simple.TestFooClass.test_false)", test.errorMessage?.trim())
       }
     })
