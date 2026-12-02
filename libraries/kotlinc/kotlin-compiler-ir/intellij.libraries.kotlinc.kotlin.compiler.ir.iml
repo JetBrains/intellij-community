@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-compiler-ir" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-compiler-ir-for-ide:2.5.20-dev-6710">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-compiler-ir-for-ide:2.5.20-dev-6958">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-ir-for-ide/2.5.20-dev-6710/kotlin-compiler-ir-for-ide-2.5.20-dev-6710.jar">
-              <sha256sum>5ea884f03a8ee95bd623db29dbe848a8890457e169efca312f4202c824bfd0ea</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-ir-for-ide/2.5.20-dev-6958/kotlin-compiler-ir-for-ide-2.5.20-dev-6958.jar">
+              <sha256sum>f3e03b30554b99b3b064b9d0a8f47b7e890b0b81ec1f757962c3220897216adc</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-ir-for-ide/2.5.20-dev-6710/kotlin-compiler-ir-for-ide-2.5.20-dev-6710.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-ir-for-ide/2.5.20-dev-6958/kotlin-compiler-ir-for-ide-2.5.20-dev-6958.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-ir-for-ide/2.5.20-dev-6710/kotlin-compiler-ir-for-ide-2.5.20-dev-6710-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-ir-for-ide/2.5.20-dev-6958/kotlin-compiler-ir-for-ide-2.5.20-dev-6958-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

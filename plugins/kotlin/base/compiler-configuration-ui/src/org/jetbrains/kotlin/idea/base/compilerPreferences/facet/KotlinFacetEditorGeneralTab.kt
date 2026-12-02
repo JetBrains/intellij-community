@@ -20,10 +20,8 @@ import com.intellij.ui.HoverHyperlinkLabel
 import com.intellij.ui.dsl.listCellRenderer.listCellRenderer
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.ThreeStateCheckBox
-import com.intellij.util.xmlb.annotations.Transient
 import org.jetbrains.kotlin.cli.common.arguments.Argument
 import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArguments
-import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArgumentsConfigurator
 import org.jetbrains.kotlin.cli.common.arguments.Freezable
 import org.jetbrains.kotlin.cli.common.arguments.K2JSCompilerArguments
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
@@ -158,10 +156,6 @@ class KotlinFacetEditorGeneralTab(
         fun initialize() {
             class CommonCompilerArgumentsHolder: CommonCompilerArguments() {
                 override fun copyOf(): Freezable = copyCommonCompilerArguments(this, CommonCompilerArgumentsHolder())
-
-                @get:Transient
-                @field:kotlin.jvm.Transient
-                override val configurator: CommonCompilerArgumentsConfigurator = CommonCompilerArgumentsConfigurator()
             }
             if (isMultiEditor) {
                 editableCommonArguments = CommonCompilerArgumentsHolder()

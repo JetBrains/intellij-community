@@ -88,7 +88,7 @@ abstract class AbstractKotlinCompilerPluginInspection(protected val kotlinCompil
             val pluginsProvider =
                 KotlinCompilerPluginsProvider.getInstance(project) ?: return null
             val registeredExtensions =
-                pluginsProvider.getRegisteredExtensions(this, FirExtensionRegistrarAdapter)
+                pluginsProvider.getRegisteredExtensions(this, FirExtensionRegistrarAdapter::class.java)
             return registeredExtensions.firstOrNull(filter)
         }
 

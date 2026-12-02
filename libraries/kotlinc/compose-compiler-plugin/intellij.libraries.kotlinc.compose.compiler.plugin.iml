@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.compose-compiler-plugin" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:compose-compiler-plugin-for-ide:2.5.20-dev-6710">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:compose-compiler-plugin-for-ide:2.5.20-dev-6958">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-6710/compose-compiler-plugin-for-ide-2.5.20-dev-6710.jar">
-              <sha256sum>9c2ec5ce6099ee60c6627bf2d0237a9ef55ab8bde3cee396bbc96afbc20bd799</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-6958/compose-compiler-plugin-for-ide-2.5.20-dev-6958.jar">
+              <sha256sum>092519e2a0b8d76252b876ab5c1218c3600b93e3ddb1b75097a760045f15c8af</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-6710/compose-compiler-plugin-for-ide-2.5.20-dev-6710.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-6958/compose-compiler-plugin-for-ide-2.5.20-dev-6958.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-6710/compose-compiler-plugin-for-ide-2.5.20-dev-6710-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-6958/compose-compiler-plugin-for-ide-2.5.20-dev-6958-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

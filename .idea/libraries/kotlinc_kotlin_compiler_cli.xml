@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="kotlinc.kotlin-compiler-cli" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-compiler-cli-for-ide:2.5.20-dev-6710">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-compiler-cli-for-ide:2.5.20-dev-6958">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6710/kotlin-compiler-cli-for-ide-2.5.20-dev-6710.jar">
-          <sha256sum>fc37b06fd66ab8bd08f128351774ad1c690a95820e6f41e9f831d2d0cfbd6d30</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6958/kotlin-compiler-cli-for-ide-2.5.20-dev-6958.jar">
+          <sha256sum>f0eec635ec0728f049042a28aaa8340b278878d0754edae8669605a22a9d7180</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6710/kotlin-compiler-cli-for-ide-2.5.20-dev-6710.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6958/kotlin-compiler-cli-for-ide-2.5.20-dev-6958.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6710/kotlin-compiler-cli-for-ide-2.5.20-dev-6710-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-cli-for-ide/2.5.20-dev-6958/kotlin-compiler-cli-for-ide-2.5.20-dev-6958-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

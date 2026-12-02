@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPropertyAccessor
 import org.jetbrains.kotlin.psi.KtTypeParameter
 import org.jetbrains.kotlin.psi.KtTypeReference
-import org.jetbrains.kotlin.resolve.multiplatform.ExpectActualAnnotationsIncompatibilityType
 
 object ActualAnnotationsNotMatchExpectFixFactoryCommon {
     private val supportedAnnotationTargetsClasses = listOf(
@@ -47,16 +46,11 @@ object ActualAnnotationsNotMatchExpectFixFactoryCommon {
         actualDeclaration: KtNamedDeclaration,
         expectAnnotationEntry: KtAnnotationEntry,
         actualAnnotationTargetElement: PsiElement?,
-        incompatibilityType: ExpectActualAnnotationsIncompatibilityType<KtAnnotationEntry?>,
+        actualAnnotationEntry: KtAnnotationEntry?,
         annotationClassIdProvider: () -> ClassId?,
     ): List<ModCommandAction> {
         if (skipFakeOverrideAndTypealias(expectDeclaration, actualDeclaration)) {
             return emptyList()
-        }
-
-        val actualAnnotationEntry = when (incompatibilityType) {
-            is ExpectActualAnnotationsIncompatibilityType.MissingOnActual -> null
-            is ExpectActualAnnotationsIncompatibilityType.DifferentOnActual -> incompatibilityType.actualAnnotation
         }
 
         if (skipComplexScenario(expectAnnotationEntry, actualAnnotationTargetElement)) {
