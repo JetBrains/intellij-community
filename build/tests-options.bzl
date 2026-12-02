@@ -40,6 +40,11 @@ JAVA_TEST_ARGS = [
 # The tag `jvm-c2` on a jps_test target keeps C2 for it.
 C1_ONLY_JVM_FLAGS = ["-XX:TieredStopAtLevel=1"]
 
+# The JVM of an Air test uses the fonts of the JBR without a version check against the fonts of the system. On macOS, the
+# check asks CoreText about each JBR font when the first editor of the JVM creates the font manager. JetBrains Light
+# ships the same flag.
+AIR_TEST_JVM_FLAGS = ["-Djava2d.font.noVersionCheck=true"]
+
 # The JUnit settings of `jps_test(junit_parallel = <threads>)`: the top-level classes run in that many parallel threads, and
 # the tests of one class run one after another. A class with `@TestApplication` is `@Isolated`, so no other test runs
 # beside its tests. A test that runs beside other tests skips the thread leak check and the Swing timer check, which look
@@ -224,7 +229,8 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
         ]
 
     # Merge user-provided args with our default ones
-    all_jvm_flags = JAVA_TEST_FLAGS + ADD_OPENS_FLAGS + (C1_ONLY_JVM_FLAGS if _is_c1_only(tags) else []) + parallel_jvm_flags + jvm_flags
+    air_jvm_flags = AIR_TEST_JVM_FLAGS if _is_air_package() else []
+    all_jvm_flags = JAVA_TEST_FLAGS + ADD_OPENS_FLAGS + air_jvm_flags + (C1_ONLY_JVM_FLAGS if _is_c1_only(tags) else []) + parallel_jvm_flags + jvm_flags
     all_args = JAVA_TEST_ARGS + args
 
     plan_runner = _uses_plan_runner(tags)
