@@ -295,6 +295,7 @@ open class SelfElementInfo internal constructor(
 
     /**
      * The range of the whole text of [virtualFile], or null for an invalid file or a file with no document.
+     * Inside a versioned environment, it uses only a cached document and does not read the content of [virtualFile].
      */
     @JvmStatic
     @ApiStatus.Internal

@@ -743,20 +743,27 @@ internal class SmartPsiElementPointerVersioningTest {
 
   /**
    * Reading the range of a file smart pointer inside a frozen snapshot must not acquire a read lock.
+   * With no cached document, the range is null, because a versioned environment does not read the content of a `VirtualFile`.
    */
   @Test
   fun `frozen file pointer range access does not acquire a lock`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    val virtualFile = stubFileFixture.get().virtualFile
     val filePointer = readAction {
-      val stubFile = PsiManager.getInstance(project).findFile(stubFileFixture.get().virtualFile) as PsiJavaFile
-      assertNull(FileDocumentManager.getInstance().getCachedDocument(stubFile.virtualFile),
+      val stubFile = assertNotNull(PsiManager.getInstance(project).findFile(virtualFile))
+      val pointer = SmartPointerManager.createPointer(stubFile)
+      assertNull(FileDocumentManager.getInstance().getCachedDocument(virtualFile),
                  "The precondition: the document must not be cached yet")
-      SmartPointerManager.createPointer(stubFile) as SmartPointerEx<PsiJavaFile>
+      pointer
     }
 
     PsiVersioningService.freezePsiVersion {
       assertFrozenAccess()
-      filePointer.range
+      assertNull(filePointer.range, "A frozen reader must not read the file content to get the range")
+      assertNull(filePointer.psiRange, "A frozen reader must not read the file content to get the PSI range")
     }
+
+    assertNull(FileDocumentManager.getInstance().getCachedDocument(virtualFile),
+               "The frozen range access must not load a document")
   }
 
   /**
