@@ -102,7 +102,7 @@ internal class A {
         s.trim()
         s.trimStart()
         s.trimEnd()
-        s + " another"
+        "$s another"
 
         s.toByteArray()
         s.toByteArray(Charset.forName("utf-8"))

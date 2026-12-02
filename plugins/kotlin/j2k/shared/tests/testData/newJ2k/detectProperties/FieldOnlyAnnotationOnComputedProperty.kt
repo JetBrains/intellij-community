@@ -2,5 +2,5 @@
 class FieldOnlyEntity(private val location: String?) {
     @FieldOnly
     val summary: String?
-        get() = "Summary for " + location
+        get() = "Summary for $location"
 }

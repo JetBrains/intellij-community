@@ -22,10 +22,10 @@ internal class Foo {
 
         require(s1.length >= 3)
 
-        bar(s1 + "hello")
+        bar("${s1}hello")
 
         s1.length
-        (s1 + "postfix").length
+        ("${s1}postfix").length
 
         var z =
             1 +
@@ -45,7 +45,7 @@ internal class Foo {
     }
 
     fun bar(s: String?): Any? {
-        println("s = " + s)
+        println("s = $s")
         return if (s == null) "" else null
     }
 

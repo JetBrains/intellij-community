@@ -5,7 +5,7 @@ import java.util.stream.Stream
 internal class Test {
     fun main(lst: List<String?>) {
         val streamOfList = lst.stream()
-            .map<String?> { x: String? -> x + "e" }
+            .map<String?> { x: String? -> "${x}e" }
             .collect(Collectors.toList())
 
         val streamOfElements = Stream.of<Int>(1, 2, 3)

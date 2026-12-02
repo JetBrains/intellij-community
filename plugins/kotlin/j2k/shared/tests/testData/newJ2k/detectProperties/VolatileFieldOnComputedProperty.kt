@@ -6,6 +6,6 @@ class Holder {
 
     @Volatile
     var label: String? = null
-        get() = "Label: " + name
+        get() = "Label: $name"
         private set
 }
