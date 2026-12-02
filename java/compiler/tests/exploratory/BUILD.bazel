@@ -37,6 +37,8 @@ jvm_library(
         "//platform/structure-view-impl/plugin",
         "//platform/testRunner/plugin",
         "//platform/todo/plugin",
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
         "//plugins/properties/plugin",
     ],
     deps = [
