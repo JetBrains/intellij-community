@@ -1,32 +1,34 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.env.debug.tests;
 
-import com.google.common.collect.ImmutableSet;
 import com.intellij.openapi.util.SystemInfo;
-import com.intellij.testFramework.UsefulTestCase;
-import com.jetbrains.env.PyEnvTestCase;
+import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase;
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.env.PyEnvTestSettings;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.debug.tasks.PyDebuggerTask;
 import com.jetbrains.python.debugger.PyDebuggerOptionsProvider;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
-import java.util.Set;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
 
-public class PythonDebuggerQtTest extends PyEnvTestCase {
+@RequiresPyEnvConfiguration
+@PyEnvTestCase
+public class PythonDebuggerQtTest {
+  private static final String NO_QT_ENVIRONMENT = "No test environment has the qt tag, so the JUnit 4 test ran on no environment";
+
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
 
   private static class PyDebuggerQtTask extends PyDebuggerTask {
 
     PyDebuggerQtTask(@Nullable String relativeTestDataPath, String scriptName) {
       super(relativeTestDataPath, scriptName);
-    }
-
-    @NotNull
-    @Override
-    public Set<String> getTags() {
-      return ImmutableSet.of("qt");
     }
 
     @Override
@@ -36,10 +38,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPyQtQThreadInheritor() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyqt1.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyqt1.py") {
 
       @Override
       public void before() {
@@ -65,10 +68,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPyQtMoveToThread() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyqt2.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyqt2.py") {
 
       @Override
       public void before() {
@@ -95,10 +99,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
 
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPyQtQRunnableInheritor() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyqt3.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyqt3.py") {
 
       @Override
       public void before() {
@@ -124,10 +129,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPyQtStopOnCrash() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyqt4.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyqt4.py") {
       @Override
       public void before() throws Exception {
         createExceptionBreak(myFixture, true, true, true);
@@ -150,10 +156,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPyQtCrashTracebackIsShownForConditionalException() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyqt4.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyqt4.py") {
       @Override
       public void before() throws Exception {
         createExceptionBreak(myFixture, true, true, true, "2 + 2 == 5",
@@ -173,10 +180,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPySide2QThreadInheritor() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyside2_1.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyside2_1.py") {
 
       @Override
       public void before() {
@@ -203,10 +211,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPySide2MoveToThread() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyside2_2.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyside2_2.py") {
 
       @Override
       public void before() {
@@ -232,10 +241,11 @@ public class PythonDebuggerQtTest extends PyEnvTestCase {
   }
 
   @Test
+  @Disabled(NO_QT_ENVIRONMENT)
   public void testPySide2QRunnableInheritor() {
-    Assume.assumeFalse("Don't run under Windows", UsefulTestCase.IS_UNDER_TEAMCITY && SystemInfo.isWindows);
+    Assumptions.assumeFalse(PyEnvTestSettings.Companion.fromEnvVariables().isUnderTeamCity() && SystemInfo.isWindows, "Don't run under Windows");
 
-    runPythonTest(new PyDebuggerQtTask("/debug/qt", "test_pyside2_3.py") {
+    runner.get().run(new PyDebuggerQtTask("/debug/qt", "test_pyside2_3.py") {
 
       @Override
       public void before() {

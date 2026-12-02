@@ -2,29 +2,43 @@
 package com.jetbrains.env.debug.smokeTests
 
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.RuleChain
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.intellij.testFramework.assertions.Assertions
-import com.jetbrains.env.PyEnvTestCase
 import com.jetbrains.env.debug.tasks.PyDebuggerTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.python.debugger.PyDebugRunner
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestRule
-import org.junit.runner.Description
-import org.junit.runners.model.Statement
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class PythonDebuggerRunsWithoutErrorsTest : PyEnvTestCase() {
-  private val applicationRule = ApplicationRule()
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(
+  PredefinedPyEnvironments.VANILLA_2_7, PredefinedPyEnvironments.VENV_3_8_FULL, PredefinedPyEnvironments.VENV_3_9,
+  PredefinedPyEnvironments.VENV_3_10, PredefinedPyEnvironments.VENV_3_11, PredefinedPyEnvironments.VENV_3_12_DJANGO,
+  PredefinedPyEnvironments.VENV_3_13, PredefinedPyEnvironments.VENV_3_14,
+)
+class PythonDebuggerRunsWithoutErrorsTest {
+  private val runner by pyTaskRunnerFixture()
 
-  private val disableDebuggerTracingRule = DisableDebuggerTracingRule()
+  private var originalDisableDebuggerTracing: Boolean? = null
 
-  @get:Rule
-  val ruleChain = RuleChain(applicationRule, disableDebuggerTracingRule)
+  @BeforeEach
+  fun disableDebuggerTracing() {
+    val application = ApplicationManager.getApplication()
+    originalDisableDebuggerTracing = application.getUserData(FORCE_DISABLE_DEBUGGER_TRACING)
+    application.putUserData(FORCE_DISABLE_DEBUGGER_TRACING, true)
+  }
+
+  @AfterEach
+  fun restoreDebuggerTracing() {
+    ApplicationManager.getApplication().putUserData(FORCE_DISABLE_DEBUGGER_TRACING, originalDisableDebuggerTracing)
+  }
 
   @Test
   fun `ensure no error messages in output`() {
-    runPythonTest(object : PyDebuggerTask("debug", "test2.py") {
+    runner.run(object : PyDebuggerTask("debug", "test2.py") {
       init {
         setProcessCanTerminate(true)
       }
@@ -45,25 +59,8 @@ class PythonDebuggerRunsWithoutErrorsTest : PyEnvTestCase() {
       }
     })
   }
-}
 
-private class DisableDebuggerTracingRule : TestRule {
-  override fun apply(base: Statement, description: Description): Statement {
-    return object : Statement() {
-      override fun evaluate() {
-        val original = ApplicationManager.getApplication().getUserData(KEY)
-        try {
-          ApplicationManager.getApplication().putUserData(KEY, true)
-          base.evaluate()
-        }
-        finally {
-          ApplicationManager.getApplication().putUserData(KEY, original)
-        }
-      }
-    }
-  }
-
-  companion object {
-    private val KEY = PyDebugRunner.FORCE_DISABLE_DEBUGGER_TRACING
+  private companion object {
+    private val FORCE_DISABLE_DEBUGGER_TRACING = PyDebugRunner.FORCE_DISABLE_DEBUGGER_TRACING
   }
 }

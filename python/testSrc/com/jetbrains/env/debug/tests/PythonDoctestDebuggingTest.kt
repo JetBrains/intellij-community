@@ -5,20 +5,31 @@ import com.intellij.execution.RunManager.Companion.getInstance
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.executors.DefaultDebugExecutor
 import com.intellij.execution.runners.ProgramRunner
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.testFramework.UsefulTestCase
-import com.jetbrains.env.PyEnvTestCase
-import com.jetbrains.env.PyTestTask
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.debug.tasks.PyCustomConfigDebuggerTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.python.debugger.PyDebugRunner
 import com.jetbrains.python.run.AbstractPythonRunConfiguration
 import com.jetbrains.python.testing.PythonTestConfigurationType
 import com.jetbrains.python.testing.doctest.PythonDocTestRunConfiguration
-import org.junit.Assert
-import org.junit.Assume
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable
 
-class PythonDoctestDebuggingTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+// Don't run on TeamCity because of PY-45432.
+@DisabledIfEnvironmentVariable(named = "TEAMCITY_VERSION", matches = ".*", disabledReason = "PY-45432")
+@RunOnEnvironments(
+  PredefinedPyEnvironments.VANILLA_2_7, PredefinedPyEnvironments.VENV_3_8_FULL, PredefinedPyEnvironments.VENV_3_9,
+  PredefinedPyEnvironments.VENV_3_10, PredefinedPyEnvironments.VENV_3_11, PredefinedPyEnvironments.VENV_3_12_DJANGO,
+  PredefinedPyEnvironments.VENV_3_13, PredefinedPyEnvironments.VENV_3_14,
+)
+class PythonDoctestDebuggingTest {
+  private val runner by pyTaskRunnerFixture()
+
   companion object {
     private const val VERBOSE_KEY = "-v"
     private const val FAIL_FAST_KEY = "-f"
@@ -84,12 +95,12 @@ class PythonDoctestDebuggingTest : PyEnvTestCase() {
 
     fun assertVerbose() {
       if (myParameters != null && myParameters.contains(VERBOSE_KEY)) {
-        Assert.assertTrue(output().contains(RESULT))
+        Assertions.assertTrue(output().contains(RESULT))
       }
     }
 
     fun checkPydevWarning() {
-      Assert.assertFalse(output().contains(PYDEV_WARNING))
+      Assertions.assertFalse(output().contains(PYDEV_WARNING))
     }
 
     override fun createRunConfiguration(sdkHome: String, interpreter: PythonInterpreter?): AbstractPythonRunConfiguration<*> {
@@ -101,7 +112,7 @@ class PythonDoctestDebuggingTest : PyEnvTestCase() {
       runConfiguration.module = myFixture.module
       runConfiguration.workingDirectory = myFixture.tempDirPath
       runConfiguration.scriptName = scriptName
-      Assert.assertTrue(runner!!.canRun(executor.id, runConfiguration))
+      Assertions.assertTrue(runner!!.canRun(executor.id, runConfiguration))
       mySettings = getInstance(project).createConfiguration(scriptName + javaClass.name
                                                             + "_RunConfiguration", factory)
       return runConfiguration
@@ -122,39 +133,33 @@ class PythonDoctestDebuggingTest : PyEnvTestCase() {
     }
   }
 
-  override fun runPythonTest(testTask: PyTestTask?) {
-    // Don't run on TeamCity because of PY-45432.
-    Assume.assumeFalse(UsefulTestCase.IS_UNDER_TEAMCITY)
-    super.runPythonTest(testTask)
-  }
-
   @Test
   fun testSimple() {
-    runPythonTest(DoctestDebuggingTask())
+    runner.run(DoctestDebuggingTask())
   }
 
   @Test
   fun testWithVerbose() {
-    runPythonTest(DoctestDebuggingTask(VERBOSE_KEY))
+    runner.run(DoctestDebuggingTask(VERBOSE_KEY))
   }
 
   @Test
   fun testWithFailFast() {
-    runPythonTest(DoctestDebuggingTask(FAIL_FAST_KEY))
+    runner.run(DoctestDebuggingTask(FAIL_FAST_KEY))
   }
 
   @Test
   fun testWithOptionKey() {
-    runPythonTest(DoctestDebuggingTask(DONT_ACCEPT_TRUE_FOR_1))
+    runner.run(DoctestDebuggingTask(DONT_ACCEPT_TRUE_FOR_1))
   }
 
   @Test
   fun testWithOptionKeys() {
-    runPythonTest(DoctestDebuggingTask(concatAllParameters(DONT_ACCEPT_TRUE_FOR_1, NORMALIZE_WHITESPACE)))
+    runner.run(DoctestDebuggingTask(concatAllParameters(DONT_ACCEPT_TRUE_FOR_1, NORMALIZE_WHITESPACE)))
   }
 
   @Test
   fun testWithAllParameters() {
-    runPythonTest(DoctestDebuggingTask(concatAllParameters(VERBOSE_KEY, FAIL_FAST_KEY, DONT_ACCEPT_TRUE_FOR_1, NORMALIZE_WHITESPACE)))
+    runner.run(DoctestDebuggingTask(concatAllParameters(VERBOSE_KEY, FAIL_FAST_KEY, DONT_ACCEPT_TRUE_FOR_1, NORMALIZE_WHITESPACE)))
   }
 }

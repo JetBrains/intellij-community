@@ -1,40 +1,73 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.env.debug.tests;
 
-import com.google.common.collect.ImmutableSet;
-import com.intellij.testFramework.UsefulTestCase;
-import com.jetbrains.env.PyEnvTestCase;
-import com.jetbrains.env.PyTestTask;
+import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase;
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.python.junit5Tests.framework.env.TestOnEnvironments;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.debug.tasks.PyTestDebuggingTask;
 import com.jetbrains.env.debug.tasks.PyUnitTestDebuggingTask;
-import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 
-import java.util.Collections;
-import java.util.Set;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
-public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
-  @Override
-  public void runPythonTest(PyTestTask testTask) {
-    // Don't run on TeamCity because of PY-45432.
-    Assume.assumeFalse(UsefulTestCase.IS_UNDER_TEAMCITY);
-    super.runPythonTest(testTask);
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VANILLA_2_7;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_10;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_11;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12_DJANGO;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_13;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_14;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_8_FULL;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_9;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@RequiresPyEnvConfiguration
+// Don't run on TeamCity because of PY-45432.
+@DisabledIfEnvironmentVariable(named = "TEAMCITY_VERSION", matches = ".*", disabledReason = "PY-45432")
+@PyEnvTestCase
+public class PythonUnitTestsDebuggingTest {
+  private static final String NO_PYTEST_PYTHON_2_ENVIRONMENT =
+    "No test environment has both pytest and Python 2.7, so the JUnit 4 test ran on no environment";
+
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
+
+  /**
+   * Runs a test on the environments with {@code pytest}, one environment for each Python version.
+   */
+  @TestOnEnvironments(envs = {VENV_3_8_FULL, VENV_3_9, VENV_3_12_DJANGO})
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.METHOD)
+  private @interface OnPytestEnvironments {
   }
 
-  @Test
-  public void testPythonExceptionDataClass() {
-    PyUnitTestDebuggingTask.PythonExceptionData pythonExceptionModel = PyUnitTestDebuggingTask.PythonExceptionData.fromString(
-      "(<class 'foo'>, AssertionError('bar is not baz'), <traceback object at 0x123456789>)");
-    Assert.assertEquals("foo", pythonExceptionModel.getExceptionClass());
-    Assert.assertEquals("bar is not baz", pythonExceptionModel.getErrorMessage());
-    Assert.assertNull(PyUnitTestDebuggingTask.PythonExceptionData.fromString("foobar"));
+  /**
+   * Runs a test on the environments with {@code pytest} and Python 3, one environment for each Python version.
+   */
+  @TestOnEnvironments(envs = {VENV_3_8_FULL, VENV_3_9, VENV_3_12})
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.METHOD)
+  private @interface OnPytestPython3Environments {
   }
 
-  @Test
+  /**
+   * Runs a test on all environments, one environment for each Python version.
+   */
+  @TestOnEnvironments(envs = {VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14})
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.METHOD)
+  private @interface OnAllEnvironments {
+  }
+
+  @OnPytestPython3Environments
   public void testUnitTestSubTest() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_1.py", "MyTestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_1.py", "MyTestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("AssertionError", "1 != 0");
@@ -43,18 +76,12 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
         resume();
         waitForPauseOnTestFailure("AssertionError", "1 != 0");
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        //noinspection SpellCheckingInspection
-        return ImmutableSet.of("pytest", "python3");
-      }
     });
   }
 
-  @Test
+  @OnAllEnvironments
   public void testUnitTestFalseIsNotTrue() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_2.py", "MyTestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_2.py", "MyTestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("AssertionError", "False is not true");
@@ -62,9 +89,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testPyTestFalseIsNotTrue() {
-    runPythonTest(new PyTestDebuggingTask("test_case_2.py", "MyTestCase") {
+    runner.get().run(new PyTestDebuggingTask("test_case_2.py", "MyTestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("AssertionError", "False is not true");
@@ -72,9 +99,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testPyTestTwoPlusTwoIsFive() {
-    runPythonTest(new PyTestDebuggingTask("test_case_3.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_3.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("AssertionError", "assert 4 == 5");
@@ -82,41 +109,30 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestPython3Environments
   public void testExceptionInFixtureDecoratorPython3() {
-    runPythonTest(new PyTestDebuggingTask("test_case_4.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_4.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("ZeroDivisionError", "division by zero");
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        //noinspection SpellCheckingInspection
-        return ImmutableSet.of("pytest", "python3");
-      }
     });
   }
 
-  @Test
+  @TestOnEnvironments(envs = VANILLA_2_7)
+  @Disabled(NO_PYTEST_PYTHON_2_ENVIRONMENT)
   public void testExceptionInFixtureDecoratorPython2() {
-    runPythonTest(new PyTestDebuggingTask("test_case_4.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_4.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("ZeroDivisionError", "integer division or modulo by zero");
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        //noinspection SpellCheckingInspection
-        return ImmutableSet.of("pytest", "python2.7");
-      }
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testDontStopOnMissingFixture() {
-    runPythonTest(new PyTestDebuggingTask("test_case_5.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_5.py") {
       @Override
       public void testing() throws Exception {
         waitForTerminate();
@@ -125,9 +141,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
   }
 
   @SuppressWarnings("SpellCheckingInspection")
-  @Test
+  @OnPytestEnvironments
   public void testExceptionInFixtureFromConftest() {
-    runPythonTest(new PyTestDebuggingTask("test_case_6.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_6.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("RuntimeError", "Boom!");
@@ -135,9 +151,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testPyTestExceptionInTearDown() {
-    runPythonTest(new PyTestDebuggingTask("test_case_7.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_7.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("RuntimeError", "Uh-oh...");
@@ -145,9 +161,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testPyTestDontStopOnIgnoredException() {
-    runPythonTest(new PyTestDebuggingTask("test_case_8.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_8.py") {
       @Override
       public void testing() throws Exception {
         waitForTerminate();
@@ -155,9 +171,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testPyTestDontStopOnFailuresMarkedWithSkipAndXfail() {
-    runPythonTest(new PyTestDebuggingTask("test_case_9.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_9.py") {
       @Override
       public void testing() throws Exception {
         waitForTerminate();
@@ -165,24 +181,19 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @TestOnEnvironments(envs = {VENV_3_8_FULL, VENV_3_9})
   public void testPyTestXdist() {
-    runPythonTest(new PyTestDebuggingTask("test_case_10.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_10.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("AssertionError", "assert False");
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        return Collections.singleton("xdist");
-      }
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testErrorInUserCodeCalledFromFixture() {
-    runPythonTest(new PyTestDebuggingTask("test_case_11.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_11.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("IndexError", "list index out of range");
@@ -190,9 +201,9 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnAllEnvironments
   public void testErrorInUserCodeCalledFromSetUp() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_12.py", "MyTestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_12.py", "MyTestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("RuntimeError", "Boom!");
@@ -200,25 +211,19 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestPython3Environments
   public void testUnitTestDontStopOnExpectedError() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_13.py", "ExpectedFailureTestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_13.py", "ExpectedFailureTestCase") {
       @Override
       public void testing() throws Exception {
         waitForTerminate();
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        //noinspection SpellCheckingInspection
-        return ImmutableSet.of("pytest", "python3");
-      }
     });
   }
 
-  @Test
+  @OnAllEnvironments
   public void testTestWithImportError() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_14.py", "MyTestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_14.py", "MyTestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("ModuleNotFoundError", "No module named 'foo'");
@@ -226,75 +231,54 @@ public class PythonUnitTestsDebuggingTest extends PyEnvTestCase {
     });
   }
 
-  @Test
+  @OnPytestPython3Environments
   public void testDidntRaiseExpectedExceptionPython3() {
-    runPythonTest(new PyTestDebuggingTask("test_case_15.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_15.py") {
       @Override
       public void testing() throws Exception {
         waitForPause();
-        Assert.assertTrue(eval("__exception__").getValue().startsWith(
+        assertTrue(eval("__exception__").getValue().startsWith(
           "(<class 'Failed'>, DID NOT RAISE <class 'Exception'>"));
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        //noinspection SpellCheckingInspection
-        return ImmutableSet.of("pytest", "python3");
-      }
     });
   }
 
-  @Test
+  @TestOnEnvironments(envs = VANILLA_2_7)
+  @Disabled(NO_PYTEST_PYTHON_2_ENVIRONMENT)
   public void testDidntRaiseExpectedExceptionPython2() {
-    runPythonTest(new PyTestDebuggingTask("test_case_15.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_15.py") {
       @Override
       public void testing() throws Exception {
         waitForPause();
-        Assert.assertTrue(eval("__exception__").getValue().startsWith(
+        assertTrue(eval("__exception__").getValue().startsWith(
           "(<class 'builtins.Failed'>, DID NOT RAISE <type 'exceptions.Exception'>"));
-      }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        //noinspection SpellCheckingInspection
-        return ImmutableSet.of("pytest", "python2.7");
       }
     });
   }
 
-  @Test
+  @TestOnEnvironments(envs = {VENV_3_8_FULL, VENV_3_9, VENV_3_11, VENV_3_12, VENV_3_14})
   public void testUnitTestUnexpectedExceptionInTestPython3() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_16.py", "TestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_16.py", "TestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("ZeroDivisionError", "division by zero");
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        return Collections.singleton("python3");
-      }
     });
   }
 
-  @Test
+  @TestOnEnvironments(envs = VANILLA_2_7)
   public void testUnitTestUnexpectedExceptionInTestPython2() {
-    runPythonTest(new PyUnitTestDebuggingTask("test_case_16.py", "TestCase") {
+    runner.get().run(new PyUnitTestDebuggingTask("test_case_16.py", "TestCase") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("ZeroDivisionError", "integer division or modulo by zero");
       }
-
-      @Override
-      public @NotNull Set<String> getTags() {
-        return Collections.singleton("python2.7");
-      }
     });
   }
 
-  @Test
+  @OnPytestEnvironments
   public void testStopOnExceptionNotListedInXfailDecorator() {
-    runPythonTest(new PyTestDebuggingTask("test_case_17.py") {
+    runner.get().run(new PyTestDebuggingTask("test_case_17.py") {
       @Override
       public void testing() throws Exception {
         waitForPauseOnTestFailure("ValueError", "invalid literal for int() with base 10: 'Hello, World'");
