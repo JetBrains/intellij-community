@@ -20,8 +20,6 @@ import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorOpenTracker
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
-import com.intellij.openapi.fileEditor.impl.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.launchEditorOpenFuture
 import com.intellij.openapi.fileEditor.impl.selectPreferredTextEditor
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
@@ -303,24 +301,6 @@ abstract class FileEditorManagerEx : FileEditorManager() {
   @Internal
   @RequiresBlockingContext
   abstract fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite
-
-  /** Interim. Use [openBlocking] or [showBlocking]. The removal of the open options deletes this member. */
-  @Internal
-  fun openFile(
-    file: VirtualFile,
-    window: EditorWindow?,
-    options: FileEditorOpenOptions = FileEditorOpenOptions(),
-  ): FileEditorComposite {
-    val request = options.toEditorOpenRequest(file, window, blocking = true)
-    return if (options.waitForCompositeOpen) openBlocking(request) else showBlocking(request)
-  }
-
-  /** Interim. Use [open] or [show]. The removal of the open options deletes this member. */
-  @Internal
-  suspend fun openFile(file: VirtualFile, options: FileEditorOpenOptions = FileEditorOpenOptions()): FileEditorComposite {
-    val request = options.toEditorOpenRequest(file, window = null, blocking = false)
-    return if (options.waitForCompositeOpen) open(request) else show(request)
-  }
 
   /**
    * Legacy synchronous API.

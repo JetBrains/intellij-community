@@ -6,7 +6,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileEditorOpenMode
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.getOpenMode
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
@@ -62,20 +61,3 @@ fun FileEditorOpenRequest.tabPlace(): EditorTabPlace {
     FileEditorOpenMode.NEW_WINDOW -> EditorTabPlace.NewWindow(singleEditor = false)
   }
 }
-
-/** Interim. Use [toEditorOpenRequest]. The removal of the open options deletes this function. */
-@ApiStatus.Internal
-fun buildFileEditorOpenOptions(request: FileEditorOpenRequest, waitForCompositeOpen: Boolean = true): FileEditorOpenOptions =
-  FileEditorOpenOptions(
-    selectAsCurrent = request.selectAsCurrent,
-    reuseOpen = request.reuseOpen,
-    usePreviewTab = request.usePreviewTab,
-    requestFocus = request.requestFocus,
-    pin = request.pin,
-    openMode = when (request.openMode) {
-      FileEditorOpenMode.MANAGED, FileEditorOpenMode.DEFAULT -> FileEditorManagerImpl.OpenMode.DEFAULT
-      FileEditorOpenMode.RIGHT_SPLIT -> FileEditorManagerImpl.OpenMode.RIGHT_SPLIT
-      FileEditorOpenMode.NEW_WINDOW -> FileEditorManagerImpl.OpenMode.NEW_WINDOW
-    },
-    waitForCompositeOpen = waitForCompositeOpen,
-  )

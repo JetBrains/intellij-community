@@ -7704,7 +7704,6 @@ com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjectHotSta
 com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.WelcomeScreenCollector$Event$FrameBecameVisibleEvent
 com.intellij.ide.IdeEventQueue$dispatchEvent$processEventRunnable$1$1$1$1$1
 com.intellij.openapi.fileEditor.impl.EditorsSplitters$Companion
-com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 com.intellij.openapi.fileEditor.impl.EditorEmptyStateComponentController
 com.intellij.openapi.fileEditor.impl.EditorsSplitters$emptyStateComponentController$1
 com.intellij.openapi.fileEditor.impl.EditorEmptyStateComponentControllerKt

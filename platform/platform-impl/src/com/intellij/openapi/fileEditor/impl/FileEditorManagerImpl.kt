@@ -1349,21 +1349,20 @@ open class FileEditorManagerImpl(
   }
 
   /**
-   * Returns the window where [openFile] with the same [options] reuses the editor tab of [file],
+   * Returns the window where [openFile] with the same [request] reuses the editor tab of the file,
    * or null when [openFile] opens a new editor tab.
-   * Requires [OpenMode.DEFAULT] and no explicit [FileEditorOpenOptions.window].
+   * Requires the [EditorTabPlace.Default] place and an original file.
    * The result is a snapshot and can be stale when the caller opens the file.
    */
   @ApiStatus.Internal
   @RequiresEdt
-  fun findWindowToReuse(file: VirtualFile, options: FileEditorOpenOptions): EditorWindow? {
-    require(options.window == null) { "An explicit window is not supported: $options" }
-    require(options.openMode == OpenMode.DEFAULT) { "Only OpenMode.DEFAULT is supported: $options" }
+  fun findWindowToReuse(request: EditorOpenRequest): EditorWindow? {
+    require(request.place == EditorTabPlace.Default) { "Only the default place is supported: $request" }
     check(ClientId.isCurrentlyUnderLocalId) { "The query requires a local client context" }
     check(initJob.isCompleted) { "The editor manager is not initialized" }
+    val file = request.file
     val originalFile = getOriginalFile(file)
     require(originalFile == file) { "$file wraps $originalFile. Pass the original file." }
-    val request = options.toEditorOpenRequest(file, window = null, blocking = false)
     val window = findExistingWindow(request) ?: findCurrentWindow(file)
     return window?.takeIf { it.isFileOpen(file) }
   }
@@ -1523,12 +1522,6 @@ open class FileEditorManagerImpl(
   fun openFileImpl2(window: EditorWindow, file: VirtualFile, focusEditor: Boolean): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
     val activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT
     return openFileBlocking(EditorOpenRequest(file, activation, window.tabPlace())).retrofit()
-  }
-
-  /** Interim. Use [openBlocking] with the place of [window]. The removal of the open options deletes this member. */
-  fun openFileImpl2(window: EditorWindow, file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
-    val request = options.toEditorOpenRequest(file, window, blocking = true)
-    return if (options.waitForCompositeOpen) openBlocking(request) else showBlocking(request)
   }
 
   /** Opens the tab of [request] in [window], at [index]. `-1`: the window chooses the index. It does not wait for the editors. */
