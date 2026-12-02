@@ -5,11 +5,11 @@ import com.intellij.ide.highlighter.ProjectFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.vcs.Executor.debug
 import com.intellij.openapi.vcs.VcsTestUtil
 import com.intellij.openapi.vcs.changes.shelf.ShelveChangesManager
-import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.OpenProjectTaskBuilder
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -24,9 +24,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.io.TempDir
-import java.io.File
 import java.nio.file.Path
 import java.util.Calendar
+import kotlin.io.path.exists
 
 @TestApplication
 class UnshelvedChangelistsCleaningTest {
@@ -90,17 +90,16 @@ class UnshelvedChangelistsCleaningTest {
   }
 
   private fun doTest() {
-    val testDataPath = VcsTestUtil.getTestDataPath() + "/shelf/" + testName
-    val beforeFile = File(testDataPath, "before")
-    val afterFile = File(testDataPath, "after")
-    val afterDir = StandardFileSystems.local().refreshAndFindFileByPath(afterFile.absolutePath)
+    val testDataPath = Path.of(VcsTestUtil.getTestDataPath(), "shelf", testName)
+    val beforeFile = testDataPath.resolve("before")
+    val afterFile = testDataPath.resolve("after")
+    val afterDir = VfsUtil.findFile(afterFile, true)
     assertNotNull(afterDir)
-    val shelfFile = File(project.basePath, ".shelf")
-    FileUtil.createDirectory(shelfFile)
-    FileUtil.copyDir(beforeFile, shelfFile)
-    val shelfDir = StandardFileSystems.local().refreshAndFindFileByPath(shelfFile.absolutePath)
+    val shelfFile = Path.of(project.basePath!!, ".shelf")
+    NioFiles.copyRecursively(beforeFile, shelfFile)
+    val shelfDir = VfsUtil.findFile(shelfFile, true)
     assertNotNull(shelfDir)
-    val beforeXmlInfo = File(testDataPath, "before.xml")
+    val beforeXmlInfo = testDataPath.resolve("before.xml")
     assert(beforeXmlInfo.exists())
     val element = JDOMUtil.load(beforeXmlInfo)
     val shelveChangesManager = ShelveChangesManager.getInstance(project)
