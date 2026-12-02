@@ -3,7 +3,6 @@ package com.intellij.ide.ui
 
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.platform.settings.v2.SettingsContext
-import com.intellij.platform.settings.v2.SettingsKey
 import com.intellij.platform.settings.v2.SettingsMigration
 import com.intellij.platform.settings.v2.SettingsMutationBuilder
 import com.intellij.platform.settings.v2.mutate
@@ -21,37 +20,30 @@ import org.jetbrains.annotations.ApiStatus.Internal
 class NotRoamableUiSettingsImport : SettingsMigration {
   override suspend fun migrate(context: SettingsContext) {
     val state = serviceAsync<NotRoamableUiSettings>().state
-    context.mutate().importValues(context, state).apply()
+    context.mutate().importValues(state).apply()
   }
 }
 
 /**
- * Adds the import of each value of [state] that has a key. See [importIfUnset]. `fontScale` and
- * `overrideLafFontsWasMigrated` have no key, so they stay in the state.
+ * Adds the import of each value of [state] that has a key, as a [setIfUnset][SettingsMutationBuilder.setIfUnset] entry.
+ * `fontScale` and `overrideLafFontsWasMigrated` have no key, so they stay in the state.
  *
  * A font size of `0` or less exists only before the component loads a stored state, because the load repairs it. A
  * presentation mode scale of `0` or less exists only before [UISettings] loads its state. So the import skips both.
  */
-private fun SettingsMutationBuilder.importValues(context: SettingsContext, state: NotRoamableUiOptions): SettingsMutationBuilder {
-  return importIfUnset(context, UISettingsKeys.IDE_ANTIALIASING, state.ideAAType)
-    .importIfUnset(context, UISettingsKeys.EDITOR_ANTIALIASING, state.editorAAType)
-    .importIfUnset(context, UISettingsKeys.CUSTOM_FONT_FACE, state.fontFace)
+private fun SettingsMutationBuilder.importValues(state: NotRoamableUiOptions): SettingsMutationBuilder {
+  return setIfUnset(UISettingsKeys.IDE_ANTIALIASING, state.ideAAType)
+    .setIfUnset(UISettingsKeys.EDITOR_ANTIALIASING, state.editorAAType)
+    .setIfUnset(UISettingsKeys.CUSTOM_FONT_FACE, state.fontFace)
     .let { builder ->
       if (state.fontSize <= 0) builder
-      else builder.importIfUnset(context, UISettingsKeys.CUSTOM_FONT_SIZE, state.fontSize)
+      else builder.setIfUnset(UISettingsKeys.CUSTOM_FONT_SIZE, state.fontSize)
     }
-    .importIfUnset(context, UISettingsKeys.CUSTOM_FONT_ENABLED, state.overrideLafFonts)
-    .importIfUnset(context, UISettingsKeys.IDE_SCALE, state.ideScale)
+    .setIfUnset(UISettingsKeys.CUSTOM_FONT_ENABLED, state.overrideLafFonts)
+    .setIfUnset(UISettingsKeys.IDE_SCALE, state.ideScale)
     .let { builder ->
       if (state.presentationModeIdeScale <= 0) builder
-      else builder.importIfUnset(context, UISettingsKeys.PRESENTATION_MODE_IDE_SCALE, state.presentationModeIdeScale)
+      else builder.setIfUnset(UISettingsKeys.PRESENTATION_MODE_IDE_SCALE, state.presentationModeIdeScale)
     }
-    .importIfUnset(context, UISettingsKeys.SINGLE_STRIPE, state.experimentalSingleStripe)
+    .setIfUnset(UISettingsKeys.SINGLE_STRIPE, state.experimentalSingleStripe)
 }
-
-/**
- * Adds a write of the old [value] for [key] when [context] holds no stored value of [key], and [value] differs from
- * the value that [key] resolves to, which is then its default.
- */
-private fun <T> SettingsMutationBuilder.importIfUnset(context: SettingsContext, key: SettingsKey<T>, value: T): SettingsMutationBuilder =
-  if (key.values(context).isNotEmpty() || key[context] == value) this else set(key, value)
