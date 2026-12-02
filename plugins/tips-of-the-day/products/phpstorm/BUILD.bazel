@@ -1,5 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 ### auto-generated section `dev intellij.tips.phpstorm` start
@@ -10,13 +10,14 @@ content_module_jar(
 ### auto-generated section `dev intellij.tips.phpstorm` end
 
 ### auto-generated section `build intellij.tips.phpstorm` start
-jvm_library(
+ij_plugin_module(
     name = "phpstorm",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.tips.phpstorm",
+    packed_deps = ["@lib//:tips-phpstorm-tips-phpstorm"],
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],

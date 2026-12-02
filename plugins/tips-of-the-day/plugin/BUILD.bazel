@@ -1,4 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
@@ -58,10 +59,36 @@ jvm_library(
 )
 ### auto-generated section `build intellij.tipsOfTheDay.plugin` end
 
+### auto-generated section `plugin intellij.tipsOfTheDay.plugin` start
+ij_plugin(
+    name = "plugin_plugin",
+    descriptor_module = ":plugin",
+    content_modules = [
+        # do not sort,
+        "//plugins/tips-of-the-day:tips",
+        "//plugins/tips-of-the-day/products/goland:goland_plugin_module",
+        "//plugins/tips-of-the-day/products/clion:clion_plugin_module",
+        "//plugins/tips-of-the-day/products/appcode:appcode_plugin_module",
+        "//plugins/tips-of-the-day/products/phpstorm:phpstorm_plugin_module",
+        "//plugins/tips-of-the-day/products/webstorm:webstorm_plugin_module",
+        "//plugins/tips-of-the-day/products/datagrip:datagrip_plugin_module",
+        "//plugins/tips-of-the-day/products/database-plugin:database-plugin_plugin_module",
+        "//plugins/tips-of-the-day/products/big-data-tools:big-data-tools_plugin_module",
+        "//plugins/tips-of-the-day/products/idea:idea_plugin_module",
+        "//plugins/tips-of-the-day/products/idea-community:idea-community_plugin_module",
+        "//plugins/tips-of-the-day/products/pycharm:pycharm_plugin_module",
+        "//plugins/tips-of-the-day/products/pycharm-community:pycharm-community_plugin_module",
+        "//plugins/tips-of-the-day/products/rubymine:rubymine_plugin_module",
+    ],
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.tipsOfTheDay.plugin` end
+
 ### auto-generated section `iml intellij.tipsOfTheDay.plugin` start
 jps_module(
     name = "intellij.tipsOfTheDay.plugin",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "plugin",
 )
 ### auto-generated section `iml intellij.tipsOfTheDay.plugin` end
