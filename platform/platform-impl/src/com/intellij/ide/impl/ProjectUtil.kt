@@ -471,19 +471,22 @@ object ProjectUtil {
    */
   @JvmOverloads
   fun confirmOpenOrAttachProject(project: Project? = null, computed: ProjectAttachProcessor? = null): Int {
+    return confirmOpenOrAttachProject(project, computed, question = null)
+  }
+
+  /**
+   * Asks the question of [confirmOpenOrAttachProject] with the texts of [question], see [OpenProjectTask.windowQuestion].
+   * Without [question], the question has the texts of the platform.
+   */
+  internal fun confirmOpenOrAttachProject(project: Project?, computed: ProjectAttachProcessor?, question: OpenProjectWindowQuestion?): Int {
     var mode = GeneralSettings.getInstance().confirmOpenNewProject
     if (mode == GeneralSettings.OPEN_PROJECT_ASK) {
       if (ApplicationManager.getApplication().isUnitTestMode) return GeneralSettings.OPEN_PROJECT_NEW_WINDOW
       val processor = computed ?: ProjectAttachProcessor.getProcessor(project, null, null)
-      val message = if (processor == null) {
-        IdeBundle.message("prompt.open.project")
-      }
-      else {
-        project?.let { processor.getDescription(it) } ?: IdeBundle.message("prompt.open.project.or.attach")
-      }
+      val texts = windowQuestionTexts(project, processor, question)
       val exitCode = Messages.showDialog(
-        message,
-        IdeBundle.message("prompt.open.project.or.attach.title"), listOfNotNull(
+        texts.message,
+        texts.title, listOfNotNull(
           IdeBundle.message("prompt.open.project.or.attach.button.this.window"),
           IdeBundle.message("prompt.open.project.or.attach.button.new.window"),
           if (processor == null) null else project?.let { processor.getActionText(it) } ?: IdeBundle.message("prompt.open.project.or.attach.button.attach"),
@@ -498,6 +501,23 @@ object ProjectUtil {
       }
     }
     return mode
+  }
+
+  /**
+   * The title and the message of the question about the window: the texts of [question], else the texts of the platform.
+   * The platform message names the attach when [processor] offers one for [project].
+   */
+  @Internal
+  @VisibleForTesting
+  fun windowQuestionTexts(project: Project?, processor: ProjectAttachProcessor?, question: OpenProjectWindowQuestion?): OpenProjectWindowQuestion {
+    if (question != null) return question
+    val message = if (processor == null) {
+      IdeBundle.message("prompt.open.project")
+    }
+    else {
+      project?.let { processor.getDescription(it) } ?: IdeBundle.message("prompt.open.project.or.attach")
+    }
+    return OpenProjectWindowQuestion(IdeBundle.message("prompt.open.project.or.attach.title"), message)
   }
 
   @JvmStatic

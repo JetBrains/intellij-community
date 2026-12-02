@@ -1321,7 +1321,7 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
     }
 
     val processor = ProjectAttachProcessor.getProcessor(projectToClose, projectDir, options.project)
-    when (withContext(Dispatchers.EDT) { ProjectUtil.confirmOpenOrAttachProject(projectToClose, processor) }) {
+    when (withContext(Dispatchers.EDT) { ProjectUtil.confirmOpenOrAttachProject(projectToClose, processor, options.windowQuestion) }) {
       GeneralSettings.OPEN_PROJECT_SAME_WINDOW_ATTACH -> {
         processor?.beforeAttach(options.project)
         attachToProjectAsync(projectToClose = projectToClose, projectDir = projectDir, processor = processor,

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.impl
 
+import com.intellij.ide.IdeBundle
 import com.intellij.mock.MockProject
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
@@ -24,11 +25,13 @@ internal class OpenProjectTaskTest {
     val originalImplOptions = Any()
     val replacementImplOptions = Any()
     val projectToAttach = MockProject(null, disposable)
+    val windowQuestion = OpenProjectWindowQuestion("title", "message")
     val options = OpenProjectTask {
       implOptions = originalImplOptions
       opensFileAfterProjectOpen = true
       initFrameEarlyForNewProject = true
       this.projectToAttach = projectToAttach
+      this.windowQuestion = windowQuestion
     }
 
     assertThat(options.implOptions).isNotSameAs(originalImplOptions)
@@ -36,18 +39,21 @@ internal class OpenProjectTaskTest {
     assertThat(options.opensFileAfterProjectOpen).isTrue()
     assertThat(options.initFrameEarlyForNewProject).isTrue()
     assertThat(options.projectToAttach).isSameAs(projectToAttach)
+    assertThat(options.windowQuestion).isSameAs(windowQuestion)
 
     val derivedOptions = OpenProjectTask(options) { projectName = "derived" }
     assertThat(derivedOptions.effectiveImplOptions).isSameAs(originalImplOptions)
     assertThat(derivedOptions.opensFileAfterProjectOpen).isTrue()
     assertThat(derivedOptions.initFrameEarlyForNewProject).isTrue()
     assertThat(derivedOptions.projectToAttach).isSameAs(projectToAttach)
+    assertThat(derivedOptions.windowQuestion).isSameAs(windowQuestion)
 
     val replacedOptions = derivedOptions.withImplOptions(replacementImplOptions)
     assertThat(replacedOptions.effectiveImplOptions).isSameAs(replacementImplOptions)
     assertThat(replacedOptions.opensFileAfterProjectOpen).isTrue()
     assertThat(replacedOptions.initFrameEarlyForNewProject).isTrue()
     assertThat(replacedOptions.projectToAttach).isSameAs(projectToAttach)
+    assertThat(replacedOptions.windowQuestion).isSameAs(windowQuestion)
 
     val defaultOptions = OpenProjectTask {}
     assertThat(defaultOptions.implOptions).isNotNull()
@@ -55,6 +61,7 @@ internal class OpenProjectTaskTest {
     assertThat(defaultOptions.opensFileAfterProjectOpen).isFalse()
     assertThat(defaultOptions.initFrameEarlyForNewProject).isFalse()
     assertThat(defaultOptions.projectToAttach).isNull()
+    assertThat(defaultOptions.windowQuestion).isNull()
   }
 
   @Test
@@ -62,6 +69,7 @@ internal class OpenProjectTaskTest {
     val project = MockProject(null, disposable)
     val projectToClose = MockProject(null, disposable)
     val projectToAttach = MockProject(null, disposable)
+    val windowQuestion = OpenProjectWindowQuestion("title", "message")
     val callback = ProjectOpenedCallback { _, _ -> }
     val beforeInitTask: (Project) -> Unit = {}
     val beforeOpenTask: suspend (Project) -> Boolean = { true }
@@ -93,6 +101,7 @@ internal class OpenProjectTaskTest {
       opensFileAfterProjectOpen = true
       initFrameEarlyForNewProject = true
       this.projectToAttach = projectToAttach
+      this.windowQuestion = windowQuestion
       line = 3
       column = 4
       projectRootDir = rootDir
@@ -124,12 +133,23 @@ internal class OpenProjectTaskTest {
     assertThat(derived.opensFileAfterProjectOpen).isTrue()
     assertThat(derived.initFrameEarlyForNewProject).isTrue()
     assertThat(derived.projectToAttach).isSameAs(projectToAttach)
+    assertThat(derived.windowQuestion).isSameAs(windowQuestion)
     assertThat(derived.line).isEqualTo(3)
     assertThat(derived.column).isEqualTo(4)
     assertThat(derived.projectRootDir).isEqualTo(rootDir)
     assertThat(derived.processorChooser).isSameAs(processorChooser)
     assertThat(derived.project).isSameAs(project)
     assertThat(derived.createModule).isFalse()
+  }
+
+  @Test
+  fun `the question about the window takes the texts of the task`() {
+    val question = OpenProjectWindowQuestion("title", "message")
+    assertThat(ProjectUtil.windowQuestionTexts(project = null, processor = null, question = question)).isSameAs(question)
+
+    val platformQuestion = ProjectUtil.windowQuestionTexts(project = null, processor = null, question = null)
+    assertThat(platformQuestion.title).isEqualTo(IdeBundle.message("prompt.open.project.or.attach.title"))
+    assertThat(platformQuestion.message).isEqualTo(IdeBundle.message("prompt.open.project"))
   }
 
   @Test

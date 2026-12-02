@@ -5,6 +5,7 @@ package com.intellij.ide.impl
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.NlsContexts
 import com.intellij.projectImport.ProjectOpenedCallback
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
@@ -16,6 +17,17 @@ private data class OpenProjectTaskImplOptions(
   @JvmField val opensFileAfterProjectOpen: Boolean,
   @JvmField val initFrameEarlyForNewProject: Boolean = false,
   @JvmField val projectToAttach: Project? = null,
+  @JvmField val windowQuestion: OpenProjectWindowQuestion? = null,
+)
+
+/**
+ * The texts of the question that asks the user in which window a project opens, see [OpenProjectTask.windowQuestion]:
+ * the [title] of the dialog and its [message].
+ */
+@ApiStatus.Internal
+class OpenProjectWindowQuestion(
+  @JvmField val title: @NlsContexts.DialogTitle String,
+  @JvmField val message: @NlsContexts.DialogMessage String,
 )
 
 private fun Any?.asOpenProjectTaskImplOptions(): OpenProjectTaskImplOptions {
@@ -100,6 +112,15 @@ class OpenProjectTask @ApiStatus.Internal @Deprecated("Use `OpenProjectTask { ..
   @get:ApiStatus.Internal
   val projectToAttach: Project?
     get() = (implOptions as? OpenProjectTaskImplOptions)?.projectToAttach
+
+  /**
+   * The texts of the question about the window, for a caller that opens something other than a project of the user. The
+   * platform asks the question when [projectToClose] is set and no option decides the window. Without this option, the
+   * question has the texts of the platform.
+   */
+  @get:ApiStatus.Internal
+  val windowQuestion: OpenProjectWindowQuestion?
+    get() = (implOptions as? OpenProjectTaskImplOptions)?.windowQuestion
 
   @get:ApiStatus.Internal
   val beforeInit: ((Project) -> Unit)?
@@ -340,6 +361,10 @@ class OpenProjectTaskBuilder @PublishedApi internal constructor() {
   @ApiStatus.Internal
   var projectToAttach: Project? = null
 
+  /** See [OpenProjectTask.windowQuestion]. */
+  @ApiStatus.Internal
+  var windowQuestion: OpenProjectWindowQuestion? = null
+
   /** A shim for Java clients. */
   fun withBeforeOpenCallback(callback: Predicate<Project>) {
     beforeOpenTasks += { callback.test(it) }
@@ -386,6 +411,7 @@ class OpenProjectTaskBuilder @PublishedApi internal constructor() {
     opensFileAfterProjectOpen = base.opensFileAfterProjectOpen
     initFrameEarlyForNewProject = base.initFrameEarlyForNewProject
     projectToAttach = base.projectToAttach
+    windowQuestion = base.windowQuestion
     line = base.line
     column = base.column
     projectRootDir = base.projectRootDir
@@ -417,7 +443,11 @@ class OpenProjectTaskBuilder @PublishedApi internal constructor() {
       preparedToOpenTasks = listOfNotNull(preparedToOpen),
       preventIprLookup, processorChooser,
       implOptions = implOptions.withOpensFileAfterProjectOpen(opensFileAfterProjectOpen)
-        .copy(initFrameEarlyForNewProject = initFrameEarlyForNewProject, projectToAttach = projectToAttach),
+        .copy(
+          initFrameEarlyForNewProject = initFrameEarlyForNewProject,
+          projectToAttach = projectToAttach,
+          windowQuestion = windowQuestion,
+        ),
       projectRootDir, createModule
     )
   }
