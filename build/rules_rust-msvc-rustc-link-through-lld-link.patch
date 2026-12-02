@@ -5,22 +5,27 @@ target it passes link.exe flags such as `/NOLOGO` and `/PDBALTPATH:%_PDB%`. The 
 through `clang-cl`, which rejects them, so every MSVC link fails.
 
 `lld-link` takes link.exe flags, and a `clang-cl` link tool keeps it in the same directory. Pass it as the
-linker, and translate the cc link arguments: keep each `/clang:-Xlinker /clang:<flag>` as `<flag>`, keep the
-library search paths and the input files, and drop the `clang-cl` driver flags.
+linker and translate the cc link arguments. Keep each `/clang:-Xlinker /clang:<flag>` as `<flag>`. Keep
+`/LIBPATH:` flags, `/Brepro` flags for deterministic PE timestamps and PDB GUIDs, and input files. Drop other
+`clang-cl` driver flags.
 
 Drop the `/SUBSYSTEM:` flag of the cc toolchain too. rustc names the subsystem from `#![windows_subsystem]`, and the
 cc link arguments come after its own, so the toolchain's `/SUBSYSTEM:CONSOLE` would win.
+
+When Bazel strips debug info, rustc still passes `/DEBUG` to `lld-link` and embeds a temporary path in the PDB.
+With `/Brepro`, that path changes the PE timestamp on every build. Pass `/DEBUG:NONE` so `lld-link` skips the PDB.
 --- a/rust/private/rustc.bzl
 +++ b/rust/private/rustc.bzl
-@@ -412,6 +412,7 @@ _LinkerConfigInfo = provider(fields = [
+@@ -412,6 +412,8 @@ _LinkerConfigInfo = provider(fields = [
      "action_name",
      "feature_configuration",
      "is_direct_driver",
 +    "msvc_lld_link",
      "rpaths",
      "rust_linker",
++    "strip_debuginfo",
      "target_abi",
-@@ -463,12 +464,21 @@ def _get_linker_config(ctx, crate_type, toolchain, cc_toolchain, feature_configu
+@@ -463,12 +465,23 @@ def _get_linker_config(ctx, crate_type, toolchain, cc_toolchain, feature_configu
      if use_rust_linker and not toolchain.linker:
          fail("No linker available for rustc. Either `rust_toolchain.linker` must be set or a `cc_toolchain` configured for the current configuration.")
  
@@ -41,8 +46,9 @@ cc link arguments come after its own, so the toolchain's `/SUBSYSTEM:CONSOLE` wo
 +        msvc_lld_link = msvc_lld_link,
          rust_linker = toolchain.linker if use_rust_linker else None,
          is_direct_driver = use_rust_linker and toolchain.linker_type == "direct",
++        strip_debuginfo = msvc_lld_link and get_compilation_mode_opts(ctx, toolchain).strip_level != "none",
          target_abi = toolchain.target_abi,
-@@ -480,10 +490,37 @@ def _get_linker_config(ctx, crate_type, toolchain, cc_toolchain, feature_configu
+@@ -480,10 +492,40 @@ def _get_linker_config(ctx, crate_type, toolchain, cc_toolchain, feature_configu
  def _get_linker_path(linker_config):
      if linker_config.rust_linker:
          return linker_config.rust_linker.path
@@ -59,8 +65,9 @@ cc link arguments come after its own, so the toolchain's `/SUBSYSTEM:CONSOLE` wo
 +def _clang_cl_link_args_to_lld_link(args):
 +    """The link arguments of a `clang-cl` link tool, in the form that `lld-link` takes.
 +
-+    `clang-cl` wraps each linker flag as `/clang:-Xlinker /clang:<flag>`, so keep `<flag>`. Keep the library search
-+    paths and the input files too. Drop every other argument: it is a `clang-cl` driver flag, such as `/MT`.
++    `clang-cl` wraps each linker flag as `/clang:-Xlinker /clang:<flag>`, so keep `<flag>`. Keep `/LIBPATH:` flags,
++    `/Brepro` flags for deterministic PE timestamps and PDB GUIDs, and input files. Drop every other argument,
++    because it is a `clang-cl` driver flag such as `/MT`.
 +
 +    Also drop a `/SUBSYSTEM:` flag. rustc names the subsystem itself, from `#![windows_subsystem]`, and it puts these
 +    arguments after its own, so the flag of the cc toolchain would win.
@@ -77,16 +84,20 @@ cc link arguments come after its own, so the toolchain's `/SUBSYSTEM:CONSOLE` wo
 +            forward_next = True
 +        elif arg.upper().startswith(("/LIBPATH:", "-LIBPATH:")) or arg.lower().endswith((".lib", ".obj", ".res")):
 +            lld_link_args.append(arg)
++        elif arg.upper() in ("/BREPRO", "-BREPRO"):
++            lld_link_args.append(arg)
 +    return lld_link_args
  
  def _get_linker_env(linker_config):
      if linker_config.variables == None:
-@@ -537,6 +574,8 @@ def _get_linker_args(linker_config):
+@@ -537,6 +579,10 @@ def _get_linker_args(linker_config):
              action_name = linker_config.action_name,
              variables = linker_config.variables,
          ))
 +    if linker_config.msvc_lld_link:
 +        link_args = _clang_cl_link_args_to_lld_link(link_args)
++        if linker_config.strip_debuginfo:
++            link_args.append("/DEBUG:NONE")
  
      if linker_config.rust_linker:
          # Make sure we include RPATHs for Rust ABI dylibs even when no cc_toolchain.

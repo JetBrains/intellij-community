@@ -191,13 +191,15 @@ common --repo_env BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 common --repo_env BAZEL_NO_APPLE_CPP_TOOLCHAIN=1
 startup --noautodetect_server_javabase
 
-# Clear PATH environment variable to enable remote cache hits on Windows
+# Clear PATH environment variable to enable remote cache hits on Windows.
 #
-# rules_java uses use_default_shell_env=True leading to different PATH values in actions:
+# rules_java and exec actions (C/C++ [for tool], process_wrapper.exe, Cargo build scripts)
+# use use_default_shell_env=True, which builds PATH from LOCALAPPDATA and SYSTEMROOT:
 # C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32;C:\\Windows\\System32\\WindowsPowerShell\\v1.0
 # C:\\Users\\Ilia.Kirianovskii\\AppData\\Local\\Microsoft\\WindowsApps;C:\\WINDOWS;C:\\WINDOWS\\System32;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0
 # https://github.com/bazelbuild/bazel/blob/93cde47ab3236b3b7124b41824f843f3659064de/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java#L162
 common:windows --action_env=PATH=C:\\do-not-use-PATH
+common:windows --host_action_env=PATH=C:\\do-not-use-PATH
 test:windows --test_env=PATH=C:\\Windows\\system32
 
 # Enable compact *.repo_mapping manifest
