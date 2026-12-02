@@ -23,6 +23,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.future.await
@@ -158,13 +159,16 @@ class McpServerSettingsConfigurableTest {
       assertThat(enableCheckBox.isSelected).isFalse()
 
       var modifiedWhileAsking: Boolean? = null
+      val consentAsked = CompletableDeferred<Unit>()
       TestDialogManager.setTestDialog(TestDialog {
         modifiedWhileAsking = configurable.isModified()
+        consentAsked.complete(Unit)
         Messages.NO
       })
 
       enableCheckBox.doClick()
-      UIUtil.dispatchAllInvocationEvents()
+      consentAsked.await()
+      configurable.joinEnableChanges()
 
       assertThat(modifiedWhileAsking).describedAs("the page while the consent is asked").isFalse()
       assertThat(configurable.isModified()).isFalse()
