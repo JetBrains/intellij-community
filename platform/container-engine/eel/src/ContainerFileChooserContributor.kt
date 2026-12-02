@@ -81,6 +81,22 @@ data class ContainerRootInfo(
   val failure: ContainerFailure?,
 )
 
+/**
+ * The result of the last listing of the containers of one saved engine connection, see [ContainerRootsContributor.connectionStatuses].
+ *
+ * @property connectionId the ID of the saved engine connection.
+ * @property connectionName the name of that connection.
+ * @property runningContainers the number of running containers that the listing gave. It is 0 when the listing failed.
+ * @property failure the reason of a failed listing, or null when the engine answered.
+ */
+@ApiStatus.Internal
+data class ContainerConnectionStatus(
+  val connectionId: EngineConnectionId,
+  val connectionName: @NlsSafe String,
+  val runningContainers: Int,
+  val failure: ContainerFailure?,
+)
+
 /** The "Containers" tab of the universal file chooser, with the data of its roots. See [createContainerFileChooserContributor]. */
 @ApiStatus.Internal
 interface ContainerRootsContributor : UniversalFileChooserContributor {
@@ -89,6 +105,12 @@ interface ContainerRootsContributor : UniversalFileChooserContributor {
    * The comment of a failed root shows only [ContainerFailure.summary].
    */
   fun rootInfoOf(rootId: String): ContainerRootInfo?
+
+  /**
+   * Returns the status of each saved engine connection in the last [getRoots], in the saved order.
+   * The list is empty before the first [getRoots]. The function does no I/O.
+   */
+  fun connectionStatuses(): List<ContainerConnectionStatus>
 }
 
 /**
@@ -120,6 +142,7 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  *
  * [getRoots] lists the containers of all connections at the same time, with [com.intellij.platform.containerEngine.ContainerOperations.list].
  * Each listing has the limit [listTimeout]. A connection that fails or does not answer in time gives no roots and a log line.
+ * [connectionStatuses] gives the reason of the failure. It also gives the number of running containers of each other connection.
  * The function does no other engine operation and deploys no IJent. It lists again on each call, so a new dialog shows new roots.
  *
  * A container whose machine has a running session is a real root with its root path.
@@ -135,6 +158,8 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  * The failure stays until the next mount attempt of the root, or until [getRoots] no longer lists the container.
  *
  * The root ID is the root path of the container, see [ContainerEelRoots.descriptorOf].
+ *
+ * The universal file chooser shows no status of a connection. When each saved connection failed, [getNoEntriesText] tells it.
  */
 internal class ContainerFileChooserTab(
   private val environment: ContainerDeployEnvironment,
@@ -148,14 +173,20 @@ internal class ContainerFileChooserTab(
   /** The key is the root ID. The value is the container of the last [getRoots]. [rootInfoOf] and the progress of [mount] read it. */
   private val listedContainers = ConcurrentHashMap<String, ListedContainer>()
 
+  /** The statuses of the connections in the last [getRoots]. */
+  @Volatile
+  private var statuses: List<ContainerConnectionStatus> = emptyList()
+
   override val tabTitle: String
     get() = ContainerEngineEelBundle.message("file.chooser.tab.title")
 
   override suspend fun getRoots(): List<Root> = withContext(Dispatchers.IO) {
     val connections = environment.connections().orEmpty()
-    val containers = coroutineScope {
+    val listings = coroutineScope {
       connections.map { connection -> async { runningContainers(connection) } }.awaitAll()
-    }.flatten()
+    }
+    statuses = listings.map { it.status }
+    val containers = listings.flatMap { it.containers }
     val listedIds = containers.mapTo(HashSet()) { it.rootId }
     mountFailures.keys.retainAll(listedIds)
     listedContainers.keys.retainAll(listedIds)
@@ -169,6 +200,8 @@ internal class ContainerFileChooserTab(
     val container = listedContainers[rootId] ?: return null
     return ContainerRootInfo(container.connection.id, container.connection.name, container.snapshot.image, mountFailures[rootId])
   }
+
+  override fun connectionStatuses(): List<ContainerConnectionStatus> = statuses
 
   override suspend fun getFilteredRoots(path: Path): List<Root> {
     val descriptor = descriptorOrNull(path) ?: return emptyList()
@@ -224,9 +257,15 @@ internal class ContainerFileChooserTab(
 
   override fun getCustomLoadingText(): @Nls String = ContainerEngineEelBundle.message("file.chooser.loading")
 
-  override fun getNoEntriesText(): @Nls String =
-    if (environment.connections().isNullOrEmpty()) ContainerEngineEelBundle.message("file.chooser.no.connections")
-    else ContainerEngineEelBundle.message("file.chooser.no.running.containers")
+  /** The text tells that no connection is saved, that each connection of the last [getRoots] failed, or that no container runs. */
+  override fun getNoEntriesText(): @Nls String {
+    val lastStatuses = statuses
+    return when {
+      environment.connections().isNullOrEmpty() -> ContainerEngineEelBundle.message("file.chooser.no.connections")
+      lastStatuses.isNotEmpty() && lastStatuses.all { it.failure != null } -> ContainerEngineEelBundle.message("file.chooser.engines.unavailable")
+      else -> ContainerEngineEelBundle.message("file.chooser.no.running.containers")
+    }
+  }
 
   private class ListedContainer(val connection: EngineConnection, val snapshot: ContainerSnapshot, val descriptor: ContainerEelDescriptor) {
     val rootId: String get() = descriptor.rootPathString
@@ -234,12 +273,19 @@ internal class ContainerFileChooserTab(
     val name: @NlsSafe String get() = snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId }
   }
 
-  /** Returns the running containers of [connection]. A failure gives an empty list and a log line. */
-  private suspend fun runningContainers(connection: EngineConnection): List<ListedContainer> {
+  /** The running containers of [connection] in one listing, or the reason of a failed listing. */
+  private class ConnectionListing(val connection: EngineConnection, val containers: List<ListedContainer>, val failure: ContainerFailure?) {
+    val status: ContainerConnectionStatus
+      get() = ContainerConnectionStatus(connection.id, connection.name, containers.size, failure)
+  }
+
+  /** Returns the running containers of [connection]. A failure gives no container, the reason of the failure and a log line. */
+  private suspend fun runningContainers(connection: EngineConnection): ConnectionListing {
     val provider = environment.findProvider(connection.providerId)
     if (provider == null) {
       LOG.debug { "The IDE has no provider ${connection.providerId} for the connection ${connection.id}" }
-      return emptyList()
+      val headline = ContainerEngineEelBundle.message("container.provider.not.found", connection.name, connection.providerId.value)
+      return failed(connection, ContainerFailure(summaryOf(ContainerEelUnavailableException.Reason.PROVIDER_NOT_FOUND), headline))
     }
     val result = try {
       withTimeoutOrNull(listTimeout) {
@@ -255,20 +301,35 @@ internal class ContainerFileChooserTab(
     catch (e: Exception) {
       rethrowControlFlowException(e)
       LOG.warn("Cannot list the containers of the connection ${connection.id}", e)
-      return emptyList()
+      val headline = ContainerEngineEelBundle.message("container.list.failed")
+      return failed(connection, ContainerFailure(summaryOf(ContainerEelUnavailableException.Reason.FAILURE), headline, listOfNotNull(e.message)))
     }
-    when (result) {
-      null -> {
-        LOG.warn("The connection ${connection.id} did not list its containers in $listTimeout")
-        return emptyList()
-      }
-      is EngineResult.Success -> return result.value.mapNotNull { snapshot -> listed(connection, snapshot) }
-      EngineResult.Unsupported, is EngineResult.MissingPrerequisite, EngineResult.MissingContainer, is EngineResult.Failure -> {
-        LOG.debug { "Cannot list the containers of the connection ${connection.id}: ${describe(result)}" }
-        return emptyList()
-      }
+    if (result == null) {
+      LOG.warn("The connection ${connection.id} did not list its containers in $listTimeout")
+      val seconds = listTimeout.inWholeSeconds.coerceAtLeast(1).toString()
+      val headline = ContainerEngineEelBundle.message("container.list.timeout", seconds)
+      return failed(connection, ContainerFailure(ContainerEngineEelBundle.message("container.summary.no.answer"), headline))
     }
+    val failure = when (result) {
+      is EngineResult.Success -> return ConnectionListing(connection, result.value.mapNotNull { snapshot -> listed(connection, snapshot) }, null)
+      EngineResult.Unsupported -> ContainerFailure(
+        summaryOf(ContainerEelUnavailableException.Reason.UNSUPPORTED),
+        ContainerEngineEelBundle.message("container.list.unsupported"),
+      )
+      is EngineResult.MissingPrerequisite -> ContainerFailure(summaryOf(ContainerEelUnavailableException.Reason.MISSING_PREREQUISITE), result.reason)
+      // The list operation names no container, so the engine must not give this result.
+      EngineResult.MissingContainer -> ContainerFailure(
+        summaryOf(ContainerEelUnavailableException.Reason.FAILURE),
+        ContainerEngineEelBundle.message("container.list.failed"),
+      )
+      is EngineResult.Failure -> result.toContainerFailure(connection)
+    }
+    LOG.debug { "Cannot list the containers of the connection ${connection.id}: ${describe(result)}" }
+    return failed(connection, failure)
   }
+
+  private fun failed(connection: EngineConnection, failure: ContainerFailure): ConnectionListing =
+    ConnectionListing(connection, emptyList(), failure)
 
   private fun listed(connection: EngineConnection, snapshot: ContainerSnapshot): ListedContainer? {
     when (snapshot.state) {

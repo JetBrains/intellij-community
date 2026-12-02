@@ -118,19 +118,19 @@ internal fun <T> EngineResult<T>.valueOrThrow(connection: EngineConnection, desc
     )
     is EngineResult.MissingPrerequisite -> throw unavailable(Reason.MISSING_PREREQUISITE, reason)
     EngineResult.MissingContainer -> throw missingContainer(connection, descriptor)
-    is EngineResult.Failure -> throw ContainerEelUnavailableException(
-      Reason.FAILURE,
-      ContainerFailure(
-        summaryOf(Reason.FAILURE),
-        when (val code = exitCode) {
-          null -> ContainerEngineEelBundle.message("container.engine.failed.no.exit.code", connection.name)
-          else -> ContainerEngineEelBundle.message("container.engine.failed", connection.name, code.toString())
-        },
-        outputTail(stderr),
-      ),
-      null,
-    )
+    is EngineResult.Failure -> throw ContainerEelUnavailableException(Reason.FAILURE, toContainerFailure(connection), null)
   }
+
+/** Returns the failure of an engine operation of [connection], with the exit code in the headline and the end of the stderr in the details. */
+internal fun EngineResult.Failure.toContainerFailure(connection: EngineConnection): ContainerFailure =
+  ContainerFailure(
+    summaryOf(Reason.FAILURE),
+    when (val code = exitCode) {
+      null -> ContainerEngineEelBundle.message("container.engine.failed.no.exit.code", connection.name)
+      else -> ContainerEngineEelBundle.message("container.engine.failed", connection.name, code.toString())
+    },
+    outputTail(stderr),
+  )
 
 /**
  * Returns true when the result of an inspect operation shows that the container stopped or that somebody removed it.

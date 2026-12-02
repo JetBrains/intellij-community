@@ -446,4 +446,94 @@ class ContainerFileChooserTabTest {
     assertEquals(listOf(webRoot), tab.getFilteredRoots(Path.of(webRoot, "workspace")).map { it.id })
     assertEquals(emptyList<Root>(), tab.getFilteredRoots(Path.of("/home/user")))
   }
+
+  @Test
+  fun `the statuses give the number of running containers and the reason of each failed listing`(): Unit = timeoutRunBlocking {
+    val empty = EngineConnection(EngineConnectionId("empty"), "Empty", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+    val failing = EngineConnection(EngineConnectionId("failing"), "Failing", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+    val hanging = EngineConnection(EngineConnectionId("hanging"), "Hanging", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
+    val noProvider = EngineConnection(EngineConnectionId("other"), "Other", EngineProviderId("other"), FakeAccessEnvironment, emptyMap())
+    val docker = FakeProvider(DOCKER_PROVIDER_ID) { connection ->
+      when (connection.id) {
+        empty.id -> EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerStopped)) })
+        failing.id -> EngineResult.Success(ListOnlyOperations { EngineResult.Failure(1, "Cannot connect to the Docker daemon") })
+        hanging.id -> EngineResult.Success(ListOnlyOperations { awaitCancellation() })
+        else -> EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerWeb, dockerStopped)) })
+      }
+    }
+    val environment = FakeEnvironment(listOf(dockerConnection, empty, failing, hanging, noProvider), docker)
+    val tab = tab(environment, timeout = 200.milliseconds)
+    assertEquals(emptyList<ContainerConnectionStatus>(), tab.connectionStatuses())
+
+    tab.getRoots()
+
+    assertEquals(
+      listOf(
+        ContainerConnectionStatus(dockerConnection.id, "Local Docker", 1, null),
+        ContainerConnectionStatus(empty.id, "Empty", 0, null),
+        ContainerConnectionStatus(
+          failing.id, "Failing", 0,
+          ContainerFailure(
+            "Engine failed",
+            ContainerEngineEelBundle.message("container.engine.failed", "Failing", "1"),
+            listOf("Cannot connect to the Docker daemon"),
+          ),
+        ),
+        ContainerConnectionStatus(
+          hanging.id, "Hanging", 0,
+          ContainerFailure("Engine did not answer", ContainerEngineEelBundle.message("container.list.timeout", "1")),
+        ),
+        ContainerConnectionStatus(
+          noProvider.id, "Other", 0,
+          ContainerFailure("Container engine not available", ContainerEngineEelBundle.message("container.provider.not.found", "Other", "other")),
+        ),
+      ),
+      tab.connectionStatuses(),
+    )
+    assertEquals("The engine did not answer in 1 seconds.", ContainerEngineEelBundle.message("container.list.timeout", "1"))
+    // Some connections answered, so the text tells that no container runs.
+    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.running.containers"), tab.getNoEntriesText())
+  }
+
+  @Test
+  fun `the statuses follow the last listing`(): Unit = timeoutRunBlocking {
+    var result: EngineResult<List<ContainerSnapshot>> = EngineResult.MissingPrerequisite("Start the Podman machine.")
+    val environment = FakeEnvironment(
+      listOf(podmanConnection),
+      FakeProvider(PODMAN_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { result }) },
+    )
+    val tab = tab(environment)
+
+    tab.getRoots()
+    assertEquals(
+      listOf(ContainerConnectionStatus(podmanConnection.id, "Podman machine", 0, ContainerFailure("Missing prerequisite", "Start the Podman machine."))),
+      tab.connectionStatuses(),
+    )
+
+    result = EngineResult.Success(listOf(podmanApi, podmanStopped))
+    tab.getRoots()
+    assertEquals(listOf(ContainerConnectionStatus(podmanConnection.id, "Podman machine", 1, null)), tab.connectionStatuses())
+  }
+
+  @Test
+  fun `the no-entries text tells that no engine answered when each connection failed`(): Unit = timeoutRunBlocking {
+    val environment = FakeEnvironment(
+      listOf(dockerConnection, podmanConnection),
+      FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { EngineResult.Unsupported }) },
+      FakeProvider(PODMAN_PROVIDER_ID) { throw IllegalStateException("A broken connector") },
+    )
+    val tab = tab(environment)
+
+    assertEquals(emptyList<Root>(), tab.getRoots())
+
+    assertEquals(
+      listOf(
+        ContainerFailure("Not supported by the engine", ContainerEngineEelBundle.message("container.list.unsupported")),
+        ContainerFailure("Engine failed", ContainerEngineEelBundle.message("container.list.failed"), listOf("A broken connector")),
+      ),
+      tab.connectionStatuses().map { it.failure },
+    )
+    assertEquals(ContainerEngineEelBundle.message("file.chooser.engines.unavailable"), tab.getNoEntriesText())
+    assertEquals("The IDE cannot list the containers of the saved engine connections.", tab.getNoEntriesText())
+  }
 }
