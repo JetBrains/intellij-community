@@ -31,7 +31,7 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.walk
 
-class DownloadJDKException : SetupException("JDK list is empty")
+class DownloadJDKException(message: String) : SetupException(message)
 
 object JdkDownloaderFacade {
 
@@ -46,16 +46,23 @@ object JdkDownloaderFacade {
 
   const val MINIMUM_JDK_FILES_COUNT: Int = 42
 
-  fun jdkDownloader(version: String, jdks: Iterable<JdkDownloadItem> = allJdks, jbr: Boolean = false): JdkDownloadItem {
-    val jdkName =
-      when (jbr) {
-        true -> "jbr"
-        else -> "corretto"
-      }
+  private val preferredVendors = listOf("corretto", "liberica")
 
-    return jdks.singleOrNull {
-      it.jdk.sharedIndexAliases.contains("$jdkName-$version")
-    } ?: throw DownloadJDKException()
+  fun jdkDownloader(version: String, jdks: Iterable<JdkDownloadItem> = allJdks, jbr: Boolean = false): JdkDownloadItem {
+    val jdkList = jdks.toList()
+    val aliases = if (jbr) listOf("jbr-$version") else preferredVendors.map { "$it-$version" }
+    logOutput("Preferred JDK vendors: $aliases")
+    return jdkList
+             .firstOrNull { jdk -> jdk.jdk.sharedIndexAliases.any(aliases::contains) }
+             ?.also { logOutput("The test uses JDK '${it.jdk}'") }
+           ?: throw DownloadJDKException(describeJdkLookupFailure(aliases, jdkList))
+  }
+
+  private fun describeJdkLookupFailure(aliases: List<String>, jdkList: List<JdkDownloadItem>): String = buildString {
+    append("No single JDK with the aliases `$aliases` is available. ")
+    append("The target is ${targetJdkPredicate()}. ")
+    if (jdkList.isEmpty()) append("The JDK list is empty: the feed has no JDK for this platform, or its download failed.")
+    else append("The aliases for this platform: ${jdkList.flatMap { it.jdk.sharedIndexAliases }.toSortedSet().joinToString()}.")
   }
 
   val allJdks: List<JdkDownloadItem>
