@@ -149,7 +149,8 @@ public class XDebuggerTreePopup<D> extends XDebuggerPopupPanel {
       .setModalContext(false)
       .setMovable(true)
       .setDimensionServiceKey(myProject, DIMENSION_SERVICE_KEY, false)
-      .setMayBeParent(true)
+      // Skip this popup when choosing an owner for Inspect. OwnerOptional discards JWindow owners.
+      .setMayBeParent(false)
       .setCancelOnOtherWindowOpen(true)
       .setCancelKeyEnabled(false)
       .setKeyEventHandler(event -> {

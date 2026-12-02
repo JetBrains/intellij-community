@@ -469,7 +469,8 @@ public abstract class XDebuggerEditorBase implements Expandable {
 
     myExpandedPopup = JBPopupFactory.getInstance()
       .createComponentPopupBuilder(component, expressionEditor.getPreferredFocusedComponent())
-      .setMayBeParent(true)
+      // Skip this popup when choosing an owner for Paste from History. OwnerOptional discards JWindow owners.
+      .setMayBeParent(false)
       .setFocusable(true)
       .setResizable(true)
       .setRequestFocus(true)
