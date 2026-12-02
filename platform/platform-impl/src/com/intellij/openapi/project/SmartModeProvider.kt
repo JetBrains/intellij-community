@@ -31,7 +31,7 @@ interface SmartModeProvider {
    * When the result is false, the dumb mode of [DumbService] can still stay.
    * For example, a frontend provider reports smart mode while [DumbService] mirrors the dumb mode of the backend.
    *
-   * The method must be thread safe and cheap. Completion calls it from a background thread in a read action.
+   * The method must be thread safe and cheap. A caller can call it from any thread, also in a read action.
    */
   fun isDumbModeEndless(project: Project): Boolean = false
 
