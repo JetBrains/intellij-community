@@ -26,5 +26,6 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="intellij.platform.lang" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.basic.plugin" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.python.technology" scope="RUNTIME" />
   </component>
 </module>

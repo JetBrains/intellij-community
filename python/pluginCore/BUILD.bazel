@@ -1092,6 +1092,7 @@ jvm_library(
         "//plugins/toml/basic-plugin",
         "//platform/lang-api:lang",
         "//python/basic-plugin",
+        "//python/basic-plugin/technology",
     ],
 )
 ### auto-generated section `build intellij.python.community.plugin` end
