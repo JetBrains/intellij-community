@@ -424,6 +424,175 @@ class PySubtypingTypeTest : PyCodeInsightTestCase() {
   }
 
   @Nested
+  @TestFor(issues = ["PY-90231"])
+  inner class NumericTowerOfInferredTypes {
+
+    @Test
+    fun `list comprehension of float calls has the type of a list display of float`() = test("""
+      def f(xs: list[str]) -> None:
+          expr = [float(x) for x in xs]
+      #   └ TYPE list[float | int]
+      """.trimIndent())
+
+    @Test
+    fun `dict comprehension with float values has the type of a dict display with float values`() = test("""
+      def f(xs: list[str]) -> None:
+          expr = {x: float(x) for x in xs}
+      #   └ TYPE dict[str, float | int]
+      """.trimIndent())
+
+    @Test
+    fun `list comprehension of tuple literals has the type of a list display of tuple literals`() = test("""
+      def f(xs: list[str]) -> None:
+          expr = [(1, "a") for x in xs]
+      #   └ TYPE list[tuple[int, str]]
+      """.trimIndent())
+
+    @Test
+    fun `list comprehension of float calls returned as list of float`() = test("""
+      def f(xs: list[str]) -> list[float]:
+          return [float(x) for x in xs]
+      """.trimIndent())
+
+    @Test
+    fun `set comprehension of float calls returned as set of float`() = test("""
+      def f(xs: list[str]) -> set[float]:
+          return {float(x) for x in xs}
+      """.trimIndent())
+
+    @Test
+    fun `dict comprehension through a variable returned as dict with float values`() = test("""
+      def f(xs: list[str]) -> dict[str, float]:
+          d = {x: float(x) for x in xs}
+          return d
+      """.trimIndent())
+
+    @Test
+    fun `dict comprehension through a variable passed as dict with float values`() = test("""
+      def g(arg: dict[str, float]) -> None: ...
+
+      def f(xs: list[str]) -> None:
+          d = {x: 20.0 for x in xs}
+          g(d)
+      """.trimIndent())
+
+    @Test
+    fun `list comprehension of complex calls through a variable returned as list of complex`() = test("""
+      def f(xs: list[str]) -> list[complex]:
+          result = [complex(x) for x in xs]
+          return result
+      """.trimIndent())
+
+    @Test
+    fun `list of float through a variable assigned to an attribute of list of float`() = test("""
+      class A:
+          rates: list[float] = []
+
+      def f(a: A, xs: list[str]) -> None:
+          rates = [float(x) for x in xs]
+          a.rates = rates
+      """.trimIndent())
+
+    @Test
+    fun `list of float through a variable as a TypedDict value of list of float`() = test("""
+      from typing import TypedDict
+
+      class TD(TypedDict):
+          rates: list[float]
+
+      def f(xs: list[str]) -> TD:
+          rates = [float(x) for x in xs]
+          return {"rates": rates}
+      """.trimIndent())
+
+    @Test
+    fun `unannotated list of float overrides an inherited list of float`() = test("""
+      class A:
+          rates: list[float] = []
+
+      class B(A):
+          rates = [float(x) for x in "12"]
+      """.trimIndent())
+
+    @Test
+    fun `list of float attribute matches a mutable list of float protocol member`() = test("""
+      from typing import Protocol
+
+      class HasRates(Protocol):
+          rates: list[float]
+
+      class C:
+          def __init__(self, xs: list[str]) -> None:
+              self.rates = [float(x) for x in xs]
+
+      def g(x: HasRates) -> None: ...
+
+      def f(xs: list[str]) -> None:
+          g(C(xs))
+      """.trimIndent())
+
+    @Test
+    fun `float attribute matches a mutable float protocol member`() = test("""
+      from typing import Protocol
+
+      class HasRate(Protocol):
+          rate: float
+
+      class C:
+          def __init__(self) -> None:
+              self.rate = float(1)
+
+      def g(x: HasRate) -> None: ...
+
+      g(C())
+      """.trimIndent())
+
+    @Test
+    fun `int attribute does not match a mutable float protocol member`() = test("""
+      from typing import Protocol
+
+      class HasRate(Protocol):
+          rate: float
+
+      class C:
+          def __init__(self) -> None:
+              self.rate = int(1)
+
+      def g(x: HasRate) -> None: ...
+
+      g(C()) # WARNING Expected type 'HasRate', got 'C' instead
+      """.trimIndent())
+
+    @Test
+    fun `list of int through a variable does not match list of float`() = test("""
+      def f(xs: list[str]) -> list[float]:
+          result = [int(x) for x in xs]
+          return result # WARNING Expected type 'list[float | int]', got 'list[int]' instead
+      """.trimIndent())
+
+    @Test
+    fun `list of float through a variable does not match list of int`() = test("""
+      def f(xs: list[str]) -> list[int]:
+          result = [float(x) for x in xs]
+          return result # WARNING Expected type 'list[int]', got 'list[float | int]' instead
+      """.trimIndent())
+
+    @Test
+    fun `list of float through a variable does not match list of complex`() = test("""
+      def f(xs: list[str]) -> list[complex]:
+          result = [float(x) for x in xs]
+          return result # WARNING Expected type 'list[complex | float | int]', got 'list[float | int]' instead
+      """.trimIndent())
+
+    @Test
+    fun `list of complex through a variable does not match list of float`() = test("""
+      def f(xs: list[str]) -> list[float]:
+          result = [complex(x) for x in xs]
+          return result # WARNING Expected type 'list[float | int]', got 'list[complex | float | int]' instead
+      """.trimIndent())
+  }
+
+  @Nested
   inner class VarPositionalKeywordParamAssignment {
 
     @Test

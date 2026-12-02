@@ -11,7 +11,6 @@ import com.jetbrains.python.psi.PyKeyValueExpression;
 import com.jetbrains.python.psi.types.PyAnyType;
 import com.jetbrains.python.psi.types.PyClassType;
 import com.jetbrains.python.psi.types.PyCollectionTypeImpl;
-import com.jetbrains.python.psi.types.PyLiteralType;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.TypeEvalContext;
@@ -50,9 +49,9 @@ public class PyDictCompExpressionImpl extends PyComprehensionElementImpl impleme
       return new PyCollectionTypeImpl(dictionary.getPyClass(), false, new SmartList<>(keyType, valueType));
     }
     if (resultExpr instanceof PyKeyValueExpression keyValue) {
-      final PyType keyType = PyLiteralType.upcastLiteralToClass(keyValue.getKey().getType(context));
+      final PyType keyType = PyTypeUtil.widenLiteralAndNumeric(keyValue.getKey().getType(context));
       PyExpression value = keyValue.getValue();
-      final var valueType = value != null ? PyLiteralType.upcastLiteralToClass(value.getType(context)) : null;
+      final var valueType = value != null ? PyTypeUtil.widenLiteralAndNumeric(value.getType(context)) : null;
       return new PyCollectionTypeImpl(dictionary.getPyClass(), false, new SmartList<>(keyType, valueType));
     }
     return dictionary;

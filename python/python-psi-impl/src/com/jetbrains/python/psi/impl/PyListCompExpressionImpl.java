@@ -23,8 +23,8 @@ import com.jetbrains.python.psi.PyListCompExpression;
 import com.jetbrains.python.psi.types.PyAnyType;
 import com.jetbrains.python.psi.types.PyClassType;
 import com.jetbrains.python.psi.types.PyCollectionTypeImpl;
-import com.jetbrains.python.psi.types.PyLiteralType;
 import com.jetbrains.python.psi.types.PyType;
+import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -48,7 +48,7 @@ public class PyListCompExpressionImpl extends PyComprehensionElementImpl impleme
     final PyBuiltinCache cache = PyBuiltinCache.getInstance(this);
     final PyClass list = cache.getClass("list");
     if (resultExpr != null && list != null) {
-      final PyType elementType = PyLiteralType.upcastLiteralToClass(getResultElementType(resultExpr, context));
+      final PyType elementType = PyTypeUtil.widenLiteralAndNumeric(getResultElementType(resultExpr, context));
       return new PyCollectionTypeImpl(list, false, Collections.singletonList(elementType));
     }
     final PyClassType listType = cache.getListType();
