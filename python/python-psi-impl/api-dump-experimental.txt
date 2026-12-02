@@ -20,8 +20,6 @@
 - createPyRenameElementQuickFix(com.intellij.psi.PsiElement):com.intellij.codeInspection.LocalQuickFix
 - s:getInstance():com.jetbrains.python.PythonUiService
 - invokeInplaceRename(com.intellij.openapi.editor.Editor,com.intellij.psi.PsiNameIdentifierOwner,com.jetbrains.python.PythonUiService$InplaceRenameListener):Z
-- openTextEditor(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.editor.Editor
-- openTextEditor(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile,I):com.intellij.openapi.editor.Editor
 - openTextEditor(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement):com.intellij.openapi.editor.Editor
 - runRenameProcessor(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,java.lang.String,Z,Z):V
 - showBalloonError(com.intellij.openapi.project.Project,java.lang.String):V

@@ -103,16 +103,9 @@ public final class PythonUiServiceImpl extends PythonUiService {
     return openTextEditor(project, file.getVirtualFile());
   }
 
-  @Override
-  public Editor openTextEditor(@NotNull Project project, @NotNull VirtualFile virtualFile) {
+  private static Editor openTextEditor(@NotNull Project project, @NotNull VirtualFile virtualFile) {
     return FileEditorManager.getInstance(project).openTextEditor(
       new OpenFileDescriptor(project, virtualFile), true);
-  }
-
-  @Override
-  public Editor openTextEditor(@NotNull Project project, @NotNull VirtualFile virtualFile, int offset) {
-    return FileEditorManager.getInstance(project).openTextEditor(
-      new OpenFileDescriptor(project, virtualFile, offset), true);
   }
 
   @Override

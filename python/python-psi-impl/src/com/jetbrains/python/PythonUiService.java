@@ -13,7 +13,6 @@ import com.intellij.openapi.util.NlsContexts.HintText;
 import com.intellij.openapi.util.NlsContexts.ListItem;
 import com.intellij.openapi.util.NlsContexts.PopupContent;
 import com.intellij.openapi.util.Pair;
-import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiNameIdentifierOwner;
 import com.jetbrains.python.psi.PyCallExpression;
@@ -37,14 +36,6 @@ public class PythonUiService {
   public void showBalloonError(Project project, @PopupContent String message) { }
 
   public Editor openTextEditor(@NotNull Project project, PsiElement anchor) {
-    return null;
-  }
-
-  public Editor openTextEditor(@NotNull Project project, VirtualFile virtualFile) {
-    return null;
-  }
-
-  public Editor openTextEditor(@NotNull Project project, VirtualFile virtualFile, int offset) {
     return null;
   }
 
