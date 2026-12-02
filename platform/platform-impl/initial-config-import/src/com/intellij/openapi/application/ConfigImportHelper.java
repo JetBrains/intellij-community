@@ -1347,7 +1347,15 @@ public final class ConfigImportHelper {
     return result;
   }
 
-  public static void migratePlugins(Path newPluginsDir, List<IdeaPluginDescriptor> descriptors, Logger log) throws IOException {
+  /**
+   * @return the IDs of plugins whose artifacts were copied
+   */
+  public static @NotNull Set<PluginId> migratePlugins(
+    Path newPluginsDir,
+    List<IdeaPluginDescriptor> descriptors,
+    Logger log
+  ) throws IOException {
+    var copiedPluginIds = new HashSet<PluginId>();
     for (var descriptor : descriptors) {
       var pluginPath = descriptor.getPluginPath();
       var pluginId = descriptor.getPluginId();
@@ -1365,7 +1373,9 @@ public final class ConfigImportHelper {
         Files.createDirectories(newPluginsDir);
         Files.copy(pluginPath, target);
       }
+      copiedPluginIds.add(pluginId);
     }
+    return copiedPluginIds;
   }
 
   /// @param plugins elements for which updates are successfully processed are \_removed\_ from the list; broken plugins are removed too

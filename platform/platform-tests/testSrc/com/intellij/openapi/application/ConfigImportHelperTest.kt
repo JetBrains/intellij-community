@@ -8,6 +8,8 @@ import com.intellij.ide.ConfigImportOptions
 import com.intellij.ide.ConfigImportSettings
 import com.intellij.ide.SpecialConfigFiles
 import com.intellij.ide.plugins.DisabledPluginsState.Companion.saveDisabledPluginsAndInvalidate
+import com.intellij.ide.plugins.IdeaPluginDescriptor
+import com.intellij.ide.plugins.PluginNode
 import com.intellij.ide.plugins.marketplace.MarketplacePluginDownloadService
 import com.intellij.ide.plugins.marketplace.utils.MarketplaceCustomizationService
 import com.intellij.ide.startup.StartupActionScriptManager
@@ -24,6 +26,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.util.BuildNumber
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.testFramework.plugins.buildMainJar
 import com.intellij.platform.testFramework.plugins.buildZip
@@ -262,6 +265,31 @@ class ConfigImportHelperTest {
     val newPluginsDir = newConfigDir.resolve("plugins")
     configImport.doImport(oldConfigDir, newConfigDir, options)
     assertThat(newPluginsDir).isDirectoryContaining { it.name == "my-plugin.jar" }
+  }
+
+  @Test fun `reports only copied plugin IDs`() {
+    fun pluginAt(id: String, path: Path): IdeaPluginDescriptor = object : IdeaPluginDescriptor by PluginNode(PluginId.getId(id)) {
+      override fun getPluginPath(): Path = path
+      override fun getOrganization(): @NlsSafe String? {
+        return super.getOrganization()
+      }
+    }
+
+    val oldPluginsDir = newTempDir("oldPlugins")
+    val jar = oldPluginsDir.resolve("jar-plugin.jar")
+    jar.writeText("plugin jar")
+    val directory = oldPluginsDir.resolve("directory-plugin").createDirectories()
+    directory.resolve("content.txt").writeText("plugin content")
+    val jarPlugin = pluginAt("jar-plugin", jar)
+    val directoryPlugin = pluginAt("directory-plugin", directory)
+    val pluginWithoutPath = PluginNode(PluginId.getId("plugin-without-path"))
+    val newPluginsDir = newTempDir("newConfig").resolve("plugins")
+
+    val copiedIds = ConfigImportHelper.migratePlugins(newPluginsDir, listOf(jarPlugin, pluginWithoutPath, directoryPlugin), LOG)
+
+    assertThat(copiedIds).containsExactlyInAnyOrder(jarPlugin.pluginId, directoryPlugin.pluginId)
+    assertThat(newPluginsDir.resolve("jar-plugin.jar")).hasContent("plugin jar")
+    assertThat(newPluginsDir.resolve("directory-plugin/content.txt")).hasContent("plugin content")
   }
 
   @Test fun `download incompatible plugin`() {
