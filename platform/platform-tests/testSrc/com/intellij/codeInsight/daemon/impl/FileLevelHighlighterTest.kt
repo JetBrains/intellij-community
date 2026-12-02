@@ -1,24 +1,47 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl
 
+import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.codeInsight.intention.impl.FileLevelIntentionComponent
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.MarkupModelEx
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
+import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.UsePMarkerImplementation
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.ui.EditorNotificationPanel
+import com.intellij.ui.EditorNotificationProvider
+import com.intellij.ui.EditorNotifications
+import com.intellij.ui.EditorNotificationsImpl
+import com.intellij.ui.HyperlinkLabel
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import java.util.function.Function
+import javax.swing.JComponent
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
@@ -42,6 +65,68 @@ internal class FileLevelHighlighterTest {
   @UsePMarkerImplementation(false)
   fun `legacy cleanup preserves a highlighter transferred to another result`(cleanup: Cleanup): Unit = timeoutRunBlocking {
     checkCleanup(cleanup)
+  }
+
+  @Test
+  fun `the intention menu lists the fix of a file-level highlight once`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    // the banner computes its links in the smart mode, and a project that is not open stays dumb
+    IndexingTestUtil.suspendUntilIndexesAreReady(project)
+    EditorNotificationProvider.EP_NAME.getPoint(project).registerExtension(LinkPanelProvider(), disposable)
+    val (textEditor, psiFile) = withContext(Dispatchers.EDT) {
+      val textEditor = managerFixture.get().openFile(LightVirtualFile("test.txt", "text"), true).filterIsInstance<TextEditor>().single()
+      val psiFile = checkNotNull(PsiDocumentManager.getInstance(project).getPsiFile(textEditor.editor.document))
+      textEditor to psiFile
+    }
+    AsyncEditorLoader.awaitLoaded(textEditor.editor)
+    // the editor notifications skip an editor that is not showing, and the fixture shows no project window
+    withContext(Dispatchers.EDT) {
+      UIUtil.markAsShowing(textEditor.component, true)
+    }
+    try {
+      checkMenuListsFileLevelFixOnce(project, textEditor, psiFile)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        UIUtil.markAsShowing(textEditor.component, false)
+      }
+    }
+  }
+
+  private suspend fun checkMenuListsFileLevelFixOnce(project: Project, textEditor: TextEditor, psiFile: PsiFile) {
+    val manager = managerFixture.get()
+    withContext(Dispatchers.EDT) {
+      val analyzer = DaemonCodeAnalyzerEx.getInstanceEx(project) as DaemonCodeAnalyzerImpl
+      analyzer.addFileLevelHighlight(HighlightInfoUpdaterImpl.MANAGED_HIGHLIGHT_INFO_GROUP, infoWithFix(), psiFile, null, null)
+    }
+    waitUntil("The banner of the file-level highlight has no link") {
+      withContext(Dispatchers.EDT) {
+        val banner = manager.getTopComponents(textEditor).filterIsInstance<FileLevelIntentionComponent>().single()
+        UIUtil.findComponentsOfType(banner, HyperlinkLabel::class.java).any { it.text == FIX_TEXT }
+      }
+    }
+
+    // an update of the editor notifications that runs while the banner is a top component of the editor
+    val editorNotifications = EditorNotifications.getInstance(project) as EditorNotificationsImpl
+    editorNotifications.awaitUpdateJobs()
+    withContext(Dispatchers.EDT) {
+      editorNotifications.updateAllNotifications()
+    }
+    editorNotifications.awaitUpdateJobs()
+
+    val menuTexts = readAction {
+      val intentions = ShowIntentionsPass.getActionsToShow(textEditor.editor, psiFile)
+      val descriptors = intentions.errorFixesToShow + intentions.inspectionFixesToShow + intentions.intentionsToShow +
+                        intentions.notificationActionsToShow
+      descriptors.map { it.action.text }
+    }
+    assertThat(menuTexts.filter { it == FIX_TEXT }).hasSize(1)
+    assertThat(menuTexts).contains(PROVIDER_LINK_TEXT)
+
+    val storedTexts = withContext(Dispatchers.EDT) {
+      editorNotifications.getStoredFileLevelIntentions(textEditor).map { it.text }
+    }
+    assertThat(storedTexts).contains(PROVIDER_LINK_TEXT).doesNotContain(FIX_TEXT)
   }
 
   private suspend fun checkCleanup(cleanup: Cleanup) {
@@ -90,10 +175,44 @@ internal class FileLevelHighlighterTest {
       .fileLevelAnnotation()
       .createUnconditionally()
 
+  private fun infoWithFix(): HighlightInfo =
+    HighlightInfo.newHighlightInfo(HighlightInfoType.WARNING)
+      .range(0, 4)
+      .description("Warning")
+      .fileLevelAnnotation()
+      .registerFix(TestFix(), null, null, null, null)
+      .createUnconditionally()
+
   enum class Cleanup {
     REMOVE,
     CLEAN,
     REPLACE,
     REMOVE_AFTER_REPLACEMENT,
   }
+
+  private class TestFix : IntentionAction {
+    override fun getText(): String = FIX_TEXT
+
+    override fun getFamilyName(): String = FIX_TEXT
+
+    override fun isAvailable(project: Project, editor: Editor?, psiFile: PsiFile?): Boolean = true
+
+    override fun invoke(project: Project, editor: Editor?, psiFile: PsiFile?) {
+    }
+
+    override fun startInWriteAction(): Boolean = false
+  }
+
+  private class LinkPanelProvider : EditorNotificationProvider, DumbAware {
+    override fun collectNotificationData(project: Project, file: VirtualFile): Function<in FileEditor, out JComponent?> {
+      return Function { fileEditor ->
+        EditorNotificationPanel(fileEditor, EditorNotificationPanel.Status.Info).apply {
+          createActionLabel(PROVIDER_LINK_TEXT) {}
+        }
+      }
+    }
+  }
 }
+
+private const val FIX_TEXT = "Test fix"
+private const val PROVIDER_LINK_TEXT = "Provider link"

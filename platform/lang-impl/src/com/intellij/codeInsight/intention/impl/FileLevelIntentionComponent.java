@@ -7,6 +7,7 @@ import com.intellij.codeInsight.daemon.impl.SeverityRegistrar;
 import com.intellij.codeInsight.daemon.impl.ShowIntentionsPass;
 import com.intellij.codeInsight.intention.EmptyIntentionAction;
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.codeInsight.intention.IntentionActionWithOptions;
 import com.intellij.codeInsight.intention.IntentionManager;
 import com.intellij.codeInsight.intention.IntentionSource;
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
@@ -146,6 +147,15 @@ public final class FileLevelIntentionComponent extends EditorNotificationPanel {
         }.installOn(myGearLabel);
       }
     }
+  }
+
+  /**
+   * The links of this component are the quick fixes of a file-level highlight.
+   * The intention menu takes them from the highlight, so the component gives no action of its own.
+   */
+  @Override
+  public @Nullable IntentionActionWithOptions getIntentionAction() {
+    return null;
   }
 
   private static @NotNull Color getColor(@NotNull Project project, @NotNull HighlightSeverity severity) {
