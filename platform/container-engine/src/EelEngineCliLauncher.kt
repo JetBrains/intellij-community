@@ -19,9 +19,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import kotlin.time.Duration
 
 // We chose 16 MiB at random. It is far above the JSON output of a list or an inspect operation,
 // and it stops a broken tool before it fills the heap. You can change this value freely.
@@ -38,19 +40,32 @@ internal const val STDERR_TAIL_LIMIT: Int = 16 * 1024
  */
 @ApiStatus.Internal
 object EelEngineCliLauncher : EngineCliLauncher {
+  /** Runs [executable] with the time limit [DEFAULT_ENGINE_CLI_TIMEOUT]. */
+  override suspend fun run(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EngineCliOutput> =
+    run(accessEnvironment, executable, arguments, DEFAULT_ENGINE_CLI_TIMEOUT)
+
   /**
    * Holds a lease on [accessEnvironment] with [withEelApi] until the process ends. The process ends before the call returns.
    *
    * The launcher closes the standard input and reads both output streams at the same time.
-   * Cancellation of the call kills the process.
+   * [timeout] starts when the launcher has the API of [accessEnvironment], so the start of the environment does not count.
+   * For example, the boot of a WSL distribution does not count.
+   * At the end of [timeout], and on cancellation of the call, the launcher kills the process.
    */
-  override suspend fun run(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EngineCliOutput> =
+  override suspend fun run(
+    accessEnvironment: EelDescriptor,
+    executable: String,
+    arguments: List<String>,
+    timeout: Duration,
+  ): EngineResult<EngineCliOutput> =
     unavailableAsFailure {
       accessEnvironment.withEelApi { api ->
-        when (val outcome = spawn(api, executable, arguments)) {
-          is SpawnOutcome.Started -> collect(outcome.process)
-          is SpawnOutcome.Refused -> outcome.result
-        }
+        withTimeoutOrNull(timeout) {
+          when (val outcome = spawn(api, executable, arguments)) {
+            is SpawnOutcome.Started -> collect(outcome.process)
+            is SpawnOutcome.Refused -> outcome.result
+          }
+        } ?: timeoutResult(accessEnvironment, executable, timeout)
       }
     }
 

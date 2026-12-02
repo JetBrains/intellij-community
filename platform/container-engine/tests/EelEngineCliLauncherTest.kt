@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine
 
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.channels.sendWholeBuffer
 import com.intellij.platform.eel.isPosix
@@ -9,6 +10,7 @@ import com.intellij.platform.eel.provider.utils.readAllBytes
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -24,9 +26,11 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** The tests run real processes in the local environment. They use POSIX tools, so they do not run on Windows. */
 @TestApplication
@@ -97,23 +101,67 @@ class EelEngineCliLauncherTest {
     val call = async(start = CoroutineStart.UNDISPATCHED) {
       runShell("echo $$ > '$pidFile'; exec sleep 600")
     }
-    val pid = withTimeout(30.seconds) {
-      while (!Files.exists(pidFile) || !Files.readString(pidFile).endsWith("\n")) {
-        delay(50.milliseconds)
-      }
-      Files.readString(pidFile).trim().toLong()
-    }
+    val pid = awaitPid(pidFile)
     call.cancel()
     withTimeout(10.seconds) {
       call.join()
     }
     assertTrue(call.isCancelled)
-    withTimeout(10.seconds) {
-      while (ProcessHandle.of(pid).map { it.isAlive }.orElse(false)) {
-        delay(50.milliseconds)
-      }
+    awaitDeath(pid)
+  }
+
+  @Test
+  fun `a process that does not end in the time limit is killed and gives a missing prerequisite`(@TempDir dir: Path): Unit = runBlocking {
+    val pidFile = dir.resolve("pid")
+    val limit = 2.seconds
+    val started = TimeSource.Monotonic.markNow()
+    val call = async(start = CoroutineStart.UNDISPATCHED) {
+      runShell("echo $$ > '$pidFile'; exec sleep 600", limit)
     }
-    assertFalse(ProcessHandle.of(pid).map { it.isAlive }.orElse(false))
+    val pid = awaitPid(pidFile)
+    val result = withTimeout(30.seconds) { call.await() }
+    assertTrue(started.elapsedNow() < limit + 20.seconds, started.elapsedNow().toString())
+    val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
+    assertEquals(timeoutResult(LocalEelDescriptor, "/bin/sh", limit).reason, missing.reason)
+    awaitDeath(pid)
+  }
+
+  @Test
+  fun `a fast process ends before the time limit`(): Unit = runBlocking {
+    val output = runShell("printf hello", 30.seconds).success()
+    assertEquals(0, output.exitCode)
+    assertEquals("hello", output.stdout.decodeToString())
+  }
+
+  @Test
+  fun `cancellation with a time limit kills the process and is not a timeout`(@TempDir dir: Path): Unit = runBlocking {
+    val pidFile = dir.resolve("pid")
+    val call = async(start = CoroutineStart.UNDISPATCHED) {
+      runShell("echo $$ > '$pidFile'; exec sleep 600", 10.minutes)
+    }
+    val pid = awaitPid(pidFile)
+    call.cancel()
+    withTimeout(10.seconds) {
+      call.join()
+    }
+    assertTrue(call.isCancelled)
+    awaitDeath(pid)
+  }
+
+  @Test
+  fun `the default time limit of the interface cancels a launcher without its own limit`(): Unit = runBlocking {
+    val launcher = object : EngineCliLauncher {
+      override suspend fun run(
+        accessEnvironment: EelDescriptor,
+        executable: String,
+        arguments: List<String>,
+      ): EngineResult<EngineCliOutput> = awaitCancellation()
+
+      override suspend fun start(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EelProcess> =
+        error("Unexpected start")
+    }
+    val result = withTimeout(30.seconds) { launcher.run(LocalEelDescriptor, "tool", emptyList(), 100.milliseconds) }
+    assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
   }
 
   @Test
@@ -131,6 +179,26 @@ class EelEngineCliLauncherTest {
 
   private suspend fun runShell(script: String): EngineResult<EngineCliOutput> =
     EelEngineCliLauncher.run(LocalEelDescriptor, "/bin/sh", listOf("-c", script))
+
+  private suspend fun runShell(script: String, timeout: Duration): EngineResult<EngineCliOutput> =
+    EelEngineCliLauncher.run(LocalEelDescriptor, "/bin/sh", listOf("-c", script), timeout)
+
+  /** Waits for the shell to write its PID and a line end to [pidFile]. */
+  private suspend fun awaitPid(pidFile: Path): Long = withTimeout(30.seconds) {
+    while (!Files.exists(pidFile) || !Files.readString(pidFile).endsWith("\n")) {
+      delay(50.milliseconds)
+    }
+    Files.readString(pidFile).trim().toLong()
+  }
+
+  private suspend fun awaitDeath(pid: Long) {
+    withTimeout(10.seconds) {
+      while (ProcessHandle.of(pid).map { it.isAlive }.orElse(false)) {
+        delay(50.milliseconds)
+      }
+    }
+    assertFalse(ProcessHandle.of(pid).map { it.isAlive }.orElse(false))
+  }
 
   private fun EngineResult<EngineCliOutput>.success(): EngineCliOutput =
     assertInstanceOf(EngineResult.Success::class.java, this).value as EngineCliOutput
