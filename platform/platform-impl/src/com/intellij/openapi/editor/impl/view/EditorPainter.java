@@ -1566,12 +1566,14 @@ public final class EditorPainter implements TextDrawingCallback {
         int charOffset = isRtl ? baseStartOffset - i - 1 : baseStartOffset + i;
         char c = chars.charAt(charOffset);
         if (" \t\u3000".indexOf(c) >= 0 && whitespacePaintingStrategy.showWhitespaceAtOffset(charOffset, myCaretDataInView)) {
-          int startX = (int)fragment.offsetToX(x, startOffset, isRtl ? baseStartOffset - i : baseStartOffset + i);
-          int endX = (int)fragment.offsetToX(x, startOffset, isRtl ? baseStartOffset - i - 1 : baseStartOffset + i + 1);
+          float charStartX = fragment.offsetToX(x, startOffset, isRtl ? baseStartOffset - i : baseStartOffset + i);
+          float charEndX = fragment.offsetToX(x, startOffset, isRtl ? baseStartOffset - i - 1 : baseStartOffset + i + 1);
+          int startX = (int)charStartX;
+          int endX = (int)charEndX;
 
           if (c == ' ') {
             // making center point lie at the center of device pixel
-            float dotX = roundToPixelCenter((startX + endX) / 2.) - scale / 2;
+            float dotX = roundToPixelCenter((charStartX + charEndX) / 2.) - scale / 2;
             float dotY = roundToPixelCenter(yToUse + 1 - myAscent + myLineHeight / 2.) - scale / 2;
             textTasks.add(g -> {
               CachingPainter.paint(g, dotX, dotY, scale, scale,
