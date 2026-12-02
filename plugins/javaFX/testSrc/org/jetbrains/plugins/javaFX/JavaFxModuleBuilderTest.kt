@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.javaFX
 
 import com.intellij.ide.starters.local.StarterModuleBuilder.Companion.setupTestModule
@@ -68,19 +68,19 @@ class JavaFxModuleBuilderTest {
 
           <properties>
               <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-              <junit.version>5.12.1</junit.version>
+              <junit.version>5.14.5</junit.version>
           </properties>
 
           <dependencies>
               <dependency>
                   <groupId>org.openjfx</groupId>
                   <artifactId>javafx-controls</artifactId>
-                  <version>17.0.14</version>
+                  <version>17.0.21</version>
               </dependency>
               <dependency>
                   <groupId>org.openjfx</groupId>
                   <artifactId>javafx-fxml</artifactId>
-                  <version>17.0.14</version>
+                  <version>17.0.21</version>
               </dependency>
 
               <dependency>
@@ -102,7 +102,7 @@ class JavaFxModuleBuilderTest {
                   <plugin>
                       <groupId>org.apache.maven.plugins</groupId>
                       <artifactId>maven-compiler-plugin</artifactId>
-                      <version>3.13.0</version>
+                      <version>3.16.0</version>
                       <configuration>
                           <source>11</source>
                           <target>11</target>
@@ -180,7 +180,7 @@ class JavaFxModuleBuilderTest {
           java
           application
           id("org.javamodularity.moduleplugin") version "1.8.15"
-          id("org.openjfx.javafxplugin") version "0.0.13"
+          id("org.openjfx.javafxplugin") version "0.1.0"
           id("org.beryx.jlink") version "2.25.0"
       }
       
@@ -191,7 +191,7 @@ class JavaFxModuleBuilderTest {
           mavenCentral()
       }
       
-      val junitVersion = "5.12.1"
+      val junitVersion = "5.14.5"
       
       java {
           toolchain {
@@ -209,7 +209,7 @@ class JavaFxModuleBuilderTest {
       }
       
       javafx {
-          version = "17.0.14"
+          version = "17.0.21"
           modules = listOf("javafx.controls", "javafx.fxml")
       }
       
@@ -270,7 +270,7 @@ class JavaFxModuleBuilderTest {
           application
           groovy
           id("org.javamodularity.moduleplugin") version "1.8.15"
-          id("org.openjfx.javafxplugin") version "0.0.13"
+          id("org.openjfx.javafxplugin") version "0.1.0"
           id("org.beryx.jlink") version "2.25.0"
       }
       
@@ -281,7 +281,7 @@ class JavaFxModuleBuilderTest {
           mavenCentral()
       }
       
-      val junitVersion = "5.12.1"
+      val junitVersion = "5.14.5"
       
       java {
           toolchain {
@@ -299,12 +299,12 @@ class JavaFxModuleBuilderTest {
       }
       
       javafx {
-          version = "17.0.14"
+          version = "17.0.21"
           modules = listOf("javafx.controls", "javafx.fxml")
       }
       
       dependencies {
-          implementation("org.apache.groovy:groovy:4.0.21")
+          implementation("org.apache.groovy:groovy:4.0.33")
           testImplementation("org.junit.jupiter:junit-jupiter-api:${dlr}{junitVersion}")
           testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${dlr}{junitVersion}")
       }

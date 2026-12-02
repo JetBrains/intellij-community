@@ -5,27 +5,32 @@
   <version>1.0</version>
 
   <properties>
-    <gradle.version>8.13</gradle.version>
-    <maven.version>3.8.5</maven.version>
-    <maven.wrapper.version>3.3.2</maven.wrapper.version>
-    <junit.version>5.12.1</junit.version>
-    <kotlin.version>2.1.20</kotlin.version>
+    <gradle.version>8.14.8</gradle.version>
+    <maven.version>3.9.16</maven.version>
+    <maven.wrapper.version>3.3.4</maven.wrapper.version>
+    <junit.version>5.14.5</junit.version>
+    <kotlin.version>2.4.21</kotlin.version>
     <javamodularity.version>1.8.15</javamodularity.version>
 
     <!-- OpenJFX release trains. See https://gluonhq.com/products/javafx -->
-    <fx.default.version>21.0.6</fx.default.version>
-    <fx11.version>17.0.14</fx11.version>
-    <fx12.version>17.0.14</fx12.version>
-    <fx13.version>17.0.14</fx13.version>
-    <fx14.version>17.0.14</fx14.version>
-    <fx15.version>17.0.14</fx15.version>
-    <fx16.version>17.0.14</fx16.version>
-    <fx17.version>17.0.14</fx17.version>
-    <fx18.version>18.0.2</fx18.version>
-    <fx19.version>19.0.2.1</fx19.version>
-    <fx20.version>20.0.2</fx20.version>
-    <fx21.version>21.0.6</fx21.version>
-    <fx22.version>22.0.1</fx22.version>
+    <fx.default.version>21.0.13.1</fx.default.version>
+    <fx11.version>17.0.21</fx11.version>
+    <fx12.version>17.0.21</fx12.version>
+    <fx13.version>17.0.21</fx13.version>
+    <fx14.version>17.0.21</fx14.version>
+    <fx15.version>17.0.21</fx15.version>
+    <fx16.version>17.0.21</fx16.version>
+    <fx17.version>21.0.13.1</fx17.version>
+    <fx18.version>21.0.13.1</fx18.version>
+    <fx19.version>21.0.13.1</fx19.version>
+    <fx20.version>21.0.13.1</fx20.version>
+    <fx21.version>21.0.13.1</fx21.version>
+    <fx22.version>21.0.13.1</fx22.version>
+    <fx23.version>25.0.5.1</fx23.version>
+    <fx24.version>25.0.5.1</fx24.version>
+    <fx25.version>25.0.5.1</fx25.version>
+    <fx26.version>27.0.1.1</fx26.version>
+    <fx27.version>27.0.1.1</fx27.version>
 
     <!-- See https://github.com/almasb/fxgl/wiki -->
     <fxgl11.version>11.17</fxgl11.version>
@@ -43,12 +48,12 @@
       <dependency>
         <groupId>org.openjfx</groupId>
         <artifactId>javafxplugin</artifactId>
-        <version>0.0.13</version>
+        <version>0.1.0</version>
       </dependency>
       <dependency>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.13.0</version>
+        <version>3.16.0</version>
       </dependency>
       <dependency>
         <groupId>org.beryx</groupId>
@@ -59,7 +64,7 @@
       <dependency>
         <groupId>org.controlsfx</groupId>
         <artifactId>controlsfx</artifactId>
-        <version>11.2.1</version>
+        <version>11.2.7</version>
       </dependency>
       <dependency>
         <groupId>com.dlsc.formsfx</groupId>
@@ -105,7 +110,7 @@
       <dependency>
         <groupId>org.testng</groupId>
         <artifactId>testng</artifactId>
-        <version>7.10.1</version>
+        <version>7.12.0</version>
       </dependency>
       <dependency>
         <groupId>org.jetbrains.kotlin</groupId>
@@ -120,7 +125,7 @@
       <dependency>
         <groupId>org.apache.groovy</groupId>
         <artifactId>groovy</artifactId>
-        <version>4.0.21</version>
+        <version>4.0.33</version>
       </dependency>
       <dependency>
         <groupId>org.codehaus.gmavenplus</groupId>
