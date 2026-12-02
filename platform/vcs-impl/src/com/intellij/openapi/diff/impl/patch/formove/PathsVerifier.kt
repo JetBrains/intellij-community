@@ -303,7 +303,11 @@ class PathsVerifier(
 
     protected fun checkModificationValid(file: VirtualFile, name: String?): Boolean {
       // security check to avoid overwriting system files with a patch
-      return checkTrusted(name) { vcsManager.isFileInContent(file) || vcsManager.getVcsRootFor(file) != null }
+      return checkTrusted(name) { isInTrustedArea(file) }
+    }
+
+    private fun isInTrustedArea(file: VirtualFile): Boolean {
+      return vcsManager.isFileInContent(file) || vcsManager.getVcsRootFor(file) != null
     }
 
     /**
