@@ -139,6 +139,22 @@ internal class SmartPsiElementPointerVersioningTest {
 
   /** AI-generated test. */
   @Test
+  fun `a frozen file pointer keeps its committed range after the file grows`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    val (pointer, initialRange) = readAction {
+      val original = file
+      SmartPointerManager.createPointer(original) to original.textRange
+    }
+    val insertion = "// new line\n"
+    mutateWhileFrozen(
+      mutation = { edit(0, insertion, commit = true) },
+      frozenAssertion = { assertEquals(initialRange, pointer.psiRange.asTextRange()) },
+    )
+    readAction {
+      assertEquals(TextRange(0, initialRange.endOffset + insertion.length), pointer.psiRange.asTextRange())
+    }
+  }
+
+  @Test
   fun `stable source pointer with populated and cleared caches`(): Unit = pointerTest { pointer, v0 ->
     PsiVersioningService.freezePsiVersion {
       assertFrozenAccess()

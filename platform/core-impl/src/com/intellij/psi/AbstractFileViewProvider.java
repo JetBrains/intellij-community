@@ -382,6 +382,12 @@ public abstract class AbstractFileViewProvider extends UserDataHolderBase implem
     return true;
   }
 
+  @ApiStatus.Internal
+  public final @Nullable Integer getCachedContentLength() {
+    Content content = myContent.get();
+    return content == null || content instanceof VirtualFileContent ? null : content.getTextLength();
+  }
+
   private @NotNull Content getContent() {
     return getContentImpl(true);
   }

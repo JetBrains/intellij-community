@@ -5,7 +5,9 @@ import com.intellij.lang.Language
 import com.intellij.lang.LanguageUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Segment
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
@@ -52,7 +54,14 @@ internal class FileElementInfo(file: PsiFile, manager: SmartPointerManagerEx) : 
 
   override fun getRange(manager: SmartPointerManagerEx): Segment? = SelfElementInfo.fileRange(virtualFile)
 
-  override fun getPsiRange(manager: SmartPointerManagerEx): Segment? = SelfElementInfo.filePsiRange(myProject, virtualFile)
+  override fun getPsiRange(manager: SmartPointerManagerEx): Segment? {
+    if (InternalPsiVersioning.isInsideVersioningButNotLocks()) {
+      val file = restoreFile(manager) ?: return null
+      val length = (file.viewProvider as? AbstractFileViewProvider)?.cachedContentLength
+      if (length != null) return TextRange.from(0, length)
+    }
+    return SelfElementInfo.filePsiRange(myProject, virtualFile)
+  }
 
   override fun toString(): String = "file{$virtualFile, $myLanguageId}"
 }
