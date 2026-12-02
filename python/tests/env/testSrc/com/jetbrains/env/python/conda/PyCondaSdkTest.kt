@@ -9,6 +9,7 @@ import com.intellij.execution.target.TargetedCommandLineBuilder
 import com.intellij.execution.target.local.LocalTargetEnvironment
 import com.intellij.execution.target.local.LocalTargetEnvironmentRequest
 import com.intellij.execution.target.value.TargetEnvironmentFunction
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -18,9 +19,13 @@ import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.sdk.backend.configureBuilderToRunPythonOnTarget
 import com.intellij.python.sdk.backend.detectedHomePath
 import com.intellij.python.sdk.backend.flavor
+import com.intellij.python.community.junit5Tests.framework.conda.PyEnvTestCaseWithConda
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.pyEnvironmentFixture
 import com.intellij.python.sdk.backend.targetEnvironmentRequest
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.env.getPythonVersion
 import com.jetbrains.python.getOrThrow
 import com.jetbrains.python.psi.LanguageLevel
@@ -36,17 +41,15 @@ import com.jetbrains.python.sdk.flavors.conda.PyCondaEnv
 import com.jetbrains.python.sdk.flavors.conda.PyCondaEnvIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.hamcrest.MatcherAssert
-import org.hamcrest.Matchers
-import org.junit.Assert
-import org.junit.Assume
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.RuleChain
-import org.junit.rules.TemporaryFolder
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.Parameter
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -56,41 +59,49 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Ensures conda SDK could be created
  */
-@RunWith(Parameterized::class)
+@RequiresPyEnvConfiguration
+@PyEnvTestCaseWithConda
+@ParameterizedClass(name = "useLegacy={0}")
+@MethodSource("data")
 internal class PyCondaSdkTest {
-  private val condaRule: LocalCondaRule = LocalCondaRule()
+  private val projectFixture = projectFixture()
 
-  private val yamlRule: CondaYamlFileRule = CondaYamlFileRule(condaRule)
+  private val condaFixture = pyEnvironmentFixture().localCondaFixture()
 
-  private val projectRule = ProjectRule()
-  private val tempDirRule = TemporaryFolder()
+  private val yamlFileFixture = condaFixture.condaYamlFileFixture()
 
-  @Rule
-  @JvmField
-  internal val chain = RuleChain.outerRule(projectRule).around(condaRule).around(yamlRule).around(tempDirRule)
+  private val project by projectFixture
 
-  @Parameterized.Parameter(0)
-  @JvmField
+  private val conda by condaFixture
+
+  private val yamlFile by yamlFileFixture
+
+  @TempDir
+  lateinit var tempDir: Path
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @field:Parameter(0)
   var useLegacy: Boolean = false
 
   companion object {
     @JvmStatic
-    @Parameterized.Parameters
-    fun data(): Collection<Array<Any>> = listOf(arrayOf(false), arrayOf(true))
+    fun data(): List<Boolean> = listOf(false, true)
   }
 
-  @Before
+  @BeforeEach
   fun before() {
-    Registry.get("use.python.for.local.conda").setValue(useLegacy)
+    Registry.get("use.python.for.local.conda").setValue(useLegacy, disposable)
     Logger.getInstance(PyCondaSdkTest::class.java).info("Legacy: $useLegacy")
   }
 
   private suspend fun createCondaEnv(): PyCondaEnv {
     val name = "condaForTests"
-    PyCondaEnv.createEnv(condaRule.condaCommand, NewCondaEnvRequest.EmptyNamedEnv(LanguageLevel.PYTHON38, name)).getOrThrow()
+    PyCondaEnv.createEnv(conda.condaCommand, NewCondaEnvRequest.EmptyNamedEnv(LanguageLevel.PYTHON38, name)).getOrThrow()
     return PyCondaEnv(
       envIdentity = PyCondaEnvIdentity.NamedEnv(name),
-      fullCondaPathOnTarget = condaRule.condaPathOnTarget,
+      fullCondaPathOnTarget = conda.condaPathOnTarget,
     )
   }
 
@@ -100,23 +111,23 @@ internal class PyCondaSdkTest {
   @Test
   fun testLocalActivationFix(): Unit = timeoutRunBlocking(10.minutes) {
 
-    val script = tempDirRule.newFile()
+    val script = File.createTempFile("junit", null, tempDir.toFile())
     script.writeText("""
   import os
   from json import JSONEncoder
   print(JSONEncoder().encode(dict(os.environ)))
     """.trimIndent())
 
-    Assume.assumeTrue("Windows only", SystemInfoRt.isWindows)
-    val condaEnvs = PyCondaEnv.getEnvs(condaRule.getCondaBinaryToExec(), forceRefresh = true).getOrThrow()
+    Assumptions.assumeTrue(SystemInfoRt.isWindows, "Windows only")
+    val condaEnvs = PyCondaEnv.getEnvs(conda.getCondaBinaryToExec(), forceRefresh = true).getOrThrow()
     val baseEnv = condaEnvs.first { (it.envIdentity as? PyCondaEnvIdentity.UnnamedEnv)?.isBase == true }
     val nonBaseEnv = condaEnvs.firstOrNull { it.envIdentity is PyCondaEnvIdentity.NamedEnv } ?: createCondaEnv()
 
     for (condaEnv in arrayOf(nonBaseEnv, baseEnv)) {
-      val condaInterpreter = condaRule.condaCommand.createCondaSdkFromExistingEnvironment(
-        moduleOrProject = ModuleOrProject.ProjectOnly(projectRule.project),
+      val condaInterpreter = conda.condaCommand.createCondaSdkFromExistingEnvironment(
+        moduleOrProject = ModuleOrProject.ProjectOnly(project),
         condaIdentity = condaEnv.envIdentity,
-        workingDirectory = projectRule.project.basePath?.toNioPathOrNull()!!,
+        workingDirectory = project.basePath?.toNioPathOrNull()!!,
       ).getOrThrow()
       val request = LocalTargetEnvironmentRequest()
       val targetEnvironment = LocalTargetEnvironment(request)
@@ -127,65 +138,65 @@ internal class PyCondaSdkTest {
 
       val sdkHomePath = Path.of(condaInterpreter.binaryPathString)
       val execResult = targetEnvironment.createProcess(commandLine).getBareExecutionResult()
-      Assert.assertTrue("Error: ${execResult.stdErr.decodeToString()}", execResult.stdErr.isEmpty())
+      Assertions.assertTrue(execResult.stdErr.isEmpty(), "Error: ${execResult.stdErr.decodeToString()}")
       val envVarsAsJson = execResult.stdOut.decodeToString()
 
       val envVars = Gson().fromJson(envVarsAsJson, Map::class.java).map { it.key.toString() to it.value.toString() }.toMap()
-      MatcherAssert.assertThat("Conda not activated?", envVars.keys, Matchers.hasItem("PATH"))
-      MatcherAssert.assertThat("Conda not activated?", envVars.keys, Matchers.hasItem("CONDA_PREFIX"))
+      assertThat(envVars.keys).describedAs("Conda not activated?").contains("PATH")
+      assertThat(envVars.keys).describedAs("Conda not activated?").contains("CONDA_PREFIX")
       val paths = envVars["PATH"]!!.split(File.pathSeparator).map { Path.of(it) }
-      MatcherAssert.assertThat("No conda python in PATH", paths, Matchers.hasItem(sdkHomePath.parent))
+      assertThat(paths).describedAs("No conda python in PATH").contains(sdkHomePath.parent)
       val binPath = Path.of(condaEnv.fullCondaPathOnTarget).parent.parent.resolve("Library").resolve("Bin")
-      MatcherAssert.assertThat("No conda lib bin path in PATH", paths, Matchers.hasItem(binPath))
+      assertThat(paths).describedAs("No conda lib bin path in PATH").contains(binPath)
     }
   }
 
   @Test
   fun testExecuteCommandOnSdk(): Unit = timeoutRunBlocking(60.seconds) {
     val condaEnv = getOwnBaseEnv()
-    val interpreter = condaRule.condaCommand.createCondaSdkFromExistingEnvironment(
-      moduleOrProject = ModuleOrProject.ProjectOnly(projectRule.project),
+    val interpreter = conda.condaCommand.createCondaSdkFromExistingEnvironment(
+      moduleOrProject = ModuleOrProject.ProjectOnly(project),
       condaIdentity = condaEnv.envIdentity,
-      workingDirectory = projectRule.project.basePath?.toNioPathOrNull()!!,
+      workingDirectory = project.basePath?.toNioPathOrNull()!!,
     ).getOrThrow()
     val request = LocalTargetEnvironmentRequest()
 
     repeat(10) { // To measure time to compare legacy and local
       val version = pythonVersionOf(interpreter, request)
-      Assert.assertNotNull("No version returned", version)
+      Assertions.assertNotNull(version, "No version returned")
     }
   }
 
   @Test
-  fun createSdkByFile() = timeoutRunBlocking(120.seconds) {
-    val newCondaInfo = NewCondaEnvRequest.LocalEnvByLocalEnvironmentFile(yamlRule.yamlFilePath, emptyList())
-    val interpreter = condaRule.condaCommand.createCondaSdkAlongWithNewEnv(
-      ModuleOrProject.ProjectOnly(projectRule.project),
+  fun createSdkByFile(): Unit = timeoutRunBlocking(120.seconds) {
+    val newCondaInfo = NewCondaEnvRequest.LocalEnvByLocalEnvironmentFile(yamlFile.yamlFilePath, emptyList())
+    val interpreter = conda.condaCommand.createCondaSdkAlongWithNewEnv(
+      ModuleOrProject.ProjectOnly(project),
       newCondaInfo,
-      projectRule.project.basePath?.toNioPathOrNull()!!,
+      project.basePath?.toNioPathOrNull()!!,
     ).getOrThrow()
     // The ref of a conda interpreter names its environment.
     val namedEnv = condaIdentityOf(interpreter.ref.env.envRef) as PyCondaEnvIdentity.NamedEnv
-    Assert.assertEquals("Wrong env name", yamlRule.envName, namedEnv.envName)
+    Assertions.assertEquals(yamlFile.envName, namedEnv.envName, "Wrong env name")
     ensureHomePathCorrect(interpreter)
   }
 
   @Test
   fun testCreateFromExisting(): Unit = timeoutRunBlocking(10.minutes) {
     val env = getOwnBaseEnv()
-    val interpreter = condaRule.condaCommand.createCondaSdkFromExistingEnvironment(
-      moduleOrProject = ModuleOrProject.ProjectOnly(projectRule.project),
+    val interpreter = conda.condaCommand.createCondaSdkFromExistingEnvironment(
+      moduleOrProject = ModuleOrProject.ProjectOnly(project),
       condaIdentity = env.envIdentity,
-      workingDirectory = projectRule.project.basePath?.toNioPathOrNull()!!,
+      workingDirectory = project.basePath?.toNioPathOrNull()!!,
     ).getOrThrow()
 
-    Assert.assertEquals(CondaEnvSdkFlavor, interpreter.flavor)
-    Assert.assertTrue(env.toString(), pythonVersionOf(interpreter, LocalTargetEnvironmentRequest())?.isNotBlank() == true)
+    Assertions.assertEquals(CondaEnvSdkFlavor, interpreter.flavor)
+    Assertions.assertTrue(pythonVersionOf(interpreter, LocalTargetEnvironmentRequest())?.isNotBlank() == true, env.toString())
 
-    Assert.assertTrue("Bad home path", Files.isExecutable(Path.of(interpreter.binaryPathString)))
+    Assertions.assertTrue(Files.isExecutable(Path.of(interpreter.binaryPathString)), "Bad home path")
     ensureHomePathCorrect(interpreter)
     // The base env has no name: conda names it by its directory, which is the home of the environment.
-    Assert.assertEquals("Wrong environment", Path.of(env.envIdentity.userReadableName), interpreter.detectedHomePath)
+    Assertions.assertEquals(Path.of(env.envIdentity.userReadableName), interpreter.detectedHomePath, "Wrong environment")
   }
 
   /**
@@ -194,7 +205,7 @@ internal class PyCondaSdkTest {
    * so do not take the first env from the list.
    */
   private suspend fun getOwnBaseEnv(): PyCondaEnv =
-    PyCondaEnv.getEnvs(condaRule.getCondaBinaryToExec(), forceRefresh = true).getOrThrow()
+    PyCondaEnv.getEnvs(conda.getCondaBinaryToExec(), forceRefresh = true).getOrThrow()
       .first {
         when (val identity = it.envIdentity) {
           is PyCondaEnvIdentity.NamedEnv -> false
@@ -219,7 +230,7 @@ internal class PyCondaSdkTest {
       commandLineBuilder.addParameter("import sys; print(sys.executable)")
       request.prepareEnvironment(TargetProgressIndicator.EMPTY).createProcess(commandLineBuilder.build()).getBareExecutionResult()
     }
-    Assert.assertEquals(output.stdErr.decodeToString(), 0, output.exitCode)
-    Assert.assertEquals("Wrong home path", Path.of(interpreter.binaryPathString), Path.of(output.stdOut.decodeToString().trim()))
+    Assertions.assertEquals(0, output.exitCode, output.stdErr.decodeToString())
+    Assertions.assertEquals(Path.of(interpreter.binaryPathString), Path.of(output.stdOut.decodeToString().trim()), "Wrong home path")
   }
 }

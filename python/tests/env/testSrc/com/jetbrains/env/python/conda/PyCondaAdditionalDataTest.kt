@@ -3,7 +3,8 @@ package com.jetbrains.env.python.conda
 
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.io.toNioPathOrNull
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.flavors.PyFlavorAndData
 import com.jetbrains.python.sdk.flavors.conda.CondaEnvSdkFlavor
@@ -11,18 +12,16 @@ import com.jetbrains.python.sdk.flavors.conda.PyCondaEnv
 import com.jetbrains.python.sdk.flavors.conda.PyCondaEnvIdentity
 import com.jetbrains.python.sdk.flavors.conda.PyCondaFlavorData
 import org.jdom.Element
-import org.junit.Assert
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 
+@TestApplication
 class PyCondaAdditionalDataTest {
-
-
-  @JvmField
-  @Rule
-  val projectRule: ProjectRule = ProjectRule()
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
   @Test
   fun testSerialize() {
@@ -33,7 +32,7 @@ class PyCondaAdditionalDataTest {
       )
     )
     val data = PythonSdkAdditionalData(
-      PyFlavorAndData(flavorData, CondaEnvSdkFlavor), projectRule.project.basePath?.toNioPathOrNull()!!)
+      PyFlavorAndData(flavorData, CondaEnvSdkFlavor), projectFixture.get().basePath?.toNioPathOrNull()!!)
     val rootElement = Element("root")
     data.save(rootElement)
 
@@ -42,7 +41,7 @@ class PyCondaAdditionalDataTest {
 
 
     val reloadedData = PythonSdkAdditionalData.loadFromElement(rootElement)
-    Assert.assertEquals(reloadedData.flavor, CondaEnvSdkFlavor)
-    Assert.assertEquals(reloadedData.flavorAndData.data, flavorData)
+    Assertions.assertEquals(reloadedData.flavor, CondaEnvSdkFlavor)
+    Assertions.assertEquals(reloadedData.flavorAndData.data, flavorData)
   }
 }
