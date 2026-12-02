@@ -3,7 +3,9 @@ package com.intellij.openapi.diagnostic
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import org.jetbrains.annotations.ApiStatus.Internal
 
 /**
@@ -37,14 +39,14 @@ inline fun <T> Logger.withLogging(block: () -> T): Result<T> {
  * the coroutine.
  */
 @Internal
-suspend fun <T> Logger.withLoggingForbiddingInternalCE(scope: CoroutineScope, block: suspend () -> T): Result<T> {
+suspend fun <T> Logger.withLoggingForbiddingInternalCE(block: suspend () -> T): Result<T> {
   try {
     return withLogging {
       block()
     }
   }
   catch (e: CancellationException) {
-    if (!scope.isActive) {
+    if (!currentCoroutineContext().job.isActive) {
       throw e
     }
 
