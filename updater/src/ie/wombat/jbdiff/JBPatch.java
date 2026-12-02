@@ -46,7 +46,7 @@ public final class JBPatch {
   public static void bspatch(InputStream oldFileIn, OutputStream newFileOut, InputStream diffFileIn) throws IOException {
     int oldPos, newPos;
 
-    byte[] diffData = Utils.readBytes(diffFileIn);
+    byte[] diffData = diffFileIn.readAllBytes();
 
     DataInputStream diffIn = new DataInputStream(new ByteArrayInputStream(diffData));
 

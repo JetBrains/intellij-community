@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
 import java.io.DataInputStream;
@@ -6,8 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.util.stream.Stream;
+import java.util.List;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
@@ -29,22 +28,24 @@ public class DeleteAction extends PatchAction {
 
   @Override
   public ValidationResult validate(File toDir) throws IOException {
-    File toFile = getFile(toDir);
-    ValidationResult result = doValidateAccess(toFile, ValidationResult.Action.DELETE, false);
+    var toFile = getFile(toDir);
+    var result = doValidateAccess(toFile, ValidationResult.Action.DELETE, false);
     if (result != null) return result;
 
     if (myPatch.validateDeletion(getPath()) && toFile.exists() && isModified(toFile)) {
-      ValidationResult.Option[] options = myPatch.isStrict()
-                                          ? new ValidationResult.Option[]{ValidationResult.Option.DELETE}
-                                          : new ValidationResult.Option[]{ValidationResult.Option.DELETE, ValidationResult.Option.KEEP};
+      var options = (
+        myPatch.isStrict()
+        ? List.of(ValidationResult.Option.DELETE)
+        : List.of(ValidationResult.Option.DELETE, ValidationResult.Option.KEEP)
+      );
       if (getChecksum() == Digester.INVALID) {
-        ValidationResult.Action action = ValidationResult.Action.VALIDATE;
-        String details = "checksum 0x" + Long.toHexString(myPatch.digestFile(toFile));
+        var action = ValidationResult.Action.VALIDATE;
+        var details = "checksum 0x" + Long.toHexString(myPatch.digestFile(toFile));
         return new ValidationResult(ValidationResult.Kind.CONFLICT, getPath(), action, UpdaterUI.message("file.unexpected"), details, options);
       }
       else {
-        ValidationResult.Action action = ValidationResult.Action.DELETE;
-        String details = "expected 0x" + Long.toHexString(getChecksum()) + ", actual 0x" + Long.toHexString(myPatch.digestFile(toFile));
+        var action = ValidationResult.Action.DELETE;
+        var details = "expected 0x" + Long.toHexString(getChecksum()) + ", actual 0x" + Long.toHexString(myPatch.digestFile(toFile));
         return new ValidationResult(ValidationResult.Kind.CONFLICT, getPath(), action, UpdaterUI.message("file.modified"), details, options);
       }
     }
@@ -67,9 +68,9 @@ public class DeleteAction extends PatchAction {
     LOG.info("Delete action. File: " + toFile.getAbsolutePath());
 
     // a directory can be deleted only when it does not contain any user's content
-    boolean canDelete = true;
+    var canDelete = true;
     if (Files.isDirectory(toFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-      try (Stream<Path> children = Files.list(toFile.toPath())) {
+      try (var children = Files.list(toFile.toPath())) {
         canDelete = children.findAny().isEmpty();
       }
     }

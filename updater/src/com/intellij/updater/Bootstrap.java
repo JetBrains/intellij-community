@@ -1,10 +1,8 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 public final class Bootstrap {
@@ -28,28 +26,22 @@ public final class Bootstrap {
   private static void mainNoExceptionsCatch(String[] args) throws Exception {
     if (args.length != 1) throw new Exception("Expected one argument: path to application installation");
 
-    Path target = Path.of(args[0]);
+    var target = Path.of(args[0]);
     if (isMac() && target.getFileName().toString().endsWith(".app")) {
-      Path inner = target.resolve("Contents");
+      var inner = target.resolve("Contents");
       if (Files.isDirectory(inner)) {
         target = inner;
       }
     }
     if (!Files.isDirectory(target)) throw new Exception("Not a directory: " + target);
 
-    List<String> runnerArgs = new ArrayList<>();
-    runnerArgs.add("apply");
-    runnerArgs.add(args[0]);
-    runnerArgs.add("--force-replace");
-    if (Boolean.getBoolean(NO_BACKUP_PROPERTY)) {
-      runnerArgs.add("--no-backup");
-    }
+    var runnerArgs = Boolean.getBoolean(NO_BACKUP_PROPERTY)
+      ? new String[]{"apply", args[0], "--force-replace", "--no-backup"}
+      : new String[]{"apply", args[0], "--force-replace"};
 
     Locale.setDefault(Locale.ENGLISH);
 
-    @SuppressWarnings({"SSBasedInspection", "RedundantSuppression"})
-    var array = runnerArgs.toArray(new String[0]);
-    Runner.main(array);
+    Runner.main(runnerArgs);
   }
 
   private static boolean isMac() {

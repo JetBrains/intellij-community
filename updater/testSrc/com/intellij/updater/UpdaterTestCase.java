@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
 import org.junit.jupiter.api.TestInstance;
@@ -92,14 +92,7 @@ final class UpdaterTestCase implements BeforeAllCallback, AfterEachCallback {
     }
   }
 
-  final static class Directories {
-    final Path oldDir, newDir;
-
-    Directories(Path oldDir, Path newDir) {
-      this.oldDir = oldDir;
-      this.newDir = newDir;
-    }
-  }
+  record Directories(Path oldDir, Path newDir) { }
 
   static Directories prepareDirectories(Path tempDir, Path dataDir, boolean mangle) throws IOException {
     var oldDir = Files.createDirectory(tempDir.resolve("oldDir"));
@@ -138,18 +131,18 @@ final class UpdaterTestCase implements BeforeAllCallback, AfterEachCallback {
   }
 
   static List<ValidationResult> sortResults(List<ValidationResult> results) {
-    return sort(results, r -> r.action, Comparator.comparing(r -> r.path));
+    return sort(results, ValidationResult::action, Comparator.comparing(ValidationResult::path));
   }
 
   private static <T> List<T> sort(List<T> list, Function<T, ?> classifier, Comparator<T> sorter) {
     // splits the list into groups
     var groups = list.stream().collect(Collectors.groupingBy(classifier, LinkedHashMap::new, Collectors.toList())).values();
     // verifies the list is monotonic
-    assertThat(list).isEqualTo(groups.stream().flatMap(Collection::stream).collect(Collectors.toList()));
+    assertThat(list).isEqualTo(groups.stream().flatMap(Collection::stream).toList());
     // sorts group elements and concatenates groups into a list
     return groups.stream()
       .flatMap(elements -> elements.stream().sorted(sorter))
-      .collect(Collectors.toList());
+      .toList();
   }
 
   static long randomFile(Path file) throws IOException {

@@ -39,7 +39,7 @@ import static com.sun.jna.platform.win32.WinError.ERROR_MORE_DATA;
 
 /**
  * <p>A utility class to find processes that hold a lock to a file. This relies on a Windows API called
- * <a href="http://msdn.microsoft.com/en-us/library/windows/desktop/cc948910(v=vs.85).aspx">RestartManager</a>}.</p>
+ * <a href="http://msdn.microsoft.com/en-us/library/windows/desktop/cc948910(v=vs.85).aspx">RestartManager</a>.</p>
  *
  * <p>This class uses the RestartManager and the Kernel32 APIs, and it tries to initialize them the first
  * time it is run. If the RestartManager DLL is not found, it being because we are running on XP or
@@ -52,30 +52,20 @@ public final class NativeFileManager {
 
   private static boolean ourFailed = !Utils.IS_WINDOWS;
 
-  public static final class Process {
-    public final int pid;
-    public final String name;
-
-    public Process(int pid, String name) {
-      this.pid = pid;
-      this.name = name;
-    }
-
-    public boolean terminate() {
-      Kernel32.HANDLE process = Kernel32.INSTANCE.OpenProcess(WinNT.PROCESS_TERMINATE | WinNT.SYNCHRONIZE, false, pid);
+  public record Process(int pid, String name) {
+    public void terminate() {
+      var process = Kernel32.INSTANCE.OpenProcess(WinNT.PROCESS_TERMINATE | WinNT.SYNCHRONIZE, false, pid);
       if (process == null || process.getPointer() == null) {
         LOG.warning("Unable to find process " + name + '[' + pid + ']');
-        return false;
       }
       else {
         Kernel32.INSTANCE.TerminateProcess(process, 1);
-        int wait = Kernel32.INSTANCE.WaitForSingleObject(process, 1000);
+        var wait = Kernel32.INSTANCE.WaitForSingleObject(process, 1000);
         if (wait != WinBase.WAIT_OBJECT_0) {
           LOG.warning("Timed out while waiting for process " + name + '[' + pid + "] to end");
-          return false;
+          return;
         }
         Kernel32.INSTANCE.CloseHandle(process);
-        return true;
       }
     }
   }
@@ -85,26 +75,26 @@ public final class NativeFileManager {
     // If the DLL was not present (XP or other OS), do not try to find it again.
     if (!ourFailed) {
       try {
-        IntByReference session = new IntByReference();
-        char[] sessionKey = new char[Win32RestartManager.CCH_RM_SESSION_KEY + 1];
-        int error = Win32RestartManager.INSTANCE.RmStartSession(session, 0, sessionKey);
+        var session = new IntByReference();
+        var sessionKey = new char[Win32RestartManager.CCH_RM_SESSION_KEY + 1];
+        var error = Win32RestartManager.INSTANCE.RmStartSession(session, 0, sessionKey);
         if (error != 0) {
           LOG.warning("RmStartSession(): " + error);
         }
         else {
           try {
-            StringArray resources = new StringArray(new WString[]{new WString(file.toString())});
+            var resources = new StringArray(new WString[]{new WString(file.toString())});
             error = Win32RestartManager.INSTANCE.RmRegisterResources(session.getValue(), 1, resources, 0, Pointer.NULL, 0, null);
             if (error != 0) {
               LOG.warning("RmRegisterResources('" + file + "'): " + error);
             }
             else {
-              int arraySize = initialBufferSize;
+              var arraySize = initialBufferSize;
               for (int retry = 0; retry < MAX_RETRIES; ++retry) {
-                IntByReference procInfoNeeded = new IntByReference();
-                Win32RestartManager.RmProcessInfo info = new Win32RestartManager.RmProcessInfo();
-                Win32RestartManager.RmProcessInfo[] infos = (Win32RestartManager.RmProcessInfo[])info.toArray(arraySize);
-                IntByReference procInfo = new IntByReference(infos.length);
+                var procInfoNeeded = new IntByReference();
+                var info = new Win32RestartManager.RmProcessInfo();
+                var infos = (Win32RestartManager.RmProcessInfo[])info.toArray(arraySize);
+                var procInfo = new IntByReference(infos.length);
                 error = Win32RestartManager.INSTANCE.RmGetList(session.getValue(), procInfoNeeded, procInfo, info, new LongByReference());
                 if (error == ERROR_MORE_DATA) {
                   arraySize = procInfoNeeded.getValue();
@@ -115,8 +105,8 @@ public final class NativeFileManager {
                   LOG.warning("RmGetList('" + file + "'): " + error);
                 }
                 else {
-                  int n = procInfo.getValue();
-                  List<Process> processes = new ArrayList<>(n);
+                  var n = procInfo.getValue();
+                  var processes = new ArrayList<Process>(n);
                   for (int i = 0; i < n; i++) {
                     processes.add(new Process(infos[i].Process.dwProcessId, new String(infos[i].strAppName).trim()));
                   }
@@ -171,19 +161,23 @@ public final class NativeFileManager {
 
     int RmStartSession(IntByReference pSessionHandle, int dwSessionFlags, char[] strSessionKey);
 
-    int RmRegisterResources(int dwSessionHandle,
-                            int nFiles,
-                            StringArray rgsFilenames,
-                            int nApplications,
-                            Pointer rgApplications,
-                            int nServices,
-                            StringArray rgsServiceNames);
+    int RmRegisterResources(
+      int dwSessionHandle,
+      int nFiles,
+      StringArray rgsFilenames,
+      int nApplications,
+      Pointer rgApplications,
+      int nServices,
+      StringArray rgsServiceNames
+    );
 
-    int RmGetList(int dwSessionHandle,
-                  IntByReference pnProcInfoNeeded,
-                  IntByReference pnProcInfo,
-                  Win32RestartManager.RmProcessInfo rgAffectedApps,
-                  LongByReference lpdwRebootReasons);
+    int RmGetList(
+      int dwSessionHandle,
+      IntByReference pnProcInfoNeeded,
+      IntByReference pnProcInfo,
+      Win32RestartManager.RmProcessInfo rgAffectedApps,
+      LongByReference lpdwRebootReasons
+    );
 
     int RmEndSession(int dwSessionHandle);
   }

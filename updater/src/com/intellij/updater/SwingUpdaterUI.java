@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
 import org.jetbrains.annotations.Nls;
@@ -26,7 +26,6 @@ import javax.swing.WindowConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.TableColumnModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -85,16 +84,16 @@ public class SwingUpdaterUI implements UpdaterUI {
     myCancelButton = new JButton(UpdaterUI.message("button.cancel"));
     myCancelButton.addActionListener(e -> doCancel());
 
-    JPanel processPanel = new JPanel();
+    var processPanel = new JPanel();
     processPanel.setLayout(new BoxLayout(processPanel, BoxLayout.Y_AXIS));
     processPanel.add(myProcessTitle);
     processPanel.add(myProcessProgress);
     processPanel.add(myProcessStatus);
-    for (Component each : processPanel.getComponents()) {
+    for (var each : processPanel.getComponents()) {
       ((JComponent)each).setAlignmentX(Component.LEFT_ALIGNMENT);
     }
 
-    JPanel buttonsPanel = new JPanel();
+    var buttonsPanel = new JPanel();
     buttonsPanel.setBorder(BUTTONS_BORDER);
     buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
     buttonsPanel.add(Box.createHorizontalGlue());
@@ -174,24 +173,23 @@ public class SwingUpdaterUI implements UpdaterUI {
   }
 
   @Override
-  @SuppressWarnings({"SSBasedInspection", "RedundantSuppression"})
   public Map<String, ValidationResult.Option> askUser(List<ValidationResult> validationResults) throws OperationCancelledException {
-    boolean canProceed = validationResults.stream().noneMatch(r -> r.options.contains(ValidationResult.Option.NONE));
-    Map<String, ValidationResult.Option> result = new HashMap<>();
+    var canProceed = validationResults.stream().noneMatch(r -> r.options().contains(ValidationResult.Option.NONE));
+    var result = new HashMap<String, ValidationResult.Option>();
 
     invokeAndWait(() -> {
       if (myCancelled) return;
 
-      JDialog dialog = new JDialog(myFrame, UpdaterUI.message("main.title"), true);
+      var dialog = new JDialog(myFrame, UpdaterUI.message("main.title"), true);
       dialog.setLayout(new BorderLayout());
       dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
-      JPanel buttonsPanel = new JPanel();
+      var buttonsPanel = new JPanel();
       buttonsPanel.setBorder(BUTTONS_BORDER);
       buttonsPanel.setLayout(new BoxLayout(buttonsPanel, BoxLayout.X_AXIS));
       buttonsPanel.add(Box.createHorizontalGlue());
 
-      JButton cancelButton = new JButton(UpdaterUI.message("button.cancel"));
+      var cancelButton = new JButton(UpdaterUI.message("button.cancel"));
       cancelButton.addActionListener(e -> {
         myCancelled = true;
         myCancelButton.setEnabled(false);
@@ -200,7 +198,7 @@ public class SwingUpdaterUI implements UpdaterUI {
       buttonsPanel.add(cancelButton);
 
       if (canProceed) {
-        JButton proceedButton = new JButton(UpdaterUI.message("button.proceed"));
+        var proceedButton = new JButton(UpdaterUI.message("button.proceed"));
         proceedButton.addActionListener(e -> dialog.setVisible(false));
         buttonsPanel.add(proceedButton);
         dialog.getRootPane().setDefaultButton(proceedButton);
@@ -209,16 +207,16 @@ public class SwingUpdaterUI implements UpdaterUI {
         dialog.getRootPane().setDefaultButton(cancelButton);
       }
 
-      JTable table = new JTable();
+      var table = new JTable();
       table.setCellSelectionEnabled(true);
       table.setDefaultEditor(ValidationResult.Option.class, new MyCellEditor());
       table.setDefaultRenderer(Object.class, new MyTableCellRenderer());
 
-      MyTableModel model = new MyTableModel(validationResults);
+      var model = new MyTableModel(validationResults);
       table.setModel(model);
       table.setRowHeight(new JLabel("|").getPreferredSize().height);
 
-      TableColumnModel columnModel = table.getColumnModel();
+      var columnModel = table.getColumnModel();
       for (int i = 0; i < columnModel.getColumnCount(); i++) {
         columnModel.getColumn(i).setPreferredWidth(MyTableModel.getColumnWidth(i, 1000));
       }
@@ -280,8 +278,8 @@ public class SwingUpdaterUI implements UpdaterUI {
     private final List<Item> myItems = new ArrayList<>();
 
     MyTableModel(List<ValidationResult> validationResults) {
-      for (ValidationResult each : validationResults) {
-        myItems.add(new Item(each, each.options.get(0)));
+      for (var each : validationResults) {
+        myItems.add(new Item(each, each.options().get(0)));
       }
     }
 
@@ -323,32 +321,28 @@ public class SwingUpdaterUI implements UpdaterUI {
 
     @Override
     public Object getValueAt(int rowIndex, int columnIndex) {
-      Item item = myItems.get(rowIndex);
-      switch (columnIndex) {
-        case 0:
-          return item.validationResult.path;
-        case 1:
-          return item.validationResult.action;
-        case 2:
-          return item.validationResult.message;
-        case OPTIONS_COLUMN_INDEX:
-          return item.option;
-      }
-      return null;
+      var item = myItems.get(rowIndex);
+      return switch (columnIndex) {
+        case 0 -> item.validationResult.path();
+        case 1 -> item.validationResult.action();
+        case 2 -> item.validationResult.message();
+        case OPTIONS_COLUMN_INDEX -> item.option;
+        default -> null;
+      };
     }
 
     public ValidationResult.Kind getKind(int rowIndex) {
-      return myItems.get(rowIndex).validationResult.kind;
+      return myItems.get(rowIndex).validationResult.kind();
     }
 
     public List<ValidationResult.Option> getOptions(int rowIndex) {
-      Item item = myItems.get(rowIndex);
-      return item.validationResult.options;
+      var item = myItems.get(rowIndex);
+      return item.validationResult.options();
     }
 
     public void collectOptions(Map<String, ValidationResult.Option> result) {
-      for (Item each : myItems) {
-        result.put(each.validationResult.path, each.option);
+      for (var each : myItems) {
+        result.put(each.validationResult.path(), each.option);
       }
     }
 
@@ -370,13 +364,13 @@ public class SwingUpdaterUI implements UpdaterUI {
 
     @Override
     public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column) {
-      DefaultComboBoxModel<ValidationResult.Option> comboModel = new DefaultComboBoxModel<>();
+      var comboModel = new DefaultComboBoxModel<ValidationResult.Option>();
 
-      for (ValidationResult.Option each : ((MyTableModel)table.getModel()).getOptions(row)) {
+      for (var each : ((MyTableModel)table.getModel()).getOptions(row)) {
         comboModel.addElement(each);
       }
 
-      @SuppressWarnings("unchecked") JComboBox<ValidationResult.Option> comboBox = (JComboBox<ValidationResult.Option>)editorComponent;
+      @SuppressWarnings("unchecked") var comboBox = (JComboBox<ValidationResult.Option>)editorComponent;
       comboBox.setModel(comboModel);
       comboBox.setRenderer(MyListCellRenderer.INSTANCE);
 
@@ -390,8 +384,8 @@ public class SwingUpdaterUI implements UpdaterUI {
     @Override
     public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
       var result = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-      if (result instanceof JLabel && value != null) {
-        ((JLabel)result).setText(getOptionName((ValidationResult.Option)value));
+      if (result instanceof JLabel label && value instanceof ValidationResult.Option option) {
+        label.setText(getOptionName(option));
       }
       return result;
     }
@@ -402,20 +396,18 @@ public class SwingUpdaterUI implements UpdaterUI {
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
       var result = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
       if (!isSelected) {
-        ValidationResult.Kind kind = ((MyTableModel)table.getModel()).getKind(row);
-        if (kind == ValidationResult.Kind.ERROR) {
-          result.setBackground(VALIDATION_ERROR_COLOR);
-        }
-        else if (kind == ValidationResult.Kind.CONFLICT) {
-          result.setBackground(VALIDATION_CONFLICT_COLOR);
+        switch (((MyTableModel)table.getModel()).getKind(row)) {
+          case ERROR -> result.setBackground(VALIDATION_ERROR_COLOR);
+          case CONFLICT -> result.setBackground(VALIDATION_CONFLICT_COLOR);
+          case INFO -> { }
         }
       }
-      if (result instanceof JLabel) {
-        if (value instanceof ValidationResult.Action) {
-          ((JLabel)result).setText(getActionName((ValidationResult.Action)value));
+      if (result instanceof JLabel label) {
+        if (value instanceof ValidationResult.Action action) {
+          label.setText(getActionName(action));
         }
-        else if (value instanceof ValidationResult.Option) {
-          ((JLabel)result).setText(getOptionName((ValidationResult.Option)value));
+        else if (value instanceof ValidationResult.Option option) {
+          label.setText(getOptionName(option));
         }
       }
       return result;
@@ -423,30 +415,22 @@ public class SwingUpdaterUI implements UpdaterUI {
   }
 
   private static @Nls String getActionName(ValidationResult.Action action) {
-    switch (action) {
-      case CREATE: return UpdaterUI.message("action.create");
-      case UPDATE: return UpdaterUI.message("action.update");
-      case DELETE: return UpdaterUI.message("action.delete");
-      case VALIDATE: return UpdaterUI.message("action.validate");
-      default: {
-        @SuppressWarnings("HardCodedStringLiteral") var name = action.toString();
-        return name;
-      }
-    }
+    return switch (action) {
+      case CREATE -> UpdaterUI.message("action.create");
+      case UPDATE -> UpdaterUI.message("action.update");
+      case DELETE -> UpdaterUI.message("action.delete");
+      case VALIDATE -> UpdaterUI.message("action.validate");
+    };
   }
 
   private static @Nls String getOptionName(ValidationResult.Option option) {
-    switch (option) {
-      case NONE: return "-";
-      case IGNORE: return UpdaterUI.message("option.ignore");
-      case KEEP: return UpdaterUI.message("option.keep");
-      case REPLACE: return UpdaterUI.message("option.replace");
-      case DELETE: return UpdaterUI.message("option.delete");
-      case KILL_PROCESS: return UpdaterUI.message("option.kill.process");
-      default: {
-        @SuppressWarnings("HardCodedStringLiteral") var name = option.toString();
-        return name;
-      }
-    }
+    return switch (option) {
+      case NONE -> "-";
+      case IGNORE -> UpdaterUI.message("option.ignore");
+      case KEEP -> UpdaterUI.message("option.keep");
+      case REPLACE -> UpdaterUI.message("option.replace");
+      case DELETE -> UpdaterUI.message("option.delete");
+      case KILL_PROCESS -> UpdaterUI.message("option.kill.process");
+    };
   }
 }

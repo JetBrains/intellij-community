@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
 import java.io.DataInputStream;
@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -116,8 +115,8 @@ public abstract class PatchAction {
   }
 
   protected static FileType readFileType(InputStream in) throws IOException {
-    int value = in.read();
-    FileType[] types = FileType.values();
+    var value = in.read();
+    var types = FileType.values();
     if (value < 0 || value >= types.length) throw new IOException("Stream format error");
     return types[value];
   }
@@ -129,11 +128,11 @@ public abstract class PatchAction {
   protected abstract void doBuildPatchFile(File olderFile, File newerFile, ZipOutputStream patchOutput) throws IOException;
 
   public boolean shouldApply(File toDir, Map<String, ValidationResult.Option> options) {
-    File file = getFile(toDir);
-    ValidationResult.Option option = options.get(myPath);
+    var file = getFile(toDir);
+    var option = options.get(myPath);
     if (option == ValidationResult.Option.KEEP || option == ValidationResult.Option.IGNORE) return false;
     if (option == ValidationResult.Option.KILL_PROCESS) {
-      NativeFileManager.getProcessesUsing(file).forEach(p -> p.terminate());
+      NativeFileManager.getProcessesUsing(file).forEach(NativeFileManager.Process::terminate);
     }
     return doShouldApply(toDir);
   }
@@ -146,12 +145,12 @@ public abstract class PatchAction {
 
   protected ValidationResult doValidateAccess(File toFile, ValidationResult.Action action, boolean checkWriteable) {
     if (!toFile.exists() || toFile.isDirectory()) return null;
-    ValidationResult result = validateProcessLock(toFile, action);
+    var result = validateProcessLock(toFile, action);
     if (result != null) return result;
     if (checkWriteable) {
-      String problem = isWritable(toFile.toPath());
+      var problem = isWritable(toFile.toPath());
       if (problem != null) {
-        ValidationResult.Option[] options = {myPatch.isStrict() ? ValidationResult.Option.NONE : ValidationResult.Option.IGNORE};
+        var options = List.of(myPatch.isStrict() ? ValidationResult.Option.NONE : ValidationResult.Option.IGNORE);
         return new ValidationResult(ValidationResult.Kind.ERROR, getReportPath(), action, UpdaterUI.message("access.denied"), problem, options);
       }
     }
@@ -165,7 +164,7 @@ public abstract class PatchAction {
     if (!Files.isWritable(path)) {
       return "not writable";
     }
-    try (FileChannel ch = FileChannel.open(path, StandardOpenOption.WRITE, StandardOpenOption.APPEND); FileLock lock = ch.tryLock()) {
+    try (var ch = FileChannel.open(path, StandardOpenOption.WRITE, StandardOpenOption.APPEND); var lock = ch.tryLock()) {
       if (lock == null) {
         return "locked by another process";
       }
@@ -178,23 +177,23 @@ public abstract class PatchAction {
   }
 
   private ValidationResult validateProcessLock(File toFile, ValidationResult.Action action) {
-    List<NativeFileManager.Process> processes = NativeFileManager.getProcessesUsing(toFile);
+    var processes = NativeFileManager.getProcessesUsing(toFile);
     if (processes.isEmpty()) return null;
-    var message = UpdaterUI.message("file.locked", processes.stream().map(p -> "[" + p.pid + "] " + p.name).collect(Collectors.joining(", ")));
+    var message = UpdaterUI.message("file.locked", processes.stream().map(p -> "[" + p.pid() + "] " + p.name()).collect(Collectors.joining(", ")));
     return new ValidationResult(ValidationResult.Kind.ERROR, getReportPath(), action, message, ValidationResult.Option.KILL_PROCESS);
   }
 
   protected ValidationResult doValidateNotChanged(File toFile, ValidationResult.Action action) throws IOException {
     if (!isOptional()) {
       if (!toFile.exists()) {
-        ValidationResult.Option[] options = calculateOptions();
-        ValidationResult.Kind kind = isCritical() ? ValidationResult.Kind.CONFLICT : ValidationResult.Kind.ERROR;
-        return new ValidationResult(kind, getReportPath(), action, UpdaterUI.message("file.absent"), options);
+        var options = calculateOptions();
+        var kind = isCritical() ? ValidationResult.Kind.CONFLICT : ValidationResult.Kind.ERROR;
+        return new ValidationResult(kind, getReportPath(), action, UpdaterUI.message("file.absent"), "", options);
       }
       else if (isModified(toFile)) {
-        ValidationResult.Option[] options = calculateOptions();
-        String details = "expected 0x" + Long.toHexString(myChecksum) + ", actual 0x" + Long.toHexString(myPatch.digestFile(toFile));
-        ValidationResult.Kind kind = isCritical() ? ValidationResult.Kind.CONFLICT : ValidationResult.Kind.ERROR;
+        var options = calculateOptions();
+        var details = "expected 0x" + Long.toHexString(myChecksum) + ", actual 0x" + Long.toHexString(myPatch.digestFile(toFile));
+        var kind = isCritical() ? ValidationResult.Kind.CONFLICT : ValidationResult.Kind.ERROR;
         return new ValidationResult(kind, getReportPath(), action, UpdaterUI.message("file.modified"), details, options);
       }
     }
@@ -202,25 +201,13 @@ public abstract class PatchAction {
     return null;
   }
 
-  private ValidationResult.Option[] calculateOptions() {
-    ValidationResult.Option[] options;
+  private List<ValidationResult.Option> calculateOptions() {
     if (myPatch.isStrict() || isStrict()) {
-      if (isCritical()) {
-        options = new ValidationResult.Option[]{ValidationResult.Option.REPLACE};
-      }
-      else {
-        options = new ValidationResult.Option[]{ValidationResult.Option.NONE};
-      }
+      return List.of(isCritical() ? ValidationResult.Option.REPLACE : ValidationResult.Option.NONE);
     }
     else {
-      if (isCritical()) {
-        options = new ValidationResult.Option[]{ValidationResult.Option.REPLACE, ValidationResult.Option.KEEP};
-      }
-      else {
-        options = new ValidationResult.Option[]{ValidationResult.Option.IGNORE};
-      }
+      return isCritical() ? List.of(ValidationResult.Option.REPLACE, ValidationResult.Option.KEEP) : List.of(ValidationResult.Option.IGNORE);
     }
-    return options;
   }
 
   protected boolean isModified(File toFile) throws IOException {
@@ -254,17 +241,16 @@ public abstract class PatchAction {
 
   @Override
   public boolean equals(Object o) {
-    if (this == o) return true;
-    if (o == null || getClass() != o.getClass()) return false;
-
-    PatchAction that = (PatchAction)o;
-    return myChecksum == that.myChecksum && Objects.equals(myPath, that.myPath);
+    return this == o || (
+      o instanceof PatchAction that &&
+      getClass() == o.getClass() &&
+      myChecksum == that.myChecksum &&
+      Objects.equals(myPath, that.myPath)
+    );
   }
 
   @Override
   public int hashCode() {
-    int result = Objects.hashCode(myPath);
-    result = 31 * result + Long.hashCode(myChecksum);
-    return result;
+    return Objects.hash(myPath, myChecksum);
   }
 }

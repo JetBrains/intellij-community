@@ -26,7 +26,6 @@
  */
 package ie.wombat.jbdiff;
 
-import com.intellij.updater.Utils;
 import com.intellij.updater.Utils.OpenByteArrayOutputStream;
 
 import java.io.ByteArrayOutputStream;
@@ -260,14 +259,14 @@ public final class JBDiff {
   }
 
   public static byte[] bsdiff(InputStream oldFileIn, InputStream newFileIn, ByteArrayOutputStream diffFileOut, int timeout) throws IOException {
-    byte[] oldBuf = Utils.readBytes(oldFileIn);
+    byte[] oldBuf = oldFileIn.readAllBytes();
     int oldSize = oldBuf.length;
 
     int[] I = new int[oldSize + 1];
 
     sort(I, oldBuf);
 
-    byte[] newBuf = Utils.readBytes(newFileIn);
+    byte[] newBuf = newFileIn.readAllBytes();
     int newSize = newBuf.length;
 
     // diff block
