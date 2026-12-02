@@ -185,7 +185,7 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
       if (!projectInitialized) {
         // not yet fully initialized project, draw good enough icon
         if (customizer.isAvailable()) {
-          e.presentation.icon = customizer.getProjectIcon(project)
+          e.presentation.icon = projectIcon(project)
         }
       }
       else {
@@ -199,9 +199,10 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
             }
           }
 
-          if (customizer.isAvailable()) {
+          val projectIcon = if (customizer.isAvailable()) projectIcon(project) else null
+          if (projectIcon != null) {
             if (isNotEmpty()) addGap()
-            add(customizer.getProjectIcon(project))
+            add(projectIcon)
           }
         }
         e.presentation.icon = when (icons.size) {
@@ -213,6 +214,12 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
     }
 
   }
+
+  /**
+   * The icon of [project] in the widget, or `null` for a widget that shows no project icon. The update icons of the
+   * widget do not come from here.
+   */
+  protected open fun projectIcon(project: Project): Icon? = ProjectWindowCustomizerService.getInstance().getProjectIcon(project)
 
   private fun createPopup(project: Project, step: ListPopupStep<PopupFactoryImpl.ActionItem>): ListPopup {
     val widgetRenderer = ProjectWidgetRenderer()
