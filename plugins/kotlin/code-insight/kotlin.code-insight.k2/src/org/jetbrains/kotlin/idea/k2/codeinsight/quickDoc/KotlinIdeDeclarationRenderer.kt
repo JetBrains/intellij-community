@@ -95,7 +95,7 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     pushEmpty(KaPiece.ClassBody)
     pushEmpty(KaPiece.PropertyAccessors)
     pushEmpty(KaPiece.SamConstructor)
-    push(KaPiece.Supertype) { render(it, KaPiece.Type) }
+    push(KaPiece.Supertype) { [type, _] -> render(type, KaPiece.Type) }
     push(KaPiece.DefinitelyNotNullType) { type ->
         render(type.original, KaPiece.Type)
         output.space().punctuation("&").space()

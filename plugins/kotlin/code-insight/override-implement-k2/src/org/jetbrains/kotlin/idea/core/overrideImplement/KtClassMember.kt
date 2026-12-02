@@ -404,7 +404,7 @@ private fun createRenderer(
 
         if (mode == MemberGenerateMode.EXPECT) {
             // An `expect` supertype list carries no constructor call.
-            push(KaPiece.Supertype) { render(it, KaPiece.Type) }
+            push(KaPiece.Supertype) { [type, _] -> render(type, KaPiece.Type) }
         }
 
         set(KaRenderingOption.Modifiers) { symbol, modifiers ->
