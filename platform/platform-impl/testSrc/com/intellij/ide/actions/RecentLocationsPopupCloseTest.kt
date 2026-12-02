@@ -5,7 +5,6 @@ import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -33,11 +32,13 @@ import kotlin.time.Duration.Companion.minutes
 internal class RecentLocationsPopupCloseTest {
   private val directoryFixture = tempPathFixture()
 
+  private val opened = ArrayList<Project>()
+
   @AfterEach
   fun closeProjects(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      // the guests first, as the frame owner closes them itself
-      for (project in ProjectManager.getInstance().openProjects.sortedByDescending(IdeFrameGuests::isFrameGuest)) {
+      // A guest opens after its frame owner, so the reverse order closes a guest before its owner.
+      for (project in opened.asReversed()) {
         if (!project.isDisposed) PlatformTestUtil.forceCloseProjectWithoutSaving(project)
       }
     }
@@ -85,6 +86,8 @@ internal class RecentLocationsPopupCloseTest {
       isNewProject = true
       if (frameOwner != null) implOptions = OpenProjectImplOptions(frameOwner = frameOwner)
     }
-    return checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(path, options)) { "No project opened at $path" }
+    val project = checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(path, options)) { "No project opened at $path" }
+    opened.add(project)
+    return project
   }
 }
