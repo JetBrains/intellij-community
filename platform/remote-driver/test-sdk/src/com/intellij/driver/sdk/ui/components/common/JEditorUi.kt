@@ -44,7 +44,6 @@ import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitNotNull
 import com.intellij.openapi.diagnostic.fileLogger
 import org.intellij.lang.annotations.Language
-import org.jetbrains.annotations.ApiStatus
 import java.awt.Color
 import java.awt.Point
 import java.awt.Rectangle
@@ -353,19 +352,6 @@ open class JEditorUiComponent(data: ComponentData) : UiComponent(data) {
 
   fun invokeQuickFix(highlightInfo: HighlightInfo, name: String) {
     driver.utility(IntentionActionUtils::class).invokeQuickFix(editor, highlightInfo, name)
-  }
-
-  /**
-   * @see shouldContainText For better readability
-   */
-  @ApiStatus.ScheduledForRemoval
-  @Deprecated("Use shouldContainText instead", ReplaceWith("shouldContainText(expectedText)"))
-  fun containsText(expectedText: String) {
-    step("Verify that editor contains text: $expectedText") {
-      waitFor(errorMessage = { "Editor doesn't contain text: $expectedText" },
-              getter = { text.trimIndent() },
-              checker = { it.contains(expectedText) })
-    }
   }
 
   /**
