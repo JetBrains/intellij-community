@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.starters.local
 
 import com.intellij.codeInsight.actions.ReformatCodeProcessor
@@ -40,6 +40,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.JavaSdkType
+import com.intellij.openapi.projectRoots.JavaSdkVersion
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkTypeId
 import com.intellij.openapi.roots.ContentEntry
@@ -358,7 +359,7 @@ abstract class StarterModuleBuilder : ModuleBuilder() {
       starterContext.version,
       starterContext.testFramework?.id,
       rootPackage,
-      sdk?.let { JavaSdk.getInstance().getVersion(it) },
+      selectedJdkVersion,
       starterContext.language.id,
       starterContext.libraryIds,
       dependencyConfig,
@@ -441,6 +442,12 @@ abstract class StarterModuleBuilder : ModuleBuilder() {
   protected fun getDependencyConfig(resourcePath: String): URL {
     return javaClass.getResource(resourcePath) ?: error("Failed to get resource: $resourcePath")
   }
+
+  protected val selectedJdkVersion: JavaSdkVersion?
+    get() = starterContext.jdkIntent.javaVersion?.let(JavaSdkVersion::fromJavaVersion) ?: moduleJdk?.let { JavaSdk.getInstance().getVersion(it) }
+
+  protected val selectedJdkName: String?
+    get() = starterContext.jdkIntent.name ?: moduleJdk?.name
 
   protected open fun getGeneratorContextProperties(sdk: @Nullable Sdk?, dependencyConfig: DependencyConfig): Map<String, String> {
     return emptyMap()

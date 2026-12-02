@@ -1,8 +1,10 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:JvmName("StarterSettings")
 
 package com.intellij.ide.starters.shared
 
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.projectWizard.ProjectWizardJdkIntent
 import com.intellij.openapi.GitRepositoryInitializer
 import com.intellij.openapi.progress.runBackgroundableTask
 import com.intellij.openapi.project.Project
@@ -153,6 +155,7 @@ open class CommonStarterContext : UserDataHolderBase() {
   var applicationType: StarterAppType? = null
   var testFramework: StarterTestRunner? = null
   var includeExamples: Boolean = true
+  var jdkIntent: ProjectWizardJdkIntent = ProjectWizardJdkIntent.NoJdk
 }
 
 /**
