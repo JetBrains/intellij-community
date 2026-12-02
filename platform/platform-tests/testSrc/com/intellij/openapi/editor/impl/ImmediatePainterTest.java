@@ -9,6 +9,7 @@ import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter;
 import com.intellij.openapi.editor.markup.HighlighterLayer;
+import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.fileTypes.PlainTextSyntaxHighlighterFactory;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase;
 import com.intellij.psi.tree.IElementType;
@@ -274,6 +275,26 @@ public class ImmediatePainterTest extends ImmediatePainterTestCase {
       init("a\nb");
       addLineHighlighter(0, 1, HighlighterLayer.ERROR, background(JBColor.GREEN));
       assertRenderedCorrectly(1, 'c');
+    });
+  }
+
+  @Test
+  public void testSyntaxBackgroundAboveLowerHighlighter() {
+    myFixture.runTest(() -> {
+      init("a");
+      setSyntaxBackground(JBColor.BLUE);
+      addLineHighlighter(0, 1, HighlighterLayer.SYNTAX - 1, background(JBColor.GREEN));
+      assertRenderedCorrectly(1, 'b');
+    });
+  }
+
+  @Test
+  public void testEraseMarkerRemovesSyntaxBackground() {
+    myFixture.runTest(() -> {
+      init("a");
+      setSyntaxBackground(JBColor.BLUE);
+      addLineHighlighter(0, 1, HighlighterLayer.ERROR, TextAttributes.ERASE_MARKER);
+      assertRenderedCorrectly(1, 'b');
     });
   }
 
