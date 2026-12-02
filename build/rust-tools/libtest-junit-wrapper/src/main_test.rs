@@ -373,7 +373,7 @@ fn gives_a_name_longer_than_the_limit_a_batch_of_its_own() {
 
 #[test]
 fn makes_no_batch_for_no_name() {
-    assert!(batches(Vec::new(), 10).is_empty());
+    assert_eq!(batches(Vec::new(), 10), Vec::<Vec<String>>::new());
 }
 
 fn finished(name: &str, outcome: Outcome) -> Event {
