@@ -1,0 +1,8 @@
+fun String.toSha1() {
+    println(this)
+    with(42) {
+        bar(this@toSha1.toByteArray())
+    }
+}
+
+private fun Int.bar(bytes: ByteArray) {}

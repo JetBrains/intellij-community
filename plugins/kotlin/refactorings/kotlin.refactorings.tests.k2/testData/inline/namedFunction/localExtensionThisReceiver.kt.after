@@ -1,0 +1,5 @@
+fun test() {
+    with(42) {
+        println("outer")
+    }
+}

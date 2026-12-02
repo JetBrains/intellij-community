@@ -1,0 +1,5 @@
+fun String.test() {
+    listOf(42).forEach {
+        println(this.length)
+    }
+}

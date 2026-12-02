@@ -1,0 +1,7 @@
+class Owner {
+    fun test(other: Owner) {
+        with(other) {
+            println(this@Owner)
+        }
+    }
+}

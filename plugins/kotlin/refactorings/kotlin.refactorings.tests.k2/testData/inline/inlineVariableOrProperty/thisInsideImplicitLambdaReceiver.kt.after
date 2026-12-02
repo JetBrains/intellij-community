@@ -1,0 +1,7 @@
+fun test() {
+    with("outer") {
+        42.run {
+            println(this@with.length)
+        }
+    }
+}

@@ -1,0 +1,5 @@
+fun String.test() {
+    with("inner") {
+        println(this@test.length)
+    }
+}

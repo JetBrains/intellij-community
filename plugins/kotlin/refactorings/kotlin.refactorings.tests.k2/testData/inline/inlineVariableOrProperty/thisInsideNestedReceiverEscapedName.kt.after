@@ -1,0 +1,5 @@
+fun String.`outer scope`() {
+    with(42) {
+        println(this@`outer scope`.length)
+    }
+}

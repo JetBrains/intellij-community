@@ -1336,9 +1336,59 @@ public abstract class KotlinFirInlineTestGenerated extends AbstractKotlinFirInli
                 runTest("testData/inline/inlineVariableOrProperty/SuperCallOutsideClass.kt");
             }
 
+            @TestMetadata("thisInsideAnonymousObject.kt")
+            public void testThisInsideAnonymousObject() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideAnonymousObject.kt");
+            }
+
+            @TestMetadata("thisInsideImplicitLambdaReceiver.kt")
+            public void testThisInsideImplicitLambdaReceiver() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideImplicitLambdaReceiver.kt");
+            }
+
+            @TestMetadata("thisInsideLabeledLambdaReceiver.kt")
+            public void testThisInsideLabeledLambdaReceiver() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideLabeledLambdaReceiver.kt");
+            }
+
+            @TestMetadata("thisInsideLambdaWithoutReceiver.kt")
+            public void testThisInsideLambdaWithoutReceiver() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideLambdaWithoutReceiver.kt");
+            }
+
+            @TestMetadata("thisInsideNestedReceiver.kt")
+            public void testThisInsideNestedReceiver() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideNestedReceiver.kt");
+            }
+
+            @TestMetadata("thisInsideNestedReceiverClass.kt")
+            public void testThisInsideNestedReceiverClass() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideNestedReceiverClass.kt");
+            }
+
+            @TestMetadata("thisInsideNestedReceiverEscapedName.kt")
+            public void testThisInsideNestedReceiverEscapedName() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideNestedReceiverEscapedName.kt");
+            }
+
+            @TestMetadata("thisInsideNestedReceiverExplicitLabel.kt")
+            public void testThisInsideNestedReceiverExplicitLabel() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideNestedReceiverExplicitLabel.kt");
+            }
+
+            @TestMetadata("thisInsideNestedReceiverSameType.kt")
+            public void testThisInsideNestedReceiverSameType() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisInsideNestedReceiverSameType.kt");
+            }
+
             @TestMetadata("thisQualificationInsideExtensionFunction.kt")
             public void testThisQualificationInsideExtensionFunction() throws Exception {
                 runTest("testData/inline/inlineVariableOrProperty/thisQualificationInsideExtensionFunction.kt");
+            }
+
+            @TestMetadata("thisReceiverDeclaredInInitializer.kt")
+            public void testThisReceiverDeclaredInInitializer() throws Exception {
+                runTest("testData/inline/inlineVariableOrProperty/thisReceiverDeclaredInInitializer.kt");
             }
 
             @TestMetadata("UsedInAssignment.kt")
@@ -2795,6 +2845,16 @@ public abstract class KotlinFirInlineTestGenerated extends AbstractKotlinFirInli
             @TestMetadata("LocalCapturing.kt")
             public void testLocalCapturing() throws Exception {
                 runTest("testData/inline/namedFunction/LocalCapturing.kt");
+            }
+
+            @TestMetadata("localExtensionThisReceiver.kt")
+            public void testLocalExtensionThisReceiver() throws Exception {
+                runTest("testData/inline/namedFunction/localExtensionThisReceiver.kt");
+            }
+
+            @TestMetadata("localFunctionCapturedThis.kt")
+            public void testLocalFunctionCapturedThis() throws Exception {
+                runTest("testData/inline/namedFunction/localFunctionCapturedThis.kt");
             }
 
             @TestMetadata("localJump.kt")

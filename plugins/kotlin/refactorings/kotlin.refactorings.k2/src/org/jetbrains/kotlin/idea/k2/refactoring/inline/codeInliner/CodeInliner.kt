@@ -80,7 +80,6 @@ import org.jetbrains.kotlin.psi.KtExpressionCodeFragment
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
-import org.jetbrains.kotlin.psi.KtInstanceExpressionWithLabel
 import org.jetbrains.kotlin.psi.KtIntersectionType
 import org.jetbrains.kotlin.psi.KtLabelReferenceExpression
 import org.jetbrains.kotlin.psi.KtLabeledExpression
@@ -114,6 +113,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.psi.psiUtil.startOffset
+import org.jetbrains.kotlin.renderer.render
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.utils.addIfNotNull
 
@@ -479,10 +479,11 @@ class CodeInliner(
         if (receiver != null) {
             markSideEffects(receiver)
             receiver.putCopyableUserData(RECEIVER_VALUE_KEY, Unit)
-            for (instanceExpression in codeToInline.collectDescendantsOfType<KtInstanceExpressionWithLabel> {
-                it is KtThisExpression
-            }) {
-                if (instanceExpression.getCopyableUserData(CodeToInline.DELETE_RECEIVER_USAGE_KEY) != null) {
+        }
+        for (instanceExpression in codeToInline.collectDescendantsOfType<KtThisExpression>()) {
+            val sideReceiver = instanceExpression.getCopyableUserData(CodeToInline.SIDE_RECEIVER_USAGE_KEY)
+            when {
+                receiver != null && instanceExpression.getCopyableUserData(CodeToInline.DELETE_RECEIVER_USAGE_KEY) != null -> {
                     val parent = instanceExpression.parent
                     if (parent is KtDotQualifiedExpression) {
                         val selectorExpression = parent.selectorExpression
@@ -492,9 +493,16 @@ class CodeInliner(
                     } else if (!parent.isPhysical) {
                         codeToInline.replaceExpression(instanceExpression, instanceExpression.instanceReference)
                     }
-                } else if (instanceExpression.getCopyableUserData(CodeToInline.SIDE_RECEIVER_USAGE_KEY) == null) {
-                    codeToInline.replaceExpression(instanceExpression, receiver)
                 }
+
+                sideReceiver != null -> {
+                    val label = sideReceiver.label ?: continue
+                    if (instanceExpression.getTargetLabel() != null) continue
+                    val qualifier = psiFactory.createThisExpression(label.render()).labelQualifier ?: continue
+                    instanceExpression.addAfter(qualifier, instanceExpression.instanceReference)
+                }
+
+                receiver != null -> codeToInline.replaceExpression(instanceExpression, receiver)
             }
         }
         return receiver
