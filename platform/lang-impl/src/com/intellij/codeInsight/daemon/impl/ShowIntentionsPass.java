@@ -131,6 +131,21 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
                                                 int group,
                                                 int offset,
                                                 boolean checkOffset) {
+    addAvailableFixesForGroups(info, editor, psiFile, outList, group, offset, checkOffset, false);
+  }
+
+  /**
+   * @param fileLevelFixesAtEachOffset whether a fix of a file-level highlight is available outside its fix range.
+   *                                   The intention menu sets it. A tooltip lookup does not set it.
+   */
+  private static void addAvailableFixesForGroups(@NotNull HighlightInfo info,
+                                                 @NotNull Editor editor,
+                                                 @NotNull PsiFile psiFile,
+                                                 @NotNull List<? super HighlightInfo.IntentionActionDescriptor> outList,
+                                                 int group,
+                                                 int offset,
+                                                 boolean checkOffset,
+                                                 boolean fileLevelFixesAtEachOffset) {
     if (group != -1 && group != info.getGroup()) return;
     Editor[] injectedEditor = {null};
     PsiFile[] injectedFile = {null};
@@ -143,7 +158,7 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
         return null;
       }
 
-      if (checkOffset && !fixRange.contains(offset) && offset != fixRange.getEndOffset()) {
+      if (checkOffset && !(fileLevelFixesAtEachOffset && info.isFileLevelAnnotation()) && !fixRange.contains(offset) && offset != fixRange.getEndOffset()) {
         return null;
       }
       Editor editorToUse;
@@ -341,7 +356,7 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
       return true;
     });
     for (HighlightInfo info : infos) {
-      addAvailableFixesForGroups(info, hostEditor, hostFile, fixes, passIdToShowIntentionsFor, offset, true);
+      addAvailableFixesForGroups(info, hostEditor, hostFile, fixes, passIdToShowIntentionsFor, offset, true, true);
       highestPriorityInfoFinder.process(info);
     }
     if (!ContainerUtil.exists(infos, info -> info.getSeverity().equals(HighlightSeverity.ERROR))) {

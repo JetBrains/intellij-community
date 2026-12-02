@@ -15,6 +15,7 @@ import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
@@ -70,15 +71,8 @@ internal class FileLevelHighlighterTest {
   @Test
   fun `the intention menu lists the fix of a file-level highlight once`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
     val project = projectFixture.get()
-    // the banner computes its links in the smart mode, and a project that is not open stays dumb
-    IndexingTestUtil.suspendUntilIndexesAreReady(project)
     EditorNotificationProvider.EP_NAME.getPoint(project).registerExtension(LinkPanelProvider(), disposable)
-    val (textEditor, psiFile) = withContext(Dispatchers.EDT) {
-      val textEditor = managerFixture.get().openFile(LightVirtualFile("test.txt", "text"), true).filterIsInstance<TextEditor>().single()
-      val psiFile = checkNotNull(PsiDocumentManager.getInstance(project).getPsiFile(textEditor.editor.document))
-      textEditor to psiFile
-    }
-    AsyncEditorLoader.awaitLoaded(textEditor.editor)
+    val (textEditor, psiFile) = openFile("text")
     // the editor notifications skip an editor that is not showing, and the fixture shows no project window
     withContext(Dispatchers.EDT) {
       UIUtil.markAsShowing(textEditor.component, true)
@@ -95,10 +89,7 @@ internal class FileLevelHighlighterTest {
 
   private suspend fun checkMenuListsFileLevelFixOnce(project: Project, textEditor: TextEditor, psiFile: PsiFile) {
     val manager = managerFixture.get()
-    withContext(Dispatchers.EDT) {
-      val analyzer = DaemonCodeAnalyzerEx.getInstanceEx(project) as DaemonCodeAnalyzerImpl
-      analyzer.addFileLevelHighlight(HighlightInfoUpdaterImpl.MANAGED_HIGHLIGHT_INFO_GROUP, infoWithFix(), psiFile, null, null)
-    }
+    addFileLevelHighlight(psiFile, infoWithFix())
     waitUntil("The banner of the file-level highlight has no link") {
       withContext(Dispatchers.EDT) {
         val banner = manager.getTopComponents(textEditor).filterIsInstance<FileLevelIntentionComponent>().single()
@@ -114,12 +105,7 @@ internal class FileLevelHighlighterTest {
     }
     editorNotifications.awaitUpdateJobs()
 
-    val menuTexts = readAction {
-      val intentions = ShowIntentionsPass.getActionsToShow(textEditor.editor, psiFile)
-      val descriptors = intentions.errorFixesToShow + intentions.inspectionFixesToShow + intentions.intentionsToShow +
-                        intentions.notificationActionsToShow
-      descriptors.map { it.action.text }
-    }
+    val menuTexts = menuTexts(textEditor, psiFile)
     assertThat(menuTexts.filter { it == FIX_TEXT }).hasSize(1)
     assertThat(menuTexts).contains(PROVIDER_LINK_TEXT)
 
@@ -127,6 +113,72 @@ internal class FileLevelHighlighterTest {
       editorNotifications.getStoredFileLevelIntentions(textEditor).map { it.text }
     }
     assertThat(storedTexts).contains(PROVIDER_LINK_TEXT).doesNotContain(FIX_TEXT)
+  }
+
+  @Test
+  fun `the intention menu lists the fix of a file-level highlight outside the fix range`(): Unit = timeoutRunBlocking {
+    val (textEditor, psiFile) = openFile(TWO_LINES)
+    addFileLevelHighlight(psiFile, infoWithFix(fixRange = FIRST_LINE))
+    withContext(Dispatchers.EDT) {
+      textEditor.editor.caretModel.moveToOffset(TWO_LINES.length)
+    }
+
+    assertThat(menuTexts(textEditor, psiFile).filter { it == FIX_TEXT }).hasSize(1)
+  }
+
+  @Test
+  fun `the tooltip finds the fix of a file-level highlight only in the fix range`(): Unit = timeoutRunBlocking {
+    val (textEditor, psiFile) = openFile(TWO_LINES)
+    addFileLevelHighlight(psiFile, infoWithFix(fixRange = FIRST_LINE))
+
+    val found = readAction {
+      listOf(FIRST_LINE.startOffset, TWO_LINES.length).map { offset ->
+        findIntention(textEditor.editor, psiFile, offset, FIX_TEXT)?.text
+      }
+    }
+    assertThat(found).containsExactly(FIX_TEXT, null)
+  }
+
+  @Test
+  fun `the fix of a highlight in the text is available only in the fix range`(): Unit = timeoutRunBlocking {
+    val (textEditor, psiFile) = openFile(TWO_LINES)
+    val info = infoWithFix(fixRange = FIRST_LINE, fileLevel = false)
+
+    val fixTexts = readAction {
+      listOf(FIRST_LINE.startOffset, TWO_LINES.length).map { offset ->
+        val fixes = ArrayList<HighlightInfo.IntentionActionDescriptor>()
+        ShowIntentionsPass.addAvailableFixesForGroups(info, textEditor.editor, psiFile, fixes, -1, offset, true)
+        fixes.map { it.action.text }
+      }
+    }
+    assertThat(fixTexts).containsExactly(listOf(FIX_TEXT), emptyList())
+  }
+
+  private suspend fun openFile(text: String): Pair<TextEditor, PsiFile> {
+    val project = projectFixture.get()
+    // the banner and the intention menu skip a fix in the dumb mode, and a project that is not open stays dumb
+    IndexingTestUtil.suspendUntilIndexesAreReady(project)
+    val (textEditor, psiFile) = withContext(Dispatchers.EDT) {
+      val textEditor = managerFixture.get().openFile(LightVirtualFile("test.txt", text), true).filterIsInstance<TextEditor>().single()
+      textEditor to checkNotNull(PsiDocumentManager.getInstance(project).getPsiFile(textEditor.editor.document))
+    }
+    AsyncEditorLoader.awaitLoaded(textEditor.editor)
+    return textEditor to psiFile
+  }
+
+  private suspend fun addFileLevelHighlight(psiFile: PsiFile, info: HighlightInfo) {
+    withContext(Dispatchers.EDT) {
+      val analyzer = DaemonCodeAnalyzerEx.getInstanceEx(projectFixture.get()) as DaemonCodeAnalyzerImpl
+      analyzer.addFileLevelHighlight(HighlightInfoUpdaterImpl.MANAGED_HIGHLIGHT_INFO_GROUP, info, psiFile, null, null)
+    }
+  }
+
+  /** The texts of the actions that the intention menu lists at the caret. */
+  private suspend fun menuTexts(textEditor: TextEditor, psiFile: PsiFile): List<String> = readAction {
+    val intentions = ShowIntentionsPass.getActionsToShow(textEditor.editor, psiFile)
+    val descriptors = intentions.errorFixesToShow + intentions.inspectionFixesToShow + intentions.intentionsToShow +
+                      intentions.notificationActionsToShow
+    descriptors.map { it.action.text }
   }
 
   private suspend fun checkCleanup(cleanup: Cleanup) {
@@ -175,13 +227,15 @@ internal class FileLevelHighlighterTest {
       .fileLevelAnnotation()
       .createUnconditionally()
 
-  private fun infoWithFix(): HighlightInfo =
-    HighlightInfo.newHighlightInfo(HighlightInfoType.WARNING)
+  private fun infoWithFix(fixRange: TextRange? = null, fileLevel: Boolean = true): HighlightInfo {
+    val builder = HighlightInfo.newHighlightInfo(HighlightInfoType.WARNING)
       .range(0, 4)
       .description("Warning")
-      .fileLevelAnnotation()
-      .registerFix(TestFix(), null, null, null, null)
-      .createUnconditionally()
+    if (fileLevel) {
+      builder.fileLevelAnnotation()
+    }
+    return builder.registerFix(TestFix(), null, null, fixRange, null).createUnconditionally()
+  }
 
   enum class Cleanup {
     REMOVE,
@@ -216,3 +270,5 @@ internal class FileLevelHighlighterTest {
 
 private const val FIX_TEXT = "Test fix"
 private const val PROVIDER_LINK_TEXT = "Provider link"
+private const val TWO_LINES = "first\nsecond"
+private val FIRST_LINE = TextRange(0, 5)
