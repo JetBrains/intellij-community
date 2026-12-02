@@ -4,6 +4,8 @@ c:com.jetbrains.python.psi.impl.PyBaseElementImpl
 - getIElementType():com.intellij.psi.tree.IElementType
 c:com.jetbrains.python.psi.impl.PyClassImpl
 - <init>(com.jetbrains.python.psi.stubs.PyClassStub,com.intellij.psi.tree.IElementType):V
+c:com.jetbrains.python.psi.impl.PyFileImpl
+- getDunderLazyModules():java.util.List
 c:com.jetbrains.python.psi.impl.PyFunctionImpl
 - <init>(com.jetbrains.python.psi.stubs.PyFunctionStub,com.intellij.psi.tree.IElementType):V
 c:com.jetbrains.python.psi.impl.PyImportElementImpl

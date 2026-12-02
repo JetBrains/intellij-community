@@ -4,7 +4,6 @@ package com.jetbrains.python.ast;
 import com.intellij.psi.util.QualifiedName;
 import com.jetbrains.python.PyElementTypes;
 import com.jetbrains.python.PyTokenTypes;
-import com.jetbrains.python.ast.impl.PyUtilCore;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -50,7 +49,8 @@ public interface PyAstImportStatementBase extends PyAstStatement {
   @ApiStatus.Experimental
   default boolean isEffectivelyLazy() {
     if (isLazy()) return true;
-    List<String> lazyModules = PyUtilCore.getLazyModulesNames(getContainingFile());
+    if (!(getContainingFile() instanceof PyAstFile file)) return false;
+    List<String> lazyModules = file.getDunderLazyModules();
     if (lazyModules == null || lazyModules.isEmpty()) return false;
     if (this instanceof PyAstFromImportStatement from) {
       QualifiedName source = from.getImportSourceQName();

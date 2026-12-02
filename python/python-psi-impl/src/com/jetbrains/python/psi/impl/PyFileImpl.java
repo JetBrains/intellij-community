@@ -40,6 +40,7 @@ import com.jetbrains.python.PythonFileType;
 import com.jetbrains.python.PythonLanguage;
 import com.jetbrains.python.ast.PyAstElementVisitor;
 import com.jetbrains.python.ast.impl.PyPsiUtilsCore;
+import com.jetbrains.python.ast.impl.PyUtilCore;
 import com.jetbrains.python.codeInsight.controlflow.ControlFlowCache;
 import com.jetbrains.python.documentation.docstrings.DocStringUtil;
 import com.jetbrains.python.psi.FutureFeature;
@@ -111,6 +112,8 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
   private final Map<FutureFeature, Boolean> myFutureFeatures;
   private volatile @Nullable PyDunderAll myDunderAll;
   private volatile boolean myDunderAllCalculated;
+  private volatile @Nullable List<String> myLazyModules;
+  private volatile boolean myLazyModulesCalculated;
   private volatile @NotNull SoftReference<ExportedNameCache> myExportedNameCache = new SoftReference<>(null);
   private volatile @NotNull SoftReference<TopLevelChildren> myTopLevelChildren = new SoftReference<>(null);
   private final @NotNull PsiModificationTracker myModificationTracker;
@@ -574,6 +577,16 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
     return builder.result();
   }
 
+  @Override
+  public @Nullable List<String> getDunderLazyModules() {
+    if (!myLazyModulesCalculated) {
+      final List<String> lazyModules = PyUtilCore.getDunderLazyModulesNames(this);
+      myLazyModules = lazyModules == null ? null : Collections.unmodifiableList(lazyModules);
+      myLazyModulesCalculated = true;
+    }
+    return myLazyModules;
+  }
+
   private static class DunderAllBuilder extends PyRecursiveElementVisitor {
     private static final ImmutableRangeSet<Version> ALL_VERSIONS = ImmutableRangeSet.of(Range.all());
 
@@ -800,6 +813,7 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
     super.clearCaches();
     ControlFlowCache.clear(this);
     myDunderAllCalculated = false;
+    myLazyModulesCalculated = false;
     myFutureFeatures.clear(); // probably no need to synchronize
     myExportedNameCache.clear();
     myTopLevelChildren.clear();

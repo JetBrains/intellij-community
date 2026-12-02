@@ -274,6 +274,7 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - com.jetbrains.python.ast.controlFlow.AstScopeOwner
 - getDocStringExpression():com.jetbrains.python.ast.PyAstStringLiteralExpression
 - getDocStringValue():java.lang.String
+- *:getDunderLazyModules():java.util.List
 - getImportBlock():java.util.List
 - getLanguageLevel():com.jetbrains.python.psi.LanguageLevel
 - getStatements():java.util.List
@@ -906,9 +907,9 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - sf:flattenedParensAndTuples(com.jetbrains.python.ast.PyAstExpression[]):java.util.List
 - sf:getCommentOnHeaderLine(com.jetbrains.python.ast.PyAstStatementListContainer):com.intellij.psi.PsiComment
 - sf:getCorrespondingLoop(com.intellij.psi.PsiElement):com.jetbrains.python.ast.PyAstLoopStatement
+- sf:getDunderLazyModulesNames(com.intellij.psi.PsiFile):java.util.List
 - sf:getHeaderEndAnchor(com.jetbrains.python.ast.PyAstStatementListContainer):com.intellij.psi.PsiElement
 - sf:getInitialUnderscores(java.lang.String):I
-- sf:getLazyModulesNames(com.intellij.psi.PsiFile):java.util.List
 - sf:getTypeCommentValue(java.lang.String):java.lang.String
 - sf:getTypeCommentValueRange(java.lang.String):com.intellij.openapi.util.TextRange
 - sf:isAssignmentToModuleLevelDunderName(com.intellij.psi.PsiElement):Z

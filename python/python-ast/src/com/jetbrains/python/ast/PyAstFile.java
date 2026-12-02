@@ -53,6 +53,15 @@ public interface PyAstFile extends PyAstElement, PsiFile, PyAstDocStringOwner, A
    */
   boolean hasImportFromFuture(FutureFeature feature);
 
+  /**
+   * @return the string entries of a top-level {@code __lazy_modules__} list assignment, or {@code null}
+   * when no such declaration exists in the module.
+   */
+  @ApiStatus.Experimental
+  default @Nullable List<String> getDunderLazyModules() {
+    return PyUtilCore.getDunderLazyModulesNames(this);
+  }
+
   @ApiStatus.Internal
   default boolean isAcceptedFor(@NotNull Class<?> visitorClass) {
     return true;

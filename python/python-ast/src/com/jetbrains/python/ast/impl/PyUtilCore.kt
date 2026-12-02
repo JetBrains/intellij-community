@@ -355,7 +355,8 @@ object PyUtilCore {
    * plain list/tuple of string literals).
    */
   @JvmStatic
-  fun getLazyModulesNames(file: PsiFile): List<String>? {
+  fun getDunderLazyModulesNames(file: PsiFile): List<String>? {
+    // TODO support iteratively constructed __lazy_modules__, similarly to __all__
     if (file !is PyAstFile) return null
     if (!file.text.contains(PyNames.LAZY_MODULES)) return null
     for (statement in file.statements) {
