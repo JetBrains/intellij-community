@@ -35,43 +35,38 @@ import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.VersionedEntityStorageImpl
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.UsefulTestCase.assertNotEmpty
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.propertyBased.MadTestingUtil.assertNoErrorLoggedIn
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.util.ui.EmptyIcon
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jetCheck.Generator
 import org.jetbrains.jetCheck.ImperativeCommand
 import org.jetbrains.jetCheck.PropertyChecker
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.function.Supplier
 import javax.swing.Icon
 
+@TestApplication
 class ArtifactsPropertyTest {
   companion object {
-    @ClassRule
-    @JvmField
-    val application = ApplicationRule()
-
     private const val MAX_ARTIFACT_NUMBER = 50
   }
 
-  @Rule
+  @RegisterExtension
   @JvmField
-  val projectModel = ProjectModelRule()
+  val projectModel = ProjectModelExtension()
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   // This is a code generator for failed tests.
   // At the moment it's incomplete and should be updated if some execution paths are missing
@@ -79,7 +74,7 @@ class ArtifactsPropertyTest {
 
   @Test
   fun `property test`() {
-    val writeDisposable = writeActionDisposable(disposableRule.disposable)
+    val writeDisposable = writeActionDisposable(testDisposable)
     invokeAndWaitIfNeeded {
       PackagingElementType.EP_NAME.point.registerExtension(MyWorkspacePackagingElementType, writeDisposable)
       PackagingElementType.EP_NAME.point.registerExtension(MyCompositeWorkspacePackagingElementType, writeDisposable)
@@ -449,7 +444,7 @@ class ArtifactsPropertyTest {
       env.logMessage("Search for artifact by type: $searchType")
 
       onManager(env) { manager ->
-        assertNotEmpty(runReadAction { manager.getArtifactsByType(ArtifactType.findById(searchType)!!) })
+        assertThat(runReadAction { manager.getArtifactsByType(ArtifactType.findById(searchType)!!) }).isNotEmpty()
       }
     }
   }
