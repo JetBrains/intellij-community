@@ -32,6 +32,7 @@ import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.SeparatorPlacement;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
+import com.intellij.openapi.util.registry.Registry;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.TestDataPath;
@@ -73,6 +74,34 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
     myFixture.runTest(() -> {
       myFixture.initText("foo");
       addLineHighlighter(0, 3, HighlighterLayer.WARNING, null, Color.red);
+      checkResult();
+    });
+  }
+
+  /**
+   * Shows the leading, the inner and the trailing whitespace across fragments of different colors.
+   * A strikeout goes through two inner spaces, under their dots.
+   * The strikeout takes its place from the character height, not from the line metrics of the font, so the image is the same on
+   * every OS.
+   */
+  @Test
+  public void testWhitespaceAcrossFragments() {
+    myFixture.runTest(() -> {
+      Registry.get("ide.text.effect.new.metrics").setValue(false, myFixture.getTestRootDisposable());
+      myFixture.initText("  foo  bar \n\tbaz  qux  ");
+      EditorSettings settings = myFixture.getEditor().getSettings();
+      settings.setWhitespacesShown(true);
+      settings.setLeadingWhitespaceShown(true);
+      settings.setInnerWhitespaceShown(true);
+      settings.setTrailingWhitespaceShown(true);
+      myFixture.getEditor().getColorsScheme().setColor(EditorColors.WHITESPACES_COLOR, Color.blue);
+      TextAttributes red = new TextAttributes(Color.red, null, null, null, Font.PLAIN);
+      TextAttributes black = new TextAttributes(Color.black, null, null, null, Font.PLAIN);
+      int[] tokenStarts = {0, 2, 5, 7, 16};
+      TextAttributes[] tokenAttributes = {black, red, black, red, black};
+      setTokenEditorHighlighter(tokenStarts, tokenAttributes);
+      TextAttributes strikeout = new TextAttributes(null, null, Color.green, EffectType.STRIKEOUT, Font.PLAIN);
+      addRangeHighlighter(5, 7, HighlighterLayer.WARNING, strikeout);
       checkResult();
     });
   }

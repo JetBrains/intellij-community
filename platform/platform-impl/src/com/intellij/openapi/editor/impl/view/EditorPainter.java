@@ -64,7 +64,6 @@ import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.options.advanced.AdvancedSettings;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.ui.CachingPainter;
 import com.intellij.ui.ColorUtil;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.JreHiDpiUtil;
@@ -102,7 +101,6 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -119,7 +117,6 @@ import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlow
 public final class EditorPainter implements TextDrawingCallback {
 
   private static final Logger LOG = Logger.getInstance(EditorPainter.class);
-  private static final Object ourCachedDot = ObjectUtils.sentinel("space symbol");
   /**
    * Limits the first capacity of the list of text tasks. A larger paint grows its list as usual.
    */
@@ -482,6 +479,7 @@ public final class EditorPainter implements TextDrawingCallback {
       paintCustomRenderers(highlighterPass.afterBackground());
       paintLineMarkersSeparators();
       paintTextWithEffects(backgroundPass.textTasks());
+      backgroundPass.whitespaceDots().paint(myGraphics);
       backgroundPass.afterLineEndEffects().forEach(Runnable::run);
       paintBorderEffect(myView.getHighlighter());
       paintBorderEffects(highlighterPass.borderEffects());
@@ -496,13 +494,16 @@ public final class EditorPainter implements TextDrawingCallback {
     /**
      * What the background pass gives the later steps of the paint.
      *
-     * @param textTasks paints the text, the inlays, the effects, the whitespace and the signs, in the order of the list
+     * @param textTasks paints the text, the inlays, the effects, the whitespace other than the dots of the spaces, and the signs,
+     *                  in the order of the list
+     * @param whitespaceDots paints the dots of the spaces over all text tasks
      * @param afterLineEndEffects paints the effects of the highlighters after the end of a line
      * @param betweenLinesAttributes gives the attributes of the block inlay band above a visual line, by that visual line
      * @param marginPositions gives the positions of an adjusted right margin, or null for a straight margin
      */
     private record BackgroundPass(
       List<Consumer<Graphics2D>> textTasks,
+      WhitespaceDots whitespaceDots,
       List<Runnable> afterLineEndEffects,
       Int2ObjectMap<TextAttributes> betweenLinesAttributes,
       @Nullable MarginPositions marginPositions
@@ -701,6 +702,7 @@ public final class EditorPainter implements TextDrawingCallback {
       boolean paintAllSoftWraps = mySettings.isAllSoftWrapsShown();
       float whiteSpaceScale = getWhiteSpaceScale(myEditor);
       final BasicStroke whiteSpaceStroke = new BasicStroke(calcFeatureSize(1, whiteSpaceScale));
+      WhitespaceDots whitespaceDots = new WhitespaceDots(whiteSpaceScale, myColorsScheme.getColor(EditorColors.WHITESPACES_COLOR));
 
       StandaloneTextLayout prefixLayout = myView.getPrefixLayout();
       if (myStartVisualLine == 0 && prefixLayout != null) {
@@ -823,7 +825,18 @@ public final class EditorPainter implements TextDrawingCallback {
                 );
                 currentLogicalLine[0] = logicalLine;
               }
-              paintWhitespace(xStart, y + myAscent, start, end, whitespacePaintingStrategy, fragment, whiteSpaceStroke, whiteSpaceScale, textTasks);
+              paintWhitespace(
+                xStart,
+                y + myAscent,
+                start,
+                end,
+                whitespacePaintingStrategy,
+                fragment,
+                whiteSpaceStroke,
+                whiteSpaceScale,
+                textTasks,
+                whitespaceDots
+              );
             }
           }
 
@@ -898,7 +911,7 @@ public final class EditorPainter implements TextDrawingCallback {
       if (widePaint) {
         myTextTasksPerLine = (textTasks.size() + clipLines - 1) / clipLines;
       }
-      return new BackgroundPass(textTasks, afterLineEndEffects, betweenLinesAttributes, marginPositions);
+      return new BackgroundPass(textTasks, whitespaceDots, afterLineEndEffects, betweenLinesAttributes, marginPositions);
     }
 
     /**
@@ -1547,7 +1560,8 @@ public final class EditorPainter implements TextDrawingCallback {
       VisualLineFragment fragment,
       BasicStroke stroke,
       float scale,
-      List<Consumer<Graphics2D>> textTasks
+      List<Consumer<Graphics2D>> textTasks,
+      WhitespaceDots whitespaceDots
     ) {
       if (!whitespacePaintingStrategy.showAnyWhitespace()) return;
 
@@ -1560,6 +1574,8 @@ public final class EditorPainter implements TextDrawingCallback {
       int baseStartOffset = fragment.getStartOffset();
       int startOffset = isRtl ? baseStartOffset - start : baseStartOffset + start;
       int yToUse = y - 1;
+      // making center point lie at the center of device pixel
+      float dotY = roundToPixelCenter(yToUse + 1 - myAscent + myLineHeight / 2.) - scale / 2;
 
       CharSequence chars = myDocument.luckyChars();
       for (int i = start; i < end; i++) {
@@ -1572,17 +1588,7 @@ public final class EditorPainter implements TextDrawingCallback {
           int endX = (int)charEndX;
 
           if (c == ' ') {
-            // making center point lie at the center of device pixel
-            float dotX = roundToPixelCenter((charStartX + charEndX) / 2.) - scale / 2;
-            float dotY = roundToPixelCenter(yToUse + 1 - myAscent + myLineHeight / 2.) - scale / 2;
-            textTasks.add(g -> {
-              CachingPainter.paint(g, dotX, dotY, scale, scale,
-                                   _g -> {
-                                     _g.setColor(whitespacesColor);
-                                     _g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                                     _g.fill(new Ellipse2D.Float(0, 0, scale, scale));
-                                   }, ourCachedDot, whitespacesColor);
-            });
+            whitespaceDots.add(roundToPixelCenter((charStartX + charEndX) / 2.) - scale / 2, dotY);
           }
           else if (c == '\t') {
             double strokeWidth = Math.max(scale, PaintUtil.devPixel(myGraphics));
