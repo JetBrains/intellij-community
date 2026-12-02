@@ -1453,7 +1453,10 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
       return false;
     }
     document.putUserData(LAST_COMMIT_REASON, reason);
-    SmartPointerManagerEx.getInstanceEx(myProject).updatePointers(document, baseline.getFrozen(), baseline.getEventsSince());
+    List<DocumentEvent> events = baseline.getEventsSince();
+    if (!events.isEmpty()) {
+      SmartPointerManagerEx.getInstanceEx(myProject).updatePointers(document, baseline.getFrozen(), events);
+    }
     return true;
   }
 

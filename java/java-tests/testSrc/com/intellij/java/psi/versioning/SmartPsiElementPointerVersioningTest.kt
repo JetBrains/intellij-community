@@ -9,6 +9,7 @@ import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.writeCommandAction
+import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.util.Disposer
@@ -27,6 +28,7 @@ import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.SmartPointerManager
+import com.intellij.psi.impl.PsiDocumentManagerBase
 import com.intellij.psi.impl.PsiDocumentManagerEx
 import com.intellij.psi.impl.smartPointers.SelfElementInfo
 import com.intellij.psi.impl.smartPointers.SmartPointerAnchorProvider
@@ -599,6 +601,25 @@ internal class SmartPsiElementPointerVersioningTest {
       assertFrozenAccess()
       assertEquals(pointer, equalPointer)
       assertEquals("target", cache[equalPointer])
+    }
+  }
+
+  /**
+   * Publishing a commit after only the document modification stamp changed must not fail in `MarkerCache`
+   * when there are no document events.
+   */
+  @Test
+  fun `publishing a modification stamp change without document events does not fail marker cache`(): Unit = pointerTest { pointer, v0 ->
+    val documentManager = PsiDocumentManager.getInstance(project) as PsiDocumentManagerBase
+    asyncEdit {
+      (document as DocumentEx).setModificationStamp(document.modificationStamp + 1)
+      documentManager.handleCommitWithoutPsi(document)
+    }
+
+    runReadActionBlocking {
+      assertEquals(v0.range, pointer.range.asTextRange())
+      assertEquals(v0.psiRange, pointer.psiRange.asTextRange())
+      assertNotNull(pointer.element)
     }
   }
 
