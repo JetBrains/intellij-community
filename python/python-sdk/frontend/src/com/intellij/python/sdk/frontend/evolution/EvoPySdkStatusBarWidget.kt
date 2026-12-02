@@ -120,8 +120,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   /**
    * What the widget shows for [project], as the open file changes.
    *
-   * The current interpreter is asked again only for another data key or the end of a configuration (PY-92507). Two
-   * projects on one interpreter share a data key, so a switch between them asks nothing (PY-90174).
+   * The current interpreter is asked again only for another data key or the end of a configuration (PY-92507). The
+   * members of a workspace share a data key, so a switch between them asks nothing (PY-90174).
    */
   private fun shownFlow(project: Project): Flow<Shown?> {
     if (project.isDisposed) return flowOf(null)
@@ -384,9 +384,13 @@ private class Structure(private val dtos: List<EvoPyProjectDto>) {
   /**
    * The key the interpreter of [target] is asked under: its interpreter, or the asked project when it has none.
    *
-   * Two projects on one interpreter share the key, so a switch between them asks nothing again (PY-90174).
+   * A ref such as `native:uv:.venv` is relative to the asked project, so the key holds both. The members of a workspace
+   * share the key, so a switch between them asks nothing again (PY-90174).
    */
-  fun dataKeyOf(target: EvoPyProjectDto): String = target.interpreterRef?.let { "interpreter:$it" } ?: askedProjectOf(target)
+  fun dataKeyOf(target: EvoPyProjectDto): String {
+    val askedProject = askedProjectOf(target)
+    return target.interpreterRef?.let { "interpreter:$askedProject:$it" } ?: askedProject
+  }
 }
 
 /**
