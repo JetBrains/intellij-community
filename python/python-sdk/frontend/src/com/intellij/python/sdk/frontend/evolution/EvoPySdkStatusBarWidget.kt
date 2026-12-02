@@ -38,6 +38,9 @@ import com.intellij.ui.AnimatedIcon
 import java.util.concurrent.ConcurrentHashMap
 import javax.swing.Icon
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -192,7 +195,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * A switch to another project replaces the whole object. A fetch writes only into the object that it started for.
    * So a late answer for the previous project lands in a dropped object.
    */
-  private class Followed(val project: Project) {
+  private class Followed(val project: Project, parentScope: CoroutineScope) {
+    /** The scope of the fetches for [project]. A switch cancels it, so the fetches of a dropped object stop. */
+    val fetches: CoroutineScope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext.job))
+
     /**
      * Data for every interpreter the user has visited, by the key [Structure.dataKeyOf] gives it — so switching back
      * and forth between two files renders from memory instead of re-running the whole fetch, and two projects on one
@@ -291,7 +297,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   }
 
   /** The state for the project that the widget follows. [getWidgetState] replaces it when [targetProject] changes. */
-  private val followed = MutableStateFlow(Followed(project))
+  private val followed = MutableStateFlow(Followed(project, scope))
 
   /**
    * The project the widget speaks for: the project of the current editor, or the project of the widget when no editor
@@ -385,7 +391,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val f = followed.value
     if (f.project !== targetProject) {
       // the new object has no structure yet, and its subscription shows the widget when the structure arrives
-      followed.compareAndSet(f, Followed(targetProject))
+      val next = Followed(targetProject, scope)
+      if (followed.compareAndSet(f, next)) f.fetches.cancel() else next.fetches.cancel()
       return hidden()
     }
     val structure = f.structure ?: return hidden()
@@ -455,7 +462,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    */
   private fun refresh(f: Followed, askedProject: String, dataKey: String) {
     if (!f.loading.add(askedProject)) return // already in flight
-    scope.launch {
+    f.fetches.launch {
       // Read the generation before fetching, so a model change *during* the fetch leaves the result marked stale
       // rather than passing for current.
       val stamp = f.modelStamp()
@@ -509,7 +516,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   private fun refreshAssociated(f: Followed, askedProject: String, dataKey: String) {
     if (f.refreshingAssociated) return
     f.refreshingAssociated = true
-    scope.launch {
+    f.fetches.launch {
       try {
         val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(f.project.projectId(), askedProject) }.orEmpty()
         val base = f.cache[dataKey] ?: return@launch
@@ -533,7 +540,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   private fun refreshNodes(f: Followed, askedProject: String, dataKey: String) {
     if (askedProject in f.loading || f.refreshingNodes) return
     f.refreshingNodes = true
-    scope.launch {
+    f.fetches.launch {
       try {
         val nodes = evoRpcOrNull { requestEvoNodes(f.project.projectId(), askedProject) }.orEmpty()
         val base = f.cache[dataKey] ?: return@launch
@@ -560,7 +567,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   private fun refreshShortcuts(f: Followed, askedProject: String, dataKey: String) {
     if (askedProject in f.loading || f.refreshingShortcuts) return
     f.refreshingShortcuts = true
-    scope.launch {
+    f.fetches.launch {
       try {
         val shortcuts = evoRpcOrNull { requestEvoShortcuts(f.project.projectId(), askedProject) }.orEmpty()
         val base = f.cache[dataKey] ?: return@launch
@@ -581,6 +588,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   override fun createPopup(context: DataContext): ListPopup? {
     val f = followed.value
+    // the widget updates with a delay, so a click right after a switch can come before the update
+    if (f.project !== targetProject()) return null
     if (f.configuring) return null // no popup while a configuration is in progress
     // The popup belongs to the target the widget is currently showing. It is re-resolved against the current structure
     // rather than trusted from the last render: a change between that render and this click may have retired the key,

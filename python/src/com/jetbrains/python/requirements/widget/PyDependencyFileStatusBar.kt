@@ -75,7 +75,7 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
   }
 
   override suspend fun getTooltipText(): String? {
-    val state = currentState ?: return null
+    val state = currentState?.takeIf { it.project === targetProject(context.currentFileEditor.value) } ?: return null
     return PyRequirementsBundle.message("python.requirements.dependencies.file.widget.tooltip.with.module",
                                         state.pyProject.name,
                                         state.file.virtualFile.name)
