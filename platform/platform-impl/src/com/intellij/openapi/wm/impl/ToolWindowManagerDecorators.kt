@@ -86,6 +86,7 @@ internal class ToolWindowManagerDecorators(
     setExternalDecoratorBounds(info, floatingDecorator, decorator, frame)
 
     floatingDecorator.show()
+    floatingDecorator.mergeHeaderIntoTitleBar()
   }
 
   fun addWindowedDecorator(entry: ToolWindowEntry, info: WindowInfo) {

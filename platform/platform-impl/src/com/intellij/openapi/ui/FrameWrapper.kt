@@ -297,7 +297,7 @@ open class FrameWrapper @JvmOverloads constructor(
     get() = frame?.isActive == true
 
   /**
-   * The title bar of macOS of the frame, or null in another OS, for a dialog, or before [createContents].
+   * The title bar of macOS of the frame, or null in another OS or before [createContents].
    */
   @get:ApiStatus.Internal
   val macTitleBar: MacWindowTitleBar?

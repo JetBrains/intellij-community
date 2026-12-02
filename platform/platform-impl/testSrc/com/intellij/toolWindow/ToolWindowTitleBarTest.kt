@@ -15,7 +15,7 @@ import com.intellij.openapi.wm.impl.DesktopLayout
 import com.intellij.openapi.wm.impl.ToolWindowManagerImpl
 import com.intellij.openapi.wm.impl.WindowInfoImpl
 import com.intellij.openapi.wm.impl.content.ContentTabLabel
-import com.intellij.openapi.wm.impl.windowedTitleBarContent
+import com.intellij.openapi.wm.impl.toolWindowTitleBarContent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -42,7 +42,7 @@ private const val TOOL_WINDOW_ID = "Windowed"
 private val TIMEOUT = 60.seconds
 
 @TestApplication
-class WindowedToolWindowTitleBarTest {
+class ToolWindowTitleBarTest {
   private val project by projectFixture()
 
   @Test
@@ -90,7 +90,7 @@ class WindowedToolWindowTitleBarTest {
     val decorator = createDecorator(disposable, contentCount = 1)
     val header = decorator.header
 
-    val content = windowedTitleBarContent(decorator)
+    val content = toolWindowTitleBarContent(decorator)
 
     assertThat(content).isNotNull()
     assertThat(content!!.isTitleBarArea(header)).isTrue()
@@ -104,7 +104,7 @@ class WindowedToolWindowTitleBarTest {
 
     decorator.setHeaderVisible(false)
 
-    assertThat(windowedTitleBarContent(decorator)).isNull()
+    assertThat(toolWindowTitleBarContent(decorator)).isNull()
   }
 
   @Test
@@ -117,7 +117,7 @@ class WindowedToolWindowTitleBarTest {
     decorator.splitWithContent(second, SwingConstants.RIGHT, -1)
 
     assertThat(decorator.mode).isEqualTo(InternalDecoratorImpl.Mode.HORIZONTAL_SPLIT)
-    assertThat(windowedTitleBarContent(decorator)).isNull()
+    assertThat(toolWindowTitleBarContent(decorator)).isNull()
   }
 
   @Test

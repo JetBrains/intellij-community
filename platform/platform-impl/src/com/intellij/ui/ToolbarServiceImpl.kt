@@ -15,7 +15,6 @@ import java.awt.Insets
 import java.awt.Rectangle
 import java.awt.Window
 import java.beans.PropertyChangeListener
-import javax.swing.JFrame
 import javax.swing.JRootPane
 import javax.swing.UIManager
 import javax.swing.border.AbstractBorder
@@ -57,11 +56,11 @@ open class ToolbarServiceImpl : ToolbarService {
       }
     }
 
-    if (window is JFrame && window !is IdeFrameImpl) {
-      MacWindowTitleBar(frame = window, rootPane = rootPane, fullScreenSupport = handler).install(onDispose)
+    if (window is IdeFrameImpl) {
+      rootPane.border = MacSystemTitleBarBorder(window) { handler != null && handler.isFullScreen() }
     }
     else {
-      rootPane.border = MacSystemTitleBarBorder(window) { handler != null && handler.isFullScreen() }
+      MacWindowTitleBar(window = window, rootPane = rootPane, fullScreenSupport = handler).install(onDispose)
     }
     doSetCustomTitleBar(window = window, rootPane = rootPane, onDispose = onDispose)
   }

@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.jetbrains.annotations.ApiStatus
 import java.awt.AWTEvent
 import java.awt.Component
+import java.awt.Dialog
+import java.awt.Frame
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.Insets
@@ -37,7 +39,6 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.beans.PropertyChangeListener
 import javax.swing.JComponent
-import javax.swing.JFrame
 import javax.swing.JRootPane
 import javax.swing.RootPaneContainer
 import javax.swing.SwingUtilities
@@ -80,9 +81,9 @@ interface MacTitleBarContent {
 data class MacTitleBarGeometry(val height: Int, val leadingInset: Int, val isFullScreen: Boolean)
 
 /**
- * The title bar of a [JFrame] on macOS that is not a project frame.
+ * The title bar of a window on macOS that is not a project frame: a frame or a dialog.
  *
- * By default, the frame shows the system title bar row with the window title above its content.
+ * By default, the window shows the system title bar row with the window title above its content.
  * [merge] puts the content into the title bar of macOS instead, in one row with the window buttons.
  * For a Swing content, a JBR `CustomTitleBar` moves the window on a press in the title bar area of the content.
  * For a content that [MacTitleBarContent.movesWindowItself], the window keeps only the transparent title bar of the system.
@@ -90,31 +91,32 @@ data class MacTitleBarGeometry(val height: Int, val leadingInset: Int, val isFul
  */
 @ApiStatus.Internal
 class MacWindowTitleBar internal constructor(
-  private val frame: JFrame,
+  private val window: Window,
   private val rootPane: JRootPane,
   private val fullScreenSupport: FullScreenSupport?,
 ) {
-  private val decorations: WindowDecorations? = if (ExperimentalUI.isNewUI()) JBR.getWindowDecorations() else null
-  private val systemBorder = MacSystemTitleBarBorder(frame) { fullScreenSupport?.isFullScreen() == true }
+  private val decorations: WindowDecorations? =
+    if (ExperimentalUI.isNewUI() && (window is Frame || window is Dialog)) JBR.getWindowDecorations() else null
+  private val systemBorder = MacSystemTitleBarBorder(window) { fullScreenSupport?.isFullScreen() == true }
   private val mergedState = MutableStateFlow<MacTitleBarGeometry?>(null)
   private var customTitleBar: CustomTitleBar? = null
   private val hitTestListener = AWTEventListener { event -> if (event is MouseEvent) hitTest(event) }
 
   /**
-   * The geometry of the merged title bar row, or null when the frame shows the system title bar row.
+   * The geometry of the merged title bar row, or null when the window shows the system title bar row.
    * For a content that [MacTitleBarContent.movesWindowItself], the native side places the window buttons,
    * so the leading inset is only the gap of the project frame.
    */
   val merged: StateFlow<MacTitleBarGeometry?> = mergedState.asStateFlow()
 
   /**
-   * The content in the title bar row, or null when the frame shows the system title bar row.
+   * The content in the title bar row, or null when the window shows the system title bar row.
    */
   var content: MacTitleBarContent? = null
     private set
 
   /**
-   * True when the runtime can merge a content into the title bar: the New UI on a JetBrains Runtime with window decorations.
+   * True when the runtime can merge a content into the title bar: a frame or a dialog in the New UI on a JetBrains Runtime with window decorations.
    */
   val canMerge: Boolean
     get() = decorations != null
@@ -124,14 +126,16 @@ class MacWindowTitleBar internal constructor(
     ClientProperty.put(rootPane, KEY, this)
 
     // macOS doesn't zoom a full-content window on a title bar double-click; the project frame does it in MacMainFrameDecorator
-    val doubleClickListener = object : MouseAdapter() {
-      override fun mouseClicked(e: MouseEvent) {
-        if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e) && e.y < rootPane.insets.top) {
-          MacTitleBarDoubleClick.perform(frame)
+    val doubleClickListener = (window as? Frame)?.let { frame ->
+      object : MouseAdapter() {
+        override fun mouseClicked(e: MouseEvent) {
+          if (e.clickCount == 2 && SwingUtilities.isLeftMouseButton(e) && e.y < rootPane.insets.top) {
+            MacTitleBarDoubleClick.perform(frame)
+          }
         }
       }
     }
-    rootPane.addMouseListener(doubleClickListener)
+    doubleClickListener?.let(rootPane::addMouseListener)
 
     // the runtime can report the left inset after it applies the title bar, so each of these events reads it again
     val windowListener = object : WindowAdapter() {
@@ -139,7 +143,7 @@ class MacWindowTitleBar internal constructor(
 
       override fun windowActivated(e: WindowEvent) = update()
     }
-    frame.addWindowListener(windowListener)
+    window.addWindowListener(windowListener)
     val resizeListener = object : ComponentAdapter() {
       override fun componentResized(e: ComponentEvent) = update()
     }
@@ -152,10 +156,10 @@ class MacWindowTitleBar internal constructor(
     onDispose {
       unmerge()
       macFullScreenSupport?.setChangeListener(null)
-      rootPane.removeMouseListener(doubleClickListener)
+      doubleClickListener?.let(rootPane::removeMouseListener)
       rootPane.removeComponentListener(resizeListener)
       rootPane.removePropertyChangeListener("UI", uiListener)
-      frame.removeWindowListener(windowListener)
+      window.removeWindowListener(windowListener)
       ClientProperty.put(rootPane, KEY, null)
     }
   }
@@ -163,7 +167,7 @@ class MacWindowTitleBar internal constructor(
   /**
    * Puts [content] into the title bar row of macOS, or returns the system title bar row for null.
    * Call it again with the same content when its height changes.
-   * The frame keeps the system title bar row when [canMerge] is false or the height of the content is not positive.
+   * The window keeps the system title bar row when [canMerge] is false or the height of the content is not positive.
    */
   @RequiresEdt
   fun merge(content: MacTitleBarContent?) {
@@ -190,7 +194,7 @@ class MacWindowTitleBar internal constructor(
         val newBar = decorations.createCustomTitleBar()
         newBar.height = height.toFloat()
         customTitleBar = newBar
-        decorations.setCustomTitleBar(frame, newBar)
+        setCustomTitleBar(decorations, newBar)
         Toolkit.getDefaultToolkit().addAWTEventListener(hitTestListener, AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK)
         SwingUtilities.invokeLater(::update)
       }
@@ -205,7 +209,14 @@ class MacWindowTitleBar internal constructor(
     customTitleBar ?: return
     customTitleBar = null
     Toolkit.getDefaultToolkit().removeAWTEventListener(hitTestListener)
-    decorations?.setCustomTitleBar(frame, null)
+    decorations?.let { setCustomTitleBar(it, null) }
+  }
+
+  private fun setCustomTitleBar(decorations: WindowDecorations, titleBar: CustomTitleBar?) {
+    when (window) {
+      is Frame -> decorations.setCustomTitleBar(window, titleBar)
+      is Dialog -> decorations.setCustomTitleBar(window, titleBar)
+    }
   }
 
   private fun unmerge() {
@@ -236,7 +247,7 @@ class MacWindowTitleBar internal constructor(
     }
 
     val source = event.component ?: return
-    if (SwingUtilities.getRoot(source) !== frame) {
+    if (SwingUtilities.getRoot(source) !== window) {
       return
     }
 

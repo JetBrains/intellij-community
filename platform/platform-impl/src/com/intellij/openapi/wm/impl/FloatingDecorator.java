@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.impl;
 
 import com.intellij.ide.ui.UISettings;
@@ -196,6 +196,14 @@ public final class FloatingDecorator extends JDialog implements FloatingDecorato
     paint(GraphicsUtil.safelyGetGraphics(this));
 
     ApplicationManager.getApplication().getMessageBus().connect(disposable).subscribe(UISettingsListener.TOPIC, uiSettingsListener);
+  }
+
+  /**
+   * Shows the tool window header in the title bar row of macOS. See {@link ToolWindowHeaderInMacTitleBarKt#mergeToolWindowHeaderIntoMacTitleBar}.
+   * Call it once, after the first {@link #show()}.
+   */
+  void mergeHeaderIntoTitleBar() {
+    ToolWindowHeaderInMacTitleBarKt.mergeToolWindowHeaderIntoMacTitleBar(this, myDecorator, myDecorator.toolWindow.getProject(), disposable);
   }
 
   @Override
