@@ -15,10 +15,8 @@ import com.intellij.platform.ijent.IjentSession
 import com.intellij.platform.ijent.ParentOfIjentScopes
 import com.intellij.platform.ijent.currentCoroutineDispatcher
 import com.intellij.platform.ijent.utils.guessVmIdOfWsl
-import com.intellij.util.io.blockingDispatcher
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 
 internal suspend fun WSLDistribution.createIjentSession(
@@ -56,7 +54,7 @@ private suspend fun initMultipleTransports(wslDistribution: WSLDistribution, ije
     return
   }
 
-  val vmId = withContext(blockingDispatcher) { guessVmIdOfWsl() } ?: return
+  val vmId = guessVmIdOfWsl() ?: return
 
   if (!ijentSession.requestHyperVTransports(vmId)) {
     CONN_MGR_LOG.warn("Failed to initialize Hyper-V transports for WSL distribution ${wslDistribution.id}." +
