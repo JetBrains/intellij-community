@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -107,8 +108,9 @@ class ContainerFileChooserTabTest {
     environment: ContainerDeployEnvironment,
     starter: ContainerSessionStarter = failingStarter,
     timeout: Duration = 5.seconds,
+    progress: ContainerProgress = ContainerProgress { _, task -> task(); true },
   ): ContainerFileChooserTab =
-    ContainerFileChooserTab(environment, MachineSessions(ContainerEelMachines(scope, environment, starter)), timeout)
+    ContainerFileChooserTab(environment, MachineSessions(ContainerEelMachines(scope, environment, starter)), timeout, progress)
 
   private fun twoConnections(): FakeEnvironment = FakeEnvironment(
     listOf(dockerConnection, podmanConnection),
@@ -241,6 +243,57 @@ class ContainerFileChooserTabTest {
     val error = assertThrows<ContainerEelUnavailableException> { tab.mount(Path.of(virtual.id)) }
     assertEquals(ContainerEelUnavailableException.Reason.NOT_RUNNING, error.reason)
     assertEquals(expected, error.localizedMessage)
+  }
+
+  @Test
+  fun `a cancelled mount leaves no failure and a later mount deploys again`(): Unit = timeoutRunBlocking {
+    val operations = DeployableOperations(listOf(dockerWeb))
+    val environment = FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
+    val session = FakeSession()
+    val starts = AtomicInteger()
+    val cancelledDeployments = AtomicInteger()
+    val deploying = Channel<Unit>(Channel.UNLIMITED)
+    // The first two deployments wait until the cancel of the user. The third one gives a session.
+    val starter = ContainerSessionStarter { target, _ ->
+      target.openShell()
+      if (starts.incrementAndGet() > 2) return@ContainerSessionStarter session.session
+      deploying.send(Unit)
+      try {
+        awaitCancellation()
+      }
+      finally {
+        cancelledDeployments.incrementAndGet()
+      }
+    }
+    // The user cancels the progress of the first two deployments when they run, and waits for the end of the third one.
+    val titles = mutableListOf<String>()
+    val progress = DelayedContainerProgress(Duration.ZERO, title = { "Connecting to $it" }) { title, awaitTask ->
+      titles += title
+      if (titles.size > 2) awaitTask() else deploying.receive()
+    }
+    val tab = tab(environment, starter, progress = progress)
+
+    val virtual = tab.getRoots().single()
+    assertNull(tab.mountVirtualRoot(virtual))
+
+    assertEquals(1, cancelledDeployments.get())
+    assertEquals(listOf("Connecting to web"), titles)
+    val afterCancel = tab.getRoots().single()
+    assertNull(afterCancel.path)
+    assertEquals("Local Docker", afterCancel.presentation.comment)
+    assertSame(AllIcons.FileTypes.Docker, afterCancel.presentation.icon)
+
+    // A cancelled mount of a real root also leaves a virtual root and no failure.
+    tab.mount(Path.of(virtual.id))
+    assertEquals(2, cancelledDeployments.get())
+    assertEquals(listOf("Connecting to web", "Connecting to web"), titles)
+    assertNull(tab.getRoots().single().path)
+
+    val mounted = tab.mountVirtualRoot(virtual)
+
+    assertEquals(Path.of(virtual.id), mounted)
+    assertEquals(3, starts.get())
+    assertEquals(mounted, tab.getRoots().single().path)
   }
 
   @Test

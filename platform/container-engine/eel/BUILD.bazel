@@ -48,6 +48,7 @@ jvm_library(
         "//platform/util/coroutines",
         "//platform/util/annotations",
         "//platform/ide-core",
+        "//platform/progress/shared:ide-progress",
         "//platform/util:util-ui",
     ],
 )
@@ -97,6 +98,8 @@ jvm_library(
         "//platform/testFramework/common",
         "//platform/ide-core",
         "//platform/util:util-ui",
+        "//platform/util/base/multiplatform",
+        "//platform/util/multiplatform",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.eel.tests` end

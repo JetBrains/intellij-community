@@ -10,6 +10,7 @@ import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributo
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.MountStatus
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Presentation
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Root
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.ContainerState
 import com.intellij.platform.containerEngine.EngineConnection
@@ -25,6 +26,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -46,7 +48,17 @@ internal class ContainerFileChooserContributor : UniversalFileChooserContributor
   PlatformContainerDeployEnvironment,
   PlatformContainerChooserSessions,
   CONTAINER_LIST_TIMEOUT,
+  PlatformContainerProgress,
 )
+
+/**
+ * Creates a new "Containers" tab, the same tab as [ContainerFileChooserContributor].
+ *
+ * A caller that shows the tab alone uses it, such as the Containers target of the "Connect to Remote" dialog.
+ * Each call gives a new tab with its own mount failures, see [ContainerFileChooserTab].
+ */
+@ApiStatus.Internal
+fun createContainerFileChooserContributor(): UniversalFileChooserContributor = ContainerFileChooserContributor()
 
 /**
  * The IJent sessions of the container roots. Production code uses [PlatformContainerChooserSessions]. A test gives a fake.
@@ -81,7 +93,10 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  *
  * A container whose machine has a running session is a real root with its root path.
  * Each other container is a virtual root, so the tab opens without a deployment of IJent.
- * [mountVirtualRoot] and [mount] deploy IJent in the container.
+ * [mountVirtualRoot] and [mount] deploy IJent in the container. A deployment that lasts long shows a cancellable progress
+ * with the name of the container, see [progress]. The universal file chooser shows only a wait cursor during a mount.
+ * When the user cancels the progress, the deployment stops, no failure message stays, and the root stays a virtual root.
+ * The next mount deploys again.
  *
  * The chooser shows no error of [mountVirtualRoot] to the user. So when the deployment fails, [mountVirtualRoot] keeps the
  * message of the failure, and the next [getRoots] shows it as the comment of the root with an error icon.
@@ -93,9 +108,13 @@ internal class ContainerFileChooserTab(
   private val environment: ContainerDeployEnvironment,
   private val sessions: ContainerChooserSessions,
   private val listTimeout: Duration,
+  private val progress: ContainerProgress,
 ) : UniversalFileChooserContributor {
   /** The key is the root ID. The value is the message of the last failed deployment of [mountVirtualRoot]. */
   private val mountFailures = ConcurrentHashMap<String, @Nls String>()
+
+  /** The key is the root ID. The value is the container name of the last [getRoots]. The progress of [mount] shows it. */
+  private val containerNames = ConcurrentHashMap<String, @NlsSafe String>()
 
   override val tabTitle: String
     get() = ContainerEngineEelBundle.message("file.chooser.tab.title")
@@ -109,6 +128,7 @@ internal class ContainerFileChooserTab(
     containers.flatten()
       .map { container -> container.toRoot(failures[container.descriptor.rootPathString]) }
       .sortedWith(ROOT_ORDER)
+      .onEach { root -> containerNames[root.id] = root.presentation.presentableName }
   }
 
   override suspend fun getFilteredRoots(path: Path): List<Root> {
@@ -123,17 +143,29 @@ internal class ContainerFileChooserTab(
     return if (sessions.isConnected(descriptor)) MountStatus.Mounted else MountStatus.Unmounted
   }
 
-  /** @throws EelUnavailableException when the deployment fails. The chooser shows the message on the root. */
+  /**
+   * Deploys IJent in the container of [path]. When the user cancels the progress, the function returns, and the next
+   * [getRoots] shows the container as a virtual root.
+   *
+   * @throws EelUnavailableException when the deployment fails. The chooser shows the message on the root.
+   */
   override suspend fun mount(path: Path) {
     val descriptor = descriptorOrNull(path) ?: return
-    sessions.connect(descriptor)
+    val name = containerNames[descriptor.rootPathString] ?: descriptor.containerId
+    if (!progress.run(name) { sessions.connect(descriptor) }) {
+      LOG.info("The user cancelled the deployment in the container root ${descriptor.rootPathString}")
+    }
   }
 
+  /** Returns null when the deployment fails or the user cancels the progress. Only a failure leaves a message, see [getRoots]. */
   override suspend fun mountVirtualRoot(virtualRoot: Root): Path? {
     val descriptor = ContainerEelRoots.descriptorOfPath(virtualRoot.id) ?: return null
     mountFailures.remove(virtualRoot.id)
     try {
-      sessions.connect(descriptor)
+      if (!progress.run(virtualRoot.presentation.presentableName) { sessions.connect(descriptor) }) {
+        LOG.info("The user cancelled the deployment in the container root ${virtualRoot.id}")
+        return null
+      }
     }
     catch (e: EelUnavailableException) {
       LOG.info("Cannot open the container root ${virtualRoot.id}", e)
