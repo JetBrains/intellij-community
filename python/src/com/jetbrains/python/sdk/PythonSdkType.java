@@ -116,6 +116,18 @@ public final class PythonSdkType extends SdkType {
     return getHomePaths(eelDescriptor);
   }
 
+  /**
+   * Gives no entries, so the platform SDK combo box shows no detected Python.
+   * <p>
+   * The platform creates a detected SDK with {@code ProjectSdksModel.addSdk}, which sets no {@link PythonSdkAdditionalData}.
+   * {@link #showCustomCreateUI} creates a Python SDK instead.
+   */
+  @Override
+  @ApiStatus.Internal
+  public @Unmodifiable @NotNull Collection<SdkEntry> collectSdkEntries(@Nullable Project project) {
+    return Collections.emptyList();
+  }
+
   private static @NotNull Collection<@NotNull String> getHomePaths(@Nullable EelDescriptor eelDescriptor) {
     final String latest =
       StreamEx.of(SdkInternalUtilKt.getBasePythonsPaths(eelDescriptor != null ? eelDescriptor : LocalEelDescriptor.INSTANCE)).findFirst()
