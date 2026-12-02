@@ -161,15 +161,18 @@ public final class FloatingDecorator extends JDialog implements FloatingDecorato
     }
 
     setMaximizeButtonShown(this, true);
-  }
 
-  @Override
-  public void show(){
+    // dispose() can show the window again, so show() does no setup
     ComponentUtil.decorateWindowHeader(rootPane);
     ToolbarService.Companion.getInstance().setTransparentTitleBar(this, rootPane, runnable -> {
       Disposer.register(disposable, () -> runnable.run());
       return Unit.INSTANCE;
     });
+    ApplicationManager.getApplication().getMessageBus().connect(disposable).subscribe(UISettingsListener.TOPIC, uiSettingsListener);
+  }
+
+  @Override
+  public void show(){
     boolean isActive = myInfo.isActiveOnStart();
 
     setAutoRequestFocus(isActive);
@@ -194,8 +197,6 @@ public final class FloatingDecorator extends JDialog implements FloatingDecorato
     // this prevents annoying flick
     // todo: do we really need this?
     paint(GraphicsUtil.safelyGetGraphics(this));
-
-    ApplicationManager.getApplication().getMessageBus().connect(disposable).subscribe(UISettingsListener.TOPIC, uiSettingsListener);
   }
 
   /**
