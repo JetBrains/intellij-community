@@ -1,7 +1,4 @@
 <idea-plugin visibility="internal">
-  <dependencies>
-    <plugin id="com.intellij.modules.jetbrains.unified"/>
-  </dependencies>
   <resource-bundle>messages.PythonTechnologyBundle</resource-bundle>
   <technology id="python" installPluginIds="Pythonid"/>
 
