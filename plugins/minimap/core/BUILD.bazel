@@ -26,7 +26,7 @@ jvm_library(
     runtime_deps = [
         # do not sort,
         "//platform/code-style-api:codeStyle",
-        "//platform/monolith",
+        "//platform/platform-frontend:frontend",
     ],
     deps = [
         # do not sort,
