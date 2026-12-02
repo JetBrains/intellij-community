@@ -103,7 +103,9 @@ private fun buildNonBundledPlugins(
   }
   validateCoScramblePluginsAreNotPublished(pluginsToPublish)
 
-  val buildKeymapPluginsTask = if (context.options.buildStepsToSkip.contains(BuildOptions.KEYMAP_PLUGINS_STEP)) {
+  val isPlanOnly = context.options.planOnlyPackaging
+  // A planned pack archives no plugin, and only the repository of archived plugins reads the keymap plugins.
+  val buildKeymapPluginsTask = if (isPlanOnly || context.options.buildStepsToSkip.contains(BuildOptions.KEYMAP_PLUGINS_STEP)) {
     null
   }
   else {
@@ -188,7 +190,7 @@ private fun buildNonBundledPlugins(
       val destFile = targetDirectory.resolve("$pluginDirectoryName-$pluginVersion.zip")
       pluginSpecs.add(PluginRepositorySpec(destFile, pluginXml))
 
-      if (layout != null && os != null && arch != null) {
+      if (layout != null && os != null && arch != null && !isPlanOnly) {
         buildPublishedPlatformVariantResources(plugin = layout, os = os, arch = arch, pluginDir = pluginDirOrFile, context = context)
       }
 
@@ -200,6 +202,7 @@ private fun buildNonBundledPlugins(
           pluginDir = pluginDirOrFile,
           classicDev = context.options.isDevDistribution,
           runCustomAssetShimTasks = false,
+          write = !isPlanOnly,
         )
       }
       else {
@@ -490,7 +493,10 @@ private fun buildHelpPlugin(
       descriptorCacheContainer = descriptorCacheContainer,
       context = context
     )
-    zipWithCompression(targetFile = destFile, dirs = mapOf(targetDir to ""))
+    // a planned pack writes no jar into the directory, so it has nothing to archive
+    if (!context.options.planOnlyPackaging) {
+      zipWithCompression(targetFile = destFile, dirs = mapOf(targetDir to ""))
+    }
     null
   }
   return PluginRepositorySpec(pluginZip = destFile, pluginXml = pluginXml.encodeToByteArray())

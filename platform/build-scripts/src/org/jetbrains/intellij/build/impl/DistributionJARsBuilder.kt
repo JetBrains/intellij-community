@@ -496,8 +496,14 @@ fun copyAdditionalPlugins(pluginDir: Path, context: BuildContext): List<Pair<Pat
   return spanBuilder("copy additional plugins").use {
     val allEntries = mutableListOf<Pair<Path, List<Path>>>()
     for (sourceDir in additionalPluginPaths) {
-      val targetDir = pluginDir.resolve(sourceDir.fileName)
-      copyDir(sourceDir, targetDir)
+      // A planned pack copies no plugin, so it gives the source directory and its jars. The plugin class path reads the
+      // descriptor from a jar and states each jar relative to the plugin directory, whose name is the same.
+      val targetDir = if (context.options.planOnlyPackaging) {
+        sourceDir
+      }
+      else {
+        pluginDir.resolve(sourceDir.fileName).also { copyDir(sourceDir, it) }
+      }
       val entries = targetDir.resolve(LIB_DIRECTORY).listDirectoryEntries("*.jar")
       check(entries.isNotEmpty()) {
         "Suspicious additional plugin (no 'lib/*.jar' files): $sourceDir"
@@ -848,6 +854,11 @@ internal fun layoutDistribution(
     }
   }
 
+  val packMode = when {
+    !copyFiles -> JarPackMode.LAYOUT_ONLY
+    context.options.planOnlyPackaging -> JarPackMode.PLAN
+    else -> JarPackMode.WRITE
+  }
   val entries = taskScope {
     val tasks = ArrayList<Subtask<Collection<DistributionFileEntry>>>(2)
     val outputDir = targetDir.resolve(LIB_DIRECTORY)
@@ -855,14 +866,14 @@ internal fun layoutDistribution(
     // output, a library root and a file attribute.
     tasks.add(fork("pack $outputDir") {
       spanBuilder("pack").setAttribute("outputDir", outputDir.toString()).use {
-        JarPackager.pack(
+        JarPackager.packWithMode(
           includedModules = includedModules,
           outputDir = outputDir,
           layout = layout,
           platformLayout = platformLayout,
           moduleOutputPatcher = moduleOutputPatcher,
           searchableOptionSet = searchableOptionSet,
-          dryRun = !copyFiles,
+          mode = packMode,
           descriptorCache = cachedDescriptorWriterProvider,
           nativeFilesInPluginDir = nativeFilesInPluginDir,
           context = context,
@@ -870,7 +881,8 @@ internal fun layoutDistribution(
       }
     })
 
-    if (copyFiles &&
+    // the resources are copies and generated files, which a planned pack does not write
+    if (packMode == JarPackMode.WRITE &&
         !context.options.skipCustomResourceGenerators &&
         (layout.resourcePaths.isNotEmpty() || layout is PluginLayout && !layout.resourceGenerators.isEmpty())) {
       tasks.add(fork("pack additional resources") {

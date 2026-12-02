@@ -19,15 +19,20 @@ import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * @param pluginDirs List of OS-specific plugin directories, with appended `plugin.directoryName` already
+ * @param write whether the resources are written. Without a write, no generator runs, but the entries of the custom assets
+ * are the same, see [handleCustomPlatformSpecificAssets].
  */
 internal fun buildPlatformSpecificPluginResources(
   plugin: PluginLayout,
   pluginDirs: List<Pair<SupportedDistribution, Path>>,
   context: BuildContext,
   isDevMode: Boolean,
+  write: Boolean = true,
 ): List<DistributionFileEntry> {
-  for (dist in plugin.platformResourceGenerators.keys) {
-    handlePlatformResourceGenerator(dist, plugin.platformResourceGeneratorsFor(dist, classicDev = isDevMode), pluginDirs, context)
+  if (write) {
+    for (dist in plugin.platformResourceGenerators.keys) {
+      handlePlatformResourceGenerator(dist, plugin.platformResourceGeneratorsFor(dist, classicDev = isDevMode), pluginDirs, context)
+    }
   }
 
   val distEntries = ArrayList<DistributionFileEntry>()
@@ -39,6 +44,7 @@ internal fun buildPlatformSpecificPluginResources(
         context = context,
         pluginDir = pluginDir,
         classicDev = isDevMode,
+        write = write,
       )
     )
   }
@@ -89,6 +95,8 @@ private fun handlePlatformResourceGenerator(
  * @param classicDev whether the build is the classic dev build. It selects the custom assets, see [PluginLayout.customAssetsFor].
  * @param runCustomAssetShimTasks whether a [CustomAssetShimSource] runs its task. A bundled build runs them; classic dev
  * mode and a published plugin do not.
+ * @param write whether the assets are copied. Without a write, no file is extracted or copied and no shim task runs,
+ * but each copied asset gets the same [CustomAssetEntry]. The entries of a shim task are missing then.
  */
 internal fun handleCustomPlatformSpecificAssets(
   layout: PluginLayout,
@@ -97,6 +105,7 @@ internal fun handleCustomPlatformSpecificAssets(
   pluginDir: Path,
   classicDev: Boolean,
   runCustomAssetShimTasks: Boolean = !classicDev,
+  write: Boolean = true,
 ): List<DistributionFileEntry> {
   val distEntries = ArrayList<DistributionFileEntry>()
   for (customAsset in layout.customAssetsFor(classicDev)) {
@@ -122,18 +131,20 @@ internal fun handleCustomPlatformSpecificAssets(
       for (source in lazySource.getSources()) {
         when (source) {
           is UnpackedZipSource -> {
-            val dir = extractFileToCacheLocation(archiveFile = source.file, communityRoot = context.paths.communityHomeDirRoot)
-            val dirPrefix = dir.toString().length + 1
-            val filter = source.filter
-            if (filter == null) {
-              copyDir(sourceDir = dir, targetDir = rootDir, overwrite = true)
-            }
-            else {
-              copyDir(
-                sourceDir = dir,
-                targetDir = rootDir,
-                fileFilter = { filter(it.invariantSeparatorsPathString.substring(dirPrefix)) },
-              )
+            if (write) {
+              val dir = extractFileToCacheLocation(archiveFile = source.file, communityRoot = context.paths.communityHomeDirRoot)
+              val dirPrefix = dir.toString().length + 1
+              val filter = source.filter
+              if (filter == null) {
+                copyDir(sourceDir = dir, targetDir = rootDir, overwrite = true)
+              }
+              else {
+                copyDir(
+                  sourceDir = dir,
+                  targetDir = rootDir,
+                  fileFilter = { filter(it.invariantSeparatorsPathString.substring(dirPrefix)) },
+                )
+              }
             }
 
             distEntries.add(
@@ -147,14 +158,16 @@ internal fun handleCustomPlatformSpecificAssets(
           }
 
           is CustomAssetShimSource -> {
-            if (runCustomAssetShimTasks) {
+            if (runCustomAssetShimTasks && write) {
               distEntries.addAll(source.task(pluginDir, context))
             }
           }
 
           is FileSource -> {
             val targetFile = rootDir.resolve(source.relativePath)
-            copyFile(file = source.file, target = targetFile, overwrite = true)
+            if (write) {
+              copyFile(file = source.file, target = targetFile, overwrite = true)
+            }
             distEntries.add(
               CustomAssetEntry(
                 path = targetFile,

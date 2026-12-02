@@ -5,6 +5,7 @@ package org.jetbrains.intellij.build
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
+import org.jetbrains.intellij.build.impl.isNativeDistributionEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.io.AddDirEntriesMode
 import org.jetbrains.intellij.build.io.MANIFEST_ENTRY_NAME
@@ -247,14 +248,11 @@ private fun handleZipSource(
       }
     }
 
-    val isManifest = name == MANIFEST_ENTRY_NAME
-    val isModuleManifest = isManifest && source.moduleName != null
-    val isIncluded = source.filter(name) && (!isManifest || isModuleManifest || sources.count { !isLibModuleSource(it) } == 1)
-    if (!isIncluded) {
+    if (!isZipEntryIncluded(source = source, name = name, sources = sources)) {
       return@readZipFile ZipEntryProcessorResult.CONTINUE
     }
 
-    if (isModuleManifest) {
+    if (name == MANIFEST_ENTRY_NAME && source.moduleName != null) {
       moduleManifestCheck.check(source, dataSupplier())
     }
     if (isDuplicated(uniqueNames = uniqueNames, name = name, sourceFile = sourceFile)) {
@@ -286,6 +284,193 @@ private fun handleZipSource(
     }
     ZipEntryProcessorResult.CONTINUE
   }
+}
+
+/**
+ * Whether the jar of [sources] gets the entry [name] of the zip [source], if no earlier source gives the same name.
+ * A manifest comes from a module output, or from the one source of the jar that is not a library module.
+ */
+private fun isZipEntryIncluded(source: ZipSource, name: String, sources: Collection<Source>): Boolean {
+  if (name == listOfEntitiesFileName || !source.filter(name)) {
+    return false
+  }
+  return name != MANIFEST_ENTRY_NAME || source.moduleName != null || sources.count { !isLibModuleSource(it) } == 1
+}
+
+/**
+ * Returns the presigned native files of the jar of [sources], as [buildJar] collects them through a [NativeFileHandler].
+ *
+ * A name is a presigned native file of a [ZipSource] when the source is a presigned candidate, the jar gets the entry,
+ * and the name is a native file that no earlier source of the jar gives. The function reads only the names: the central
+ * directory of a zip and the file tree of a directory. It reads no source after the last candidate.
+ */
+internal fun collectPresignedNativeFiles(sources: Collection<Source>): Map<ZipSource, List<String>> {
+  val lastCandidateIndex = sources.indexOfLast { it is ZipSource && it.isPreSignedAndExtractedCandidate }
+  if (lastCandidateIndex == -1) {
+    return emptyMap()
+  }
+
+  val nativeNames = HashSet<String>()
+  val result = LinkedHashMap<ZipSource, MutableList<String>>()
+  for ((index, source) in sources.withIndex()) {
+    if (index > lastCandidateIndex) {
+      break
+    }
+    collectNativeNames(source = source, sources = sources, nativeNames = nativeNames, result = result)
+  }
+  return result
+}
+
+private fun collectNativeNames(
+  source: Source,
+  sources: Collection<Source>,
+  nativeNames: MutableSet<String>,
+  result: MutableMap<ZipSource, MutableList<String>>,
+) {
+  when (source) {
+    is DirSource -> {
+      // a native file is neither the manifest nor the list of entities, which a directory source can leave out
+      forEachDirSourceEntryName(source) { name ->
+        if (isNativeDistributionEntry(name)) {
+          nativeNames.add(name)
+        }
+      }
+    }
+
+    is InMemoryContentSource -> {
+      if (isNativeDistributionEntry(source.relativePath)) {
+        nativeNames.add(source.relativePath)
+      }
+    }
+
+    is FileSource -> {
+      if (isNativeDistributionEntry(source.relativePath)) {
+        nativeNames.add(source.relativePath)
+      }
+    }
+
+    is ZipSource -> {
+      readZipFile(source.file) { name, _ ->
+        if (isZipEntryIncluded(source = source, name = name, sources = sources) && isNativeDistributionEntry(name) && nativeNames.add(name) &&
+            source.isPreSignedAndExtractedCandidate) {
+          result.computeIfAbsent(source) { ArrayList() }.add(name)
+        }
+        ZipEntryProcessorResult.CONTINUE
+      }
+    }
+
+    is LazySource -> {
+      for (subSource in source.getSources()) {
+        require(subSource !== source)
+        collectNativeNames(source = subSource, sources = sources, nativeNames = nativeNames, result = result)
+      }
+    }
+
+    is UnpackedZipSource -> throw UnsupportedOperationException("UnpackedZipSource is not supported")
+
+    is CustomAssetShimSource -> throw UnsupportedOperationException("CustomAssetShimSource is not supported")
+  }
+}
+
+/**
+ * Checks the module manifests of the jar of [sources], as [buildJar] does, but writes no jar.
+ *
+ * It reads the manifest of each module output: a file of a directory, or one entry of a zip. A [LazySource] is expanded,
+ * because [buildJar] expands it too.
+ */
+internal fun checkModuleManifests(sources: Collection<Source>, targetFile: Path, jarName: String) {
+  val moduleManifestCheck = ModuleManifestCheck(targetFile = targetFile, jarName = jarName)
+  for (source in sources) {
+    checkModuleManifest(source = source, sources = sources, moduleManifestCheck = moduleManifestCheck)
+  }
+}
+
+private fun checkModuleManifest(source: Source, sources: Collection<Source>, moduleManifestCheck: ModuleManifestCheck) {
+  when (source) {
+    is DirSource -> {
+      if (source.moduleName == null) {
+        return
+      }
+      val relativePath = dirSourceRelativePath(source, MANIFEST_ENTRY_NAME) ?: return
+      val normalizedDir = source.dir.toAbsolutePath().normalize()
+      val file = normalizedDir.resolve(relativePath)
+      if (!Files.isRegularFile(file) || isExcludedFromDirSource(source, normalizedDir, file)) {
+        return
+      }
+      moduleManifestCheck.check(source, ByteBuffer.wrap(Files.readAllBytes(file)))
+    }
+
+    is ZipSource -> {
+      if (source.moduleName == null) {
+        return
+      }
+      readZipFile(source.file) { name, dataSupplier ->
+        if (name != MANIFEST_ENTRY_NAME) {
+          return@readZipFile ZipEntryProcessorResult.CONTINUE
+        }
+        if (isZipEntryIncluded(source = source, name = name, sources = sources)) {
+          moduleManifestCheck.check(source, dataSupplier())
+        }
+        ZipEntryProcessorResult.STOP
+      }
+    }
+
+    is LazySource -> {
+      for (subSource in source.getSources()) {
+        require(subSource !== source)
+        checkModuleManifest(source = subSource, sources = sources, moduleManifestCheck = moduleManifestCheck)
+      }
+    }
+
+    is InMemoryContentSource, is FileSource, is UnpackedZipSource, is CustomAssetShimSource -> {}
+  }
+}
+
+/** Calls [consumer] with the jar entry name of each file of [source], as [ZipArchiver] names it for [buildJar]. */
+private inline fun forEachDirSourceEntryName(source: DirSource, consumer: (name: String) -> Unit) {
+  val normalizedDir = source.dir.toAbsolutePath().normalize()
+  val archivePrefix = dirSourceArchivePrefix(source)
+  val localPrefixLength = normalizedDir.toString().length + 1
+  archiveDir(
+    startDir = normalizedDir,
+    addFile = { file ->
+      @Suppress("IO_FILE_USAGE")
+      consumer(archivePrefix + file.toString().substring(localPrefixLength).replace(java.io.File.separatorChar, '/'))
+    },
+    excludes = source.excludes.takeIf(List<PathMatcher>::isNotEmpty),
+  )
+}
+
+/** The prefix of the jar entry names of [source], as [ZipArchiver.setRootDir] computes it. */
+private fun dirSourceArchivePrefix(source: DirSource): String {
+  val prefix = source.prefix
+  return when {
+    prefix.isNotEmpty() && !prefix.endsWith('/') -> "$prefix/"
+    prefix == "/" -> ""
+    else -> prefix
+  }
+}
+
+/** The path relative to the directory of [source] of the file that gets the jar entry [name], or `null` for none. */
+private fun dirSourceRelativePath(source: DirSource, name: String): String? {
+  val archivePrefix = dirSourceArchivePrefix(source)
+  return if (name.startsWith(archivePrefix)) name.substring(archivePrefix.length) else null
+}
+
+/** Whether `archiveDir` skips [file], because an exclude of [source] matches the file or one of its parent directories. */
+private fun isExcludedFromDirSource(source: DirSource, normalizedDir: Path, file: Path): Boolean {
+  if (source.excludes.isEmpty()) {
+    return false
+  }
+  var relative: Path? = normalizedDir.relativize(file)
+  while (relative != null) {
+    val current = relative
+    if (source.excludes.any { it.matches(current) }) {
+      return true
+    }
+    relative = relative.parent
+  }
+  return false
 }
 
 private fun isLibModuleSource(source: Source): Boolean {

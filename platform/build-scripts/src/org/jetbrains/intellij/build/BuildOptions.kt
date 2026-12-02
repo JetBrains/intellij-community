@@ -143,6 +143,23 @@ data class BuildOptions(
   var useReleaseCycleRelatedBundlingRestrictions: Boolean = true,
 
   /**
+   * If `true`, the build computes the layout and the content report of the distribution, but writes no jar, no native file
+   * and no generated plugin resource.
+   *
+   * The packer computes the sources of each jar and checks them as a write does: the order, a duplicate source, the module
+   * manifest and the presigned native files. It registers the [DistFile] of each native file and records each jar it
+   * plans, see [BuildContext.hasDistributionFile]. The content report is the same as after a write, but a size and a hash
+   * of a jar are zero. The runtime module repository and the small files that the layout copies are still written.
+   *
+   * A packaging content test sets it, because no check of such a test reads the bytes of a packed jar. The build refuses
+   * the option when it must read a packed file: an OS-specific distribution, a plugin archive, the searchable options,
+   * scrambling, a plugin that Bazel builds, or signing. A copy of the options keeps the value.
+   */
+  @set:TestOnly
+  @Internal
+  var planOnlyPackaging: Boolean = false,
+
+  /**
    * If `true`, the project modules will be compiled incrementally.
    */
   var incrementalCompilation: Boolean = getBooleanProperty(INTELLIJ_BUILD_INCREMENTAL_COMPILATION),

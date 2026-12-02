@@ -36,6 +36,7 @@ import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.PluginDistribution
+import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.VmProperties
 import org.jetbrains.intellij.build.WindowsLibcImpl
 import org.jetbrains.intellij.build.add64IfNeeded
@@ -476,6 +477,9 @@ internal fun additionalProperties(): VmProperties = VmProperties(mapOf("user.hom
  * [BuildOptions.OS_NONE]. Such a build packs the plugins to publish and nothing else.
  */
 fun buildDistributions(context: BuildContext): ProjectedContentReport? = block("build distributions") {
+  if (context.options.planOnlyPackaging) {
+    checkPlanOnlyPackagingPreconditions(context)
+  }
   context.reportDistributionBuildNumber()
 
   taskScope {
@@ -570,6 +574,34 @@ fun buildDistributions(context: BuildContext): ProjectedContentReport? = block("
     join()
     logFreeDiskSpace("after building distributions", context)
     projectedContentReport
+  }
+}
+
+/**
+ * Fails when a step of the build reads a file that [BuildOptions.planOnlyPackaging] does not write.
+ *
+ * An OS-specific distribution and a plugin archive copy the packed jars. The searchable options and scrambling run the
+ * packed product or read its jars. Bazel writes the plugins that it builds. Signing reads and writes the native files.
+ */
+internal fun checkPlanOnlyPackagingPreconditions(context: BuildContext) {
+  val problems = ArrayList<String>()
+  for (step in listOf(BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP, BuildOptions.ARCHIVE_PLUGINS, BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP)) {
+    if (!context.isStepSkipped(step)) {
+      problems.add("the step '$step' is not skipped")
+    }
+  }
+  if (!context.isStepSkipped(BuildOptions.SCRAMBLING_STEP) && context.proprietaryBuildTools.scrambleTool != null) {
+    problems.add("the step '${BuildOptions.SCRAMBLING_STEP}' is not skipped, and the build has a scramble tool")
+  }
+  if (context.options.buildPluginsByBazel) {
+    problems.add("the option 'buildPluginsByBazel' is on")
+  }
+  val signNativeFileMode = context.proprietaryBuildTools.signTool.signNativeFileMode
+  if (signNativeFileMode != SignNativeFileMode.DISABLED) {
+    problems.add("the sign tool signs native files in the mode $signNativeFileMode")
+  }
+  check(problems.isEmpty()) {
+    "The option 'planOnlyPackaging' writes no jar, but the build reads packed files: ${problems.joinToString(separator = "; ")}"
   }
 }
 

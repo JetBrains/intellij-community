@@ -271,7 +271,8 @@ private fun unpackNativeLibraries(
     }
   }
 
-  if (signTool.signNativeFileMode == SignNativeFileMode.PREPARE) {
+  // a dry run extracts no file, so it has nothing to sign
+  if (!dryRun && signTool.signNativeFileMode == SignNativeFileMode.PREPARE) {
     val versionOption = mapOf(SignTool.LIB_VERSION_OPTION_NAME to libVersion)
     taskScope {
       fork("signing macOS binaries") {

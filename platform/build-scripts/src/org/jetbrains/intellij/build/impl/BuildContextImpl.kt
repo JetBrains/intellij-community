@@ -57,6 +57,7 @@ import org.jetbrains.jps.model.JpsProject
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.path.inputStream
 import kotlin.io.path.pathString
@@ -162,10 +163,13 @@ fun createBuildContext(
 
 /**
  * The jar cache of [context]: the cache in [BuildOptions.jarCacheDir], or a manager that caches nothing when the option
- * is not set.
+ * is not set or when [BuildOptions.planOnlyPackaging] is on. A build that writes no jar has nothing to cache.
  */
 @Internal
 fun createJarCacheManager(context: CompilationContext): JarCacheManager {
+  if (context.options.planOnlyPackaging) {
+    return NonCachingJarCacheManager
+  }
   val cacheDir = context.options.jarCacheDir ?: return NonCachingJarCacheManager
   return LocalDiskJarCacheManager(
     cacheDir = cacheDir,
@@ -194,6 +198,15 @@ class BuildContextImpl internal constructor(
     get() = lifetime.http
 
   private val distFiles = ConcurrentLinkedQueue<DistFile>()
+
+  /** The jars that the packer planned and did not write, see [BuildOptions.planOnlyPackaging]. */
+  private val plannedDistributionFiles: MutableSet<Path> = ConcurrentHashMap.newKeySet()
+
+  internal fun addPlannedDistributionFile(file: Path) {
+    plannedDistributionFiles.add(file)
+  }
+
+  override fun hasDistributionFile(file: Path): Boolean = Files.exists(file) || plannedDistributionFiles.contains(file)
 
   override val fullBuildNumber: String
     get() = "${applicationInfo.productCode}-$buildNumber"
