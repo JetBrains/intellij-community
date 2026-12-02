@@ -100,7 +100,7 @@ Use the applicable base classes. They are mandatory for a new inspection.
 | Extended compiler checker, diagnostic on a `Kt…` element | `KotlinKtDiagnosticBasedInspectionBase<E, D, C>` |
 | Extended compiler checker, diagnostic on a `PsiElement` | `KotlinPsiDiagnosticBasedInspectionBase<E, D, C>` |
 
-Use `AbstractKotlinInspection` only for these cases. Write the reason in the commit message.
+Use `AbstractKotlinInspection` only for these cases. Write the reason in one sentence of the commit message body.
 - The quick fix cannot be a ModCommand. For example, it opens a dialog or starts a refactoring.
 - The inspection must report many elements from one traversal, and one element per visit does not fit.
 
@@ -293,12 +293,12 @@ Use "Run Inspection by Name" in a development IDE.
 - Review a sample of the reported problems for false positives.
 - Apply the fix to some problems and compile the result.
 
-Write the project and the result in the commit message.
+Give the project and the result in the report to the user.
 
 ### After the change
 
 - Run `lint_files` on the changed files, if the IDE tools are available.
-- Use the `commits` skill for the commit message. Put the `KTIJ-NNNNN` issue and the `[kotlin]` tag in the subject.
+- Write the commit message as the [Kotlin plugin guide](../../../AGENTS.md#commit-messages) says.
 
 ## Quick Fixes
 
@@ -549,7 +549,7 @@ For each category that applies, add a negative test, a fix, or both.
 ### After the change
 
 - Run `lint_files` on the changed files, if the IDE tools are available.
-- Use the `commits` skill for the commit message. Put the `KTIJ-NNNNN` issue and the `[kotlin]` tag in the subject.
+- Write the commit message as the [Kotlin plugin guide](../../../AGENTS.md#commit-messages) says.
 
 ### Testing actions
 
@@ -659,10 +659,10 @@ For each case:
 | `// RUN_PIPELINE_TILL`, `// ISSUE`, `GENERATED_FIR_TAGS` | Remove |
 
 The compiler test data can have no case for a form, for example an expression body.
-Then take the case from the issue or from a related form, and write in the commit message that the compiler test data has no such case.
+Then take the case from the issue or from a related form, and say in the report to the user that the compiler test data has no such case.
 
 A compiler case can be wrong for the IDE action. The diagnostic can be correct, but the fix can make it worse.
-Then make it a negative case, or leave it out and write the reason in the commit message.
+Then make it a negative case, or leave it out and give the reason in the report to the user.
 
 ### Review the test data
 
@@ -676,7 +676,7 @@ Read each `.after` file as a reviewer.
 
 ### Report the coverage
 
-In the commit message, list the checklist categories without a test, and give the reason for each.
+In the report to the user, list the checklist categories without a test, and give the reason for each.
 Do not add a test only to make the list complete.
 
 ## Completion
