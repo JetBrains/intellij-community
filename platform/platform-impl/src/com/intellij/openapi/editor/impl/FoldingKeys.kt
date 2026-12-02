@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl
 
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.util.Key
 import org.jetbrains.annotations.ApiStatus
 
@@ -17,7 +18,7 @@ object FoldingKeys {
   val HIDE_GUTTER_RENDERER_FOR_COLLAPSED: Key<Boolean> = Key.create("FoldRegion.HIDE_GUTTER_RENDERER_FOR_COLLAPSED")
 
   @JvmField
-  val HIDE_PLACEHOLDER_BACKGROUND: Key<Boolean> = Key.create("folding.hide.placeholder.background")
+  val PLACEHOLDER_ATTRIBUTES: Key<TextAttributesKey> = Key.create("folding.placeholder.attributes")
 
   /**
    * This key is needed for rendering inline completion.

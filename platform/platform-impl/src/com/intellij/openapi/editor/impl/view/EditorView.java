@@ -19,6 +19,7 @@ import com.intellij.openapi.editor.VisualPosition;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.openapi.editor.colors.EditorFontType;
 import com.intellij.openapi.editor.colors.FontPreferences;
+import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.colors.impl.FontPreferencesSnapshot;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.VisibleAreaEvent;
@@ -36,6 +37,7 @@ import com.intellij.openapi.editor.impl.EditorDocumentPriorities;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.EditorStateSnapshot;
 import com.intellij.openapi.editor.impl.FocusModeModel;
+import com.intellij.openapi.editor.impl.FoldingKeys;
 import com.intellij.openapi.editor.impl.FoldingModelInternal;
 import com.intellij.openapi.editor.impl.FontInfo;
 import com.intellij.openapi.editor.impl.SettingsSnapshot;
@@ -686,35 +688,50 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
 
   /**
    * Returns the layout of the placeholder of a collapsed fold region.
-   * A cached layout is valid while the text layout inputs and the font style of the placeholder stay the same.
-   * A change of the placeholder text drops it, see {@link #invalidateFoldRegionLayout}.
+   * A cached layout is valid while the text layout inputs and the {@link FoldingKeys#PLACEHOLDER_ATTRIBUTES} of the region stay the same.
+   * Without this key, the font style of the folding model placeholder attributes must also stay the same.
+   * With this key, the color scheme gives the font style only on a cache miss.
+   * A change of the color scheme gives new text layout inputs, see {@link #reinitSettings}.
+   * A change of the placeholder text drops the layout, see {@link #invalidateFoldRegionLayout}.
    */
   @NotNull StandaloneTextLayout getFoldRegionLayout(@NotNull FoldRegion foldRegion) {
     EditorViewSnapshot viewSnapshot = getSnapshotForTextLayout();
     TextLayoutInputs inputs = viewSnapshot.textLayoutInputs();
-    TextAttributes placeholderAttributes = getFoldingModel().getPlaceholderAttributes();
-    @FontStyle int fontStyle = placeholderAttributes == null ? Font.PLAIN : placeholderAttributes.getFontType();
+    TextAttributesKey attributesKey = foldRegion.getUserData(FoldingKeys.PLACEHOLDER_ATTRIBUTES);
     FoldRegionTextLayout cached = foldRegion.getUserData(FOLD_REGION_TEXT_LAYOUT);
-    if (cached == null || cached.inputs() != inputs || cached.fontStyle() != fontStyle) {
+    if (cached == null || cached.inputs() != inputs || cached.attributesKey() != attributesKey ||
+        attributesKey == null && cached.fontStyle() != getFontStyle(getFoldingModel().getPlaceholderAttributes())) {
+      @FontStyle int fontStyle = getFontStyle(getPlaceholderAttributes(foldRegion));
       StandaloneTextLayout layout = StandaloneTextLayout.create(
         viewSnapshot,
         StringUtil.replace(foldRegion.getPlaceholderText(), "\n", " "),
         fontStyle
       );
-      cached = new FoldRegionTextLayout(inputs, fontStyle, layout);
+      cached = new FoldRegionTextLayout(inputs, attributesKey, fontStyle, layout);
       foldRegion.putUserData(FOLD_REGION_TEXT_LAYOUT, cached);
     }
     return cached.layout();
   }
 
+  private static @FontStyle int getFontStyle(@Nullable TextAttributes attributes) {
+    return attributes == null ? Font.PLAIN : attributes.getFontType();
+  }
+
   /**
-   * The layout of a fold placeholder, with the text layout inputs and the font style that it was laid out with.
+   * The layout of a fold placeholder, with the inputs that it was laid out with.
    */
   private record FoldRegionTextLayout(
     @NotNull TextLayoutInputs inputs,
+    @Nullable TextAttributesKey attributesKey,
     @FontStyle int fontStyle,
     @NotNull StandaloneTextLayout layout
   ) {}
+
+  /** Returns the attributes for the placeholder of {@code foldRegion}, see {@link FoldingKeys#PLACEHOLDER_ATTRIBUTES}. */
+  @Nullable TextAttributes getPlaceholderAttributes(@NotNull FoldRegion foldRegion) {
+    TextAttributesKey key = foldRegion.getUserData(FoldingKeys.PLACEHOLDER_ATTRIBUTES);
+    return key == null ? getFoldingModel().getPlaceholderAttributes() : myEditor.getColorsScheme().getAttributes(key);
+  }
 
   /**
    * Returns the font resolver of the current font settings.

@@ -6,6 +6,7 @@ import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.InlayProperties
+import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.util.EditorScrollingPositionKeeper
 import com.intellij.openapi.editor.impl.EditorScopeProvider
@@ -53,7 +54,11 @@ internal class MarkdownLivePreviewImageRenderer(
   override fun presentation(spec: MarkdownLivePreviewSpec): List<MarkdownLivePreviewFold> {
     val image = spec as MarkdownLivePreviewSpec.Image
     if (image.isPending()) return emptyList()
-    return listOf(MarkdownLivePreviewTextFold(image.range.toTextRange(), image.placeholderText))
+    return listOf(MarkdownLivePreviewTextFold(
+      image.range.toTextRange(),
+      image.placeholderText,
+      placeholderAttributes = EditorColors.FOLDED_TEXT_ATTRIBUTES,
+    ))
   }
 
   /** Updates image resources independently of source concealment. */

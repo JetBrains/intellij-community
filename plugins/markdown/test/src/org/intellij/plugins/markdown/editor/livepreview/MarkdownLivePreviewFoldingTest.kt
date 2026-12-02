@@ -9,7 +9,6 @@ import com.intellij.markdown.frontend.editor.livepreview.CodeFenceRenderingServi
 import com.intellij.markdown.frontend.editor.livepreview.CodeFenceView
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewAlertTitleInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownBlockQuotePainter
-import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewBulletInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCheckboxInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewCodePaddingInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewImageInlayRenderer
@@ -28,6 +27,7 @@ import com.intellij.openapi.editor.EditorKind
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.InlayModel
+import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
 import com.intellij.openapi.editor.event.EditorFactoryEvent
@@ -43,6 +43,7 @@ import com.intellij.openapi.editor.impl.FoldingKeys
 import com.intellij.openapi.editor.impl.SoftWrapModelImpl
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType
 import com.intellij.openapi.editor.impl.view.IterationState
+import com.intellij.openapi.editor.markup.EffectType
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
@@ -129,7 +130,7 @@ class MarkdownLivePreviewFoldingTest {
     withContext(Dispatchers.EDT) {
       configure("Some **bold**, *italic* and `code` here<caret>")
       assertEquals("Some bold, italic and code here", visibleText())
-      assertTrue(concealedLivePreviewRegions(myFixture.editor).none { FoldingKeys.HIDE_PLACEHOLDER_BACKGROUND.isIn(it) })
+      assertTrue(concealedLivePreviewRegions(myFixture.editor).none { FoldingKeys.PLACEHOLDER_ATTRIBUTES.isIn(it) })
     }
   }
 
@@ -1301,8 +1302,7 @@ class MarkdownLivePreviewFoldingTest {
       val content = "- parent\n- child\n\ntail"
       configure("$content<caret>")
       assertEquals(listOf("-" to "•", "-" to "•"), concealedWithPlaceholders())
-      val staleChildBullet = concealedLivePreviewRegions(myFixture.editor)[1].bulletInlay(myFixture.editor)
-      assertNotNull(staleChildBullet)
+      val staleChildRegion = concealedLivePreviewRegions(myFixture.editor)[1]
 
       val childText = content.indexOf("child")
       select(childText + 1, childText + 2)
@@ -1313,7 +1313,7 @@ class MarkdownLivePreviewFoldingTest {
       moveCaretTo(myFixture.editor.document.textLength)
 
       assertEquals(listOf("-" to "•", "-" to "◦"), concealedWithPlaceholders())
-      assertFalse(staleChildBullet!!.isValid, "The stale bullet must be disposed")
+      assertNotSame(staleChildRegion, concealedLivePreviewRegions(myFixture.editor)[1])
     }
   }
 
@@ -1750,7 +1750,7 @@ class MarkdownLivePreviewFoldingTest {
       assertEquals(imageSource.length, inlay.offset, "The image sits below its line")
       assertEquals(listOf(imageSource to "alt"), concealedWithPlaceholders())
       assertEquals("alt\n\ntail", visibleText(), "The concealed line shows the alt text")
-      assertTrue(concealedLivePreviewRegions(myFixture.editor).all { FoldingKeys.HIDE_PLACEHOLDER_BACKGROUND.isIn(it) })
+      assertTrue(concealedLivePreviewRegions(myFixture.editor).all { it.getUserData(FoldingKeys.PLACEHOLDER_ATTRIBUTES) == EditorColors.FOLDED_TEXT_ATTRIBUTES })
       myFixture.checkResult(content)
 
       moveCaretTo(0)
@@ -2043,11 +2043,15 @@ class MarkdownLivePreviewFoldingTest {
       configure("- item\n\ntail<caret>")
       val editor = myFixture.editor
       editor.colorsScheme.setAttributes(MarkdownHighlighterColors.LIST_MARKER, TextAttributes(Color.BLUE, null, null, null, Font.PLAIN))
-      val bounds = concealedLivePreviewRegions(editor).single().bulletInlay(editor)!!.bounds!!
+      editor.colorsScheme.setAttributes(EditorColors.FOLDED_TEXT_ATTRIBUTES, TextAttributes(Color.RED, null, Color.RED, EffectType.BOXED, Font.PLAIN))
+      val region = concealedLivePreviewRegions(editor).single()
+      val start = editor.offsetToXY(region.startOffset)
+      val end = editor.offsetToXY(region.endOffset)
 
       val image = MarkdownTestingUtil.paintEditor(editor)
-      val pixels = (bounds.x until bounds.x + bounds.width).flatMap { x -> (bounds.y until bounds.y + bounds.height).map { y -> image.getRGB(x, y) } }
+      val pixels = (start.x until end.x).flatMap { x -> (start.y until start.y + editor.lineHeight).map { y -> image.getRGB(x, y) } }
       assertTrue(Color.BLUE.rgb in pixels, "The bullet must use the list marker color")
+      assertFalse(Color.RED.rgb in pixels, "The bullet must have no color and no border of the folded text")
     }
   }
 
@@ -2800,14 +2804,14 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
-  fun testManyBulletsChangeInOneInlayBatch(): Unit = timeoutRunBlocking {
+  fun testManyCheckboxesChangeInOneInlayBatch(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val items = 150
-      configure((1..items).joinToString("\n") { "- item $it" } + "\n\ntail<caret>")
+      configure((1..items).joinToString("\n") { "- [ ] item $it" } + "\n\ntail<caret>")
       val editor = myFixture.editor
       val reconciler = MarkdownLivePreviewReconciler.getExisting(editor)!!
       val specs = computeLivePreviewSpecs(myFixture.file, editor, configuration)
-      assertEquals(items, bulletInlays().size)
+      assertEquals(items, checkboxInlays().size)
       var batches = 0
       editor.inlayModel.addListener(object : InlayModel.Listener {
         override fun onBatchModeStart(editor: Editor) {
@@ -2817,17 +2821,17 @@ class MarkdownLivePreviewFoldingTest {
 
       assertEquals(items, listIndentInlays().size)
       reconciler.publishSpecsAndWait(specs)
-      assertEquals(0, batches, "A publish that keeps every bullet must not start an inlay batch")
+      assertEquals(0, batches, "A publish that keeps every checkbox must not start an inlay batch")
 
       reconciler.publishSpecsAndWait(null)
-      assertThat(bulletInlays()).isEmpty()
+      assertThat(checkboxInlays()).isEmpty()
       assertThat(listIndentInlays()).isEmpty()
-      assertEquals(2, batches, "The removal of the bullets and of the list indents must take one inlay batch each")
+      assertEquals(2, batches, "The removal of the checkboxes and of the list indents must take one inlay batch each")
 
       reconciler.publishSpecsAndWait(specs)
-      assertEquals(items, bulletInlays().size)
+      assertEquals(items, checkboxInlays().size)
       assertEquals(items, listIndentInlays().size)
-      assertEquals(4, batches, "The creation of the bullets and of the list indents must take one inlay batch each")
+      assertEquals(4, batches, "The creation of the checkboxes and of the list indents must take one inlay batch each")
     }
   }
 
@@ -3099,11 +3103,6 @@ class MarkdownLivePreviewFoldingTest {
       0, myFixture.editor.document.textLength, MarkdownLivePreviewCheckboxInlayRenderer::class.java,
     )
 
-  private fun bulletInlays(): List<Inlay<out MarkdownLivePreviewBulletInlayRenderer>> =
-    myFixture.editor.inlayModel.getInlineElementsInRange(
-      0, myFixture.editor.document.textLength, MarkdownLivePreviewBulletInlayRenderer::class.java,
-    )
-
   private fun listIndentInlays(): List<Inlay<out MarkdownLivePreviewListIndentInlayRenderer>> =
     myFixture.editor.inlayModel.getInlineElementsInRange(
       0, myFixture.editor.document.textLength, MarkdownLivePreviewListIndentInlayRenderer::class.java,
@@ -3239,15 +3238,9 @@ class MarkdownLivePreviewFoldingTest {
   private fun concealedWithPlaceholders(editor: Editor = myFixture.editor): List<Pair<String, String>> {
     val text = editor.document.charsSequence
     return concealedLivePreviewRegions(editor).map {
-      text.subSequence(it.startOffset, it.endOffset).toString() to it.shownText(editor)
+      text.subSequence(it.startOffset, it.endOffset).toString() to it.placeholderText
     }
   }
-
-  /** The text that [this] region shows: its placeholder, or the glyph of the bullet inlay at its end. */
-  private fun FoldRegion.shownText(editor: Editor): String = placeholderText.ifEmpty { bulletInlay(editor)?.renderer?.glyph.orEmpty() }
-
-  private fun FoldRegion.bulletInlay(editor: Editor): Inlay<out MarkdownLivePreviewBulletInlayRenderer>? =
-    editor.inlayModel.getInlineElementsInRange(endOffset, endOffset, MarkdownLivePreviewBulletInlayRenderer::class.java).firstOrNull()
 
   /** Returns the logical text with markup removed. Blank placeholders and hidden quote markers only reserve visual space. */
   private fun visibleText(): String {
@@ -3266,7 +3259,6 @@ class MarkdownLivePreviewFoldingTest {
 
   /** Returns the pixel at the top right of a placeholder, clear of its glyph and of a blockquote rule. */
   private fun placeholderBackground(image: BufferedImage, region: FoldRegion): Int {
-    region.bulletInlay(myFixture.editor)?.bounds?.let { return image.getRGB(it.x + it.width - 1, it.y + 1) }
     val end = myFixture.editor.offsetToXY(region.endOffset)
     return image.getRGB(end.x - 1, end.y + 1)
   }
@@ -3278,7 +3270,7 @@ class MarkdownLivePreviewFoldingTest {
 
   /** The fold ranges with their placeholders and the hidden quote markers with no placeholder, in document order. */
   private fun concealedRanges(editor: Editor): List<Pair<TextRange, String>> =
-    (concealedLivePreviewRegions(editor).map { it.textRange to it.shownText(editor) } + hiddenQuoteMarkers(editor).map { it.textRange to "" })
+    (concealedLivePreviewRegions(editor).map { it.textRange to it.placeholderText } + hiddenQuoteMarkers(editor).map { it.textRange to "" })
       .sortedWith(compareBy({ it.first.startOffset }, { it.first.endOffset }))
 
   private fun hiddenQuoteMarkers(editor: Editor = myFixture.editor): List<RangeHighlighter> =

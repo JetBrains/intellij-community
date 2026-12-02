@@ -2322,12 +2322,12 @@ public final class EditorPainter implements TextDrawingCallback {
       if (myFocusModeModel.isInFocusMode(foldRegion)) {
         return ObjectUtils.notNull(myEditor.getUserData(FocusModeModel.FOCUS_MODE_ATTRIBUTES), getDefaultAttributes());
       }
-      TextAttributes foldAttributes = myFoldingModel.getPlaceholderAttributes();
+      TextAttributes foldAttributes = myView.getPlaceholderAttributes(foldRegion);
       if (foldAttributes != null) {
         foldAttributes = debugZombieFoldRegion(foldRegion, foldAttributes);
       }
       TextAttributes result = mergeAttributes(mergeAttributes(selectionAttributes, foldAttributes), defaultAttributes);
-      if (selectionAttributes == null && FoldingKeys.HIDE_PLACEHOLDER_BACKGROUND.isIn(foldRegion)) {
+      if (selectionAttributes == null && FoldingKeys.PLACEHOLDER_ATTRIBUTES.isIn(foldRegion)) {
         result = result.clone();
         result.setBackgroundColor(ObjectUtils.notNull(getFoldedTextBackground(foldRegion), defaultAttributes.getBackgroundColor()));
       }
@@ -2348,8 +2348,8 @@ public final class EditorPainter implements TextDrawingCallback {
         layers.add(mySelectionLayer);
       }
       Color placeholderColor;
-      if (!selected && FoldingKeys.HIDE_PLACEHOLDER_BACKGROUND.isIn(foldRegion)) {
-        placeholderColor = getFoldedTextBackground(foldRegion);
+      if (FoldingKeys.PLACEHOLDER_ATTRIBUTES.isIn(foldRegion)) {
+        placeholderColor = selected ? null : getFoldedTextBackground(foldRegion);
       }
       else {
         TextAttributes placeholderAttributes = myFoldingModel.getPlaceholderAttributes();
