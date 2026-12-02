@@ -7,24 +7,39 @@ import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.buildInterpreterForTestsBlocking
 import com.intellij.python.sdk.backend.setPythonSdkForTests
-import com.intellij.testFramework.UsefulTestCase
-import com.jetbrains.env.PyEnvTestCase
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.PyExecutionFixtureTestTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.python.getOrThrow
 import com.jetbrains.python.run.PythonCommandLineState
 import com.jetbrains.python.run.collectPythonPath
 import com.jetbrains.python.tools.sdkTools.SdkCreationType
-import junit.framework.TestCase.assertNotNull
-import org.junit.Test
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 
-internal class PyPathGeneratorTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(
+  PredefinedPyEnvironments.VANILLA_2_7,
+  PredefinedPyEnvironments.VENV_3_8_FULL,
+  PredefinedPyEnvironments.VENV_3_9,
+  PredefinedPyEnvironments.VENV_3_10,
+  PredefinedPyEnvironments.VENV_3_11,
+  PredefinedPyEnvironments.VENV_3_12_DJANGO,
+  PredefinedPyEnvironments.VENV_3_13,
+  PredefinedPyEnvironments.VENV_3_14,
+)
+internal class PyPathGeneratorTest {
+  private val runner by pyTaskRunnerFixture()
 
   @Test
   fun `test only source dirs are added to PYTHONPATH`() {
-    runPythonTest(object : PyExecutionFixtureTestTask(null) {
+    runner.run(object : PyExecutionFixtureTestTask(null) {
       override fun runTestOn(sdkHome: String, interpreter: PythonInterpreter?) {
         val module = myFixture.module
         val pythonInterpreter = interpreter ?: createTempSdk(sdkHome, SdkCreationType.EMPTY_SDK).buildInterpreterForTestsBlocking(myFixture.project).getOrThrow()
@@ -52,10 +67,10 @@ internal class PyPathGeneratorTest : PyEnvTestCase() {
           assertNotNull(file.canonicalPath)
           val expectedPath = FileUtil.toSystemIndependentName(file.canonicalPath!!)
           if (expected) {
-            UsefulTestCase.assertContainsElements(independentPaths, expectedPath)
+            assertThat(independentPaths).contains(expectedPath)
           }
           else {
-            UsefulTestCase.assertDoesntContain(independentPaths, expectedPath)
+            assertThat(independentPaths).doesNotContain(expectedPath)
           }
         }
 

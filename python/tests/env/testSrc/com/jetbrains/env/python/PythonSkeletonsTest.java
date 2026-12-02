@@ -15,19 +15,21 @@
  */
 package com.jetbrains.env.python;
 
-import com.google.common.collect.ImmutableSet;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.psi.PsiFile;
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.python.sdk.backend.evolution.EvoPyProject;
 import com.intellij.testFramework.EdtTestUtil;
-import com.jetbrains.env.PyEnvTestCase;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.env.PyExecutionFixtureTestTask;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.PyTestTask;
 import com.jetbrains.python.codeInsight.typing.PyTypeShed;
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection;
@@ -39,17 +41,18 @@ import com.jetbrains.python.sdk.SdkExtKt;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
 
-import static com.intellij.testFramework.UsefulTestCase.assertInstanceOf;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_8_FULL;
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Heavyweight integration tests of skeletons of Python binary modules.
@@ -58,8 +61,10 @@ import static org.junit.Assert.assertTrue;
  * required currently. Both Python 2 and Python 3 are OK. All platforms are OK. At least one Python 2.6+ environment is required.
  *
  */
-public class PythonSkeletonsTest extends PyEnvTestCase {
-  public static final ImmutableSet<String> TAGS = ImmutableSet.of("skeletons");
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(envs = VENV_3_8_FULL)
+public class PythonSkeletonsTest {
+  private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
 
   @Test
   public void testBuiltins() {
@@ -70,7 +75,7 @@ public class PythonSkeletonsTest extends PyEnvTestCase {
         final Project project = myFixture.getProject();
         ApplicationManager.getApplication().runReadAction(() -> {
           final PyFile builtins = PyBuiltinCache.getBuiltinsForSdk(project, sdk);
-          assertInstanceOf(builtins, PyiFile.class);
+          assertInstanceOf(PyiFile.class, builtins);
           assertTrue(PyTypeShed.INSTANCE.isInside(builtins.getVirtualFile()));
           final Path skeletonsPath = SdkExtKt.getSkeletonsPath(sdk);
           assertNotNull(skeletonsPath);
@@ -78,7 +83,7 @@ public class PythonSkeletonsTest extends PyEnvTestCase {
         });
 
         // Run inspections on a file that uses builtins
-        EdtTestUtil.runInEdtAndWait((() -> myFixture.configureByFile(getTestName(false) + ".py")));
+        EdtTestUtil.runInEdtAndWait((() -> myFixture.configureByFile(runner.get().getTestName() + ".py")));
 
         ApplicationManager.getApplication().runReadAction(() -> {
           PsiFile expr = myFixture.getFile();
@@ -115,7 +120,7 @@ public class PythonSkeletonsTest extends PyEnvTestCase {
     runTest(new SkeletonsTask() {
       @Override
       protected void runTestOn(@NotNull Sdk sdk) {
-        EdtTestUtil.runInEdtAndWait((() -> myFixture.configureByFile(getTestName(false) + ".py")));
+        EdtTestUtil.runInEdtAndWait((() -> myFixture.configureByFile(runner.get().getTestName() + ".py")));
         myFixture.enableInspections(PyUnresolvedReferencesInspection.class);
 
         EdtTestUtil.runInEdtAndWait((() -> myFixture.checkHighlighting(true, false, false)));
@@ -125,7 +130,7 @@ public class PythonSkeletonsTest extends PyEnvTestCase {
 
 
   private void runTest(@NotNull PyTestTask task) {
-    runPythonTest(task);
+    runner.get().run(task);
   }
 
 
@@ -139,12 +144,6 @@ public class PythonSkeletonsTest extends PyEnvTestCase {
     public void runTestOn(@NotNull String sdkHome, @Nullable PythonInterpreter envInterpreter) throws Exception {
       final Sdk sdk = createTempSdk(sdkHome, SdkCreationType.SDK_PACKAGES_AND_SKELETONS);
       runTestOn(sdk);
-    }
-
-    @NotNull
-    @Override
-    public Set<String> getTags() {
-      return TAGS;
     }
 
     protected abstract void runTestOn(@NotNull Sdk sdk);

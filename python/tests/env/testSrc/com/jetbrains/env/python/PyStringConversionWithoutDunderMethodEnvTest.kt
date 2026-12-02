@@ -2,15 +2,18 @@
 package com.jetbrains.env.python
 
 import com.intellij.idea.TestFor
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.intellij.testFramework.runInEdtAndWait
-import com.jetbrains.env.PyEnvTestCase
 import com.jetbrains.env.PyExecutionFixtureTestTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.inspections.PyStringConversionWithoutDunderMethodInspection
 import com.jetbrains.python.tools.sdkTools.SdkCreationType
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * Checks [PyStringConversionWithoutDunderMethodInspection] against a real interpreter.
@@ -21,13 +24,15 @@ import org.junit.Test
  */
 @Subsystems.Inspections
 @Layers.Functional
-class PyStringConversionWithoutDunderMethodEnvTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(PredefinedPyEnvironments.VENV_3_8_FULL)
+class PyStringConversionWithoutDunderMethodEnvTest {
+  private val runner by pyTaskRunnerFixture()
+
   @Test
   @TestFor(issues = ["PY-89986", "PY-91292", "PY-89218"])
   fun testStringConversion() {
-    runPythonTest(object : PyExecutionFixtureTestTask("/stringConversion/") {
-      override fun getTags(): Set<String> = setOf("skeletons")
-
+    runner.run(object : PyExecutionFixtureTestTask("/stringConversion/") {
       override fun runTestOn(sdkHome: String, interpreter: PythonInterpreter?) {
         createTempSdk(sdkHome, SdkCreationType.SDK_PACKAGES_AND_SKELETONS)
         myFixture.enableInspections(PyStringConversionWithoutDunderMethodInspection::class.java)

@@ -5,27 +5,31 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.projectRoots.SdkModificator
 import com.intellij.openapi.roots.OrderRootType
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.buildInterpreterForTestsBlocking
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.intellij.util.ThrowableRunnable
-import com.jetbrains.env.EnvTestTagsRequired
-import com.jetbrains.env.PyEnvTestCase
 import com.jetbrains.env.PyExecutionFixtureTestTask
+import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.env.reloadInstalledPackages
 import com.jetbrains.python.codeInsight.typing.PyTypeShed.getStubRootForPackage
 import com.jetbrains.python.getOrThrow
 import com.jetbrains.python.inspections.unresolvedReference.PyUnresolvedReferencesInspection
 import com.jetbrains.python.tools.sdkTools.SdkCreationType
-import junit.framework.TestCase.assertNotNull
-import org.junit.Test
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 
-class PyTensorFlowTest : PyEnvTestCase() {
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(PredefinedPyEnvironments.VENV_3_11)
+class PyTensorFlowTest {
+  private val runner by pyTaskRunnerFixture()
 
   @Test
-  @EnvTestTagsRequired(tags = ["tensorflow"])
   fun submoduleResolveAndCompletion() {
-    runPythonTest(TensorFlowModulesTask())
+    runner.run(TensorFlowModulesTask())
   }
 
   private class TensorFlowModulesTask : PyExecutionFixtureTestTask("packages/tensorflow") {
@@ -50,9 +54,9 @@ class PyTensorFlowTest : PyEnvTestCase() {
 
       myFixture.configureByText("a.py", "import tensorflow.<caret>")
       assertNotNull(myFixture.completeBasic())
-      UsefulTestCase.assertContainsElements(myFixture.lookupElementStrings!!, "keras", "summary", "config")
+      assertThat(myFixture.lookupElementStrings!!).contains("keras", "summary", "config")
       // TODO enable it back once we fully enable Typeshed stubs for tensorflow
-      //UsefulTestCase.assertDoesntContain(myFixture.lookupElementStrings!!, "optimizers", "metrics")
+      //assertThat(myFixture.lookupElementStrings!!).doesNotContain("optimizers", "metrics")
 
       myFixture.configureByText("a.py",
                                 """
@@ -60,7 +64,7 @@ class PyTensorFlowTest : PyEnvTestCase() {
                                 tf.<caret>
                                 """.trimIndent())
       myFixture.completeBasic()
-      UsefulTestCase.assertContainsElements(myFixture.lookupElementStrings!!, "keras", "summary", "config", "optimizers", "metrics")
+      assertThat(myFixture.lookupElementStrings!!).contains("keras", "summary", "config", "optimizers", "metrics")
     }
   }
 }
