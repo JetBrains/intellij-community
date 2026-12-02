@@ -8,11 +8,13 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.EditorKind
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.colors.impl.DelegateColorScheme
+import com.intellij.openapi.editor.event.BulkAwareDocumentListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.SoftWrapChangeListener
 import com.intellij.openapi.editor.ex.util.EditorUtil
@@ -24,12 +26,14 @@ import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapPainter
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.limits.FileSizeLimit.Companion.getIntellisenseLimit
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.text.CharArrayUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StartupUiUtil
+import org.intellij.plugins.markdown.editor.livepreview.isLivePreviewEnabled
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.lang.MarkdownFileType
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
@@ -41,6 +45,7 @@ import java.awt.Graphics
 import java.util.function.IntUnaryOperator
 import javax.swing.BorderFactory
 import javax.swing.border.Border
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty1
 
@@ -60,6 +65,7 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
  * A wrapped line starts at the first non-blank character of its first line, with no soft-wrap sign before it.
  * A wrapped list item line starts under the item text.
  * A wrapped block quote line starts under the quote text.
+ * A wrapped code line starts under the code, after the padding of the code fence.
  * While live preview is on, the markers and the language of a code fence are gray and plain, so the header of the block stays quiet.
  * The gray is the color of a line comment.
  */
@@ -105,6 +111,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     editor.addPropertyChangeListener({ event ->
       if (event.propertyName == EditorEx.PROP_FONT_SIZE_2D && preLivePreviewSettings != null) applyTopPadding()
     }, this)
+    installSoftWrapPainter()
   }
 
   @RequiresEdt
@@ -130,7 +137,6 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     settings.isVirtualSpace = false
     forceSoftWraps()
     settings.isUseCustomSoftWrapIndent = true
-    if (settings.isUseSoftWraps) setSoftWrapPainter(MarkdownLivePreviewSoftWrapPainter(editor))
   }
 
   private fun restore() {
@@ -142,7 +148,6 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     preLivePreviewSettings = null
     applyFenceAttributes()
     settings.runWithDeferredEditorRefresh {
-      if (settings.isUseSoftWraps) setSoftWrapPainter(CompositeSoftWrapPainter(editor))
       for (setting in savedSettings) {
         val override = setting.override
         if (override == null) settingsState.clearOverriding(setting.property) else setting.property.set(settingsState, override)
@@ -153,6 +158,20 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
   }
 
   override fun dispose() = Unit
+
+  private fun installSoftWrapPainter() {
+    if (!editor.document.isInBulkUpdate) {
+      (editor.softWrapModel as? SoftWrapModelImpl)?.setSoftWrapPainter(MarkdownLivePreviewSoftWrapPainter(editor))
+      return
+    }
+    val bulkUpdate = Disposer.newDisposable(this)
+    editor.document.addDocumentListener(object : BulkAwareDocumentListener {
+      override fun bulkUpdateFinished(document: Document) {
+        Disposer.dispose(bulkUpdate)
+        installSoftWrapPainter()
+      }
+    }, bulkUpdate)
+  }
 
   private fun onFontSettingsChanged() {
     val update = Runnable {
@@ -223,10 +242,6 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     editor.contentComponent.border = JBUI.Borders.merge(preLivePreviewContentBorder, border, false)
   }
 
-  private fun setSoftWrapPainter(painter: SoftWrapPainter) {
-    (editor.softWrapModel as? SoftWrapModelImpl)?.setSoftWrapPainter(painter)
-  }
-
   companion object {
     private val KEY = Key.create<MarkdownLivePreviewEditorAppearance>("markdown.live.preview.appearance")
 
@@ -263,16 +278,21 @@ private class MarkdownLivePreviewSoftWrapPainter(
   private val delegate: SoftWrapPainter = CompositeSoftWrapPainter(editor),
 ) : SoftWrapPainter by delegate {
   override fun paint(g: Graphics, drawingType: SoftWrapDrawingType, x: Int, y: Int, lineHeight: Int): Int =
-    if (drawingType == SoftWrapDrawingType.AFTER_SOFT_WRAP) 0 else delegate.paint(g, drawingType, x, y, lineHeight)
-
-  override fun getDrawingHorizontalOffset(g: Graphics, drawingType: SoftWrapDrawingType, x: Int, y: Int, lineHeight: Int): Int =
-    if (drawingType == SoftWrapDrawingType.AFTER_SOFT_WRAP) 0 else delegate.getDrawingHorizontalOffset(g, drawingType, x, y, lineHeight)
+    if (hidesSign(drawingType)) 0 else delegate.paint(g, drawingType, x, y, lineHeight)
 
   override fun getMinDrawingWidth(drawingType: SoftWrapDrawingType): Int =
-    if (drawingType == SoftWrapDrawingType.AFTER_SOFT_WRAP) 0 else delegate.getMinDrawingWidth(drawingType)
+    if (hidesSign(drawingType)) 0 else delegate.getMinDrawingWidth(drawingType)
 
-  /** Returns the x of the text after the list item and block quote markers from the line start, or -1 on a line without markers */
+  private fun hidesSign(drawingType: SoftWrapDrawingType): Boolean =
+    drawingType == SoftWrapDrawingType.AFTER_SOFT_WRAP && editor.isLivePreviewEnabled()
+
+  /**
+   * Returns the x of the text after the list item and block quote markers from the line start.
+   * The x of a code line is after the padding of its code fence.
+   * Returns -1 while live preview is off, and on a line without markers and padding.
+   */
   override fun getIndentOffset(lineStartOffset: Int, offsetToX: IntUnaryOperator): Int {
+    if (!editor.isLivePreviewEnabled()) return -1
     val document = editor.document
     val lineEnd = document.getLineEndOffset(document.getLineNumber(lineStartOffset))
     val iterator = editor.highlighter.createIterator(lineStartOffset)
@@ -286,8 +306,10 @@ private class MarkdownLivePreviewSoftWrapPainter(
       }
       iterator.advance()
     }
-    if (markerEnd < 0) return -1
-    val textStart = CharArrayUtil.shiftForward(document.immutableCharSequence, markerEnd, " \t")
-    return if (textStart < lineEnd) offsetToX.applyAsInt(textStart) else -1
+    val textStart = CharArrayUtil.shiftForward(document.immutableCharSequence, max(markerEnd, lineStartOffset), " \t")
+    if (textStart >= lineEnd) return -1
+    val paddings = editor.inlayModel.getInlineElementsInRange(textStart, textStart, MarkdownLivePreviewCodePaddingInlayRenderer::class.java)
+    if (markerEnd < 0 && paddings.isEmpty()) return -1
+    return offsetToX.applyAsInt(textStart) + paddings.sumOf { it.widthInPixels }
   }
 }

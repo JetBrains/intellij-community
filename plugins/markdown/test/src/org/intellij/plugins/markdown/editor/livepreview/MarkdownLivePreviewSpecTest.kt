@@ -292,19 +292,18 @@ class MarkdownLivePreviewSpecTest {
   }
 
   @Test
-  fun testCodeFenceLayoutHasTheStartOfTheLanguageAndOfEachCodeLine() {
+  fun testCodeFenceLayoutHasTheOpeningMarkerAndTheStartOfEachCodeLine() {
     val content = "- item\n\n  ```bash\n  echo one\n\n    echo two\n  ```"
     val layout = elements(content).filterIsInstance<MarkdownLivePreviewSpec.CodeFenceLayout>().single()
 
-    assertEquals(content.indexOf("```"), layout.markerStart)
-    assertEquals(content.indexOf("bash"), layout.languageStart)
+    assertEquals(MarkdownLivePreviewRange(content.indexOf("```"), content.indexOf("bash")), layout.openingMarker)
     assertEquals(listOf(content.indexOf("echo one"), content.indexOf("  echo two")), layout.codeStarts)
   }
 
   @Test
   fun testUnclosedCodeFenceHasNoLayout() {
     assertTrue(elements("```bash\necho one\n\ntext").none { it is MarkdownLivePreviewSpec.CodeFenceLayout })
-    assertNull(elements("```\necho one\n```").filterIsInstance<MarkdownLivePreviewSpec.CodeFenceLayout>().single().languageStart)
+    assertEquals(MarkdownLivePreviewRange(0, 3), elements("```\necho one\n```").filterIsInstance<MarkdownLivePreviewSpec.CodeFenceLayout>().single().openingMarker)
   }
 
   @Test
@@ -984,7 +983,7 @@ class MarkdownLivePreviewSpecTest {
     is MarkdownLivePreviewSpec.Heading -> listOf(range)
     is MarkdownLivePreviewSpec.Image -> listOf(range)
     is MarkdownLivePreviewSpec.CodeFence -> emptyList()
-    is MarkdownLivePreviewSpec.CodeFenceLayout -> emptyList()
+    is MarkdownLivePreviewSpec.CodeFenceLayout -> listOf(openingMarker)
     is MarkdownLivePreviewSpec.CodeFont -> emptyList()
     is MarkdownLivePreviewSpec.Bullet -> listOf(range)
     is MarkdownLivePreviewSpec.TaskCheckbox -> listOf(range)

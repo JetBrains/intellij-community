@@ -81,7 +81,7 @@ internal class MarkdownLivePreviewBlockQuoteRenderer(private val editor: Editor)
   }
 }
 
-private val HIDDEN_GLYPH = TextAttributes(Gray.TRANSPARENT, null, null, null, Font.PLAIN)
+internal val HIDDEN_GLYPH: TextAttributes = TextAttributes(Gray.TRANSPARENT, null, null, null, Font.PLAIN)
 
 internal fun ruleColorKey(alertType: MarkdownLivePreviewSpec.AlertType?): TextAttributesKey = when (alertType) {
   MarkdownLivePreviewSpec.AlertType.NOTE -> MarkdownHighlighterColors.ALERT_TITLE_NOTE

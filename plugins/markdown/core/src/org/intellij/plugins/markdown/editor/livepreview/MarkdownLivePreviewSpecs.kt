@@ -366,8 +366,8 @@ private fun PsiElement.toFenceSpecs(): List<MarkdownLivePreviewSpec> {
   val closing = node.findChildByType(MarkdownTokenTypes.CODE_FENCE_END) ?: return listOfNotNull(inlineConceal(openingMarker, attributes))
   val codeStarts = node.getChildren(TokenSet.create(MarkdownTokenTypes.CODE_FENCE_CONTENT)).map { it.startOffset }
   return listOfNotNull(
-    inlineConceal(openingMarker, attributes, fenceMarkerRange(closing)),
-    MarkdownLivePreviewSpec.CodeFenceLayout(textRange.toMarkdownLivePreviewRange(), marker.startOffset, language?.startOffset, codeStarts),
+    MarkdownLivePreviewSpec.CodeFenceLayout(textRange.toMarkdownLivePreviewRange(), openingMarker.toMarkdownLivePreviewRange(), codeStarts),
+    inlineConceal(attributes, fenceMarkerRange(closing)),
   )
 }
 

@@ -21,6 +21,8 @@ import com.intellij.openapi.editor.actions.AbstractToggleUseSoftWrapsAction
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
+import com.intellij.openapi.editor.impl.SoftWrapModelImpl
+import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview.Layout
@@ -267,6 +269,24 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
 
       assertTrue(editorWithPreview.editor.settings.isUseSoftWraps, "Editor Only must keep the soft wraps from before live preview")
+    }
+  }
+
+  @Test
+  fun testEditorOnlyLayoutRestoresTheSoftWrapSign(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val editorWithPreview = createEditor()
+      val softWrapModel = editorWithPreview.editor.softWrapModel as SoftWrapModelImpl
+      val signWidth = softWrapModel.getMinDrawingWidthInPixels(SoftWrapDrawingType.AFTER_SOFT_WRAP)
+      assertTrue(signWidth > 0, "The test needs a soft-wrap sign")
+
+      editorWithPreview.setLivePreviewLayout()
+      editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
+      assertEquals(0, softWrapModel.getMinDrawingWidthInPixels(SoftWrapDrawingType.AFTER_SOFT_WRAP))
+
+      editorWithPreview.setLayout(Layout.SHOW_EDITOR)
+      editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
+      assertEquals(signWidth, softWrapModel.getMinDrawingWidthInPixels(SoftWrapDrawingType.AFTER_SOFT_WRAP))
     }
   }
 

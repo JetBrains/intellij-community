@@ -5,41 +5,54 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorCustomElementRenderer
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.openapi.editor.ex.util.EditorUtil
+import com.intellij.openapi.editor.impl.ComplementaryFontsRegistry
+import com.intellij.openapi.editor.impl.FontFamilyService
+import com.intellij.openapi.editor.impl.FontInfo
+import com.intellij.openapi.editor.markup.HighlighterLayer
+import com.intellij.openapi.editor.markup.HighlighterTargetArea
+import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.TextRange
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
+import org.intellij.plugins.markdown.editor.livepreview.toTextRange
 import org.jetbrains.annotations.ApiStatus
+import java.awt.Font
+import kotlin.math.roundToInt
 
 /**
  * Lays out the code fences of the [MarkdownLivePreviewSpec.CodeFenceLayout] specs like the blocks of the HTML preview.
- * An invisible inline inlay at the start of the language and of each code line pads the text on the left.
- * A fence whose opening marker is not folded shows its source, so it gets no padding.
- *
+ * While no caret touches a fence, its opening marker shows no glyphs but keeps its width, so the language is the header of the code.
+ * An invisible inline inlay at the start of each code line reserves the width of the opening marker, so the code starts under the language.
+ * A caret in the fence shows the marker and changes no inlay, so the text stays in place.
  * The inlay of a code line belongs to the text before it, so a caret at the line start stays after the padding.
- * The inlay of the language belongs to the text after it, because the folded marker before it would hide the inlay.
  */
 internal class MarkdownLivePreviewCodeFenceLayoutRenderer(private val editor: EditorEx) : MarkdownLivePreviewElementRenderer {
   private val paddings = ArrayList<Inlay<MarkdownLivePreviewCodePaddingInlayRenderer>>()
+  private var hiddenMarkers = emptyList<RangeHighlighter>()
 
   override fun presentation(spec: MarkdownLivePreviewSpec): List<MarkdownLivePreviewFold> = emptyList()
 
   override fun documentChanged() = Unit
 
-  /** Runs after the reconciler has applied the fold changes, so the folds show which fences are revealed. */
   @RequiresEdt
   override fun reconcile(presentation: MarkdownLivePreviewPresentation?) {
-    // The value is true when the inlay belongs to the text before it.
-    val wanted = LinkedHashMap<Int, Boolean>()
-    for (element in presentation?.elements.orEmpty()) {
-      val spec = element.spec as? MarkdownLivePreviewSpec.CodeFenceLayout ?: continue
-      if (editor.foldingModel.getCollapsedRegionAtOffset(spec.markerStart)?.startOffset != spec.markerStart) continue
-      spec.languageStart?.let { wanted[it] = false }
-      spec.codeStarts.forEach { wanted[it] = true }
+    val layouts = presentation?.elements.orEmpty().mapNotNull { it.spec as? MarkdownLivePreviewSpec.CodeFenceLayout }
+    reconcilePaddings(layouts)
+    reconcileHiddenMarkers(layouts)
+  }
+
+  private fun reconcilePaddings(layouts: List<MarkdownLivePreviewSpec.CodeFenceLayout>) {
+    val text = editor.document.immutableCharSequence
+    // The value is the opening marker of the fence of the code line.
+    val wanted = LinkedHashMap<Int, String>()
+    for (layout in layouts) {
+      val marker = layout.openingMarker.toTextRange().subSequence(text).toString()
+      layout.codeStarts.forEach { wanted[it] = marker }
     }
-    // An inlay with the wrong binding is obsolete. Its offset stays wanted, so the loop below adds the right inlay.
+    // An inlay with another marker is obsolete. Its offset stays wanted, so the loop below adds the right inlay.
     val obsolete = paddings.filter { inlay ->
-      val kept = inlay.isValid && wanted[inlay.offset] == inlay.isRelatedToPrecedingText
+      val kept = inlay.isValid && wanted[inlay.offset] == inlay.renderer.marker
       if (kept) wanted.remove(inlay.offset)
       !kept
     }
@@ -48,25 +61,56 @@ internal class MarkdownLivePreviewCodeFenceLayoutRenderer(private val editor: Ed
     editor.inlayModel.execute(changeCount > INLAY_BATCH_THRESHOLD) {
       obsolete.forEach(Disposer::dispose)
       paddings.removeAll(obsolete.toSet())
-      for ([offset, relatesToPrecedingText] in wanted) {
-        paddings += editor.inlayModel.addInlineElement(offset, relatesToPrecedingText, MarkdownLivePreviewCodePaddingInlayRenderer(editor)) ?: continue
+      for ([offset, marker] in wanted) {
+        paddings += editor.inlayModel.addInlineElement(offset, true, MarkdownLivePreviewCodePaddingInlayRenderer(editor, marker)) ?: continue
       }
     }
+  }
+
+  private fun reconcileHiddenMarkers(layouts: List<MarkdownLivePreviewSpec.CodeFenceLayout>) {
+    val carets = editor.caretModel.allCarets
+    val missing = LinkedHashSet<TextRange>()
+    for (layout in layouts) {
+      (val startOffset, val endOffset) = layout.range
+      if (carets.any { it.selectionStart <= endOffset && startOffset <= it.selectionEnd }) continue
+      missing.add(layout.openingMarker.toTextRange())
+    }
+    val kept = ArrayList<RangeHighlighter>()
+    for (highlighter in hiddenMarkers) {
+      if (highlighter.isValid && missing.remove(highlighter.textRange)) kept.add(highlighter) else highlighter.dispose()
+    }
+    for (range in missing) {
+      kept += editor.markupModel.addRangeHighlighter(
+        range.startOffset, range.endOffset, HighlighterLayer.ADDITIONAL_SYNTAX + 1, HIDDEN_GLYPH, HighlighterTargetArea.EXACT_RANGE,
+      )
+    }
+    hiddenMarkers = kept
   }
 
   override fun dispose() {
     paddings.forEach(Disposer::dispose)
     paddings.clear()
+    hiddenMarkers.forEach(RangeHighlighter::dispose)
+    hiddenMarkers = emptyList()
   }
 }
 
-/** Reserves the left padding of the language or of one code line of a code fence. */
+/** Reserves the width of the opening [marker] of a code fence in the code font before one code line. */
 @ApiStatus.Internal
-class MarkdownLivePreviewCodePaddingInlayRenderer internal constructor(private val editor: Editor) : EditorCustomElementRenderer {
-  override fun calcWidthInPixels(inlay: Inlay<*>): Int = SPACES * EditorUtil.getPlainSpaceWidth(editor)
-
-  private companion object {
-    /** Four spaces of the editor font are about 1em, same as the padding of a code block in JCEF preview. */
-    private const val SPACES = 4
+class MarkdownLivePreviewCodePaddingInlayRenderer internal constructor(
+  private val editor: Editor,
+  internal val marker: String,
+) : EditorCustomElementRenderer {
+  override fun calcWidthInPixels(inlay: Inlay<*>): Int {
+    val preferences = editor.colorsScheme.fontPreferences
+    val font = ComplementaryFontsRegistry.getFamilyFontInfo(
+      LIVE_PREVIEW_CODE_FONT_FAMILY,
+      Font.PLAIN,
+      preferences.getSize2D(preferences.fontFamily),
+      preferences.useLigatures() && FontFamilyService.isMonospaced(LIVE_PREVIEW_CODE_FONT_FAMILY),
+      preferences.letterSpacing,
+      FontInfo.getFontRenderContext(editor.contentComponent),
+    )
+    return marker.sumOf { font.charWidth2D(it.code).toDouble() }.roundToInt()
   }
 }

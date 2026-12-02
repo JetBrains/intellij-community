@@ -1087,6 +1087,29 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
+  fun testSoftWrappedCodeLineStartsUnderTheCodeText(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val content = "```bash\ntop code line that wraps over several visual lines\n```\n\n" +
+                    "- item\n\n  ```bash\n  listed code line that wraps over several visual lines\n  ```\n\n" +
+                    "> ```bash\n> quoted code line that wraps over several visual lines\n> ```\n\ntail"
+      configure("$content<caret>")
+      val editor = myFixture.editor
+      val softWrapModel = editor.softWrapModel as SoftWrapModelImpl
+      softWrapModel.applianceManager.setWidthProvider { 200 }
+      EditorTestUtil.setEditorVisibleSizeInPixels(editor, 200, 1000)
+      softWrapModel.applianceManager.recalculateIfNecessary("test")
+      MarkdownLivePreviewReconciler.getExisting(editor)!!.reconcileNow()
+      for (code in listOf("top", "listed", "quoted")) {
+        val codeStart = content.indexOf("$code code")
+        assertThat(editor.inlayModel.getInlineElementsInRange(codeStart, codeStart, MarkdownLivePreviewCodePaddingInlayRenderer::class.java))
+          .describedAs("The $code code line has a padding").isNotEmpty()
+        val softWrap = softWrapModel.getSoftWrapsForRange(codeStart + 1, content.indexOf('\n', codeStart)).first()
+        assertEquals(editor.offsetToXY(codeStart, true, false).x, editor.offsetToXY(softWrap.start, true, false).x, code)
+      }
+    }
+  }
+
+  @Test
   fun testSelectionAndMultipleCaretsRevealListMarkers(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val content = "- first\n- [ ] second\n- third\n\ntail"
@@ -1677,34 +1700,45 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
-  fun testRevealedCodeFenceHasNoPadding(): Unit = timeoutRunBlocking {
+  fun testRevealingCodeFenceKeepsTheTextInPlace(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val content = "```bash\necho one\n```\n\ntail"
       configure("$content<caret>")
-      fun paddings() = myFixture.editor.inlayModel.getInlineElementsInRange(0, content.length, MarkdownLivePreviewCodePaddingInlayRenderer::class.java)
-      assertEquals(2, paddings().size)
+      val editor = myFixture.editor
+      fun paddings() = editor.inlayModel.getInlineElementsInRange(0, content.length, MarkdownLivePreviewCodePaddingInlayRenderer::class.java)
+      fun textXs() = listOf("bash", "echo").map { editor.offsetToXY(content.indexOf(it), true, false).x }
+      val paddings = paddings()
+      val textXs = textXs()
+      assertEquals(listOf("```", "```"), concealed())
 
       moveCaretTo(content.indexOf("one"))
-      assertThat(paddings()).isEmpty()
+      assertThat(concealed()).isEmpty()
+      assertEquals(paddings, paddings(), "A caret in the fence must keep the paddings")
+      assertEquals(textXs, textXs(), "Revealing the fence must keep the text in place")
 
       moveCaretTo(content.length)
-      assertEquals(2, paddings().size)
+      assertEquals(listOf("```", "```"), concealed())
+      assertEquals(paddings, paddings())
     }
   }
 
   @Test
-  fun testCodeFencePadsTheLanguageAndEachCodeLineOnTheLeft(): Unit = timeoutRunBlocking {
+  fun testCodeFencePadsEachCodeLineByTheOpeningMarker(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      for (opening in listOf("```bash", "``` bash")) {
-        val content = "$opening\necho one\n\necho two\n```\n\ntail"
+      for ([opening, closing] in listOf("```bash" to "```", "``` bash" to "```", "````bash" to "````", "~~~bash" to "~~~")) {
+        val content = "$opening\necho one\n\necho two\n$closing\n\ntail"
         configure("$content<caret>")
         val editor = myFixture.editor
         val paddings = editor.inlayModel.getInlineElementsInRange(0, content.length, MarkdownLivePreviewCodePaddingInlayRenderer::class.java)
 
-        assertEquals(listOf(content.indexOf("bash"), content.indexOf("echo one"), content.indexOf("echo two")), paddings.map { it.offset })
-        assertEquals(listOf(false, true, true), paddings.map { it.isRelatedToPrecedingText }, "Only the language padding belongs to the text after it")
-        assertEquals(editor.offsetToXY(content.indexOf("echo one"), true, false).x, editor.offsetToXY(content.indexOf("bash"), true, false).x, "The language of $opening starts at the code")
-        assertTrue(editor.offsetToXY(content.indexOf("echo one"), true, false).x > editor.offsetToXY(0).x, "The code starts after the padding")
+        assertEquals(listOf(content.indexOf("echo one"), content.indexOf("echo two")), paddings.map { it.offset }, opening)
+        assertTrue(paddings.all { it.isRelatedToPrecedingText }, "A code padding belongs to the text before it")
+        val languageX = editor.offsetToXY(content.indexOf("bash")).x
+        assertTrue(languageX > editor.offsetToXY(0).x, "The hidden marker of $opening keeps its width")
+        for (code in listOf("echo one", "echo two")) {
+          val codeX = editor.offsetToXY(content.indexOf(code), true, false).x
+          assertTrue(abs(codeX - languageX) <= 1, "The code of $opening starts under the language: $codeX, $languageX")
+        }
       }
     }
   }
@@ -3229,7 +3263,7 @@ class MarkdownLivePreviewFoldingTest {
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
   }
 
-  /** The concealed markup, in document order. A blockquote marker counts as concealed while its glyph is hidden. */
+  /** The concealed markup, in document order. A blockquote or code fence marker counts as concealed while its glyph is hidden. */
   private fun concealed(editor: Editor = myFixture.editor): List<String> {
     val text = editor.document.charsSequence
     return concealedRanges(editor).map { [range, _] -> text.subSequence(range.startOffset, range.endOffset).toString() }
@@ -3242,7 +3276,7 @@ class MarkdownLivePreviewFoldingTest {
     }
   }
 
-  /** Returns the logical text with markup removed. Blank placeholders and hidden quote markers only reserve visual space. */
+  /** Returns the logical text with markup removed. Blank placeholders and hidden markers only reserve visual space. */
   private fun visibleText(): String {
     val editor = myFixture.editor
     val text = editor.document.charsSequence
@@ -3268,12 +3302,12 @@ class MarkdownLivePreviewFoldingTest {
       .filter { it.isValid && it.shouldNeverExpand() }
       .sortedWith(compareBy({ it.startOffset }, { it.endOffset }))
 
-  /** The fold ranges with their placeholders and the hidden quote markers with no placeholder, in document order. */
+  /** The fold ranges with their placeholders and the hidden markers with no placeholder, in document order. */
   private fun concealedRanges(editor: Editor): List<Pair<TextRange, String>> =
-    (concealedLivePreviewRegions(editor).map { it.textRange to it.placeholderText } + hiddenQuoteMarkers(editor).map { it.textRange to "" })
+    (concealedLivePreviewRegions(editor).map { it.textRange to it.placeholderText } + hiddenMarkers(editor).map { it.textRange to "" })
       .sortedWith(compareBy({ it.first.startOffset }, { it.first.endOffset }))
 
-  private fun hiddenQuoteMarkers(editor: Editor = myFixture.editor): List<RangeHighlighter> =
+  private fun hiddenMarkers(editor: Editor = myFixture.editor): List<RangeHighlighter> =
     editor.markupModel.allHighlighters
       .filter { it.isValid && it.getTextAttributes(null)?.foregroundColor?.alpha == 0 }
       .sortedWith(compareBy({ it.startOffset }, { it.endOffset }))

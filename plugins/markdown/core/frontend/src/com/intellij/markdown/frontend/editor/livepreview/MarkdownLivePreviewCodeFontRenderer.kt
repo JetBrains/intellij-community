@@ -66,8 +66,11 @@ internal class MarkdownLivePreviewCodeFontRenderer(private val editor: Editor) :
   }
 }
 
+/** The font family of the code in live preview. */
+internal const val LIVE_PREVIEW_CODE_FONT_FAMILY: String = "JetBrains Mono"
+
 private fun createCodeFont(): TextAttributes {
   val attributes = TextAttributes()
-  attributes.fontFamilies = FontFamilies.of("JetBrains Mono")
+  attributes.fontFamilies = FontFamilies.of(LIVE_PREVIEW_CODE_FONT_FAMILY)
   return attributes
 }
