@@ -102,6 +102,15 @@
                                           descriptionKey="INLAY.enum.auto.value.description"
                                           providerId="python.enum.auto.value.inlays"/>
 
+    <codeInsight.declarativeInlayProvider group="OTHER_GROUP"
+                                          bundle="messages.PyPsiBundle"
+                                          implementationClass="com.jetbrains.python.inlayHints.PyLazyImportInlayHintsProvider"
+                                          isEnabledByDefault="true"
+                                          language="Python"
+                                          nameKey="INLAY.lazy.import"
+                                          descriptionKey="INLAY.lazy.import.description"
+                                          providerId="python.lazy.import.inlays"/>
+
     <codeInsight.declarativeInlayProvider group="PARAMETERS_GROUP"
                                           bundle="messages.PyPsiBundle"
                                           implementationClass="com.jetbrains.python.inlayHints.PyTestParametrizeInlayHintsProvider"
