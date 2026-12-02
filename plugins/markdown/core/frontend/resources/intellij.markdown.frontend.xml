@@ -100,9 +100,7 @@
 
     <action id="Markdown.Insert"
             class="org.intellij.plugins.markdown.ui.actions.InsertAction"
-            use-shortcut-of="Generate">
-      <add-to-group group-id="Markdown.EditorContextMenuGroup"/>
-    </action>
+            use-shortcut-of="Generate"/>
 
     <action id="Markdown.Layout.EditorOnly"
             class="com.intellij.markdown.frontend.actions.MarkdownEditorOnlyLayoutAction"/>
