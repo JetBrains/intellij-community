@@ -14,7 +14,7 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalResizeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 internal class GhosttyTerminalSessionResponseTest : GhosttyTerminalSessionTestCase() {
 
   @Test
-  fun `a stalled reply write does not block resize`() = runSessionTest { session, connector, _ ->
+  fun `a stalled reply write does not block resize`(): Unit = runSessionTest { session, connector, _ ->
     val replyStarted = CountDownLatch(1)
     val releaseReply = CountDownLatch(1)
     connector.responseHandler = {
@@ -64,7 +64,7 @@ internal class GhosttyTerminalSessionResponseTest : GhosttyTerminalSessionTestCa
   }
 
   @Test
-  fun `replies still reach the pty`() = runSessionTest { _, connector, _ ->
+  fun `replies still reach the pty`(): Unit = runSessionTest { _, connector, _ ->
     val replies = ArrayList<String>()
     val replyArrived = CountDownLatch(1)
     connector.responseHandler = { bytes ->
@@ -82,7 +82,7 @@ internal class GhosttyTerminalSessionResponseTest : GhosttyTerminalSessionTestCa
   }
 
   @Test
-  fun `resize reports the cell pixel size in band`() = runSessionTest { session, connector, _ ->
+  fun `resize reports the cell pixel size in band`(): Unit = runSessionTest { session, connector, _ ->
     val replies = LinkedBlockingQueue<String>()
     connector.responseHandler = { bytes -> replies.add(String(bytes, Charsets.UTF_8)) }
 
@@ -103,7 +103,7 @@ internal class GhosttyTerminalSessionResponseTest : GhosttyTerminalSessionTestCa
   }
 
   @Test
-  fun `initial cell pixel size is reported in band before any resize`() = runSessionTest(
+  fun `initial cell pixel size is reported in band before any resize`(): Unit = runSessionTest(
     initialGridGeometry = TerminalGridGeometry(TerminalSize(80, 24), CellPixelSize(8, 16)),
   ) { _, connector, _ ->
     val replies = LinkedBlockingQueue<String>()
@@ -117,7 +117,7 @@ internal class GhosttyTerminalSessionResponseTest : GhosttyTerminalSessionTestCa
   }
 
   @Test
-  fun `Terminal ClearBuffer wipes the screen and sends one Ctrl-L byte to the pty`() = runSessionTest { session, connector, collector ->
+  fun `Terminal ClearBuffer wipes the screen and sends one Ctrl-L byte to the pty`(): Unit = runSessionTest { session, connector, collector ->
     connector.feed((0 until 40).joinToString("\r\n") { "L%02d".format(it) })
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("L39") }
 
@@ -144,7 +144,7 @@ internal class GhosttyTerminalSessionResponseTest : GhosttyTerminalSessionTestCa
   }
 
   @Test
-  fun `Terminal ClearBuffer on the alternate screen neither clears nor writes to the pty`() = runSessionTest { session, connector, collector ->
+  fun `Terminal ClearBuffer on the alternate screen neither clears nor writes to the pty`(): Unit = runSessionTest { session, connector, collector ->
     connector.feed(csi("?1049h") + "ALT-GUARD-MARK")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("ALT-GUARD-MARK") }
 

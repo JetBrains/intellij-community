@@ -9,25 +9,24 @@ import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalFileKind
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalVfsFileLookup
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.io.File
+import java.nio.file.Path
 
 internal class TerminalVfsFileLookupTest {
 
-  @Rule
-  @JvmField
-  val tempDir: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
   private val fileSystem: LocalFileSystem = mock()
   private val lookup = TerminalVfsFileLookup(fileSystem)
 
   /** Puts a file named [name] into the fake VFS cache and returns its path. */
   private fun cachedFile(name: String, isDirectory: Boolean = false, isSpecial: Boolean = false): EelPath {
-    val file = File(tempDir.root, name)
+    val file = File(tempDir.toFile(), name)
     val virtualFile: VirtualFile = mock()
     whenever(virtualFile.isValid).thenReturn(true)
     whenever(virtualFile.isDirectory).thenReturn(isDirectory)
@@ -53,7 +52,7 @@ internal class TerminalVfsFileLookupTest {
 
   @Test
   fun `file not in the cache`() {
-    val missing = EelPath.parse(File(tempDir.root, "missing.txt").absolutePath, LocalEelDescriptor)
+    val missing = EelPath.parse(File(tempDir.toFile(), "missing.txt").absolutePath, LocalEelDescriptor)
     assertThat(lookup.lookup(missing)).isNull()
   }
 }

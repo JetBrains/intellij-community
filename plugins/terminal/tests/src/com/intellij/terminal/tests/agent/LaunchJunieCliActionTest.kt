@@ -1,33 +1,44 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.agent
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.terminal.frontend.action.TerminalAgentsAvailabilityService
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.TestActionEvent
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.agent.TerminalAgent
 import org.jetbrains.plugins.terminal.agent.TerminalAgentProvider
 import org.jetbrains.plugins.terminal.agent.rpc.TerminalAgentMode
 import org.jetbrains.plugins.terminal.agent.rpc.TerminalAvailableAgentDto
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 private const val ACTION_ID = "Terminal.AiAgents.LaunchJunieCli"
 
-@RunWith(JUnit4::class)
-internal class LaunchJunieCliActionTest : BasePlatformTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class LaunchJunieCliActionTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
     // The Junie/Codex agent keys used below are stable IDs referenced by the hardcoded LaunchJunieCliAction;
     // the fake provider only needs to make those keys resolvable.
     ExtensionTestUtil.maskExtensions(
@@ -77,7 +88,7 @@ internal class LaunchJunieCliActionTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `launch Junie CLI action does not launch when Junie is unavailable despite an enabled presentation`() {
+  fun `launch Junie CLI action does not launch when Junie is unavailable despite an enabled presentation`(): Unit = timeoutRunBlocking {
     // Simulate a TOCTOU between update() and actionPerformed(): the presentation is stale-enabled, but Junie
     // is no longer among the available agents. The action's defensive re-check must then skip the launch.
     setAvailableAgents(listOf(TerminalAvailableAgentDto(TerminalAgent.AgentKey("codex"), TerminalAgentMode.RUN)))
@@ -85,9 +96,11 @@ internal class LaunchJunieCliActionTest : BasePlatformTestCase() {
     val event = TestActionEvent.createTestEvent(projectDataContext())
     event.presentation.isEnabledAndVisible = true
 
-    ActionUtil.performAction(action, event)
+    withContext(Dispatchers.EDT) {
+      ActionUtil.performAction(action, event)
 
-    assertThat(TerminalToolWindowTabsManager.getInstance(project).tabs).isEmpty()
+      assertThat(TerminalToolWindowTabsManager.getInstance(project).tabs).isEmpty()
+    }
   }
 
   private fun isVisible(): Boolean {
@@ -103,5 +116,9 @@ internal class LaunchJunieCliActionTest : BasePlatformTestCase() {
 
   private fun setAvailableAgents(availableAgents: List<TerminalAvailableAgentDto>) {
     TerminalAgentsAvailabilityService.getInstance(project).setCachedAvailableAgents(availableAgents)
+  }
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 }

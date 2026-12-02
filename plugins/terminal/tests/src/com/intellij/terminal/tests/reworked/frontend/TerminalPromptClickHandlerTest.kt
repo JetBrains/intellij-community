@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -13,7 +14,9 @@ import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.update
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.updateCursor
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import org.jetbrains.plugins.terminal.block.reworked.TerminalSessionModelImpl
@@ -23,17 +26,19 @@ import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandBlock
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Checks the text rules of [calculateCursorMoveToClick].
  * The clicks in a real terminal view are in [TerminalMouseEventsHandlingTest.PromptClicks].
  */
-@RunWith(JUnit4::class)
-internal class TerminalPromptClickHandlerTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalPromptClickHandlerTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
   fun `click before the cursor moves the cursor left`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
@@ -191,6 +196,8 @@ internal class TerminalPromptClickHandlerTest : BasePlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     /** An emoji outside the BMP, so it takes two UTF-16 chars. */
     private val GRINNING_FACE = Character.toString(0x1F600)
 

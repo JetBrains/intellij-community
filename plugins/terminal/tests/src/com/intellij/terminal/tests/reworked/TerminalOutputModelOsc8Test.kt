@@ -3,7 +3,7 @@ package com.intellij.terminal.tests.reworked
 
 import com.intellij.openapi.application.EDT
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.plugins.terminal.session.impl.Osc8Hyperlink
@@ -11,21 +11,19 @@ import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.plugins.terminal.session.impl.dto.toState
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Verifies that [MutableTerminalOutputModel] stores OSC8 hyperlinks with absolute offsets and keeps them
  * consistent across insertions (shift), overwrites (trim/split), trimming (removeBefore), clearing, and
  * state dump/restore.
  */
-@RunWith(JUnit4::class)
-internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalOutputModelOsc8Test {
 
   @Test
-  fun `basic link is stored with absolute offsets`() = runBlocking(Dispatchers.EDT) {
+  fun `basic link is stored with absolute offsets`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(6, 11, URI)))
 
@@ -33,7 +31,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link is shifted by an insertion before it`() = runBlocking(Dispatchers.EDT) {
+  fun `link is shifted by an insertion before it`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(6, 11, URI)))
 
@@ -44,7 +42,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link before the trim boundary is dropped, one after is kept`() = runBlocking(Dispatchers.EDT) {
+  fun `link before the trim boundary is dropped, one after is kept`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
     // 15 chars, max 10 => the first 5 chars are trimmed.
     model.updateContent(0, "0123456789ABCDE", emptyList(), listOf(
@@ -56,7 +54,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link straddling the trim boundary is dropped entirely`() = runBlocking(Dispatchers.EDT) {
+  fun `link straddling the trim boundary is dropped entirely`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
     // 15 chars, max 10 => the first 5 chars are trimmed; the link starts before the trim point and ends after it.
     // The still-visible suffix of the link is intentionally dropped together with the trimmed part,
@@ -67,7 +65,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link keeps only the part that was not overwritten`() = runBlocking(Dispatchers.EDT) {
+  fun `link keeps only the part that was not overwritten`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(6, 11, URI)))
 
@@ -78,7 +76,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link keeps only its tail when the beginning is overwritten`() = runBlocking(Dispatchers.EDT) {
+  fun `link keeps only its tail when the beginning is overwritten`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(6, 11, URI)))
 
@@ -89,7 +87,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link is split when its middle is overwritten`() = runBlocking(Dispatchers.EDT) {
+  fun `link is split when its middle is overwritten`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(6, 11, URI)))
 
@@ -102,7 +100,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `link is dropped when it is fully overwritten`() = runBlocking(Dispatchers.EDT) {
+  fun `link is dropped when it is fully overwritten`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(6, 11, URI)))
 
@@ -113,7 +111,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `clearing the output drops all links`() = runBlocking(Dispatchers.EDT) {
+  fun `clearing the output drops all links`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 5)
     // 11 chars over 3 lines, max 5 => the first line and a part of the second one are trimmed.
     model.updateContent(0, "aaa\nbbb\nccc", emptyList(), listOf(Osc8Hyperlink(8, 11, URI)))
@@ -127,7 +125,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `links survive state dump and restore`() = runBlocking(Dispatchers.EDT) {
+  fun `links survive state dump and restore`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(0, 5, "https://a"), Osc8Hyperlink(6, 11, URI)))
 
@@ -139,7 +137,7 @@ internal class TerminalOutputModelOsc8Test : BasePlatformTestCase() {
   }
 
   @Test
-  fun `links survive the state DTO round trip`() = runBlocking(Dispatchers.EDT) {
+  fun `links survive the state DTO round trip`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, "hello world", emptyList(), listOf(Osc8Hyperlink(0, 5, "https://a"), Osc8Hyperlink(6, 11, URI)))
 

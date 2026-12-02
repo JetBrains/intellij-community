@@ -5,7 +5,7 @@ import com.intellij.execution.filters.HyperlinkInfo
 import com.intellij.terminal.backend.hyperlinks.BackendTerminalInvisibleHyperlinkStorage
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalHyperlinkId
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 internal class BackendTerminalInvisibleHyperlinkStorageTest {
 

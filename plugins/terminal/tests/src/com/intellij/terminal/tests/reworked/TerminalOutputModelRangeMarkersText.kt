@@ -1,30 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.text
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
 /**
  * Tests that [RangeMarker]'s of the [org.jetbrains.plugins.terminal.view.TerminalOutputModel] document
  * survive content updates.
  */
-@RunWith(JUnit4::class)
-internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalOutputModelRangeMarkersText {
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
-  fun `scroll up (new lines at the bottom) keeps markers over the shifted block`() = withFixture {
+  fun `scroll up (new lines at the bottom) keeps markers over the shifted block`(): Unit = withFixture {
     // 20 lines on screen.
     update(0, lines(0..19))
     val marker = createMarkerOverText("line10")
@@ -37,7 +38,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll down (new lines at the top) keeps markers over the shifted block`() = withFixture {
+  fun `scroll down (new lines at the top) keeps markers over the shifted block`(): Unit = withFixture {
     update(0, lines(1..20))
     val marker = createMarkerOverText("line10")
 
@@ -49,7 +50,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll by several lines keeps markers over the shifted block`() = withFixture {
+  fun `scroll by several lines keeps markers over the shifted block`(): Unit = withFixture {
     update(0, lines(0..19))
     val marker = createMarkerOverText("line10")
 
@@ -61,7 +62,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll through highly repetitive content keeps every preserved line's marker in place`() = withFixture {
+  fun `scroll through highly repetitive content keeps every preserved line's marker in place`(): Unit = withFixture {
     // A stack trace printed twice on screen: consecutive scroll frames share a period-aligned block, which the
     // shared-block detection must not mistake for the actual (nearly whole-screen) shift.
     val block = listOf(
@@ -98,7 +99,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll preserves the shifted block when a fixed blank line trails the content`() = withFixture {
+  fun `scroll preserves the shifted block when a fixed blank line trails the content`(): Unit = withFixture {
     // Reproduces a real vim scroll: a repeated stack trace with a fixed trailing blank line.
     // The blank line stays put at the bottom while the content above it scrolls, so the shifted block no longer
     // reaches the end of the text — the detection must trim the common trailing line first.
@@ -141,7 +142,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll up by one line preserves hyperlink lines despite a differing trailing blank line`() = withFixture {
+  fun `scroll up by one line preserves hyperlink lines despite a differing trailing blank line`(): Unit = withFixture {
     // Reproduces the real vim scroll: the whole screen shifts up by one content line, but the
     // trailing blank line has a different length in old vs new (terminal repadding), so a prefix/suffix or border
     // heuristic fails and the whole screen would be replaced. A real line diff must still preserve the shifted lines.
@@ -179,7 +180,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `changing one line preserves markers of all other lines`() = withFixture {
+  fun `changing one line preserves markers of all other lines`(): Unit = withFixture {
     update(0, (0..9).joinToString("\n") { "line$it value$it" })
     val markers = (0..9).map { document.createRangeMarker(document.getLineStartOffset(it), document.getLineEndOffset(it)) }
 
@@ -193,7 +194,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `multiple changed regions produce correct text and preserve unchanged lines`() = withFixture {
+  fun `multiple changed regions produce correct text and preserve unchanged lines`(): Unit = withFixture {
     update(0, (0..9).joinToString("\n") { "line$it" })
     val markers = (0..9).map { document.createRangeMarker(document.getLineStartOffset(it), document.getLineEndOffset(it)) }
 
@@ -208,7 +209,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `changing only the tail of a line keeps a marker over the unchanged head`() = withFixture {
+  fun `changing only the tail of a line keeps a marker over the unchanged head`(): Unit = withFixture {
     // a status line whose trailing counter changes ("... ; 2" -> "... ; 3").
     // The hyperlink over the URL (the unchanged head of the line) must not be wiped, otherwise it blinks until the async recompute.
     update(0, "Fetching http://example.com/pkg ; 2\nstatic line")
@@ -220,7 +221,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `changing only the head of a line keeps a marker over the unchanged tail`() = withFixture {
+  fun `changing only the head of a line keeps a marker over the unchanged tail`(): Unit = withFixture {
     update(0, "12% building http://example.com/pkg\nstatic line")
     val marker = createMarkerOverText("http://example.com/pkg")
 
@@ -230,7 +231,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `status lines with changing counters keep the markers over their unchanged URLs`() = withFixture {
+  fun `status lines with changing counters keep the markers over their unchanged URLs`(): Unit = withFixture {
     fun screen(counters: List<Int>) = counters.withIndex().joinToString("\n") { (i, c) ->
       "    Fetching https://example.com/dep$i.nupkg; $c"
     }
@@ -245,7 +246,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `an inserted status line keeps text correct and preserves markers on unchanged URL lines`() = withFixture {
+  fun `an inserted status line keeps text correct and preserves markers on unchanged URL lines`(): Unit = withFixture {
     update(0, "Analyzing: 100 targets\nFetching http://a ; 1\nFetching http://b ; 2")
     val ma = createMarkerOverText("http://a")
     val mb = createMarkerOverText("http://b")
@@ -259,7 +260,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `a URL line whose counter changes next to a removed line still produces correct text`() = withFixture {
+  fun `a URL line whose counter changes next to a removed line still produces correct text`(): Unit = withFixture {
     // Known limitation: when a URL line's counter changes AND an adjacent line is
     // removed/inserted, the URL lands in an unequal-line-count gap that is replaced as one edit, so its marker is
     // briefly wiped and re-added by the async recompute (a rare, transient blink).
@@ -269,7 +270,7 @@ internal class TerminalOutputModelRangeMarkersText : BasePlatformTestCase() {
   }
 
   @Test
-  fun `an update larger than the screen is a single replace and is not diffed`() = withFixture {
+  fun `an update larger than the screen is a single replace and is not diffed`(): Unit = withFixture {
     // Performance guard: the line diff only runs for updates that fit the visible screen (the only place a wiped
     // marker would be seen). A bigger update — here a scroll of more than VISIBLE_SCREEN_LINES lines — is replaced in
     // one edit, so a marker over a shifted line is not preserved (whereas an in-screen scroll would preserve it).

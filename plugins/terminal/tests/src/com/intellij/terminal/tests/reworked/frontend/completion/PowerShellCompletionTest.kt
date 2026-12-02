@@ -1,12 +1,15 @@
 package com.intellij.terminal.tests.reworked.frontend.completion
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionFixture.Companion.doWithCompletionFixture
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
 import com.intellij.testFramework.utils.io.deleteRecursively
@@ -23,27 +26,33 @@ import org.jetbrains.plugins.terminal.block.completion.TerminalCommandCompletion
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandExecutionListener
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
-import org.junit.Assume
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import java.nio.file.Path
 import kotlin.coroutines.resume
 import kotlin.io.path.createTempDirectory
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(Parameterized::class)
-internal class PowerShellCompletionTest(private val shellPath: Path) : BasePlatformTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{0}", allowZeroInvocations = true)
+@MethodSource("shells")
+internal class PowerShellCompletionTest(private val shellPath: Path) {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
+
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun shells(): List<Path> {
       return TerminalSessionTestUtil.getPowerShellPaths()
     }
   }
-
-  override fun runInDispatchThread(): Boolean = false
 
   @Test
   fun `check command names are suggested and inserted correctly`() {
@@ -192,7 +201,7 @@ internal class PowerShellCompletionTest(private val shellPath: Path) : BasePlatf
    */
   @Test
   fun `check PowerShell aliases are recognized`() {
-    Assume.assumeTrue(OS.CURRENT == OS.Windows)
+    Assumptions.assumeTrue(OS.CURRENT == OS.Windows)
 
     doTest { fixture ->
       fixture.type("ls -")
@@ -239,7 +248,7 @@ internal class PowerShellCompletionTest(private val shellPath: Path) : BasePlatf
 
   @Test
   fun `check files are suggested for absolute path with Windows file separator and inserted correctly`() {
-    Assume.assumeTrue(OS.CURRENT == OS.Windows)
+    Assumptions.assumeTrue(OS.CURRENT == OS.Windows)
 
     doTest { fixture ->
       val tempDir = createTempDir().also {

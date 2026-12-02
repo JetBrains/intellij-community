@@ -5,7 +5,9 @@ import com.intellij.execution.Platform
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.PathMacroManager
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
@@ -15,7 +17,9 @@ import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.withEnvVars
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.system.LowLevelLocalMachineAccess
@@ -30,6 +34,12 @@ import org.jetbrains.plugins.terminal.startup.TerminalWorkingDirectoryCustomizer
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERMINAL_EMULATOR
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERM_SESSION_ID
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.FileSystems
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -39,29 +49,29 @@ import kotlin.reflect.KMutableProperty0
 
 @TestFor(classes = [LocalOptionsConfigurer::class])
 @OptIn(LowLevelLocalMachineAccess::class)
-internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
+@TestApplication
+internal class LocalOptionsConfigurerTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
+
   private lateinit var tempDirectory: Path
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     tempDirectory = createTempDirectory("dummy")
     // enable EelApi to not "fix" Unix shell path on Windows
     Registry.get("terminal.use.EelApi").setValue(true, testRootDisposable)
   }
 
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     @Suppress("SSBasedInspection")
-    try {
-      tempDirectory.deleteRecursively()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+    tempDirectory.deleteRecursively()
   }
 
+  @Test
   fun testZsh() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -82,6 +92,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals("MY_CUSTOM_ENV_VALUE1", actual.envVariables["MY_CUSTOM_ENV1"])
   }
 
+  @Test
   fun testBash() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -102,6 +113,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals("MY_CUSTOM_ENV_VALUE1", actual.envVariables["MY_CUSTOM_ENV1"])
   }
 
+  @Test
   fun testBashDefaults() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     setDefaultShellPath("/bin/bash")
@@ -122,6 +134,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals("MY_CUSTOM_ENV_VALUE1", actual.envVariables["MY_CUSTOM_ENV1"])
   }
 
+  @Test
   fun testShellTerminalProcessTypeUsesSystemEnvironment() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -141,6 +154,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testNonShellTerminalProcessTypeUsesEnvironmentMap() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -160,6 +174,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testEnvVariableIsAddedToResultingEnv() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -174,6 +189,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertThat(actual.envVariables).containsEntry("MY_TEST_VAR", "my_value")
   }
 
+  @Test
   fun testEnvVariableOverridesBaseEnvironment() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -194,6 +210,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testRemovedEnvVariableIsDroppedFromParentEnvironment() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -208,6 +225,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testRemovedEnvVariableKeepsExplicitAndUserDefinedValues() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -234,6 +252,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testUserDefinedEnvValueIsMacroExpanded() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     setEnvDataForTest(EnvironmentVariablesData.create(mapOf("MY_ENV_WITH_MACRO" to $$"$PROJECT_DIR$/sub"), true))
@@ -250,6 +269,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertThat(actual.envVariables).containsEntry("MY_ENV_WITH_MACRO", expanded)
   }
 
+  @Test
   fun testUserDefinedEnvsNotPassedForUntrustedProject() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     setEnvDataForTest(EnvironmentVariablesData.create(mapOf("MY_UNTRUSTED_ENV" to "value"), true))
@@ -271,6 +291,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testPlatformEnvVariablesCannotBeOverridden() {
     setDefaultStartingDirectory(tempDirectory.pathString)
 
@@ -293,6 +314,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testWslEnvSetup() {
     doTestWslEnvSetup(
       listOf(),
@@ -343,6 +365,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertThat(resultEnvs).isEqualTo(mapOf(WslConstants.WSLENV to expectedResultWslEnvValue))
   }
 
+  @Test
   fun testAcceptWorkingDirectoryIfAbsoluteAndExits() {
     val defaultStartingDirectory = tempDirectory.pathString
     setDefaultStartingDirectory(defaultStartingDirectory)
@@ -402,6 +425,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testContextualWorkingDirectoryOverridesConfiguredDirectory() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     val contextualDirectory = createTmpDirectory("contextual-dir")
@@ -412,6 +436,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals(contextualDirectory.pathString, actual)
   }
 
+  @Test
   fun testContextualWorkingDirectoryIsSkippedWhenNull() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     maskWorkingDirectoryCustomizers(null)
@@ -421,6 +446,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals(tempDirectory.pathString, actual)
   }
 
+  @Test
   fun testNonExistentContextualWorkingDirectoryFallsBackToConfiguredDirectory() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     maskWorkingDirectoryCustomizers(tempDirectory.resolve("does-not-exist"))
@@ -430,6 +456,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals(tempDirectory.pathString, actual)
   }
 
+  @Test
   fun testRequestedWorkingDirectoryOverridesContextualDirectory() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     val requestedDirectory = createTmpDirectory("requested-dir")
@@ -440,6 +467,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals(requestedDirectory.pathString, actual)
   }
 
+  @Test
   fun testFirstNonNullContextualWorkingDirectoryWins() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     val firstDirectory = createTmpDirectory("first-dir")
@@ -450,6 +478,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals(firstDirectory.pathString, actual)
   }
 
+  @Test
   fun testContextualWorkingDirectoryIsNotShownInDefaultStartingDirectory() {
     val contextualDirectory = createTmpDirectory("contextual-dir")
     maskWorkingDirectoryCustomizers(contextualDirectory)
@@ -458,6 +487,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
       .isNotEqualTo(contextualDirectory.pathString)
   }
 
+  @Test
   fun testProcessInFolderOfFrameGuestTakesEnvOfFrameGuest() {
     val guestFolder = createTmpDirectory("guest")
     val guest = openFrameGuest(guestFolder)
@@ -475,6 +505,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertFalse(actual.envVariables.containsKey("OWNER_ENV"))
   }
 
+  @Test
   fun testProcessOutsideFoldersOfFrameGuestsTakesEnvOfFrameOwner() {
     openFrameGuest(createTmpDirectory("guest"))
     setEnvDataForTest(EnvironmentVariablesData.create(mapOf("OWNER_ENV" to "owner"), true))
@@ -487,6 +518,7 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     assertEquals("owner", actual.envVariables["OWNER_ENV"])
   }
 
+  @Test
   fun testNewTabOfFrameOwnerStartsInStartingDirectoryOfActiveFrameGuest() {
     setDefaultStartingDirectory(tempDirectory.pathString)
     val guest = openFrameGuest(createTmpDirectory("guest"))
@@ -588,4 +620,8 @@ internal class LocalOptionsConfigurerTest : BasePlatformTestCase() {
     }
   }
 
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+    private val LOG = logger<LocalOptionsConfigurerTest>()
+  }
 }

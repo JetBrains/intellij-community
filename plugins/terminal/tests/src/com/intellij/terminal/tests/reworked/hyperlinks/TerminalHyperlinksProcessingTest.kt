@@ -6,17 +6,14 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.terminal.frontend.view.hyperlinks.HYPERLINKS_OUTPUT_MODEL_FLUSH_DELAY
 import com.intellij.testFramework.common.DEFAULT_TEST_TIMEOUT
 import kotlinx.coroutines.delay
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-@RunWith(JUnit4::class)
 internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTestBase() {
 
   @Test
-  fun `no links`() = withFixture {
+  fun `no links`(): Unit = withFixture {
     updateModel(0L, """
       0: line0
       1: line1
@@ -30,7 +27,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `some links`() = withFixture {
+  fun `some links`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -47,7 +44,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `links that overlap OSC8 hyperlinks are dropped`() = withFixture {
+  fun `links that overlap OSC8 hyperlinks are dropped`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0 link1
       1: line1 link2 link3 link4
@@ -59,7 +56,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `links next to OSC8 hyperlinks are kept`() = withFixture {
+  fun `links next to OSC8 hyperlinks are kept`(): Unit = withFixture {
     updateModel(0L, "0: line0 link0 link1 link2", osc8Substrings = listOf(" link1 "))
     assertLinks(
       link(at(0, "link0")),
@@ -68,7 +65,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `highlightings that overlap OSC8 hyperlinks are kept`() = withFixture {
+  fun `highlightings that overlap OSC8 hyperlinks are kept`(): Unit = withFixture {
     filter.highlight = HIGHLIGHT1
     updateModel(0L, "0: line0 highlight0", osc8Substrings = listOf("highlight0"))
     assertHighlightings(
@@ -77,7 +74,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `some links with inlays`() = withFixture {
+  fun `some links with inlays`(): Unit = withFixture {
     // Must have multiple results per line because com.intellij.execution.filters.CompositeFilter.createFinalResult
     // is broken and doesn't preserve the result item as-is if there's only one result.
     updateModel(0L, """
@@ -104,7 +101,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `async hyperlink uses async navigation`() = withFixture {
+  fun `async hyperlink uses async navigation`(): Unit = withFixture {
     filter.hyperlinkInfoFactory = { hyperlinkInfo ->
       createRecordingAsyncHyperlink(hyperlinkInfo, "async-only", failOnSyncNavigate = true)
     }
@@ -116,7 +113,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `remove line before processing`() = withFixture {
+  fun `remove line before processing`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -130,7 +127,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `remove line after processing`() = withFixture {
+  fun `remove line after processing`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -148,7 +145,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `one click`() = withFixture {
+  fun `one click`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -159,7 +156,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `several clicks`() = withFixture {
+  fun `several clicks`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -171,7 +168,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `several links per line`() = withFixture {
+  fun `several links per line`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link01 link02
       1: line1 link1
@@ -189,7 +186,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `some highlighted links`() = withFixture {
+  fun `some highlighted links`(): Unit = withFixture {
     filter.highlight = HIGHLIGHT1
     filter.followedHighlight = HIGHLIGHT2
     filter.hoveredHighlight = HIGHLIGHT3
@@ -217,7 +214,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `some highlighting`() = withFixture {
+  fun `some highlighting`(): Unit = withFixture {
     filter.highlight = HIGHLIGHT1
     updateModel(0L, """
       0: line0 highlight0
@@ -241,7 +238,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `some highlighting with inlays`() = withFixture {
+  fun `some highlighting with inlays`(): Unit = withFixture {
     filter.highlight = HIGHLIGHT1
     // Must have multiple results per line because com.intellij.execution.filters.CompositeFilter.createFinalResult
     // is broken and doesn't preserve the result item as-is if there's only one result.
@@ -269,7 +266,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `some links and some highlightings`() = withFixture {
+  fun `some links and some highlightings`(): Unit = withFixture {
     filter.highlight = HIGHLIGHT1
     updateModel(0L, """
       0: line0 highlight0
@@ -295,7 +292,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `links update`() = withFixture {
+  fun `links update`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -320,7 +317,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `many links, fast filter`() = withFixture {
+  fun `many links, fast filter`(): Unit = withFixture {
     updateModel(0L, generateLines(0, 499, links = (0..499).toList()))
     assertLinks(
       *(0..499).map { link(at(it, "link${it}")) }.toTypedArray(),
@@ -328,7 +325,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `many small updates, fast filter`() = withFixture {
+  fun `many small updates, fast filter`(): Unit = withFixture {
     for (line in 0L..499L) {
       updateModel(line, "$line: link$line")
     }
@@ -338,7 +335,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `many links, slow filter, several updates`() = withFixture(timeout = SLOW_FILTER_TEST_TIMEOUT) {
+  fun `many links, slow filter, several updates`(): Unit = withFixture(timeout = SLOW_FILTER_TEST_TIMEOUT) {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(0, 499, links = (0..499).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
@@ -356,7 +353,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `sparse links, fast filter`() = withFixture {
+  fun `sparse links, fast filter`(): Unit = withFixture {
     updateModel(0L, generateLines(0, 499, links = listOf(1, 100, 400)))
     assertLinks(
       link(at(1, "link1")),
@@ -453,7 +450,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `separate submissions across the flush interval`() = withFixture {
+  fun `separate submissions across the flush interval`(): Unit = withFixture {
     updateModel(0L, generateLines(0, 2, links = (0..2).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
     updateModel(3L, generateLines(3, 5, links = (3..5).toList()))
@@ -465,7 +462,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `coalesced submissions within the flush interval`() = withFixture {
+  fun `coalesced submissions within the flush interval`(): Unit = withFixture {
     // No suspension between the updates: both land in a single flush interval.
     updateModel(0L, generateLines(0, 2, links = (0..2).toList()))
     updateModel(3L, generateLines(3, 5, links = (3..5).toList()))
@@ -477,7 +474,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `re-edit a line across flush intervals`() = withFixture {
+  fun `re-edit a line across flush intervals`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 link0
       1: line1 link1
@@ -496,7 +493,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `repeated edits of the same line across flushes`() = withFixture {
+  fun `repeated edits of the same line across flushes`(): Unit = withFixture {
     for (i in 0..9) {
       updateModel(0L, "0: line0 link$i")
       delay(30.milliseconds)
@@ -509,7 +506,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `link removed while filter is mid-task`() = withFixture {
+  fun `link removed while filter is mid-task`(): Unit = withFixture {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(0, 199, links = (0..199).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY) // the first task is still running
@@ -522,7 +519,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `link replaced while filter is mid-task`() = withFixture {
+  fun `link replaced while filter is mid-task`(): Unit = withFixture {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(0, 199, links = (0..199).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
@@ -540,7 +537,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `link offset recomputed when a line changes length mid-task`() = withFixture {
+  fun `link offset recomputed when a line changes length mid-task`(): Unit = withFixture {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(0, 199, links = (0..199).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
@@ -556,7 +553,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `link removed then restored across mid-task edits`() = withFixture {
+  fun `link removed then restored across mid-task edits`(): Unit = withFixture {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(0, 199, links = (0..199).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
@@ -570,7 +567,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `multiple overlapping updates while filter is mid-task`() = withFixture {
+  fun `multiple overlapping updates while filter is mid-task`(): Unit = withFixture {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(0, 299, links = (0..299).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
@@ -584,7 +581,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `scroll up keeps links aligned`() = withFixture {
+  fun `scroll up keeps links aligned`(): Unit = withFixture {
     // An alternate-buffer redraw arrives as a whole-screen update from line 0.
     updateModel(0L, generateLines(200, 219, links = (200..219).toList()))
     assertLinks(*(200..219).map { link(at(it - 200, "link$it")) }.toTypedArray())
@@ -594,7 +591,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `rapid scrolls with a slow filter keep links aligned`() = withFixture {
+  fun `rapid scrolls with a slow filter keep links aligned`(): Unit = withFixture {
     filter.delayPerLine = 1
     updateModel(0L, generateLines(200, 219, links = (200..219).toList()))
     for (top in 201..210) {
@@ -605,7 +602,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
   }
 
   @Test
-  fun `screen cleared while the filter is mid-task leaves no stale links`() = withFixture {
+  fun `screen cleared while the filter is mid-task leaves no stale links`(): Unit = withFixture {
     filter.delayPerLine = 1
     // A long, fully-linked screen begins processing across several batches (slow filter).
     updateModel(0L, generateLines(0, 299, links = (0..299).toList()))

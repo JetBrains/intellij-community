@@ -3,7 +3,7 @@ package com.intellij.terminal.tests.reworked.frontend.session.ghostty
 
 import com.intellij.terminal.tests.reworked.util.LoopbackTtyConnector
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
@@ -27,7 +27,7 @@ internal class TerminalSessionMouseEventTest : GhosttyTerminalSessionTestCase() 
   private val eventSource = JPanel()
 
   @Test
-  fun `mouse presses are reported only when tracking is requested`() = runSessionTest { session, connector, _ ->
+  fun `mouse presses are reported only when tracking is requested`(): Unit = runSessionTest { session, connector, _ ->
     assertThat(session.processMouseEvent(mouseEvent(MouseEvent.MOUSE_PRESSED), 0, 0)).isNull()
 
     applyModes(connector, csi("?1000h"))
@@ -37,7 +37,7 @@ internal class TerminalSessionMouseEventTest : GhosttyTerminalSessionTestCase() 
   }
 
   @Test
-  fun `shift clicks and right clicks are left to the IDE`() = runSessionTest { session, connector, _ ->
+  fun `shift clicks and right clicks are left to the IDE`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi("?1000h"))
     val shiftClick = mouseEvent(MouseEvent.MOUSE_PRESSED, modifiers = InputEvent.SHIFT_DOWN_MASK)
     assertThat(session.processMouseEvent(shiftClick, 0, 0)).isNull()
@@ -46,7 +46,7 @@ internal class TerminalSessionMouseEventTest : GhosttyTerminalSessionTestCase() 
   }
 
   @Test
-  fun `drags report each cell once`() = runSessionTest { session, connector, _ ->
+  fun `drags report each cell once`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi("?1002h")) // button-event tracking
     val drag = mouseEvent(MouseEvent.MOUSE_DRAGGED, modifiers = InputEvent.BUTTON1_DOWN_MASK, button = MouseEvent.NOBUTTON)
     val first = session.processMouseEvent(drag, 2, 1)
@@ -57,7 +57,7 @@ internal class TerminalSessionMouseEventTest : GhosttyTerminalSessionTestCase() 
   }
 
   @Test
-  fun `wheel is reported when tracking is requested`() = runSessionTest { session, connector, _ ->
+  fun `wheel is reported when tracking is requested`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi("?1000h"))
     val bytes = session.processMouseEvent(wheel(rotation = -1), 0, 0)
     assertThat(bytes).isNotNull()
@@ -65,7 +65,7 @@ internal class TerminalSessionMouseEventTest : GhosttyTerminalSessionTestCase() 
   }
 
   @Test
-  fun `wheel scrolls full-screen programs with arrow keys`() = runSessionTest { session, connector, _ ->
+  fun `wheel scrolls full-screen programs with arrow keys`(): Unit = runSessionTest { session, connector, _ ->
     // Main screen, no tracking: the view scrolls locally, nothing reaches the PTY.
     assertThat(session.processMouseEvent(wheel(rotation = 1), 0, 0)).isNull()
 

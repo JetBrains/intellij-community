@@ -6,11 +6,8 @@ import org.jetbrains.plugins.terminal.hyperlinks.TerminalFilterResultInfo
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalHighlightingInfo
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalHyperlinkId
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalHyperlinksModel
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
 internal class TerminalHyperlinksModelTest {
   private val model = TerminalHyperlinksModel(debugName = "Test")
 

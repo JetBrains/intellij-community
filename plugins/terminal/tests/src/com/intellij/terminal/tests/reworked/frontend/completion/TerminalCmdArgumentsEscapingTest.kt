@@ -1,9 +1,9 @@
 package com.intellij.terminal.tests.reworked.frontend.completion
 
 import com.intellij.terminal.frontend.view.completion.escapeShellArgument
-import junit.framework.TestCase.assertEquals
 import org.jetbrains.plugins.terminal.session.ShellName
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 internal class TerminalCmdArgumentsEscapingTest {
 

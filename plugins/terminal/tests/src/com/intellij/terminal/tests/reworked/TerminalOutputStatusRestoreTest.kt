@@ -1,9 +1,10 @@
 package com.intellij.terminal.tests.reworked
 
-import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
+import com.intellij.openapi.Disposable
 import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.RuleChain
+import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.cancelOnDispose
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -18,18 +19,22 @@ import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandBlock
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalCommandBlockImpl
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
+@TestApplication
 internal class TerminalOutputStatusRestoreTest {
-  private val disposableRule = DisposableRule()
-  private val coroutineScope = CoroutineScope(SupervisorJob()).apply {
-    coroutineContext.job.cancelOnDispose(disposableRule.disposable)
-  }
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(disposableRule)
+  private lateinit var coroutineScope: CoroutineScope
+
+  @BeforeEach
+  fun setUp() {
+    coroutineScope = CoroutineScope(SupervisorJob()).apply {
+      coroutineContext.job.cancelOnDispose(testDisposable)
+    }
+  }
 
   @Test
   fun `check WaitingForPrompt status is restored for block without command start offset`() {

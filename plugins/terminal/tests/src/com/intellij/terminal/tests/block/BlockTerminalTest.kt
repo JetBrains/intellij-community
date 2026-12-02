@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.block
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.Disposer
@@ -15,10 +16,10 @@ import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.assertComm
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.getCommandResultFuture
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandToExecuteWithoutAddingToHistory
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandlineToExecuteWithoutAddingToHistory
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -36,13 +37,12 @@ import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellRuntimeCon
 import org.jetbrains.plugins.terminal.block.session.BlockTerminalSession
 import org.jetbrains.plugins.terminal.block.session.ShellCommandSentListener
 import org.jetbrains.plugins.terminal.util.ShellType
-import org.junit.Assert
-import org.junit.Assume
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -50,29 +50,27 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-@RunWith(Parameterized::class)
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("shells")
 internal class BlockTerminalTest(private val shellPath: Path) {
-
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule = DisposableRule()
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun shells(): List<Path> = TerminalSessionTestUtil.getShellPaths()
   }
-
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(projectRule, disposableRule)
 
   /**
    * Remove all command spec providers to not load command specs in these tests and make them faster.
    * They are requested in [availableCommandsGenerator], but we don't really need them for these tests.
    */
-  @Before
+  @BeforeEach
   fun removeCommandSpecs() {
-    ExtensionTestUtil.maskExtensions(ShellCommandSpecsProvider.EP_NAME, emptyList(), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(ShellCommandSpecsProvider.EP_NAME, emptyList(), testDisposable)
   }
 
   @Test
@@ -111,7 +109,7 @@ internal class BlockTerminalTest(private val shellPath: Path) {
   fun `concurrent command and generator execution`() {
     val session = startBlockTerminalSession()
     // ShellType.FISH doesn't support generators yet
-    Assume.assumeTrue(setOf(ShellType.ZSH, ShellType.BASH, ShellType.POWERSHELL).contains(session.shellIntegration.shellType))
+    Assumptions.assumeTrue(setOf(ShellType.ZSH, ShellType.BASH, ShellType.POWERSHELL).contains(session.shellIntegration.shellType))
     runBlocking {
       for (stepId in 1..100) {
         val startTime = TimeSource.Monotonic.markNow()
@@ -144,7 +142,7 @@ internal class BlockTerminalTest(private val shellPath: Path) {
 
         // Wait until the generator is finished
         val commands: List<ShellCommandSpec> = withTimeout(20.seconds) { commandsListDeferred.await() }
-        Assert.assertTrue(commands.isNotEmpty())
+        assertTrue(commands.isNotEmpty())
 
         // Wait until the user command is finished
         assertCommandResult(0, "foo\n", outputFuture)
@@ -213,11 +211,11 @@ internal class BlockTerminalTest(private val shellPath: Path) {
     val terminalBufferMaxLinesCount = "terminal.buffer.max.lines.count"
     val prevValue = AdvancedSettings.getInt(terminalBufferMaxLinesCount)
     AdvancedSettings.setInt(terminalBufferMaxLinesCount, maxBufferLines)
-    Disposer.register(disposableRule.disposable) {
+    Disposer.register(testDisposable) {
       AdvancedSettings.setInt(terminalBufferMaxLinesCount, prevValue)
     }
   }
 
   private fun startBlockTerminalSession(termSize: TermSize = TermSize(80, 24)) =
-    TerminalSessionTestUtil.startBlockTerminalSession(projectRule.project, shellPath.toString(), disposableRule.disposable, termSize)
+    TerminalSessionTestUtil.startBlockTerminalSession(projectFixture.get(), shellPath.toString(), testDisposable, termSize)
 }

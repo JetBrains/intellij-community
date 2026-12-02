@@ -59,9 +59,8 @@ import org.jetbrains.plugins.terminal.session.impl.dto.toState
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.impl.updateContent
-import org.junit.Assert
-import org.junit.Assume
 import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.fail
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.locks.ReentrantLock
@@ -225,7 +224,7 @@ object TerminalSessionTestUtil {
   fun assumeCommandBlockShellIntegration(shellCommand: List<String>) {
     assertThat(TerminalOptionsProvider.instance.shellIntegration).isTrue()
     val shellName = PathUtil.getFileName(shellCommand.first())
-    Assume.assumeTrue(LocalShellIntegrationInjector.supportsBlocksShellIntegration(shellName, LocalEelDescriptor))
+    Assumptions.assumeTrue(LocalShellIntegrationInjector.supportsBlocksShellIntegration(shellName, LocalEelDescriptor))
   }
 
   fun getShellPaths(): List<Path> {
@@ -267,7 +266,7 @@ object TerminalSessionTestUtil {
     )
     val javaProcess = processHolder.ptyProcess
     if (javaProcess is WinPtyProcess || javaProcess is CygwinPtyProcess) {
-      Assert.fail("Shell integration on Windows requires ConPTY, but ${javaProcess::class.java} was supplied")
+      fail("Shell integration on Windows requires ConPTY, but ${javaProcess::class.java} was supplied")
     }
     if (javaProcess is WinConPtyProcess) {
       Assumptions.assumeTrue(javaProcess.isBundledConPtyLibrary, "Shell integration on Windows requires latest version of ConPTY")

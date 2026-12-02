@@ -2,18 +2,15 @@
 package com.intellij.terminal.tests.block
 
 import com.intellij.openapi.editor.markup.TextAttributes
-import junit.framework.TestCase.assertEquals
 import org.jetbrains.plugins.terminal.block.output.EmptyTextAttributesProvider
 import org.jetbrains.plugins.terminal.block.output.HighlightingInfo
 import org.jetbrains.plugins.terminal.block.output.TerminalOutputModelImpl
 import org.jetbrains.plugins.terminal.block.output.TextAttributesProvider
 import org.jetbrains.plugins.terminal.block.output.TextWithHighlightings
 import org.jetbrains.plugins.terminal.block.prompt.TerminalPromptRenderingInfo
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
 internal class RightPromptAndCommandLayoutTest {
   private val promptAttributes: TextAttributesProvider = TestTextAttributesProvider("prompt")
   private val rightPromptAttributes: TextAttributesProvider = TestTextAttributesProvider("right prompt")

@@ -5,7 +5,7 @@ import com.intellij.configurationStore.xml.testSerializer
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.util.xmlb.SkipDefaultsSerializationFilter
 import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class TerminalStateSerializationTest {
   @Test

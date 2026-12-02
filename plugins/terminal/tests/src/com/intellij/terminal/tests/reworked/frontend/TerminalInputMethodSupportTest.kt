@@ -6,13 +6,13 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.InputMethodInlayRenderer
-import com.intellij.openapi.util.Disposer
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.view.impl.cursorOffsetFlow
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.testFramework.assertInstanceOf
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,9 +26,8 @@ import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.block.output.TerminalOutputEditorInputMethodSupport
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.awt.AWTEvent
 import java.awt.event.InputMethodEvent
 import java.awt.font.TextHitInfo
@@ -37,13 +36,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(JUnit4::class)
-internal class TerminalInputMethodSupportTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalInputMethodSupportTest {
+  private val project get() = projectFixture.get()
 
   private lateinit var editor: EditorEx
   private lateinit var echoer: InputTextEchoer
-
-  override fun runInDispatchThread(): Boolean = false
 
   private suspend fun init(coroutineScope: CoroutineScope) = withContext(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(TerminalUiUtils.getDefaultMaxOutputLength())
@@ -62,15 +60,11 @@ internal class TerminalInputMethodSupportTest : BasePlatformTestCase() {
   }
 
   private fun createEditor(document: Document): EditorEx {
-    val editor = TerminalUiUtils.createOutputEditor(document, project, JBTerminalSystemSettingsProvider(), false)
-    Disposer.register(testRootDisposable) {
-      EditorFactory.getInstance().releaseEditor(editor)
-    }
-    return editor
+    return TerminalUiUtils.createOutputEditor(document, project, JBTerminalSystemSettingsProvider(), false)
   }
 
   @Test
-  fun `should handle repeated input of Korean characters`() = timeoutRunBlockingInBackground {
+  fun `should handle repeated input of Korean characters`(): Unit = timeoutRunBlockingInBackground {
     for (i in 1..100) {
       val expectedDocumentText = "쇼ㅛ".repeat(i - 1) + "쇼"
       dispatchEventsAndAssert(
@@ -126,13 +120,25 @@ internal class TerminalInputMethodSupportTest : BasePlatformTestCase() {
 
   private fun <T> timeoutRunBlockingInBackground(action: suspend CoroutineScope.() -> T) {
     timeoutRunBlocking(timeout = 30.seconds, context = Dispatchers.Default) {
-      val coroutineScope = childScope("CoroutineScope for $qualifiedTestMethodName")
-      init(coroutineScope)
-      action()
-      coroutineScope.cancel() // stop collecting the cursor position flow by `TerminalOutputEditorInputMethodSupport`
+      val coroutineScope = childScope("CoroutineScope for ${TerminalInputMethodSupportTest::class.java.name}")
+      try {
+        init(coroutineScope)
+        action()
+        coroutineScope.cancel() // stop collecting the cursor position flow by `TerminalOutputEditorInputMethodSupport`
+      }
+      finally {
+        if (::editor.isInitialized) {
+          withContext(Dispatchers.EDT) {
+            EditorFactory.getInstance().releaseEditor(editor)
+          }
+        }
+      }
     }
   }
 
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 }
 
 private class InputTextEchoer(val outputModel: MutableTerminalOutputModelImpl, val coroutineScope: CoroutineScope) {

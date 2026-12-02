@@ -9,8 +9,8 @@ import com.intellij.terminal.backend.hyperlinks.filter.TerminalFileKind
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalGenericFileFilter
 import org.assertj.core.api.Assertions
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalFileHyperlinkInfo
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 
 internal class TerminalGenericFileFilterRelativePathTest {
@@ -30,7 +30,7 @@ internal class TerminalGenericFileFilterRelativePathTest {
 
   private val filter = TerminalGenericFileFilter(project, descriptor, filterContext, fileLookup)
 
-  @Before
+  @BeforeEach
   fun setUp() {
     filterContext.updateCurrentDirectory("/project")
   }

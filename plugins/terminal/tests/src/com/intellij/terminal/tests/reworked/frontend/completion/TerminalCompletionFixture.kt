@@ -52,7 +52,7 @@ import org.jetbrains.plugins.terminal.view.TerminalOutputModelListener
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandBlock
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
-import org.junit.Assume
+import org.junit.jupiter.api.Assumptions
 import java.awt.event.KeyEvent
 import java.awt.event.KeyEvent.VK_UNDEFINED
 import kotlin.coroutines.resume
@@ -73,7 +73,7 @@ internal class TerminalCompletionFixture(
     val parentDisposable = coroutineScope.asDisposable()
     TerminalCommandCompletion.enableForTests(parentDisposable)
     // Terminal completion might still be disabled if not supported yet on some OS.
-    Assume.assumeTrue(TerminalCommandCompletion.isEnabled(project))
+    Assumptions.assumeTrue(TerminalCommandCompletion.isEnabled(project))
 
     val terminalViewScope = coroutineScope.childScope("TerminalViewImpl")
     view = TerminalViewImpl(project, JBTerminalSystemSettingsProvider(), null, terminalViewScope)
@@ -385,7 +385,6 @@ internal class TerminalCompletionFixture(
       }
       .isTrue
   }
-
 
   fun mockTestShellCommand(testCommandSpec: ShellCommandSpec) {
     val specsProvider: ShellCommandSpecsProvider = TestCommandSpecsProvider(

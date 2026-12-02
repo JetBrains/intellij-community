@@ -2,51 +2,49 @@
 package com.intellij.terminal.tests.classic
 
 import com.intellij.execution.CommandLineUtil
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.io.delete
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.ShellTerminalWidget
 import org.jetbrains.plugins.terminal.testFramework.classic.ClassicTerminalTestShellSession
-import org.junit.Assert
-import org.junit.Assume
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
-@RunWith(Parameterized::class)
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("shells")
 class ClassicTerminalBasicTest(private val shellPath: Path) {
-
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(projectRule, disposableRule)
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun shells(): List<Path> = TerminalSessionTestUtil.getShellPaths()
   }
 
-  @Before
+  @BeforeEach
   fun setup() {
     if (SystemInfo.isWindows) {
-      Assume.assumeTrue(SystemInfo.isWin11OrNewer)
+      Assumptions.assumeTrue(SystemInfo.isWin11OrNewer)
     }
     else {
       // PowerShell ignores commands written to the process stdin at the shell startup.
       // Once the PowerShell is up and running (the command prompt is shown), commands can be written to stdin.
-      Assume.assumeFalse(isPowerShell())
+      Assumptions.assumeFalse(isPowerShell())
     }
   }
 
@@ -89,7 +87,7 @@ class ClassicTerminalBasicTest(private val shellPath: Path) {
 
     outputFile.delete()
     val expectedOutputLines: List<String> = (1..commandCount).map { it.toString() }
-    Assert.assertEquals(expectedOutputLines, actualOutputLines)
+    assertEquals(expectedOutputLines, actualOutputLines)
   }
 
   @Test
@@ -116,11 +114,11 @@ class ClassicTerminalBasicTest(private val shellPath: Path) {
 
     outputFile.delete()
     val expectedOutputLines = (1..commandCount).map { it.toString() }
-    Assert.assertEquals(expectedOutputLines, actualOutputLines)
+    assertEquals(expectedOutputLines, actualOutputLines)
   }
 
   private fun createWidget(): ShellTerminalWidget {
-    return ShellTerminalWidget(projectRule.project, JBTerminalSystemSettingsProvider(), disposableRule.disposable)
+    return ShellTerminalWidget(projectFixture.get(), JBTerminalSystemSettingsProvider(), testDisposable)
   }
 
   private fun startSession(widget: ShellTerminalWidget = createWidget()): ClassicTerminalTestShellSession {

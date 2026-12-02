@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.impl.EditorImpl
@@ -11,7 +12,9 @@ import com.intellij.terminal.JBTerminalSystemSettingsProviderBase
 import com.intellij.terminal.frontend.view.impl.TerminalEditorFactory
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.JreHiDpiUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -23,9 +26,7 @@ import org.jetbrains.plugins.terminal.block.ui.calculateGridGeometry
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
 import org.jetbrains.plugins.terminal.util.terminalProjectScope
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.BorderLayout
 import java.awt.GraphicsConfiguration
 import java.awt.GraphicsDevice
@@ -41,10 +42,12 @@ import kotlin.math.roundToInt
  * The grid geometry that the terminal editor measures: the grid in cells, and one cell in
  * the device pixels of the display the editor is on.
  */
-@RunWith(JUnit4::class)
-internal class TerminalGridGeometryTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalGridGeometryTest {
+  private val project get() = projectFixture.get()
 
-  override fun runInDispatchThread(): Boolean = false
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
   fun `geometry is null before the editor has a size`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
@@ -171,6 +174,10 @@ internal class TerminalGridGeometryTest : BasePlatformTestCase() {
     finally {
       flag.set(original)
     }
+  }
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 }
 

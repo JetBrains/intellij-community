@@ -5,16 +5,14 @@ import com.google.common.collect.Maps;
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner;
 import org.jetbrains.plugins.terminal.ShellStartupOptions;
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector;
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder;
-import org.junit.Assume;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
@@ -22,20 +20,22 @@ import java.util.Map;
 import java.util.Objects;
 
 import static com.intellij.terminal.tests.runner.LocalShellIntegrationInjectorTest.useCurrentDirectoryAsWorkingDirectory;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestFor(classes = {LocalTerminalDirectRunner.class, LocalTerminalStartCommandBuilder.class})
-@RunWith(JUnit4.class)
-public class TerminalShellCommandTest extends BasePlatformTestCase {
+@TestApplication
+public class TerminalShellCommandTest {
   @Test
   public void testDontAddAnything() {
-    Assume.assumeTrue(SystemInfo.isUnix);
+    Assumptions.assumeTrue(SystemInfo.isUnix);
     doTest(new String[]{"myshell", "someargs", "-i"}, "myshell someargs -i", Maps.newHashMap());
     doTest(new String[]{"myshell", "someargs", "--login"}, "myshell someargs --login", Maps.newHashMap());
   }
 
   @Test
   public void testAddInteractiveOrLogin() {
-    Assume.assumeTrue(SystemInfo.isLinux || SystemInfo.isMac);
+    Assumptions.assumeTrue(SystemInfo.isLinux || SystemInfo.isMac);
     if (SystemInfo.isLinux) {
       contains("bash someargs", true, Maps.newHashMap(), "-i", "someargs", "bash");
       contains("bash someargs", false, Maps.newHashMap(), "-i", "someargs", "bash");
@@ -48,7 +48,7 @@ public class TerminalShellCommandTest extends BasePlatformTestCase {
 
   @Test
   public void testAddRcConfig() {
-    Assume.assumeTrue(SystemInfo.isUnix);
+    Assumptions.assumeTrue(SystemInfo.isUnix);
     hasRcConfig("bash -i", "bash/bash-integration.bash", Maps.newHashMap());
     hasRcConfig("bash --login", "bash/bash-integration.bash", Maps.newHashMap());
     Map<String, String> envs = Maps.newHashMap();
@@ -80,7 +80,7 @@ public class TerminalShellCommandTest extends BasePlatformTestCase {
   private void contains(@NotNull String shellPath, boolean shellIntegration, Map<String, String> envs, String... item) {
     List<String> result = getCommand(shellPath, envs, shellIntegration);
     for (String i : item) {
-      assertTrue(i + " isn't in " + StringUtil.join(result, " "), result.contains(i));
+      assertTrue(result.contains(i), i + " isn't in " + StringUtil.join(result, " "));
     }
   }
 

@@ -16,8 +16,11 @@ import com.intellij.terminal.tests.reworked.util.TerminalEdtLocksSpy
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.assumeCommandBlockShellIntegration
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -28,9 +31,7 @@ import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import kotlin.time.Duration.Companion.milliseconds
@@ -43,9 +44,12 @@ import kotlin.time.Duration.Companion.seconds
  * When this test fails with a new site, look at the printed stack and decide: add the site to the
  * allowlist or fix the code so it does not take the lock on the EDT.
  */
-@RunWith(JUnit4::class)
-internal class TerminalTypingLocksTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalTypingLocksTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
   fun `test EDT locks while initializing terminal`() {
@@ -59,6 +63,7 @@ internal class TerminalTypingLocksTest : BasePlatformTestCase() {
   @Test
   fun `test EDT locks while typing`() {
     withTerminalTestFixture { fixture ->
+      fixture.widenTerminal()
       val spy = TerminalEdtLocksSpy(testRootDisposable)
 
       fixture.type("echo hello world")
@@ -111,6 +116,8 @@ internal class TerminalTypingLocksTest : BasePlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     private val INIT_READ_LOCKS: Set<String> = emptySet()
     private val INIT_WRITE_INTENT_LOCKS: Set<String> = setOf(
       "com.intellij.terminal.frontend.view.impl.TerminalViewImpl#installBufferEditorFeatures",
@@ -165,6 +172,19 @@ internal class TerminalTestFixture(
     view.shellIntegrationDeferred.await().outputStatus.first { it == TerminalOutputStatus.TypingCommand }
 
     dispatchPendingEdtEvents()
+  }
+
+  /**
+   * Resizes the terminal to more than 200 columns, so that [type] never makes the shell wrap the command line.
+   * The session starts with 80 columns, because the test does not show the UI.
+   */
+  fun widenTerminal() {
+    val panel = view.component
+    panel.setSize(4000, 600)
+    UIUtil.layoutRecursively(panel)
+    // The resize listener of the view gets a ComponentEvent, not an invocation event.
+    PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+    assertThat(view.gridSize?.columns ?: 0).describedAs("terminal columns after the resize").isGreaterThan(200)
   }
 
   private fun dispatchPendingEdtEvents() {

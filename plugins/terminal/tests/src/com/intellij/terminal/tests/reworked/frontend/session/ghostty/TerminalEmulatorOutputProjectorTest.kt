@@ -21,8 +21,8 @@ import org.jetbrains.plugins.terminal.session.impl.dto.MouseModeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.Osc8HyperlinkDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalStateDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TextStyleOptionDto
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
 /**
  * Drives [TerminalEmulatorOutputProjector] directly: write VT bytes into an emulator, then call the projector,
@@ -42,7 +42,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `plain text is one logical line at index 0`() = withProjector {
+  fun `plain text is one logical line at index 0`(): Unit = withProjector {
     write("hello")
 
     val event = collectUpdate()
@@ -53,7 +53,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a hard line end separates logical lines`() = withProjector {
+  fun `a hard line end separates logical lines`(): Unit = withProjector {
     write("first\r\nsecond")
 
     val event = collectUpdate()
@@ -63,7 +63,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `trailing blank rows are trimmed`() = withProjector(rows = 24) {
+  fun `trailing blank rows are trimmed`(): Unit = withProjector(rows = 24) {
     write("only")
 
     // The other 23 screen rows are blank and must not reach the event text.
@@ -71,7 +71,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `an untouched screen reports empty text`() = withProjector {
+  fun `an untouched screen reports empty text`(): Unit = withProjector {
     assertThat(collectUpdate().text).isEmpty()
   }
 
@@ -80,7 +80,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `a soft-wrapped line stays a single logical line`() = withProjector(columns = 80) {
+  fun `a soft-wrapped line stays a single logical line`(): Unit = withProjector(columns = 80) {
     val wide = "W".repeat(200)
     write(wide)
 
@@ -91,7 +91,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a wrapped line straddling the finalize boundary is re-emitted whole`() = withProjector(columns = 80, rows = 3) {
+  fun `a wrapped line straddling the finalize boundary is re-emitted whole`(): Unit = withProjector(columns = 80, rows = 3) {
     // One unbroken line that keeps scrolling its own rows into history, so a later boundary lands mid-line,
     // and the projector has to back up to the line's first row instead of reporting only its tail.
     write("A".repeat(240)) // exactly fills the 3-row screen
@@ -110,7 +110,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `a later update reports only the newly finalized tail`() = withProjector {
+  fun `a later update reports only the newly finalized tail`(): Unit = withProjector {
     write((0 until 40).joinToString("\r\n") { "L%02d".format(it) })
     val first = collectUpdate()
     assertThat(first.startLineLogicalIndex).isEqualTo(0L)
@@ -124,7 +124,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `the index advances by the logical lines finalized before this update`() = withProjector(rows = 3) {
+  fun `the index advances by the logical lines finalized before this update`(): Unit = withProjector(rows = 3) {
     // A 3-row screen: every further line finalizes exactly one logical line. The index lags one update
     // behind, because the line finalized by this write is still re-reported by this update.
     write("a\r\nb\r\nc")
@@ -141,7 +141,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `an update with no new output repeats the screen at the same index`() = withProjector {
+  fun `an update with no new output repeats the screen at the same index`(): Unit = withProjector {
     write("stable")
     val first = collectUpdate()
 
@@ -151,7 +151,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a burst past the retained scrollback resets the index to 0`() = withProjector(maxScrollbackBytes = 1) {
+  fun `a burst past the retained scrollback resets the index to 0`(): Unit = withProjector(maxScrollbackBytes = 1) {
     // maxScrollbackBytes is floored to two pages, so this burst finalizes far more than is retained.
     write((0 until 40).joinToString("\r\n") { "early-$it" })
     collectUpdate()
@@ -169,7 +169,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `a big window inside a scrollback with room to spare still reports only the screen`() =
+  fun `a big window inside a scrollback with room to spare still reports only the screen`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = 8 * 1024 * 1024) {
       // The scrollback holds far more than these rows, so the count stays trackable - the row count alone is
       // what makes reading it not worth the cost. This is the common case early in a session, and the reason
@@ -185,7 +185,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a window below the threshold is still reported in full`() =
+  fun `a window below the threshold is still reported in full`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = 8 * 1024 * 1024) {
       write((0 until 500).joinToString("\r\n") { "line-$it" })
 
@@ -196,7 +196,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a window that outruns a small scrollback reads the retained rows at once`() =
+  fun `a window that outruns a small scrollback reads the retained rows at once`(): Unit =
     withProjector(columns = 215, rows = 5, maxScrollbackBytes = 1) {
       // 215 columns makes a row expensive, so the two-page floor retains only a few hundred rows: these
       // finalized rows outrun it while staying under the row-count threshold. The retained rows cost no
@@ -212,7 +212,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a burst past the retained scrollback reports only the screen`() =
+  fun `a burst past the retained scrollback reports only the screen`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       write((0 until 5_000).joinToString("\r\n") { "burst-$it" })
 
@@ -225,7 +225,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a wrapped line straddling the screen top is not truncated while only the screen is reported`() =
+  fun `a wrapped line straddling the screen top is not truncated while only the screen is reported`(): Unit =
     withProjector(columns = 80, rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       // The burst ends with a 480-character line: six 80-column rows, so its first row is pushed into
       // history while the remaining five fill the screen.
@@ -240,7 +240,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `further heavy output keeps reporting only the screen`() = withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
+  fun `further heavy output keeps reporting only the screen`(): Unit = withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
     write((0 until 5_000).joinToString("\r\n") { "b1-$it" })
     collectUpdate() // starts reporting the screen alone
 
@@ -252,7 +252,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a single finalized row keeps reporting only the screen`() =
+  fun `a single finalized row keeps reporting only the screen`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       write((0 until 5_000).joinToString("\r\n") { "burst-$it" })
       collectUpdate()
@@ -265,7 +265,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `once the output stops the retained history is reported again`() =
+  fun `once the output stops the retained history is reported again`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       write((0 until 5_000).joinToString("\r\n") { "burst-$it" })
       collectUpdate()
@@ -279,7 +279,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `exact tracking resumes after the output stops`() = withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
+  fun `exact tracking resumes after the output stops`(): Unit = withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
     write((0 until 5_000).joinToString("\r\n") { "burst-$it" })
     collectUpdate()
     collectUpdate() // stops, so this one re-reads the history
@@ -293,7 +293,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `steady output keeps reporting only the screen until it pauses`() =
+  fun `steady output keeps reporting only the screen until it pauses`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       write((0 until 5_000).joinToString("\r\n") { "burst-$it" })
       collectUpdate()
@@ -309,7 +309,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `computeCursor stays consistent while only the screen is reported`() =
+  fun `computeCursor stays consistent while only the screen is reported`(): Unit =
     withProjector(rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       write((0 until 5_000).joinToString("\r\n") { "burst-$it" })
       val event = collectUpdate()
@@ -324,7 +324,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `computeCursor matches the cursor of the last content update`() = withProjector {
+  fun `computeCursor matches the cursor of the last content update`(): Unit = withProjector {
     write((0 until 40).joinToString("\r\n") { "L%02d".format(it) })
     val event = collectUpdate()
 
@@ -334,7 +334,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `computeCursor accumulates the column across a wrapped run`() = withProjector(columns = 80) {
+  fun `computeCursor accumulates the column across a wrapped run`(): Unit = withProjector(columns = 80) {
     write("W".repeat(200))
     collectUpdate()
 
@@ -344,7 +344,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `cursorColumnIndex compacts a double-width run to its char offset, not its grid column`() = withProjector {
+  fun `cursorColumnIndex compacts a double-width run to its char offset, not its grid column`(): Unit = withProjector {
     // Five double-width CJK characters: ten grid columns (a WIDE cell plus a SPACER each), but five chars.
     write("生活習慣病")
 
@@ -354,7 +354,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `cursorColumnIndex compacts double-width characters mixed with narrow ones`() = withProjector {
+  fun `cursorColumnIndex compacts double-width characters mixed with narrow ones`(): Unit = withProjector {
     write("a生b活c") // 7 grid columns, 5 chars
 
     val event = collectUpdate()
@@ -363,7 +363,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `computeCursor compacts a double-width run the same way as cursorColumnIndex`() = withProjector {
+  fun `computeCursor compacts a double-width run the same way as cursorColumnIndex`(): Unit = withProjector {
     write("生活習慣病")
     val event = collectUpdate()
 
@@ -378,7 +378,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `an ANSI colored run is reported as a style range carrying the color index`() = withProjector {
+  fun `an ANSI colored run is reported as a style range carrying the color index`(): Unit = withProjector {
     write(csi("31m") + "RED" + csi("0m") + "plain")
 
     val event = collectUpdate()
@@ -389,7 +389,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `adjacent identical styles merge into one range`() = withProjector {
+  fun `adjacent identical styles merge into one range`(): Unit = withProjector {
     write(csi("32m") + "AAA" + "BBB" + csi("0m") + "END")
 
     val green = collectUpdate().styles.filter { it.style.foreground?.colorIndex == 2 }
@@ -399,7 +399,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a style run continues across a soft wrap`() = withProjector(columns = 80) {
+  fun `a style run continues across a soft wrap`(): Unit = withProjector(columns = 80) {
     write(csi("34m") + "B".repeat(100) + csi("0m"))
 
     val blue = collectUpdate().styles.filter { it.style.foreground?.colorIndex == 4 }
@@ -409,7 +409,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `an extended 256-color index is resolved against the palette`() = withProjector {
+  fun `an extended 256-color index is resolved against the palette`(): Unit = withProjector {
     write(csi("38;5;196m") + "X" + csi("0m"))
 
     val foreground = collectUpdate().styles.first { it.startOffset == 0L }.style.foreground
@@ -418,7 +418,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a truecolor value is reported as rgb`() = withProjector {
+  fun `a truecolor value is reported as rgb`(): Unit = withProjector {
     write(csi("38;2;10;20;30m") + "X" + csi("0m"))
 
     val foreground = collectUpdate().styles.first { it.startOffset == 0L }.style.foreground
@@ -427,7 +427,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `text attributes map to style options`() = withProjector {
+  fun `text attributes map to style options`(): Unit = withProjector {
     write(csi("1m") + csi("3m") + csi("4m") + csi("7m") + "X" + csi("0m"))
 
     assertThat(collectUpdate().styles.first { it.startOffset == 0L }.style.options).contains(
@@ -443,7 +443,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `an OSC8 hyperlink is reported as a link range`() = withProjector {
+  fun `an OSC8 hyperlink is reported as a link range`(): Unit = withProjector {
     val uri = "https://example.com/x"
     write("pre " + osc8(uri, "LINK") + " post")
 
@@ -453,7 +453,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a link spanning a soft wrap stays one range`() = withProjector(columns = 80) {
+  fun `a link spanning a soft wrap stays one range`(): Unit = withProjector(columns = 80) {
     val uri = "https://example.com/wrapped"
     val linkText = "L".repeat(20)
     // 70 plain characters first, so the linked run crosses the 80-column row boundary.
@@ -465,7 +465,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `unlinked text reports no hyperlinks`() = withProjector {
+  fun `unlinked text reports no hyperlinks`(): Unit = withProjector {
     write("plain text")
 
     assertThat(collectUpdate().osc8Hyperlinks).isEmpty()
@@ -476,7 +476,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `buildState reports the cursor, buffer and mouse modes`() = withProjector {
+  fun `buildState reports the cursor, buffer and mouse modes`(): Unit = withProjector {
     val initial = getState()
     assertThat(initial.isCursorVisible).isTrue()
     assertThat(initial.isAlternateScreenBuffer).isFalse()
@@ -496,7 +496,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `buildState folds the cursor shape and the blink flag together`() = withProjector {
+  fun `buildState folds the cursor shape and the blink flag together`(): Unit = withProjector {
     write(csi("4 q")) // DECSCUSR 4 = steady underline
     assertThat(getState().cursorShape).isEqualTo(CursorShapeDto.STEADY_UNDERLINE)
 
@@ -505,7 +505,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `buildState reports the window title`() = withProjector {
+  fun `buildState reports the window title`(): Unit = withProjector {
     write(Char(27) + "]0;My Title" + Char(7))
 
     assertThat(getState().windowTitle).isEqualTo("My Title")
@@ -516,7 +516,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `a resize that shrinks the screen finalizes rows without a write`() = withProjector(rows = 24) {
+  fun `a resize that shrinks the screen finalizes rows without a write`(): Unit = withProjector(rows = 24) {
     write((0 until 15).joinToString("\r\n") { "R%02d".format(it) })
     collectUpdate()
 
@@ -526,7 +526,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a narrowing resize reflows a long line without losing characters`() = withProjector(columns = 80) {
+  fun `a narrowing resize reflows a long line without losing characters`(): Unit = withProjector(columns = 80) {
     write("A".repeat(100))
     collectUpdate()
 
@@ -536,7 +536,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a same-column height growth that recovers scrollback keeps exact tracking`() =
+  fun `a same-column height growth that recovers scrollback keeps exact tracking`(): Unit =
     withProjector(columns = 80, rows = 5) {
       // 20 lines into a 5-row screen: 15 scroll off into scrollback.
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
@@ -553,7 +553,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a partial scrollback recovery on growth keeps the earlier anchor`() = withProjector(columns = 80, rows = 5) {
+  fun `a partial scrollback recovery on growth keeps the earlier anchor`(): Unit = withProjector(columns = 80, rows = 5) {
     write((0 until 30).joinToString("\r\n") { "R%02d".format(it) })
     val first = collectUpdate()
     assertThat(first.startLineLogicalIndex).isEqualTo(0L)
@@ -568,7 +568,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a growth that recovers exactly one row does not trip the eviction fallback`() =
+  fun `a growth that recovers exactly one row does not trip the eviction fallback`(): Unit =
     withProjector(columns = 80, rows = 5) {
       // 20 lines into a 5-row screen: 15 scroll off into scrollback.
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
@@ -587,7 +587,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // --- a width change, which reflows -----------------------------------------
 
   @Test
-  fun `a width growth that joins scrollback rows moves the anchor back`() = withProjector(columns = 10, rows = 4) {
+  fun `a width growth that joins scrollback rows moves the anchor back`(): Unit = withProjector(columns = 10, rows = 4) {
     // Each 20-character line takes two rows at 10 columns, so 20 rows exist and 16 scroll off. The
     // screen then starts on line 8.
     val lines = numberedLines(count = 10, length = 20)
@@ -604,7 +604,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a width shrink that splits scrollback rows keeps the anchor`() = withProjector(columns = 40, rows = 4) {
+  fun `a width shrink that splits scrollback rows keeps the anchor`(): Unit = withProjector(columns = 40, rows = 4) {
     // Each 20-character line fits one row at 40 columns, so 10 rows exist and 6 scroll off.
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
@@ -620,14 +620,14 @@ internal class TerminalEmulatorOutputProjectorTest {
     assertThat(event.text.split('\n')).isEqualTo(lines.subList(6, 10))
   }
 
-  @Ignore(
+  @Disabled(
     "KNOWN GAP: the history mark measures how far the visible screen expanded, so a width " +
     "shrink reports 1200 rows finalized. That is above HISTORY_REPLACE_LINES, so the projector sets " +
     "isHistoryReplaced, anchors at 0 and reports the visible screen alone, which is two logical lines. " +
     "Downstream that deletes every command block."
   )
   @Test
-  fun `a width shrink that expands the screen past the replace threshold keeps the history`() =
+  fun `a width shrink that expands the screen past the replace threshold keeps the history`(): Unit =
     withProjector(columns = 200, rows = 50) {
     // Each 200-character line fits one row, so 80 rows exist, 30 scroll off, and the screen starts on
     // line 30.
@@ -648,7 +648,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a narrowing to one column loses no character`() = withProjector(columns = 20, rows = 4) {
+  fun `a narrowing to one column loses no character`(): Unit = withProjector(columns = 20, rows = 4) {
     write("A".repeat(60))
     collectUpdate()
 
@@ -661,7 +661,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a reflow that joins rows keeps one style run`() = withProjector(columns = 20, rows = 4) {
+  fun `a reflow that joins rows keeps one style run`(): Unit = withProjector(columns = 20, rows = 4) {
     // 30 red characters take two rows at 20 columns and one row at 40.
     write("$ESC[31m" + "R".repeat(30) + "$ESC[0m")
     collectUpdate()
@@ -678,7 +678,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // --- both dimensions at once -----------------------------------------------
 
   @Test
-  fun `a growth in both dimensions moves the anchor back`() = withProjector(columns = 10, rows = 4) {
+  fun `a growth in both dimensions moves the anchor back`(): Unit = withProjector(columns = 10, rows = 4) {
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
     collectUpdate()
@@ -693,7 +693,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a shrink in both dimensions keeps the anchor`() = withProjector(columns = 10, rows = 4) {
+  fun `a shrink in both dimensions keeps the anchor`(): Unit = withProjector(columns = 10, rows = 4) {
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
     collectUpdate()
@@ -708,7 +708,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a width growth with a height shrink moves the anchor back`() = withProjector(columns = 10, rows = 4) {
+  fun `a width growth with a height shrink moves the anchor back`(): Unit = withProjector(columns = 10, rows = 4) {
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
     collectUpdate()
@@ -723,7 +723,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a width shrink with a height growth re-emits the straddled line whole`() = withProjector(columns = 10, rows = 4) {
+  fun `a width shrink with a height growth re-emits the straddled line whole`(): Unit = withProjector(columns = 10, rows = 4) {
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
     collectUpdate()
@@ -740,7 +740,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a height shrink onto a wrapped row re-emits that line whole`() = withProjector(columns = 10, rows = 4) {
+  fun `a height shrink onto a wrapped row re-emits that line whole`(): Unit = withProjector(columns = 10, rows = 4) {
     // Each 30-character line takes three rows, so 15 rows exist and the 4-row screen starts on the last
     // row of line 3.
     val lines = numberedLines(count = 5, length = 30)
@@ -758,7 +758,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // --- the alternate screen --------------------------------------------------
 
   @Test
-  fun `entering the alternate screen over a filled scrollback keeps the anchor at 0`() =
+  fun `entering the alternate screen over a filled scrollback keeps the anchor at 0`(): Unit =
     withProjector(columns = 80, rows = 5) {
       // 20 lines put 15 into the scrollback, so the primary screen starts on line 15.
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
@@ -776,7 +776,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a resize on the alternate screen keeps the anchor at 0`() = withProjector(columns = 80, rows = 5) {
+  fun `a resize on the alternate screen keeps the anchor at 0`(): Unit = withProjector(columns = 80, rows = 5) {
     write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
     collectUpdate()
     write("$ESC[?1049h" + "ALT")
@@ -792,7 +792,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `leaving the alternate screen after a resize restores the primary anchor`() =
+  fun `leaving the alternate screen after a resize restores the primary anchor`(): Unit =
     withProjector(columns = 80, rows = 5) {
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
       collectUpdate()
@@ -812,7 +812,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `the anchor stays inside the buffer after the alternate screen is left`() =
+  fun `the anchor stays inside the buffer after the alternate screen is left`(): Unit =
     withProjector(columns = 80, rows = 5) {
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
       collectUpdate()
@@ -832,7 +832,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `the anchor never goes negative on the alternate screen`() = withProjector(columns = 80, rows = 24) {
+  fun `the anchor never goes negative on the alternate screen`(): Unit = withProjector(columns = 80, rows = 24) {
     // 20 lines of 200 characters take three rows each at 80 columns, so 60 rows exist. The 24-row screen
     // leaves 36 rows in the scrollback, but those hold only 12 logical lines.
     write(numberedLines(count = 20, length = 200).joinToString("\r\n"))
@@ -847,7 +847,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `several resizes on the alternate screen between two updates keep the anchor at 0`() =
+  fun `several resizes on the alternate screen between two updates keep the anchor at 0`(): Unit =
     withProjector(columns = 80, rows = 5) {
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
       collectUpdate()
@@ -869,7 +869,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a large primary burst discovered only after returning from the alternate screen replaces the history`() =
+  fun `a large primary burst discovered only after returning from the alternate screen replaces the history`(): Unit =
     withProjector(columns = 80, rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       // This burst finalizes far more than is retained - but nothing reads it before the switch below, so
       // historyMark stays unaware of any of it.
@@ -895,7 +895,7 @@ internal class TerminalEmulatorOutputProjectorTest {
       assertThat(backEvent.text).contains("R4999")
     }
 
-  @Ignore(
+  @Disabled(
     "KNOWN GAP: the same width-shrink defect as `a width shrink that expands the screen past the " +
     "replace threshold keeps the history`, reached through the alternate screen instead. The resize " +
     "happens entirely while the alternate screen is up, so the primary reflow is discovered by the " +
@@ -905,7 +905,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     "reflow from a burst has to survive an alternate-screen excursion, not just an in-place resize."
   )
   @Test
-  fun `a width shrink performed on the alternate screen keeps the primary anchor on return`() =
+  fun `a width shrink performed on the alternate screen keeps the primary anchor on return`(): Unit =
     withProjector(columns = 200, rows = 50) {
       // Each 200-character line fits one row, so 80 rows exist, 30 scroll off, and the screen starts on
       // line 30.
@@ -932,7 +932,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a replaced history is restored on the first primary update after the alternate screen`() =
+  fun `a replaced history is restored on the first primary update after the alternate screen`(): Unit =
     withProjector(columns = 80, rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       // This burst finalizes far more than is retained.
       write((0 until 5_000).joinToString("\r\n") { "R%04d".format(it) })
@@ -960,7 +960,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a second alternate screen reports its own frame, not the leftovers of the first`() =
+  fun `a second alternate screen reports its own frame, not the leftovers of the first`(): Unit =
     withProjector(columns = 80, rows = 5) {
       write("$ESC[?1049h$ESC[HA1\r\nA2\r\nA3")
       assertThat(collectUpdate().text).isEqualTo("A1\nA2\nA3")
@@ -979,7 +979,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a shrink of the alternate screen clips it, because Ghostty does not reflow it`() =
+  fun `a shrink of the alternate screen clips it, because Ghostty does not reflow it`(): Unit =
     withProjector(columns = 20, rows = 5) {
       write("$ESC[?1049h$ESC[H0123456789ABCDEFGHIJ")
       assertThat(collectUpdate().text).isEqualTo("0123456789ABCDEFGHIJ")
@@ -996,7 +996,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // --- computeCursor() and the alternate screen ------------------------------
 
   @Test
-  fun `computeCursor agrees with the update while the alternate screen is active`() =
+  fun `computeCursor agrees with the update while the alternate screen is active`(): Unit =
     withProjector(columns = 80, rows = 5) {
       // 20 lines put 15 into the scrollback, so screenTopLogical sits at 15 - large enough that reusing
       // it by mistake on the alternate screen would be obvious.
@@ -1012,7 +1012,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `computeCursor agrees with the update after the alternate screen is left`() =
+  fun `computeCursor agrees with the update after the alternate screen is left`(): Unit =
     withProjector(columns = 80, rows = 5) {
       write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
       collectUpdate()
@@ -1028,7 +1028,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // --- a resize beside the other projector states ----------------------------
 
   @Test
-  fun `a resize while the history is replaced resumes exact tracking`() =
+  fun `a resize while the history is replaced resumes exact tracking`(): Unit =
     withProjector(columns = 80, rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
       // This burst finalizes far more than is retained.
       write((0 until 5_000).joinToString("\r\n") { "R%04d".format(it) })
@@ -1046,7 +1046,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `several resizes between two updates report the final geometry`() = withProjector(columns = 10, rows = 4) {
+  fun `several resizes between two updates report the final geometry`(): Unit = withProjector(columns = 10, rows = 4) {
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
     collectUpdate()
@@ -1062,7 +1062,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a resize to the same size reports the screen at the same anchor`() = withProjector(columns = 10, rows = 4) {
+  fun `a resize to the same size reports the screen at the same anchor`(): Unit = withProjector(columns = 10, rows = 4) {
     val lines = numberedLines(count = 10, length = 20)
     write(lines.joinToString("\r\n"))
     collectUpdate()
@@ -1076,7 +1076,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `the cursor after a resize agrees between the update and computeCursor`() =
+  fun `the cursor after a resize agrees between the update and computeCursor`(): Unit =
     withProjector(columns = 10, rows = 4) {
       val lines = numberedLines(count = 10, length = 20)
       write(lines.joinToString("\r\n"))
@@ -1098,7 +1098,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `a screen that never scrolled starts at logical line 0`() = withProjector {
+  fun `a screen that never scrolled starts at logical line 0`(): Unit = withProjector {
     write("hello")
 
     val event = collectUpdate()
@@ -1107,7 +1107,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `the screen top advances by the logical lines finalized into history`() = withProjector(rows = 3) {
+  fun `the screen top advances by the logical lines finalized into history`(): Unit = withProjector(rows = 3) {
     // A 3-row screen: every further line finalizes exactly one logical line. Unlike startLineLogicalIndex,
     // which lags one update behind, the screen top counts every row already finalized.
     write("a\r\nb\r\nc")
@@ -1124,7 +1124,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `Ctrl+L at a prompt keeps the screen as history and reports the redrawn prompt as the screen top`() =
+  fun `Ctrl+L at a prompt keeps the screen as history and reports the redrawn prompt as the screen top`(): Unit =
     withProjector(rows = 4) {
       writeCommands()
 
@@ -1145,7 +1145,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a wrapped line straddling the screen top reports a column`() = withProjector(columns = 80, rows = 3) {
+  fun `a wrapped line straddling the screen top reports a column`(): Unit = withProjector(columns = 80, rows = 3) {
     // One unbroken line long enough that its own rows scroll off. The screen then begins in the middle of
     // that single logical line, so the screen top keeps line 0 and carries the width of the row above it.
     write("A".repeat(240)) // exactly fills the 3-row screen
@@ -1158,7 +1158,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `the alternate screen reports its screen top at 0`() = withProjector(rows = 3) {
+  fun `the alternate screen reports its screen top at 0`(): Unit = withProjector(rows = 3) {
     write("a\r\nb\r\nc\r\nd\r\ne")
     val primary = collectUpdate()
     assertThat(primary.screenTopLogicalLineIndex).isGreaterThan(0L)
@@ -1178,7 +1178,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `an erase of the scrollback resets tracking to index 0 at once`() = withProjector(rows = 4) {
+  fun `an erase of the scrollback resets tracking to index 0 at once`(): Unit = withProjector(rows = 4) {
     // 7 lines on a 4-row screen: three scroll off into scrollback.
     write((0 until 7).joinToString("\r\n") { "L$it" })
     collectUpdate()
@@ -1194,7 +1194,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `exact tracking continues without a pause after an erase`() = withProjector(rows = 4) {
+  fun `exact tracking continues without a pause after an erase`(): Unit = withProjector(rows = 4) {
     write((0 until 7).joinToString("\r\n") { "L$it" })
     collectUpdate()
     write(csi("2J") + csi("3J") + csi("H"))
@@ -1215,7 +1215,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `clear that erases the scrollback first keeps previous screen in scrollback`() = withProjector(rows = 4) {
+  fun `clear that erases the scrollback first keeps previous screen in scrollback`(): Unit = withProjector(rows = 4) {
     writeCommands()
     // The echo of Enter scrolls "out1" into the history, and an update reports it before the command runs.
     write("clear\r\n")
@@ -1236,7 +1236,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `clear that erases the scrollback last keeps nothing, with no pause`() = withProjector(rows = 4) {
+  fun `clear that erases the scrollback last keeps nothing, with no pause`(): Unit = withProjector(rows = 4) {
     writeCommands()
     write("clear\r\n")
     collectUpdate()
@@ -1258,7 +1258,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `a custom command inside one write yields two composable updates`() = withProjector(rows = 3) {
+  fun `a custom command inside one write yields two composable updates`(): Unit = withProjector(rows = 3) {
     val insideTheListener = ArrayList<TerminalContentUpdatedEvent>()
     emulator.customCommandListener = TerminalCustomCommandListener { insideTheListener.add(collectUpdate()) }
 
@@ -1281,7 +1281,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `typing reports the typed line alone`() = withProjector {
+  fun `typing reports the typed line alone`(): Unit = withProjector {
     write("first\r\nsecond\r\n$ ")
     collectUpdate()
 
@@ -1299,7 +1299,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a change above the last line reports from that line to the screen bottom`() = withProjector {
+  fun `a change above the last line reports from that line to the screen bottom`(): Unit = withProjector {
     write("a\r\nb\r\nc")
     collectUpdate()
 
@@ -1313,7 +1313,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a change above other text reads down to the last row with text`() = withProjector {
+  fun `a change above other text reads down to the last row with text`(): Unit = withProjector {
     write("a\r\nb\r\nc" + csi("1;2H"))
     collectUpdate()
 
@@ -1329,7 +1329,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `the update starts at the cursor row when it is above the changed rows`() = withProjector {
+  fun `the update starts at the cursor row when it is above the changed rows`(): Unit = withProjector {
     write("a\r\nb\r\nc")
     collectUpdate()
 
@@ -1345,7 +1345,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a line that soft-wraps after the last update is reported whole`() = withProjector(columns = 80) {
+  fun `a line that soft-wraps after the last update is reported whole`(): Unit = withProjector(columns = 80) {
     // 80 characters fill the first row exactly, so the row soft-wraps only when the next character arrives.
     // Ghostty sets the wrap flag of that row without a change mark on it.
     write("A".repeat(80))
@@ -1361,7 +1361,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a change on a line that straddles the screen top reports the line from the scrollback`() =
+  fun `a change on a line that straddles the screen top reports the line from the scrollback`(): Unit =
     withProjector(columns = 80, rows = 3) {
       // 300 characters take four rows, so the first row of the line is in the scrollback.
       write("A".repeat(300))
@@ -1379,7 +1379,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `typing on the alternate screen reports from the typed line`() = withProjector(rows = 5) {
+  fun `typing on the alternate screen reports from the typed line`(): Unit = withProjector(rows = 5) {
     write(csi("?1049h") + "a\r\nb\r\nc")
     collectUpdate()
 
@@ -1394,7 +1394,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `rows that scrolled into the scrollback are reported even when only the bottom row is changed`() =
+  fun `rows that scrolled into the scrollback are reported even when only the bottom row is changed`(): Unit =
     withProjector(rows = 3) {
       write("a\r\nb\r\nc")
       collectUpdate()
@@ -1412,7 +1412,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a wrap flag that changed without a change mark moves the start up to its row`() =
+  fun `a wrap flag that changed without a change mark moves the start up to its row`(): Unit =
     withProjector(columns = 10, rows = 4) {
       // The first two rows are one soft-wrapped line.
       write("0123456789ab\r\nx")
@@ -1429,7 +1429,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `a switch of the active screen reports the whole screen even when only some rows are changed`() =
+  fun `a switch of the active screen reports the whole screen even when only some rows are changed`(): Unit =
     withProjector(rows = 5) {
       write(csi("?1049h") + csi("H") + "A1\r\nA2\r\nA3")
       collectUpdate()
@@ -1446,7 +1446,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     }
 
   @Test
-  fun `computeCursor counts the scrollback part of a line that straddles the screen top`() =
+  fun `computeCursor counts the scrollback part of a line that straddles the screen top`(): Unit =
     withProjector(columns = 80, rows = 3) {
       // 300 characters take four rows, so the first 80 are in the scrollback and the cursor is at column 60
       // of the last screen row.
@@ -1461,7 +1461,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `the first update over a restored emulator reads the history from row 0`() =
+  fun `the first update over a restored emulator reads the history from row 0`(): Unit =
     withProjector(rows = 3, restoredFrom = "a\r\nb\r\nc\r\nd\r\ne") {
       // The history mark of the projector counts none of the restored history rows.
       val event = collectUpdate()
@@ -1490,7 +1490,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   }
 
   @Test
-  fun `a restored emulator on the alternate screen reads the history at the first update of the primary screen`() =
+  fun `a restored emulator on the alternate screen reads the history at the first update of the primary screen`(): Unit =
     withProjector(rows = 3, restoredFrom = "p1\r\np2\r\np3\r\np4" + csi("?1049h") + csi("H") + "alt") {
       assertThat(collectUpdate().text).isEqualTo("alt")
 

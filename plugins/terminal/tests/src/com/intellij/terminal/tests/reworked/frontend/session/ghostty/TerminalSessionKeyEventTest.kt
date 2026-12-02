@@ -8,8 +8,8 @@ import com.intellij.terminal.tests.reworked.util.LoopbackTtyConnector
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
-import org.junit.Assume
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.util.concurrent.CountDownLatch
@@ -31,7 +31,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   private val eventSource = JPanel()
 
   @Test
-  fun `pressed keys are encoded by the emulator`() = runSessionTest { session, _, _ ->
+  fun `pressed keys are encoded by the emulator`(): Unit = runSessionTest { session, _, _ ->
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_ENTER, Char(10))))).isEqualTo(Char(13).toString())
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_BACK_SPACE, Char(8))))).isEqualTo(Char(127).toString())
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_UP)))).isEqualTo(csi("A"))
@@ -69,7 +69,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `encoding Ctrl+Enter without a ConPTY`() = runSessionTest { session, connector, _ ->
+  fun `encoding Ctrl+Enter without a ConPTY`(): Unit = runSessionTest { session, connector, _ ->
     setCtrlEnterSendsLf(true, testDisposable)
     // The test connector is not a ConPTY. `TerminalKeyEventDerivationTest` has the ConPTY case.
     fun ctrlEnter() = pressed(KeyEvent.VK_ENTER, Char(10), InputEvent.CTRL_DOWN_MASK)
@@ -81,13 +81,14 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `alt chords go through the encoder when Alt sends Escape`() = runSessionTest { session, connector, _ ->
+  fun `alt chords go through the encoder when Alt sends Escape`(): Unit = runSessionTest { session, connector, _ ->
     val options = TerminalOptionsProvider.instance
     val useOptionAsMetaKey = options.useOptionAsMetaKey
     options.useOptionAsMetaKey = true // decides the setting on macOS only; elsewhere Alt always sends Escape
     try {
       assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(Char(27) + "f")
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'F', InputEvent.ALT_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK)))).isEqualTo(Char(27) + "F")
+      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'F', InputEvent.ALT_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK))))
+        .isEqualTo(Char(27) + "F")
       applyModes(connector, csi(">1u"))
       assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(csi("102;3u"))
     }
@@ -98,10 +99,11 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   @Test
   fun `option composes text on macOS unless it acts as Alt`() {
-    Assume.assumeTrue(SystemInfoRt.isMac)
+    Assumptions.assumeTrue(SystemInfoRt.isMac)
     runSessionTest { session, _, _ ->
       // "Use Option as Meta key" is off by default, so the pressed half types nothing and the typed half types ƒ.
-      assertThat(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
+      assertThat(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))
+        .isEqualTo(KeyEventProcessingResultDto.Unhandled)
       val result = session.processKeyEvent(typed('ƒ', InputEvent.ALT_DOWN_MASK))
       assertThat(result).isInstanceOf(KeyEventProcessingResultDto.StringResult::class.java)
       assertThat((result as KeyEventProcessingResultDto.StringResult).string).isEqualTo("ƒ")
@@ -109,14 +111,14 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `arrows honor application cursor keys mode`() = runSessionTest { session, connector, _ ->
+  fun `arrows honor application cursor keys mode`(): Unit = runSessionTest { session, connector, _ ->
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_UP)))).isEqualTo(csi("A"))
     applyModes(connector, csi("?1h"))
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_UP)))).isEqualTo(Char(27) + "OA")
   }
 
   @Test
-  fun `ctrl chords produce control bytes`() = runSessionTest { session, _, _ ->
+  fun `ctrl chords produce control bytes`(): Unit = runSessionTest { session, _, _ ->
     val result = session.processKeyEvent(pressed(KeyEvent.VK_A, Char(1), InputEvent.CTRL_DOWN_MASK))
     assertThat(bytesOf(result)).isEqualTo(Char(1).toString())
     val space = session.processKeyEvent(pressed(KeyEvent.VK_SPACE, ' ', InputEvent.CTRL_DOWN_MASK))
@@ -124,7 +126,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `ctrl chords carry the character, so fixterms can tell them apart`() = runSessionTest { session, _, _ ->
+  fun `ctrl chords carry the character, so fixterms can tell them apart`(): Unit = runSessionTest { session, _, _ ->
     val ctrl = InputEvent.CTRL_DOWN_MASK
     val ctrlShift = InputEvent.CTRL_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_M, Char(13), ctrlShift)))).isEqualTo(csi("109;6u"))
@@ -133,7 +135,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `ctrl+i, ctrl+m and ctrl+bracket keep their classic bytes outside the Kitty keyboard protocol`() = runSessionTest { session, connector, _ ->
+  fun `ctrl+i, ctrl+m and ctrl+bracket keep their classic bytes outside the Kitty keyboard protocol`(): Unit = runSessionTest { session, connector, _ ->
     // fixterms turns them into CSI u chords, which bash, less and fzf cannot read; the classic bytes
     // stay until a program asks for the protocol.
     val ctrl = InputEvent.CTRL_DOWN_MASK
@@ -145,7 +147,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `ctrl+alt+m keeps the classic byte behind the ESC prefix`() = runSessionTest { session, _, _ ->
+  fun `ctrl+alt+m keeps the classic byte behind the ESC prefix`(): Unit = runSessionTest { session, _, _ ->
     val options = TerminalOptionsProvider.instance
     val useOptionAsMetaKey = options.useOptionAsMetaKey
     options.useOptionAsMetaKey = true // decides the setting on macOS only; elsewhere Alt always sends Escape
@@ -159,9 +161,10 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `shift+space is a chord under the Kitty keyboard protocol and a space outside it`() = runSessionTest { session, connector, _ ->
+  fun `shift+space is a chord under the Kitty keyboard protocol and a space outside it`(): Unit = runSessionTest { session, connector, _ ->
     fun shiftSpace(): String {
-      assertThat(session.processKeyEvent(pressed(KeyEvent.VK_SPACE, ' ', InputEvent.SHIFT_DOWN_MASK))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
+      assertThat(session.processKeyEvent(pressed(KeyEvent.VK_SPACE, ' ', InputEvent.SHIFT_DOWN_MASK)))
+        .isEqualTo(KeyEventProcessingResultDto.Unhandled)
       val result = session.processKeyEvent(typed(' ', InputEvent.SHIFT_DOWN_MASK))
       assertThat(result).isInstanceOf(KeyEventProcessingResultDto.StringResult::class.java)
       return (result as KeyEventProcessingResultDto.StringResult).string
@@ -172,16 +175,17 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `a typed character carries the physical key of its pressed half`() = runSessionTest { session, connector, _ ->
+  fun `a typed character carries the physical key of its pressed half`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi(">13u")) // disambiguate + report alternates + report all
-    assertThat(session.processKeyEvent(pressed(KeyEvent.VK_2, '@', InputEvent.SHIFT_DOWN_MASK))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
+    assertThat(session.processKeyEvent(pressed(KeyEvent.VK_2, '@', InputEvent.SHIFT_DOWN_MASK)))
+      .isEqualTo(KeyEventProcessingResultDto.Unhandled)
     val result = session.processKeyEvent(typed('@', InputEvent.SHIFT_DOWN_MASK))
     assertThat(result).isInstanceOf(KeyEventProcessingResultDto.StringResult::class.java)
     assertThat((result as KeyEventProcessingResultDto.StringResult).string).isEqualTo(csi("50:64;2u"))
   }
 
   @Test
-  fun `AltGr text is left for KEY_TYPED, not swallowed as a Ctrl-Alt chord`() = runSessionTest { session, _, _ ->
+  fun `AltGr text is left for KEY_TYPED, not swallowed as a Ctrl-Alt chord`(): Unit = runSessionTest { session, _, _ ->
     // Windows AWT reports AltGr as Ctrl+Alt(+AltGraph) down, with keyChar already the AltGr symbol.
     val altGr = InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK or InputEvent.ALT_GRAPH_DOWN_MASK
     assertThat(session.processKeyEvent(pressed(KeyEvent.VK_5, '[', altGr))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
@@ -193,7 +197,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `AltGraph alone, without Ctrl, is also AltGr text`() = runSessionTest { session, _, _ ->
+  fun `AltGraph alone, without Ctrl, is also AltGr text`(): Unit = runSessionTest { session, _, _ ->
     // Linux reports a dedicated AltGr key as AltGraph alone, without synthesizing Ctrl.
     assertThat(session.processKeyEvent(pressed(KeyEvent.VK_5, '[', InputEvent.ALT_GRAPH_DOWN_MASK)))
       .isEqualTo(KeyEventProcessingResultDto.Unhandled)
@@ -204,7 +208,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `a real Ctrl+Alt chord with a control keyChar is not mistaken for AltGr text`() = runSessionTest { session, _, _ ->
+  fun `a real Ctrl+Alt chord with a control keyChar is not mistaken for AltGr text`(): Unit = runSessionTest { session, _, _ ->
     val result = session.processKeyEvent(pressed(KeyEvent.VK_A, Char(1), InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK))
     assertThat(result).isInstanceOf(KeyEventProcessingResultDto.BytesResult::class.java)
   }
@@ -212,7 +216,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   @Test
   fun `a real Ctrl+Alt chord with a printable keyChar is a chord, outside Windows`() {
     // Only Windows synthesizes AltGr as Ctrl+Alt; elsewhere isAltGraphDown alone carries it.
-    Assume.assumeFalse(SystemInfoRt.isWindows)
+    Assumptions.assumeFalse(SystemInfoRt.isWindows)
     runSessionTest { session, _, _ ->
       val result = session.processKeyEvent(pressed(KeyEvent.VK_A, 'a', InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK))
       assertThat(result).isInstanceOf(KeyEventProcessingResultDto.BytesResult::class.java)
@@ -220,14 +224,14 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `typed characters are sent as text`() = runSessionTest { session, _, _ ->
+  fun `typed characters are sent as text`(): Unit = runSessionTest { session, _, _ ->
     val result = session.processKeyEvent(typed('ф'))
     assertThat(result).isInstanceOf(KeyEventProcessingResultDto.StringResult::class.java)
     assertThat((result as KeyEventProcessingResultDto.StringResult).string).isEqualTo("ф")
   }
 
   @Test
-  fun `shifted characters are sent as text under the Kitty keyboard protocol`() = runSessionTest { session, connector, _ ->
+  fun `shifted characters are sent as text under the Kitty keyboard protocol`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi(">1u")) // fish pushes "disambiguate escape codes"
     for (ch in listOf('@', 'A', '?')) {
       val result = session.processKeyEvent(typed(ch, InputEvent.SHIFT_DOWN_MASK))
@@ -237,7 +241,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `key releases and bare modifier keys reach the shell only when the Kitty protocol asks`() = runSessionTest { session, connector, _ ->
+  fun `key releases and bare modifier keys reach the shell only when the Kitty protocol asks`(): Unit = runSessionTest { session, connector, _ ->
     fun leftShift(id: Int = KeyEvent.KEY_PRESSED): KeyEvent {
       val modifiers = if (id == KeyEvent.KEY_PRESSED) InputEvent.SHIFT_DOWN_MASK else 0
       return KeyEvent(eventSource, id, 0, modifiers, KeyEvent.VK_SHIFT, KeyEvent.CHAR_UNDEFINED, KeyEvent.KEY_LOCATION_LEFT)
@@ -263,7 +267,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `the release of AltGr text carries no Ctrl+Alt, as its press did not`() = runSessionTest { session, connector, _ ->
+  fun `the release of AltGr text carries no Ctrl+Alt, as its press did not`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi(">3u")) // disambiguate + report events
     val altGr = InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK or InputEvent.ALT_GRAPH_DOWN_MASK
     assertThat(session.processKeyEvent(pressed(KeyEvent.VK_Q, '@', altGr))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
@@ -274,7 +278,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `a focus loss forgets the held keys`() = runSessionTest { session, connector, _ ->
+  fun `a focus loss forgets the held keys`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi(">3u"))
     assertThat(session.processKeyEvent(pressed(KeyEvent.VK_A, 'a'))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
     assertThat(session.processKeyEvent(typed('a'))).isInstanceOf(KeyEventProcessingResultDto.StringResult::class.java)
@@ -285,22 +289,24 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   // ---- mode wiring: a mode the program sets reaches the encoder through the live terminal state ----
 
   @Test
-  fun `DECBKM switches Backspace between DEL and BS`() = runSessionTest { session, connector, _ ->
+  fun `DECBKM switches Backspace between DEL and BS`(): Unit = runSessionTest { session, connector, _ ->
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_BACK_SPACE, Char(8))))).isEqualTo(Char(127).toString())
     applyModes(connector, csi("?67h"))
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_BACK_SPACE, Char(8))))).isEqualTo(Char(8).toString())
-    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_BACK_SPACE, Char(8), InputEvent.CTRL_DOWN_MASK)))).isEqualTo(Char(127).toString())
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_BACK_SPACE, Char(8), InputEvent.CTRL_DOWN_MASK))))
+      .isEqualTo(Char(127).toString())
   }
 
   @Test
-  fun `modifyOtherKeys state 2 encodes a modified character as CSI 27`() = runSessionTest { session, connector, _ ->
+  fun `modifyOtherKeys state 2 encodes a modified character as CSI 27`(): Unit = runSessionTest { session, connector, _ ->
     applyModes(connector, csi(">4;2m"))
-    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_H, Char(8), InputEvent.CTRL_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK)))).isEqualTo(csi("27;6;72~"))
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_H, Char(8), InputEvent.CTRL_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK))))
+      .isEqualTo(csi("27;6;72~"))
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_P, Char(16), InputEvent.CTRL_DOWN_MASK)))).isEqualTo(csi("27;5;112~"))
   }
 
   @Test
-  fun `mode 1036 reset drops the ESC prefix of an alt chord`() = runSessionTest { session, connector, _ ->
+  fun `mode 1036 reset drops the ESC prefix of an alt chord`(): Unit = runSessionTest { session, connector, _ ->
     val options = TerminalOptionsProvider.instance
     val useOptionAsMetaKey = options.useOptionAsMetaKey
     options.useOptionAsMetaKey = true
@@ -315,7 +321,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   }
 
   @Test
-  fun `kitty flags push and pop`() = runSessionTest { session, connector, _ ->
+  fun `kitty flags push and pop`(): Unit = runSessionTest { session, connector, _ ->
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_ESCAPE, Char(27))))).isEqualTo(Char(27).toString())
     applyModes(connector, csi(">1u"))
     assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_ESCAPE, Char(27))))).isEqualTo(csi("27u"))
@@ -326,7 +332,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
   // ---- policy of this layer ----
 
   @Test
-  fun `the scroll-to-bottom flag follows the result path`() = runSessionTest { session, connector, _ ->
+  fun `the scroll-to-bottom flag follows the result path`(): Unit = runSessionTest { session, connector, _ ->
     // "Scroll to the bottom on typing" is on by default: a navigation key, typed text and a chord scroll,
     // a function key and a release do not.
     assertThat(session.processKeyEvent(pressed(KeyEvent.VK_UP)).shouldScrollToBottom).isTrue()
@@ -341,27 +347,28 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   @Test
   fun `a command chord types nothing on macOS and stays with the IDE`() {
-    Assume.assumeTrue(SystemInfoRt.isMac)
+    Assumptions.assumeTrue(SystemInfoRt.isMac)
     runSessionTest { session, _, _ ->
-      assertThat(session.processKeyEvent(pressed(KeyEvent.VK_B, 'b', InputEvent.META_DOWN_MASK))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
+      assertThat(session.processKeyEvent(pressed(KeyEvent.VK_B, 'b', InputEvent.META_DOWN_MASK)))
+        .isEqualTo(KeyEventProcessingResultDto.Unhandled)
       assertThat(session.processKeyEvent(typed('b', InputEvent.META_DOWN_MASK))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
     }
   }
 
   @Test
-  fun `key releases are left to the IDE`() = runSessionTest { session, _, _ ->
+  fun `key releases are left to the IDE`(): Unit = runSessionTest { session, _, _ ->
     val release = KeyEvent(eventSource, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_UP, KeyEvent.CHAR_UNDEFINED)
     assertThat(session.processKeyEvent(release)).isEqualTo(KeyEventProcessingResultDto.Unhandled)
   }
 
   @Test
-  fun `the Menu key is left to the IDE, which opens the context menu`() = runSessionTest { session, _, _ ->
+  fun `the Menu key is left to the IDE, which opens the context menu`(): Unit = runSessionTest { session, _, _ ->
     assertThat(session.processKeyEvent(pressed(KeyEvent.VK_CONTEXT_MENU))).isEqualTo(KeyEventProcessingResultDto.Unhandled)
   }
 
   @Test
   fun `cmd and option arrows follow macOS natural text editing`() {
-    Assume.assumeTrue(SystemInfoRt.isMac)
+    Assumptions.assumeTrue(SystemInfoRt.isMac)
     runSessionTest { session, _, _ ->
       assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_LEFT, modifiers = InputEvent.META_DOWN_MASK))))
         .isEqualTo(Char(1).toString()) // Ctrl+A: line start
@@ -376,7 +383,7 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   @Test
   fun `cmd+backspace kills the line`() {
-    Assume.assumeTrue(SystemInfoRt.isMac)
+    Assumptions.assumeTrue(SystemInfoRt.isMac)
     runSessionTest { session, _, _ ->
       assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_BACK_SPACE, '\b', InputEvent.META_DOWN_MASK))))
         .isEqualTo(Char(21).toString()) // Ctrl+U: kill line, not plain Backspace

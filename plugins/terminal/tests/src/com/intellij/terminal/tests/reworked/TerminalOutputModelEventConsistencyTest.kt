@@ -9,7 +9,7 @@ import com.intellij.terminal.tests.reworked.util.outputPattern
 import com.intellij.terminal.tests.reworked.util.updateContent
 import com.intellij.testFramework.common.DEFAULT_TEST_TIMEOUT
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.asDisposable
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.block.output.TerminalOutputHighlightingsSnapshot
@@ -18,65 +18,62 @@ import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.TerminalOutputModelListener
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalOutputModelEventConsistencyTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalOutputModelEventConsistencyTest {
 
   @Test
-  fun `first content update`() = consistencyTest { sut ->
+  fun `first content update`(): Unit = consistencyTest { sut ->
     sut.updateContent(0L, outputPattern("text\n"))
   }
 
   @Test
-  fun `several content updates`() = consistencyTest { sut ->
+  fun `several content updates`(): Unit = consistencyTest { sut ->
     sut.updateContent(0L, outputPattern("text1\n"))
     sut.updateContent(1L, outputPattern("text2\n"))
   }
 
   @Test
-  fun `automatically adding empty lines on content update`() = consistencyTest { sut ->
+  fun `automatically adding empty lines on content update`(): Unit = consistencyTest { sut ->
     sut.updateContent(0L, outputPattern("text1\n"))
     sut.updateContent(999L, outputPattern("text2\n"))
   }
 
   @Test
-  fun `automatically adding empty lines on cursor update`() = consistencyTest { sut ->
+  fun `automatically adding empty lines on cursor update`(): Unit = consistencyTest { sut ->
     sut.updateContent(0L, outputPattern("text1\n"))
     sut.updateCursorPosition(999L, 0)
   }
 
   @Test
-  fun `automatically adding spaces on cursor update`() = consistencyTest { sut ->
+  fun `automatically adding spaces on cursor update`(): Unit = consistencyTest { sut ->
     sut.updateContent(0L, outputPattern("text1\n"))
     sut.updateCursorPosition(999L, 100500)
   }
 
   @Test
-  fun `trimming - no highlightings`() = consistencyTest(maxLength = 5) { sut ->
+  fun `trimming - no highlightings`(): Unit = consistencyTest(maxLength = 5) { sut ->
     sut.updateContent(0L, outputPattern("01234"))
     sut.updateContent(0L, outputPattern("0123456789"))
   }
 
   @Test
-  fun `trimming - with highlightings`() = consistencyTest(maxLength = 5) { sut ->
+  fun `trimming - with highlightings`(): Unit = consistencyTest(maxLength = 5) { sut ->
     sut.updateContent(0L, outputPattern("<s1>01234</s1>"))
     sut.updateContent(0L, outputPattern("01234<s1>56789</s1>"))
     sut.updateContent(3L, outputPattern("<s1>a</s1>"))
   }
 
   @Test
-  fun `clear - with highlightings`() = consistencyTest { sut ->
+  fun `clear - with highlightings`(): Unit = consistencyTest { sut ->
     sut.updateContent(0L, outputPattern("01"))
     sut.updateContent(1L, outputPattern("<s1>23</s1>"))
     sut.updateContent(0L, outputPattern(""))
   }
 
   @Test
-  fun `trim then clear - with highlightings`() = consistencyTest(maxLength = 10) { sut ->
+  fun `trim then clear - with highlightings`(): Unit = consistencyTest(maxLength = 10) { sut ->
     sut.updateContent(0L, outputPattern("01"))
     sut.updateContent(1L, outputPattern("<s1>23</s1>"))
     sut.updateContent(2L, outputPattern("4<s1>5</s1>"))

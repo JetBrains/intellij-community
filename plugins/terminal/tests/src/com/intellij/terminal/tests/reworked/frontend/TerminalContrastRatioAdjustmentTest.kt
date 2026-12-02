@@ -3,7 +3,7 @@ package com.intellij.terminal.tests.reworked.frontend
 import com.intellij.ui.ColorUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.Color
 
 /**

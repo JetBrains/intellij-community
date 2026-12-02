@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.block
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.terminal.completion.spec.ShellCommandExecutor
 import com.intellij.terminal.completion.spec.ShellCommandResult
@@ -8,22 +9,19 @@ import com.intellij.terminal.completion.spec.ShellRuntimeDataGenerator
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.getCommandResultFuture
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandlineToExecuteWithoutAddingToHistory
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.UsefulTestCase.assertNotEmpty
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
 import com.intellij.testFramework.utils.io.deleteRecursively
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.toShellName
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCommandSpecsProvider
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators.availableCommandsGenerator
@@ -34,46 +32,46 @@ import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellEnvBasedGe
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellRuntimeContextImpl
 import org.jetbrains.plugins.terminal.block.session.BlockTerminalSession
 import org.jetbrains.plugins.terminal.util.ShellType
-import org.junit.Assume
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(Parameterized::class)
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("shells")
 internal class ShellBaseGeneratorsTest(private val shellPath: Path) {
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(projectRule, disposableRule)
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun shells(): List<Path> = TerminalSessionTestUtil.getShellPaths()
   }
 
-  @Before
+  @BeforeEach
   fun removeAllCommandSpecProviders() {
     // Remove all command spec providers to not load command specs in these tests and make them faster.
     // They are requested in availableCommandsGenerator, but we don't really need them for these tests.
-    ExtensionTestUtil.maskExtensions(ShellCommandSpecsProvider.EP_NAME, emptyList(), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(ShellCommandSpecsProvider.EP_NAME, emptyList(), testDisposable)
   }
 
   @Test
   fun `get all files from directory`() {
-    val session = TerminalSessionTestUtil.startBlockTerminalSession(projectRule.project, shellPath.toString(), disposableRule.disposable)
-    Assume.assumeTrue(session.isBashZshPwsh())
+    val session = TerminalSessionTestUtil.startBlockTerminalSession(projectFixture.get(), shellPath.toString(), testDisposable)
+    Assumptions.assumeTrue(session.isBashZshPwsh())
     val testDirectory = createTempDirectory(prefix = "runtime_data")
-    Disposer.register(disposableRule.disposable) { testDirectory.deleteRecursively() }
+    Disposer.register(testDisposable) { testDirectory.deleteRecursively() }
 
     val expected = listOf(
       file("abcde.txt"),
@@ -91,22 +89,22 @@ internal class ShellBaseGeneratorsTest(private val shellPath: Path) {
     val suggestions = runGenerator(session, fileSuggestionsGenerator(), typedPrefix) ?: emptyList()
     val actualNames = suggestions.filter { !it.isHidden }.map { it.name }.filter { it.isNotEmpty() }
     val expectedNames = expected.map { it.toString() }
-    UsefulTestCase.assertSameElements(actualNames, expectedNames)
+    assertThat(actualNames).containsExactlyInAnyOrderElementsOf(expectedNames)
   }
 
   @Test
   fun `get available commands`() {
-    val session = TerminalSessionTestUtil.startBlockTerminalSession(projectRule.project, shellPath.toString(), disposableRule.disposable)
-    Assume.assumeTrue(session.isBashZshPwsh())
+    val session = TerminalSessionTestUtil.startBlockTerminalSession(projectFixture.get(), shellPath.toString(), testDisposable)
+    Assumptions.assumeTrue(session.isBashZshPwsh())
 
     val commands = runGenerator(session, availableCommandsGenerator())
-    assertNotEmpty(commands)
+    assertThat(commands).isNotEmpty()
   }
 
   @Test
   fun `get aliases`() {
-    val session = TerminalSessionTestUtil.startBlockTerminalSession(projectRule.project, shellPath.toString(), disposableRule.disposable)
-    Assume.assumeTrue(session.isBashZshPwsh())
+    val session = TerminalSessionTestUtil.startBlockTerminalSession(projectFixture.get(), shellPath.toString(), testDisposable)
+    Assumptions.assumeTrue(session.isBashZshPwsh())
 
     // Execute a command to create a custom alias
     val aliasName = "myCustomTestAlias"
@@ -117,11 +115,11 @@ internal class ShellBaseGeneratorsTest(private val shellPath: Path) {
     val resultFuture = getCommandResultFuture(session)
     session.sendCommandlineToExecuteWithoutAddingToHistory(createAliasCommand)
     val commandResult = resultFuture.get(5, TimeUnit.SECONDS)
-    assertEquals("Add alias command failed: $commandResult", 0, commandResult.exitCode)
+    assertEquals(0, commandResult.exitCode, "Add alias command failed: $commandResult")
 
     // Check that we are able to retrieve the created alias
     val aliases = runGenerator(session, aliasesGenerator()) ?: emptyMap()
-    assertTrue("Created alias is not found: $aliases", aliases.contains(aliasName))
+    assertTrue(aliases.contains(aliasName), "Created alias is not found: $aliases")
   }
 
   private fun <T : Any> runGenerator(

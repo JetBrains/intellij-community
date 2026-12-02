@@ -25,7 +25,7 @@ import com.intellij.terminal.backend.hyperlinks.filter.TerminalGenericFileFilter
 import org.apache.commons.lang3.RandomStringUtils
 import org.assertj.core.api.Assertions
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalFileHyperlinkInfo
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import kotlin.random.Random
 
@@ -34,7 +34,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   private val project = mock(Project::class.java)
 
   @Test
-  fun `lonely slashes are not highlighted`() =
+  fun `lonely slashes are not highlighted`(): Unit =
     getFilterResultAndCheckHighlightPositions("hello / world, hello \\ world", listOf(),false).checkFileLinks()
 
   @Test
@@ -66,12 +66,12 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `short names are highlighted`() =
+  fun `short names are highlighted`(): Unit =
     getFilterResultAndCheckHighlightPositions("hello /a world", listOf("/a"),false)
       .checkFileLinks("/a")
 
   @Test
-  fun `short Windows names are highlighted`() =
+  fun `short Windows names are highlighted`(): Unit =
     getFilterResultAndCheckHighlightPositions("hello C:\\ C:\\b world C:\\d", listOf("C:\\", "C:\\b"), false, windows = true)
       .checkFileLinks("C:\\", "C:\\b")
 
@@ -96,7 +96,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `nonexisting paths cancel early`() =
+  fun `nonexisting paths cancel early`(): Unit =
     getFilterResultAndCheckHighlightPositions("This /is/not/a path /path/to/file", listOf("/path/to/file"), checkHighlights = false)
       .checkFileLinks("/path/to/file")
 
@@ -140,7 +140,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `pseudo file systems are not linked`() =
+  fun `pseudo file systems are not linked`(): Unit =
     getFilterResultAndCheckHighlightPositions(
       "echo /dev /dev/fd /dev/monotonic /proc/cpuinfo /sys/class/net /development/notes.txt /tmp",
       listOf("/dev/fd", "/dev/monotonic", "/proc/cpuinfo", "/sys/class/net", "/development/notes.txt", "/tmp"),
@@ -148,18 +148,18 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     ).checkFileLinks("/development/notes.txt", "/tmp")
 
   @Test
-  fun `pseudo file system names on a Windows drive are linked`() =
+  fun `pseudo file system names on a Windows drive are linked`(): Unit =
     getFilterResultAndCheckHighlightPositions(
       "see C:\\dev\\file and C:\\proc\\file", listOf("C:\\dev\\file", "C:\\proc\\file"), checkHighlights = false, windows = true
     ).checkFileLinks("C:\\dev\\file", "C:\\proc\\file")
 
   @Test
-  fun `path with space in the first segment is not cancelled early`() =
+  fun `path with space in the first segment is not cancelled early`(): Unit =
     getFilterResultAndCheckHighlightPositions("blah /with space blah", listOf("/with space"), checkHighlights = false)
       .checkFileLinks("/with space")
 
   @Test
-  fun `Windows path with space in the first segment is not cancelled early`() =
+  fun `Windows path with space in the first segment is not cancelled early`(): Unit =
     getFilterResultAndCheckHighlightPositions("blah C:\\with space blah", listOf("C:\\with space"), checkHighlights = false, windows = true)
       .checkFileLinks("C:\\with space")
 
@@ -176,12 +176,12 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `Windows path is not recognized in a Posix environment`() =
+  fun `Windows path is not recognized in a Posix environment`(): Unit =
     getFilterResultAndCheckHighlightPositions("Cannot open C:\\path\\to\\file", listOf("/path/to/file"), checkHighlights = false)
       .checkFileLinks()
 
   @Test
-  fun `recognize path with space in a middle segment when the prefix before the space does not exist`() =
+  fun `recognize path with space in a middle segment when the prefix before the space does not exist`(): Unit =
     getFilterResultAndCheckHighlightPositions("""
     | blah blah /path/to/my dir/file blah blah
                 ^^^^^^^^^^^^^^^^^^^^
@@ -189,17 +189,17 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     .checkFileLinks("/path/to/my dir/file")
 
   @Test
-  fun `recognize path at the end of a line without a line break`() =
+  fun `recognize path at the end of a line without a line break`(): Unit =
     getFilterResultAndCheckHighlightPositions("blah blah /path/to/file", listOf("/path/to/file"), checkHighlights = false, lineBreak = "")
       .checkFileLinks("/path/to/file")
 
   @Test
-  fun `recognize Windows path at the end of a line without a line break`() =
+  fun `recognize Windows path at the end of a line without a line break`(): Unit =
     getFilterResultAndCheckHighlightPositions("blah blah C:\\path\\to\\file", listOf("C:\\path\\to\\file"), checkHighlights = false, windows = true, lineBreak = "")
       .checkFileLinks("C:\\path\\to\\file")
 
   @Test
-  fun `take longest path with spaces at the end of a line without a line break`() =
+  fun `take longest path with spaces at the end of a line without a line break`(): Unit =
     getFilterResultAndCheckHighlightPositions("In folder /work projects 2", listOf("/work projects", "/work projects 2"), checkHighlights = false, lineBreak = "")
       .checkFileLinks("/work projects 2")
 
@@ -212,56 +212,56 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `recognize simple Linux path`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize simple Linux path`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file
       ^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file"))
     .checkFileLinks("/path/to/file")
 
   @Test
-  fun `recognize simple Windows path`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize simple Windows path`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | C:\path\to\file
       ^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("""C:\path\to\file"""), windows = true)
     .checkFileLinks("""C:\path\to\file""")
 
   @Test
-  fun `recognize simple Windows path with forward slashes`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize simple Windows path with forward slashes`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | C:/path/to/file
       ^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("""C:/path/to/file"""), windows = true)
     .checkFileLinks("""C:/path/to/file""")
 
   @Test
-  fun `recognize path with line number`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with line number`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file.c:3
       ^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.c"))
     .checkFileLinks("/path/to/file.c")
 
   @Test
-  fun `a huge line number is not a part of link`() = getFilterResultAndCheckHighlightPositions("""
+  fun `a huge line number is not a part of link`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file.c:99999999999999999
       ^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.c"))
     .checkFileLinks("/path/to/file.c")
 
   @Test
-  fun `recognize path with line number and column`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with line number and column`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file.c:3:7
       ^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.c"))
     .checkFileLinks("/path/to/file.c")
 
   @Test
-  fun `recognize path in middle of a line`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path in middle of a line`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah /path/to/file blah blah
                 ^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file"))
     .checkFileLinks("/path/to/file")
 
   @Test
-  fun `recognize multiple paths in a line`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize multiple paths in a line`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah /path/to/file blah blah /another/path/to/file
                 ^^^^^^^^^^^^^           ^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file", "/another/path/to/file"))
@@ -271,35 +271,35 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     )
 
   @Test
-  fun `recognize path with line number and column in parenthesis`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with line number and column in parenthesis`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file.kt: (3, 7): No value passed for parameter 'silent'
       ^^^^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.kt"))
     .checkFileLinks("/path/to/file.kt")
 
   @Test
-  fun `recognize path with space`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with space`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah /path/to/file/with space blah blah
                 ^^^^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file/with space"))
     .checkFileLinks("/path/to/file/with space")
 
   @Test
-  fun `recognize path with space and numbers`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with space and numbers`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah /path/to/file/with space:3:7 blah blah
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file/with space"))
     .checkFileLinks("/path/to/file/with space")
 
   @Test
-  fun `recognize path with space and numbers parenthesis Windows`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with space and numbers parenthesis Windows`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah C:\path\to\file\with space.kt: (3, 7): blah blah
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("""C:\path\to\file\with space.kt"""), windows = true)
     .checkFileLinks("""C:\path\to\file\with space.kt""")
 
   @Test
-  fun `multiple lines and multiple links`() = getFilterResultAndCheckHighlightPositions("""
+  fun `multiple lines and multiple links`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah /path/to/file1 blah blah /path/to/file2:3.
                 ^^^^^^^^^^^^^^           ^^^^^^^^^^^^^^^^
     | blah blah blah /path/to/file3:1:2: error: blah blah /path/to/file4
@@ -313,7 +313,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     )
 
   @Test
-  fun `skip nonexisting files`() = getFilterResultAndCheckHighlightPositions("""
+  fun `skip nonexisting files`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/existing/file and /path/to/missing/file
       ^^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/existing/file"))
@@ -322,14 +322,14 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
       )
 
   @Test
-  fun `a named pipe or a device gets no link`() = getFilterResultAndCheckHighlightPositions("""
+  fun `a named pipe or a device gets no link`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /tmp/ht-fifo /dev/null /tmp/ht-q/a.txt
                              ^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/tmp/ht-q/a.txt"), otherKindPaths = listOf("/tmp/ht-fifo", "/dev/null"))
     .checkFileLinks("/tmp/ht-q/a.txt")
 
   @Test
-  fun `path in quotes or brackets, or with trailing punctuation`() = getFilterResultAndCheckHighlightPositions("""
+  fun `path in quotes or brackets, or with trailing punctuation`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "/tmp/ht-q/a.txt"
        ^^^^^^^^^^^^^^^
     | '/tmp/ht-q/a.txt'
@@ -354,7 +354,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     .checkFileLinks(*Array(10) { "/tmp/ht-q/a.txt" })
 
   @Test
-  fun `Windows path in quotes or brackets, or with a trailing dot`() = getFilterResultAndCheckHighlightPositions("""
+  fun `Windows path in quotes or brackets, or with a trailing dot`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "C:\path\to\file"
        ^^^^^^^^^^^^^^^
     | (C:\path\to\file)
@@ -397,7 +397,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `path with a position in brackets`() = getFilterResultAndCheckHighlightPositions("""
+  fun `path with a position in brackets`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | [/path/to/file.md:10]
        ^^^^^^^^^^^^^^^^^^^
     | (/path/to/file.md:10:2)
@@ -406,56 +406,56 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     .checkFileLinks("/path/to/file.md", "/path/to/file.md")
 
   @Test
-  fun `Windows path with a position in parentheses`() = getFilterResultAndCheckHighlightPositions("""
+  fun `Windows path with a position in parentheses`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | (C:\path\to\file:10:2)
        ^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("""C:\path\to\file"""), windows = true)
     .checkFileLinks("""C:\path\to\file""")
 
   @Test
-  fun `quoted path with spaces and trailing punctuation`() = getFilterResultAndCheckHighlightPositions("""
+  fun `quoted path with spaces and trailing punctuation`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | open "/tmp/my dir/a.txt".
             ^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/tmp/my dir/a.txt"))
     .checkFileLinks("/tmp/my dir/a.txt")
 
   @Test
-  fun `path that ends with a bracket keeps it`() = getFilterResultAndCheckHighlightPositions("""
+  fun `path that ends with a bracket keeps it`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "/tmp/Copy (1)"
        ^^^^^^^^^^^^^
   """.trimIndent(), listOf("/tmp/Copy (1)"))
     .checkFileLinks("/tmp/Copy (1)")
 
   @Test
-  fun `path that ends with a dot wins over its prefix`() = getFilterResultAndCheckHighlightPositions("""
+  fun `path that ends with a dot wins over its prefix`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "/tmp/dir."
        ^^^^^^^^^
   """.trimIndent(), listOf("/tmp/dir.", "/tmp/dir"))
     .checkFileLinks("/tmp/dir.")
 
   @Test
-  fun `trailing dot is dropped when only the prefix exists`() = getFilterResultAndCheckHighlightPositions("""
+  fun `trailing dot is dropped when only the prefix exists`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "/tmp/dir."
        ^^^^^^^^
   """.trimIndent(), listOf("/tmp/dir"))
     .checkFileLinks("/tmp/dir")
 
   @Test
-  fun `quote after a directory with a trailing separator`() = getFilterResultAndCheckHighlightPositions("""
+  fun `quote after a directory with a trailing separator`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "/tmp/dir/"
        ^^^^^^^^^
   """.trimIndent(), listOf("/tmp/dir/file"))
     .checkFileLinks("/tmp/dir")
 
   @Test
-  fun `position after a closing quote belongs to the text`() = getFilterResultAndCheckHighlightPositions("""
+  fun `position after a closing quote belongs to the text`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "/tmp/a.txt":10 and /tmp/a.txt:10:2
        ^^^^^^^^^^         ^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/tmp/a.txt"))
     .checkFileLinks("/tmp/a.txt", "/tmp/a.txt")
 
   @Test
-  fun `quoted home-relative path`() = getFilterResultAndCheckHighlightPositions("""
+  fun `quoted home-relative path`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | "~/foo"
        ^^^^^
   """.trimIndent(), listOf("/Users/testuser/foo"), homeDirectory = "/Users/testuser")
@@ -478,20 +478,20 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `path followed by a file type marker or a pipe`() = getFilterResultAndCheckHighlightPositions("""
+  fun `path followed by a file type marker or a pipe`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /usr/bin/zsh* | /tmp/ht-q/a.txt|
       ^^^^^^^^^^^^    ^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/usr/bin/zsh", "/tmp/ht-q/a.txt"))
     .checkFileLinks("/usr/bin/zsh", "/tmp/ht-q/a.txt")
 
   @Test
-  fun `ignore slashes from progress indicators`() = getFilterResultAndCheckHighlightPositions("""
+  fun `ignore slashes from progress indicators`(): Unit = getFilterResultAndCheckHighlightPositions("""
       | [1,234 / 5,678] Doing Something Important
   """.trimIndent(), listOf())
       .checkFileLinks()
 
   @Test
-  fun `take longest path when prefix with spaces exists`() = getFilterResultAndCheckHighlightPositions("""
+  fun `take longest path when prefix with spaces exists`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | blah blah C:\path\to\file\with space\and no more.kt: (5, 71): blah blah
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     | blah blah C:\path\to\file\with space and more.kt: (3, 7): blah blah
@@ -503,7 +503,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
       )
 
   @Test
-  fun `real world case 1`() = getFilterResultAndCheckHighlightPositions("""
+  fun `real world case 1`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | FAILURE: Build failed with an exception.
     |
     | * What went wrong:
@@ -560,61 +560,61 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   }
 
   @Test
-  fun `recognize path with line range`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with line range`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file.c:10-20
       ^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.c"))
     .checkFileLinks("/path/to/file.c")
 
   @Test
-  fun `recognize path with single digit line range`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with single digit line range`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file.c:1-5
       ^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.c"))
     .checkFileLinks("/path/to/file.c")
 
   @Test
-  fun `recognize path with line range at end of sentence`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with line range at end of sentence`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | error in /path/to/file.c:10-20.
                ^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file.c"))
     .checkFileLinks("/path/to/file.c")
 
   @Test
-  fun `recognize path with line range in middle of text`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize path with line range in middle of text`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | see /path/to/file:5-10 for details
           ^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file"))
     .checkFileLinks("/path/to/file")
 
   @Test
-  fun `recognize Windows path with line range`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize Windows path with line range`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | C:\path\to\file.txt:10-14
       ^^^^^^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("""C:\path\to\file.txt"""), windows = true)
     .checkFileLinks("""C:\path\to\file.txt""")
 
   @Test
-  fun `recognize multiple paths with line ranges`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize multiple paths with line ranges`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | Compare /path/to/file1:1-5 with /path/to/file2:10-20
               ^^^^^^^^^^^^^^^^^^      ^^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file1", "/path/to/file2"))
     .checkFileLinks("/path/to/file1", "/path/to/file2")
 
   @Test
-  fun `recognize mixed formats with line ranges and line column`() = getFilterResultAndCheckHighlightPositions("""
+  fun `recognize mixed formats with line ranges and line column`(): Unit = getFilterResultAndCheckHighlightPositions("""
     | /path/to/file1:10-20 and /path/to/file2:5:10
       ^^^^^^^^^^^^^^^^^^^^     ^^^^^^^^^^^^^^^^^^^
   """.trimIndent(), listOf("/path/to/file1", "/path/to/file2"))
     .checkFileLinks("/path/to/file1", "/path/to/file2")
 
   @Test
-  fun `malformed line range without end line falls back to start line`() =
+  fun `malformed line range without end line falls back to start line`(): Unit =
     getFilterResultAndCheckHighlightPositions("error in /path/to/file:10- see details\n", listOf("/path/to/file"), checkHighlights = false)
       .checkFileLinks("/path/to/file")
 
   @Test
-  fun `malformed line range with non-numeric end falls back to start line`() =
+  fun `malformed line range with non-numeric end falls back to start line`(): Unit =
     getFilterResultAndCheckHighlightPositions("error in /path/to/file:10-abc see details\n", listOf("/path/to/file"), checkHighlights = false)
       .checkFileLinks("/path/to/file")
 
@@ -661,7 +661,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
   // Home-relative path tests
 
   @Test
-  fun `recognize home-relative path`() =
+  fun `recognize home-relative path`(): Unit =
     getFilterResultAndCheckHighlightPositions("""
       | ~/IdeaProjects/file
         ^^^^^^^^^^^^^^^^^^^
@@ -669,7 +669,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
       .checkFileLinks("/Users/testuser/IdeaProjects/file")
 
   @Test
-  fun `recognize home-relative path with line and column`() =
+  fun `recognize home-relative path with line and column`(): Unit =
     getFilterResultAndCheckHighlightPositions("""
       | ~/IdeaProjects/file.kt:3:7
         ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -677,7 +677,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
       .checkFileLinks("/Users/testuser/IdeaProjects/file.kt")
 
   @Test
-  fun `recognize home-relative path with backslash separator`() =
+  fun `recognize home-relative path with backslash separator`(): Unit =
     getFilterResultAndCheckHighlightPositions("""
       | ~\IdeaProjects\file
         ^^^^^^^^^^^^^^^^^^^
@@ -685,7 +685,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
       .checkFileLinks("""C:\Users\testuser\IdeaProjects\file""")
 
   @Test
-  fun `recognize multiple home-relative paths in a line`() =
+  fun `recognize multiple home-relative paths in a line`(): Unit =
     getFilterResultAndCheckHighlightPositions(
       "Compare ~/foo with ~/bar",
       listOf("/Users/testuser/foo", "/Users/testuser/bar"),
@@ -694,17 +694,17 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     ).checkFileLinks("/Users/testuser/foo", "/Users/testuser/bar")
 
   @Test
-  fun `home-relative path is not resolved without a filter context`() =
+  fun `home-relative path is not resolved without a filter context`(): Unit =
     getFilterResultAndCheckHighlightPositions("~/IdeaProjects/file", emptyList(), checkHighlights = false)
       .checkFileLinks()
 
   @Test
-  fun `tilde not followed by a separator is not treated as a home path`() =
+  fun `tilde not followed by a separator is not treated as a home path`(): Unit =
     getFilterResultAndCheckHighlightPositions("~notahome and a lonely ~", emptyList(), checkHighlights = false, homeDirectory = "/Users/testuser")
       .checkFileLinks()
 
   @Test
-  fun `recognize bare home directory`() =
+  fun `recognize bare home directory`(): Unit =
     getFilterResultAndCheckHighlightPositions("""
       | ~/
         ^^
@@ -712,12 +712,12 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
       .checkFileLinks("/Users/testuser/")
 
   @Test
-  fun `recognize bare home directory in the middle of a sentence`() =
+  fun `recognize bare home directory in the middle of a sentence`(): Unit =
     getFilterResultAndCheckHighlightPositions("cd ~/ to go home", listOf("/Users/testuser/"), checkHighlights = false, homeDirectory = "/Users/testuser")
       .checkFileLinks("/Users/testuser/")
 
   @Test
-  fun `recognize home-relative path with line number and column in parenthesis`() =
+  fun `recognize home-relative path with line number and column in parenthesis`(): Unit =
     getFilterResultAndCheckHighlightPositions(
       "~/IdeaProjects/file.kt: (3, 7): No value passed for parameter 'silent'",
       listOf("/Users/testuser/IdeaProjects/file.kt"),
@@ -726,7 +726,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     ).checkFileLinks("/Users/testuser/IdeaProjects/file.kt")
 
   @Test
-  fun `recognize home-relative path with space`() =
+  fun `recognize home-relative path with space`(): Unit =
     getFilterResultAndCheckHighlightPositions(
       "blah blah ~/IdeaProjects/with space blah blah",
       listOf("/Users/testuser/IdeaProjects/with space"),
@@ -735,7 +735,7 @@ internal class TerminalGenericFileFilterAbsolutePathTest {
     ).checkFileLinks("/Users/testuser/IdeaProjects/with space")
 
   @Test
-  fun `recognize home-relative path with line range`() =
+  fun `recognize home-relative path with line range`(): Unit =
     getFilterResultAndCheckHighlightPositions(
       "~/IdeaProjects/file.c:10-20",
       listOf("/Users/testuser/IdeaProjects/file.c"),

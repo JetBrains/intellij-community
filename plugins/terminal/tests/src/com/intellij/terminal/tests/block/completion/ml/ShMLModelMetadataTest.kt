@@ -2,7 +2,7 @@
 package com.intellij.terminal.tests.block.completion.ml
 
 import com.intellij.terminal.completion.ml.ShMLRankingProvider
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 internal class ShMLModelMetadataTest {
   @Test

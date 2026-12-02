@@ -5,7 +5,7 @@ import org.jetbrains.plugins.terminal.session.ShellName
 import org.jetbrains.plugins.terminal.session.guessShellName
 import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 internal class ShellNameTest {
   @Test

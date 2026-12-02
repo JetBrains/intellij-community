@@ -1,6 +1,7 @@
 package com.intellij.terminal.tests.reworked.frontend.completion
 
 import com.intellij.codeInsight.lookup.LookupManager
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
@@ -10,7 +11,9 @@ import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompleti
 import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionPopupTest.Companion.MAX_ITEMS_COUNT
 import com.intellij.terminal.tests.reworked.util.EchoingTerminalSession
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
 import com.intellij.testFramework.utils.io.deleteRecursively
@@ -24,17 +27,20 @@ import org.jetbrains.plugins.terminal.block.util.TerminalDataContextUtils.isRewo
 import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
-import org.junit.Assert.assertNotEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 
-@RunWith(JUnit4::class)
-class TerminalCompletionPopupTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class TerminalCompletionPopupTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   val testCommandSpec = ShellCommandSpec("test_cmd") {
     subcommands {
@@ -81,35 +87,34 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completions list filtered on typing`() = doTest { fixture ->
+  fun `test completions list filtered on typing`(): Unit = doTest { fixture ->
     fixture.type("test_cmd ")
     fixture.callCompletionPopup()
     assertEquals(true, fixture.isLookupActive())
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("bind", "branch", "build", "set", "show", "start", "status", "stop", "sync"))
+    assertThat(fixture.getLookupElements().map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("bind", "branch", "build", "set", "show", "start", "status", "stop", "sync"))
 
     fixture.type("s")
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("set", "show", "start", "status", "stop", "sync"))
+    assertThat(fixture.getLookupElements().map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("set", "show", "start", "status", "stop", "sync"))
 
     fixture.type("t")
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
   }
 
   @Test
-  fun `test completion popup shows for command starting with space`() = doTest { fixture ->
+  fun `test completion popup shows for command starting with space`(): Unit = doTest { fixture ->
     fixture.type(" test_cmd ")
     fixture.callCompletionPopup()
     assertEquals(true, fixture.isLookupActive())
   }
 
   @Test
-  fun `test selection returns to original item after down and up actions`() = doTest { fixture ->
+  fun `test selection returns to original item after down and up actions`(): Unit = doTest { fixture ->
     fixture.type("test_cmd ")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("bind", "branch", "build", "set", "show", "start", "status", "stop", "sync"))
+    assertThat(fixture.getLookupElements().map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("bind", "branch", "build", "set", "show", "start", "status", "stop", "sync"))
 
     val firstElement = fixture.getCurrentItem()
     fixture.downCompletionPopup()
@@ -122,23 +127,22 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completion list is re-filtered when caret moves over prefix to the left, right`() = doTest { fixture ->
+  fun `test completion list is re-filtered when caret moves over prefix to the left, right`(): Unit = doTest { fixture ->
     fixture.type("test_cmd ")
     fixture.callCompletionPopup()
 
     fixture.type("sta")
     val startResult = fixture.getLookupElements()
-    assertSameElements(startResult.map { it.lookupString }, listOf("start", "status"))
+    assertThat(startResult.map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status"))
 
     fixture.pressLeft()
     val afterFirstLeftResult = fixture.getLookupElements()
-    assertSameElements(afterFirstLeftResult.map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(afterFirstLeftResult.map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.pressLeft()
     val afterSecondLeftResult = fixture.getLookupElements()
-    assertSameElements(afterSecondLeftResult.map { it.lookupString },
-                       listOf("set", "show", "start", "status", "stop", "sync"))
+    assertThat(afterSecondLeftResult.map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("set", "show", "start", "status", "stop", "sync"))
 
     fixture.pressRight()
     val afterRightResult = fixture.getLookupElements()
@@ -150,41 +154,38 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test lookup remains active when caret moves into text typed before call popup`() = doTest { fixture ->
+  fun `test lookup remains active when caret moves into text typed before call popup`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
 
     val startResult = fixture.getLookupElements().map { it.lookupString }
-    assertSameElements(startResult, listOf("start", "status", "stop"))
+    assertThat(startResult).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
     fixture.pressLeft()
     fixture.awaitLookupElementsEqual("set", "show", "start", "status", "stop", "sync")
 
     fixture.pressRight()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString }, startResult)
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(startResult)
   }
 
   @Test
-  fun `test completion list is correctly re-filtered after pressing backspace`() = doTest { fixture ->
+  fun `test completion list is correctly re-filtered after pressing backspace`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
 
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.type("a")
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status"))
 
     fixture.pressBackspace()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.pressBackspace()
     fixture.awaitLookupElementsEqual("set", "show", "start", "status", "stop", "sync")
   }
 
   @Test
-  fun `test completion popup is reopened on any prefix change when suggestions count reach the limit`() = doTest { fixture ->
+  fun `test completion popup is reopened on any prefix change when suggestions count reach the limit`(): Unit = doTest { fixture ->
     fixture.type("test_cmd build a")
     fixture.callCompletionPopup()
     fixture.awaitLookupElementsSatisfy { items ->
@@ -223,7 +224,7 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completion popup closes on empty prefix after pressing backspace`() = doTest { fixture ->
+  fun `test completion popup closes on empty prefix after pressing backspace`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
 
@@ -236,7 +237,7 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completion popup closes on empty prefix after pressing left`() = doTest { fixture ->
+  fun `test completion popup closes on empty prefix after pressing left`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
 
@@ -249,11 +250,11 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completion popup closes on pressing left when completion called on empty prefix`() = doTest { fixture ->
+  fun `test completion popup closes on pressing left when completion called on empty prefix`(): Unit = doTest { fixture ->
     fixture.type("test_cmd show ")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("roots", "files", "statuses"))
+    assertThat(fixture.getLookupElements().map { it.lookupString })
+      .containsExactlyInAnyOrderElementsOf(listOf("roots", "files", "statuses"))
 
     fixture.pressLeft()
     fixture.awaitPendingRequestsProcessed()
@@ -261,33 +262,30 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completion popup closes on non-matching prefix`() = doTest { fixture ->
+  fun `test completion popup closes on non-matching prefix`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.type("x")
     assertFalse(fixture.isLookupActive())
   }
 
   @Test
-  fun `test completion popup closes when single item is fully typed`() = doTest { fixture ->
+  fun `test completion popup closes when single item is fully typed`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.type("art")
     assertFalse(fixture.isLookupActive())
   }
 
   @Test
-  fun `test completion popup closes when any text appears below the line with cursor`() = doTest { fixture ->
+  fun `test completion popup closes when any text appears below the line with cursor`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.outputModel.lookupAwareUpdate(1, "some text")
     fixture.awaitPendingRequestsProcessed()
@@ -295,11 +293,10 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test completion popup closes when whole prefix is replaced in a single update`() = doTest { fixture ->
+  fun `test completion popup closes when whole prefix is replaced in a single update`(): Unit = doTest { fixture ->
     fixture.type("test_cmd ST")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("start", "status", "stop"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("start", "status", "stop"))
 
     fixture.outputModel.lookupAwareUpdate(0, "test_cmd start")
     fixture.awaitPendingRequestsProcessed()
@@ -307,11 +304,10 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test exact match for directory item is placed first (Unix separator)`() = doTest { fixture ->
+  fun `test exact match for directory item is placed first (Unix separator)`(): Unit = doTest { fixture ->
     fixture.type("test_cmd start plat")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("platform/", "platform-ui/"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("platform/", "platform-ui/"))
     fixture.type("form")
 
     val firstElement = fixture.getCurrentItem()
@@ -319,11 +315,10 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test exact match for directory item is placed first (Windows separator)`() = doTest { fixture ->
+  fun `test exact match for directory item is placed first (Windows separator)`(): Unit = doTest { fixture ->
     fixture.type("test_cmd start sha")
     fixture.callCompletionPopup()
-    assertSameElements(fixture.getLookupElements().map { it.lookupString },
-                       listOf("shared\\", "shared-ui\\"))
+    assertThat(fixture.getLookupElements().map { it.lookupString }).containsExactlyInAnyOrderElementsOf(listOf("shared\\", "shared-ui\\"))
     fixture.type("red")
 
     val firstElement = fixture.getCurrentItem()
@@ -331,7 +326,7 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test terminal LookupElement#object is ShellCompletionSuggestion`() = doTest { fixture ->
+  fun `test terminal LookupElement#object is ShellCompletionSuggestion`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
     val elements = fixture.getLookupElements()
@@ -341,7 +336,7 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test TerminalCommandCompletion#LAST_SELECTED_ITEM_KEY is updated in the lookup on selected item change`() = doTest { fixture ->
+  fun `test TerminalCommandCompletion#LAST_SELECTED_ITEM_KEY is updated in the lookup on selected item change`(): Unit = doTest { fixture ->
     fixture.type("test_cmd st")
     fixture.callCompletionPopup()
 
@@ -372,7 +367,7 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test file names are suggested as a fallback when there is no command`() = doTest { fixture ->
+  fun `test file names are suggested as a fallback when there is no command`(): Unit = doTest { fixture ->
     val tempDir = createTempDir().also {
       it.createFile("file.txt")
       it.createDirectory("figures")
@@ -389,7 +384,7 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test file names are suggested as a fallback after unknown command`() = doTest { fixture ->
+  fun `test file names are suggested as a fallback after unknown command`(): Unit = doTest { fixture ->
     val tempDir = createTempDir().also {
       it.createFile("file.txt")
       it.createDirectory("figures")
@@ -449,6 +444,8 @@ class TerminalCompletionPopupTest : BasePlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     /** Max items count to be shown in lookup */
     private val MAX_ITEMS_COUNT = Registry.intValue("ide.completion.variant.limit")
 

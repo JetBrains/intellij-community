@@ -1,19 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.agent
 
+import com.intellij.openapi.Disposable
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.ui.EmptyIcon
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.agent.TerminalAgent
 import org.jetbrains.plugins.terminal.agent.TerminalAgentProvider
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import javax.swing.Icon
 
-@RunWith(JUnit4::class)
-internal class TerminalAgentTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalAgentTest {
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
+
   @Test
   fun `flatten providers preserves provider order and first duplicate wins`() {
     val alpha = MyTerminalAgent("alpha")

@@ -18,7 +18,8 @@ import com.intellij.terminal.frontend.view.inlineCompletion.TerminalInlineComple
 import com.intellij.terminal.tests.reworked.util.outputPattern
 import com.intellij.terminal.tests.reworked.util.updateContent
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.asDisposable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -33,9 +34,7 @@ import org.jetbrains.plugins.terminal.util.terminalProjectScope
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.Canvas
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
@@ -47,9 +46,9 @@ import java.awt.event.KeyEvent
  * The typing/output matching logic itself is covered by
  * [com.intellij.terminal.tests.reworked.frontend.typing.TerminalTypingTrackerTest].
  */
-@RunWith(JUnit4::class)
-internal class TerminalInlineCompletionControllerTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalInlineCompletionControllerTest {
+  private val project get() = projectFixture.get()
 
   @Test
   fun `typing is forwarded after matching output confirmation`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
@@ -272,4 +271,8 @@ internal class TerminalInlineCompletionControllerTest : BasePlatformTestCase() {
   private data class RecordedNewPrompt(val offset: Int) : RecordedEvent
 
   private data object RecordedBackspace : RecordedEvent
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 }

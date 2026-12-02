@@ -1,30 +1,27 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.block
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.Disposer
 import com.intellij.terminal.tests.block.TerminalTextHighlighterTest.Companion.green
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.EdtRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
-import com.intellij.testFramework.RunsInEdt
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.block.output.HighlightingInfo
 import org.jetbrains.plugins.terminal.block.output.TextWithHighlightings
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils.NEW_TERMINAL_OUTPUT_CAPACITY_KB
-import org.junit.Assert
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunsInEdt
+@TestApplication
 internal class TerminalOutputModelTest {
-
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule: DisposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val ruleChain = RuleChain(EdtRule(), projectRule, disposableRule)
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   @Test
   fun `trim top block output when editor max capacity reached`() {
@@ -44,24 +41,36 @@ internal class TerminalOutputModelTest {
     checkOutputTrimming(outputs, 1)
   }
 
-  private fun checkOutputTrimming(outputs: List<TextWithHighlightings>, outputCapacityKB: Int = 1) {
-    val outputManager = TestTerminalOutputManager(projectRule.project, disposableRule.disposable)
-    setNewTerminalOutputCapacityKB(outputCapacityKB)
-    Assert.assertEquals("", outputManager.document.text)
-    val addedOutputs = mutableListOf<TextWithHighlightings>()
-    for (output in outputs) {
-      outputManager.createBlock(null, output)
-      addedOutputs.add(output)
-      val expectedOutput = addedOutputs.joinToString("\n") { it.text }.takeLast(outputCapacityKB * 1024).removePrefix("\n")
-      Assert.assertEquals(expectedOutput, outputManager.document.text)
+  private fun checkOutputTrimming(outputs: List<TextWithHighlightings>, outputCapacityKB: Int = 1): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val editorDisposable = Disposer.newDisposable(testDisposable, "TestTerminalOutputManager")
+      try {
+        val outputManager = TestTerminalOutputManager(projectFixture.get(), editorDisposable)
+        setNewTerminalOutputCapacityKB(outputCapacityKB)
+        assertEquals("", outputManager.document.text)
+        val addedOutputs = mutableListOf<TextWithHighlightings>()
+        for (output in outputs) {
+          outputManager.createBlock(null, output)
+          addedOutputs.add(output)
+          val expectedOutput = addedOutputs.joinToString("\n") { it.text }.takeLast(outputCapacityKB * 1024).removePrefix("\n")
+          assertEquals(expectedOutput, outputManager.document.text)
+        }
+      }
+      finally {
+        Disposer.dispose(editorDisposable)
+      }
     }
   }
 
   private fun setNewTerminalOutputCapacityKB(@Suppress("SameParameterValue") newTerminalOutputCapacityKB: Int) {
     val prevValue = AdvancedSettings.getInt(NEW_TERMINAL_OUTPUT_CAPACITY_KB)
     AdvancedSettings.setInt(NEW_TERMINAL_OUTPUT_CAPACITY_KB, newTerminalOutputCapacityKB)
-    Disposer.register(disposableRule.disposable) {
+    Disposer.register(testDisposable) {
       AdvancedSettings.setInt(NEW_TERMINAL_OUTPUT_CAPACITY_KB, prevValue)
     }
+  }
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 }

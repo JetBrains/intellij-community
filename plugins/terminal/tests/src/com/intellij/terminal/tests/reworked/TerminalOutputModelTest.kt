@@ -1,12 +1,14 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.terminal.tests.reworked.util.assertMatches
 import com.intellij.terminal.tests.reworked.util.outputPattern
 import com.intellij.terminal.tests.reworked.util.updateContent
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.jediterm.terminal.TextStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -23,16 +25,16 @@ import org.jetbrains.plugins.terminal.view.TerminalLineIndex
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.TerminalOutputModelListener
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalOutputModelTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalOutputModelTest {
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
-  fun `update editor content`() = runBlocking(Dispatchers.EDT) {
+  fun `update editor content`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
 
     val text = """
@@ -52,7 +54,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `update editor content incrementally with styles`() = runBlocking(Dispatchers.EDT) {
+  fun `update editor content incrementally with styles`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
 
     model.updateContent(0, outputPattern("<s1>first</s1> line\n<s2>second</s2> <s3>line</s3>"))
@@ -62,7 +64,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `update editor content incrementally with overflow`() = runBlocking(Dispatchers.EDT) {
+  fun `update editor content incrementally with overflow`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 16)
 
     model.updateContent(0, outputPattern("<s1>foo</s1><s2>foo</s2>\n<s3>bar</s3><s4>bar</s4>"))
@@ -72,7 +74,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `update editor content after overflow`() = runBlocking(Dispatchers.EDT) {
+  fun `update editor content after overflow`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 16)
 
     model.updateContent(0, outputPattern("<s1>foo</s1><s2>foo</s2>\n<s3>bar</s3><s4>bar</s4>"))
@@ -252,7 +254,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `cursor is on a partially trimmed line`() = runBlocking(Dispatchers.EDT) {
+  fun `cursor is on a partially trimmed line`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
 
     model.updateContent(0, outputPattern("abcdef\nghijkl"))
@@ -277,7 +279,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `update editor content from the start when some lines were trimmed already (clear)`() = runBlocking(Dispatchers.EDT) {
+  fun `update editor content from the start when some lines were trimmed already (clear)`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
 
     // Prepare
@@ -293,7 +295,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check that spaces are added if cursor is out of line bounds (last line)`() = runBlocking(Dispatchers.EDT) {
+  fun `check that spaces are added if cursor is out of line bounds (last line)`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
 
     // Prepare
@@ -306,7 +308,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check that spaces are added if cursor is out of line bounds (middle line)`() = runBlocking(Dispatchers.EDT) {
+  fun `check that spaces are added if cursor is out of line bounds (middle line)`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
 
     // Prepare
@@ -321,7 +323,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check that lines are added if cursor is beyond the last line`() = runBlocking(Dispatchers.EDT) {
+  fun `check that lines are added if cursor is beyond the last line`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
 
     // Prepare
@@ -334,7 +336,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check state is dumped correctly`() = runBlocking(Dispatchers.EDT) {
+  fun `check state is dumped correctly`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
 
     // Prepare
@@ -355,14 +357,14 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `screen top starts at the output start`() = runBlocking(Dispatchers.EDT) {
+  fun `screen top starts at the output start`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
 
     assertEquals(model.startOffset, model.screenTopOffset)
   }
 
   @Test
-  fun `screen top resolves a line and a column to an offset`() = runBlocking(Dispatchers.EDT) {
+  fun `screen top resolves a line and a column to an offset`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, outputPattern("first\nsecond\nthird"))
 
@@ -373,7 +375,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `screen top clamps a column past the line end instead of padding`() = runBlocking(Dispatchers.EDT) {
+  fun `screen top clamps a column past the line end instead of padding`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel()
     model.updateContent(0, outputPattern("first\nsecond"))
     val lengthBefore = model.textLength
@@ -387,7 +389,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `screen top falls back to the output start when its line is already trimmed`() = runBlocking(Dispatchers.EDT) {
+  fun `screen top falls back to the output start when its line is already trimmed`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
 
     // Overflows the 10-character cap, so the early lines are trimmed away.
@@ -441,7 +443,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check state is restored correctly`() = runBlocking(Dispatchers.EDT) {
+  fun `check state is restored correctly`(): Unit = runBlocking(Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength = 10)
 
     val line = "a".repeat(9) + "\n"
@@ -471,7 +473,7 @@ internal class TerminalOutputModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check state is restored correctly after applying dumped state`() = runBlocking(Dispatchers.EDT) {
+  fun `check state is restored correctly after applying dumped state`(): Unit = runBlocking(Dispatchers.EDT) {
     val sourceModel = TerminalTestUtil.createOutputModel(maxLength = 10)
 
     // Prepare

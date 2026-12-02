@@ -4,7 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.fus.TerminalCommandUsageStatistics.CommandData
 import org.jetbrains.plugins.terminal.fus.TerminalCommandUsageStatistics.KnownCommandsData
 import org.jetbrains.plugins.terminal.fus.TerminalCommandUsageStatistics.getLoggableCommandData
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 internal class TerminalLoggableCommandDataTest {
   @Test

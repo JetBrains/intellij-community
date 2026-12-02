@@ -18,7 +18,7 @@ import com.intellij.ui.components.panels.ListLayout
 import com.intellij.util.ui.UIUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalBundle
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JPanel
 
 internal class AgentWorkbenchTerminalPromotionNotifierTest {

@@ -3,15 +3,17 @@ package com.intellij.terminal.tests.block.completion
 
 import com.intellij.terminal.completion.spec.ShellCommandResult
 import com.intellij.terminal.completion.spec.ShellCompletionSuggestion
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.block.completion.spec.specs.make.ShellMakeCommandSpec
 import org.jetbrains.plugins.terminal.testFramework.completion.ShellCompletionTestFixture
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 
 @Language("makefile")
 private const val MAKEFILE: String = """
@@ -38,11 +40,16 @@ private const val INVALID_MAKEFILE: String = """
 This is an incorrect Makefile
 """
 
-@RunWith(Parameterized::class)
-class ShellMakefileCompletionTest(private val engine: TerminalEngine) : BasePlatformTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("engine")
+class ShellMakefileCompletionTest(private val engine: TerminalEngine) {
+  private val project get() = projectFixture.get()
+
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun engine(): List<TerminalEngine> = listOf(TerminalEngine.REWORKED, TerminalEngine.NEW_TERMINAL)
   }
 
@@ -54,7 +61,7 @@ class ShellMakefileCompletionTest(private val engine: TerminalEngine) : BasePlat
   fun `complete make`() {
     val suggestions = getMakefileSuggestions(MAKEFILE)
     val actual = suggestions.map { it.name to it.description }
-    assertSameElements(actual, listOf(
+    assertThat(actual).containsExactlyInAnyOrderElementsOf(listOf(
       "foo" to "Foo comment",
       "bar" to "Dependencies: foo",
       "xyz" to "Xyz comment\nDependencies: bar nonexistent",
@@ -64,7 +71,7 @@ class ShellMakefileCompletionTest(private val engine: TerminalEngine) : BasePlat
   @Test
   fun `try complete on incorrect makefile`() {
     val suggestions = getMakefileSuggestions(INVALID_MAKEFILE)
-    assertEmpty(suggestions)
+    assertThat(suggestions).isNullOrEmpty()
   }
 
   private fun getMakefileSuggestions(makefile: String): List<ShellCompletionSuggestion> {

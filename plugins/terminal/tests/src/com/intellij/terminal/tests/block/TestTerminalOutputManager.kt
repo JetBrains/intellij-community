@@ -20,7 +20,7 @@ import org.jetbrains.plugins.terminal.block.output.textRange
 import org.jetbrains.plugins.terminal.block.output.withCommand
 import org.jetbrains.plugins.terminal.block.output.withPrompt
 import org.jetbrains.plugins.terminal.block.ui.TerminalUiUtils
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
 
 internal class TestTerminalOutputManager(project: Project, parentDisposable: Disposable) {
   private val editor: EditorEx = createEditor(project, parentDisposable)
@@ -38,7 +38,7 @@ internal class TestTerminalOutputManager(project: Project, parentDisposable: Dis
 
   fun createBlock(command: String?, output: TextWithHighlightings): Pair<CommandBlock, TextWithHighlightings> {
     val lastBlockEndOffset = outputModel.blocks.lastOrNull()?.endOffset ?: 0
-    Assert.assertEquals(lastBlockEndOffset, document.textLength)
+    assertEquals(lastBlockEndOffset, document.textLength)
     // Terminal width is important only when there is a right prompt
     val block = outputModel.createBlock(command, null, terminalWidth = 80)
     if (output.text.isNotEmpty()) {

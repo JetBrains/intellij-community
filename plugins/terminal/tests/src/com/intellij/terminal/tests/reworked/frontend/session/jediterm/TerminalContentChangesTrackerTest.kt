@@ -6,18 +6,16 @@ import com.intellij.terminal.frontend.session.jediterm.TerminalContentUpdate
 import com.intellij.terminal.frontend.session.jediterm.TerminalDiscardedHistoryTracker
 import com.intellij.terminal.tests.reworked.util.scrollDown
 import com.intellij.terminal.tests.reworked.util.write
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.jediterm.core.util.CellPosition
 import com.jediterm.core.util.TermSize
 import com.jediterm.terminal.model.StyleState
 import com.jediterm.terminal.model.TerminalTextBuffer
-import junit.framework.TestCase
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalContentChangesTrackerTest {
   @Test
   fun `test writing`() {
     val textBuffer = createTextBuffer(width = 10, height = 5, maxHistoryLinesCount = 3)
@@ -34,7 +32,7 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
       ABCDE
     """.trimIndent()
     assertEquals(expectedText, update.text)
-    TestCase.assertEquals(0, update.startLineLogicalIndex)
+    assertEquals(0, update.startLineLogicalIndex)
   }
 
   @Test
@@ -147,7 +145,7 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
       sixth
     """.trimIndent()
     assertEquals(expectedText, update.text)
-    TestCase.assertEquals(0, update.startLineLogicalIndex)
+    assertEquals(0, update.startLineLogicalIndex)
   }
 
   @Test
@@ -174,7 +172,7 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
     val update = contentChangesTracker.getContentUpdate() ?: error("Update is null")
 
     assertEquals("newFirst", update.text)
-    TestCase.assertEquals(0, update.startLineLogicalIndex)
+    assertEquals(0, update.startLineLogicalIndex)
   }
 
   @Test
@@ -185,8 +183,8 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
     textBuffer.write("first", 1, 0)
 
     val update = contentChangesTracker.getContentUpdate() ?: error("Update is null")
-    TestCase.assertEquals(0L, update.screenTopLogicalLineIndex)
-    TestCase.assertEquals(0, update.screenTopColumnIndex)
+    assertEquals(0L, update.screenTopLogicalLineIndex)
+    assertEquals(0, update.screenTopColumnIndex)
   }
 
   @Test
@@ -202,8 +200,8 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
 
     // "first" and "second" are in the history, so the screen starts at the third logical line.
     val update = contentChangesTracker.getContentUpdate() ?: error("Update is null")
-    TestCase.assertEquals(2L, update.screenTopLogicalLineIndex)
-    TestCase.assertEquals(0, update.screenTopColumnIndex)
+    assertEquals(2L, update.screenTopLogicalLineIndex)
+    assertEquals(0, update.screenTopColumnIndex)
   }
 
   @Test
@@ -225,8 +223,8 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
 
     // The screen holds "fifth" and "sixth", so it starts at the fifth logical line, index 4.
     val update = contentChangesTracker.getContentUpdate() ?: error("Update is null")
-    TestCase.assertEquals(4L, update.screenTopLogicalLineIndex)
-    TestCase.assertEquals(0, update.screenTopColumnIndex)
+    assertEquals(4L, update.screenTopLogicalLineIndex)
+    assertEquals(0, update.screenTopColumnIndex)
   }
 
   @Test
@@ -242,8 +240,8 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
     textBuffer.scrollDown(1)
 
     val update = contentChangesTracker.getContentUpdate() ?: error("Update is null")
-    TestCase.assertEquals(0L, update.screenTopLogicalLineIndex)
-    TestCase.assertEquals(5, update.screenTopColumnIndex)
+    assertEquals(0L, update.screenTopLogicalLineIndex)
+    assertEquals(5, update.screenTopColumnIndex)
   }
 
   @Test
@@ -261,8 +259,8 @@ internal class TerminalContentChangesTrackerTest : BasePlatformTestCase() {
     textBuffer.clearHistory()
 
     val update = contentChangesTracker.getContentUpdate() ?: error("Update is null")
-    TestCase.assertEquals(0L, update.screenTopLogicalLineIndex)
-    TestCase.assertEquals(0, update.screenTopColumnIndex)
+    assertEquals(0L, update.screenTopLogicalLineIndex)
+    assertEquals(0, update.screenTopColumnIndex)
   }
 
   @Test

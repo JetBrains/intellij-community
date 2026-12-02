@@ -18,7 +18,7 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
@@ -41,7 +41,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class TerminalSessionOutputBackpressureTest(emulatorType: TerminalEmulatorType) : TerminalSessionTestCase(emulatorType) {
 
   @Test
-  fun `output produced before anything collects is not lost`() = runSessionTestWithoutCollector { session, connector, sessionScope ->
+  fun `output produced before anything collects is not lost`(): Unit = runSessionTestWithoutCollector { session, connector, sessionScope ->
     // One feed per line, so each becomes its own read-loop iteration — far more input than the flow buffers,
     // every bit of it produced before the collector below exists.
     repeat(LINE_COUNT) { connector.feed("line$it\r\n") }
@@ -60,7 +60,7 @@ internal class TerminalSessionOutputBackpressureTest(emulatorType: TerminalEmula
   }
 
   @Test
-  fun `a burst of output is coalesced into few event batches`() = runSessionTest { _, connector, collector ->
+  fun `a burst of output is coalesced into few event batches`(): Unit = runSessionTest { _, connector, collector ->
     repeat(BURST_LINE_COUNT) { connector.feed("line$it\r\n") }
 
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.cursorLogicalLineIndex == BURST_LINE_COUNT.toLong() }
@@ -75,7 +75,7 @@ internal class TerminalSessionOutputBackpressureTest(emulatorType: TerminalEmula
   }
 
   @Test
-  fun `a stalled collector stops the read loop, not key encoding`() = runSessionTestWithoutCollector { session, connector, sessionScope ->
+  fun `a stalled collector stops the read loop, not key encoding`(): Unit = runSessionTestWithoutCollector { session, connector, sessionScope ->
     val resume = CompletableDeferred<Unit>()
     try {
       val collector = TerminalOutputEventCollector(session.withOutputStalledUntil(resume), sessionScope)

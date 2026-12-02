@@ -1,12 +1,14 @@
 package com.intellij.terminal.tests.reworked.frontend.completion
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.completion.spec.ShellFileInfo.Type.DIRECTORY
 import com.intellij.terminal.completion.spec.ShellFileInfo.Type.FILE
 import com.intellij.terminal.frontend.view.completion.ShellCommandExecutorReworked
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
 import com.intellij.testFramework.utils.io.deleteRecursively
@@ -18,9 +20,7 @@ import org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellDataGeneratorProcessExecutorImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellFileSystemSupportImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellRuntimeContextImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -31,8 +31,11 @@ import kotlin.io.path.name
 /**
  * Test for [org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles] in Reworked Terminal.
  */
-@RunWith(JUnit4::class)
-internal class TerminalCompletionFilesCalculationTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalCompletionFilesCalculationTest {
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
+
   @Test
   fun `get child files by absolute path`() {
     val root = createTempDirStructure()

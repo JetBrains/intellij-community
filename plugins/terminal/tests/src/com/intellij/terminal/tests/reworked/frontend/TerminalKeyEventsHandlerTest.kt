@@ -1,6 +1,7 @@
 package com.intellij.terminal.tests.reworked.frontend
 
 import com.intellij.ide.IdeEventQueue
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.platform.eel.EelDescriptor
@@ -16,7 +17,9 @@ import com.intellij.terminal.frontend.view.impl.TerminalOutputScrollingModel
 import com.intellij.terminal.frontend.view.impl.createTerminalKeyEventDispatcherForTests
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAhead
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,17 +40,18 @@ import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultD
 import org.jetbrains.plugins.terminal.util.terminalProjectScope
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.Component
 import java.awt.event.KeyEvent
 import java.nio.charset.StandardCharsets
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(JUnit4::class)
-internal class TerminalKeyEventsHandlerTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalKeyEventsHandlerTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
   fun `keyTyped handled string result sends string and updates typeAhead`(): Unit =
@@ -597,6 +601,8 @@ internal class TerminalKeyEventsHandlerTest : BasePlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     private fun pressedKeyEvent(source: Component, keyCode: Int, keyChar: Char, modifiersEx: Int = 0): KeyEvent {
       return KeyEvent(source, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), modifiersEx, keyCode, keyChar)
     }

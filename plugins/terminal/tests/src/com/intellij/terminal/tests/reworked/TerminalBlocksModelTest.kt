@@ -1,10 +1,12 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.update
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.plugins.terminal.block.reworked.TerminalSessionModelImpl
@@ -19,17 +21,17 @@ import org.jetbrains.plugins.terminal.view.shellIntegration.getTypedCommandText
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalBlocksModelImpl
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalCommandBlockImpl
 import org.jetbrains.plugins.terminal.view.shellIntegration.wasExecuted
-import org.junit.Assert.assertNotEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalBlocksModelTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalBlocksModelTest {
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
-  fun `initial block is created from empty output model`() = runBlocking(Dispatchers.EDT) {
+  fun `initial block is created from empty output model`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -48,7 +50,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `initial block is created from non-empty output model`() = runBlocking(Dispatchers.EDT) {
+  fun `initial block is created from non-empty output model`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     outputModel.update(0, "some welcome text\n")
 
@@ -69,7 +71,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `initial block is replaced with a new one`() = runBlocking(Dispatchers.EDT) {
+  fun `initial block is replaced with a new one`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -85,7 +87,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `command start offset is set correctly after prompt finish`() = runBlocking(Dispatchers.EDT) {
+  fun `command start offset is set correctly after prompt finish`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -104,7 +106,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `command start offset is updated correctly after prompt reprinting`() = runBlocking(Dispatchers.EDT) {
+  fun `command start offset is updated correctly after prompt reprinting`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -120,7 +122,6 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
     outputModel.update(0, "myPrompt (main) > 123\n\n\n")
     blocksModel.updateCommandStartOffset(TerminalOffset.of(18))
 
-
     assertEquals(1, blocksModel.blocks.size)
     val block = blocksModel.activeBlock as TerminalCommandBlock
 
@@ -132,7 +133,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `command start offset is updated text change inside prompt`() = runBlocking(Dispatchers.EDT) {
+  fun `command start offset is updated text change inside prompt`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -157,7 +158,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `block end offset is updated on command typing`() = runBlocking(Dispatchers.EDT) {
+  fun `block end offset is updated on command typing`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -173,7 +174,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `output start offset is set correctly after command start`() = runBlocking(Dispatchers.EDT) {
+  fun `output start offset is set correctly after command start`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -196,7 +197,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `aborted command block contains valid command and no output`() = runBlocking(Dispatchers.EDT) {
+  fun `aborted command block contains valid command and no output`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -217,7 +218,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `getOutputText of command with no output is empty`() = runBlocking(Dispatchers.EDT) {
+  fun `getOutputText of command with no output is empty`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -239,7 +240,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `getOutputText of running command returns current output`() = runBlocking(Dispatchers.EDT) {
+  fun `getOutputText of running command returns current output`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -259,7 +260,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `getTypedCommandText returns null if command start is trimmed`() = runBlocking(Dispatchers.EDT) {
+  fun `getTypedCommandText returns null if command start is trimmed`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel(30)
     val blocksModel = createBlocksModel(outputModel)
 
@@ -282,7 +283,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `getOutputText returns partial output if output start is trimmed`() = runBlocking(Dispatchers.EDT) {
+  fun `getOutputText returns partial output if output start is trimmed`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel(25)
     val blocksModel = createBlocksModel(outputModel)
 
@@ -305,7 +306,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `new block is created after next prompt start`() = runBlocking(Dispatchers.EDT) {
+  fun `new block is created after next prompt start`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -329,7 +330,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `new prompt started before the active block does not create an inverted block`() = runBlocking(Dispatchers.EDT) {
+  fun `new prompt started before the active block does not create an inverted block`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -363,7 +364,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `active block reflects the new command after a full-screen app redraws over the previous block`() = runBlocking(Dispatchers.EDT) {
+  fun `active block reflects the new command after a full-screen app redraws over the previous block`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -402,7 +403,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `initial block is left if there was some text`() = runBlocking(Dispatchers.EDT) {
+  fun `initial block is left if there was some text`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -424,7 +425,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `blocks are preserved after full text replace`() = runBlocking(Dispatchers.EDT) {
+  fun `blocks are preserved after full text replace`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -460,7 +461,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `single block is left after full replace`() = runBlocking(Dispatchers.EDT) {
+  fun `single block is left after full replace`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -492,7 +493,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `single block is left after clear`() = runBlocking(Dispatchers.EDT) {
+  fun `single block is left after clear`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -520,7 +521,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `single block is left after clear (with trimming)`() = runBlocking(Dispatchers.EDT) {
+  fun `single block is left after clear (with trimming)`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel(100)
     val blocksModel = createBlocksModel(outputModel)
 
@@ -549,7 +550,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `block positions stay the same after output start trimmed`() = runBlocking(Dispatchers.EDT) {
+  fun `block positions stay the same after output start trimmed`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel(maxLength = 30)
     val blocksModel = createBlocksModel(outputModel)
 
@@ -579,7 +580,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `block was removed after output start trimmed`() = runBlocking(Dispatchers.EDT) {
+  fun `block was removed after output start trimmed`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel(maxLength = 30)
     val blocksModel = createBlocksModel(outputModel)
 
@@ -610,7 +611,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check state is dumped correctly`() = runBlocking(Dispatchers.EDT) {
+  fun `check state is dumped correctly`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -658,7 +659,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check state is restored correctly`() = runBlocking(Dispatchers.EDT) {
+  fun `check state is restored correctly`(): Unit = runBlocking(Dispatchers.EDT) {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
@@ -697,7 +698,7 @@ internal class TerminalBlocksModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `check state is restored correctly after applying dumped state`() = runBlocking(Dispatchers.EDT) {
+  fun `check state is restored correctly after applying dumped state`(): Unit = runBlocking(Dispatchers.EDT) {
     val sourceOutputModel = TerminalTestUtil.createOutputModel()
     val sourceBlocksModel = createBlocksModel(sourceOutputModel)
 

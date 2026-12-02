@@ -4,10 +4,9 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.ENTER_BYTES
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.awaitOutputEvent
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
@@ -17,32 +16,28 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(Parameterized::class)
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("shells")
 internal class TerminalSessionTest(private val shellPath: Path) {
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(projectRule, disposableRule)
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun shells(): List<Path> {
       return TerminalSessionTestUtil.getShellPaths()
     }
   }
 
   @Test
-  fun `session emit TerminalSessionTerminatedEvent on exit`() = timeoutRunBlocking(10.seconds) {
+  fun `session emit TerminalSessionTerminatedEvent on exit`(): Unit = timeoutRunBlocking(10.seconds) {
     val session = startTerminalSession(childScope("TerminalSession"))
 
     launch(start = CoroutineStart.UNDISPATCHED) {
@@ -69,7 +64,7 @@ internal class TerminalSessionTest(private val shellPath: Path) {
   private suspend fun startTerminalSession(scope: CoroutineScope): TerminalSession {
     TerminalSessionTestUtil.assumeCommandBlockShellIntegration(listOf(shellPath.toString()))
     val session = TerminalSessionTestUtil.startTestTerminalSession(
-      projectRule.project,
+      projectFixture.get(),
       shellPath.toString(),
       System.getProperty("user.home"),
       scope

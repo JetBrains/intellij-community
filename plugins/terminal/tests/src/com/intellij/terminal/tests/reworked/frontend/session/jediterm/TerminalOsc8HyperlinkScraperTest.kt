@@ -4,7 +4,7 @@ package com.intellij.terminal.tests.reworked.frontend.session.jediterm
 import com.intellij.terminal.frontend.session.jediterm.TerminalContentChangesTracker
 import com.intellij.terminal.frontend.session.jediterm.TerminalContentUpdate
 import com.intellij.terminal.frontend.session.jediterm.TerminalDiscardedHistoryTracker
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.jediterm.terminal.HyperlinkStyle
 import com.jediterm.terminal.TextStyle
 import com.jediterm.terminal.model.CharBuffer
@@ -12,9 +12,8 @@ import com.jediterm.terminal.model.StyleState
 import com.jediterm.terminal.model.TerminalTextBuffer
 import org.jetbrains.plugins.terminal.session.impl.JediTermOsc8LinkInfo
 import org.jetbrains.plugins.terminal.session.impl.dto.Osc8HyperlinkDto
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Verifies that the output scraper extracts OSC8 hyperlink spans out of [HyperlinkStyle] cells
@@ -23,8 +22,8 @@ import org.junit.runners.JUnit4
  * The cells are written directly with a [HyperlinkStyle] carrying a [JediTermOsc8LinkInfo], which is exactly
  * what JediTerm produces for an `OSC 8` sequence once `JediTermOsc8HyperlinkFilter` is installed.
  */
-@RunWith(JUnit4::class)
-internal class TerminalOsc8HyperlinkScraperTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalOsc8HyperlinkScraperTest {
   @Test
   fun `single link surrounded by plain text`() {
     val term = createTerminal(width = 40, height = 3)

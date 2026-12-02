@@ -2,11 +2,8 @@ package com.intellij.terminal.tests
 
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.fus.TerminalShellInfoStatistics
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
 class TerminalShellInfoStatisticsTest {
   @Test
   fun testGetShellNameForStat() {

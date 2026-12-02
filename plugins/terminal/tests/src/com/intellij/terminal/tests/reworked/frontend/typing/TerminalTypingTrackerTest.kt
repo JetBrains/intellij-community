@@ -22,7 +22,8 @@ import com.intellij.terminal.tests.reworked.util.outputPattern
 import com.intellij.terminal.tests.reworked.util.updateContent
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.asDisposable
 import com.intellij.util.containers.DisposableWrapperList
 import kotlinx.coroutines.CoroutineScope
@@ -49,9 +50,7 @@ import org.jetbrains.plugins.terminal.view.TerminalOutputModelsSet
 import org.jetbrains.plugins.terminal.view.TerminalSendTextBuilder
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalShellIntegration
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.Canvas
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
@@ -59,9 +58,9 @@ import java.nio.file.Path
 import javax.swing.JComponent
 import kotlin.time.Duration.Companion.milliseconds
 
-@RunWith(JUnit4::class)
-internal class TerminalTypingTrackerTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalTypingTrackerTest {
+  private val project get() = projectFixture.get()
 
   @Test
   fun `typing is confirmed after matching output confirmation`(): Unit = doTest { fixture ->
@@ -614,4 +613,8 @@ internal class TerminalTypingTrackerTest : BasePlatformTestCase() {
   private data object RecordedConfirmedNewLine : RecordedEvent
 
   private data object RecordedMismatch : RecordedEvent
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 }

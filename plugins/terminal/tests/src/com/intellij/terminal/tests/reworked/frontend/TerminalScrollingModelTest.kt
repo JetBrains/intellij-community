@@ -1,5 +1,6 @@
 package com.intellij.terminal.tests.reworked.frontend
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
@@ -18,7 +19,9 @@ import com.intellij.terminal.tests.reworked.util.updateContent
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -30,21 +33,21 @@ import org.jetbrains.plugins.terminal.block.ui.TerminalUi
 import org.jetbrains.plugins.terminal.util.terminalProjectScope
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import kotlin.math.ceil
 
-@RunWith(JUnit4::class)
-internal class TerminalScrollingModelTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalScrollingModelTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
-  fun `scroll position is on top when lines fit the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top when lines fit the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     doTest(editor, expectedScrollOffset = 0) {
       updateText(0, outputPattern("""
-
 
       """.trimIndent()), screenTopLine = 0)
       updateText(0, outputPattern("""
@@ -56,13 +59,12 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll position follows the last non blank line`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position follows the last non blank line`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // two lines are hidden and there is an inset in the bottom
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 2 * editor.lineHeight
     doTest(editor, expected) {
       updateText(0, outputPattern("""
-
 
       """.trimIndent()), screenTopLine = 0)
       updateText(0, outputPattern("""
@@ -79,7 +81,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll position follows the cursor`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position follows the cursor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // the first line is hidden and there is an inset in the bottom
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + editor.lineHeight
@@ -94,7 +96,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll position follows the cursor when line is wrapped`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position follows the cursor when line is wrapped`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3, columns = 5)
     // the first line is hidden due to last line is wrapped and there is an inset in the bottom
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + editor.lineHeight
@@ -112,7 +114,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll position follows screen top when cursor is in the middle of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position follows screen top when cursor is in the middle of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     // the first line be partially hidden but still visible due to the top inset, the last 5 lines are visible.
     val expected = editor.lineHeight
@@ -124,14 +126,12 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       """.trimIndent()), screenTopLine = 0)
       updateText(3, outputPattern("""
 
-
-
       """.trimIndent()), screenTopLine = 1)
     }
   }
 
   @Test
-  fun `scroll position doesn't take into account cursor when it is not visible`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position doesn't take into account cursor when it is not visible`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     // the first line is partially hidden to make the last 5 lines visible
     val expected = editor.lineHeight
@@ -143,14 +143,13 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       """.trimIndent()), screenTopLine = 0)
       updateText(3, outputPattern("""
 
-
         <cursor>
       """.trimIndent()), screenTopLine = 1)
     }
   }
 
   @Test
-  fun `scroll position is on top after Ctrl+L in the top of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top after Ctrl+L in the top of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     // the first line be partially visible due to the top inset.
     val expected = 1 * editor.lineHeight
@@ -159,18 +158,11 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(0, outputPattern("""
         prompt> pwd<cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 0)
 
       // Ctrl+L will first replace the current line and add the new line
       updateText(0, outputPattern("""
         prompt> pwd<cursor>
-
-
-
-
 
       """.trimIndent()), screenTopLine = 1)
 
@@ -178,24 +170,18 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(1, outputPattern("""
         prompt> <cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 1)
 
       // Then it will print the command
       updateText(1, outputPattern("""
         prompt> pwd<cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 1)
     }
   }
 
   @Test
-  fun `scroll position is on top after Ctrl+L in the bottom of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top after Ctrl+L in the bottom of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     // the initial 7 lines will be hidden, the 7th line will be partially visible due to the top inset.
     val expected = 7 * editor.lineHeight
@@ -215,18 +201,11 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(6, outputPattern("""
         prompt> pwd<cursor>
 
-
-
-
-
       """.trimIndent()), screenTopLine = 7)
 
       // Then it will print the new prompt on a new line
       updateText(7, outputPattern("""
         prompt> <cursor>
-
-
-
 
       """.trimIndent()), screenTopLine = 7)
 
@@ -234,15 +213,12 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(7, outputPattern("""
         prompt> pwd<cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 7)
     }
   }
 
   @Test
-  fun `scroll position is on top after Ctrl+L in the middle of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top after Ctrl+L in the middle of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     // the initial 3 lines will be hidden, the 3rd line will be partially visible due to the top inset.
     val expected = 3 * editor.lineHeight
@@ -253,16 +229,11 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
         2
         prompt> pwd<cursor>
 
-
       """.trimIndent()), screenTopLine = 0)
 
       // Ctrl+L will first replace the current line and add the new line
       updateText(2, outputPattern("""
         prompt> pwd<cursor>
-
-
-
-
 
       """.trimIndent()), screenTopLine = 3)
 
@@ -270,30 +241,23 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(3, outputPattern("""
         prompt> <cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 3)
 
       // Then it will print the command
       updateText(3, outputPattern("""
         prompt> pwd<cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 3)
     }
   }
 
   @Test
-  fun `scroll position is on top after invoking clear in the top of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top after invoking clear in the top of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     doTest(editor, expectedScrollOffset = 0) {
       // prepare: fill the screen
       updateText(0, outputPattern("""
         prompt> clear<cursor>
-
 
       """.trimIndent()), screenTopLine = 0)
 
@@ -301,20 +265,18 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(0, outputPattern("""
         <cursor>
 
-
       """.trimIndent()), screenTopLine = 0)
 
       // Then it will print the new prompt on the first line
       updateText(0, outputPattern("""
         prompt> <cursor>
 
-
       """.trimIndent()), screenTopLine = 0)
     }
   }
 
   @Test
-  fun `scroll position is on top after invoking clear in the bottom of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top after invoking clear in the bottom of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     doTest(editor, expectedScrollOffset = 0) {
       // prepare: fill the screen
@@ -338,24 +300,18 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(0, outputPattern("""
         <cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 0)
 
       // Then it will print the new prompt on the first line
       updateText(0, outputPattern("""
         prompt> <cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 0)
     }
   }
 
   @Test
-  fun `scroll position is on top after invoking clear in the middle of the screen`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position is on top after invoking clear in the middle of the screen`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     doTest(editor, expectedScrollOffset = 0) {
       // prepare: fill the screen
@@ -364,15 +320,11 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
         2
         prompt> clear<cursor>
 
-
       """.trimIndent()), screenTopLine = 0)
 
       // "clear" first replaces all lines with empty
       updateText(0, outputPattern("""
         <cursor>
-
-
-
 
       """.trimIndent()), screenTopLine = 0)
 
@@ -380,15 +332,12 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
       updateText(0, outputPattern("""
         prompt> <cursor>
 
-
-
-
       """.trimIndent()), screenTopLine = 0)
     }
   }
 
   @Test
-  fun `scroll position doesn't go up if line in the bottom is removed`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position doesn't go up if line in the bottom is removed`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 5)
     // The first four lines are hidden, others lines are fully visible with the bottom inset.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 4 * editor.lineHeight
@@ -418,9 +367,8 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
   }
 
-
   @Test
-  fun `scrolling action stops following the cursor`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scrolling action stops following the cursor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Scrolled 1 line up from the auto-followed position and snapped to that whole line's top (per-line stepping):
     // the new output below must not pull it back down.
@@ -443,7 +391,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scrolling action back at the bottom resumes following the cursor`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scrolling action back at the bottom resumes following the cursor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Scrolled back down to the exact bottom by the same kind of action, so following resumes for the new output.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 4 * editor.lineHeight
@@ -465,7 +413,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `viewport change without a user action doesn't stop following the cursor`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `viewport change without a user action doesn't stop following the cursor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 4 * editor.lineHeight
     doTest(editor, expected) {
@@ -485,7 +433,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scrollToCursor with force resumes following the cursor`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scrollToCursor with force resumes following the cursor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Mirrors what happens when the user types while scrolled up: TerminalKeyEventsHandlerImpl calls
     // scrollToCursor(force = true) directly, and following must resume for the subsequent output too.
@@ -508,7 +456,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scrollToCursor without force keeps the scrolled-up position`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scrollToCursor without force keeps the scrolled-up position`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Contrast with the force = true test: once the user has scrolled up, a non-forced scrollToCursor must NOT snap
     // back to the bottom. Following stays off, so the position after the line-up is preserved for the later output.
@@ -530,9 +478,8 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
   }
 
-
   @Test
-  fun `line stepping snaps to whole line boundaries`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `line stepping snaps to whole line boundaries`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Two line-ups from the followed bottom must land exactly on a whole line's top (no bottom inset remainder).
     val expected = TerminalUi.blockTopInset + 3 * editor.lineHeight
@@ -554,7 +501,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `line stepping up past the first line rests at the top`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `line stepping up past the first line rests at the top`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Stepping up more times than there are hidden lines must rest exactly at the top (offset 0, revealing the top inset)
     // without over-scrolling, and following must stay off there (the new output does not pull it back down).
@@ -577,7 +524,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll position keeps showing the same content when output is trimmed while not following`() =
+  fun `scroll position keeps showing the same content when output is trimmed while not following`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val editor = createEditor(rows = 3)
       // Same setup as 'scrolling action stops following the cursor': one line up from the followed bottom lands at
@@ -607,7 +554,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
 
   @Test
-  fun `scroll position stays at the bottom when output is trimmed while following`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `scroll position stays at the bottom when output is trimmed while following`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Appending "\n777" trims "1\n2\n": two lines go away from the top, and only one line is added to the bottom.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 2 * editor.lineHeight
@@ -626,7 +573,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `page down at the bottom resumes following the cursor`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `page down at the bottom resumes following the cursor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = createEditor(rows = 3)
     // Page up unsticks, paging back down to the bottom resumes following, so the later output is followed again.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 6 * editor.lineHeight
@@ -650,7 +597,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `scroll position is on top after Ctrl+L with Ghostty-style trimming in the top of the screen`() =
+  fun `scroll position is on top after Ctrl+L with Ghostty-style trimming in the top of the screen`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val editor = createEditor(rows = 5)
       doTest(editor, expectedScrollOffset = 0) {
@@ -661,7 +608,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
 
   @Test
-  fun `scroll position is on top after Ctrl+L with Ghostty-style trimming in the middle of the screen`() =
+  fun `scroll position is on top after Ctrl+L with Ghostty-style trimming in the middle of the screen`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val editor = createEditor(rows = 5)
       // Only 3 real lines exist below the top of the document, far short of the 5-row viewport: reaching this
@@ -679,7 +626,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
 
   @Test
-  fun `scroll position is on top after Ctrl+L with Ghostty-style trimming in the bottom of the screen`() =
+  fun `scroll position is on top after Ctrl+L with Ghostty-style trimming in the bottom of the screen`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val editor = createEditor(rows = 5)
       // Under the old screenRows-count-back heuristic this reaches into the pre-Ctrl+L scrollback (lines "3".."4")
@@ -702,7 +649,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
 
   @Test
-  fun `scroll padding shrinks back as real output fills the screen after a Ghostty-style Ctrl+L`() =
+  fun `scroll padding shrinks back as real output fills the screen after a Ghostty-style Ctrl+L`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val editor = createEditor(rows = 5)
       // After the Ctrl+L trim below, "a".."d" fill the screen back up to exactly 5 rows (prompt + 4 lines):
@@ -734,7 +681,7 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     }
 
   @Test
-  fun `scroll position reveals the top inset at the very first line even without shell integration`() =
+  fun `scroll position reveals the top inset at the very first line even without shell integration`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val editor = createEditor(rows = 3)
       // Right after a terminal opens, isShellIntegrationEnabled starts false and flips true only once the
@@ -886,5 +833,9 @@ internal class TerminalScrollingModelTest : BasePlatformTestCase() {
     fun scrollToCursor(force: Boolean) {
       scrollingModel.scrollToCursor(force)
     }
+  }
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 }

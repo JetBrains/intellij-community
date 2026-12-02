@@ -8,20 +8,17 @@ import com.intellij.terminal.tests.reworked.util.assertMatches
 import com.intellij.terminal.tests.reworked.util.outputPattern
 import com.intellij.terminal.tests.reworked.util.replaceContent
 import com.intellij.terminal.tests.reworked.util.updateContent
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.plugins.terminal.view.TerminalOffset
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalOutputModelReplacementTest {
 
   @Test
-  fun `insert into empty - no highlighting`() = testReplace(
+  fun `insert into empty - no highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>"),
     replacementOffset = 0,
     replacementLength = 0,
@@ -30,7 +27,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert into empty - with highlighting`() = testReplace(
+  fun `insert into empty - with highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>"),
     replacementOffset = 0,
     replacementLength = 0,
@@ -39,7 +36,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert at end - no highlighting`() = testReplace(
+  fun `insert at end - no highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -48,7 +45,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert at end - with highlighting`() = testReplace(
+  fun `insert at end - with highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -57,7 +54,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert at start - no highlighting`() = testReplace(
+  fun `insert at start - no highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 0,
     replacementLength = 0,
@@ -66,7 +63,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert at start - with new highlighting`() = testReplace(
+  fun `insert at start - with new highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 0,
     replacementLength = 0,
@@ -75,7 +72,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert at start - with existing highlighting right after`() = testReplace(
+  fun `insert at start - with existing highlighting right after`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12</s1>345\n"),
     replacementOffset = 0,
     replacementLength = 0,
@@ -84,7 +81,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert at start - with existing highlighting further away`() = testReplace(
+  fun `insert at start - with existing highlighting further away`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>1<s1>23</s1>45\n"),
     replacementOffset = 0,
     replacementLength = 0,
@@ -93,7 +90,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert in the middle - no highlightings`() = testReplace(
+  fun `insert in the middle - no highlightings`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n\nabcd\n"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -102,7 +99,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert in the middle - with existing highlightings around`() = testReplace(
+  fun `insert in the middle - with existing highlightings around`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12345\n</s1><s2>abcd\n</s2>"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -111,7 +108,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert in the middle - inside existing highlighting`() = testReplace(
+  fun `insert in the middle - inside existing highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12345\nabcd\n</s1>"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -120,7 +117,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert in the middle - inside existing highlighting with adjacent highlightings around`() = testReplace(
+  fun `insert in the middle - inside existing highlighting with adjacent highlightings around`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>1234</s1><s2>5\nabc</s2>d\n"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -129,7 +126,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `insert in the middle - inside existing highlighting with non-adjacent highlightings around`() = testReplace(
+  fun `insert in the middle - inside existing highlighting with non-adjacent highlightings around`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>123</s1>4<s2>5\nab</s2>cd\n"),
     replacementOffset = 6,
     replacementLength = 0,
@@ -138,7 +135,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at start - no highlightings`() = testReplace(
+  fun `delete at start - no highlightings`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\nabcd\n"),
     replacementOffset = 0,
     replacementLength = 6,
@@ -147,7 +144,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at start - whole style range`() = testReplace(
+  fun `delete at start - whole style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12345\n</s1>abcd\n"),
     replacementOffset = 0,
     replacementLength = 6,
@@ -156,7 +153,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at start - end of the deleted region covered by a style range`() = testReplace(
+  fun `delete at start - end of the deleted region covered by a style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>1<s1>2345\n</s1>abcd\n"),
     replacementOffset = 0,
     replacementLength = 6,
@@ -165,7 +162,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at start - start of the deleted region covered by a style range`() = testReplace(
+  fun `delete at start - start of the deleted region covered by a style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>1234</s1>5\nabcd\n"),
     replacementOffset = 0,
     replacementLength = 6,
@@ -174,7 +171,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at start - style range extends beyond`() = testReplace(
+  fun `delete at start - style range extends beyond`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12345\na</s1>bcd\n"),
     replacementOffset = 0,
     replacementLength = 6,
@@ -183,7 +180,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at end - whole style range`() = testReplace(
+  fun `delete at end - whole style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n<s1>abcd\n</s1>"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -192,7 +189,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at end - end of the deleted region covered by a style range`() = testReplace(
+  fun `delete at end - end of the deleted region covered by a style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\na<s1>bcd\n</s1>"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -201,7 +198,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at end - start of the deleted region covered by a style range`() = testReplace(
+  fun `delete at end - start of the deleted region covered by a style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n<s1>abc</s1>d\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -210,7 +207,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete at end - style range starts before the deleted region`() = testReplace(
+  fun `delete at end - style range starts before the deleted region`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>123<s1>45\nabc</s1>d\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -219,7 +216,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete in the middle - whole style range with adjacent highlightings`() = testReplace(
+  fun `delete in the middle - whole style range with adjacent highlightings`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12345\n</s1><s2>abcd</s2>\n<s1>qwer\n</s1>"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -228,7 +225,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete in the middle - whole style range without adjacent highlightings`() = testReplace(
+  fun `delete in the middle - whole style range without adjacent highlightings`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12</s1>345\n<s2>abcd</s2>\nq<s1>wer\n</s1>"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -237,7 +234,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete in the middle - the end of a style range`() = testReplace(
+  fun `delete in the middle - the end of a style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>123<s2>45\nabcd\n</s2>qwer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -246,7 +243,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `delete in the middle - the beginning of a style range`() = testReplace(
+  fun `delete in the middle - the beginning of a style range`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n<s2>abcd\nq</s2>wer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -255,7 +252,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at start - no highlighting`() = testReplace(
+  fun `replace at start - no highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 0,
     replacementLength = 2,
@@ -264,7 +261,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at start - insert highlighting`() = testReplace(
+  fun `replace at start - insert highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 0,
     replacementLength = 2,
@@ -273,7 +270,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at start - replace highlighting`() = testReplace(
+  fun `replace at start - replace highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12</s1>345\n"),
     replacementOffset = 0,
     replacementLength = 2,
@@ -282,7 +279,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at start - partially replace highlighting`() = testReplace(
+  fun `replace at start - partially replace highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>123</s1>45\n"),
     replacementOffset = 0,
     replacementLength = 2,
@@ -291,7 +288,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at start - remove highlighting`() = testReplace(
+  fun `replace at start - remove highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s1>12</s1>345\n"),
     replacementOffset = 0,
     replacementLength = 2,
@@ -300,7 +297,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at end - no highlighting`() = testReplace(
+  fun `replace at end - no highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 3,
     replacementLength = 3,
@@ -309,7 +306,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at end - insert highlighting`() = testReplace(
+  fun `replace at end - insert highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n"),
     replacementOffset = 3,
     replacementLength = 3,
@@ -318,7 +315,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at end - replace highlighting`() = testReplace(
+  fun `replace at end - replace highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>123<s1>45\n</s1>"),
     replacementOffset = 3,
     replacementLength = 3,
@@ -327,7 +324,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at end - partially replace highlighting`() = testReplace(
+  fun `replace at end - partially replace highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12<s1>345\n</s1>"),
     replacementOffset = 3,
     replacementLength = 3,
@@ -336,7 +333,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace at end - remove highlighting`() = testReplace(
+  fun `replace at end - remove highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>123<s1>45\n</s1>"),
     replacementOffset = 3,
     replacementLength = 3,
@@ -345,7 +342,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - no highlighting`() = testReplace(
+  fun `replace in the middle - no highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\nabcd\nqwer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -354,7 +351,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - insert highlighting`() = testReplace(
+  fun `replace in the middle - insert highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\nabcd\nqwer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -363,7 +360,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - replace highlighting`() = testReplace(
+  fun `replace in the middle - replace highlighting`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n<s1>abcd\n</s1>qwer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -372,7 +369,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - replace the end of a highlighting region`() = testReplace(
+  fun `replace in the middle - replace the end of a highlighting region`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>1234<s1>5\nabcd\n</s1>qwer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -381,7 +378,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - replace the start of a highlighting region`() = testReplace(
+  fun `replace in the middle - replace the start of a highlighting region`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>12345\n<s1>abcd\nq</s1>wer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -390,7 +387,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - replace the middle of a highlighting region`() = testReplace(
+  fun `replace in the middle - replace the middle of a highlighting region`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor>1234<s1>5\nabcd\nq</s1>wer\n"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -399,7 +396,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - replace the middle of a highlighting region with adjacent highlightings`() = testReplace(
+  fun `replace in the middle - replace the middle of a highlighting region with adjacent highlightings`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s3>1234</s3><s1>5\nabcd\nq</s1><s4>wer\n</s4>"),
     replacementOffset = 6,
     replacementLength = 5,
@@ -408,7 +405,7 @@ internal class TerminalOutputModelReplacementTest : BasePlatformTestCase() {
   )
 
   @Test
-  fun `replace in the middle - replace the middle of a highlighting region with non-adjacent highlightings`() = testReplace(
+  fun `replace in the middle - replace the middle of a highlighting region with non-adjacent highlightings`(): Unit = testReplace(
     patternBefore = outputPattern("<cursor><s3>123</s3>4<s1>5\nabcd\nq</s1>w<s4>er\n</s4>"),
     replacementOffset = 6,
     replacementLength = 5,

@@ -1,5 +1,6 @@
 package com.intellij.terminal.tests.reworked.frontend
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.EditorImpl
@@ -10,15 +11,15 @@ import com.intellij.terminal.frontend.view.impl.TerminalMouseEventsHandler
 import com.intellij.terminal.frontend.view.impl.setupMouseEventsHandling
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.util.terminalProjectScope
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.Point
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
@@ -29,9 +30,12 @@ import kotlin.math.ceil
  * Checks that a grid-based coordinate system is used for mouse event submitted to [TerminalMouseEventsHandler]
  * from [setupMouseEventsHandling]
  */
-@RunWith(JUnit4::class)
-internal class TerminalMouseEventsGridTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalMouseEventsGridTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
   fun `setupMouseEventsHandling forwards mouse press and release with grid coordinates`(): Unit =
@@ -273,5 +277,9 @@ internal class TerminalMouseEventsGridTest : BasePlatformTestCase() {
     EditorTestUtil.setEditorVisibleSizeInPixels(editor, widthInPixels, 3 * editor.lineHeight)
     assertThat(characterGrid.columns).isEqualTo(columns)
     return editor
+  }
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 }

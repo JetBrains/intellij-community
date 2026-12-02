@@ -1,15 +1,16 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.session
 
+import com.intellij.openapi.Disposable
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.tests.reworked.util.LoopbackTtyConnector
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
 import com.intellij.terminal.tests.reworked.util.awaitEvent
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -17,10 +18,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -42,17 +40,13 @@ import kotlin.time.Duration.Companion.minutes
  * This is a comparison/benchmark rather than a pass/fail test: it asserts only that both emulators actually processed
  * each workload, and prints the timings.
  */
-@RunWith(JUnit4::class)
+@TestApplication
 internal class JediTermVsGhosttyPerfTest {
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(projectRule, disposableRule)
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   @Test
-  fun `compare JediTerm and Ghostty throughput through the session pipeline`() = timeoutRunBlocking(5.minutes) {
+  fun `compare JediTerm and Ghostty throughput through the session pipeline`(): Unit = timeoutRunBlocking(5.minutes) {
     val workloads = listOf(
       Workload("plain-text-scroll", plainTextWorkload()),
       Workload("log-file-cat", logFileCatWorkload()),
@@ -108,14 +102,14 @@ internal class JediTermVsGhosttyPerfTest {
    * (minimum) processing time per workload name.
    */
   private suspend fun CoroutineScope.measureEmulator(emulatorType: TerminalEmulatorType, workloads: List<Workload>): Map<String, Long> {
-    emulatorType.setDefault(disposableRule.disposable)
+    emulatorType.setDefault(testDisposable)
     // Not the timeoutRunBlocking dispatcher: the session's read loop blocks its thread between
     // payloads, so it needs its own threads — on the test's runBlocking thread it would starve
     // everything else.
     val sessionScope = childScope("JediTermVsGhosttyPerfTest-$emulatorType", Dispatchers.Default)
     try {
       val (session, connector) = TerminalSessionTestUtil.createLoopbackTerminalSession(
-        project = projectRule.project,
+        project = projectFixture.get(),
         coroutineScope = sessionScope,
         isLowLevelSession = true
       )
@@ -224,6 +218,8 @@ internal class JediTermVsGhosttyPerfTest {
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     private const val COLUMNS = 80
     private const val ROWS = 24
     private const val WARMUP_RUNS = 2

@@ -2,18 +2,18 @@
 package com.intellij.terminal.tests.reworked.backend
 
 import com.google.common.base.Ascii
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.ENTER_BYTES
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.awaitOutputEvent
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.DisposeNonLightProjectsRule
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -38,11 +38,10 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalShellIntegrationEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.toState
 import org.jetbrains.plugins.terminal.session.impl.dto.toStyleRange
-import org.junit.Assume
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.name
@@ -50,25 +49,24 @@ import kotlin.io.path.writeText
 import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(Parameterized::class)
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("shells")
 internal class ShellIntegrationTest(private val shellPath: Path) {
-  private val projectRule: ProjectRule = ProjectRule()
-  private val disposableRule = DisposableRule()
-
-  @Rule
-  @JvmField
-  val ruleChain: RuleChain = RuleChain(projectRule, disposableRule, DisposeNonLightProjectsRule())
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun shells(): List<Path> {
       return TerminalSessionTestUtil.getShellPaths()
     }
   }
 
   @Test
-  fun `shell integration send correct events on command invocation`() = timeoutRunBlocking(30.seconds) {
+  fun `shell integration send correct events on command invocation`(): Unit = timeoutRunBlocking(30.seconds) {
     val cwd = System.getProperty("user.home")
     val options = ShellStartupOptions.Builder().workingDirectory(cwd).build()
     val events = startSessionAndCollectOutputEvents(options, isLowLevelSession = true) { input ->
@@ -91,7 +89,7 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `shell integration should not send command finished event without command started event on Ctrl+C`() = timeoutRunBlocking(30.seconds) {
+  fun `shell integration should not send command finished event without command started event on Ctrl+C`(): Unit = timeoutRunBlocking(30.seconds) {
     val events = startSessionAndCollectOutputEvents(isLowLevelSession = true) { input ->
       input.send(TerminalWriteBytesEvent("abcdef".toByteArray()))
       delay(1000)
@@ -118,8 +116,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
    * It is the exact case we are testing there.
    */
   @Test
-  fun `prompt events received after prompt is redrawn because of long completion output`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.toString().contains("zsh"))
+  fun `prompt events received after prompt is redrawn because of long completion output`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.toString().contains("zsh"))
 
     val options = ShellStartupOptions.Builder().initialTermSize(TermSize(80, 4)).build()
     val events = startSessionAndCollectOutputEvents(options, isLowLevelSession = true) { input ->
@@ -149,8 +147,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
    * So, we are testing this case here.
    */
   @Test
-  fun `prompt events received after prompt is redrawn because of showing completion items`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.toString().contains("bash"))
+  fun `prompt events received after prompt is redrawn because of showing completion items`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.toString().contains("bash"))
 
     val bindCommand = "bind 'set show-all-if-ambiguous on'"
     val cwd = System.getProperty("user.home")
@@ -187,7 +185,7 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `prompt events received after prompt is redrawn because of Ctrl+L`() = timeoutRunBlocking(30.seconds) {
+  fun `prompt events received after prompt is redrawn because of Ctrl+L`(): Unit = timeoutRunBlocking(30.seconds) {
     val events = startSessionAndCollectOutputEvents(isLowLevelSession = true) { input ->
       input.send(TerminalWriteBytesEvent("abcdef".toByteArray()))
       input.send(TerminalWriteBytesEvent(CTRL_L_BYTES))
@@ -207,7 +205,7 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `non-zero exit code is received if command has failed`() = timeoutRunBlocking(30.seconds) {
+  fun `non-zero exit code is received if command has failed`(): Unit = timeoutRunBlocking(30.seconds) {
     val events = startSessionAndCollectOutputEvents { input ->
       input.send(TerminalWriteBytesEvent("abracadabra".toByteArray() + ENTER_BYTES))
       delay(2000)
@@ -224,8 +222,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `zsh integration can change PS1`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "zsh")
+  fun `zsh integration can change PS1`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "zsh")
 
     val enforcedPS1 = "my-enforced-PS1>"
     val zdotdir = Files.createTempDirectory("zsh-custom-zdotdir")
@@ -256,8 +254,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `zsh integration should be executed in the global scope`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "zsh")
+  fun `zsh integration should be executed in the global scope`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "zsh")
     val dir = Files.createTempDirectory("zsh-custom-zdotdir")
     Files.writeString(dir.resolve(".zshrc"), """
       export -T MY_PATH my_path
@@ -284,8 +282,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
    * So, this variable should be zero during user scripts sourcing.
    */
   @Test
-  fun `zsh $# variable is zero during user scripts sourcing`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "zsh")
+  fun `zsh $# variable is zero during user scripts sourcing`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "zsh")
 
     val warningText = "variable is not zero"
     val dir = Files.createTempDirectory("zsh-custom-zdotdir")
@@ -307,8 +305,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `ZDOTDIR can be changed in zshenv`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "zsh")
+  fun `ZDOTDIR can be changed in zshenv`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "zsh")
     val msg = "Loading .zshrc in the updated ZDOTDIR"
     val zshrcDir = Files.createTempDirectory(".zshrc-dir").also {
       it.resolve(".zshrc").writeText("echo '$msg'")
@@ -329,8 +327,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
   }
 
   @Test
-  fun `JEDITERM_SOURCE should be loaded after all startup files`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "zsh")
+  fun `JEDITERM_SOURCE should be loaded after all startup files`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "zsh")
     val customVariableName = "MY_CUSTOM_VARIABLE_NAME"
     val customVariableValue = "MY_CUSTOM_VARIABLE_VALUE"
     val zdotdir = Files.createTempDirectory("zsh-custom-zdotdir")
@@ -360,7 +358,7 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
     ExtensionTestUtil.maskExtensions(
       LocalTerminalCustomizer.EP_NAME,
       listOf(customizer),
-      disposableRule.disposable
+      testDisposable
     )
 
     val envs = mapOf("ZDOTDIR" to zdotdir.toString())
@@ -379,8 +377,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
    * Some prompts may be rendered differently in the posix mode.
    */
   @Test
-  fun `Output is not affected by enabling posix option in bash`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "bash")
+  fun `Output is not affected by enabling posix option in bash`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "bash")
 
     val terminalInputActions: suspend (SendChannel<TerminalInputEvent>) -> Unit = {
       it.send(TerminalWriteBytesEvent("echo 'abracadabra'".toByteArray()))
@@ -410,8 +408,8 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
 
   /** The line breaks inside the substitutions are shell syntax, like in the bash theme of devcontainers. */
   @Test
-  fun `bash prompt with a multi-line command substitution`() = timeoutRunBlocking(30.seconds) {
-    Assume.assumeTrue(shellPath.name == "bash")
+  fun `bash prompt with a multi-line command substitution`(): Unit = timeoutRunBlocking(30.seconds) {
+    Assumptions.assumeTrue(shellPath.name == "bash")
 
     val rcFile = Files.createTempFile("terminal", ".rcfile")
     rcFile.writeText("""
@@ -448,7 +446,7 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
 
       val sessionScope = childScope("TerminalSession")
       val session = TerminalSessionTestUtil.startTestTerminalSession(
-        projectRule.project,
+        projectFixture.get(),
         allOptions,
         isLowLevelSession,
         sessionScope,

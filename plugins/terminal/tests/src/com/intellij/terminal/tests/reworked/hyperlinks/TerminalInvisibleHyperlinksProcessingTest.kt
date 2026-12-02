@@ -13,19 +13,15 @@ import com.intellij.terminal.frontend.view.hyperlinks.HOVER_CACHED_LINES
 import com.intellij.testFramework.LoggedErrorProcessor
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.hyperlinks.filter.TerminalFilterScope
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
 /**
  * Tests of the invisible hyperlinks computed for the line under the mouse pointer,
  * see `FrontendInvisibleHyperlinksProcessing`.
  */
-@RunWith(JUnit4::class)
 internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksProcessingTestBase() {
-
   @Test
-  fun `invisible links are computed for hovered lines only`() = withFixture {
+  fun `invisible links are computed for hovered lines only`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 hover0
       1: line1 hover1
@@ -42,14 +38,14 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `invisible links that overlap OSC8 hyperlinks are dropped`() = withFixture {
+  fun `invisible links that overlap OSC8 hyperlinks are dropped`(): Unit = withFixture {
     updateModel(0L, "0: line0 hover0 hover1 hover2", osc8Substrings = listOf("hover0", "ver2"))
     hover(at(0, "hover1"))
     assertHoverLinks(at(0, "hover1"))
   }
 
   @Test
-  fun `recently hovered lines are not requested again`() = withFixture {
+  fun `recently hovered lines are not requested again`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 hover0
       1: line1 hover1
@@ -62,7 +58,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `link of a line hovered long ago can still be followed`() = withFixture {
+  fun `link of a line hovered long ago can still be followed`(): Unit = withFixture {
     val lines = 0 until HOVER_CACHED_LINES
     updateModel(0L, lines.joinToString("\n") { "$it: hover$it" })
     for (line in lines) {
@@ -73,7 +69,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `earliest hovered line is dropped beyond the cache size`() = withFixture {
+  fun `earliest hovered line is dropped beyond the cache size`(): Unit = withFixture {
     val lines = 0..HOVER_CACHED_LINES
     updateModel(0L, lines.joinToString("\n") { "$it: hover$it" })
     for (line in lines) {
@@ -85,7 +81,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `invisible link is followed on ctrl-click`() = withFixture {
+  fun `invisible link is followed on ctrl-click`(): Unit = withFixture {
     updateModel(0L, "0: line0 hover0")
     hover(at(0, "hover0"))
     ctrlClick(at(0, "hover0"))
@@ -93,14 +89,14 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `hovered invisible link gets the hover effect without a mouse move`() = withFixture {
+  fun `hovered invisible link gets the hover effect without a mouse move`(): Unit = withFixture {
     updateModel(0L, "0: line0 hover0")
     hover(at(0, "hover0"))
     assertThat(hoveredHyperlink()).isNotNull()
   }
 
   @Test
-  fun `link added under a resting pointer gets the hover effect`() = withFixture {
+  fun `link added under a resting pointer gets the hover effect`(): Unit = withFixture {
     updateModel(0L, "0: line0 text0")
     assertText("0: line0 text0")
     moveMouse(at(0, "text0"))
@@ -110,7 +106,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `cached hover links are dropped on any content change`() = withFixture {
+  fun `cached hover links are dropped on any content change`(): Unit = withFixture {
     updateModel(0L, """
       0: line0 hover0
       1: line1 hover1
@@ -126,7 +122,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `invisible links are recomputed when the hovered line changes`() = withFixture {
+  fun `invisible links are recomputed when the hovered line changes`(): Unit = withFixture {
     updateModel(0L, "0: line0 hover0")
     hover(at(0, "hover0"))
     assertHoverLinks(at(0, "hover0"))
@@ -138,7 +134,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `whole hovered line is scanned regardless of its length`() = withFixture(maxOutputLength = 100_000) {
+  fun `whole hovered line is scanned regardless of its length`(): Unit = withFixture(maxOutputLength = 100_000) {
     updateModel(0L, "hover0 ${"a".repeat(20_000)} hover1")
     hover(at(0, "hover1"))
     assertHoverLinks(at(0, "hover0"), at(0, "hover1"))
@@ -146,7 +142,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `every invisible link of a hovered line can be followed`() = withFixture {
+  fun `every invisible link of a hovered line can be followed`(): Unit = withFixture {
     updateModel(0L, (0 until 300).joinToString(" ") { "hover$it" })
     hover(at(0, "hover0"))
     ctrlClick(at(0, "hover0"))
@@ -155,7 +151,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `no hover requests after the pointer leaves the editor`() = withFixture {
+  fun `no hover requests after the pointer leaves the editor`(): Unit = withFixture {
     updateModel(0L, "0: line0 hover0")
     hover(at(0, "hover0"))
     assertHoverLinks(at(0, "hover0"))
@@ -169,7 +165,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `hover request is repeated when the line changes during a slow request`() = withFixture {
+  fun `hover request is repeated when the line changes during a slow request`(): Unit = withFixture {
     updateModel(0L, "0: line0 hover0")
     awaitEventProcessing()
     hoverFilter.delayPerLine = 300
@@ -180,7 +176,7 @@ internal class TerminalInvisibleHyperlinksProcessingTest : TerminalHyperlinksPro
   }
 
   @Test
-  fun `hover links are dropped when the hovered line is trimmed`() = withFixture(maxOutputLength = 100) {
+  fun `hover links are dropped when the hovered line is trimmed`(): Unit = withFixture(maxOutputLength = 100) {
     updateModel(0L, "0: line0 hover0")
     hover(at(0, "hover0"))
     assertHoverLinks(at(0, "hover0"))

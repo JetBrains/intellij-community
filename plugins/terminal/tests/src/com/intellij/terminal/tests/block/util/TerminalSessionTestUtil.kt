@@ -13,7 +13,6 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.terminal.pty.PtyProcessTtyConnector
 import com.intellij.terminal.tests.block.testApps.LINE_SEPARATOR
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.asSafely
 import com.intellij.util.execution.ParametersListUtil
 import com.jediterm.core.util.TermSize
@@ -34,8 +33,8 @@ import org.jetbrains.plugins.terminal.block.session.StyledCommandOutput
 import org.jetbrains.plugins.terminal.block.session.TerminalModel
 import org.jetbrains.plugins.terminal.block.ui.BlockTerminalColorPalette
 import org.jetbrains.plugins.terminal.util.ShellType
-import org.junit.Assert
-import org.junit.Assume
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.fail
 import java.nio.file.Files
 import java.nio.file.Path
@@ -90,17 +89,17 @@ internal object TerminalSessionTestUtil {
     session.start(ttyConnector)
 
     if (process is WinPtyProcess || process is CygwinPtyProcess) {
-      Assert.fail("Shell integration on Windows requires ConPTY, but " + process::class.java)
+      fail("Shell integration on Windows requires ConPTY, but " + process::class.java)
     }
     if (process is WinConPtyProcess) {
-      Assume.assumeTrue("Shell integration on Windows requires latest version of ConPTY", process.isBundledConPtyLibrary)
+      assumeTrue(process.isBundledConPtyLibrary, "Shell integration on Windows requires latest version of ConPTY")
     }
 
     try {
       initializedFuture.get(30_000, TimeUnit.MILLISECONDS)
     }
     catch (_: TimeoutException) {
-      BasePlatformTestCase.fail(
+      fail(
         "Session failed to initialize" +
         ", size: ${model.width}x${model.height}" +
         ", process: ${process::class.java.name}" +
@@ -160,7 +159,7 @@ internal object TerminalSessionTestUtil {
     val actualOutput = normalizeActualOutput(actualResult.output).let {
       if (expectedOutput == it + LINE_SEPARATOR) it + LINE_SEPARATOR else it
     }
-    Assert.assertEquals(stringify(expectedExitCode, expectedOutput), stringify(actualResult.exitCode, actualOutput))
+    assertEquals(stringify(expectedExitCode, expectedOutput), stringify(actualResult.exitCode, actualOutput))
   }
 
   private fun normalizeActualOutput(output: String): String {
@@ -173,7 +172,7 @@ internal object TerminalSessionTestUtil {
   }
 
   private fun assumeBlockShellIntegration(options: ShellStartupOptions) {
-    Assume.assumeTrue("Block shell integration is expected", options.shellIntegration?.commandBlocks == true)
+    assumeTrue(options.shellIntegration?.commandBlocks == true, "Block shell integration is expected")
   }
 
   fun getJavaCommand(mainClass: Class<*>, args: List<String>): List<String> {

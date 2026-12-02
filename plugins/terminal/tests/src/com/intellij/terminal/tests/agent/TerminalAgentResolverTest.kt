@@ -10,20 +10,18 @@ import com.intellij.platform.eel.EelUserInfo
 import com.intellij.platform.eel.fs.EelFileInfo
 import com.intellij.platform.eel.fs.EelFileSystemApi
 import com.intellij.platform.eel.path.EelPath
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.agent.findTerminalAgentBinaryPath
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-@RunWith(JUnit4::class)
-internal class TerminalAgentResolverTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalAgentResolverTest {
   @Test
   fun `binary found via PATH on posix`() {
     runBlocking {

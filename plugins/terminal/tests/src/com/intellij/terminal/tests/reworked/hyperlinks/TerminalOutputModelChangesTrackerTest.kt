@@ -1,31 +1,32 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.hyperlinks
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.terminal.frontend.view.hyperlinks.TerminalOutputModelChangesTracker
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.view.TerminalLineIndex
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
+@TestApplication
+internal class TerminalOutputModelChangesTrackerTest {
   // --- getFirstChangedLineAndReset ---------------------------------------------------------------------------------
 
   @Test
-  fun `initial state reports the first line, then null until the next change`() = withFixture {
+  fun `initial state reports the first line, then null until the next change`(): Unit = withFixture {
     // A freshly created tracker treats the whole current content as pending.
     assertThat(tracker.getFirstChangedLineAndReset()).isEqualTo(model.firstLineIndex)
     assertThat(tracker.getFirstChangedLineAndReset()).isNull()
   }
 
   @Test
-  fun `reports the changed line, then resets`() = withFixture {
+  fun `reports the changed line, then resets`(): Unit = withFixture {
     model.updateContent(0, "l0\nl1\nl2\nl3")
     tracker.getFirstChangedLineAndReset() // drain the initial content
 
@@ -36,7 +37,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `reports the minimum of several lines changed before a flush`() = withFixture {
+  fun `reports the minimum of several lines changed before a flush`(): Unit = withFixture {
     model.updateContent(0, "l0\nl1\nl2\nl3\nl4")
     tracker.getFirstChangedLineAndReset() // drain
 
@@ -49,7 +50,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   // --- getFirstChangedOffsetSinceStamp -----------------------------------------------------------------------------
 
   @Test
-  fun `reports converged (end offset) when nothing changed since the stamp`() = withFixture {
+  fun `reports converged (end offset) when nothing changed since the stamp`(): Unit = withFixture {
     model.updateContent(0, "l0\nl1\nl2")
     val stamp = model.modificationStamp
     tracker.getFirstChangedLineAndReset()
@@ -58,7 +59,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `reports the start offset of a change flushed after the stamp`() = withFixture {
+  fun `reports the start offset of a change flushed after the stamp`(): Unit = withFixture {
     model.updateContent(0, "l0\nl1\nl2\nl3\nl4") // line starts: 0, 3, 6, 9, 12
     val snapshotStamp = model.modificationStamp
     tracker.getFirstChangedLineAndReset()
@@ -70,7 +71,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `reports the minimum offset among changes after the stamp and excludes the change at the stamp`() = withFixture {
+  fun `reports the minimum offset among changes after the stamp and excludes the change at the stamp`(): Unit = withFixture {
     model.updateContent(0, "l0\nl1\nl2\nl3\nl4") // line starts: 0, 3, 6, 9, 12
     val stamp0 = model.modificationStamp
     tracker.getFirstChangedLineAndReset()
@@ -89,7 +90,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `folds a change that fired before the next flush, so it is not treated as converged`() = withFixture {
+  fun `folds a change that fired before the next flush, so it is not treated as converged`(): Unit = withFixture {
     model.updateContent(0, "line0\nline1\nline2")
     val snapshotStamp = model.modificationStamp
     tracker.getFirstChangedLineAndReset()
@@ -107,7 +108,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `a change at a smaller offset supersedes several later-offset changes`() = withFixture {
+  fun `a change at a smaller offset supersedes several later-offset changes`(): Unit = withFixture {
     model.updateContent(0, "l0\nl1\nl2\nl3\nl4") // line starts: 0, 3, 6, 9, 12
     val stamp0 = model.modificationStamp
     tracker.getFirstChangedLineAndReset()
@@ -126,7 +127,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `re-querying after the flush still reports the change (folding into history is harmless)`() = withFixture {
+  fun `re-querying after the flush still reports the change (folding into history is harmless)`(): Unit = withFixture {
     model.updateContent(0, "line0\nline1")
     val snapshotStamp = model.modificationStamp
     tracker.getFirstChangedLineAndReset()
@@ -146,7 +147,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   // --- edges -------------------------------------------------------------------------------------------------------
 
   @Test
-  fun `repeated changes in the same region collapse instead of evicting, so old snapshots still resolve`() = withFixture {
+  fun `repeated changes in the same region collapse instead of evicting, so old snapshots still resolve`(): Unit = withFixture {
     // Many changes rewriting the same region (like a console progress bar) all share offset 0, so the monotonic
     // history collapses them to a single entry and never overflows. No eviction => no dropped batches.
     var lastStamp = 0L
@@ -164,7 +165,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `drops the batch when a change newer than the stamp was evicted from the bounded history`() = withFixture {
+  fun `drops the batch when a change newer than the stamp was evicted from the bounded history`(): Unit = withFixture {
     // Strictly increasing offsets (like `cat`-ing a large file): nothing collapses, so the bounded history
     // (MAX_CHANGES_HISTORY_LENGTH = 200) overflows and the oldest changes are evicted.
     var staleStamp = 0L
@@ -185,7 +186,7 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `keeps the reported line and offset valid across trimming`() = withFixture(maxLength = 8) {
+  fun `keeps the reported line and offset valid across trimming`(): Unit = withFixture(maxLength = 8) {
     // Overflow the max length so the model trims whole lines from the start (advancing firstLineIndex / startOffset).
     // The change was recorded against the pre-trim line 0, which no longer exists: it must be clamped into the model.
     model.updateContent(0, "aa\nbb\ncc\ndd\nee") // 14 chars > 8
@@ -195,7 +196,8 @@ internal class TerminalOutputModelChangesTrackerTest : BasePlatformTestCase() {
     assertThat(tracker.getFirstChangedOffsetSinceStamp(0L)).isEqualTo(model.startOffset)
   }
 
-  private fun withFixture(maxLength: Int = 0, block: Fixture.() -> Unit) {
+  /** Runs [block] on the EDT, as [TerminalOutputModelChangesTracker] requires. */
+  private fun withFixture(maxLength: Int = 0, block: Fixture.() -> Unit): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val model = TerminalTestUtil.createOutputModel(maxLength)
     val disposable = Disposer.newDisposable()
     try {

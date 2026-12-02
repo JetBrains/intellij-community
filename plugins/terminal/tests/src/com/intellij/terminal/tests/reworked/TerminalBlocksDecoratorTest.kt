@@ -1,5 +1,6 @@
 package com.intellij.terminal.tests.reworked
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.util.coroutines.childScope
@@ -7,7 +8,9 @@ import com.intellij.terminal.frontend.view.impl.TerminalBlocksDecorator
 import com.intellij.terminal.frontend.view.impl.TerminalEditorFactory
 import com.intellij.terminal.frontend.view.impl.TerminalOutputScrollingModelImpl
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.asDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,16 +21,17 @@ import org.jetbrains.plugins.terminal.block.BlockTerminalOptions
 import org.jetbrains.plugins.terminal.block.reworked.TerminalSessionModelImpl
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalBlocksModelImpl
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class TerminalBlocksDecoratorTest : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+internal class TerminalBlocksDecoratorTest {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  private lateinit var testRootDisposable: Disposable
 
   @Test
-  fun `decorations are created for initial blocks after decorator init (separators enabled)`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `decorations are created for initial blocks after decorator init (separators enabled)`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     doWithChildScopeAndCancel {
       setSeparatorsStateForTest(true)
       val decorator = createDecoratorWithInitialState(scope = this)
@@ -37,7 +41,7 @@ internal class TerminalBlocksDecoratorTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `decorations are not created for initial blocks after decorator init (separators disabled)`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun `decorations are not created for initial blocks after decorator init (separators disabled)`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     doWithChildScopeAndCancel {
       setSeparatorsStateForTest(false)
       val decorator = createDecoratorWithInitialState(scope = this)
@@ -72,5 +76,9 @@ internal class TerminalBlocksDecoratorTest : BasePlatformTestCase() {
     Disposer.register(testRootDisposable) {
       options.showSeparatorsBetweenBlocks = prevValue
     }
+  }
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 }

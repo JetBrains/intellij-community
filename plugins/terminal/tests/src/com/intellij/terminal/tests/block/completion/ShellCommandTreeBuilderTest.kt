@@ -20,18 +20,18 @@ import org.jetbrains.plugins.terminal.block.session.ShellIntegrationFunctions.GE
 import org.jetbrains.plugins.terminal.testFramework.completion.impl.TestCommandSpecsManager
 import org.jetbrains.plugins.terminal.testFramework.completion.impl.TestGeneratorsExecutor
 import org.jetbrains.plugins.terminal.testFramework.completion.impl.TestRuntimeContextProvider
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-@RunWith(Parameterized::class)
+@ParameterizedClass(name = "{0}")
+@MethodSource("engine")
 internal class ShellCommandTreeBuilderTest(private val engine: TerminalEngine) {
   companion object {
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun engine(): List<TerminalEngine> = TerminalTestUtil.enginesWithCompletionSupport()
   }
 
@@ -376,7 +376,6 @@ internal class ShellCommandTreeBuilderTest(private val engine: TerminalEngine) {
       assertSubcommandOf("'sub'", commandName)
     }
   }
-
 
   @Test
   fun `option in quotes is resolved`() {

@@ -4,29 +4,29 @@ package com.intellij.terminal.tests.block.completion
 import com.intellij.terminal.completion.spec.ShellCommandResult
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.toShellFileInfo
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellFileSystemSupport
 import org.jetbrains.plugins.terminal.block.session.ShellIntegrationFunctions.GET_DIRECTORY_FILES
 import org.jetbrains.plugins.terminal.testFramework.completion.ShellCompletionTestFixture
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
-@RunWith(Parameterized::class)
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("engine")
 internal class ShellCdCommandTest(private val engine: TerminalEngine) {
-  @JvmField
-  @Rule
-  val projectRule: ProjectRule = ProjectRule()
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun engine(): List<TerminalEngine> = TerminalTestUtil.enginesWithCompletionSupport()
   }
 
@@ -35,17 +35,17 @@ internal class ShellCdCommandTest(private val engine: TerminalEngine) {
   private val allFiles = expectedDirectories + listOf("file.txt", ".hidden")
 
   @Test
-  fun `suggest directories and hardcoded suggestions`() = runBlocking {
+  fun `suggest directories and hardcoded suggestions`(): Unit = runBlocking {
     val fixture = createFixture(allFiles, expectedPath = ".")
     val actual = fixture.getCompletions("cd ")
-    assertSameElements(actual.map { it.name }, expectedDirectories + listOf("-", "~"))
+    assertThat(actual.map { it.name }).containsExactlyInAnyOrderElementsOf(expectedDirectories + listOf("-", "~"))
   }
 
   @Test
-  fun `suggest only directories if there is base path`() = runBlocking {
+  fun `suggest only directories if there is base path`(): Unit = runBlocking {
     val fixture = createFixture(allFiles, expectedPath = "src$separator")
     val actual = fixture.getCompletions("cd src$separator")
-    assertSameElements(actual.map { it.name }, expectedDirectories)
+    assertThat(actual.map { it.name }).containsExactlyInAnyOrderElementsOf(expectedDirectories)
   }
 
   /**
@@ -53,7 +53,7 @@ internal class ShellCdCommandTest(private val engine: TerminalEngine) {
    * @param files files to return on [expectedPath] child files request.
    */
   private fun createFixture(files: List<String>, expectedPath: String): ShellCompletionTestFixture {
-    return ShellCompletionTestFixture.builder(projectRule.project)
+    return ShellCompletionTestFixture.builder(projectFixture.get())
       .setIsReworkedTerminal(engine == TerminalEngine.REWORKED)
       .mockShellCommandResults { command ->
         if (command == "${GET_DIRECTORY_FILES.functionName} $expectedPath") {

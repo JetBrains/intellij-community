@@ -2,7 +2,7 @@ package com.intellij.terminal.tests
 
 import com.intellij.platform.testFramework.core.FileComparisonFailedError
 import org.jetbrains.plugins.terminal.fus.TerminalCommandUsageStatistics
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.Locale
 
 internal class TerminalKnownCommandsListTest {

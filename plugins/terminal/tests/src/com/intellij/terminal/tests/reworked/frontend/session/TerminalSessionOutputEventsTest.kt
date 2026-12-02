@@ -37,13 +37,13 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalShellIntegrationEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalStateChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
-import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
+import org.jetbrains.plugins.terminal.session.impl.dto.CursorShapeDto
 import org.jetbrains.plugins.terminal.session.impl.dto.MouseFormatDto
 import org.jetbrains.plugins.terminal.session.impl.dto.MouseModeDto
-import org.jetbrains.plugins.terminal.session.impl.dto.CursorShapeDto
+import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 import org.jetbrains.plugins.terminal.session.impl.dto.TextStyleOptionDto
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * Tests the terminal output pipeline end-to-end without a real shell: ANSI/VT sequences are written to a
@@ -54,7 +54,7 @@ import org.junit.Test
 internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorType) : TerminalSessionTestCase(emulatorType) {
 
   @Test
-  fun `plain text produces content updated event with cursor position`() = runSessionTest { _, connector, collector ->
+  fun `plain text produces content updated event with cursor position`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("hello")
 
     val event = collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("hello") }
@@ -64,7 +64,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `SGR color sequence produces content update with styles`() = runSessionTest { _, connector, collector ->
+  fun `SGR color sequence produces content update with styles`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}[31mRED${ESC}[0m")
 
     val event = collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("RED") }
@@ -77,7 +77,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `cursor movement is reported`() = runSessionTest { _, connector, collector ->
+  fun `cursor movement is reported`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("hello")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("hello") }
 
@@ -93,7 +93,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `hiding and showing the cursor produces state changed events`() = runSessionTest { _, connector, collector ->
+  fun `hiding and showing the cursor produces state changed events`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}[?25l")
     val hidden = collector.awaitEvent<TerminalStateChangedEvent> { !it.state.isCursorVisible }
     assertThat(hidden.state.isCursorVisible).isFalse()
@@ -104,7 +104,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `OSC window title sequence produces state changed event`() = runSessionTest { _, connector, collector ->
+  fun `OSC window title sequence produces state changed event`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}]0;My Title${BEL}")
 
     val event = collector.awaitEvent<TerminalStateChangedEvent> { it.state.windowTitle == "My Title" }
@@ -112,7 +112,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `entering and leaving the alternate screen buffer produces state changed events`() = runSessionTest { _, connector, collector ->
+  fun `entering and leaving the alternate screen buffer produces state changed events`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}[?1049h")
     val entered = collector.awaitEvent<TerminalStateChangedEvent> { it.state.isAlternateScreenBuffer }
     assertThat(entered.state.isAlternateScreenBuffer).isTrue()
@@ -123,13 +123,13 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `bell character produces beep event`() = runSessionTest { _, connector, collector ->
+  fun `bell character produces beep event`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed(BEL)
     collector.awaitEvent<TerminalBeepEvent>()
   }
 
   @Test
-  fun `synchronous output is reported as content updated event`() = runSessionTest { _, connector, collector ->
+  fun `synchronous output is reported as content updated event`(): Unit = runSessionTest { _, connector, collector ->
     // Multi-line output wrapped in a DEC 2026 synchronized-update block ("synchronous output"):
     // the whole batch is applied atomically and must still be reported once the block ends.
     connector.feed("${ESC}[?2026h")
@@ -145,7 +145,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `alternate screen buffer isolates content from the primary buffer`() = runSessionTest { _, connector, collector ->
+  fun `alternate screen buffer isolates content from the primary buffer`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("MAIN")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("MAIN") }
 
@@ -171,7 +171,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `a buffer switch and drawing within one chunk keep the buffers isolated`() = runSessionTest { _, connector, collector ->
+  fun `a buffer switch and drawing within one chunk keep the buffers isolated`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("MAIN")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("MAIN") }
 
@@ -193,7 +193,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `prompt_started reports the cursor before the prompt is printed`() = runSessionTest { _, connector, collector ->
+  fun `prompt_started reports the cursor before the prompt is printed`(): Unit = runSessionTest { _, connector, collector ->
     enableShellIntegration(connector, collector)
 
     connector.feed(JUNK_LINE + promptStartedOsc() + PROMPT)
@@ -206,7 +206,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `prompt_finished reports the cursor between the prompt and the typed command`() = runSessionTest { _, connector, collector ->
+  fun `prompt_finished reports the cursor between the prompt and the typed command`(): Unit = runSessionTest { _, connector, collector ->
     enableShellIntegration(connector, collector)
 
     connector.feed(JUNK_LINE + promptStartedOsc() + PROMPT + promptFinishedOsc() + COMMAND)
@@ -219,7 +219,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `command_started reports the cursor at the start of the output`() = runSessionTest { _, connector, collector ->
+  fun `command_started reports the cursor at the start of the output`(): Unit = runSessionTest { _, connector, collector ->
     enableShellIntegration(connector, collector)
 
     connector.feed(
@@ -235,7 +235,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `the commands of one chunk arrive in order, once each`() = runSessionTest { _, connector, collector ->
+  fun `the commands of one chunk arrive in order, once each`(): Unit = runSessionTest { _, connector, collector ->
     enableShellIntegration(connector, collector)
     val mark = collector.currentEventCount()
 
@@ -259,7 +259,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `command_finished with no started command reports nothing`() = runSessionTest { _, connector, collector ->
+  fun `command_finished with no started command reports nothing`(): Unit = runSessionTest { _, connector, collector ->
     enableShellIntegration(connector, collector)
     val mark = collector.currentEventCount()
 
@@ -273,7 +273,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `initialized is reported before the first command that needs a position`() = runSessionTest { _, connector, collector ->
+  fun `initialized is reported before the first command that needs a position`(): Unit = runSessionTest { _, connector, collector ->
     // One chunk, and no priming: the frontend creates the shell integration from the session state, and it
     // discards a positional command that arrives before that state.
     connector.feed(shellIntegrationInitializedOsc(WORKING_DIRECTORY) + promptStartedOsc())
@@ -291,7 +291,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `initialized enables the shell integration and reports the history path`() = runSessionTest { _, connector, collector ->
+  fun `initialized enables the shell integration and reports the history path`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed(shellIntegrationOsc(
       "initialized;current_directory=${WORKING_DIRECTORY.encodeShellIntegrationValue()}" +
       ";history_path=${HISTORY_PATH.encodeShellIntegrationValue()}"
@@ -303,7 +303,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `initialized without a history path reports a null path`() = runSessionTest { _, connector, collector ->
+  fun `initialized without a history path reports a null path`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed(shellIntegrationInitializedOsc(WORKING_DIRECTORY))
 
     collector.awaitEvent<TerminalStateChangedEvent> { it.state.isShellIntegrationEnabled }
@@ -311,7 +311,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `aliases and completion results are decoded`() = runSessionTest { _, connector, collector ->
+  fun `aliases and completion results are decoded`(): Unit = runSessionTest { _, connector, collector ->
     enableShellIntegration(connector, collector)
 
     // Neither command marks a boundary: each one reports a value the frontend stores, so neither needs a
@@ -324,7 +324,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `a shell session starts without a current directory`() = runSessionTest { _, connector, collector ->
+  fun `a shell session starts without a current directory`(): Unit = runSessionTest { _, connector, collector ->
     // The title change makes both emulators report the state.
     connector.feed("${ESC}]0;My Title${BEL}")
     val event = collector.awaitEvent<TerminalStateChangedEvent> { it.state.windowTitle == "My Title" }
@@ -334,7 +334,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `a non-shell session reports the directory where the process started`() =
+  fun `a non-shell session reports the directory where the process started`(): Unit =
     runSessionTest(processType = TerminalProcessType.NON_SHELL) { _, connector, collector ->
       connector.feed("${ESC}]0;My Title${BEL}")
       val event = collector.awaitEvent<TerminalStateChangedEvent> { it.state.windowTitle == "My Title" }
@@ -348,7 +348,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `carriage return overwrites the current line`() = runSessionTest { _, connector, collector ->
+  fun `carriage return overwrites the current line`(): Unit = runSessionTest { _, connector, collector ->
     // '\r' returns the cursor to column 0; "XY" then overwrites "ab", leaving "XYc".
     connector.feed("abc\rXY")
 
@@ -358,7 +358,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `erase in line removes content after the cursor`() = runSessionTest { _, connector, collector ->
+  fun `erase in line removes content after the cursor`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("ABCDEF")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("ABCDEF") }
 
@@ -372,7 +372,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `output wider than the terminal is fully reported`() = runSessionTest { _, connector, collector ->
+  fun `output wider than the terminal is fully reported`(): Unit = runSessionTest { _, connector, collector ->
     // The terminal is 80 columns wide; the line wraps onto a second row, but stays one logical line.
     connector.feed("a".repeat(85))
 
@@ -382,7 +382,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `output beyond the screen height scrolls and advances logical line indices`() = runSessionTest { _, connector, collector ->
+  fun `output beyond the screen height scrolls and advances logical line indices`(): Unit = runSessionTest { _, connector, collector ->
     // The terminal is 24 rows tall; 30 lines push the top lines above the visible screen.
     connector.feed((0 until 30).joinToString("\r\n") { "line$it" })
 
@@ -397,7 +397,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `cursor shape sequence updates state`() = runSessionTest { _, connector, collector ->
+  fun `cursor shape sequence updates state`(): Unit = runSessionTest { _, connector, collector ->
     // DECSCUSR: ESC [ 4 SP q -> steady underline.
     connector.feed("${ESC}[4 q")
 
@@ -406,7 +406,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `mouse reporting mode and format update state`() = runSessionTest { _, connector, collector ->
+  fun `mouse reporting mode and format update state`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}[?1000h")
     val mode = collector.awaitEvent<TerminalStateChangedEvent> { it.state.mouseMode == MouseModeDto.MOUSE_REPORTING_NORMAL }
     assertThat(mode.state.mouseMode).isEqualTo(MouseModeDto.MOUSE_REPORTING_NORMAL)
@@ -417,7 +417,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `bracketed paste mode updates state`() = runSessionTest { _, connector, collector ->
+  fun `bracketed paste mode updates state`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}[?2004h")
 
     val event = collector.awaitEvent<TerminalStateChangedEvent> { it.state.isBracketedPasteMode }
@@ -425,7 +425,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `application cursor keys and keypad update state`() = runSessionTest { _, connector, collector ->
+  fun `application cursor keys and keypad update state`(): Unit = runSessionTest { _, connector, collector ->
     // DECCKM: application cursor keys.
     connector.feed("${ESC}[?1h")
     val arrowKeys = collector.awaitEvent<TerminalStateChangedEvent> { it.state.isApplicationArrowKeys }
@@ -442,7 +442,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `SGR attributes are decoded into the text style`() = runSessionTest { _, connector, collector ->
+  fun `SGR attributes are decoded into the text style`(): Unit = runSessionTest { _, connector, collector ->
     // Bold (1), red foreground (31), green background (42).
     connector.feed("${ESC}[1;31;42mSTYLED${ESC}[0m")
 
@@ -453,7 +453,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `256-color foreground is decoded`() = runSessionTest { _, connector, collector ->
+  fun `256-color foreground is decoded`(): Unit = runSessionTest { _, connector, collector ->
     connector.feed("${ESC}[38;5;208mX${ESC}[0m")
 
     val event = collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("X") }
@@ -467,7 +467,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `true-color foreground is decoded as an rgb color`() = runSessionTest { _, connector, collector ->
+  fun `true-color foreground is decoded as an rgb color`(): Unit = runSessionTest { _, connector, collector ->
     val expectedRgb = (10 shl 16) or (20 shl 8) or 30
     connector.feed("${ESC}[38;2;10;20;30mX${ESC}[0m")
 
@@ -479,7 +479,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `adjacent SGR colors produce separate style ranges`() = runSessionTest { _, connector, collector ->
+  fun `adjacent SGR colors produce separate style ranges`(): Unit = runSessionTest { _, connector, collector ->
     // Red (31) "RED" immediately followed by green (32) "GRN".
     connector.feed("${ESC}[31mRED${ESC}[32mGRN${ESC}[0m")
 
@@ -488,7 +488,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `a Powerline or box glyph turns off the contrast adjustment of its style range`() = runSessionTest { _, connector, collector ->
+  fun `a Powerline or box glyph turns off the contrast adjustment of its style range`(): Unit = runSessionTest { _, connector, collector ->
     // Red "RED", then a green Powerline separator (U+E0B0), then two yellow box glyphs (U+2500).
     connector.feed("${ESC}[31mRED${ESC}[32m\uE0B0${ESC}[33m\u2500\u2500${ESC}[0m")
 
@@ -502,7 +502,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   // ---------------------------------------------------------------------------
 
   @Test
-  fun `resizing re-reports the buffer content`() = runSessionTest { session, connector, collector ->
+  fun `resizing re-reports the buffer content`(): Unit = runSessionTest { session, connector, collector ->
     connector.feed("hello")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("hello") }
 
@@ -519,7 +519,7 @@ internal class TerminalSessionOutputEventsTest(emulatorType: TerminalEmulatorTyp
   }
 
   @Test
-  fun `resizing preserves multiline content`() = runSessionTest { session, connector, collector ->
+  fun `resizing preserves multiline content`(): Unit = runSessionTest { session, connector, collector ->
     connector.feed("first\r\nsecond\r\nthird")
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("third") }
 
