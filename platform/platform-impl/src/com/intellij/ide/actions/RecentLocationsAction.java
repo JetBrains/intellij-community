@@ -10,6 +10,9 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CustomShortcutSet;
 import com.intellij.openapi.actionSystem.ShortcutSet;
+import com.intellij.openapi.application.Application;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory;
@@ -18,6 +21,7 @@ import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.LightEditActionFactory;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectCloseListener;
 import com.intellij.openapi.ui.popup.JBPopup;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.util.DimensionService;
@@ -48,6 +52,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -170,6 +175,7 @@ public final class RecentLocationsAction extends DumbAwareAction implements Ligh
       .setLocateWithinScreenBounds(false)
       .createPopup();
     Disposer.register(popup, renderer);
+    closeWithProjects(popup, projects);
 
     LightEditActionFactory.create(event -> {
       checkBox.setSelected(!checkBox.isSelected());
@@ -238,6 +244,23 @@ public final class RecentLocationsAction extends DumbAwareAction implements Ligh
     });
 
     showPopup(project, popup);
+  }
+
+  /**
+   * Closes {@code popup} when a project of {@code projects} closes. An item of the popup opens and removes its place in the
+   * history of its project, and a frame guest can close while the popup shows the places of its frame.
+   */
+  @VisibleForTesting
+  static void closeWithProjects(@NotNull JBPopup popup, @NotNull List<Project> projects) {
+    Application application = ApplicationManager.getApplication();
+    application.getMessageBus().connect(popup).subscribe(ProjectCloseListener.TOPIC, new ProjectCloseListener() {
+      @Override
+      public void projectClosing(@NotNull Project project) {
+        if (projects.contains(project)) {
+          application.invokeAndWait(() -> popup.cancel(), ModalityState.any());
+        }
+      }
+    });
   }
 
   private static void updateItems(@NotNull RecentLocationsDataModel data,
