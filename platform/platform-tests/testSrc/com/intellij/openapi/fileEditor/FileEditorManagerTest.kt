@@ -957,6 +957,37 @@ class FileEditorManagerTest {
     }
   }
 
+  @Test
+  fun testPsiFileNavigationDoesNotBlockEdt(): Unit = timeoutRunBlocking {
+    val file = getSourceFile("1.txt")
+    val started = CompletableDeferred<Unit>()
+    val proceed = CompletableDeferred<Unit>()
+    registerGatedProvider(file, started, proceed)
+    // a PSI file gives a raw request
+    val request = readAction {
+      assertThatNotNull(assertThatNotNull(PsiManager.getInstance(project).findFile(file)).navigationRequest())
+    }
+    val navigation = async {
+      NavigationService.getInstance(project).navigate(request)
+    }
+    try {
+      started.await()
+      withContext(Dispatchers.EDT) {
+        assertThat(navigation.isCompleted).isFalse()
+        assertThat(Thread.currentThread().stackTrace.map { it.methodName }).doesNotContain(::blockingWaitForCompositeFileOpen.name)
+      }
+      proceed.complete(Unit)
+      navigation.await()
+      withContext(Dispatchers.EDT) {
+        assertThat(manager.isFileOpen(file)).isTrue()
+      }
+    }
+    finally {
+      proceed.complete(Unit)
+      navigation.cancelAndJoin()
+    }
+  }
+
   @ParameterizedTest
   @CsvSource("false,false", "false,true", "true,false", "true,true")
   fun testProjectViewFileNodeNavigationDoesNotBlockEdt(subclass: Boolean, requestFocus: Boolean): Unit = timeoutRunBlocking {
