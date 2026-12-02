@@ -4,6 +4,7 @@ package com.intellij.openapi.diff.impl.patch.formove
 import com.intellij.CommonBundle
 import com.intellij.ide.IdeBundle
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.diff.impl.patch.FilePatch
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.diff.impl.patch.apply.ApplyFilePatchBase
@@ -13,6 +14,7 @@ import com.intellij.openapi.fileTypes.FileTypes
 import com.intellij.openapi.fileTypes.ex.FileTypeChooser
 import com.intellij.openapi.fileTypes.ex.FileTypeManagerEx
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.NlsContexts.DialogMessage
 import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.util.io.FileUtilRt
@@ -22,6 +24,7 @@ import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsShowConfirmationOption
+import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.vcsUtil.VcsUtil
@@ -120,12 +123,12 @@ class PathsVerifier(
   }
 
   private fun getChecker(patch: FilePatch): CheckPath {
-    val beforeFileName = patch.beforeName
-    val afterFileName = patch.afterName
+    val isPathMissing = (patch.beforeName == null && !patch.isNewFile) || (patch.afterName == null && !patch.isDeletedFile)
     return when {
-      beforeFileName == null || patch.isNewFile -> CheckAdded(patch)
-      afterFileName == null || patch.isDeletedFile -> CheckDeleted(patch)
-      beforeFileName != afterFileName -> CheckMoved(patch)
+      isPathMissing -> CheckMissingPath(patch)
+      patch.isNewFile -> CheckAdded(patch)
+      patch.isDeletedFile -> CheckDeleted(patch)
+      patch.beforeName != patch.afterName -> CheckMoved(patch)
       else -> CheckModified(patch)
     }
   }
@@ -161,6 +164,20 @@ class PathsVerifier(
     return true
   }
 
+  /**
+   * Rejects a patch with no before path that does not add the file, or with no after path that does not delete the file.
+   */
+  private inner class CheckMissingPath(patch: FilePatch) : CheckPath(patch) {
+    override fun precheck(beforeFile: VirtualFile?, afterFile: VirtualFile?, context: DelayedPrecheckContext): Boolean = reject()
+
+    override fun check(): Boolean = reject()
+
+    private fun reject(): Boolean {
+      errorMessage = VcsBundle.message("patch.apply.missing.path.message", beforeName ?: afterName)
+      return false
+    }
+  }
+
   private inner class CheckModified(patch: FilePatch) : CheckDeleted(patch) {
     override fun precheck(beforeFile: VirtualFile?, afterFile: VirtualFile?, context: DelayedPrecheckContext): Boolean {
       if (beforeFile == null) {
@@ -180,10 +197,11 @@ class PathsVerifier(
     }
 
     override fun check(): Boolean {
-      val beforeFile = checkExistsAndValid(getMappedFile(beforeName), beforeName) ?: return false
+      val isDeletion = patch.isDeletedFile
+      val beforeFile = checkExistsAndValid(getMappedFile(beforeName), beforeName, changesContentOrMode = !isDeletion) ?: return false
       addPatch(patch, beforeFile)
       val filePath = VcsUtil.getFilePath(beforeFile.parent, beforeFile.name, beforeFile.isDirectory)
-      if (patch.isDeletedFile || patch.afterName == null) {
+      if (isDeletion) {
         // See VcsFileListenerContextHelper javadoc
         toBeDeleted.add(filePath)
       }
@@ -257,7 +275,8 @@ class PathsVerifier(
     }
 
     override fun check(): Boolean {
-      val beforeFile = checkExistsAndValid(getMappedFile(beforeName), beforeName) ?: return false
+      val changesContentOrMode = patch !is TextFilePatch || !patch.hasNoModifiedContent() || patch.newFileMode != -1
+      val beforeFile = checkExistsAndValid(getMappedFile(beforeName), beforeName, changesContentOrMode) ?: return false
       val target = checkTargetValid(afterName) ?: return false
       val afterFileParent = try {
         makeSureParentPathExists(target)
@@ -292,22 +311,51 @@ class PathsVerifier(
     /**
      * Returns [file] when it exists and the patch can change it.
      * Otherwise, sets [errorMessage] and returns null.
+     *
+     * @param changesContentOrMode false when the patch only deletes, moves or renames [file]
      */
-    protected fun checkExistsAndValid(file: VirtualFile?, name: String?): VirtualFile? {
+    protected fun checkExistsAndValid(file: VirtualFile?, name: String?, changesContentOrMode: Boolean): VirtualFile? {
       if (file == null) {
         errorMessage = fileNotFoundMessage(name)
         return null
       }
-      return if (checkModificationValid(file, name)) file else null
+      return if (checkModificationValid(file, name, changesContentOrMode)) file else null
     }
 
-    protected fun checkModificationValid(file: VirtualFile, name: String?): Boolean {
+    /**
+     * Checks that the patch can change [file].
+     *
+     * @param changesContentOrMode false when the patch only deletes, moves or renames [file].
+     * Then [file] itself can be a symbolic link, because these changes apply to the link and not to its target.
+     */
+    protected fun checkModificationValid(file: VirtualFile, name: String?, changesContentOrMode: Boolean = true): Boolean {
       // security check to avoid overwriting system files with a patch
-      return checkTrusted(name) { isInTrustedArea(file) }
+      return checkTrusted(name) { isInTrustedArea(file) } && checkNoSymlink(if (changesContentOrMode) file else file.parent, name)
     }
 
     private fun isInTrustedArea(file: VirtualFile): Boolean {
       return vcsManager.isFileInContent(file) || vcsManager.getVcsRootFor(file) != null
+    }
+
+    private fun isRoot(file: VirtualFile): Boolean {
+      return vcsManager.getVcsRootFor(file) == file ||
+             runReadActionBlocking { ProjectFileIndex.getInstance(project).getContentRootForFile(file) } == file
+    }
+
+    /**
+     * Checks that [file] and its parents below the nearest VCS root or content root are not symbolic links.
+     * The check also stops where the trusted area ends.
+     * Thus, a root that is a symbolic link does not fail the check.
+     */
+    private fun checkNoSymlink(file: VirtualFile?, name: String?): Boolean {
+      val goesThroughSymlink = generateSequence(file) { it.parent }
+        .takeWhile { current -> !isRoot(current) && current.parent?.let { isInTrustedArea(it) } == true }
+        .any { it.`is`(VFileProperty.SYMLINK) }
+      if (goesThroughSymlink) {
+        errorMessage = VcsBundle.message("patch.apply.symlink.message", name)
+        return false
+      }
+      return true
     }
 
     /**
@@ -329,7 +377,7 @@ class PathsVerifier(
         val inContent = vcsManager.isFileInContent(existingFile) && !vcsManager.isIgnored(target)
         inContent || vcsManager.getVcsRootFor(target) != null
       }
-      return if (trusted) target else null
+      return if (trusted && checkNoSymlink(existingFile, path)) target else null
     }
 
     private fun checkTrusted(name: String?, isTrusted: () -> Boolean): Boolean {

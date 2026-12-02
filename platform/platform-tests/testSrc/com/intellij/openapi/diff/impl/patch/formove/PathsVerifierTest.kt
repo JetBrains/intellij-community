@@ -8,10 +8,12 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.diff.impl.patch.BinaryFilePatch
 import com.intellij.openapi.diff.impl.patch.FilePatch
 import com.intellij.openapi.diff.impl.patch.PatchReader
+import com.intellij.openapi.diff.impl.patch.PatchUtil
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
+import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.openapi.vcs.AbstractVcsHelper
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.FileStatus
@@ -21,6 +23,7 @@ import com.intellij.openapi.vcs.actions.VcsContextFactory
 import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
 import com.intellij.openapi.vcs.impl.ProjectLevelVcsManagerImpl
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.peer.impl.VcsContextFactoryImpl
@@ -50,10 +53,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
+import kotlin.io.path.isSymbolicLink
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -312,6 +317,43 @@ internal class PathsVerifierTest {
       assertFalse(projectDir.root.resolve(DEEP_DIR_NAME).exists())
       assertTrue(outcome.verifier.toBeAdded.isEmpty())
     }
+
+    @Test
+    fun `a patch with no before path that does not add the file is rejected`(): Unit = timeoutRunBlocking {
+      projectDir.resolve("src").createDirectories()
+      val patch = textPatch(before = null, after = "src/New.txt", status = null)
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertFalse(projectDir.resolve("src/New.txt").exists())
+      assertTrue(outcome.verifier.toBeAdded.isEmpty())
+    }
+
+    @Test
+    fun `a binary patch with no before path that does not add the file is rejected`(): Unit = timeoutRunBlocking {
+      projectDir.resolve("src").createDirectories()
+      val patch = BinaryFilePatch(byteArrayOf(1), byteArrayOf(2)).apply {
+        beforeName = null
+        afterName = "src/New.txt"
+      }
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertFalse(projectDir.resolve("src/New.txt").exists())
+      assertTrue(outcome.verifier.toBeAdded.isEmpty())
+    }
+
+    @Test
+    fun `an added file with no after path is rejected`(): Unit = timeoutRunBlocking {
+      val patch = textPatch(before = null, after = null, status = FileStatus.ADDED)
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.toBeAdded.isEmpty())
+    }
   }
 
   @Nested
@@ -347,6 +389,44 @@ internal class PathsVerifierTest {
       val outcome = runVerifier(patch)
 
       assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.toBeDeleted.isEmpty())
+    }
+
+    @Test
+    fun `a patch with no after path that does not delete the file is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(projectDir.resolve("src/A.txt"))
+      val patch = textPatch(before = "src/A.txt", after = null, status = null)
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.toBeDeleted.isEmpty())
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+    }
+
+    @Test
+    fun `a binary patch with no after path that does not delete the file is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(projectDir.resolve("src/A.txt"))
+      val patch = BinaryFilePatch(byteArrayOf(1), byteArrayOf(2)).apply {
+        beforeName = "src/A.txt"
+        afterName = null
+      }
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.toBeDeleted.isEmpty())
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+    }
+
+    @Test
+    fun `a deleted file with no before path is rejected`(): Unit = timeoutRunBlocking {
+      val patch = textPatch(before = null, after = null, status = FileStatus.DELETED)
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.skipped.isEmpty())
       assertTrue(outcome.verifier.toBeDeleted.isEmpty())
     }
   }
@@ -507,16 +587,251 @@ internal class PathsVerifierTest {
     }
   }
 
+  /**
+   * A patch path that goes through a symbolic link below a project root is rejected, as `git apply` does.
+   */
+  @Nested
+  inner class ThroughSymlink {
+    @BeforeEach
+    fun assumeSymlinks() {
+      IoTestUtil.assumeSymLinkCreationIsSupported()
+    }
+
+    @Test
+    fun `an added file in a symlink to outside the project is rejected and creates nothing outside`(): Unit = timeoutRunBlocking {
+      createSymlink(projectDir.resolve("link"), outsideDir)
+      val patch = added("link/New.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outsideDir.listDirectoryEntries().isEmpty())
+      assertTrue(outcome.verifier.toBeAdded.isEmpty())
+    }
+
+    @Test
+    fun `an added file in a new directory in a symlink to outside the project creates nothing outside`(): Unit = timeoutRunBlocking {
+      createSymlink(projectDir.resolve("link"), outsideDir)
+      val patch = added("link/new/New.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertFalse(outsideDir.resolve("new").exists(), "The verifier must not create a directory outside the project")
+    }
+
+    @Test
+    fun `a modified file in a symlink to outside the project is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      createSymlink(projectDir.resolve("link"), outsideDir)
+      val patch = modified("link/A.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+    }
+
+    @Test
+    fun `a modified file symlink to a file outside the project is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = modified("src/A.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+    }
+
+    @Test
+    fun `a modified file in a symlink to a directory in the project is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(projectDir.resolve("src/A.txt"))
+      createSymlink(projectDir.resolve("link"), projectDir.resolve("src"))
+      val patch = modified("link/A.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+    }
+
+    @Test
+    fun `a deleted file in a symlink to outside the project is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      createSymlink(projectDir.resolve("link"), outsideDir)
+      val patch = deleted("link/A.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.toBeDeleted.isEmpty())
+    }
+
+    @Test
+    fun `a deleted file symlink is accepted`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = deleted("src/A.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isAccepted(patch))
+      assertEquals(listOf(systemIndependent(projectDir.resolve("src/A.txt"))), outcome.verifier.toBeDeleted.map { it.path })
+    }
+
+    @Test
+    fun `a binary patch with no after path that does not delete a file symlink is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = BinaryFilePatch(byteArrayOf(1), byteArrayOf(2)).apply {
+        beforeName = "src/A.txt"
+        afterName = null
+      }
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+    }
+
+    @Test
+    fun `a binary patch with no before path that does not add a file symlink is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = BinaryFilePatch(byteArrayOf(1), byteArrayOf(2)).apply {
+        beforeName = null
+        afterName = "src/A.txt"
+      }
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+      verify { vcsHelper wasNot Called }
+    }
+
+    @Test
+    fun `a rename of a file symlink is accepted`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = moved("src/A.txt", "src/B.txt")
+
+      val outcome = runVerifier(patch)
+      applyMoves(outcome)
+
+      assertTrue(outcome.isAccepted(patch))
+      assertTrue(projectDir.resolve("src/B.txt").isSymbolicLink())
+      assertTrue(outsideDir.resolve("A.txt").isRegularFile())
+    }
+
+    @Test
+    fun `a rename of a file symlink with a content change is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = BinaryFilePatch(byteArrayOf(1), byteArrayOf(2)).apply {
+        beforeName = "src/A.txt"
+        afterName = "src/B.txt"
+      }
+
+      val outcome = runVerifier(patch)
+      applyMoves(outcome)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(projectDir.resolve("src/A.txt").isSymbolicLink())
+    }
+
+    @Test
+    fun `a rename of a file symlink with a mode change is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = moved("src/A.txt", "src/B.txt").apply { newFileMode = PatchUtil.EXECUTABLE_FILE_MODE }
+
+      val outcome = runVerifier(patch)
+      applyMoves(outcome)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(projectDir.resolve("src/A.txt").isSymbolicLink())
+    }
+
+    @Test
+    fun `a mode change of a file symlink is rejected`(): Unit = timeoutRunBlocking {
+      writeFile(outsideDir.resolve("A.txt"))
+      projectDir.resolve("src").createDirectories()
+      createSymlink(projectDir.resolve("src/A.txt"), outsideDir.resolve("A.txt"))
+      val patch = modified("src/A.txt").apply { newFileMode = PatchUtil.EXECUTABLE_FILE_MODE }
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outcome.verifier.writableFiles.isEmpty())
+    }
+
+    @Test
+    fun `a modified file in a nested VCS root that is a symlink is accepted`(): Unit = timeoutRunBlocking {
+      val file = writeFile(outsideDir.resolve("Foo.txt"))
+      projectDir.resolve("libs").createDirectories()
+      createSymlink(projectDir.resolve("libs/foo"), outsideDir)
+      mapVcsRoot(projectDir.resolve("libs/foo"))
+      val patch = modified("libs/foo/Foo.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isAccepted(patch))
+      assertEquals(listOf(file.name), outcome.verifier.writableFiles.map { it.name })
+    }
+
+    @Test
+    fun `a move to a symlink to outside the project is rejected and the file stays`(): Unit = timeoutRunBlocking {
+      writeFile(projectDir.resolve("src/A.txt"))
+      createSymlink(projectDir.resolve("link"), outsideDir)
+      val patch = moved("src/A.txt", "link/A.txt")
+
+      val outcome = runVerifier(patch)
+      applyMoves(outcome)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(projectDir.resolve("src/A.txt").isRegularFile())
+      assertTrue(outsideDir.listDirectoryEntries().isEmpty())
+    }
+
+    @Test
+    fun `an added file in a content root that is a symlink is accepted`(): Unit = timeoutRunBlocking {
+      val linkedRoot = createSymlink(rootFixture.get().resolve("linked-lib"), libDir)
+      ModuleRootModificationUtil.updateModel(moduleFixture.get()) { it.addContentEntry(linkedRoot) }
+      val patch = added("../linked-lib/New.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isAccepted(patch))
+      assertTrue(libDir.resolve("New.txt").isRegularFile())
+    }
+
+    @Test
+    fun `an added file in a junction to outside the project is rejected`(): Unit = timeoutRunBlocking {
+      IoTestUtil.assumeWindows()
+      IoTestUtil.createJunction(outsideDir.toString(), projectDir.resolve("link").toString())
+      assertTrue(findFile(projectDir.resolve("link")).`is`(VFileProperty.SYMLINK))
+      val patch = added("link/New.txt")
+
+      val outcome = runVerifier(patch)
+
+      assertTrue(outcome.isRejected(patch))
+      assertTrue(outsideDir.listDirectoryEntries().isEmpty())
+    }
+  }
+
   @Nested
   inner class UnderVcsRoot {
     @BeforeEach
     fun setUpVcsRoot(): Unit = timeoutRunBlocking {
-      val vcs = MockAbstractVcs(project)
-      val vcsManager = ProjectLevelVcsManager.getInstance(project) as ProjectLevelVcsManagerImpl
-      vcsManager.registerVcs(vcs)
-      vcsManager.setDirectoryMappings(listOf(VcsDirectoryMapping(systemIndependent(vcsDir), vcs.name)))
-      vcsManager.awaitInitialization()
-      assertEquals(findFile(vcsDir), vcsManager.getVcsRootFor(findFile(vcsDir)))
+      mapVcsRoot(vcsDir)
     }
 
     @Test
@@ -557,6 +872,18 @@ internal class PathsVerifierTest {
         verifier.doMoveIfNeeded(patchAndFile.file)
       }
     }
+  }
+
+  /**
+   * Makes [dir] the only VCS root of the project.
+   */
+  private suspend fun mapVcsRoot(dir: Path) {
+    val vcs = MockAbstractVcs(project)
+    val vcsManager = ProjectLevelVcsManager.getInstance(project) as ProjectLevelVcsManagerImpl
+    vcsManager.registerVcs(vcs)
+    vcsManager.setDirectoryMappings(listOf(VcsDirectoryMapping(systemIndependent(dir), vcs.name)))
+    vcsManager.awaitInitialization()
+    assertEquals(findFile(dir), vcsManager.getVcsRootFor(findFile(dir)))
   }
 
   /**
@@ -615,6 +942,11 @@ private fun writeFile(path: Path, text: String = "content"): VirtualFile {
   path.parent.createDirectories()
   path.writeText(text)
   return findFile(path)
+}
+
+private fun createSymlink(link: Path, target: Path): VirtualFile {
+  Files.createSymbolicLink(link, target)
+  return findFile(link).also { assertTrue(it.`is`(VFileProperty.SYMLINK)) }
 }
 
 private fun findFile(path: Path): VirtualFile {
