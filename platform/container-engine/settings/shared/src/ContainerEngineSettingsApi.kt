@@ -93,10 +93,14 @@ data class AccessEnvironmentDto(val rootPath: @NonNls String?, val name: @NlsSaf
   val isLocal: Boolean get() = rootPath == null
 }
 
-/** An engine provider. */
+/**
+ * An engine provider.
+ *
+ * @property toolName the name of the command line tool of the engine, for example `docker`, or null when the engine has no such tool.
+ */
 @ApiStatus.Internal
 @Serializable
-data class EngineProviderDto(val id: @NonNls String, val displayName: @Nls String)
+data class EngineProviderDto(val id: @NonNls String, val displayName: @Nls String, val toolName: @NlsSafe String? = null)
 
 /** A saved engine connection. [parameters] are the connection parameters. */
 @ApiStatus.Internal
@@ -109,7 +113,12 @@ data class EngineConnectionDto(
   val parameters: Map<String, String>,
 )
 
-/** An engine that the discovery found. [parameters] are the connection parameters. */
+/**
+ * An engine that the discovery found. [parameters] are the connection parameters.
+ *
+ * @property isToolDefault true when the tool of the engine uses this engine for a command without a selector.
+ * For Docker, it is the current context. For Podman, it is the default system connection.
+ */
 @ApiStatus.Internal
 @Serializable
 data class EngineCandidateDto(
@@ -117,6 +126,7 @@ data class EngineCandidateDto(
   val providerId: @NonNls String,
   val accessEnvironment: AccessEnvironmentDto,
   val parameters: Map<String, String>,
+  val isToolDefault: Boolean = false,
 )
 
 /**

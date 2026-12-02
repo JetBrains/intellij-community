@@ -86,6 +86,7 @@ internal data class EngineConnectionChanges(
  * The state of the Container Engines settings page, without Swing.
  *
  * The rows come in this order: the saved connections, the manual drafts, then the candidates of discovery.
+ * Among the candidates of one provider, the default of the tool comes first. See [EngineCandidateDto.isToolDefault].
  * A candidate that the user added stays in its place as a draft.
  * A candidate that equals a saved connection is not shown. Equal means the same provider, access environment and parameters.
  *
@@ -136,6 +137,27 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
 
   fun row(key: EngineRowKey): EngineRow? = rows.firstOrNull { it.key == key }
 
+  /**
+   * Returns the grey tag after the name of [row], or null when the row has no tag.
+   *
+   * [toolName] is the name of the tool of the provider of [row], for example `docker`.
+   * A row that the tool uses by default gets the name of the tool in its tag.
+   * A saved connection or a draft is the default of the tool when it equals a candidate with [EngineCandidateDto.isToolDefault].
+   * Without [toolName], the tag does not tell the default of the tool.
+   */
+  fun tag(row: EngineRow, toolName: @NlsSafe String?): @Nls String? {
+    val defaultOf = toolName?.takeIf { isToolDefault(row) }
+    return when (row) {
+      is EngineRow.Saved -> defaultOf?.let { ContainerEngineSettingsBundle.message("row.tool.default", it) }
+      is EngineRow.Draft ->
+        if (defaultOf == null) ContainerEngineSettingsBundle.message("row.not.saved")
+        else ContainerEngineSettingsBundle.message("row.not.saved.tool.default", defaultOf)
+      is EngineRow.Detected ->
+        if (defaultOf == null) ContainerEngineSettingsBundle.message("row.detected")
+        else ContainerEngineSettingsBundle.message("row.detected.tool.default", defaultOf)
+    }
+  }
+
   /** Marks the discovery of [providerId] in [accessEnvironment] as running. */
   fun onDiscoveryStarted(accessEnvironment: AccessEnvironmentDto, providerId: String) {
     running += DiscoveryKey(accessEnvironment, providerId)
@@ -149,7 +171,7 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
   fun onDiscovered(accessEnvironment: AccessEnvironmentDto, providerId: String, result: EngineDiscoveryDto) {
     val key = DiscoveryKey(accessEnvironment, providerId)
     running -= key
-    discovered.getOrPut(accessEnvironment) { LinkedHashMap() }[providerId] = result.candidates
+    discovered.getOrPut(accessEnvironment) { LinkedHashMap() }[providerId] = result.candidates.sortedByDescending { it.isToolDefault }
     val problem = result.problem
     if (problem == null) problems.remove(key) else problems[key] = problemText(problem)
   }
@@ -254,6 +276,16 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
 
   private fun candidates(): Sequence<EngineCandidateDto> =
     discovered.values.asSequence().flatMap { byProvider -> byProvider.values.asSequence().flatten() }
+
+  private fun isToolDefault(row: EngineRow): Boolean = when (row) {
+    is EngineRow.Detected -> row.candidate.isToolDefault
+    is EngineRow.Saved, is EngineRow.Draft -> candidates().any {
+      it.isToolDefault &&
+      it.providerId == row.providerId &&
+      it.accessEnvironment == row.accessEnvironment &&
+      it.parameters == row.parameters
+    }
+  }
 
   private fun isSaved(candidate: EngineCandidateDto): Boolean = saved.any {
     it.id !in removed &&

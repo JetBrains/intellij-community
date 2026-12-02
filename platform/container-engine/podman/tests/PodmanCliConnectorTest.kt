@@ -4,6 +4,7 @@ package com.intellij.platform.containerEngine.podman
 import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.EngineCliLauncher
+import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -61,10 +62,26 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
   }
 
   @Test
+  fun `discovery marks the default system connection as the default of the tool`() {
+    val candidates = success(runBlocking { PodmanEngineProvider(FixtureCliLauncher("connection-list")).discover(TestAccessEnvironment) }).value
+    assertEquals(
+      listOf("podman-machine-default-root"),
+      candidates.filter { it.isToolDefault }.map { PodmanConnectionParameters.of(it.parameters).connection },
+    )
+  }
+
+  @Test
+  fun `a system connection without the default field is not the default of the tool`() {
+    val output = EngineCliOutput(0, """[{"Name":"podman-machine-default"}]""".encodeToByteArray(), "")
+    assertEquals(listOf(PodmanSystemConnection("podman-machine-default")), success(PodmanCli.parseConnections(output)).value)
+  }
+
+  @Test
   fun `discovery without system connections finds the native engine`() {
     val launcher = FixtureCliLauncher("ps-all-connection-user")
     val candidate = success(runBlocking { PodmanEngineProvider(launcher).discover(TestAccessEnvironment) }).value.single()
     assertEquals(PodmanConnectionParameters(), PodmanConnectionParameters.of(candidate.parameters))
+    assertTrue(candidate.isToolDefault)
   }
 
   companion object {

@@ -4,6 +4,7 @@ package com.intellij.platform.containerEngine.docker
 import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.EngineCliLauncher
+import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -53,6 +54,18 @@ class DockerCliConnectorTest : EngineCliContractTest() {
     assertEquals(listOf("docker", "context", "ls", "--format", "json"), launcher.calls.single())
     assertEquals(listOf("colima", "default", "desktop-linux", "podman"), candidates.map { DockerConnectionParameters.of(it.parameters).context })
     assertTrue(candidates.all { it.providerId == DOCKER_PROVIDER_ID && it.accessEnvironment == TestAccessEnvironment })
+  }
+
+  @Test
+  fun `discovery marks the current context as the default of the tool`() {
+    val candidates = success(runBlocking { DockerEngineProvider(FixtureCliLauncher("context-ls")).discover(TestAccessEnvironment) }).value
+    assertEquals(listOf("desktop-linux"), candidates.filter { it.isToolDefault }.map { DockerConnectionParameters.of(it.parameters).context })
+  }
+
+  @Test
+  fun `a context without the current field is not the default of the tool`() {
+    val output = EngineCliOutput(0, """{"Name":"colima"}""".encodeToByteArray(), "")
+    assertEquals(listOf(DockerContext("colima")), success(DockerCli.parseContexts(output)).value)
   }
 
   @Test

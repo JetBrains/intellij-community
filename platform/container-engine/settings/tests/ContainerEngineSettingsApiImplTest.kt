@@ -47,7 +47,7 @@ class ContainerEngineSettingsApiImplTest {
     val remote = AccessEnvironmentDto(environment.rootPath.toString(), environment.name)
     assertEquals(listOf(local, remote), state.accessEnvironments)
     assertEquals(listOf(EngineConnectionDto("1", "Docker", "docker", remote, mapOf("context" to "default"))), state.connections)
-    assertEquals(listOf(EngineProviderDto("docker", "docker")), state.providers)
+    assertEquals(listOf(EngineProviderDto("docker", "docker", "docker-cli")), state.providers)
     assertEquals(environment, remote.toDescriptorOrNull())
     assertEquals(LocalEelDescriptor, local.toDescriptorOrNull())
     assertNull(AccessEnvironmentDto("/no-such-environment", "Gone").toDescriptorOrNull())
@@ -88,18 +88,18 @@ class ContainerEngineSettingsApiImplTest {
   }
 
   @Test
-  fun `the discovery gives the candidates of the provider in the access environment`(): Unit = timeoutRunBlocking {
+  fun `the discovery gives the candidates of the provider in the access environment with the default of the tool`(): Unit = timeoutRunBlocking {
     val other = object : EelDescriptor {
       override val name: String = "other"
       override val osFamily: EelOsFamily = EelOsFamily.Posix
     }
-    val desktop = EngineCandidate("Docker (desktop-linux)", docker, LocalEelDescriptor, mapOf("context" to "desktop-linux"))
+    val desktop = EngineCandidate("Docker (desktop-linux)", docker, LocalEelDescriptor, mapOf("context" to "desktop-linux"), isToolDefault = true)
     val foreign = EngineCandidate("Podman (machine)", podman, LocalEelDescriptor, emptyMap())
     val elsewhere = EngineCandidate("Docker (other)", docker, other, emptyMap())
     val provider = FakeProvider(docker, EngineResult.Success(listOf(desktop, foreign, elsewhere)))
     val api = api(EngineConnectionStore(), providers = listOf(provider))
 
-    val expected = EngineCandidateDto("Docker (desktop-linux)", "docker", local, mapOf("context" to "desktop-linux"))
+    val expected = EngineCandidateDto("Docker (desktop-linux)", "docker", local, mapOf("context" to "desktop-linux"), isToolDefault = true)
     assertEquals(EngineDiscoveryDto(listOf(expected), null), api.discover(local, "docker"))
     assertEquals(EngineDiscoveryDto(emptyList(), null), api.discover(local, "podman"))
     assertEquals(EngineDiscoveryDto(emptyList(), null), api.discover(AccessEnvironmentDto("/no-such-environment", "Gone"), "docker"))
@@ -137,6 +137,8 @@ class ContainerEngineSettingsApiImplTest {
 
   private class FakeProvider(override val id: EngineProviderId, val result: EngineResult<List<EngineCandidate>>) : EngineProvider {
     override val displayName: String get() = id.value
+
+    override val toolName: String get() = "${id.value}-cli"
 
     override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> = result
 

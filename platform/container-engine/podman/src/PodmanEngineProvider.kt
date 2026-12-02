@@ -23,9 +23,13 @@ internal class PodmanEngineProvider(private val launcher: EngineCliLauncher = Ee
   override val displayName: @Nls String
     get() = ContainerEnginePodmanBundle.message("podman.provider.name")
 
+  override val toolName: String
+    get() = PodmanCli.DEFAULT_EXECUTABLE
+
   /**
    * Returns one candidate for each system connection of `podman system connection list`.
-   * Without a system connection, the result is one candidate for the native engine.
+   * The default system connection is the default of the tool.
+   * Without a system connection, the result is one candidate for the native engine, and it is the default of the tool.
    * A CLI that is absent, fails or does not answer gives the result of the launcher or of the parser.
    */
   override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> {
@@ -38,6 +42,7 @@ internal class PodmanEngineProvider(private val launcher: EngineCliLauncher = Ee
           providerId = PODMAN_PROVIDER_ID,
           accessEnvironment = accessEnvironment,
           parameters = PodmanConnectionParameters().toMap(),
+          isToolDefault = true,
         ))
       }
       else {
@@ -47,6 +52,7 @@ internal class PodmanEngineProvider(private val launcher: EngineCliLauncher = Ee
             providerId = PODMAN_PROVIDER_ID,
             accessEnvironment = accessEnvironment,
             parameters = PodmanConnectionParameters(connection = connection.name).toMap(),
+            isToolDefault = connection.default,
           )
         }
       }

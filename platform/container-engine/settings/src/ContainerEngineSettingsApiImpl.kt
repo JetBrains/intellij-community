@@ -51,7 +51,7 @@ internal class ContainerEngineSettingsApiImpl internal constructor(
   )
 
   override suspend fun state(): EngineSettingsStateDto = EngineSettingsStateDto(
-    providers = providers().map { EngineProviderDto(it.id.value, it.displayName) },
+    providers = providers().map { EngineProviderDto(it.id.value, it.displayName, it.toolName) },
     accessEnvironments = (listOf(LocalEelDescriptor) + projectEnvironments()).distinct().mapNotNull { it.toDtoOrNull() },
     connections = store().connections.value.mapNotNull { it.toDtoOrNull() },
   )
@@ -141,5 +141,5 @@ internal fun EngineConnectionDto.toConnectionOrNull(): EngineConnection? {
 
 private fun EngineCandidate.toDtoOrNull(): EngineCandidateDto? {
   val environment = accessEnvironment.toDtoOrNull() ?: return null
-  return EngineCandidateDto(name, providerId.value, environment, parameters)
+  return EngineCandidateDto(name, providerId.value, environment, parameters, isToolDefault)
 }

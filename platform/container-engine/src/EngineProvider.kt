@@ -2,6 +2,7 @@
 package com.intellij.platform.containerEngine
 
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.eel.EelDescriptor
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -17,6 +18,13 @@ interface EngineProvider {
   val id: EngineProviderId
 
   val displayName: @Nls String
+
+  /**
+   * The name of the command line tool of the engine, for example `docker`, or null when the engine has no such tool.
+   * The settings page shows it in the tag of the candidate with [EngineCandidate.isToolDefault].
+   */
+  val toolName: @NlsSafe String?
+    get() = null
 
   /**
    * Finds the engines that [accessEnvironment] can reach. Only the settings page and a chooser call it.

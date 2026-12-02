@@ -23,8 +23,11 @@ internal class DockerEngineProvider(private val launcher: EngineCliLauncher = Ee
   override val displayName: @Nls String
     get() = ContainerEngineDockerBundle.message("docker.provider.name")
 
+  override val toolName: String
+    get() = DockerCli.DEFAULT_EXECUTABLE
+
   /**
-   * Returns one candidate for each context of `docker context ls`.
+   * Returns one candidate for each context of `docker context ls`. The current context is the default of the tool.
    * A CLI that is absent, fails or does not answer gives the result of the launcher or of the parser.
    */
   override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> {
@@ -37,6 +40,7 @@ internal class DockerEngineProvider(private val launcher: EngineCliLauncher = Ee
           providerId = DOCKER_PROVIDER_ID,
           accessEnvironment = accessEnvironment,
           parameters = DockerConnectionParameters(context = context.name).toMap(),
+          isToolDefault = context.current,
         )
       }
     }

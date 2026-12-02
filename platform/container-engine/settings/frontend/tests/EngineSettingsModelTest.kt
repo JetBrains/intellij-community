@@ -27,6 +27,7 @@ class EngineSettingsModelTest {
   private val desktop = EngineCandidateDto("Docker (desktop-linux)", docker, local, mapOf("context" to "desktop-linux"))
   private val colima = EngineCandidateDto("Docker (colima)", docker, local, mapOf("context" to "colima"))
   private val machine = EngineCandidateDto("Podman (machine)", podman, local, mapOf("connection" to "machine"))
+  private val desktopDefault = desktop.copy(isToolDefault = true)
 
   @Test
   fun `the result of discovery becomes candidates and does not modify the page`(): Unit = timeoutRunBlocking {
@@ -159,6 +160,47 @@ class EngineSettingsModelTest {
 
     assertEquals(listOf("My Docker", colima.name), model.rows.map { it.name })
     assertFalse(model.isModified)
+  }
+
+  @Test
+  fun `the default of the tool comes first among the candidates of its provider`() {
+    val model = model()
+    val root = EngineCandidateDto("Podman (root)", podman, local, mapOf("connection" to "root"), isToolDefault = true)
+    model.onDiscovered(local, docker, found(colima, desktopDefault))
+    model.onDiscovered(local, podman, found(machine, root))
+
+    assertEquals(listOf(desktopDefault, colima, root, machine), model.rows.map { (it as EngineRow.Detected).candidate })
+  }
+
+  @Test
+  fun `a detected candidate tells when it is the default of the tool`() {
+    val model = model()
+    model.onDiscovered(local, docker, found(desktopDefault, colima))
+
+    assertEquals("Detected · Default of docker", model.tag(EngineRow.Detected(desktopDefault), "docker"))
+    assertEquals("Detected", model.tag(EngineRow.Detected(colima), "docker"))
+    assertEquals("Detected", model.tag(EngineRow.Detected(desktopDefault), null))
+  }
+
+  @Test
+  fun `a saved connection that equals the default of the tool tells it`() {
+    val model = model()
+    model.load(listOf(saved("1", "My Docker", docker, desktopDefault.parameters), saved("2", "Colima", docker, colima.parameters)))
+    assertNull(model.tag(model.rows[0], "docker"))
+
+    model.onDiscovered(local, docker, found(desktopDefault, colima))
+    assertEquals(listOf("Default of docker", null), model.rows.map { model.tag(it, "docker") })
+  }
+
+  @Test
+  fun `an added default of the tool tells it in the draft tag`() {
+    val model = model()
+    model.onDiscovered(local, docker, found(desktopDefault))
+    val draftKey = model.adopt(EngineRowKey.Detected(desktopDefault))!!
+
+    assertEquals("Not saved · Default of docker", model.tag(model.row(draftKey)!!, "docker"))
+    model.setParameters(draftKey, colima.parameters)
+    assertEquals("Not saved", model.tag(model.row(draftKey)!!, "docker"))
   }
 
   @Test

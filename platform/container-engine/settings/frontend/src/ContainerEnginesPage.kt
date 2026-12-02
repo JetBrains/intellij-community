@@ -76,14 +76,11 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope, private v
       val name = row.name.ifBlank { ContainerEngineSettingsBundle.message("row.unnamed") }
       when (row) {
         is EngineRow.Saved -> text(name)
-        is EngineRow.Draft -> {
-          text(name) { attributes = SimpleTextAttributes.REGULAR_ITALIC_ATTRIBUTES }
-          text(ContainerEngineSettingsBundle.message("row.not.saved")) { foreground = greyForeground }
-        }
-        is EngineRow.Detected -> {
-          text(name) { foreground = greyForeground }
-          text(ContainerEngineSettingsBundle.message("row.detected")) { foreground = greyForeground }
-        }
+        is EngineRow.Draft -> text(name) { attributes = SimpleTextAttributes.REGULAR_ITALIC_ATTRIBUTES }
+        is EngineRow.Detected -> text(name) { foreground = greyForeground }
+      }
+      model.tag(row, toolName(row.providerId))?.let { tag ->
+        text(tag) { foreground = greyForeground }
       }
       if (!row.accessEnvironment.isLocal) {
         text(row.accessEnvironment.name) { foreground = greyForeground }
@@ -167,6 +164,8 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope, private v
   private fun localEnvironment(): AccessEnvironmentDto? = environments.firstOrNull { it.isLocal }
 
   private fun providerName(providerId: String): String = providers.firstOrNull { it.id == providerId }?.displayName ?: providerId
+
+  private fun toolName(providerId: String): String? = providers.firstOrNull { it.id == providerId }?.toolName
 
   private fun startDiscovery(accessEnvironment: AccessEnvironmentDto) {
     val modality = ModalityState.current().asContextElement()

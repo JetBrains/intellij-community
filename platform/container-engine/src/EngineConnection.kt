@@ -44,6 +44,10 @@ data class EngineConnection(
 
 /**
  * An engine that discovery found. It becomes an [EngineConnection] only when the user selects or saves it.
+ *
+ * @property isToolDefault true when the tool of the engine uses this engine for a command without a selector.
+ * For Docker, it is the current context. For Podman, it is the default system connection.
+ * A provider that cannot know it gives false.
  */
 @ApiStatus.Internal
 data class EngineCandidate(
@@ -51,6 +55,7 @@ data class EngineCandidate(
   val providerId: EngineProviderId,
   val accessEnvironment: EelDescriptor,
   val parameters: Map<String, String>,
+  val isToolDefault: Boolean = false,
 )
 
 /**
