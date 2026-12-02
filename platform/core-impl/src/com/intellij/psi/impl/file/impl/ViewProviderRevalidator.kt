@@ -16,6 +16,7 @@ import com.intellij.psi.FileViewProvider
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -99,7 +100,6 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
    */
   @RequiresWriteLock
   fun requestBulkRevalidation(providers: List<FileViewProvider>) {
-    ThreadingAssertions.assertWriteAccess()
     val generation = requestedGeneration.incrementAndGet()
     pendingRequest.set(Request(generation, providers.map(::ProviderReference)))
     requests.trySend(Unit)
@@ -139,7 +139,6 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
   }
 
   private suspend fun runPass(request: Request) {
-    if (project.isDisposed) return
     val fileManager = PsiManagerEx.getInstanceEx(project).fileManagerEx as? FileManagerImpl ?: return
     val providersByFile: Map<VirtualFile, List<ProviderReference>> = request.providers.groupBy { it.file }
     if (providersByFile.isEmpty()) return
@@ -147,11 +146,11 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
     val filesToReset: MutableSet<VirtualFile> = ConcurrentHashMap.newKeySet()
 
     readAndBackgroundWriteAction {
-      if (project.isDisposed || requestedGeneration.get() != request.generation) {
+      if (requestedGeneration.get() != request.generation) {
         return@readAndBackgroundWriteAction value(Unit)
       }
       evaluate(fileManager, providersByFile, queue, filesToReset)
-      if (project.isDisposed || filesToReset.isEmpty()) {
+      if (filesToReset.isEmpty()) {
         value(Unit)
       }
       else {
@@ -213,6 +212,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
   /**
    * One blocking call on one thread: the evaluation keeps the new view provider in a thread-local storage.
    */
+  @RequiresReadLock(generateAssertion = false)
   private fun evaluateFile(
     fileManager: FileManagerImpl,
     file: VirtualFile,
@@ -221,7 +221,7 @@ class ViewProviderRevalidator(private val project: Project, cs: CoroutineScope) 
   ) {
     val providers = references.mapNotNull { it.get() }
     // a reload or a removal after the request replaced the listed view providers, or the GC collected them
-    if (project.isDisposed || !fileManager.hasAnyCachedViewProvider(file, providers)) return
+    if (!fileManager.hasAnyCachedViewProvider(file, providers)) return
     val failureReason = try {
       fileManager.getRecreationFailureReason(file, providers)
     }
