@@ -27,6 +27,8 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.wm.impl.welcomeScreen.WelcomeFrame
+import com.intellij.platform.ide.navigation.NavigationOptions
+import com.intellij.platform.ide.navigation.requestNavigate
 import com.intellij.psi.PsiManager
 import com.intellij.ui.EditorTextField
 import com.intellij.util.ui.IoErrorText
@@ -91,7 +93,8 @@ abstract class EditCustomSettingsAction : DumbAwareAction() {
       val psiFile = PsiManager.getInstance(project).findFile(vFile)
       if (psiFile != null) {
         prepareDocument(psiFile.viewProvider.document)
-        PsiNavigationSupport.getInstance().createNavigatable(project, vFile, psiFile.textLength).navigate(true)
+        val navigatable = PsiNavigationSupport.getInstance().createNavigatable(project, vFile, psiFile.textLength)
+        requestNavigate(project, navigatable, NavigationOptions.requestFocus())
       }
     }
   }
