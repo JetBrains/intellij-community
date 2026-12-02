@@ -32,7 +32,7 @@ open class PyAstFileImpl(viewProvider: FileViewProvider, language: Language, pri
     }
   }
 
-  override fun hasImportFromFuture(feature: FutureFeature): Boolean = false
+  override fun hasImportFromFuture(feature: FutureFeature): Boolean = PyPsiUtilsCore.hasImportFromFuture(node, feature)
 
   override fun toString(): String = "PyAstFile:$name"
 }

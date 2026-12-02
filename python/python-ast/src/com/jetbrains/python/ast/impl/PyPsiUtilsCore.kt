@@ -14,10 +14,13 @@ import com.intellij.psi.util.QualifiedName
 import com.intellij.util.ArrayUtil
 import com.jetbrains.python.ast.PyAstElement
 import com.jetbrains.python.ast.PyAstExpression
+import com.jetbrains.python.ast.PyAstExpressionStatement
+import com.jetbrains.python.ast.PyAstFromImportStatement
 import com.jetbrains.python.ast.PyAstParenthesizedExpression
 import com.jetbrains.python.ast.PyAstQualifiedExpression
 import com.jetbrains.python.ast.PyAstReferenceExpression
 import com.jetbrains.python.ast.PyAstStringLiteralExpression
+import com.jetbrains.python.psi.FutureFeature
 import com.jetbrains.python.psi.PyElementType
 import org.jetbrains.annotations.ApiStatus
 import java.util.LinkedList
@@ -181,6 +184,31 @@ object PyPsiUtilsCore {
     }
     return expr
   }
+
+  /**
+   * Returns `true` if [fileNode] imports [feature] from `__future__` before its first statement that is not a docstring,
+   * a comment or a future import. It reads only the child nodes of [fileNode] and never asks the PSI file for its stub or AST.
+   */
+  @ApiStatus.Internal
+  @JvmStatic
+  fun hasImportFromFuture(fileNode: ASTNode, feature: FutureFeature): Boolean {
+    for (child in generateSequence(fileNode.firstChildNode) { it.treeNext }) {
+      val statement = child.psi
+      if (statement is PsiWhiteSpace || statement is PsiComment || isDocString(statement)) {
+        continue
+      }
+      if (statement !is PyAstFromImportStatement || !statement.isFromFuture) {
+        return false
+      }
+      if (statement.importElements.any { it.importedQName?.matches(feature.toString()) == true }) {
+        return true
+      }
+    }
+    return false
+  }
+
+  private fun isDocString(statement: PsiElement): Boolean =
+    statement is PyAstExpressionStatement && (statement.expression as? PyAstStringLiteralExpression)?.isDocString == true
 
   /**
    * Returns ancestor of the element that is also direct child of the given super parent.
