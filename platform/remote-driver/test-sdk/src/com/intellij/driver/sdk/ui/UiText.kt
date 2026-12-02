@@ -24,6 +24,8 @@ class UiText(private val component: UiComponent, private val textData: TextData)
     component.click(textData.point)
   }
 
+  @Suppress("DEPRECATION")
+  @Deprecated("Use click and check the resulting UI state. The retry of strictClick can run the action twice.", ReplaceWith("click()"))
   fun strictClick() {
     component.strictClick(textData.point)
   }

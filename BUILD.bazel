@@ -647,6 +647,7 @@ jvm_library(
         "//plugins/maven/maven-event-listener:server-eventListener-tests_test_lib",
         "//plugins/maven/testFramework:testFramework-tests_test_lib",
         "//notebooks/visualization:visualization-tests_test_lib",
+        "//plugins/performanceTesting/remote-driver:remoteDriver-tests_test_lib",
         "//plugins/performanceTesting/core:tests_test_lib",
         "//plugins/performanceTesting/scripts-ui:ui-tests_test_lib",
         "//platform/backend/observation:observation-tests_test_lib",

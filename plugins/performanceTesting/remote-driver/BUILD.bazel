@@ -1,6 +1,16 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+jps_test(
+    name = "remoteDriver-tests_test",
+    timeout = "moderate",
+    tags = ["community-aggregator"],
+    runtime_deps = [":remoteDriver-tests_test_lib"],
+)
+
+### skip generation section `test intellij.performanceTesting.remoteDriver.tests`
 
 ### auto-generated section `dev intellij.performanceTesting.remoteDriver` start
 content_module_jar(module = ":remote-driver")
@@ -60,3 +70,33 @@ jps_module(
     target = "remote-driver",
 )
 ### auto-generated section `iml intellij.performanceTesting.remoteDriver` end
+
+### auto-generated section `build intellij.performanceTesting.remoteDriver.tests` start
+jvm_library(
+    name = "remoteDriver-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//plugins/performanceTesting/remote-driver"],
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/junit6",
+    ],
+)
+### auto-generated section `build intellij.performanceTesting.remoteDriver.tests` end
+
+### auto-generated section `iml intellij.performanceTesting.remoteDriver.tests` start
+jps_module(
+    name = "intellij.performanceTesting.remoteDriver.tests",
+    resources = False,
+    target = "remoteDriver-tests_test_lib",
+)
+### auto-generated section `iml intellij.performanceTesting.remoteDriver.tests` end

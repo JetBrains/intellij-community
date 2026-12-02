@@ -10,6 +10,13 @@ interface Robot {
   fun moveMouse(component: Component)
   fun moveMouse(component: Component, point: Point)
   fun moveMouse(point: Point)
+
+  /**
+   * Sends one click. SmoothRobot fails the call when another component receives the click or when it cannot confirm the click.
+   * `-Ddriver.robot.fail.on.unconfirmed.click=false` in the IDE that owns the component is an emergency switch.
+   * It turns an unconfirmed click into a warning. A click on another component fails with either value.
+   * When the test must verify the action, check the resulting UI state.
+   */
   fun click(component: Component)
 
   fun click(component: Component, mouseButton: RemoteMouseButton)
@@ -23,22 +30,11 @@ interface Robot {
   fun dragAndDrop(from: Component, fromPoint: Point, to: Component, toPoint: Point)
   fun pressModifiers(modifierMask: Int)
   /**
-   * Performs a strict click in the context of SmoothRobot by repeating the full
-   * mouse cycle until a `mouseClicked` event is observed.
-   *
-   * How it differs from `clickWithRetry`:
-   * - `clickWithRetry` treats any of `mousePressed`/`mouseReleased`/`mouseClicked` as success
-   *   and stops retrying once any of these events fires.
-   * - `strictClickWithRetry` is stricter: it only considers `mouseClicked` as success and
-   *   will keep retrying the full press→release sequence until that event is received
-   *   (or attempts are exhausted).
-   *
-   * Why this is needed: some components trigger their action only when the release happens
-   * within the same target. If we stop on `pressed` or `released` alone, the intended action may not
-   * happen.
-   *
-   * !!! Don't use strictClick if the component should disappear after mouse release.
+   * For a component with mouse listeners, SmoothRobot waits for a left-button `MOUSE_CLICKED` event and makes up to three attempts.
+   * It writes a warning for each attempt without the event, and the call does not fail.
+   * For a component without mouse listeners, it does the same as [click].
    */
+  @Deprecated("Use click and check the resulting UI state. The retry of strictClick can run the action twice.")
   fun strictClick(component: Component, point: Point?)
 
   /**

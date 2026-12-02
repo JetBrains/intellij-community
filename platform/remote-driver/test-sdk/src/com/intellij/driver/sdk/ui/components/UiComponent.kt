@@ -317,13 +317,16 @@ open class UiComponent(private val data: ComponentData) : Finder, WithKeyboard {
     withComponent { robot.postGesture(it, point, RemoteMouseButton.LEFT, 1) }
   }
 
-  /** Clicks with the left button and repeats the click until the component gets it. See [Robot.strictClick]. */
+  @Suppress("DEPRECATION")
+  @Deprecated("Use click and check the resulting UI state. The retry of strictClick can run the action twice.", ReplaceWith("click(point)"))
   fun strictClick(point: Point? = null) {
     logGesture("Strict click", point)
     withComponent { robot.strictClick(it, point) }
   }
 
-  @Deprecated("The click always uses the left button and ignores mouseButton", ReplaceWith("strictClick(point)"))
+  @Suppress("DEPRECATION")
+  @Deprecated("Use click and check the resulting UI state. This overload ignores mouseButton and always uses the left button.",
+              ReplaceWith("click(point)"))
   fun strictClick(point: Point? = null, mouseButton: RemoteMouseButton = RemoteMouseButton.LEFT) {
     strictClick(point)
   }

@@ -1937,7 +1937,7 @@ plugins/performanceTesting/lsp intellij.performanceTesting.lsp
 plugins/performanceTesting/problemsView intellij.performanceTesting.problemsView
 plugins/performanceTesting/projectView intellij.performanceTesting.projectView
 plugins/performanceTesting/rdct intellij.performanceTesting.rdct
-plugins/performanceTesting/remote-driver intellij.performanceTesting.remoteDriver
+plugins/performanceTesting/remote-driver intellij.performanceTesting.remoteDriver intellij.performanceTesting.remoteDriver.tests
 plugins/performanceTesting/remote-driver.compose intellij.performanceTesting.remoteDriver.compose
 plugins/performanceTesting/remote-driver.jcef intellij.performanceTesting.remoteDriver.jcef
 plugins/performanceTesting/scripts-ui intellij.performanceTesting.ui intellij.performanceTesting.ui.tests

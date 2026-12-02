@@ -219,6 +219,7 @@ intellij.mcpserver.tests
 intellij.mcpserver.toolsets.skills.tests
 intellij.mermaid.tests
 intellij.notebooks.visualization.tests
+intellij.performanceTesting.remoteDriver.tests
 intellij.performanceTesting.tests
 intellij.performanceTesting.ui.tests
 intellij.platform.analysis.impl.tests
