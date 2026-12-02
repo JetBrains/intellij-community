@@ -44,12 +44,16 @@ import kotlin.time.Duration.Companion.seconds
  * The two tabs give different root paths for the same container. The Docker tab uses a path of the Docker plugin,
  * and this tab uses a path with a [com.intellij.platform.containerEngine.eel.EngineConnectionSelector].
  */
-internal class ContainerFileChooserContributor : UniversalFileChooserContributor by ContainerFileChooserTab(
-  PlatformContainerDeployEnvironment,
-  PlatformContainerChooserSessions,
-  CONTAINER_LIST_TIMEOUT,
-  PlatformContainerProgress,
-)
+internal class ContainerFileChooserContributor private constructor(tab: ContainerFileChooserTab) : ContainerRootsContributor by tab {
+  constructor() : this(
+    ContainerFileChooserTab(
+      PlatformContainerDeployEnvironment,
+      PlatformContainerChooserSessions,
+      CONTAINER_LIST_TIMEOUT,
+      PlatformContainerProgress,
+    )
+  )
+}
 
 /**
  * Creates a new "Containers" tab, the same tab as [ContainerFileChooserContributor].
@@ -58,7 +62,21 @@ internal class ContainerFileChooserContributor : UniversalFileChooserContributor
  * Each call gives a new tab with its own mount failures, see [ContainerFileChooserTab].
  */
 @ApiStatus.Internal
-fun createContainerFileChooserContributor(): UniversalFileChooserContributor = ContainerFileChooserContributor()
+fun createContainerFileChooserContributor(): ContainerRootsContributor = ContainerFileChooserContributor()
+
+/** The mount failures of the container roots, see [ContainerFileChooserTab]. */
+@ApiStatus.Internal
+interface ContainerRootFailures {
+  /**
+   * Returns the full message of the last failed deployment in the container of the root [rootId], or null when the root has no failure.
+   * The comment of the root shows only a short summary of the message.
+   */
+  fun failureOf(rootId: String): @Nls String?
+}
+
+/** The "Containers" tab of the universal file chooser, with the mount failures of its roots. See [createContainerFileChooserContributor]. */
+@ApiStatus.Internal
+interface ContainerRootsContributor : UniversalFileChooserContributor, ContainerRootFailures
 
 /**
  * The IJent sessions of the container roots. Production code uses [PlatformContainerChooserSessions]. A test gives a fake.
@@ -99,8 +117,9 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  * The next mount deploys again.
  *
  * The chooser shows no error of [mountVirtualRoot] to the user. So when the deployment fails, [mountVirtualRoot] keeps the
- * message of the failure, and the next [getRoots] shows it as the comment of the root with an error icon.
- * After that call, the root shows its usual comment again.
+ * message of the failure. Each next [getRoots] shows the root with an error icon and a short summary of the message as the comment,
+ * see [summarizeContainerFailure]. [failureOf] gives the full message.
+ * The failure stays until the next mount attempt of the root, or until [getRoots] no longer lists the container.
  *
  * The root ID is the root path of the container, see [ContainerEelRoots.descriptorOf].
  */
@@ -109,7 +128,7 @@ internal class ContainerFileChooserTab(
   private val sessions: ContainerChooserSessions,
   private val listTimeout: Duration,
   private val progress: ContainerProgress,
-) : UniversalFileChooserContributor {
+) : ContainerRootsContributor {
   /** The key is the root ID. The value is the message of the last failed deployment of [mountVirtualRoot]. */
   private val mountFailures = ConcurrentHashMap<String, @Nls String>()
 
@@ -121,15 +140,18 @@ internal class ContainerFileChooserTab(
 
   override suspend fun getRoots(): List<Root> = withContext(Dispatchers.IO) {
     val connections = environment.connections().orEmpty()
-    val failures = takeMountFailures()
     val containers = coroutineScope {
       connections.map { connection -> async { runningContainers(connection) } }.awaitAll()
-    }
-    containers.flatten()
-      .map { container -> container.toRoot(failures[container.descriptor.rootPathString]) }
+    }.flatten()
+    val listedIds = containers.mapTo(HashSet()) { it.descriptor.rootPathString }
+    mountFailures.keys.retainAll(listedIds)
+    containers
+      .map { container -> container.toRoot(mountFailures[container.descriptor.rootPathString]) }
       .sortedWith(ROOT_ORDER)
       .onEach { root -> containerNames[root.id] = root.presentation.presentableName }
   }
+
+  override fun failureOf(rootId: String): @Nls String? = mountFailures[rootId]
 
   override suspend fun getFilteredRoots(path: Path): List<Root> {
     val descriptor = descriptorOrNull(path) ?: return emptyList()
@@ -145,12 +167,13 @@ internal class ContainerFileChooserTab(
 
   /**
    * Deploys IJent in the container of [path]. When the user cancels the progress, the function returns, and the next
-   * [getRoots] shows the container as a virtual root.
+   * [getRoots] shows the container as a virtual root. The function removes the mount failure of the root at its start.
    *
    * @throws EelUnavailableException when the deployment fails. The chooser shows the message on the root.
    */
   override suspend fun mount(path: Path) {
     val descriptor = descriptorOrNull(path) ?: return
+    mountFailures.remove(descriptor.rootPathString)
     val name = containerNames[descriptor.rootPathString] ?: descriptor.containerId
     if (!progress.run(name) { sessions.connect(descriptor) }) {
       LOG.info("The user cancelled the deployment in the container root ${descriptor.rootPathString}")
@@ -168,7 +191,7 @@ internal class ContainerFileChooserTab(
       }
     }
     catch (e: EelUnavailableException) {
-      LOG.info("Cannot open the container root ${virtualRoot.id}", e)
+      LOG.warn("Cannot open the container root ${virtualRoot.id}", e)
       mountFailures[virtualRoot.id] = e.localizedMessage ?: e.message
       return null
     }
@@ -182,15 +205,6 @@ internal class ContainerFileChooserTab(
   override fun getNoEntriesText(): @Nls String =
     if (environment.connections().isNullOrEmpty()) ContainerEngineEelBundle.message("file.chooser.no.connections")
     else ContainerEngineEelBundle.message("file.chooser.no.running.containers")
-
-  /** Returns the messages of [mountFailures] and removes them. */
-  private fun takeMountFailures(): Map<String, @Nls String> {
-    val result = HashMap<String, @Nls String>()
-    for (id in mountFailures.keys) {
-      mountFailures.remove(id)?.let { result[id] = it }
-    }
-    return result
-  }
 
   private class ListedContainer(val connection: EngineConnection, val snapshot: ContainerSnapshot, val descriptor: ContainerEelDescriptor)
 
@@ -243,9 +257,10 @@ internal class ContainerFileChooserTab(
     val rootPath = descriptor.rootPathString
     val name = snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId }
     val icon: Icon = if (failure != null) AllIcons.General.Error else CONTAINER_ICON
+    val comment = failure?.let(::summarizeContainerFailure)?.ifEmpty { null } ?: connection.name
     return Root(
       id = rootPath,
-      presentation = Presentation(presentableName = name, icon = icon, comment = failure ?: connection.name),
+      presentation = Presentation(presentableName = name, icon = icon, comment = comment),
       path = if (sessions.isConnected(descriptor)) Path.of(rootPath) else null,
     )
   }
@@ -290,3 +305,17 @@ internal class ContainerFileChooserTab(
  * The limit keeps such an engine from blocking the tab. No benchmark backs this value, so you can change it freely.
  */
 internal val CONTAINER_LIST_TIMEOUT: Duration = 10.seconds
+
+/** The maximum length of the summary of [summarizeContainerFailure], with the ellipsis. */
+private const val FAILURE_SUMMARY_MAX_LENGTH = 80
+
+/**
+ * Returns a short one-line summary of the failure [message] for the comment of a root.
+ *
+ * The summary is the first line of [message] that is not blank, without the leading and trailing spaces.
+ * A line longer than [FAILURE_SUMMARY_MAX_LENGTH] ends with an ellipsis. A blank message gives an empty summary.
+ */
+internal fun summarizeContainerFailure(message: @Nls String): @Nls String {
+  val line = message.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
+  return if (line.length <= FAILURE_SUMMARY_MAX_LENGTH) line else line.take(FAILURE_SUMMARY_MAX_LENGTH - 1).trimEnd() + "\u2026"
+}
