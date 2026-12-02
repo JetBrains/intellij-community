@@ -24,7 +24,8 @@ private const val WINDOW_TITLE = "windowTitle"
 private const val TITLE = "title"
 private const val BODY = "body"
 private const val PRIMARY_BUTTON = "primaryButton"
-private val TEXT_KEYS = setOf(WINDOW_TITLE, TITLE, BODY, PRIMARY_BUTTON)
+private const val CANCEL_BUTTON = "cancelButton"
+private val TEXT_KEYS = setOf(WINDOW_TITLE, TITLE, BODY, PRIMARY_BUTTON, CANCEL_BUTTON)
 
 private const val SOURCE_LOGO = "sourceLogo"
 private const val TARGET_LOGO = "targetLogo"
@@ -41,6 +42,11 @@ class MigrationRedirectTexts(
   val primaryButton: @NlsSafe String,
   /** The width of the redirect window in points. The client keeps it between [MIN_REDIRECT_WIDTH] and [MAX_REDIRECT_WIDTH]. */
   val width: Int = DEFAULT_REDIRECT_WIDTH,
+  /**
+   * The text of the Cancel button, from the manifest of the server, which localizes it as the other texts.
+   * The window shows before the application, which has no localization yet, so `null` gives the English text of the platform.
+   */
+  val cancelButton: @NlsSafe String? = null,
 )
 
 const val MIN_REDIRECT_WIDTH: Int = 420
@@ -86,6 +92,7 @@ fun writeMigrationRedirectContent(content: MigrationRedirectContent?, file: Path
     writeStringProperty(TITLE, texts.title)
     writeStringProperty(BODY, texts.body)
     writeStringProperty(PRIMARY_BUTTON, texts.primaryButton)
+    texts.cancelButton?.let { writeStringProperty(CANCEL_BUTTON, it) }
     writeEndObject()
     writeName("images")
     writeStartObject()
@@ -154,6 +161,7 @@ private fun parseContent(text: String): MigrationRedirectContent {
       body = text(BODY),
       primaryButton = text(PRIMARY_BUTTON),
       width = (width ?: DEFAULT_REDIRECT_WIDTH).coerceIn(MIN_REDIRECT_WIDTH, MAX_REDIRECT_WIDTH),
+      cancelButton = texts[CANCEL_BUTTON]?.takeIf { it.isNotBlank() },
     ),
     sourceLogo = images[SOURCE_LOGO] ?: invalidMigrationJson("no 'images.${SOURCE_LOGO}'"),
     targetLogo = images[TARGET_LOGO] ?: invalidMigrationJson("no 'images.${TARGET_LOGO}'"),

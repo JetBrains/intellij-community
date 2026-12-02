@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.updateSettings.impl.productMigration
 
+import com.intellij.openapi.application.productMigration.MigrationRedirectContent
+import com.intellij.openapi.application.productMigration.MigrationRedirectTexts
 import com.intellij.openapi.application.productMigration.migrationRedirectContentFile
 import com.intellij.openapi.application.productMigration.migrationStateFile
 import com.intellij.openapi.application.productMigration.readMigrationRedirectContent
@@ -44,6 +46,26 @@ class MigrationRedirectContentTest {
     assertArrayEquals(content.sourceLogo.dark, read.sourceLogo.dark)
     assertArrayEquals(content.targetLogo.light, read.targetLogo.light)
     assertArrayEquals(content.targetLogo.dark, read.targetLogo.dark)
+  }
+
+  @Test
+  fun `cancel text of the install is written and read`() {
+    val base = redirectContent()
+    val texts = base.texts
+    val withCancel = MigrationRedirectTexts(texts.windowTitle, texts.title, texts.body, texts.primaryButton, texts.width, "Abbrechen")
+    writeMigrationRedirectContent(MigrationRedirectContent(withCancel, base.sourceLogo, base.targetLogo), file)
+    assertEquals("Abbrechen", readMigrationRedirectContent(file)!!.texts.cancelButton)
+  }
+
+  @Test
+  fun `content without a cancel text is valid and has none`() {
+    // a copy written by a build without the text: the window then shows the English text of the platform
+    write(json())
+    val read = readMigrationRedirectContent(file)
+    assertNotNull(read)
+    assertNull(read!!.texts.cancelButton)
+    write(json(textsExtra = """, "cancelButton": " " """))
+    assertNull(readMigrationRedirectContent(file)!!.texts.cancelButton)
   }
 
   @Test
