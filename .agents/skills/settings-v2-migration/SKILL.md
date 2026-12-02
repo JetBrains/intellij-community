@@ -185,8 +185,8 @@ with no writer of the feature, for example through a migration, a config file ed
 - Other code can still write the state of the component, such as an external customization.
 - Register one `settings.v2.appMigration` or `settings.v2.projectMigration` with an `id`. It gets the component,
   takes its state, and writes the keys in one batch.
-- A migration can run again. So the migration writes a value only into a key that holds no stored value. The
-  engine skips a value that equals the default.
+- A migration can run again. So the migration writes each value through the `setIfUnset` entry of the batch. The
+  entry stores a value only into a key that holds no stored value, and it skips a value that equals the default.
 
 ## Tests
 
