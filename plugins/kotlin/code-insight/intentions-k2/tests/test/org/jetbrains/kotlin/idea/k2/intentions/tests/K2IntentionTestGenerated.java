@@ -15362,6 +15362,21 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/convertReceiverToParameter/varargs.kt");
         }
 
+        @TestMetadata("varargsWithCallSite.kt")
+        public void testVarargsWithCallSite() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertReceiverToParameter/varargsWithCallSite.kt");
+        }
+
+        @TestMetadata("varargsWithParameterAfter.kt")
+        public void testVarargsWithParameterAfter() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertReceiverToParameter/varargsWithParameterAfter.kt");
+        }
+
+        @TestMetadata("varargsWithSpread.kt")
+        public void testVarargsWithSpread() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertReceiverToParameter/varargsWithSpread.kt");
+        }
+
         @TestMetadata("withRename.kt")
         public void testWithRename() throws Exception {
             runTest("../../../idea/tests/testData/intentions/convertReceiverToParameter/withRename.kt");

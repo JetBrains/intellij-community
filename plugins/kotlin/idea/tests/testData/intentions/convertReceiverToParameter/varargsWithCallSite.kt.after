@@ -1,0 +1,9 @@
+// AFTER-WARNING: Parameter 'string' is never used
+// AFTER-WARNING: Parameter 'x' is never used
+fun f(string: String, vararg x: Int) {}
+
+fun g() {
+    f("", 1, 2, 3)
+    f("", 1)
+    f("")
+}

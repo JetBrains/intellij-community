@@ -94,6 +94,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getPossiblyQualifiedCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isTopLevelKtOrJavaMember
+import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.resolution.KtResolvableCall
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
 import org.jetbrains.kotlin.utils.sure
@@ -103,8 +104,19 @@ internal class KotlinFunctionCallUsage(
     private val callee: PsiElement
 ) : UsageInfo(element), KotlinBaseChangeSignatureUsage, WithContextParameters {
 
+    /**
+     * The arguments of the call, by the old parameter index.
+     *
+     * @property indexToExpMap one argument for each parameter, the receiver at [Int.MAX_VALUE]
+     * @property varargIndexToExpressions all arguments of each vararg parameter, an empty list for a vararg parameter without arguments
+     */
+    private data class CallArguments(
+        val indexToExpMap: Map<Int, SmartPsiElementPointer<KtExpression>>,
+        val varargIndexToExpressions: Map<Int, List<SmartPsiElementPointer<KtExpression>>>,
+    )
+
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
-    private val indexToExpMap: Map<Int, SmartPsiElementPointer<KtExpression>>? = allowAnalysisFromWriteAction {
+    private val callArguments: CallArguments? = allowAnalysisFromWriteAction {
         allowAnalysisOnEdt {
             analyze(element) {
                 val resolutionAttempt = element.tryResolveCall()
@@ -119,13 +131,19 @@ internal class KotlinFunctionCallUsage(
                 }
                 val receiverOffset = if (callee is KtCallableDeclaration && callee.receiverTypeReference != null) 1 else 0
                 val map = mutableMapOf<Int, SmartPsiElementPointer<KtExpression>>()
+                val varargIndexToExpressions = mutableMapOf<Int, MutableList<SmartPsiElementPointer<KtExpression>>>()
 
                 val oldIdxMap: Map<KaValueParameterSymbol, Int> =
                     functionCall.signature.valueParameters.mapIndexed { idx, s -> s.symbol to (idx + receiverOffset) }.toMap()
-                functionCall.valueArgumentMapping.forEach { (expr, variableSymbol) ->
-                    map[oldIdxMap[variableSymbol.symbol]!!] = expr.createSmartPointer()
+                functionCall.valueArgumentMapping.forEach { [expr, variableSymbol] ->
+                    val oldIndex = oldIdxMap[variableSymbol.symbol]!!
+                    map[oldIndex] = expr.createSmartPointer()
+                    if (variableSymbol.symbol.isVararg) {
+                        varargIndexToExpressions.getOrPut(oldIndex) { mutableListOf() } += expr.createSmartPointer()
+                    }
                 }
                 for ((key, value) in oldIdxMap) {
+                    if (key.isVararg) varargIndexToExpressions.getOrPut(value) { mutableListOf() }
                     if (!map.containsKey(value)) {
                         key.defaultValue?.let {
                             //create copy because the (unused) parameter might be removed during introduce parameter refactoring
@@ -149,7 +167,7 @@ internal class KotlinFunctionCallUsage(
                     }
                     map[Int.MAX_VALUE] = KtPsiFactory.contextual(callee).createExpression(thisText).createSmartPointer()
                 }
-                return@allowAnalysisOnEdt map
+                return@allowAnalysisOnEdt CallArguments(map, varargIndexToExpressions)
             }
         }
     }
@@ -201,7 +219,7 @@ internal class KotlinFunctionCallUsage(
     }
 
     override fun getContextParametersValues(changeInfo: KotlinChangeInfoBase): List<String> =
-        collectContextParameterValues(changeInfo) { indexToExpMap?.get(it.oldIndex) }
+        collectContextParameterValues(changeInfo) { callArguments?.indexToExpMap?.get(it.oldIndex) }
 
     override fun processUsage(
       changeInfo: KotlinChangeInfoBase,
@@ -249,7 +267,7 @@ internal class KotlinFunctionCallUsage(
 
     internal fun canPreserveExplicitDispatchReceiver(changeInfo: KotlinChangeInfoBase): Boolean {
         val element = element as? KtCallElement ?: return false
-        val argumentMapping = indexToExpMap ?: return false
+        val argumentMapping = callArguments?.indexToExpMap ?: return false
         val fullCallElement = element.getQualifiedExpressionForSelector() ?: element
         return getExplicitDispatchReceiverToPreserve(changeInfo, fullCallElement, argumentMapping) != null
     }
@@ -307,7 +325,7 @@ internal class KotlinFunctionCallUsage(
         element: KtCallElement,
         allUsages: Array<out UsageInfo>,
     ): KtElement? {
-        if (indexToExpMap == null) return null
+        val (indexToExpMap, varargIndexToExpressions) = callArguments ?: return null
         val fullCallElement = element.getQualifiedExpressionForSelector() ?: element
 
         val oldArguments = element.valueArguments
@@ -391,12 +409,20 @@ internal class KotlinFunctionCallUsage(
 
                 when (val resolvedArgument = argInfo.resolvedArgument) {
                     null -> {
+                        if (!argInfo.parameter.wasContextParameter && varargIndexToExpressions[argInfo.parameter.oldIndex]?.isEmpty() == true) continue
                         val argument = argInfo.getArgumentByDefaultValue(element, allUsages, psiFactory)
                         appendValueArgument(argument)
                     }
-                    // TODO: Support Kotlin varargs
-
                     else -> {
+                        val varargExpressions = varargIndexToExpressions[argInfo.parameter.oldIndex]
+                        if (!argInfo.parameter.wasContextParameter && varargExpressions != null && varargExpressions.size > 1) {
+                            varargExpressions
+                                .mapNotNull { it.element?.parent as? KtValueArgument }
+                                .sortedBy { it.startOffset }
+                                .forEach { appendValueArgument(it) }
+                            continue
+                        }
+
                         val expression = resolvedArgument.element ?: continue
                         if (!expression.isPhysical) {
                             appendValueArgument(psiFactory.createArgument(expression, name))
@@ -562,7 +588,7 @@ internal class KotlinFunctionCallUsage(
         val replacements = ArrayList<Pair<KtExpression, KtExpression>>()
         loop@ for ((ref, paramIdx) in referenceMap.entries) {
             val addReceiver: Boolean = paramIdx == Int.MAX_VALUE
-            var argumentExpression = indexToExpMap?.get(paramIdx)?.element ?: continue
+            var argumentExpression = callArguments?.indexToExpMap?.get(paramIdx)?.element ?: continue
 
             if (argumentExpression.isPhysical &&  //don't create variable for default value expression
                 needSeparateVariable(argumentExpression)
