@@ -1572,6 +1572,14 @@ public class JavaDocInfoGenerator {
   }
 
   public String generateMethodParameterJavaDoc() {
+    return generateMethodParameterJavaDoc(false);
+  }
+
+  /**
+   * @param resolveLinks whether to resolve links in the parameter description.
+   * @return the description of the parameter, from its {@code @param} text.
+   */
+  public @Nullable String generateMethodParameterJavaDoc(boolean resolveLinks) {
     if (myElement instanceof PsiParameter parameter) {
       PsiMethod method = PsiTreeUtil.getParentOfType(parameter, PsiMethod.class);
       if (method != null) {
@@ -1583,8 +1591,9 @@ public class JavaDocInfoGenerator {
             if (elements.length == 0) return null;
             String text = elements[0].getText();
             StringBuilder buffer = new StringBuilder();
+            if (resolveLinks) generatePrologue(buffer);
             generateValue(buffer, tagInfoProvider, elements, text);
-            return buffer.toString();
+            return resolveLinks ? myPrinter.postProcess(buffer, myProject, null) : buffer.toString();
           }
         }
       }

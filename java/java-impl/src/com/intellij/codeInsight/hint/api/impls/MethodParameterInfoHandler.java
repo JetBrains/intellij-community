@@ -17,6 +17,7 @@ import com.intellij.codeInsight.hint.api.ReadOnlyJavaParameterUpdateInfoContext;
 import com.intellij.codeInsight.hints.ParameterHintsPass;
 import com.intellij.codeInsight.javadoc.JavaDocInfoGenerator;
 import com.intellij.codeInsight.javadoc.JavaDocInfoGeneratorFactory;
+import com.intellij.codeInsight.javadoc.JavaDocInfoMarkdownPrinter;
 import com.intellij.injected.editor.EditorWindow;
 import com.intellij.lang.parameterInfo.CreateParameterInfoContext;
 import com.intellij.lang.parameterInfo.DeleteParameterInfoContext;
@@ -154,7 +155,7 @@ public final class MethodParameterInfoHandler
   public @Nullable JavaParameterInfo getParameterInfo(@NotNull PsiFile file, int offset) {
     PsiExpressionList expressionList = findArgumentList(file, offset, -1, true);
     if (expressionList == null) return null;
-    CandidateWithPresentation[] candidateWithPresentationArray = getMethodsWithPresentation(expressionList, false);
+    CandidateWithPresentation[] candidateWithPresentationArray = getMethodsWithPresentation(expressionList, JavaDocFormat.MARKDOWN);
     if (candidateWithPresentationArray == null) return null;
 
     ReadOnlyJavaParameterUpdateInfoContext
@@ -179,13 +180,14 @@ public final class MethodParameterInfoHandler
 
   private static PsiExpressionList findMethodsForArgumentList(final CreateParameterInfoContext context,
                                                               final @NotNull PsiExpressionList argumentList) {
-    CandidateWithPresentation[] items = getMethodsWithPresentation(argumentList, true);
+    CandidateWithPresentation[] items = getMethodsWithPresentation(argumentList, JavaDocFormat.HTML);
     if (items == null) return null;
     context.setItemsToShow(items);
     return argumentList;
   }
 
-  private static CandidateWithPresentation @Nullable [] getMethodsWithPresentation(@NotNull PsiExpressionList argumentList, boolean searchJavaDoc) {
+  private static CandidateWithPresentation @Nullable [] getMethodsWithPresentation(@NotNull PsiExpressionList argumentList,
+                                                                                   @NotNull JavaDocFormat javaDocFormat) {
     CandidateInfo[] candidates = getMethods(argumentList);
     if (candidates.length == 0) {
       return null;
@@ -196,7 +198,7 @@ public final class MethodParameterInfoHandler
         new CandidateWithPresentation(c, MethodPresentation.from(
           (PsiMethod)c.getElement(),
           getCandidateInfoSubstitutor(c, method != null && c.getElement() == method),
-          searchJavaDoc
+          javaDocFormat
         )));
   }
 
@@ -742,7 +744,7 @@ public final class MethodParameterInfoHandler
       return null;
     }
 
-    MethodPresentation methodPresentation = MethodPresentation.from(method, substitutor, true);
+    MethodPresentation methodPresentation = MethodPresentation.from(method, substitutor, JavaDocFormat.HTML);
     return updateMethodPresentation(context, methodPresentation);
   }
 
@@ -1011,20 +1013,24 @@ public final class MethodParameterInfoHandler
 
   private record ParameterPresentation(@NotNull String modifiers, @NotNull String type, @NotNull String name, @Nullable String javaDoc,
                                        boolean varArgs) {
-    static @NotNull ParameterPresentation from(@NotNull PsiParameter param, @NotNull PsiSubstitutor substitutor, boolean searchJavadoc) {
+    static @NotNull ParameterPresentation from(@NotNull PsiParameter param, @NotNull PsiSubstitutor substitutor, @NotNull JavaDocFormat javaDocFormat) {
       PsiType paramType = substitutor.substitute(param.getType());
       String type = paramType.getPresentableText(!DumbService.isDumb(param.getProject()));
       StringBuilder buffer = new StringBuilder();
       appendModifierList(buffer, paramType, param);
       String modifiers = buffer.toString();
       String name = param.getName();
-      String javaDoc = null;
-      if (searchJavadoc) {
-        javaDoc = JavaDocInfoGeneratorFactory.create(param.getProject(), param).generateMethodParameterJavaDoc();
-      }
-      if (javaDoc != null) {
-        javaDoc = removeHyperlinks(javaDoc);
-      }
+      String javaDoc = switch (javaDocFormat) {
+        case HTML -> {
+          String html = JavaDocInfoGeneratorFactory.create(param.getProject(), param).generateMethodParameterJavaDoc(false);
+          yield html == null ? null : removeHyperlinks(html);
+        }
+        case MARKDOWN -> JavaDocInfoGeneratorFactory.getBuilder(param.getProject())
+          .setPsiElement(param)
+          .setPrinter(new LinklessMarkdownPrinter())
+          .create()
+          .generateMethodParameterJavaDoc(true);
+      };
       return new ParameterPresentation(modifiers, type, name, javaDoc, param.isVarArgs());
     }
   }
@@ -1032,16 +1038,28 @@ public final class MethodParameterInfoHandler
   private record MethodPresentation(@NotNull String modifiers, @NotNull String type, @NotNull String name, boolean constructor,
                                     boolean deprecated, boolean varArgs,
                                     @NotNull List<@NotNull ParameterPresentation> parameters) {
-    static @NotNull MethodPresentation from(@NotNull PsiMethod method, @NotNull PsiSubstitutor substitutor, boolean searchJavaDoc) {
+    static @NotNull MethodPresentation from(@NotNull PsiMethod method, @NotNull PsiSubstitutor substitutor, @NotNull JavaDocFormat javaDocFormat) {
       PsiType returnType = substitutor.substitute(method.getReturnType());
       String type = returnType == null ? "" : returnType.getPresentableText(true);
       StringBuilder buffer = new StringBuilder();
       appendModifierList(buffer, returnType, method);
       String modifiers = buffer.toString();
       List<ParameterPresentation> parameters =
-        ContainerUtil.map(method.getParameterList().getParameters(), param -> ParameterPresentation.from(param, substitutor, searchJavaDoc));
+        ContainerUtil.map(method.getParameterList().getParameters(), param -> ParameterPresentation.from(param, substitutor, javaDocFormat));
       return new MethodPresentation(modifiers, type, method.getName(), method.isConstructor(), method.isDeprecated(),
                                     method.isVarArgs(), parameters);
+    }
+  }
+
+  private enum JavaDocFormat {
+    HTML,
+    MARKDOWN
+  }
+
+  private static final class LinklessMarkdownPrinter extends JavaDocInfoMarkdownPrinter {
+    @Override
+    public @NotNull StringBuilder printLinkURI(@NotNull StringBuilder builder, @NotNull PsiElement targetElement) {
+      return builder;
     }
   }
 }
