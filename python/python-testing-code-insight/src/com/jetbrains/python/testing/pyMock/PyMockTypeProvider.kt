@@ -3,13 +3,17 @@ package com.jetbrains.python.testing.pyMock
 
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.QualifiedName
 import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyDecorator
 import com.jetbrains.python.psi.PyElement
 import com.jetbrains.python.psi.PyExpression
+import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyKeywordArgument
+import com.jetbrains.python.psi.PyKnownDecorator
+import com.jetbrains.python.psi.PyKnownDecoratorUtil
 import com.jetbrains.python.psi.PyNamedParameter
 import com.jetbrains.python.psi.PyPsiFacade
 import com.jetbrains.python.psi.PyReferenceExpression
@@ -18,6 +22,7 @@ import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyCallableArgument
 import com.jetbrains.python.psi.types.PyCallableParameter
+import com.jetbrains.python.psi.types.PyCallableType
 import com.jetbrains.python.psi.types.PyCallableTypeImpl
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyClassTypeImpl
@@ -42,7 +47,10 @@ import com.jetbrains.python.psi.types.isNoneType
  *    - If `new_callable=SomeClass` is present, the injected parameter has type `SomeClass`.
  *    - Decorators with `new=value` do not inject a parameter.
  *
- * 2. Mock constructor calls with a spec:
+ * 2. A reference to a function with such decorators. It accepts any arguments, as typeshed types the decorated function:
+ *    the mocks follow the positional arguments of the call, so the parameters that get them depend on the call.
+ *
+ * 3. Mock constructor calls with a spec:
  *    ```python
  *    x = MagicMock(spec=MyClass)
  *    ```
@@ -65,6 +73,13 @@ internal class PyMockTypeProvider : PyTypeProviderBase() {
     val specMemberType = PyLiteralType.upcastLiteralToClass(specMember.type) ?: return null
     val childMockType = getChildMockType(qualifierType.mockType, specMember.isAsyncFunction)
     return PyMockWithSpecType(childMockType, specMemberType, qualifierType.kind.childKind)
+  }
+
+  override fun getReferenceType(referenceTarget: PsiElement, context: TypeEvalContext, anchor: PsiElement?): Ref<PyType?>? {
+    val function = referenceTarget as? PyFunction ?: return null
+    if (!hasInjectingPatchDecorator(function, context)) return null
+    val returnType = (context.getType(function) as? PyCallableType)?.getReturnType(context)
+    return Ref.create(PyCallableTypeImpl(null, null, returnType, function, function.modifier))
   }
 
   override fun getParameterType(param: PyNamedParameter, func: PyFunction, context: TypeEvalContext): Ref<PyType?>? {
@@ -112,6 +127,28 @@ internal class PyMockTypeProvider : PyTypeProviderBase() {
                          ?: return null
     return Ref(PyClassTypeImpl(magicMockClass, false))
   }
+}
+
+/**
+ * Returns `true` if a `@patch` or `@patch.object` decorator of [function], or of its class for a test method, injects a mock.
+ *
+ * The stubs keep no arguments of a decorator, so without the AST a decorator with a `new` argument counts too.
+ */
+private fun hasInjectingPatchDecorator(function: PyFunction, context: TypeEvalContext): Boolean {
+  val decorators = PyPatchInjection.getCandidateDecorators(function)
+  if (decorators.isEmpty()) return false
+  if (context.maySwitchToAST(function)) return PyPatchInjection.hasInjectingDecorators(function, context)
+  return decorators.any { isPatchDecoratorInStubs(it, context) }
+}
+
+/** Returns `true` if the imports of the file of [decorator] make it `unittest.mock.patch` or `unittest.mock.patch.object`. */
+private fun isPatchDecoratorInStubs(decorator: PyDecorator, context: TypeEvalContext): Boolean {
+  if (PyKnownDecoratorUtil.knownDecoratorsOf(decorator, context).contains(PyKnownDecorator.UNITTEST_MOCK_PATCH)) return true
+  val qualifiedName = decorator.qualifiedName ?: return false
+  if (qualifiedName.lastComponent != "object") return false
+  val file = decorator.containingFile as? PyFile ?: return false
+  val qualifierNames = PyKnownDecoratorUtil.importedQualifiedNames(qualifiedName.removeLastComponent(), file) ?: return false
+  return QualifiedName.fromDottedString(MOCK_PATCH_FQN) in qualifierNames
 }
 
 /**
