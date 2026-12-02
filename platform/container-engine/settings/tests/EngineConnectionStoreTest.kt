@@ -119,6 +119,35 @@ class EngineConnectionStoreTest {
   }
 
   @Test
+  fun `a save applies the removals, the replacements and the additions in one edit`() {
+    val store = EngineConnectionStore()
+    val first = store.add("Docker", docker, LocalEelDescriptor, emptyMap())
+    val second = store.add("Podman", EngineProviderId("podman"), LocalEelDescriptor, emptyMap())
+    val renamed = second.copy(name = "Podman machine")
+    val third = EngineConnection(EngineConnectionId("3"), "Colima", docker, LocalEelDescriptor, mapOf("context" to "colima"))
+
+    assertEquals(EngineConnectionSave.Saved, store.save(listOf(first.id, EngineConnectionId("no-such-id")), listOf(renamed), listOf(third)))
+    assertEquals(listOf(renamed, third), store.connections.value)
+    assertEquals(listOf(renamed.toSaved(), third.toSaved()), store.state.connections)
+  }
+
+  @Test
+  fun `a refused save changes nothing`() {
+    val store = EngineConnectionStore()
+    val first = store.add("Docker", docker, LocalEelDescriptor, emptyMap())
+    val before = store.state
+    val missing = first.copy(id = EngineConnectionId("2"))
+    val fresh = EngineConnection(EngineConnectionId("3"), "Colima", docker, LocalEelDescriptor, emptyMap())
+
+    assertEquals(EngineConnectionSave.Missing(missing), store.save(listOf(first.id), listOf(missing), listOf(fresh)))
+    assertEquals(EngineConnectionSave.Missing(first), store.save(listOf(first.id), listOf(first), emptyList()))
+    assertEquals(EngineConnectionSave.DuplicateId(first), store.save(emptyList(), emptyList(), listOf(fresh, first)))
+    assertThrows<IllegalArgumentException> { store.save(listOf(first.id), emptyList(), listOf(fresh.copy(accessEnvironment = NoRootDescriptor))) }
+    assertEquals(before, store.state)
+    assertEquals(listOf(first), store.connections.value)
+  }
+
+  @Test
   fun `the saved xml holds configuration only`() {
     val environment = eel.get().eelDescriptor
     val store = EngineConnectionStore()

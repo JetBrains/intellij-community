@@ -19,9 +19,12 @@ import com.intellij.platform.containerEngine.runAndParse
 import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
 import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
 import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
 import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
 import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
 import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveResultDto
 import com.intellij.platform.containerEngine.settings.shared.EngineSelectorsDto
 import com.intellij.platform.containerEngine.settings.shared.EngineSettingsStateDto
 import com.intellij.platform.eel.EelDescriptor
@@ -38,6 +41,7 @@ import com.intellij.platform.eel.where
  * module serves the same service after the upgrade.
  *
  * An [AccessEnvironmentDto] that does not resolve gives the answer of a call that changed nothing.
+ * For [save], that answer is [EngineSaveProblemDto.EnvironmentUnavailable].
  */
 internal class ContainerEngineSettingsApiImpl internal constructor(
   private val store: () -> MutableEngineConnectionList,
@@ -70,15 +74,18 @@ internal class ContainerEngineSettingsApiImpl internal constructor(
     return EngineDiscoveryDto(candidates, engineProblemOf(result))
   }
 
-  override suspend fun add(connection: EngineConnectionDto): Boolean {
-    return store().add(connection.toConnectionOrNull() ?: return false)
+  override suspend fun save(changes: EngineConnectionChangesDto): EngineSaveResultDto {
+    val updated = changes.updated.map { it.toSavableConnectionOrNull() ?: return environmentUnavailable(it) }
+    val added = changes.added.map { it.toSavableConnectionOrNull() ?: return environmentUnavailable(it) }
+    val store = store()
+    val problem = when (val result = store.save(changes.removed.map(::EngineConnectionId), updated, added)) {
+      is EngineConnectionSave.Saved -> null
+      is EngineConnectionSave.Missing -> EngineSaveProblemDto.ConnectionMissing(result.connection.name)
+      is EngineConnectionSave.DuplicateId -> EngineSaveProblemDto.DuplicateId(result.connection.name)
+    }
+    return if (problem == null) EngineSaveResultDto.Saved(store.connections.value.mapNotNull { it.toDtoOrNull() })
+    else EngineSaveResultDto.Failed(problem)
   }
-
-  override suspend fun update(connection: EngineConnectionDto): Boolean {
-    return store().replace(connection.toConnectionOrNull() ?: return false)
-  }
-
-  override suspend fun remove(id: String): Boolean = store().remove(EngineConnectionId(id))
 
   override suspend fun listSelectors(accessEnvironment: AccessEnvironmentDto, providerId: String, executable: String): EngineSelectorsDto {
     val environment = accessEnvironment.toDescriptorOrNull() ?: return EngineSelectorsDto(emptyList(), null)
@@ -138,6 +145,13 @@ internal fun EngineConnectionDto.toConnectionOrNull(): EngineConnection? {
   val environment = accessEnvironment.toDescriptorOrNull() ?: return null
   return EngineConnection(EngineConnectionId(id), name, EngineProviderId(providerId), environment, parameters)
 }
+
+/** Returns the connection of this DTO, or null when its access environment does not resolve or the store cannot save it. */
+private fun EngineConnectionDto.toSavableConnectionOrNull(): EngineConnection? =
+  toConnectionOrNull()?.takeIf { canSave(it.accessEnvironment) }
+
+private fun environmentUnavailable(connection: EngineConnectionDto): EngineSaveResultDto =
+  EngineSaveResultDto.Failed(EngineSaveProblemDto.EnvironmentUnavailable(connection.name, connection.accessEnvironment.name))
 
 private fun EngineCandidate.toDtoOrNull(): EngineCandidateDto? {
   val environment = accessEnvironment.toDtoOrNull() ?: return null

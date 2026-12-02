@@ -10,10 +10,13 @@ import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
 import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
 import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
 import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
 import com.intellij.platform.containerEngine.settings.shared.EngineProblemDto
 import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveResultDto
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.EelPathBoundDescriptor
@@ -22,9 +25,10 @@ import com.intellij.platform.testFramework.junit5.eel.fixture.eelFixture
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @TestApplication
@@ -54,24 +58,38 @@ class ContainerEngineSettingsApiImplTest {
   }
 
   @Test
-  fun `add, update and remove change the store`(): Unit = timeoutRunBlocking {
+  fun `a save removes, updates and adds in one edit and gives the saved connections`(): Unit = timeoutRunBlocking {
     val store = EngineConnectionStore()
     val api = api(store)
-    val connection = EngineConnectionDto("1", "Docker", "docker", local, mapOf("context" to "default"))
+    val first = EngineConnectionDto("1", "Docker", "docker", local, mapOf("context" to "default"))
+    val second = EngineConnectionDto("2", "Podman", "podman", local, emptyMap())
+    val firstSave = api.save(EngineConnectionChangesDto(emptyList(), emptyList(), listOf(first, second)))
+    assertEquals(EngineSaveResultDto.Saved(listOf(first, second)), firstSave)
 
-    assertTrue(api.add(connection))
-    assertFalse(api.add(connection.copy(name = "Other")))
-    assertEquals(listOf(EngineConnection(EngineConnectionId("1"), "Docker", docker, LocalEelDescriptor, mapOf("context" to "default"))),
-                 store.connections.value)
+    val renamed = second.copy(name = "Podman machine")
+    val third = EngineConnectionDto("3", "Colima", "docker", local, mapOf("context" to "colima"))
+    val result = api.save(EngineConnectionChangesDto(listOf("1", "no-such-id"), listOf(renamed), listOf(third)))
 
-    val renamed = connection.copy(name = "Docker Desktop", parameters = emptyMap())
-    assertTrue(api.update(renamed))
-    assertFalse(api.update(renamed.copy(id = "2")))
-    assertEquals(listOf(renamed), api.state().connections)
+    assertEquals(EngineSaveResultDto.Saved(listOf(renamed, third)), result)
+    assertEquals(listOf(renamed, third), api.state().connections)
+    assertEquals(listOf(EngineConnectionId("2"), EngineConnectionId("3")), store.connections.value.map { it.id })
+  }
 
-    assertTrue(api.remove("1"))
-    assertFalse(api.remove("1"))
-    assertEquals(emptyList<EngineConnection>(), store.connections.value)
+  @Test
+  fun `a refused save changes nothing and names the connection`(): Unit = timeoutRunBlocking {
+    val store = EngineConnectionStore()
+    val api = api(store)
+    val saved = EngineConnectionDto("1", "Docker", "docker", local, emptyMap())
+    api.save(EngineConnectionChangesDto(emptyList(), emptyList(), listOf(saved)))
+    val before = store.state
+
+    val missing = EngineConnectionDto("2", "Gone", "docker", local, emptyMap())
+    assertEquals(EngineSaveResultDto.Failed(EngineSaveProblemDto.ConnectionMissing("Gone")),
+                 api.save(EngineConnectionChangesDto(listOf("1"), listOf(missing), emptyList())))
+    assertEquals(EngineSaveResultDto.Failed(EngineSaveProblemDto.DuplicateId("Other")),
+                 api.save(EngineConnectionChangesDto(emptyList(), emptyList(), listOf(saved.copy(name = "Other")))))
+    assertEquals(before, store.state)
+    assertEquals(listOf(saved), api.state().connections)
   }
 
   @Test
@@ -79,12 +97,25 @@ class ContainerEngineSettingsApiImplTest {
     val store = EngineConnectionStore()
     val api = api(store)
     val gone = AccessEnvironmentDto("/no-such-environment", "Gone")
-    assertFalse(api.add(EngineConnectionDto("1", "Docker", "docker", gone, emptyMap())))
+    val connection = EngineConnectionDto("1", "Local Docker", "docker", local, emptyMap())
+    val unresolved = EngineConnectionDto("2", "Docker", "docker", gone, emptyMap())
 
-    assertTrue(api.add(EngineConnectionDto("2", "Docker", "docker", local, emptyMap())))
-    assertFalse(api.update(EngineConnectionDto("2", "Docker", "docker", gone, emptyMap())))
-    assertEquals(listOf(EngineConnectionId("2")), store.connections.value.map { it.id })
-    assertEquals(local, api.state().connections.single().accessEnvironment)
+    val added = api.save(EngineConnectionChangesDto(emptyList(), emptyList(), listOf(connection, unresolved)))
+    assertEquals(EngineSaveResultDto.Failed(EngineSaveProblemDto.EnvironmentUnavailable("Docker", "Gone")), added)
+    assertEquals(emptyList<EngineConnection>(), store.connections.value)
+
+    api.save(EngineConnectionChangesDto(emptyList(), emptyList(), listOf(connection)))
+    val updated = api.save(EngineConnectionChangesDto(emptyList(), listOf(connection.copy(accessEnvironment = gone)), emptyList()))
+    assertEquals(EngineSaveResultDto.Failed(EngineSaveProblemDto.EnvironmentUnavailable("Local Docker", "Gone")), updated)
+    assertEquals(listOf(connection), api.state().connections)
+  }
+
+  @Test
+  fun `a store that throws makes the save throw`(): Unit = timeoutRunBlocking {
+    val api = ContainerEngineSettingsApiImpl({ FailingStore }, { emptyList() }, { emptyList() })
+    val connection = EngineConnectionDto("1", "Docker", "docker", local, emptyMap())
+    val failure = runCatching { api.save(EngineConnectionChangesDto(emptyList(), emptyList(), listOf(connection))) }.exceptionOrNull()
+    assertInstanceOf(IllegalStateException::class.java, failure)
   }
 
   @Test
@@ -152,6 +183,20 @@ class ContainerEngineSettingsApiImplTest {
       throw IllegalStateException("no engine")
 
     override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = EngineResult.Unsupported
+  }
+
+  /** A store whose save fails, as a store with a broken persistence does. */
+  private object FailingStore : MutableEngineConnectionList {
+    override val connections: StateFlow<List<EngineConnection>> = MutableStateFlow(emptyList())
+
+    override fun add(connection: EngineConnection): Boolean = error("The store is broken")
+
+    override fun replace(connection: EngineConnection): Boolean = error("The store is broken")
+
+    override fun remove(id: EngineConnectionId): Boolean = error("The store is broken")
+
+    override fun save(removed: List<EngineConnectionId>, replaced: List<EngineConnection>, added: List<EngineConnection>): EngineConnectionSave =
+      error("The store is broken")
   }
 
   private object NoRootDescriptor : EelDescriptor {

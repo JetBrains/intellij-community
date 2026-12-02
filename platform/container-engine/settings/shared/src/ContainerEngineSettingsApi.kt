@@ -35,25 +35,11 @@ interface ContainerEngineSettingsApi : RemoteApi<Unit> {
   suspend fun discover(accessEnvironment: AccessEnvironmentDto, providerId: @NonNls String): EngineDiscoveryDto
 
   /**
-   * Saves [connection] as a new engine connection with the ID of [connection].
+   * Saves [changes] in one edit of the store: the removals, then the updates, then the new engine connections.
    *
-   * @return false when an engine connection with this ID exists, or when the backend cannot resolve the access environment.
+   * The edit is complete or it does not occur. A refused edit gives [EngineSaveResultDto.Failed], and the store does not change.
    */
-  suspend fun add(connection: EngineConnectionDto): Boolean
-
-  /**
-   * Replaces the saved engine connection with the ID of [connection]. The engine connection keeps its place in the list.
-   *
-   * @return false when no saved engine connection has this ID, or when the backend cannot resolve the access environment.
-   */
-  suspend fun update(connection: EngineConnectionDto): Boolean
-
-  /**
-   * Removes the saved engine connection with [id].
-   *
-   * @return false when no saved engine connection has this ID.
-   */
-  suspend fun remove(id: @NonNls String): Boolean
+  suspend fun save(changes: EngineConnectionChangesDto): EngineSaveResultDto
 
   /**
    * Lists the choices of the selector of the engine provider [providerId] with the CLI [executable] in [accessEnvironment].
@@ -170,4 +156,51 @@ sealed interface EngineProblemDto {
    */
   @Serializable
   data class CliFailed(val exitCode: Int?, val errorLine: @NlsSafe String?) : EngineProblemDto
+}
+
+/**
+ * The changes of the saved engine connections that one Apply of the settings page gives.
+ *
+ * @property removed the IDs of the engine connections to remove. An ID that the store does not have is not a problem.
+ * @property updated the engine connections that replace the saved engine connections with the same IDs.
+ * @property added the new engine connections, in the order to save them at the end of the list.
+ */
+@ApiStatus.Internal
+@Serializable
+data class EngineConnectionChangesDto(
+  val removed: List<@NonNls String>,
+  val updated: List<EngineConnectionDto>,
+  val added: List<EngineConnectionDto>,
+)
+
+/** The result of [ContainerEngineSettingsApi.save]. */
+@ApiStatus.Internal
+@Serializable
+sealed interface EngineSaveResultDto {
+  /** The store saved the changes. [connections] are the saved engine connections after the edit, in the saved order. */
+  @Serializable
+  data class Saved(val connections: List<EngineConnectionDto>) : EngineSaveResultDto
+
+  /** The store refused the changes and did not change. */
+  @Serializable
+  data class Failed(val problem: EngineSaveProblemDto) : EngineSaveResultDto
+}
+
+/** Why the store refused the changes. The settings page shows it as a localized text. Each problem names one engine connection. */
+@ApiStatus.Internal
+@Serializable
+sealed interface EngineSaveProblemDto {
+  val connectionName: @NlsSafe String
+
+  /** The backend cannot resolve or save the access environment [environmentName] of the engine connection. */
+  @Serializable
+  data class EnvironmentUnavailable(override val connectionName: @NlsSafe String, val environmentName: @NlsSafe String) : EngineSaveProblemDto
+
+  /** The store has no engine connection with the ID of the updated engine connection. Another change removed it. */
+  @Serializable
+  data class ConnectionMissing(override val connectionName: @NlsSafe String) : EngineSaveProblemDto
+
+  /** The store has an engine connection with the ID of the new engine connection. */
+  @Serializable
+  data class DuplicateId(override val connectionName: @NlsSafe String) : EngineSaveProblemDto
 }

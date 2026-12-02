@@ -19,4 +19,23 @@ internal interface MutableEngineConnectionList : EngineConnectionList {
 
   /** Removes the saved connection with [id]. Returns false when no saved connection has this ID. */
   fun remove(id: EngineConnectionId): Boolean
+
+  /**
+   * Applies the changes of one Apply of the settings page in one edit: removes [removed], replaces [replaced], then adds [added].
+   *
+   * An ID in [removed] that no saved connection has is not a problem.
+   * A refused change gives its refusal, and the state does not change then.
+   */
+  fun save(removed: List<EngineConnectionId>, replaced: List<EngineConnection>, added: List<EngineConnection>): EngineConnectionSave
+}
+
+/** The result of [MutableEngineConnectionList.save]. */
+internal sealed interface EngineConnectionSave {
+  data object Saved : EngineConnectionSave
+
+  /** No saved connection has the ID of [connection], so the store cannot replace it. */
+  data class Missing(val connection: EngineConnection) : EngineConnectionSave
+
+  /** A saved connection has the ID of the new [connection]. */
+  data class DuplicateId(val connection: EngineConnection) : EngineConnectionSave
 }

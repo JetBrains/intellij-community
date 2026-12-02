@@ -4,6 +4,7 @@ package com.intellij.platform.containerEngine.settings.frontend
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
 import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
 import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
 import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
 import org.jetbrains.annotations.Nls
@@ -71,7 +72,7 @@ internal data class DiscoveryProblem(val accessEnvironment: AccessEnvironmentDto
 private data class DiscoveryKey(val accessEnvironment: AccessEnvironmentDto, val providerId: String)
 
 /**
- * The changes that [EngineSettingsModel.apply] gives to the store, in this order: the removals, the updates, then the new connections.
+ * The changes that [EngineSettingsModel.changes] gives to the store, in this order: the removals, the updates, then the new connections.
  *
  * @property savedKeys the key of the saved connection for the key of each draft.
  */
@@ -80,7 +81,9 @@ internal data class EngineConnectionChanges(
   val updated: List<EngineConnectionDto>,
   val added: List<EngineConnectionDto>,
   val savedKeys: Map<EngineRowKey, EngineRowKey>,
-)
+) {
+  fun toDto(): EngineConnectionChangesDto = EngineConnectionChangesDto(removed, updated, added)
+}
 
 /**
  * The state of the Container Engines settings page, without Swing.
@@ -91,7 +94,7 @@ internal data class EngineConnectionChanges(
  * A candidate that equals a saved connection is not shown. Equal means the same provider, access environment and parameters.
  *
  * The model starts with no saved connections. [load] gives it the saved connections of the store.
- * Discovery never makes the page modified. [apply] gives the changes for the store and takes them as saved, and [reset] drops them.
+ * Discovery never makes the page modified. [changes] gives the changes for the store, and the changes stay until [onSaved] or [reset].
  * The model also keeps the state of each discovery: [isDiscovering] and [discoveryProblems].
  * The model is not thread-safe. The page calls it on the UI thread only.
  */
@@ -193,7 +196,7 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
   }
 
   /**
-   * Removes a draft, or marks a saved connection for removal on [apply]. A removed added candidate becomes detected again.
+   * Removes a draft, or marks a saved connection for removal on the next save. A removed added candidate becomes detected again.
    *
    * @return false for a detected row and for an unknown key.
    */
@@ -243,11 +246,10 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
   }
 
   /**
-   * Takes the changes as saved and returns them for the store: the removals, then the edits of saved connections,
-   * then the drafts in the row order. Each draft gets a new ID.
-   * The saved connections then hold the result, in the order that the store gives.
+   * Returns the changes for the store: the removals, then the edits of saved connections, then the drafts in the row order.
+   * Each draft gets a new ID. The function does not change the model.
    */
-  fun apply(): EngineConnectionChanges {
+  fun changes(): EngineConnectionChanges {
     val updated = edits.values.filter { it.id !in removed }
     val added = ArrayList<EngineConnectionDto>()
     val savedKeys = HashMap<EngineRowKey, EngineRowKey>()
@@ -261,10 +263,13 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
         is EngineRow.Saved, is EngineRow.Detected -> Unit
       }
     }
-    val changes = EngineConnectionChanges(removed.toList(), updated, added, savedKeys)
-    saved = saved.filter { it.id !in removed }.map { edits[it.id] ?: it } + added
+    return EngineConnectionChanges(removed.toList(), updated, added, savedKeys)
+  }
+
+  /** Drops the changes and replaces the saved connections with [connections], the saved connections of the store after a save. */
+  fun onSaved(connections: List<EngineConnectionDto>) {
+    saved = connections
     reset()
-    return changes
   }
 
   /** Drops the changes. A manual draft goes away, and an added candidate becomes detected again. The candidates stay. */

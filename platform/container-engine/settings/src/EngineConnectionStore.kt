@@ -79,6 +79,38 @@ internal class EngineConnectionStore
     if (remaining.size == entries.size) null else remaining
   }
 
+  /**
+   * See [MutableEngineConnectionList.save].
+   *
+   * @throws IllegalArgumentException when the store cannot save the access environment of a connection. The state does not change then.
+   */
+  override fun save(removed: List<EngineConnectionId>, replaced: List<EngineConnection>, added: List<EngineConnection>): EngineConnectionSave {
+    val replacedEntries = replaced.map { it to it.toSaved() }
+    val addedEntries = added.map { it to it.toSaved() }
+    val removedIds = removed.mapTo(HashSet()) { it.value }
+    var result: EngineConnectionSave = EngineConnectionSave.Saved
+    edit { entries ->
+      val next = entries.filterTo(ArrayList()) { it.id !in removedIds }
+      for ((connection, entry) in replacedEntries) {
+        val index = next.indexOfFirst { it.id == entry.id }
+        if (index < 0) {
+          result = EngineConnectionSave.Missing(connection)
+          return@edit null
+        }
+        next[index] = entry
+      }
+      for ((connection, entry) in addedEntries) {
+        if (next.any { it.id == entry.id }) {
+          result = EngineConnectionSave.DuplicateId(connection)
+          return@edit null
+        }
+        next += entry
+      }
+      next
+    }
+    return result
+  }
+
   /** Applies [change] to the saved entries. A null result of [change] keeps the state, and the function returns false. */
   private inline fun edit(change: (List<SavedEngineConnection>) -> List<SavedEngineConnection>?): Boolean {
     synchronized(lock) {

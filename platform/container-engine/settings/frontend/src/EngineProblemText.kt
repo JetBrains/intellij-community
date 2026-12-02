@@ -2,6 +2,7 @@
 package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.platform.containerEngine.settings.shared.EngineProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveProblemDto
 import org.jetbrains.annotations.Nls
 
 /** Returns the localized text of [problem]. A failed CLI gives its exit code and the first line of its error output. */
@@ -18,4 +19,13 @@ private fun failureText(exitCode: Int?, line: String?): @Nls String =
     exitCode != null -> ContainerEngineSettingsBundle.message("problem.cli.failed.exit.code", exitCode.toString())
     line != null -> ContainerEngineSettingsBundle.message("problem.cli.failed.output", line)
     else -> ContainerEngineSettingsBundle.message("problem.cli.failed")
+  }
+
+/** Returns the localized text of a save that the store refused. */
+internal fun saveProblemText(problem: EngineSaveProblemDto): @Nls String =
+  when (problem) {
+    is EngineSaveProblemDto.EnvironmentUnavailable ->
+      ContainerEngineSettingsBundle.message("error.save.environment", problem.connectionName, problem.environmentName)
+    is EngineSaveProblemDto.ConnectionMissing -> ContainerEngineSettingsBundle.message("error.save.missing", problem.connectionName)
+    is EngineSaveProblemDto.DuplicateId -> ContainerEngineSettingsBundle.message("error.save.duplicate", problem.connectionName)
   }

@@ -7,65 +7,46 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurationException
-import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveResultDto
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import javax.swing.JComponent
 
 private val LOG = logger<ContainerEngineSettingsScope>()
 
 /**
- * The parent of the coroutine scope of each open Container Engines page, and the writer of the changes of each page.
+ * The parent of the coroutine scope of each open Container Engines page.
  * The platform cancels [scope] when the module unloads.
  */
 @Service(Service.Level.APP)
-internal class ContainerEngineSettingsScope(val scope: CoroutineScope) {
-  private val writes = Mutex()
+internal class ContainerEngineSettingsScope(val scope: CoroutineScope)
 
-  /**
-   * Writes [changes] to the store through [ContainerEngineSettingsApi] in the background.
-   *
-   * The writes keep the order of the calls, and they go on after the page goes away.
-   * A write that the store refuses goes to the log.
-   */
-  fun write(changes: EngineConnectionChanges) {
-    // The coroutine takes the lock before the call returns, so the next write and the next read wait for it.
-    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-      writes.withLock {
-        withContext(Dispatchers.Default) {
-          writeNow(changes)
-        }
-      }
-    }
+/**
+ * Saves [changes] through [save] and returns the saved engine connections of the store.
+ *
+ * @throws ConfigurationException with the text to show when the store refuses the changes or when the call fails.
+ * The log gets the exception of a failed call.
+ */
+@Throws(ConfigurationException::class)
+internal suspend fun saveChanges(
+  changes: EngineConnectionChanges,
+  save: suspend (EngineConnectionChangesDto) -> EngineSaveResultDto,
+): List<EngineConnectionDto> {
+  val result = try {
+    save(changes.toDto())
   }
-
-  /** Runs [read] after each write that started before this call. */
-  suspend fun <T> afterWrites(read: suspend () -> T): T = writes.withLock { read() }
-
-  private suspend fun writeNow(changes: EngineConnectionChanges) {
-    try {
-      val api = ContainerEngineSettingsApi.getInstance()
-      for (id in changes.removed) {
-        if (!api.remove(id)) LOG.warn("The store has no engine connection $id to remove")
-      }
-      for (connection in changes.updated) {
-        if (!api.update(connection)) LOG.warn("The store did not update the engine connection ${connection.id}")
-      }
-      for (connection in changes.added) {
-        if (!api.add(connection)) LOG.warn("The store did not add the engine connection ${connection.id}")
-      }
-    }
-    catch (e: Throwable) {
-      rethrowControlFlowException(e)
-      LOG.warn("The store did not save the engine connections", e)
-    }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    LOG.warn("The store did not save the engine connections", e)
+    throw ConfigurationException(ContainerEngineSettingsBundle.message("error.save.failed"))
+  }
+  return when (result) {
+    is EngineSaveResultDto.Saved -> result.connections
+    is EngineSaveResultDto.Failed -> throw ConfigurationException(saveProblemText(result.problem))
   }
 }
 
@@ -74,6 +55,7 @@ internal class ContainerEngineSettingsScope(val scope: CoroutineScope) {
  * so it does not depend on the open project.
  *
  * The page starts the discovery when it opens, and cancels it when the platform disposes the page.
+ * [apply] waits for the save under a modal progress. A refused save throws [ConfigurationException], and the page stays modified.
  */
 internal class ContainerEnginesConfigurable : Configurable, Configurable.NoScroll {
   private var page: ContainerEnginesPage? = null
@@ -84,7 +66,7 @@ internal class ContainerEnginesConfigurable : Configurable, Configurable.NoScrol
   override fun createComponent(): JComponent {
     val settingsScope = service<ContainerEngineSettingsScope>()
     val scope = settingsScope.scope.childScope("Container Engines settings page", Dispatchers.Default)
-    val page = ContainerEnginesPage(scope, settingsScope)
+    val page = ContainerEnginesPage(scope)
     this.page = page
     pageScope = scope
     page.start()

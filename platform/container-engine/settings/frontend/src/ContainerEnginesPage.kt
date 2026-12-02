@@ -1,10 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.settings.frontend
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.ui.DialogPanel
@@ -13,6 +15,8 @@ import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDt
 import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
 import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
 import com.intellij.platform.containerEngine.settings.shared.EngineSettingsStateDto
+import com.intellij.platform.ide.progress.ModalTaskOwner
+import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.CollectionListModel
@@ -42,15 +46,18 @@ import org.jetbrains.annotations.Nls
 import javax.swing.JComponent
 import javax.swing.ListSelectionModel
 
+private val LOG = logger<ContainerEnginesPage>()
+
 /**
  * The Swing part of the Container Engines page: the connection list and the detail editor of the selected row.
  *
  * [EngineSettingsModel] holds the state. The page renders it after each change. The page lives on the UI thread.
- * The page reads and changes the engine state only through [ContainerEngineSettingsApi], and never waits for it on the UI thread.
+ * The page reads and changes the engine state only through [ContainerEngineSettingsApi].
+ * The page does not wait for the API on the UI thread.
+ * The only exception is [apply]: it waits for the save under a modal progress, as the Settings dialog needs the result.
  * [scope] owns the discovery, the reads, and the background work of the detail editor. The owner cancels it when the page goes away.
- * [settingsScope] writes the changes of [apply], so a write goes on after the page goes away.
  */
-internal class ContainerEnginesPage(private val scope: CoroutineScope, private val settingsScope: ContainerEngineSettingsScope) {
+internal class ContainerEnginesPage(private val scope: CoroutineScope) {
   private val model = EngineSettingsModel()
   private val discovery = EngineDiscovery(scope) { accessEnvironment, providerId ->
     ContainerEngineSettingsApi.getInstance().discover(accessEnvironment, providerId)
@@ -114,15 +121,24 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope, private v
     load(::show)
   }
 
+  /**
+   * Saves the changes and shows the saved engine connections of the store.
+   *
+   * @throws ConfigurationException when a name is blank or when the store does not save the changes. The changes stay then.
+   */
   @Throws(ConfigurationException::class)
   fun apply() {
     model.firstInvalid()?.let { invalid ->
       renderList(invalid, rebuildDetail = true)
       throw ConfigurationException(ContainerEngineSettingsBundle.message("error.name.blank"))
     }
-    val changes = model.apply()
+    val changes = model.changes()
+    val title = ContainerEngineSettingsBundle.message("save.progress.title")
+    val connections = runWithModalProgressBlocking(ModalTaskOwner.component(component), title) {
+      saveChanges(changes) { ContainerEngineSettingsApi.getInstance().save(it) }
+    }
+    model.onSaved(connections)
     applyCount++
-    settingsScope.write(changes)
     renderList(detail?.key?.let { changes.savedKeys[it] ?: it }, rebuildDetail = true)
   }
 
@@ -138,22 +154,35 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope, private v
   }
 
   /**
-   * Reads the state of the settings page after the pending writes, and gives it to [onLoaded] on the UI thread.
+   * Reads the state of the settings page, and gives it to [onLoaded] on the UI thread.
    * The page drops a state that it read before an [apply].
+   * A failed read leaves the list empty, and the empty list tells that the read failed.
    */
   private fun load(onLoaded: (EngineSettingsStateDto) -> Unit) {
     val modality = ModalityState.current().asContextElement()
     val started = applyCount
     scope.launch {
-      val state = settingsScope.afterWrites { ContainerEngineSettingsApi.getInstance().state() }
+      val state = try {
+        ContainerEngineSettingsApi.getInstance().state()
+      }
+      catch (e: Throwable) {
+        rethrowControlFlowException(e)
+        LOG.warn("The page did not read the engine connections", e)
+        null
+      }
       withContext(Dispatchers.UI + modality) {
-        if (started == applyCount) onLoaded(state)
+        when {
+          started != applyCount -> Unit
+          state != null -> onLoaded(state)
+          else -> list.emptyText.setText(ContainerEngineSettingsBundle.message("error.load.failed"), SimpleTextAttributes.ERROR_ATTRIBUTES)
+        }
       }
     }
   }
 
   /** Shows [state] and starts the discovery in the local environment, when it did not start before. */
   private fun show(state: EngineSettingsStateDto) {
+    list.emptyText.text = ContainerEngineSettingsBundle.message("list.empty")
     providers = state.providers
     environments = state.accessEnvironments
     model.load(state.connections)

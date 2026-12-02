@@ -3,9 +3,13 @@ package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
 import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
+import com.intellij.openapi.options.ConfigurationException
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionChangesDto
 import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
 import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
 import com.intellij.platform.containerEngine.settings.shared.EngineProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSaveResultDto
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.coroutineScope
@@ -13,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -215,7 +220,7 @@ class EngineSettingsModelTest {
     assertEquals(desktop, draft.candidate)
     assertEquals(EngineRow.Detected(colima), model.rows[1])
 
-    val changes = model.apply()
+    val changes = model.saveAll()
     val added = EngineConnectionDto("id-0", desktop.name, desktop.providerId, desktop.accessEnvironment, desktop.parameters)
     assertEquals(EngineConnectionChanges(emptyList(), emptyList(), listOf(added), mapOf(draftKey to EngineRowKey.Saved("id-0"))), changes)
     assertEquals(listOf(EngineRow.Saved(added), EngineRow.Detected(colima)), model.rows)
@@ -248,7 +253,7 @@ class EngineSettingsModelTest {
     model.setName(key, "Docker")
     assertFalse(model.isModified)
     model.setName(key, "Docker Desktop")
-    val changes = model.apply()
+    val changes = model.saveAll()
 
     val renamed = original.copy(name = "Docker Desktop")
     assertEquals(EngineConnectionChanges(emptyList(), listOf(renamed), emptyList(), emptyMap()), changes)
@@ -274,7 +279,7 @@ class EngineSettingsModelTest {
 
     model.setName(EngineRowKey.Saved(connection.id), "Renamed")
     model.remove(EngineRowKey.Saved(connection.id))
-    assertEquals(EngineConnectionChanges(listOf("1"), emptyList(), emptyList(), emptyMap()), model.apply())
+    assertEquals(EngineConnectionChanges(listOf("1"), emptyList(), emptyList(), emptyMap()), model.saveAll())
     assertEquals(listOf(EngineRow.Detected(desktop)), model.rows)
     assertFalse(model.isModified)
   }
@@ -291,9 +296,83 @@ class EngineSettingsModelTest {
 
     model.load(listOf(first))
     assertEquals(listOf("Renamed", "Draft"), model.rows.map { it.name })
-    val changes = model.apply()
+    val changes = model.saveAll()
     assertEquals(emptyList<String>(), changes.removed)
     assertEquals(listOf(first.copy(name = "Renamed")), changes.updated)
+  }
+
+  @Test
+  fun `the changes do not change the model`() {
+    val connection = saved("1", "Docker", docker, emptyMap())
+    val model = model()
+    model.load(listOf(connection))
+    model.setName(EngineRowKey.Saved("1"), "Renamed")
+    model.addDraft("Podman", podman, local)
+    val rows = model.rows
+
+    model.changes()
+    assertEquals(rows, model.rows)
+    assertTrue(model.isModified)
+  }
+
+  @Test
+  fun `a successful save shows the stored connections and the page is not modified`(): Unit = timeoutRunBlocking {
+    val connection = saved("1", "Docker", docker, emptyMap())
+    val model = model()
+    model.load(listOf(connection))
+    model.setName(EngineRowKey.Saved("1"), "Renamed")
+    val draft = model.addDraft("Podman", podman, local)
+    val changes = model.changes()
+    var sent: EngineConnectionChangesDto? = null
+    val stored = listOf(connection.copy(name = "Renamed"), changes.added.single())
+
+    model.onSaved(saveChanges(changes) { sent = it; EngineSaveResultDto.Saved(stored) })
+
+    assertEquals(EngineConnectionChangesDto(emptyList(), listOf(connection.copy(name = "Renamed")), changes.added), sent)
+    assertEquals(stored.map { EngineRow.Saved(it) }, model.rows)
+    assertEquals(EngineRowKey.Saved("id-0"), changes.savedKeys[draft])
+    assertFalse(model.isModified)
+  }
+
+  @Test
+  fun `a refused save throws its text and the page keeps the edits`(): Unit = timeoutRunBlocking {
+    val connection = saved("1", "Docker", docker, emptyMap())
+    val model = model()
+    model.load(listOf(connection))
+    model.remove(EngineRowKey.Saved("1"))
+    model.addDraft("Podman", podman, local)
+    val rows = model.rows
+    val problem = EngineSaveProblemDto.EnvironmentUnavailable("Podman", "Ubuntu")
+
+    val failure = runCatching { model.onSaved(saveChanges(model.changes()) { EngineSaveResultDto.Failed(problem) }) }.exceptionOrNull()
+
+    assertInstanceOf(ConfigurationException::class.java, failure)
+    assertEquals(ContainerEngineSettingsBundle.message("error.save.environment", "Podman", "Ubuntu"), failure!!.message)
+    assertEquals(rows, model.rows)
+    assertTrue(model.isModified)
+  }
+
+  @Test
+  fun `a failed call throws a general text and the page keeps the edits`(): Unit = timeoutRunBlocking {
+    val model = model()
+    model.addDraft("Docker", docker, local)
+
+    val failure = runCatching { model.onSaved(saveChanges(model.changes()) { throw IllegalStateException("The backend is gone") }) }
+      .exceptionOrNull()
+
+    assertInstanceOf(ConfigurationException::class.java, failure)
+    assertEquals(ContainerEngineSettingsBundle.message("error.save.failed"), failure!!.message)
+    assertEquals(listOf("Docker"), model.rows.map { it.name })
+    assertTrue(model.isModified)
+  }
+
+  @Test
+  fun `each refusal of the store has its text`() {
+    assertEquals(ContainerEngineSettingsBundle.message("error.save.missing", "Docker"),
+                 saveProblemText(EngineSaveProblemDto.ConnectionMissing("Docker")))
+    assertEquals(ContainerEngineSettingsBundle.message("error.save.duplicate", "Docker"), saveProblemText(EngineSaveProblemDto.DuplicateId("Docker")))
+    assertEquals("Cannot save the engine connection 'Docker': the environment 'Ubuntu' is not available.",
+                 saveProblemText(EngineSaveProblemDto.EnvironmentUnavailable("Docker", "Ubuntu")))
   }
 
   @Test
@@ -307,7 +386,7 @@ class EngineSettingsModelTest {
 
     assertEquals(listOf(first, second), model.rows.map { it.key })
     assertNull(model.firstInvalid())
-    val added = model.apply().added
+    val added = model.saveAll().added
 
     assertEquals(listOf("Podman" to podman, "Docker" to docker), added.map { it.name to it.providerId })
     assertEquals(listOf(emptyMap(), mapOf("context" to "colima")), added.map { it.parameters })
@@ -374,6 +453,13 @@ class EngineSettingsModelTest {
   private fun model(): EngineSettingsModel {
     var next = 0
     return EngineSettingsModel { "id-${next++}" }
+  }
+
+  /** Takes the changes as a store would save them: the saved rows, then the new connections. Returns the changes. */
+  private fun EngineSettingsModel.saveAll(): EngineConnectionChanges {
+    val changes = changes()
+    onSaved(rows.filterIsInstance<EngineRow.Saved>().map { it.connection } + changes.added)
+    return changes
   }
 
   /** Starts the discovery in the local environment and gives each event to [model]. */
