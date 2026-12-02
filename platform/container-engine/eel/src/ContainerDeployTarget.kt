@@ -54,18 +54,35 @@ internal val SHELL_EXEC_REQUEST: ContainerExecRequest =
   ContainerExecRequest(argv = listOf("/bin/sh"), user = null, workingDirectory = null, environment = emptyMap())
 
 /**
- * Finds the connection of [descriptor] in the saved connections, gets its operations and inspects the container by the short ID.
+ * A container in any state with the operations of its connection, as [resolveContainer] found it.
  *
- * The function reads the connections on each call, so a deployment uses the last edit of the connection.
+ * @property snapshot the result of the inspect operation. Its reference has the full container ID.
+ */
+internal class ResolvedContainer(
+  val descriptor: ContainerEelDescriptor,
+  val connection: EngineConnection,
+  val operations: ContainerOperations,
+  val snapshot: ContainerSnapshot,
+) {
+  /** The container name from the inspect operation, or the short container ID when the name is empty. */
+  val name: @NlsSafe String
+    get() = snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId }
+}
+
+/**
+ * Finds the connection of [descriptor] in the saved connections, gets its operations and inspects the container by the short ID.
+ * The container can be in any state.
+ *
+ * The function reads the connections on each call, so a caller uses the last edit of the connection.
  * It does not retry an operation. The only engine operation is one inspect operation.
  *
  * The engine resolves the short ID as a container name first, and then as the start of a container ID.
  * So the function requires that the full ID of the inspected container starts with the short ID.
  * An engine gives [EngineResult.MissingContainer] for a short ID that more than one container has. The function never picks one.
  *
- * @throws ContainerEelUnavailableException when the connection, the provider or the container is absent, or the container does not run.
+ * @throws ContainerEelUnavailableException when the connection, the provider or the container is absent.
  */
-internal suspend fun resolveDeployTarget(descriptor: ContainerEelDescriptor, environment: ContainerDeployEnvironment): ContainerDeployTarget {
+internal suspend fun resolveContainer(descriptor: ContainerEelDescriptor, environment: ContainerDeployEnvironment): ResolvedContainer {
   val connectionId = checkNotNull(descriptor.connectionId) { "The descriptor $descriptor names no engine connection" }
   val connections = environment.connections()
                     ?: throw unavailable(Reason.CONNECTION_NOT_FOUND, ContainerEngineEelBundle.message("container.connections.unavailable"))
@@ -88,14 +105,25 @@ internal suspend fun resolveDeployTarget(descriptor: ContainerEelDescriptor, env
     // The engine found a container with the short ID as its name.
     throw missingContainer(connection, descriptor)
   }
+  return ResolvedContainer(descriptor, connection, operations, snapshot)
+}
+
+/**
+ * Resolves the container of [descriptor] with [resolveContainer] and requires that it runs.
+ *
+ * @throws ContainerEelUnavailableException when the connection, the provider or the container is absent, or the container does not run.
+ */
+internal suspend fun resolveDeployTarget(descriptor: ContainerEelDescriptor, environment: ContainerDeployEnvironment): ContainerDeployTarget {
+  val resolved = resolveContainer(descriptor, environment)
+  val snapshot = resolved.snapshot
   when (snapshot.state) {
     ContainerState.RUNNING -> Unit
     ContainerState.NOT_RUNNING -> throw unavailable(
       Reason.NOT_RUNNING,
-      ContainerEngineEelBundle.message("container.not.running", snapshot.name.ifEmpty { descriptor.containerId }, connection.name),
+      ContainerEngineEelBundle.message("container.not.running", snapshot.name.ifEmpty { descriptor.containerId }, resolved.connection.name),
     )
   }
-  return ContainerDeployTarget(descriptor, connection, operations, snapshot.ref, snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId })
+  return ContainerDeployTarget(descriptor, resolved.connection, resolved.operations, snapshot.ref, resolved.name)
 }
 
 /**
@@ -147,7 +175,7 @@ internal fun isStoppedContainer(inspected: EngineResult<ContainerSnapshot>?): Bo
     EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.Failure -> false
   }
 
-private fun missingContainer(connection: EngineConnection, descriptor: ContainerEelDescriptor): ContainerEelUnavailableException =
+internal fun missingContainer(connection: EngineConnection, descriptor: ContainerEelDescriptor): ContainerEelUnavailableException =
   unavailable(Reason.MISSING_CONTAINER, ContainerEngineEelBundle.message("container.not.found", descriptor.containerId, connection.name))
 
 private fun unavailable(reason: Reason, message: @Nls String): ContainerEelUnavailableException =

@@ -24,6 +24,7 @@ import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.ijent.IjentProcessExited
 import com.intellij.testFramework.common.timeoutRunBlocking
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -448,7 +449,7 @@ class ContainerFileChooserTabTest {
   }
 
   @Test
-  fun `the statuses give the number of running containers and the reason of each failed listing`(): Unit = timeoutRunBlocking {
+  fun `the statuses give the numbers of running and stopped containers and the reason of each failed listing`(): Unit = timeoutRunBlocking {
     val empty = EngineConnection(EngineConnectionId("empty"), "Empty", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
     val failing = EngineConnection(EngineConnectionId("failing"), "Failing", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
     val hanging = EngineConnection(EngineConnectionId("hanging"), "Hanging", DOCKER_PROVIDER_ID, FakeAccessEnvironment, emptyMap())
@@ -469,8 +470,8 @@ class ContainerFileChooserTabTest {
 
     assertEquals(
       listOf(
-        ContainerConnectionStatus(dockerConnection.id, "Local Docker", 1, null),
-        ContainerConnectionStatus(empty.id, "Empty", 0, null),
+        ContainerConnectionStatus(dockerConnection.id, "Local Docker", 1, null, stoppedContainers = 1),
+        ContainerConnectionStatus(empty.id, "Empty", 0, null, stoppedContainers = 1),
         ContainerConnectionStatus(
           failing.id, "Failing", 0,
           ContainerFailure(
@@ -512,7 +513,7 @@ class ContainerFileChooserTabTest {
 
     result = EngineResult.Success(listOf(podmanApi, podmanStopped))
     tab.getRoots()
-    assertEquals(listOf(ContainerConnectionStatus(podmanConnection.id, "Podman machine", 1, null)), tab.connectionStatuses())
+    assertEquals(listOf(ContainerConnectionStatus(podmanConnection.id, "Podman machine", 1, null, stoppedContainers = 1)), tab.connectionStatuses())
   }
 
   @Test
@@ -536,4 +537,205 @@ class ContainerFileChooserTabTest {
     assertEquals(ContainerEngineEelBundle.message("file.chooser.engines.unavailable"), tab.getNoEntriesText())
     assertEquals("The IDE cannot list the containers of the saved engine connections.", tab.getNoEntriesText())
   }
+
+  // region The stopped containers and the start and stop operations
+
+  /** Answers `list` with [listed], `inspect` with the listed snapshot of the short ID, and records each `start` and `stop`. */
+  private class StateOperations(@Volatile var listed: List<ContainerSnapshot>) : ContainerOperations {
+    val calls: MutableList<String> = mutableListOf()
+
+    @Volatile
+    var startResult: suspend () -> EngineResult<Unit> = { EngineResult.Success(Unit) }
+
+    @Volatile
+    var stopResult: suspend () -> EngineResult<Unit> = { EngineResult.Success(Unit) }
+
+    override suspend fun list(): EngineResult<List<ContainerSnapshot>> = EngineResult.Success(listed)
+
+    override suspend fun inspect(container: ContainerRef): EngineResult<ContainerSnapshot> =
+      listed.firstOrNull { it.ref.nativeKey.startsWith(container.nativeKey) }?.let { EngineResult.Success(it) } ?: EngineResult.MissingContainer
+
+    override suspend fun exec(container: ContainerRef, request: ContainerExecRequest): EngineResult<EelProcess> =
+      EngineResult.Success(fakeProcess)
+
+    override suspend fun start(container: ContainerRef): EngineResult<Unit> {
+      synchronized(calls) { calls += "start ${container.nativeKey}" }
+      return startResult()
+    }
+
+    override suspend fun stop(container: ContainerRef): EngineResult<Unit> {
+      synchronized(calls) { calls += "stop ${container.nativeKey}" }
+      return stopResult()
+    }
+  }
+
+  private fun stateEnvironment(operations: ContainerOperations): FakeEnvironment =
+    FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
+
+  @Test
+  fun `the stopped containers are not roots and have the root ID of a running container`(): Unit = timeoutRunBlocking {
+    val tab = tab(twoConnections())
+    assertEquals(emptyList<ContainerStoppedInfo>(), tab.stoppedContainers())
+
+    val roots = tab.getRoots()
+
+    assertEquals(
+      listOf(
+        ContainerStoppedInfo(rootPathOf(podmanConnection, podmanStopped), "old", "alpine:latest", podmanConnection.id, "Podman machine"),
+        ContainerStoppedInfo(rootPathOf(dockerConnection, dockerStopped), "stopped-db", "alpine:latest", dockerConnection.id, "Local Docker"),
+      ),
+      tab.stoppedContainers(),
+    )
+    val stoppedIds = tab.stoppedContainers().map { it.rootId }
+    assertTrue(roots.none { it.id in stoppedIds }, "$roots")
+    assertTrue(stoppedIds.all { tab.rootInfoOf(it) == null })
+    assertEquals("/\$podman.ij/111111111111@c~podman-1", stoppedIds[0].replace("//podman.ij/", "/\$podman.ij/"))
+  }
+
+  @Test
+  fun `a container keeps its ID when it starts and when it stops`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    val tab = tab(stateEnvironment(operations))
+
+    assertEquals(emptyList<Root>(), tab.getRoots())
+    val stoppedId = tab.stoppedContainers().single().rootId
+
+    operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
+    assertEquals(listOf(stoppedId), tab.getRoots().map { it.id })
+    assertEquals(emptyList<ContainerStoppedInfo>(), tab.stoppedContainers())
+
+    operations.listed = listOf(dockerStopped)
+    assertEquals(emptyList<Root>(), tab.getRoots())
+    assertEquals(listOf(stoppedId), tab.stoppedContainers().map { it.rootId })
+    assertEquals(listOf(ContainerConnectionStatus(dockerConnection.id, "Local Docker", 0, null, stoppedContainers = 1)), tab.connectionStatuses())
+  }
+
+  @Test
+  fun `start and stop inspect the container and use its full ID`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerWeb, dockerStopped))
+    val tab = tab(stateEnvironment(operations))
+    tab.getRoots()
+    val stoppedId = tab.stoppedContainers().single().rootId
+    val webId = rootPathOf(dockerConnection, dockerWeb)
+
+    assertNull(tab.startContainer(stoppedId))
+    assertNull(tab.stopContainer(webId))
+    // A start of a running container goes to the engine, which answers with a success.
+    assertNull(tab.startContainer(webId))
+
+    assertEquals(
+      listOf("start ${dockerStopped.ref.nativeKey}", "stop ${dockerWeb.ref.nativeKey}", "start ${dockerWeb.ref.nativeKey}"),
+      operations.calls,
+    )
+    // The operations do not change the last listing.
+    assertEquals(listOf(stoppedId), tab.stoppedContainers().map { it.rootId })
+  }
+
+  @Test
+  fun `a failed start or stop gives the change and the cause of the engine`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerWeb, dockerStopped))
+    val tab = tab(stateEnvironment(operations))
+    tab.getRoots()
+    val stoppedId = tab.stoppedContainers().single().rootId
+    val webId = rootPathOf(dockerConnection, dockerWeb)
+
+    operations.startResult = { EngineResult.Failure(1, "Error response from daemon: cannot start\n") }
+    assertEquals(
+      ContainerFailure(
+        "Cannot start",
+        "The IDE cannot start the container stopped-db. " + ContainerEngineEelBundle.message("container.engine.failed", "Local Docker", "1"),
+        listOf("Error response from daemon: cannot start"),
+      ),
+      tab.startContainer(stoppedId),
+    )
+
+    operations.stopResult = { EngineResult.MissingContainer }
+    val notFound = ContainerEngineEelBundle.message("container.not.found", dockerWeb.ref.nativeKey.take(12), "Local Docker")
+    assertEquals(ContainerFailure("Cannot stop", "The IDE cannot stop the container web. $notFound"), tab.stopContainer(webId))
+
+    operations.stopResult = { EngineResult.MissingPrerequisite("Start the engine.") }
+    assertEquals(ContainerFailure("Cannot stop", "The IDE cannot stop the container web. Start the engine."), tab.stopContainer(webId))
+
+    operations.startResult = { EngineResult.Unsupported }
+    val unsupported = ContainerEngineEelBundle.message("container.state.change.unsupported", "Local Docker")
+    assertEquals(ContainerFailure("Cannot start", "The IDE cannot start the container web. $unsupported"), tab.startContainer(webId))
+  }
+
+  @Test
+  fun `an engine without the start and stop operations gives a failure`(): Unit = timeoutRunBlocking {
+    val tab = tab(stateEnvironment(DeployableOperations(listOf(dockerStopped))))
+    tab.getRoots()
+    val stoppedId = tab.stoppedContainers().single().rootId
+    val unsupported = ContainerEngineEelBundle.message("container.state.change.unsupported", "Local Docker")
+
+    assertEquals(ContainerFailure("Cannot start", "The IDE cannot start the container stopped-db. $unsupported"), tab.startContainer(stoppedId))
+    assertEquals(ContainerFailure("Cannot stop", "The IDE cannot stop the container stopped-db. $unsupported"), tab.stopContainer(stoppedId))
+  }
+
+  @Test
+  fun `a failed resolution of the container gives a failure and runs no change`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    val environment = stateEnvironment(operations)
+    val tab = tab(environment)
+    tab.getRoots()
+    val stoppedId = tab.stoppedContainers().single().rootId
+
+    // Somebody removed the container after the listing.
+    operations.listed = emptyList()
+    val notFound = ContainerEngineEelBundle.message("container.not.found", "0f0f0f0f0f0f", "Local Docker")
+    assertEquals(ContainerFailure("Cannot start", "The IDE cannot start the container stopped-db. $notFound"), tab.startContainer(stoppedId))
+
+    // Somebody removed the connection.
+    environment.connections = emptyList()
+    val noConnection = ContainerEngineEelBundle.message("container.connection.not.found", dockerConnection.id.value)
+    assertEquals(ContainerFailure("Cannot stop", "The IDE cannot stop the container stopped-db. $noConnection"), tab.stopContainer(stoppedId))
+    assertEquals(emptyList<String>(), operations.calls)
+
+    // A root that the module does not serve.
+    assertEquals(ContainerFailure("Cannot start", "The IDE cannot start the container /home/user."), tab.startContainer("/home/user"))
+  }
+
+  @Test
+  fun `a broken connector gives a failure with its message`(): Unit = timeoutRunBlocking {
+    val environment = FakeEnvironment(
+      listOf(dockerConnection),
+      FakeProvider(DOCKER_PROVIDER_ID) { throw IllegalStateException("A broken connector") },
+    )
+    val tab = tab(environment)
+    val id = rootPathOf(dockerConnection, dockerWeb)
+
+    assertEquals(
+      ContainerFailure("Cannot stop", "The IDE cannot stop the container a1b2c3d4e5f6.", listOf("A broken connector")),
+      tab.stopContainer(id),
+    )
+  }
+
+  @Test
+  fun `a start or a stop propagates cancellation`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerWeb))
+    operations.stopResult = { throw CancellationException("The user closed the dialog") }
+    val tab = tab(stateEnvironment(operations))
+
+    assertThrows<CancellationException> { tab.stopContainer(rootPathOf(dockerConnection, dockerWeb)) }
+  }
+
+  @Test
+  fun `the session of a root tells whether a stop ends an IJent session`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerWeb))
+    val session = FakeSession()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { session.session })
+    val virtual = tab.getRoots().single()
+    assertFalse(tab.hasSession(virtual.id))
+
+    tab.mountVirtualRoot(virtual)
+    assertTrue(tab.hasSession(virtual.id))
+    assertNull(tab.stopContainer(virtual.id))
+
+    // The session ends with the container.
+    session.isRunning = false
+    assertFalse(tab.hasSession(virtual.id))
+    assertFalse(tab.hasSession("/home/user"))
+  }
+
+  // endregion
 }
