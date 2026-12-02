@@ -1,11 +1,12 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.python.psi.impl;
 
+import com.intellij.lang.FileASTNode;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.psi.PsiFile;
-import com.jetbrains.python.ast.PyAstFile;
+import com.intellij.psi.impl.source.tree.TreeUtil;
 import com.jetbrains.python.ast.PyAstStringElement;
+import com.jetbrains.python.ast.impl.PyPsiUtilsCore;
 import com.jetbrains.python.psi.FutureFeature;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
@@ -194,10 +195,7 @@ public class PyStringLiteralDecoder {
     if (!python2) {
       return true;
     }
-    final PsiFile file = myNode.getContainingFile();
-    if (file instanceof PyAstFile pyFile) {
-      return pyFile.hasImportFromFuture(FutureFeature.UNICODE_LITERALS);
-    }
-    return false;
+    final FileASTNode fileNode = TreeUtil.getFileElement(myNode.getNode());
+    return fileNode != null && PyPsiUtilsCore.hasImportFromFuture(fileNode, FutureFeature.UNICODE_LITERALS);
   }
 }
