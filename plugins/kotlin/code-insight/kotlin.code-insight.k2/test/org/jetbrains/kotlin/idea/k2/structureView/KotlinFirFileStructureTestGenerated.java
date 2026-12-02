@@ -58,6 +58,11 @@ public class KotlinFirFileStructureTestGenerated extends AbstractKotlinFirFileSt
         runTest("../../idea/tests/testData/structureView/fileStructure/EmptyFile.kt");
     }
 
+    @TestMetadata("InheritedConstructorProperties.kt")
+    public void testInheritedConstructorProperties() throws Exception {
+        runTest("../../idea/tests/testData/structureView/fileStructure/InheritedConstructorProperties.kt");
+    }
+
     @TestMetadata("InheritedDelegationMethods.kt")
     public void testInheritedDelegationMethods() throws Exception {
         runTest("../../idea/tests/testData/structureView/fileStructure/InheritedDelegationMethods.kt");

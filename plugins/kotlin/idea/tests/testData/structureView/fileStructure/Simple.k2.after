@@ -4,7 +4,7 @@
  -Test icon=org/jetbrains/kotlin/idea/icons/classKotlin.svg, Public
   constructor Test(String, Integer) icon=org/jetbrains/kotlin/idea/icons/classKotlin.svg, Public
   foo(): Int icon=Method, Protected
-  number: Integer icon=Parameter, Private
+  number: Integer icon=org/jetbrains/kotlin/idea/icons/field_value.svg, Private
   other(): Unit icon=Method, Public
   some: Int icon=org/jetbrains/kotlin/idea/icons/field_value.svg, Private
-  str: String icon=Parameter, Public
+  str: String icon=org/jetbrains/kotlin/idea/icons/field_value.svg, Public

@@ -1,0 +1,8 @@
+-InheritedConstructorProperties.kt
+ -Derived
+  count: Int location=→Base
+  equals(Any?): Boolean location=→Any
+  hashCode(): Int location=→Any
+  name: String location=→Base
+  size: Int location=→Base
+  toString(): String location=→Any

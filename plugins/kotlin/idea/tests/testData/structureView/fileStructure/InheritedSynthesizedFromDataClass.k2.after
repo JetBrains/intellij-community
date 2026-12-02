@@ -1,6 +1,6 @@
 -InheritedSynthesizedFromDataClass.kt
  -Derived
-  a: Int
+  a: Int location=→TestData
   constructor TestData(Int) location=→TestData
   field: Int
   some(): Unit location=→TestData

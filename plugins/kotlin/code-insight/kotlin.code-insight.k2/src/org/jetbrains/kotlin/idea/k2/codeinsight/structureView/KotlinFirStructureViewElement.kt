@@ -125,7 +125,8 @@ class KotlinFirStructureViewElement(
             else -> runReadAction {
                 if (!DumbService.isDumb(element.getProject())) {
                     analyze(element) {
-                        modifier.invoke(useSiteSession, element.symbol)
+                        val symbol = element.symbol
+                        modifier.invoke(useSiteSession, (symbol as? KaValueParameterSymbol)?.primaryConstructorProperty ?: symbol)
                     }
                 } else {
                     null
