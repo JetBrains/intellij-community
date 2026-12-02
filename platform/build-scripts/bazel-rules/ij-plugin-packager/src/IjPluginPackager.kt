@@ -203,6 +203,7 @@ object IjPluginPackager {
         contentModules = contentModules.associateBy { it.moduleElement.name },
         skippedContentModuleNames = skippedContentModuleNames,
         descriptorJar = descriptorJar,
+        mainJarSources = listOf(descriptorJar) + contentModulesToMergeWithMainJar.flatMap { it.jars },
         targetPlatform = targetPlatform,
       )
       packager.addFile(PLUGIN_DESCRIPTOR_ENTRY_NAME, patchedPluginXmlContent, presentableOrigin = descriptorJar.pathString)

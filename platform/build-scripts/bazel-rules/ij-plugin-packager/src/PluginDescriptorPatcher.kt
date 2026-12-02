@@ -16,6 +16,7 @@ import kotlin.io.path.pathString
  * The descriptor file in the JAR of a content module stays unchanged.
  * If [targetPlatform] is not `null`, `<dependencies>` gets its OS and architecture plugins, see [loadWithOsArchDependencies].
  * @param descriptorJar the JAR with `plugin.xml`
+ * @param mainJarSources the JARs merged into the output JAR with `plugin.xml`; [descriptorJar] is the first of them
  * @param contentModules maps from a name of a content module to the text of its descriptor
  * @param skippedContentModuleNames names of content modules which are not included in the distribution; their 'module' tags are removed
  */
@@ -27,12 +28,13 @@ internal fun patchPluginDescriptor(
   contentModules: Map<String, ContentModuleData>,
   skippedContentModuleNames: Set<String>,
   descriptorJar: Path,
+  mainJarSources: List<Path>,
   targetPlatform: TargetPlatform?,
 ): ByteArray {
   val pluginDescriptorRoot = if (targetPlatform == null) JDOMUtil.load(originalContent) else loadWithOsArchDependencies(originalContent, targetPlatform)
-  inlineXIncludes(pluginDescriptorRoot, descriptorJar, PLUGIN_DESCRIPTOR_ENTRY_NAME)
+  inlineXIncludes(pluginDescriptorRoot, mainJarSources, PLUGIN_DESCRIPTOR_ENTRY_NAME)
   insertVersionAndCompatibilityRange(pluginDescriptorRoot, pluginVersion = pluginVersion, sinceBuild = sinceBuild, untilBuild = untilBuild)
-  embedContentModules(pluginDescriptorRoot, contentModules, skippedContentModuleNames, descriptorJar.pathString)
+  embedContentModules(pluginDescriptorRoot, contentModules, skippedContentModuleNames, mainJarSources, descriptorJar.pathString)
   val patchedData = JDOMUtil.write(pluginDescriptorRoot)
   return patchedData.toByteArray()
 }
@@ -41,6 +43,7 @@ private fun embedContentModules(
   pluginDescriptorRoot: Element,
   contentModules: Map<String, ContentModuleData>,
   skippedContentModuleNames: Set<String>,
+  mainJarSources: List<Path>,
   presentablePluginDescriptorLocation: String,
 ) {
   for (contentElement in pluginDescriptorRoot.getChildren("content")) {
@@ -59,7 +62,7 @@ private fun embedContentModules(
       if (!contentModule.shouldBeMergedToMainJar && rootElement.getAttributeValue("package") != null) {
         rootElement.setAttribute("separate-jar", "true")
       }
-      inlineXIncludes(rootElement, contentModule.jars.first(), "$moduleName.xml")
+      inlineXIncludes(rootElement, if (contentModule.shouldBeMergedToMainJar) mainJarSources else contentModule.jars, "$moduleName.xml")
       moduleElement.setContent(CDATA(JDOMUtil.write(rootElement)))
     }
   }
@@ -77,16 +80,17 @@ private fun embedContentModules(
 
 /**
  * Replaces each `xi:include` element in [rootElement] with the elements that it references.
- * [rootElement] is the root of the descriptor at [descriptorPath] in [jar]. The target files are searched in [jar] only.
- * An `href` that starts with `/` is resolved from the root of [jar]. Another `href` is resolved from the directory of the including file.
+ * [rootElement] is the root of the descriptor at [descriptorPath].
+ * [jars] are the JARs that go to the same output JAR. The target file is searched in them in order.
+ * An `href` that starts with `/` is resolved from the root of the JARs. Another `href` is resolved from the directory of the including file.
  * An `xi:include` element with a `fallback` child stays unchanged, as in the build scripts.
  * The only supported `xpointer` attribute value is [SUPPORTED_XPOINTER], which is also the default value.
  */
-internal fun inlineXIncludes(rootElement: Element, jar: Path, descriptorPath: String) {
-  XIncludeInliner(jar).inlineChildren(rootElement, descriptorPath, includeChain = listOf(descriptorPath))
+internal fun inlineXIncludes(rootElement: Element, jars: List<Path>, descriptorPath: String) {
+  XIncludeInliner(jars).inlineChildren(rootElement, descriptorPath, includeChain = listOf(descriptorPath))
 }
 
-private class XIncludeInliner(private val jar: Path) {
+private class XIncludeInliner(private val jars: List<Path>) {
   /**
    * Replaces `xi:include` elements in the subtree of [element] from the file at [filePath].
    * [includeChain] lists the files from the root descriptor to [filePath].
@@ -113,35 +117,45 @@ private class XIncludeInliner(private val jar: Path) {
       return null
     }
 
-    val location = "$filePath in ${jar.pathString}"
+    fun location() = "$filePath in ${jars.joinToString { it.pathString }}"
     val href = includeElement.getAttributeValue("href")
-               ?: throw IjPluginPackagingException("Required 'href' attribute for xi:include element is missing in $location")
+               ?: throw IjPluginPackagingException("Required 'href' attribute for xi:include element is missing in ${location()}")
     if (includeElement.getAttribute("base", Namespace.XML_NAMESPACE) != null) {
-      throw IjPluginPackagingException("'xml:base' attribute for xi:include element is not supported in $location")
+      throw IjPluginPackagingException("'xml:base' attribute for xi:include element is not supported in ${location()}")
     }
     val xpointer = includeElement.getAttributeValue("xpointer")
     if (xpointer != null && xpointer != SUPPORTED_XPOINTER) {
       throw IjPluginPackagingException(
-        "Unsupported 'xpointer' attribute value '$xpointer' for xi:include element in $location; only '$SUPPORTED_XPOINTER' is supported"
+        "Unsupported 'xpointer' attribute value '$xpointer' for xi:include element in ${location()}; only '$SUPPORTED_XPOINTER' is supported"
       )
     }
     val targetPath = resolveTargetPath(href, filePath)
     if (targetPath in includeChain) {
-      throw IjPluginPackagingException("Circular xi:include of '$href' in $location: ${(includeChain + targetPath).joinToString(" -> ")}")
+      throw IjPluginPackagingException("Circular xi:include of '$href' in ${location()}: ${(includeChain + targetPath).joinToString(" -> ")}")
     }
-    val targetContent = readEntryFromZip(jar, targetPath)
-                        ?: throw IjPluginPackagingException(
-                          "Cannot resolve xi:include of '$href' in $location: '$targetPath' is not found in the same JAR"
-                        )
+    var targetJar: Path? = null
+    var targetContent: ByteArray? = null
+    for (jar in jars) {
+      targetContent = readEntryFromZip(jar, targetPath)
+      if (targetContent != null) {
+        targetJar = jar
+        break
+      }
+    }
+    if (targetJar == null || targetContent == null) {
+      throw IjPluginPackagingException(
+        "Cannot resolve xi:include of '$href' in ${location()}: '$targetPath' is not found in the JARs merged into the same output JAR"
+      )
+    }
     val targetRoot = try {
       JDOMUtil.load(targetContent)
     }
     catch (e: JDOMException) {
-      throw IjPluginPackagingException("Failed to parse '$targetPath' in ${jar.pathString} included from $filePath: ${e.message}")
+      throw IjPluginPackagingException("Failed to parse '$targetPath' in ${targetJar.pathString} included from $filePath: ${e.message}")
     }
 
     if (targetRoot.name != "idea-plugin") {
-      throw IjPluginPackagingException("Root element of '$targetPath' in ${jar.pathString} included from $filePath must be 'idea-plugin'")
+      throw IjPluginPackagingException("Root element of '$targetPath' in ${targetJar.pathString} included from $filePath must be 'idea-plugin'")
     }
     inlineChildren(targetRoot, targetPath, includeChain + targetPath)
     return targetRoot.children.toList().onEach { it.detach() }

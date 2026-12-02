@@ -1109,6 +1109,106 @@ internal class IjPluginPackagerTest {
   }
 
   @Test
+  fun resolvesXIncludeInJarsMergedIntoMainJar(@TempDir tempDirectory: Path) {
+    val pluginXml = """
+      <idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+        <id>my.plugin</id>
+        <content>
+          <module name="my.merged.module"/>
+        </content>
+        <xi:include href="/META-INF/merged-part.xml"/>
+      </idea-plugin>
+    """.trimIndent()
+    directoryContent {
+      zip("descriptor.jar") {
+        dir("META-INF") {
+          file("plugin.xml", pluginXml)
+          file("descriptor-part.xml", """<idea-plugin><resource-bundle>messages.MyBundle</resource-bundle></idea-plugin>""")
+        }
+      }
+      zip("my-merged-module.jar") {
+        file(
+          "my.merged.module.xml",
+          """<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" package="my.merged"><xi:include href="/META-INF/descriptor-part.xml"/></idea-plugin>""",
+        )
+        dir("META-INF") {
+          file("merged-part.xml", """<idea-plugin><actions><action id="first" class="First"/></actions></idea-plugin>""")
+        }
+      }
+    }.generate(tempDirectory.resolve("input"))
+
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar",
+        "--content_module",
+        "my.merged.module:input/my-merged-module.jar",
+      ),
+      baseDir = tempDirectory,
+    )
+
+    val expectedPluginXml = """
+      <idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+        <id>my.plugin</id>
+        <content>
+          <module name="my.merged.module"><![CDATA[<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" package="my.merged">
+        <resource-bundle>messages.MyBundle</resource-bundle>
+      </idea-plugin>]]></module>
+        </content>
+        <actions>
+          <action id="first" class="First" />
+        </actions>
+      </idea-plugin>
+    """.trimIndent()
+    assertEquals(expectedPluginXml, readZipEntry(tempDirectory.resolve("output/lib/descriptor.jar"), "META-INF/plugin.xml"))
+  }
+
+  @Test
+  fun resolvesXIncludeInLibraryJarMergedIntoContentModuleJar(@TempDir tempDirectory: Path) {
+    val moduleXml = """<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="/META-INF/library-part.xml"/></idea-plugin>"""
+    directoryContent {
+      zip("descriptor.jar") {
+        dir("META-INF") {
+          file("plugin.xml", """<idea-plugin><id>my.plugin</id><content><module name="my.module"/></content></idea-plugin>""")
+        }
+      }
+      zip("my-module.jar") {
+        file("my.module.xml", moduleXml)
+      }
+      zip("library.jar") {
+        dir("META-INF") {
+          file("library-part.xml", """<idea-plugin><resource-bundle>messages.LibraryBundle</resource-bundle></idea-plugin>""")
+        }
+      }
+    }.generate(tempDirectory.resolve("input"))
+
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar",
+        "--content_module",
+        "my.module:input/my-module.jar,input/library.jar",
+      ),
+      baseDir = tempDirectory,
+    )
+
+    val expectedPluginXml = """
+      <idea-plugin>
+        <id>my.plugin</id>
+        <content>
+          <module name="my.module"><![CDATA[<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+        <resource-bundle>messages.LibraryBundle</resource-bundle>
+      </idea-plugin>]]></module>
+        </content>
+      </idea-plugin>
+    """.trimIndent()
+    assertEquals(expectedPluginXml, readZipEntry(tempDirectory.resolve("output/lib/descriptor.jar"), "META-INF/plugin.xml"))
+    assertEquals(moduleXml, readZipEntry(tempDirectory.resolve("output/lib/modules/my.module.jar"), "my.module.xml"))
+  }
+
+  @Test
   fun reportsErrorIfXIncludeTargetIsNotFound(@TempDir tempDirectory: Path) {
     directoryContent {
       zip("descriptor.jar") {
@@ -1124,7 +1224,7 @@ internal class IjPluginPackagerTest {
 
     val descriptorJar = tempDirectory.resolve("input/descriptor.jar")
     assertEquals(
-      "Cannot resolve xi:include of 'missing.xml' in META-INF/plugin.xml in $descriptorJar: 'META-INF/missing.xml' is not found in the same JAR",
+      "Cannot resolve xi:include of 'missing.xml' in META-INF/plugin.xml in $descriptorJar: 'META-INF/missing.xml' is not found in the JARs merged into the same output JAR",
       error.message,
     )
   }
@@ -1153,7 +1253,7 @@ internal class IjPluginPackagerTest {
 
     val moduleJar = tempDirectory.resolve("input/my-module.jar")
     assertEquals(
-      "Cannot resolve xi:include of '/META-INF/shared.xml' in my.module.xml in $moduleJar: 'META-INF/shared.xml' is not found in the same JAR",
+      "Cannot resolve xi:include of '/META-INF/shared.xml' in my.module.xml in $moduleJar: 'META-INF/shared.xml' is not found in the JARs merged into the same output JAR",
       error.message,
     )
   }
