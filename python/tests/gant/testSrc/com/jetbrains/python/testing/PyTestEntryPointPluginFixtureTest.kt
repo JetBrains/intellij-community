@@ -2,13 +2,12 @@
 package com.jetbrains.python.testing
 
 import com.intellij.idea.TestFor
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
-import com.intellij.testFramework.UsefulTestCase.assertDoesntContain
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyFunction
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -161,11 +160,11 @@ class PyTestEntryPointPluginFixtureTest : PyCodeInsightTestCase() {
   @TestCaseOptions(testFileName = TEST_FILE_NAME, additionalSdkRoots = [SdkRoot(PLUGINS_ROOT)],
                    assertSdkRootsNotParsed = false)
   fun `the members of the type of a fixture of the plugin complete`() {
-    assertContainsElements(completeWithCaret("""
+    assertThat(completeWithCaret("""
       def test_home(client):
           client.get("/")
       #          └ CARET
-      """), "get")
+      """)).contains("get")
   }
 
   @Test
@@ -180,8 +179,8 @@ class PyTestEntryPointPluginFixtureTest : PyCodeInsightTestCase() {
       def test_home():
           pass
       """)
-    assertContainsElements(variants, "django_db", "urls")
-    assertDoesntContain(variants, "unregistered_marker")
+    assertThat(variants).contains("django_db", "urls")
+    assertThat(variants).doesNotContain("unregistered_marker")
   }
 
   @Test
@@ -196,8 +195,8 @@ class PyTestEntryPointPluginFixtureTest : PyCodeInsightTestCase() {
       def test_home():
           pass
       """, inDumbMode = true)
-    assertContainsElements(variants, "skip")
-    assertDoesntContain(variants, "django_db", "urls")
+    assertThat(variants).contains("skip")
+    assertThat(variants).doesNotContain("django_db", "urls")
   }
 
   @Test
@@ -212,8 +211,8 @@ class PyTestEntryPointPluginFixtureTest : PyCodeInsightTestCase() {
       def test_home():
           pass
       """)
-    assertContainsElements(variants, "databases=", "reset_sequences=", "serialized_rollback=", "available_apps=")
-    assertDoesntContain(variants, "transaction=")
+    assertThat(variants).contains("databases=", "reset_sequences=", "serialized_rollback=", "available_apps=")
+    assertThat(variants).doesNotContain("transaction=")
   }
 
   private companion object {

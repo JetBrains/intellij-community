@@ -12,7 +12,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiComment
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.UsefulTestCase
 import com.jetbrains.python.PythonTestUtil
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -91,7 +90,7 @@ class PyTypingConformanceBaselineTest : PyCodeInsightTestCase() {
       val obsolete = Files.walk(baselineRoot).use { paths ->
         paths.filter { Files.isRegularFile(it) && baselineRoot.relativize(it).toString() !in known }.sorted().toList()
       }
-      if (UsefulTestCase.OVERWRITE_TESTDATA) obsolete.forEach { it.deleteIfExists() }
+      if (OVERWRITE_TESTDATA) obsolete.forEach { it.deleteIfExists() }
       else Assertions.assertEquals(emptyList<Path>(), obsolete, "Baseline files without a conformance file")
     }
     val summaryTest = DynamicTest.dynamicTest("summary") {
@@ -324,7 +323,7 @@ class PyTypingConformanceBaselineTest : PyCodeInsightTestCase() {
   private fun compareWithFile(file: Path, baseline: Baseline?, rows: List<String>) {
     val expected = baseline?.rows?.map { it.row }
     if (rows == expected.orEmpty()) return
-    if (UsefulTestCase.OVERWRITE_TESTDATA) {
+    if (OVERWRITE_TESTDATA) {
       if (rows.isEmpty()) file.deleteIfExists()
       else {
         Files.createDirectories(file.parent)
@@ -369,6 +368,9 @@ class PyTypingConformanceBaselineTest : PyCodeInsightTestCase() {
     const val SUITE_DIR = "typing/conformance/tests"
     const val BASELINE_DIR = "typing/baseline"
     const val SCORES_FILE = "_scores.txt"
+
+    /** The overwrite switch of `UsefulTestCase.OVERWRITE_TESTDATA`. */
+    val OVERWRITE_TESTDATA: Boolean = java.lang.Boolean.getBoolean("idea.tests.overwrite.data")
     val SUITE_EXTENSIONS = setOf("py", "pyi")
 
     /** The start of a trailing baseline comment that marks an accepted difference, compared ignoring case. */

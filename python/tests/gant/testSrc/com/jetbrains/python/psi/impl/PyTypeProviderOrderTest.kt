@@ -4,7 +4,7 @@ package com.jetbrains.python.psi.impl
 import com.intellij.idea.TestFor
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import com.jetbrains.python.PythonTestUtil
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -32,7 +32,7 @@ class PyTypeProviderOrderTest : PyCodeInsightTestCase() {
     val unordered = adapters.filter { it.order == LoadingOrder.ANY }.map { it.assignableToClassName }
     Assertions.assertEquals(emptyList<String>(), unordered, "Each type provider of PythonCore needs an explicit order")
     val actual = adapters.joinToString("\n", postfix = "\n") { "${it.assignableToClassName} ${it.order}" }
-    UsefulTestCase.assertSameLinesWithFile("${PythonTestUtil.getTestDataPath()}/typeProvider/order.txt", actual)
+    PlatformTestUtil.assertSameLinesWithFile("${PythonTestUtil.getTestDataPath()}/typeProvider/order.txt", actual)
   }
 
   private companion object {

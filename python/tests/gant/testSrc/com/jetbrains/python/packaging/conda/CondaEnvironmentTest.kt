@@ -6,13 +6,14 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Components
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.UsefulTestCase.refreshRecursively
+import com.intellij.openapi.vfs.VirtualFileVisitor
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.intellij.python.community.impl.conda.environmentYml.format.CondaEnvironmentYmlParser
 import com.jetbrains.python.testDataPath
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.io.File
 
@@ -82,13 +83,19 @@ class CondaEnvironmentTest {
       PyRequirementParser.fromLine("tqdm==1.2.3")!!
     )
 
-    UsefulTestCase.assertSameElements(actual, expectedDeps)
+    assertThat(actual).containsOnlyElementsOf(expectedDeps)
   }
 
   private fun getVirtualFileByName(fileName: String): VirtualFile? {
     val path = StandardFileSystems.local().findFileByPath(fileName.replace(File.separatorChar, '/'))
     if (path != null) {
-      refreshRecursively(path)
+      VfsUtilCore.visitChildrenRecursively(path, object : VirtualFileVisitor<Void>() {
+        override fun visitFile(file: VirtualFile): Boolean {
+          file.children
+          return true
+        }
+      })
+      path.refresh(false, true)
       return path
     }
     return null

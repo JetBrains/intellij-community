@@ -71,7 +71,9 @@ class TestPythonRepositoryManager(
   }
 }
 
-internal class TestPackageRepository(private val packages: Set<String>) : PyPackageRepository("test repository", null, null) {
+/** A package repository that holds [packages]. */
+@TestOnly
+class TestPackageRepository(private val packages: Set<String>) : PyPackageRepository("test repository", null, null) {
   override suspend fun search(needle: String, pageSize: Int): PythonPackageSearchResult {
     return InMemorySearchPage.resultFromMatches(packages.toList(), pageSize)
   }

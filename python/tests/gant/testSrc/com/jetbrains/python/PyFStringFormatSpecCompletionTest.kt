@@ -2,14 +2,12 @@
 package com.jetbrains.python
 
 import com.intellij.idea.TestFor
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
-import com.intellij.testFramework.UsefulTestCase.assertDoesntContain
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.codeInsight.completion.PyFStringFormatSpecCompletionContributor
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
@@ -63,7 +61,7 @@ class PyFStringFormatSpecCompletionTest : PyCodeInsightTestCase() {
       def test(dt: datetime):
           f"{dt:<caret>}"
     """)
-    assertDoesntContain(variants, "d", "f", "s")
+    assertThat(variants).doesNotContain("d", "f", "s")
   }
 
   @Test
@@ -82,8 +80,8 @@ class PyFStringFormatSpecCompletionTest : PyCodeInsightTestCase() {
       def test(flag: bool):
           f"{flag:<caret>}"
     """)
-    assertContainsElements(variants, "d", "b", "x", "X", "+")
-    assertDoesntContain(variants, "s")
+    assertThat(variants).contains("d", "b", "x", "X", "+")
+    assertThat(variants).doesNotContain("s")
   }
 
   @Test
@@ -106,8 +104,8 @@ class PyFStringFormatSpecCompletionTest : PyCodeInsightTestCase() {
   fun `completions after partial format spec`() {
     // A float is numeric, so the string presentation type is not offered after the precision.
     val variants = complete("f'{3.14:.2<caret>}'")
-    assertContainsElements(variants, "f", "e", "g", "%")
-    assertDoesntContain(variants, "s")
+    assertThat(variants).contains("f", "e", "g", "%")
+    assertThat(variants).doesNotContain("s")
   }
 
   @Test
@@ -163,8 +161,8 @@ class PyFStringFormatSpecCompletionTest : PyCodeInsightTestCase() {
       def test(x: float, width1: int, width2: int):
           f"{x:{width<caret>}}"
     """)
-    assertContainsElements(variants, "width1", "width2")
-    assertDoesntContain(variants, ".", "<", ">", "d", "f", "s")
+    assertThat(variants).contains("width1", "width2")
+    assertThat(variants).doesNotContain(".", "<", ">", "d", "f", "s")
   }
 
   @Test
@@ -186,7 +184,7 @@ class PyFStringFormatSpecCompletionTest : PyCodeInsightTestCase() {
           def __format__(self, format_spec: Literal["foo", "bar"], /) -> str: ...
       f"{A():<caret>}"
     """)
-    assertSameElements(variants, "foo", "bar")
+    assertThat(variants).containsOnly("foo", "bar")
   }
 
   @Test
@@ -225,8 +223,9 @@ class PyFStringFormatSpecCompletionTest : PyCodeInsightTestCase() {
       f"{A()!s:<caret>}"
     """, "s", "<", ">", "^")
 
-  private fun doTest(code: String, vararg expected: String) =
-    assertContainsElements(complete(code), *expected)
+  private fun doTest(code: String, vararg expected: String) {
+    assertThat(complete(code)).contains(*expected)
+  }
 
   private fun complete(code: String): List<String> {
     var variants: List<String> = emptyList()

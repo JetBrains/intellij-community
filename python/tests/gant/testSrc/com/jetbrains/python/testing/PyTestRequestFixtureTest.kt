@@ -2,14 +2,13 @@
 package com.jetbrains.python.testing
 
 import com.intellij.idea.TestFor
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
-import com.intellij.testFramework.UsefulTestCase.assertDoesntContain
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.testing.pyTestFixtures.PyTextFixtureTypeProvider
+import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
 
@@ -67,34 +66,34 @@ class PyTestRequestFixtureTest : PyCodeInsightTestCase() {
   @Test
   @TestCaseOptions(testFileName = TEST_FILE_NAME)
   fun `request is suggested for a fixture`() {
-    assertContainsElements(completeWithCaret("""
+    assertThat(completeWithCaret("""
       import pytest
 
       @pytest.fixture
       def my_fixture(reque):
       #                   └ CARET
           pass
-      """), "request")
+      """)).contains("request")
   }
 
   @Test
   @TestCaseOptions(testFileName = TEST_FILE_NAME)
   fun `request is suggested for a test function`() {
-    assertContainsElements(completeWithCaret("""
+    assertThat(completeWithCaret("""
       def test_foo(reque):
       #                 └ CARET
           pass
-      """), "request")
+      """)).contains("request")
   }
 
   @Test
   @TestCaseOptions(testFileName = TEST_FILE_NAME)
   fun `request is not suggested for a function that is not a test`() {
-    assertDoesntContain(completeWithCaret("""
+    assertThat(completeWithCaret("""
       def index(reque):
       #              └ CARET
           pass
-      """), "request")
+      """)).doesNotContain("request")
   }
 
   private fun testWithPytest(@Language("Python") code: String) {

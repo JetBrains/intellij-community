@@ -13,7 +13,6 @@ import com.jetbrains.python.fixtures.PyTestFixture.Companion.fixme
 import com.jetbrains.python.fixtures.pyInspectionFixture
 import com.jetbrains.python.fixtures.pyTestModuleFixture
 import com.jetbrains.python.fixtures.pyTestProjectFixture
-import org.junit.ComparisonFailure
 import org.junit.jupiter.api.Test
 
 @TestApplication
@@ -120,7 +119,7 @@ class PyInvalidCastInspectionTest {
       """.trimIndent()
     )
     inspectionFixture.fixture.enableInspections(inspection)
-    fixme("PY-89564", ComparisonFailure::class.java,
+    fixme("PY-89564", AssertionError::class.java,
           "Cast of type 'list[int]' to type 'list[object]' may be a mistake because they are not in the same inheritance hierarchy. If this was intentional, cast the expression to 'object' first."
     ) {
       inspectionFixture.fixture.checkHighlighting(true, false, true)

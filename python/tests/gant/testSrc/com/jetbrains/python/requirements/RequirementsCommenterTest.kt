@@ -1,16 +1,21 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.requirements
 
+import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.pyDependencyFixture
+import org.junit.jupiter.api.Test
 
-import com.intellij.openapi.actionSystem.IdeActions
-
+@TestApplication
 @Subsystems.PackagingRequirements
 @Layers.Functional
-class RequirementsCommenterTest : PythonDependencyTestCase() {
+class RequirementsCommenterTest {
+  private val py by pyDependencyFixture()
 
-  fun testComment() = doTest(
+  @Test
+  fun testComment(): Unit = doTest(
     before = """
       |mypy<caret>
     """.trimMargin(),
@@ -19,7 +24,8 @@ class RequirementsCommenterTest : PythonDependencyTestCase() {
     """.trimMargin()
   )
 
-  fun testUncomment() = doTest(
+  @Test
+  fun testUncomment(): Unit = doTest(
     before = """
       |# mypy<caret>
     """.trimMargin(),
@@ -28,7 +34,8 @@ class RequirementsCommenterTest : PythonDependencyTestCase() {
     """.trimMargin()
   )
 
-  fun testCommentMultiline() = doTest(
+  @Test
+  fun testCommentMultiline(): Unit = doTest(
     before = """
       |mypy
       |<selection>mypy-extensions
@@ -41,7 +48,8 @@ class RequirementsCommenterTest : PythonDependencyTestCase() {
     """.trimMargin()
   )
 
-  fun testUncommentMultiline() = doTest(
+  @Test
+  fun testUncommentMultiline(): Unit = doTest(
     before = """
       |<selection># mypy
       |#tomli</selection>
@@ -52,7 +60,8 @@ class RequirementsCommenterTest : PythonDependencyTestCase() {
     """.trimMargin()
   )
 
-  fun testMixedSelectionCommentsAll() = doTest(
+  @Test
+  fun testMixedSelectionCommentsAll(): Unit = doTest(
     before = """
       |<selection>#mypy
       |tomli</selection>
@@ -63,7 +72,8 @@ class RequirementsCommenterTest : PythonDependencyTestCase() {
     """.trimMargin()
   )
 
-  fun testSelectionWithBlankLines() = doTest(
+  @Test
+  fun testSelectionWithBlankLines(): Unit = doTest(
     before = """
       |<selection>mypy
       |
@@ -77,8 +87,8 @@ class RequirementsCommenterTest : PythonDependencyTestCase() {
   )
 
   private fun doTest(before: String, after: String) {
-    myFixture.configureByText("requirements.txt", before)
-    myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)
-    myFixture.checkResult(after, true)
+    py.fixture.configureByText("requirements.txt", before)
+    py.fixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)
+    py.fixture.checkResult(after, true)
   }
 }

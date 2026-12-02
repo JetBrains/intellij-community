@@ -23,6 +23,10 @@ import com.jetbrains.python.sdk.PythonSdkType
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
 import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 
+/**
+ * A JUnit 3 base class for the tests of the dependency files and the package manager mocks.
+ */
+@Deprecated("Use the JUnit 6 fixture `pyDependencyFixture()` of `com.jetbrains.python.fixtures.PyDependencyTestFixture`")
 abstract class PythonDependencyTestCase : BasePlatformTestCase() {
 
   protected fun initTestPackageManager(provider: TestPackageManagerProvider) {

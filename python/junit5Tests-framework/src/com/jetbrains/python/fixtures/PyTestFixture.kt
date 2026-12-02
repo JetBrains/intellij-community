@@ -21,6 +21,7 @@ import com.intellij.openapi.module.EmptyModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
@@ -152,6 +153,8 @@ fun pyTestProjectFixture(): TestFixture<Project> = testFixture("pyTestProjectFix
  *   interpreter from the Python project and from the registry.
  * - [configureModule] runs after the module is created and before it gets its interpreter, as
  *   `LightProjectDescriptor.configureModule`. For example, it adds a facet.
+ * - [mockSdk] creates the mock SDK of the module, as `PyLightProjectDescriptor.createMockSdk`. It replaces
+ *   [languageLevel] and [mockSdkName].
  *
  * The interpreter is set as in `PyLightProjectDescriptor`. With the interpreter library flow, the registry holds it.
  * With the legacy flow, the SDK table holds the SDK until the project closes, and `associatedModulePath` is set before
@@ -169,6 +172,7 @@ fun TestFixture<Project>.pyTestModuleFixture(
   withInterpreter: Boolean = true,
   pythonBinary: Path? = null,
   configureModule: suspend (Module) -> Unit = {},
+  mockSdk: (() -> Sdk)? = null,
 ): TestFixture<Module> {
   val projectFixture = this
   return testFixture("pyTestModuleFixture") {
@@ -181,7 +185,7 @@ fun TestFixture<Project>.pyTestModuleFixture(
       projectFixture.pyRealInterpreterFixture(moduleFixture, pythonBinary).init()
     }
     else if (withInterpreter) {
-      val sdkProvider = {
+      val sdkProvider = mockSdk ?: {
         if (mockSdkName == null) PythonMockSdk.create(languageLevel)
         else PythonMockSdk.create(PythonTestUtil.getTestDataPath() + "/" + mockSdkName)
       }

@@ -2,10 +2,12 @@
 package com.jetbrains.python.packaging.toolwindow
 
 import com.intellij.idea.TestFor
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.findPythonInterpreterForTests
+import com.jetbrains.python.fixtures.pyDependencyFixture
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.management.PythonPackageManager
@@ -17,28 +19,34 @@ import com.jetbrains.python.packaging.packageRequirements.PackageTreeNode
 import com.jetbrains.python.packaging.packageRequirements.WorkspaceMemberPackageStructureNode
 import com.jetbrains.python.packaging.packageRequirements.newNodeSet
 import com.jetbrains.python.packaging.toolwindow.model.UndeclaredPackagesGroup
-import com.jetbrains.python.requirements.PythonDependencyTestCase
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 
 @TestFor(classes = [UndeclaredPackagesGroup::class])
+@TestApplication
 @Subsystems.Packaging
 @Layers.Functional
-class PyUndeclaredPackagesGroupTest : PythonDependencyTestCase() {
+class PyUndeclaredPackagesGroupTest {
+  private val py by pyDependencyFixture()
 
-  fun testTheGroupNamesRequirementsTxt() {
+  @Test
+  fun testTheGroupNamesRequirementsTxt(): Unit = timeoutRunBlocking {
     assertThat(groupLabel(RequirementsProviderType.REQUIREMENTS_TXT, collection())).isEqualTo("Not added to requirements.txt")
   }
 
-  fun testTheGroupNamesPyprojectToml() {
+  @Test
+  fun testTheGroupNamesPyprojectToml(): Unit = timeoutRunBlocking {
     assertThat(groupLabel(RequirementsProviderType.PYPROJECT_TOML, collection())).isEqualTo("Not added to pyproject.toml")
   }
 
   // A uv workspace builds the group in a branch of its own.
-  fun testTheGroupOfAWorkspaceNamesPyprojectToml() {
+  @Test
+  fun testTheGroupOfAWorkspaceNamesPyprojectToml(): Unit = timeoutRunBlocking {
     assertThat(groupLabel(RequirementsProviderType.PYPROJECT_TOML, workspace())).isEqualTo("Not added to pyproject.toml")
   }
 
-  fun testTheGroupNamesNoFileWhenTheManagerFindsNone() {
+  @Test
+  fun testTheGroupNamesNoFileWhenTheManagerFindsNone(): Unit = timeoutRunBlocking {
     assertThat(groupLabel(providerType = null, collection())).isEqualTo("Not added to project dependencies")
   }
 
@@ -50,19 +58,17 @@ class PyUndeclaredPackagesGroupTest : PythonDependencyTestCase() {
 
   private fun undeclaredNode(): PackageTreeNode = PackageTreeNode(PyPackageName.from(UNDECLARED))
 
-  private fun groupLabel(providerType: RequirementsProviderType?, tree: PackageStructureNode): String {
-    initTestPackageManager(TestPackageManagerProvider())
+  private suspend fun groupLabel(providerType: RequirementsProviderType?, tree: PackageStructureNode): String {
+    py.initTestPackageManager(TestPackageManagerProvider())
     if (providerType != null) {
-      myFixture.addFileToProject(providerType.filename, "")
-      setDependencyRoot(providerType)
+      py.fixture.addFileToProject(providerType.filename, "")
+      py.setDependencyRoot(providerType)
     }
-    val project = myFixture.project
-    val manager = PythonPackageManager.forPythonInterpreter(findPythonInterpreterForTests(myFixture.module)!!)
+    val project = py.project
+    val manager = PythonPackageManager.forPythonInterpreter(findPythonInterpreterForTests(py.module)!!)
     val index = PyBuilderPackageIndex(installedByName = mapOf(UNDECLARED to PythonPackage(UNDECLARED, "1.0", false)),
                                       outdated = emptyMap())
-    val packages = runWithModalProgressBlocking(project, "Building the packages") {
-      buildPackages(PyPackageBuildContext(project, manager), tree, index, emptySet(), emptySet(), newNodeSet())
-    }
+    val packages = buildPackages(PyPackageBuildContext(project, manager), tree, index, emptySet(), emptySet(), newNodeSet())
     return packages.filterIsInstance<UndeclaredPackagesGroup>().single().name
   }
 

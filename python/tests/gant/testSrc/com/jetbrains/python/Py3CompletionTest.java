@@ -31,7 +31,7 @@ import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.types.PyNamedTupleType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Ignore;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -282,7 +282,7 @@ public class Py3CompletionTest {
 
   // PY-17828
   // TODO: do we need this?
-  @Ignore
+  @Disabled
   public void ignore_testDunderPrepareHonourInspectionSettings() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
     myFixture.enableInspections(PyMethodParametersInspection.class);
