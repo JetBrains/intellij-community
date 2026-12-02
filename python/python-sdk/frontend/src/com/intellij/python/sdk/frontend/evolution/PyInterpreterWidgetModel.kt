@@ -20,11 +20,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.job
 import org.jetbrains.annotations.NonNls
 import java.util.concurrent.ConcurrentHashMap
@@ -136,15 +136,12 @@ internal class PyInterpreterWidgetModel(private val project: Project, private va
       }.filterNotNull(),
       lock.map { it.revision }.distinctUntilChanged(),
     ) { askedProject, revision -> askedProject to revision }
-      .flatMapLatest { (askedProject, revision) ->
+      .transformLatest { (askedProject, revision) ->
         // a configuration can retype an interpreter in place, so its end drops the shown data (PY-92507)
-        val dropped = lastRevision != null && lastRevision != revision
+        if (lastRevision != null && lastRevision != revision) emit(null)
         lastRevision = revision
-        flow {
-          if (dropped) emit(null)
-          val fetched = evoRpcOrNull { requestEvoCurrentInterpreter(project.projectId(), askedProject) }
-          emit(Data(current = fetched?.takeIf { it.problem == null }, unavailable = fetched?.takeIf { it.problem != null }))
-        }
+        val fetched = evoRpcOrNull { requestEvoCurrentInterpreter(project.projectId(), askedProject) }
+        emit(Data(current = fetched?.takeIf { it.problem == null }, unavailable = fetched?.takeIf { it.problem != null }))
       }
       .stateIn(keyScope, KEEP_UPSTREAM, null)
     return KeyFlow(keyScope, data)

@@ -29,13 +29,13 @@ import com.intellij.python.sdk.frontend.evolution.components.State
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.awt.RelativePoint
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,9 +99,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
       request.filterNotNull().flatMapLatest { (project, file) -> shownFlow(project, file) }.collect {
         val previous = shown
         shown = it
-        if (it == null || it.configuring || it.project !== previous?.project || it.target.key != previous.target.key) {
-          session?.cancel()
-        }
+        if (it == null || it.configuring || it.address() != previous?.address()) session?.cancel()
         update()
       }
     }
@@ -117,6 +115,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
       }
     }
   }
+
+  /** What an open asks the backend about. A change of it ends the open. */
+  private fun Shown.address(): List<Any> = listOf(project, target.key, structure.dataKeyOf(target), structure.askedProjectOf(target))
 
   private fun targetProject(): Project? = (getEditor()?.project ?: project).takeUnless { it.isDisposed }
 
@@ -188,6 +189,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     return null
   }
 
+  /**
+   * One open of the popup. The submenus load in this open, so a "Show more…" reopen keeps them, and a user close
+   * cancels them.
+   */
   private suspend fun openPopup(shown: Shown, context: DataContext): Unit = coroutineScope {
     val opening = coroutineContext.job
     var loading: ListPopup? = null
@@ -198,8 +203,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         if (loading != null) opening.cancel()
       }.also { show(it) }
     }
-    val factory = try {
-      popupFactory(shown) { tree -> showMore(this, tree, context) }
+    var expand = false
+    val loaded = try {
+      popupFactory(shown) { expand = true }
     }
     finally {
       timer.cancel()
@@ -207,25 +213,21 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         loading = null
         it.cancel()
       }
-    } ?: showUntilClosed { onClose ->
-      messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.failed"), State.DONE, this, onClose)
     }
+    val factory = loaded ?: return@coroutineScope showUntilClosed(
+      messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.failed"), State.DONE, this) { opening.cancel() })
     val tree = factory.buildTree()
     PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = factory.currentInterpreter != null, toolCount = factory.nodes.size)
-    showUntilClosed { onClose -> factory.createPopup(tree, context, this, onClose) }
-  }
-
-  /** Shows [tree] again, unfolded, in a session of its own. */
-  private fun showMore(factory: EvoPySdkSwitchPopupFactory, tree: EvoTreeStaticNodeElement, context: DataContext) {
-    tree.isFolded = false
-    session = scope.launch(Dispatchers.EDT) { showUntilClosed { onClose -> factory.createPopup(tree, context, this, onClose) } }
+    while (true) {
+      val reopen = CompletableDeferred<Unit>()
+      showUntilClosed(factory.createPopup(tree, context, this) { if (expand) reopen.complete(Unit) else opening.cancel() }, reopen)
+      expand = false
+      tree.isFolded = false
+    }
   }
 
   /** The popup data of [shown], asked of the backend now. `null` when the backend cannot list the tools. */
-  private suspend fun popupFactory(
-    shown: Shown,
-    expandTools: EvoPySdkSwitchPopupFactory.(EvoTreeStaticNodeElement) -> Unit,
-  ): EvoPySdkSwitchPopupFactory? = coroutineScope {
+  private suspend fun popupFactory(shown: Shown, expandTools: () -> Unit): EvoPySdkSwitchPopupFactory? = coroutineScope {
     val project = shown.project
     val structure = shown.structure
     val target = shown.target
@@ -243,14 +245,12 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
                                packageManagerActions = if (current == null) emptyList() else rows, target.toolsEnabled)
   }
 
-  /** Shows the popup of [create] until it closes. A close ends the session, and the session end closes the popup. */
-  private suspend fun showUntilClosed(create: CoroutineScope.(onClose: () -> Unit) -> ListPopup): Nothing = coroutineScope {
-    if (!component.isShowing) throw CancellationException()
-    val job = coroutineContext.job
-    val popup = create { job.cancel() }
+  /** Shows [popup] until [closed] completes. A cancel of the open closes the popup. */
+  private suspend fun showUntilClosed(popup: ListPopup, closed: CompletableDeferred<Unit> = CompletableDeferred()) {
     try {
+      if (!component.isShowing) throw CancellationException()
       show(popup)
-      awaitCancellation()
+      closed.await()
     }
     finally {
       popup.cancel()

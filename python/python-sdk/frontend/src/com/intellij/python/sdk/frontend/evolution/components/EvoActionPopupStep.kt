@@ -138,7 +138,12 @@ open class EvoActionPopupStep(
       is EvoTreeLeafElement -> {
         // Run the action only after the whole popup closes (via getFinalRunnable), so a tool window or dialog
         // it opens never appears behind a still-visible popup. FINAL_CHOICE is null; see EvoTreePopup.handleNextStep.
-        finalRunnable = Runnable { performActionItem(element, null) }
+        finalRunnable = if (selectedValue.isDisclosureRow) {
+          // the "Show more…" row keeps the open of the widget alive, so it must act before this popup closes
+          performActionItem(element, null)
+          Runnable {}
+        }
+        else Runnable { performActionItem(element, null) }
         PopupStep.FINAL_CHOICE
       }
     }

@@ -157,13 +157,10 @@ class EvoPySdkSwitchPopupFactory(
   /**
    * Reveals the tools the folded list leaves out — what the "Show more…" row runs.
    *
-   * The widget unfolds the given tree, which [buildTree] built, and shows the popup again over it. A popup is laid out
-   * and placed once, so a list this much bigger has to be reopened rather than grown in place, and the widget owns the
-   * anchoring.
-   *
-   * One direction only. There is no row to fold the list back, so nothing asks for the opposite.
+   * Runs when the row is chosen, before the popup closes. The widget then shows the same tree again, unfolded: a popup is
+   * laid out once, so a longer list needs a new popup.
    */
-  val expandTools: EvoPySdkSwitchPopupFactory.(EvoTreeStaticNodeElement) -> Unit,
+  val expandTools: () -> Unit,
   /** The package-manager rows the backend admitted for the current interpreter — see [packageManagerRows]. */
   val packageManagerActions: List<EvoLeafDto>,
   /**
@@ -653,7 +650,6 @@ class EvoPySdkSwitchPopupFactory(
   fun buildTree(): EvoTreeStaticNodeElement {
     val projectId = project.projectId()
     val traceId = UUID.randomUUID().toString()
-    val root = EvoTreeStaticNodeElement(text = "", icon = AllIcons.Language.Python, sections = emptyList())
 
     // The node whose tool made the environment in use, and the rest. The active one leads the list, and while the list
     // is collapsed it is the only tool row on it. Null when the backend named no node (see PyInterpreterDto.activeNodeId)
@@ -730,7 +726,7 @@ class EvoPySdkSwitchPopupFactory(
       )
     }
 
-    fun disclosure(anyToolShown: Boolean) = showMoreRow(anyToolShown = anyToolShown) { expandTools(root) }
+    fun disclosure(anyToolShown: Boolean) = showMoreRow(anyToolShown = anyToolShown) { expandTools() }
       .also { it.shownWhen = ShownWhen.FOLDED }
 
     /**
@@ -768,8 +764,11 @@ class EvoPySdkSwitchPopupFactory(
       else -> foldedBehindDisclosure(lead = null)
     }
 
-    root.sections.addAll(sectionsWith(toolSections(toolRows)))
-    return root
+    return EvoTreeStaticNodeElement(
+      text = "",
+      icon = AllIcons.Language.Python,
+      sections = sectionsWith(toolSections(toolRows)),
+    )
   }
 
   /**
