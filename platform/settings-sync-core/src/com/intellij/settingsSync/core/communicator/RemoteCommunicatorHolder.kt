@@ -185,6 +185,10 @@ object RemoteCommunicatorHolder : SettingsSyncEventListener {
       }
     }
 
+    private suspend fun showPluginRequiredMessage(parentComponent: Component?) {
+      showErrorMessage(message("settings.jba.plugin.required.text"), message("settings.jba.plugin.required.title"), parentComponent)
+    }
+
     private suspend fun enableIfDisabled(pluginId: PluginId): Boolean {
       if (PluginManagerCore.isPluginInstalled(pluginId) && PluginManagerCore.isDisabled(pluginId)) {
         val descriptor = PluginManagerCore.getPlugin(pluginId) as? IdeaPluginDescriptorImpl
@@ -270,12 +274,15 @@ object RemoteCommunicatorHolder : SettingsSyncEventListener {
         return@withContext true
       }
       if (!installSuccessful) {
-        showErrorMessage(message("settings.jba.plugin.required.text"), message("settings.jba.plugin.required.title"), parentComponent)
+        showPluginRequiredMessage(parentComponent)
         return null
       }
 
-      val defaultProvider = getAvailableSyncProviders().find { it.providerCode == DEFAULT_PROVIDER_CODE }
-                            ?: return null
+      val defaultProvider = getAvailableSyncProviders().find { it.providerCode == DEFAULT_PROVIDER_CODE } ?: run {
+        logger.warn("No '$DEFAULT_PROVIDER_CODE' provider is available after the install step of plugin '${settingsSyncPluginId.idString}'")
+        showPluginRequiredMessage(parentComponent)
+        return null
+      }
       DelegatingDefaultCommunicatorProvider.delegate = defaultProvider
       return defaultProvider.authService.login(parentComponent)
     }
