@@ -15,9 +15,11 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import org.jetbrains.idea.maven.config.MavenArgs;
 import org.jetbrains.idea.maven.config.MavenConfig;
 import org.jetbrains.idea.maven.config.MavenConfigParser;
 import org.jetbrains.idea.maven.execution.MavenExecutionOptions;
+import org.jetbrains.idea.maven.server.MavenDistributionsCache;
 import org.jetbrains.idea.maven.utils.MavenUtil;
 
 import java.nio.file.Path;
@@ -414,12 +416,14 @@ public class MavenGeneralSettings implements Cloneable {
 
   @Transient
   public void updateFromMavenConfig(@NotNull List<VirtualFile> mavenRootProjects) {
-    if (mavenRootProjects.isEmpty() || !useMavenConfig) return;
+    if (mavenRootProjects.isEmpty()) return;
     mavenConfigCache = null;
 
     VirtualFile file = mavenRootProjects.get(0);
-    MavenConfig config = MavenConfigParser.parse(file.isDirectory() ? file.getPath() : file.getParent().getPath());
-    mavenConfigCache = config;
+    String baseDir = file.isDirectory() ? file.getPath() : file.getParent().getPath();
+    MavenConfig config = useMavenConfig ? MavenConfigParser.parse(baseDir) : null;
+    MavenConfig effectiveConfig = withMavenArgs(config, file, baseDir);
+    mavenConfigCache = effectiveConfig;
     if (config == null) return;
 
     boolean needUpdate;
@@ -461,12 +465,30 @@ public class MavenGeneralSettings implements Cloneable {
     if (needUpdate) {
       changed(false);
     }
-    mavenConfigCache = config;
+    mavenConfigCache = effectiveConfig;
   }
 
+  /**
+   * Returns the options of {@code config} with the options of the {@code MAVEN_ARGS} environment variable.
+   * An option of the variable replaces the same option of {@code config}, as a command-line argument does in Maven.
+   */
+  private @Nullable MavenConfig withMavenArgs(@Nullable MavenConfig config, @NotNull VirtualFile rootProjectFile, @NotNull String baseDir) {
+    Project project = myProject;
+    if (project == null || project.isDefault()) return config;
+
+    MavenConfig mavenArgs =
+      MavenArgs.readConfig(baseDir, () -> MavenDistributionsCache.getInstance(project).getMavenVersion(rootProjectFile));
+    if (mavenArgs == null) return config;
+    return config == null ? mavenArgs : config.overriddenBy(mavenArgs);
+  }
+
+  /**
+   * Returns the options that Maven adds to each build of the project: the options of {@code .mvn/maven.config}
+   * and of the {@code MAVEN_ARGS} environment variable. The "Use settings from .mvn/maven.config" setting turns off only the file.
+   * Returns null when no source gives an option, or when the Maven projects are not known yet.
+   */
   @Transient
   public MavenConfig getMavenConfig() {
-    if (!useMavenConfig) return null;
     if (mavenConfigCache != null) return mavenConfigCache;
 
     MavenProjectsManager instance = myProject != null ? MavenProjectsManager.getInstance(myProject) : null;

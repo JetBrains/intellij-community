@@ -759,6 +759,8 @@ public abstract class Maven3XServerEmbedder extends Maven3ServerEmbedder {
       if (file != null) {
         userProperties.putAll(MavenServerConfigUtil.getMavenAndJvmConfigPropertiesForNestedProjectDir(file.getParentFile()));
       }
+      // A property of the server settings is a command-line property, so it has priority over a property of a config file.
+      userProperties.putAll(myEmbedderSettings.getSettings().getUserProperties());
       userProperties.putAll(customProperties);
       result.setUserProperties(userProperties);
 

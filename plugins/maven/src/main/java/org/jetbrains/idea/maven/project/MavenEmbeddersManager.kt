@@ -115,7 +115,8 @@ private class MavenEmbedderWrapperLegacyImpl(
   @Throws(RemoteException::class)
   private suspend fun doCreate(): MavenServerEmbedder {
     val mavenDistribution = MavenDistributionsCache.getInstance(project).getMavenDistribution(multiModuleProjectDirectory)
-    val settings = MavenImportUtil.convertSettings(project, MavenProjectsManager.getInstance(project).generalSettings, mavenDistribution)
+    val settings = MavenImportUtil.convertSettings(project, MavenProjectsManager.getInstance(project).generalSettings, mavenDistribution,
+                                                   multiModuleProjectDirectory)
     val transformer = RemotePathTransformerFactory.createForProject(project)
     val forceResolveDependenciesSequentially = Registry.Companion.`is`("maven.server.force.resolve.dependencies.sequentially")
     val useCustomDependenciesResolver = Registry.Companion.`is`("maven.server.use.custom.dependencies.resolver")

@@ -511,6 +511,8 @@ public class Maven40ServerEmbedderImpl extends MavenServerEmbeddedBase {
       if (file != null) {
         userProperties.putAll(MavenServerConfigUtil.getMavenAndJvmConfigPropertiesForNestedProjectDir(file.getParentFile()));
       }
+      // A property of the server settings is a command-line property, so it has priority over a property of a config file.
+      userProperties.putAll(myEmbedderSettings.getSettings().getUserProperties());
       userProperties.putAll(customProperties);
       // disable filtering artifacts based on remote repository prefix lists, unless a system property or a user property sets it
       Properties systemProperties = request.getSystemProperties();

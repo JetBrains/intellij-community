@@ -34,6 +34,7 @@ import com.intellij.util.text.VersionComparatorUtil
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.idea.maven.config.MavenArgs
 import org.jetbrains.idea.maven.config.MavenConfigSettings
 import org.jetbrains.idea.maven.model.MavenArtifact
 import org.jetbrains.idea.maven.model.MavenPlugin
@@ -701,16 +702,26 @@ object MavenImportUtil {
     return path.toString()
   }
 
+  /**
+   * Returns the settings of the Maven server that reads the projects of [multiModuleProjectDirectory] with [mavenDistribution].
+   * The result holds [settings] and the options that Maven reads from the `MAVEN_ARGS` environment variable.
+   */
   internal fun convertSettings(
     project: Project,
     settings: MavenGeneralSettings,
     mavenDistribution: MavenDistribution,
+    multiModuleProjectDirectory: String,
   ): MavenServerSettings {
     val transformer = RemotePathTransformerFactory.createForProject(project)
     val result = MavenServerSettings()
-    result.loggingLevel = settings.outputLevel.level
-    result.isOffline = settings.isWorkOffline
-    result.isUpdateSnapshots = settings.isAlwaysUpdateSnapshots
+    // The Maven config of the settings already holds the settings files of the variable. The options below have no other source.
+    val mavenArgs = MavenArgs.readConfig(multiModuleProjectDirectory) { mavenDistribution.version }
+    result.loggingLevel = (mavenArgs?.outputLevel ?: settings.outputLevel).level
+    result.isOffline = settings.isWorkOffline || mavenArgs?.hasOption(MavenConfigSettings.OFFLINE) == true
+    result.isUpdateSnapshots = settings.isAlwaysUpdateSnapshots || mavenArgs?.hasOption(MavenConfigSettings.UPDATE_SNAPSHOTS) == true
+    if (mavenArgs != null) {
+      result.userProperties = mavenArgs.toProperties()
+    }
 
     val remotePath = transformer.toRemotePath(mavenDistribution.mavenHome.toString())
     result.mavenHomePath = remotePath

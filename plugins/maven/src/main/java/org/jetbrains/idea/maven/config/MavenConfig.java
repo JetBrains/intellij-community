@@ -8,6 +8,7 @@ import org.jetbrains.idea.maven.execution.MavenExecutionOptions;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
@@ -91,5 +92,18 @@ public @Nullable class MavenConfig {
 
   public boolean isEmpty() {
     return optionMap.isEmpty();
+  }
+
+  /**
+   * Returns the options and the properties of this config and of {@code overriding}.
+   * An option or a property of {@code overriding} replaces the same one of this config.
+   * Maven does the same with a command-line argument and an option of {@code .mvn/maven.config}.
+   */
+  public @NotNull MavenConfig overriddenBy(@NotNull MavenConfig overriding) {
+    Map<String, Option> options = new HashMap<>(optionMap);
+    options.putAll(overriding.optionMap);
+    Map<String, String> properties = new HashMap<>(javaProperties);
+    properties.putAll(overriding.javaProperties);
+    return new MavenConfig(options, properties, baseDir);
   }
 }

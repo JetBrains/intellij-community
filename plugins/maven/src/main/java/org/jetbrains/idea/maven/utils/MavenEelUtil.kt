@@ -331,7 +331,8 @@ object MavenEelUtil {
       Path.of(overriddenLocalRepository)
     }
     else {
-      val localRepoHome = System.getProperty(MAVEN_REPO_LOCAL)
+      // A system property of the IDE has priority over a Maven option of the project or of the environment.
+      val localRepoHome = System.getProperty(MAVEN_REPO_LOCAL) ?: properties?.getProperty(MAVEN_REPO_LOCAL)
       if (localRepoHome != null) {
         MavenLog.LOG.debug("Using $MAVEN_REPO_LOCAL=$localRepoHome")
         return Path.of(localRepoHome)

@@ -54,7 +54,7 @@ private class MavenEmbedderWrappersImpl(private val project: Project) : MavenEmb
       val connector = MavenServerManager.getInstance().getConnector(project, multiModuleProjectDirectory, jdk)
 
       val mavenDistribution = MavenDistributionsCache.getInstance(project).getMavenDistribution(multiModuleProjectDirectory)
-      var settings = convertSettings(project, generalSettings, mavenDistribution)
+      var settings = convertSettings(project, generalSettings, mavenDistribution, multiModuleProjectDirectory)
       if (alwaysOnline && settings.isOffline) {
         settings = settings.clone()
         settings.isOffline = false

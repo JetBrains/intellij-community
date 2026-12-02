@@ -2,12 +2,22 @@
 package org.jetbrains.idea.maven.project;
 
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.externalSystem.util.environment.Environment;
+import com.intellij.openapi.externalSystem.util.environment.TestEnvironment;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import kotlin.Pair;
+import org.jetbrains.idea.maven.config.MavenArgs;
+import org.jetbrains.idea.maven.config.MavenConfig;
+import org.jetbrains.idea.maven.config.MavenConfigSettings;
 import org.jetbrains.idea.maven.execution.MavenExecutionOptions;
 import org.junit.jupiter.api.Test;
 
@@ -66,6 +76,63 @@ public class MavenGeneralSettingsTest {
     assertTrue(settings.isPrintErrorStackTraces());
     assertTrue(settings.isNonRecursive());
     assertEquals("3", settings.getThreads());
+  }
+
+  @Test
+  public void testMavenArgsReplaceOptionsOfMavenConfig(@TestDisposable Disposable disposable) throws IOException {
+    Path dir = Files.createTempDirectory(tempDir.get(), "mavenArgs");
+    Path pom = writeFile(dir, "pom.xml", "<project/>");
+    writeFile(dir, ".mvn/maven.config", "-o -s config-settings.xml -Dshared=config -Dconfig=config");
+    setMavenArgs("-B -U -s args-settings.xml -Dshared=args", disposable);
+
+    MavenGeneralSettings settings = new MavenGeneralSettings(project.get());
+    settings.updateFromMavenConfig(Collections.singletonList(findFile(pom)));
+
+    MavenConfig config = settings.getMavenConfig();
+    assertEquals("args-settings.xml", config.getOptionValue(MavenConfigSettings.ALTERNATE_USER_SETTINGS));
+    assertEquals("args", config.getJavaProperties().get("shared"));
+    assertEquals("config", config.getJavaProperties().get("config"));
+    // Only the file changes the settings.
+    assertTrue(settings.isWorkOffline());
+    assertFalse(settings.isAlwaysUpdateSnapshots());
+  }
+
+  @Test
+  public void testMavenArgsDoNotChangeSettings(@TestDisposable Disposable disposable) throws IOException {
+    Path dir = Files.createTempDirectory(tempDir.get(), "mavenArgs");
+    Path pom = writeFile(dir, "pom.xml", "<project/>");
+    setMavenArgs("-o -U -X -s args-settings.xml", disposable);
+
+    MavenGeneralSettings settings = new MavenGeneralSettings(project.get());
+    settings.updateFromMavenConfig(Collections.singletonList(findFile(pom)));
+
+    assertEquals("args-settings.xml", settings.getMavenConfig().getOptionValue(MavenConfigSettings.ALTERNATE_USER_SETTINGS));
+    assertFalse(settings.isWorkOffline());
+    assertFalse(settings.isAlwaysUpdateSnapshots());
+    assertEquals(MavenExecutionOptions.LoggingLevel.INFO, settings.getOutputLevel());
+  }
+
+  @Test
+  public void testMavenArgsApplyWithoutMavenConfigFile(@TestDisposable Disposable disposable) throws IOException {
+    Path dir = Files.createTempDirectory(tempDir.get(), "mavenArgs");
+    Path pom = writeFile(dir, "pom.xml", "<project/>");
+    writeFile(dir, ".mvn/maven.config", "-o -s config-settings.xml");
+    setMavenArgs("-s args-settings.xml", disposable);
+
+    MavenGeneralSettings settings = new MavenGeneralSettings(project.get());
+    settings.setUseMavenConfig(false);
+    settings.updateFromMavenConfig(Collections.singletonList(findFile(pom)));
+
+    MavenConfig config = settings.getMavenConfig();
+    assertEquals("args-settings.xml", config.getOptionValue(MavenConfigSettings.ALTERNATE_USER_SETTINGS));
+    assertFalse(config.hasOption(MavenConfigSettings.OFFLINE));
+    assertFalse(settings.isWorkOffline());
+  }
+
+  private static void setMavenArgs(String value, Disposable disposable) {
+    TestEnvironment environment = new TestEnvironment();
+    environment.variables(new Pair<>(MavenArgs.VARIABLE_NAME, value));
+    ServiceContainerUtil.replaceService(ApplicationManager.getApplication(), Environment.class, environment, disposable);
   }
 
   private static Path writeFile(Path dir, String relativePath, String content) throws IOException {
