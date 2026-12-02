@@ -10,6 +10,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
+import com.intellij.openapi.util.TextRange
 import com.intellij.platform.testFramework.junit5.projectStructure.fixture.withSharedSourceEnabled
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiJavaFile
@@ -29,6 +30,7 @@ import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -134,6 +136,35 @@ internal class MultiverseFileViewProviderCacheVersioningConsistencyTest {
         { Assertions.assertSame(file1, cp1.containingFile, "SelfElementInfo must restore the containing file for context1") },
         { Assertions.assertSame(file2, cp2.containingFile, "SelfElementInfo must restore the containing file for context2") },
       )
+    }
+  }
+
+  @Test
+  @Disabled("IJPL-255134: smart pointers do not store the context for each PSI version")
+  fun `a fork keeps a pointer to a context removed on the main timeline`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    val psiManager = PsiManagerEx.getInstanceEx(project)
+    val virtualFile = sharedPsiFile.virtualFile
+    val retained = moduleContext(module.get())
+    val removed = moduleContext(sharedModule.get())
+    val (retainedFile, removedFile, pointer) = readAction {
+      val retainedFile = requireNotNull(psiManager.findFile(virtualFile, retained))
+      val removedFile = requireNotNull(psiManager.findFile(virtualFile, removed))
+      val pointer = SmartPointerManager.getInstance(project).createSmartPsiFileRangePointer(removedFile, TextRange(0, 1))
+      Triple(retainedFile, removedFile, pointer)
+    }
+    val timeline = PsiVersioningService.forkTimeline()
+    try {
+      PsiVersioningService.executeWithTimeline(timeline) { Assertions.assertSame(removedFile, pointer.containingFile) }
+      removeSharedSourceRootFromModule(sharedModule.get(), sharedSourceRoot.get())
+      backgroundWriteAction { psiManager.fileManagerEx.possiblyInvalidatePhysicalPsi() }
+      readAction {
+        Assertions.assertSame(retainedFile, psiManager.findFile(virtualFile, retained))
+        Assertions.assertNull(pointer.containingFile)
+      }
+      PsiVersioningService.executeWithTimeline(timeline) { Assertions.assertSame(removedFile, pointer.containingFile) }
+    }
+    finally {
+      PsiVersioningService.forgetForkedTimeline(timeline)
     }
   }
 
