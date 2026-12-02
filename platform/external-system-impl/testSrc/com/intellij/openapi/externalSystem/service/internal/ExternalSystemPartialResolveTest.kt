@@ -4,6 +4,7 @@ package com.intellij.openapi.externalSystem.service.internal
 import com.intellij.execution.configurations.ConfigurationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.externalSystem.ExternalSystemManager
+import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder
 import com.intellij.openapi.externalSystem.importing.ProjectResolverPolicy
 import com.intellij.openapi.externalSystem.model.DataNode
 import com.intellij.openapi.externalSystem.model.ExternalSystemException
@@ -25,11 +26,13 @@ import com.intellij.openapi.externalSystem.service.project.manage.ProjectDataSer
 import com.intellij.openapi.externalSystem.task.ExternalSystemTaskManager
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.externalSystem.util.ExternalSystemConstants
+import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestObservation
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestUtil.TEST_EXTERNAL_SYSTEM_ID
 import com.intellij.platform.externalSystem.testFramework.TestExternalProjectSettings
 import com.intellij.platform.externalSystem.testFramework.TestExternalSystemExecutionSettings
@@ -208,6 +211,64 @@ internal class ExternalSystemPartialResolveTest {
     recordingListener.assertCounters(RESOLVE_PROJECT, numSuccesses = 0, numFailures = 1)
     recordingListener.assertCounters(EXECUTE_TASK, numSuccesses = 1, numFailures = 0)
 
+  }
+
+  @Test
+  fun `test resolve with empty partial resolve exception`(): Unit = runBlocking {
+
+    recordingManager.setResolveProjectInfo { throw ExternalSystemPartialResolutionException(null) }
+
+    linkProject(project, TEST_EXTERNAL_SYSTEM_ID, projectSettings) {
+      withCallback(recordingCallback)
+    }
+
+    val actualProjectData = ExternalSystemApiUtil.findProjectInfo(project, TEST_EXTERNAL_SYSTEM_ID, projectPath)
+    assertNotNull(actualProjectData)
+    assertNull(actualProjectData.externalProjectStructure)
+    assertNotEquals(NO_TIMESTAMP, actualProjectData.lastImportTimestamp)
+    assertEquals(NO_TIMESTAMP, actualProjectData.lastSuccessfulImportTimestamp)
+    assertEmpty(projectSettings.modules)
+    recordingDataService.assertCounters(numImports = 0)
+    recordingManager.assertCounters(numBeforeSync = 1, numAfterSync = 0)
+    recordingCallback.assertCounters(numSuccesses = 0, numFailures = 1)
+    recordingListener.assertCounters(RESOLVE_PROJECT, numSuccesses = 0, numFailures = 1)
+    recordingListener.assertCounters(EXECUTE_TASK, numSuccesses = 1, numFailures = 0)
+  }
+
+  @Test
+  fun `test re-resolve with empty partial resolve exception preserves previous project data`(): Unit = runBlocking {
+
+    recordingManager.setResolveProjectInfo { projectData }
+
+    linkProject(project, TEST_EXTERNAL_SYSTEM_ID, projectSettings) {
+      withCallback(recordingCallback)
+    }
+
+    val initialProjectData = ExternalSystemApiUtil.findProjectInfo(project, TEST_EXTERNAL_SYSTEM_ID, projectPath)
+    assertNotNull(initialProjectData)
+    val lastSuccessfulTimestamp = initialProjectData.lastSuccessfulImportTimestamp
+    assertNotEquals(NO_TIMESTAMP, lastSuccessfulTimestamp)
+
+    recordingManager.setResolveProjectInfo { throw ExternalSystemPartialResolutionException(null) }
+
+    ExternalSystemTestObservation.awaitProjectActivity(project) {
+      ExternalSystemUtil.refreshProject(
+        projectPath,
+        ImportSpecBuilder(project, TEST_EXTERNAL_SYSTEM_ID)
+          .withCallback(recordingCallback)
+      )
+    }
+
+    val actualProjectData = ExternalSystemApiUtil.findProjectInfo(project, TEST_EXTERNAL_SYSTEM_ID, projectPath)
+    assertNotNull(actualProjectData)
+    assertEquals(projectData, actualProjectData.externalProjectStructure)
+    assertEquals(lastSuccessfulTimestamp, actualProjectData.lastSuccessfulImportTimestamp)
+    assertSingle(modulePath, projectSettings.modules)
+    recordingDataService.assertCounters(numImports = 1)
+    recordingManager.assertCounters(numBeforeSync = 2, numAfterSync = 1)
+    recordingCallback.assertCounters(numSuccesses = 1, numFailures = 1)
+    recordingListener.assertCounters(RESOLVE_PROJECT, numSuccesses = 1, numFailures = 1)
+    recordingListener.assertCounters(EXECUTE_TASK, numSuccesses = 3, numFailures = 0)
   }
 
   class RecordingExternalSystemManager(private val project: Project) : TestExternalSystemManager(project) {
