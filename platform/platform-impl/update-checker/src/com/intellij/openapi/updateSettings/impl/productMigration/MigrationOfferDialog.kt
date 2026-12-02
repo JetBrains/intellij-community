@@ -129,6 +129,7 @@ internal class MigrationOfferDialog(
     close(OK_EXIT_CODE)
     startMigrationUpdate(project, content)
   }
+  private val secondaryButton = plainTextButton(offer.secondaryButton) { doCancelAction() }
 
   init {
     title = offer.title
@@ -143,7 +144,8 @@ internal class MigrationOfferDialog(
     window.accessibleContext.accessibleDescription = offer.body
   }
 
-  override fun getPreferredFocusedComponent(): JComponent = primaryButton
+  /** By the button guidelines the focused button is the second most popular one, and the default button is the primary one. */
+  override fun getPreferredFocusedComponent(): JComponent = secondaryButton
 
   /** No border around the content: the background picture reaches the edge of the window. */
   override fun createContentPaneBorder(): Border = JBUI.Borders.empty()
@@ -222,10 +224,9 @@ internal class MigrationOfferDialog(
   override fun createSouthPanel(): JComponent {
     primaryButton.putClientProperty(DarculaButtonUI.DEFAULT_STYLE_KEY, true)
     rootPane.defaultButton = primaryButton
-    val secondary = plainTextButton(offer.secondaryButton) { doCancelAction() }
     return panel {
       row {
-        cell(secondary).align(AlignX.RIGHT).resizableColumn()
+        cell(secondaryButton).align(AlignX.RIGHT).resizableColumn()
         cell(primaryButton)
       }
     }.apply { border = JBUI.Borders.empty(8, SIDE_INSET, 16, SIDE_INSET) }

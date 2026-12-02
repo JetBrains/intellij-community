@@ -4,6 +4,7 @@
 package com.intellij.openapi.application.productMigration
 
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.CommonBundle
 import com.intellij.ide.ui.laf.setEarlyNewUiDarkLaF
 import com.intellij.idea.ApplicationStartArguments
 import com.intellij.idea.WellKnownCommand
@@ -35,6 +36,8 @@ import java.awt.event.KeyEvent
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
+import javax.swing.Box
+import javax.swing.BoxLayout
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JDialog
@@ -368,10 +371,21 @@ private class MigrationRedirectWindow(
     val textFont = JBFont.label()
     val primary = plainTextButton(texts.primaryButton) { close(MigrationRedirectChoice.LAUNCH) }
     primary.font = textFont
+    // the window has no title bar, so the Cancel button is the visible way out; it does what Esc does
+    val cancel = plainTextButton(texts.cancelButton ?: CommonBundle.getCancelButtonText()) { close(MigrationRedirectChoice.EXIT) }
+    cancel.font = textFont
 
+    // BoxLayout, not FlowLayout: FlowLayout adds its gap also at both ends, which moves the buttons from the right inset
+    val buttons = JPanel().apply {
+      layout = BoxLayout(this, BoxLayout.X_AXIS)
+      isOpaque = false
+      add(cancel)
+      add(Box.createHorizontalStrut(JBUI.scale(8)))
+      add(primary)
+    }
     val bar = JPanel(BorderLayout()).apply {
       border = JBUI.Borders.empty(8, MIGRATION_SIDE_INSET, 16, MIGRATION_SIDE_INSET)
-      add(primary, BorderLayout.EAST)
+      add(buttons, BorderLayout.EAST)
     }
 
     val width = maxOf(JBUI.scale(texts.width - 2 * MIGRATION_SIDE_INSET), bar.preferredSize.width - JBUI.scale(2 * MIGRATION_SIDE_INSET))
@@ -395,6 +409,7 @@ private class MigrationRedirectWindow(
     }
 
     rootPane.defaultButton = primary
+    // Cancel is first in the focus order and gets the focus: the focused button is the second most popular one, the default button is the primary one
     rootPane.registerKeyboardAction({ close(MigrationRedirectChoice.EXIT) }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                                     JComponent.WHEN_IN_FOCUSED_WINDOW)
     // the getter creates the context; the protected AWT field of the same name stays null until then
