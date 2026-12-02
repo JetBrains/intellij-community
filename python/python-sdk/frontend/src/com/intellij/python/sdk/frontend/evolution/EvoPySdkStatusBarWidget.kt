@@ -93,6 +93,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   private data class ConfigurationLock(val configuring: Boolean, val revision: Int)
 
+  /** What an answer of the current interpreter holds for: a data key, until the next end of a configuration. */
+  private data class FetchKey(val dataKey: String, val revision: Int)
+
   private data class Request(val project: Project, val file: VirtualFile?)
 
   private val request = MutableStateFlow<Request?>(null)
@@ -117,31 +120,26 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   /**
    * What the widget shows for [project], as the open file changes.
    *
-   * The current interpreter is asked again only for another data key, another asked project or the end of a
-   * configuration (PY-92507). Two projects on one interpreter share a data key, so a switch between them asks
-   * nothing (PY-90174).
+   * The current interpreter is asked again only for another data key or the end of a configuration (PY-92507). Two
+   * projects on one interpreter share a data key, so a switch between them asks nothing (PY-90174).
    */
   private fun shownFlow(project: Project): Flow<Shown?> {
     if (project.isDisposed) return flowOf(null)
     val projectId = project.projectId()
     val files = request.filterNotNull().filter { it.project === project }.map { it.file }
-    var fetchedFor: List<Any>? = null
-    var data: Data? = null
+    var fetched: Pair<FetchKey, Data>? = null
     return combine(flow { emitAll(requestEvoPyProjects(projectId)) }, lockFlow(project), files) { dtos, lock, file ->
       val structure = Structure(dtos)
       forFile(structure, file)?.let { Shown(project, structure, it, null, lock.configuring) to lock.revision }
     }.transformLatest { found ->
       val (next, revision) = found ?: return@transformLatest emit(null)
-      val dataKey = next.structure.dataKeyOf(next.target)
-      val askedProject = next.structure.askedProjectOf(next.target)
-      val key = listOf(dataKey, askedProject, revision)
-      if (key != fetchedFor) {
-        if (dataKey != fetchedFor?.get(0) || revision != fetchedFor?.get(2)) data = null
-        emit(next.copy(data = data))
-        val fetched = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, askedProject) }
-        data = Data(current = fetched?.takeIf { it.problem == null }, unavailable = fetched?.takeIf { it.problem != null })
-        fetchedFor = key
-      }
+      val key = FetchKey(next.structure.dataKeyOf(next.target), revision)
+      val known = fetched?.takeIf { it.first == key }?.second
+      if (known != null) return@transformLatest emit(next.copy(data = known))
+      emit(next)
+      val answer = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, next.structure.askedProjectOf(next.target)) }
+      val data = Data(current = answer?.takeIf { it.problem == null }, unavailable = answer?.takeIf { it.problem != null })
+      fetched = key to data
       emit(next.copy(data = data))
     }
   }
