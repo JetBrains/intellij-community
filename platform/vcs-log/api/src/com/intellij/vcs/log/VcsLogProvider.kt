@@ -210,6 +210,14 @@ interface VcsLogProvider {
    */
   fun getVcsRoot(project: Project, detectedRoot: VirtualFile, filePath: FilePath): VirtualFile? = detectedRoot
 
+  /**
+   * Removes the roots that alias another root of the same log.
+   * For example, a linked git worktree duplicates the history of its main checkout.
+   * The result must be a subset of [roots]. The directory mappings of the project are not affected.
+   */
+  @ApiStatus.Experimental
+  fun mergeAliasedRoots(project: Project, roots: Collection<VirtualFile>): Collection<VirtualFile> = roots
+
   interface Requirements {
     /**
      * Returns the number of commits that should be queried from the VCS.

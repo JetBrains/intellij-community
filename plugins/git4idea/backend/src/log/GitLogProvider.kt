@@ -3,11 +3,13 @@ package git4idea.log
 
 import com.intellij.dvcs.repo.getRepositoryUnlessFresh
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.VcsException
@@ -351,6 +353,31 @@ class GitLogProvider(private val project: Project) : VcsLogProvider, VcsIndexabl
 
   override fun getVcsRoot(project: Project, detectedRoot: VirtualFile, filePath: FilePath): VirtualFile {
     return getCorrectedVcsRoot(repositoryManager, detectedRoot, filePath)
+  }
+
+  override fun mergeAliasedRoots(project: Project, roots: Collection<VirtualFile>): Collection<VirtualFile> {
+    if (roots.size <= 1 || !Registry.`is`("git.vcs.log.merge.linked.worktrees")) return roots
+
+    val repositories = roots.map { it to findRepository(it) }
+    // keep an unresolved root unmerged: an external log root has no registered repository
+    val unknown = repositories.mapNotNull { (root, repository) -> root.takeIf { repository == null } }
+    val merged = repositories
+      .mapNotNull { (root, repository) -> repository?.let { root to it } }
+      .groupBy { (_, repository) -> repository.repositoryFiles.commonGitDir.path }
+      .map { (_, group) ->
+        val main = group.firstOrNull { (_, repository) ->
+          repository.repositoryFiles.worktreeGitDir == repository.repositoryFiles.commonGitDir
+        }
+        (main ?: group.minBy { (root, _) -> root.path }).first
+      }
+    return merged + unknown
+  }
+
+  private fun findRepository(root: VirtualFile): GitRepository? {
+    repositoryManager.getRepositoryForRootQuick(root)?.let { return it }
+    val application = ApplicationManager.getApplication()
+    if (application.isDispatchThread || application.isReadAccessAllowed) return null
+    return repositoryManager.getRepositoryForRoot(root)
   }
 
   @CalledInAny

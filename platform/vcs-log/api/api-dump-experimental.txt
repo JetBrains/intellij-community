@@ -40,6 +40,8 @@
 - hashCode():I
 *:com.intellij.vcs.log.VcsLogFilterUi
 - a:getFilters():com.intellij.vcs.log.VcsLogFilterCollection
+com.intellij.vcs.log.VcsLogProvider
+- *:mergeAliasedRoots(com.intellij.openapi.project.Project,java.util.Collection):java.util.Collection
 *:com.intellij.vcs.log.VcsLogProvider$RefsLoadingPolicy
 *f:com.intellij.vcs.log.VcsLogProvider$RefsLoadingPolicy$FromLoadedCommits
 - com.intellij.vcs.log.VcsLogProvider$RefsLoadingPolicy

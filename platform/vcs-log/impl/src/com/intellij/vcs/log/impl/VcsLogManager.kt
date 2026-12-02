@@ -455,6 +455,15 @@ open class VcsLogManager @Internal constructor(
           }
         }
       }
+      if (logProviders.size <= 1) return logProviders
+
+      for ((provider, providerRoots) in logProviders.entries.groupBy({ it.value }, { it.key })) {
+        if (providerRoots.size <= 1) continue
+        val mergedRoots = provider.mergeAliasedRoots(project, providerRoots).toSet()
+        for (root in providerRoots) {
+          if (root !in mergedRoots) logProviders.remove(root)
+        }
+      }
       return logProviders
     }
   }
