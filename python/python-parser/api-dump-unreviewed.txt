@@ -255,6 +255,7 @@ f:com.jetbrains.python.PyNames
 - sf:KEYS:java.lang.String
 - sf:LAMBDA:java.lang.String
 - sf:LAZY:java.lang.String
+- sf:LAZY_MODULES:java.lang.String
 - sf:LE:java.lang.String
 - sf:LEN:java.lang.String
 - sf:LT:java.lang.String

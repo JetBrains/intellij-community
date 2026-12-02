@@ -410,6 +410,7 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - com.jetbrains.python.ast.PyAstStatement
 - a:getFullyQualifiedObjectNames():java.util.List
 - getImportElements():com.jetbrains.python.ast.PyAstImportElement[]
+- *:isEffectivelyLazy():Z
 - isLazy():Z
 *:com.jetbrains.python.ast.PyAstImportedNameDefiner
 - com.jetbrains.python.ast.PyAstElement
@@ -907,6 +908,7 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - sf:getCorrespondingLoop(com.intellij.psi.PsiElement):com.jetbrains.python.ast.PyAstLoopStatement
 - sf:getHeaderEndAnchor(com.jetbrains.python.ast.PyAstStatementListContainer):com.intellij.psi.PsiElement
 - sf:getInitialUnderscores(java.lang.String):I
+- sf:getLazyModulesNames(com.intellij.psi.PsiFile):java.util.List
 - sf:getTypeCommentValue(java.lang.String):java.lang.String
 - sf:getTypeCommentValueRange(java.lang.String):com.intellij.openapi.util.TextRange
 - sf:isAssignmentToModuleLevelDunderName(com.intellij.psi.PsiElement):Z

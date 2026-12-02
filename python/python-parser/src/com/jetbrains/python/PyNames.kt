@@ -209,6 +209,7 @@ object PyNames {
   const val CACHED_PROPERTY: String = "cached_property"
 
   const val ALL: String = "__all__"
+  const val LAZY_MODULES: String = "__lazy_modules__"
   const val SLOTS: String = "__slots__"
   const val DEBUG: String = "__debug__"
 

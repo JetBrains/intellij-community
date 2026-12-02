@@ -19,6 +19,7 @@ import com.jetbrains.python.ast.PyAstClass
 import com.jetbrains.python.ast.PyAstContinueStatement
 import com.jetbrains.python.ast.PyAstExpression
 import com.jetbrains.python.ast.PyAstExpressionStatement
+import com.jetbrains.python.ast.PyAstFile
 import com.jetbrains.python.ast.PyAstFunction
 import com.jetbrains.python.ast.PyAstIfStatement
 import com.jetbrains.python.ast.PyAstListLiteralExpression
@@ -344,6 +345,26 @@ object PyUtilCore {
         result.add(element.stringValue)
       }
       return result
+    }
+    return null
+  }
+
+  /**
+   * Returns the string entries of a top-level `__lazy_modules__` list assignment in [file],
+   * or `null` if the file does not contain such an assignment (or the assigned value is not a
+   * plain list/tuple of string literals).
+   */
+  @JvmStatic
+  fun getLazyModulesNames(file: PsiFile): List<String>? {
+    if (file !is PyAstFile) return null
+    if (!file.text.contains(PyNames.LAZY_MODULES)) return null
+    for (statement in file.statements) {
+      if (statement is PyAstAssignmentStatement) {
+        val targets = statement.targets
+        if (targets.size == 1 && targets[0]?.name == PyNames.LAZY_MODULES) {
+          return strListValue(statement.assignedValue)
+        }
+      }
     }
     return null
   }

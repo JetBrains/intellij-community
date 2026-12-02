@@ -12,6 +12,7 @@ import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyImportStatement;
+import com.jetbrains.python.psi.PyImportStatementBase;
 import com.jetbrains.python.psi.PyStatement;
 import com.jetbrains.python.psi.PyTryExceptStatement;
 import com.jetbrains.python.psi.types.TypeEvalContext;
@@ -52,16 +53,18 @@ public final class PyLazyImportInspection extends PyInspection {
 
     @Override
     public void visitPyImportStatement(@NotNull PyImportStatement node) {
-      if (!node.isLazy()) return;
-      checkPlacement(node);
+      if (!node.isEffectivelyLazy()) return;
+      checkPlacement(node, node.isLazy());
     }
 
     @Override
     public void visitPyFromImportStatement(@NotNull PyFromImportStatement node) {
-      if (!node.isLazy()) return;
+      if (!node.isEffectivelyLazy()) return;
+      boolean keyword = node.isLazy();
       if (node.isStarImport()) {
-        registerProblem(anchor(node), PyPsiBundle.message("INSP.lazy.import.cannot.be.star.import"),
-                        ProblemHighlightType.GENERIC_ERROR);
+        String key = keyword ? "INSP.lazy.import.cannot.be.star.import" : "INSP.lazy.import.should.not.be.star.import";
+        ProblemHighlightType highlight = keyword ? ProblemHighlightType.GENERIC_ERROR : ProblemHighlightType.GENERIC_ERROR_OR_WARNING;
+        registerProblem(anchor(node), PyPsiBundle.message(key), highlight);
         return;
       }
       if (node.isFromFuture()) {
@@ -69,13 +72,14 @@ public final class PyLazyImportInspection extends PyInspection {
                         ProblemHighlightType.GENERIC_ERROR);
         return;
       }
-      checkPlacement(node);
+      checkPlacement(node, keyword);
     }
 
-    private void checkPlacement(@NotNull PyStatement node) {
+    private void checkPlacement(@NotNull PyImportStatementBase node, boolean keyword) {
       if (PsiTreeUtil.getParentOfType(node, FORBIDDEN_LAZY_IMPORT_CONTAINERS) != null) {
-        registerProblem(anchor(node), PyPsiBundle.message("INSP.lazy.import.must.appear.at.module.level"),
-                        ProblemHighlightType.GENERIC_ERROR);
+        String key = keyword ? "INSP.lazy.import.must.appear.at.module.level" : "INSP.lazy.import.should.appear.at.module.level";
+        ProblemHighlightType highlight = keyword ? ProblemHighlightType.GENERIC_ERROR : ProblemHighlightType.GENERIC_ERROR_OR_WARNING;
+        registerProblem(anchor(node), PyPsiBundle.message(key), highlight);
       }
     }
 
