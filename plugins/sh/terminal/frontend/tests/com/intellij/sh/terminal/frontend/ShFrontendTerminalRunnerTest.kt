@@ -57,7 +57,7 @@ internal class ShFrontendTerminalRunnerTest {
     val context = Context(this)
     withContext(Dispatchers.UI) {
       context.runner.createNewTerminal(context.member, "first", "/member", "Example", "file:///README.md")
-      val created = context.memberTabs.tabCreated.await()
+      val created = context.ownerTabs.tabCreated.await()
       val target = object : EelDescriptor by LocalEelDescriptor {}
       context.member.setEelDescriptor(target)
       try {
@@ -76,8 +76,7 @@ internal class ShFrontendTerminalRunnerTest {
     val context = Context(this)
     withContext(Dispatchers.UI) {
       context.runner.createNewTerminal(context.member, "first", "/member", "Example", "file:///README.md")
-      val created = context.memberTabs.tabCreated.await()
-      assertTrue(context.ownerTabs.created.isEmpty())
+      val created = context.ownerTabs.tabCreated.await()
       assertSame(created.tab.content, context.toolWindow.contentManager.contents.single())
       assertFalse(context.runner.hasTerminalStartedFrom(context.owner, "file:///README.md"))
       var requestedNewTerminal = false
@@ -102,22 +101,19 @@ internal class ShFrontendTerminalRunnerTest {
     private val ownerWindows = ToolWindowHeadlessManagerImpl(owner)
     val toolWindow = ownerWindows.doRegisterToolWindow("Terminal")
     val ownerTabs = TestTabsManager(toolWindow, scope)
-    val memberTabs = TestTabsManager(null, scope)
     val runner = ShFrontendTerminalRunner()
 
     init {
       owner.replaceService(ToolWindowManager::class.java, ownerWindows, disposable)
       member.replaceService(ToolWindowManager::class.java, ToolWindowHeadlessManagerImpl(member), disposable)
       owner.replaceService(TerminalToolWindowTabsManager::class.java, ownerTabs, disposable)
-      member.replaceService(TerminalToolWindowTabsManager::class.java, memberTabs, disposable)
       val windowManager = WindowManagerEx.getInstanceEx()
       windowManager.addFrameGuest(owner, member)
       Disposer.register(disposable) { windowManager.removeFrameGuest(member) }
     }
   }
 
-  private class TestTabsManager(private val toolWindow: ToolWindow?, private val scope: CoroutineScope) : TerminalToolWindowTabsManager {
-    val created = mutableListOf<CreatedTab>()
+  private class TestTabsManager(private val toolWindow: ToolWindow, private val scope: CoroutineScope) : TerminalToolWindowTabsManager {
     val tabCreated = CompletableDeferred<CreatedTab>()
 
     override val tabs: List<TerminalToolWindowTab>
@@ -129,10 +125,7 @@ internal class ShFrontendTerminalRunnerTest {
       builder = proxy { name, args ->
         if (name == "createTabAsync") {
           val result = CreatedTab(options, scope)
-          created.add(result)
-          if (options["shouldAddToToolWindow"] != false) {
-            requireNotNull(toolWindow).contentManager.addContent(result.tab.content)
-          }
+          toolWindow.contentManager.addContent(result.tab.content)
           tabCreated.complete(result)
           result.tab
         }
@@ -144,9 +137,7 @@ internal class ShFrontendTerminalRunnerTest {
       return builder
     }
 
-    override fun attachTab(tab: TerminalToolWindowTab, contentManager: ContentManager?) {
-      (contentManager ?: requireNotNull(toolWindow).contentManager).addContent(tab.content)
-    }
+    override fun attachTab(tab: TerminalToolWindowTab, contentManager: ContentManager?): Unit = error("Unexpected attach")
 
     override fun closeTab(tab: TerminalToolWindowTab): Unit = error("Unexpected close")
     override fun detachTab(tab: TerminalToolWindowTab): Unit = error("Unexpected detach")

@@ -37,7 +37,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.plugins.terminal.ShellStartupOptions
-import org.jetbrains.plugins.terminal.TerminalTabCloseListener
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 import org.jetbrains.plugins.terminal.runner.LocalOptionsConfigurer
@@ -185,7 +184,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   ) {
     if (shell == null) {
       terminalProjectScope(project).launch(start = CoroutineStart.UNDISPATCHED) {
-        createMarkdownTab(project, command, workingDirectory, title, sourceFileUrl)
+        createReworkedTab(project, command, workingDirectory, title, true, sourceFileUrl)
       }
       return
     }
@@ -195,34 +194,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
       val shellCommand = if (context.execCommand.shellName.value == shell) context.execCommand.command
                          else LocalTerminalStartCommandBuilder.convertShellPathToCommand(shell, context.eelDescriptor)
       if (!project.isDisposed) {
-        createMarkdownTab(project, command, context.workingDirectory.asNioPath().toString(), title, sourceFileUrl, shellCommand)
-      }
-    }
-  }
-
-  private suspend fun createMarkdownTab(
-    project: Project,
-    command: String,
-    workingDirectory: String,
-    @NlsContexts.TabTitle title: String,
-    sourceFileUrl: String?,
-    shellCommand: List<String>? = null,
-  ) = withContext(Dispatchers.EDT) {
-    val frameOwner = IdeFrameGuests.frameOwnerOf(project)
-    val addToToolWindow = frameOwner === project
-    val tab = createReworkedTab(project, command, workingDirectory, title, true, sourceFileUrl, shellCommand, addToToolWindow)
-    if (!addToToolWindow) {
-      var attached = false
-      try {
-        TerminalToolWindowTabsManager.getInstance(frameOwner).attachTab(tab)
-        attached = true
-      }
-      finally {
-        if (!attached) {
-          TerminalTabCloseListener.executeContentOperationSilently(tab.content) {
-            TerminalToolWindowTabsManager.getInstance(project).closeTab(tab)
-          }
-        }
+        createReworkedTab(project, command, context.workingDirectory.asNioPath().toString(), title, true, sourceFileUrl, shellCommand)
       }
     }
   }
@@ -235,7 +207,6 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     requestFocus: Boolean,
     sourceFileUrl: String?,
     shellCommand: List<String>? = null,
-    addToToolWindow: Boolean = true,
   ): TerminalToolWindowTab = withContext(Dispatchers.EDT) {
     val tab = TerminalToolWindowTabsManager.getInstance(project)
       .createTabBuilder()
@@ -243,8 +214,6 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
       .shellCommand(shellCommand)
       .tabName(title)
       .requestFocus(requestFocus)
-      .shouldAddToToolWindow(addToToolWindow)
-      .restoreOnProjectReopen(addToToolWindow)
       // A tab that stays hidden would never start its shell, and the command would wait forever.
       .deferSessionStartUntilUiShown(requestFocus)
       .createTabAsync()
