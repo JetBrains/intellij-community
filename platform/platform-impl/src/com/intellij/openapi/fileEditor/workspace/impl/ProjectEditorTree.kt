@@ -14,6 +14,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.fileEditor.FileEditor
+import com.intellij.openapi.fileEditor.impl.DockableEditorContainerFactory
 import com.intellij.openapi.fileEditor.impl.DockableEditorTabbedContainer
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorSplitterState
@@ -36,6 +37,7 @@ import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.StartupUiGate
+import com.intellij.util.asDisposable
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -140,14 +142,14 @@ internal class ProjectEditorTree(
 
     if (ApplicationManager.getApplication().isUnitTestMode || useUiInHeadlessMode) {
       initJob = CompletableDeferred(value = Unit)
-      mainSplitters = createEditorsSplitters(tree = this, coroutineScope = coroutineScope)
+      mainSplitters = EditorsSplitters(tree = this, isMainTree = true, coroutineScope = coroutineScope)
       check(splitterFlow.tryEmit(mainSplitters))
       // no frame restores the saved windows here
       initDockableContentFactory()
     }
     else {
       initJob = coroutineScope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
-        val component = createEditorsSplitters(tree = this@ProjectEditorTree, coroutineScope = coroutineScope)
+        val component = EditorsSplitters(tree = this@ProjectEditorTree, isMainTree = true, coroutineScope = coroutineScope)
         component.isFocusable = false
         InternalUICustomization.getInstance()?.configureEditorsSplitters(component)
         // prepare for toolwindow manager
@@ -185,7 +187,8 @@ internal class ProjectEditorTree(
     }
     val dockManager = workspace.service<DockManager>()
     isDockFactoryRegistered = true
-    registerEditorDockFactory(tree = this, dockManager = dockManager, coroutineScope = coroutineScope)
+    val factoryScope = coroutineScope.childScope("DockableEditorContainerFactory")
+    dockManager.register(DockableEditorContainerFactory.TYPE, DockableEditorContainerFactory(this, factoryScope), factoryScope.asDisposable())
   }
 
   val component: JComponent?
