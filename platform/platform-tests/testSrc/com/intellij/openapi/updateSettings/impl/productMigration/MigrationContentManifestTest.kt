@@ -45,6 +45,12 @@ class MigrationContentManifestTest {
   }
 
   @Test
+  fun `offer without a width gets the width of the mockup`() {
+    // the mockup is 500 points wide with 32 points at each side, so the text is 436 points wide
+    assertEquals(500, valid(manifest(), Locale.ENGLISH).offer.width)
+  }
+
+  @Test
   fun `ready fields are parsed`() {
     val ready = valid(manifest(), Locale.ENGLISH).ready!!
     assertEquals("Unified IDE is ready", ready.title)

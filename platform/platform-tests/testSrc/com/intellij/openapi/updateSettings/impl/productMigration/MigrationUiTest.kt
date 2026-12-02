@@ -5,10 +5,14 @@ import com.intellij.ide.IdeBundle
 import com.intellij.openapi.application.productMigration.plainTextArea
 import com.intellij.openapi.application.productMigration.plainTextButton
 import com.intellij.openapi.application.productMigration.plainTextLink
+import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.JBFont
+import com.intellij.util.ui.JBUI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.awt.image.BufferedImage
 import javax.accessibility.AccessibleRole
 import javax.swing.plaf.basic.BasicHTML
 
@@ -38,5 +42,34 @@ class MigrationUiTest {
     assertEquals(generic, migrationReadyActionText(MigrationReadyTexts("Ready", "<HTML>Restart")))
     assertEquals("Restart to Update", migrationReadyActionText(MigrationReadyTexts("Ready", "Restart to Update")))
     assertEquals("Save && Restart __now", migrationReadyActionText(MigrationReadyTexts("Ready", "Save & Restart _now")))
+  }
+
+  @Test
+  fun `a benefit with no icon starts its text at the x of a benefit with an icon`() {
+    for (hasDetail in listOf(true, false)) {
+      val withIcon = migrationBenefitLead(EmptyIcon.create(16), hasDetail)
+      val withDot = migrationBenefitLead(null, hasDetail)
+      assertEquals("a benefit ${if (hasDetail) "with" else "without"} a second line", withIcon.preferredSize.width, withDot.preferredSize.width)
+    }
+  }
+
+  @Test
+  fun `a benefit with one line starts its text at the x of a benefit with two lines`() {
+    val icon = EmptyIcon.create(16)
+    assertEquals(migrationBenefitLead(icon, hasDetail = true).preferredSize.width, migrationBenefitLead(icon, hasDetail = false).preferredSize.width)
+  }
+
+  @Test
+  fun `the dot of a benefit with no icon is centered on the place of an icon`() {
+    val dot = migrationBenefitLead(null, hasDetail = true)
+    dot.size = dot.preferredSize
+    val image = BufferedImage(dot.width, dot.height, BufferedImage.TYPE_INT_ARGB)
+    val g = image.createGraphics()
+    dot.paint(g)
+    g.dispose()
+    val painted = (0 until image.width).filter { x -> (0 until image.height).any { y -> image.getRGB(x, y) ushr 24 != 0 } }
+    assertTrue("the dot is painted", painted.isNotEmpty())
+    // the icon of a benefit is 16 points wide and starts at the left edge of its column
+    assertEquals(JBUI.scale(8).toDouble(), (painted.first() + painted.last()) / 2.0, 1.5)
   }
 }

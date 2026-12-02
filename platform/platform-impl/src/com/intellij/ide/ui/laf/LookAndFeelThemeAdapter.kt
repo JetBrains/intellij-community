@@ -17,6 +17,7 @@ import com.intellij.util.ResourceUtil
 import com.intellij.util.SVGLoader
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBInsets
+import com.intellij.util.ui.StartupUiUtil
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.VisibleForTesting
 import java.awt.Font
@@ -289,7 +290,20 @@ fun setEarlyUiLaF() {
   UIManager.setLookAndFeel(laf)
 }
 
-private fun createRawNewUiDarkTheme(): UITheme {
+private fun createRawIslandsDarkTheme(): UITheme {
+  val classLoader = LookAndFeelThemeAdapter::class.java.classLoader
+  val data = readThemeResource("themes/islands/ManyIslandsDark.theme.json", classLoader)
+  // Islands Dark is a child of the New UI Dark
+  return UITheme.loadFromJson(parentTheme = createRawNewUiDarkBaseTheme(),
+                              data = data,
+                              themeId = "ManyIslandsDark",
+                              classLoader = classLoader,
+                              defaultDarkParent = null,
+                              defaultLightParent = null,
+                              warn = { message, error -> logger<LookAndFeelThemeAdapter>().warn(message, error) })
+}
+
+private fun createRawNewUiDarkBaseTheme(): UITheme {
   val classLoader = LookAndFeelThemeAdapter::class.java.classLoader
   val data = readThemeResource("themes/expUI/expUI_dark.theme.json", classLoader)
   // the parent is given, so the theme list of the application is not needed
@@ -303,7 +317,7 @@ private fun createRawNewUiDarkTheme(): UITheme {
 }
 
 /**
- * Sets the Dark theme of the New UI for a window that shows before the application exists.
+ * Sets the Islands Dark theme (a child of the New UI Dark) for a window that shows before the application exists.
  * Close the result after the window: it sets the previous look and feel again and removes the icon patchers of this theme.
  * `LafManager` removes only the patchers of its own theme.
  */
@@ -311,8 +325,10 @@ private fun createRawNewUiDarkTheme(): UITheme {
 fun setEarlyNewUiDarkLaF(): AutoCloseable {
   val previousLaf = UIManager.getLookAndFeel()
   val colorPatcherProvider = SVGLoader.colorPatcherProvider
-  val theme = createRawNewUiDarkTheme()
+  val theme = createRawIslandsDarkTheme()
   UIManager.setLookAndFeel(LookAndFeelThemeAdapter(createBaseLaF(), UIThemeLookAndFeelInfoImpl(theme)))
+  // `LafManager` sets the Inter font of the New UI; it does not exist yet, so the window would get the system font
+  initFontDefaults(UIManager.getLookAndFeelDefaults(), StartupUiUtil.getFontWithFallback("Inter", Font.PLAIN, 13f))
   return AutoCloseable {
     theme.patcher?.let(IconLoader::removePathPatcher)
     SVGLoader.colorPatcherProvider = colorPatcherProvider
