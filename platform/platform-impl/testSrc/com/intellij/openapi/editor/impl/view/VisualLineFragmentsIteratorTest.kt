@@ -12,6 +12,7 @@ import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.MockFontLayoutService
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.ui.scale.ScaleContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -220,8 +221,37 @@ internal class VisualLineFragmentsIteratorTest {
     val fragments = VisualLineFragmentsIterator.createAligned(editor.view, document, 0, false, rightAligned)
     assertEquals(rightAlignedStartX, fragments.first().startX.toDouble())
     val visualLines = VisualLinesIterator(editor, 0)
-    val lineFragments = VisualLineFragmentsIterator.createAligned(editor.view, document, visualLines, rightAligned)
+    val lineFragments = VisualLineFragmentsIterator.createAligned(
+      editor.view,
+      document,
+      visualLines,
+      rightAligned,
+    ) { ScaleContext.create(editor.contentComponent) }
     assertEquals(rightAlignedStartX, lineFragments.first().startX.toDouble())
+  }
+
+  @Test
+  fun `a line asks for the scale context once and only for an inlay`(): Unit = withEditor("abc\nde") { editor ->
+    editor.addInlay(1, 5)
+    editor.addInlay(2, 5)
+    var requests = 0
+    val visualLines = VisualLinesIterator(editor, 0)
+    val iterateLine = {
+      VisualLineFragmentsIterator.createAligned(
+        editor.view,
+        editor.document.documentText,
+        visualLines,
+        editor.stateSnapshot,
+      ) {
+        requests++
+        ScaleContext.create(editor.contentComponent)
+      }.count()
+    }
+    assertEquals(5, iterateLine())
+    assertEquals(1, requests, "the line with two inlays")
+    visualLines.advance()
+    assertEquals(1, iterateLine())
+    assertEquals(1, requests, "the line without an inlay")
   }
 
   @Test

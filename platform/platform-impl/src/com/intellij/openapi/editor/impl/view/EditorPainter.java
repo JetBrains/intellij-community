@@ -111,6 +111,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 
@@ -313,6 +314,8 @@ public final class EditorPainter implements TextDrawingCallback {
     private final Color myBackgroundColor;
     private final int myMarginColumns;
     private @Nullable ScaleContext myScaleContext; // null before the first pixel rounding
+    private @Nullable ScaleContext myComponentScaleContext; // null before the first alignment of a width in a line
+    private final Supplier<ScaleContext> myComponentScaleContextSupplier = this::componentScaleContext;
     private final CaretDataInView myCaretDataInView;
     private final boolean myRoundedHighlighting;
     /**
@@ -1504,6 +1507,18 @@ public final class EditorPainter implements TextDrawingCallback {
       return scaleContext;
     }
 
+    /**
+     * Gives the scale context of the editor component, which the line fragments of all visual lines of the paint share.
+     */
+    private ScaleContext componentScaleContext() {
+      ScaleContext scaleContext = myComponentScaleContext;
+      if (scaleContext == null) {
+        scaleContext = ScaleContext.create(myEditor.getContentComponent());
+        myComponentScaleContext = scaleContext;
+      }
+      return scaleContext;
+    }
+
     private void paintWhitespace(
       float x,
       int y,
@@ -2144,7 +2159,14 @@ public final class EditorPainter implements TextDrawingCallback {
       boolean marginReached = false;
       double visitStartX = myClip.getMinX() - myVisitMargin;
       double visitEndX = myClip.getMaxX() + myVisitMargin;
-      for (var fragment : VisualLineFragmentsIterator.createAligned(myView, myDocument, visLineIterator, myState)) {
+      var fragments = VisualLineFragmentsIterator.createAligned(
+        myView,
+        myDocument,
+        visLineIterator,
+        myState,
+        myComponentScaleContextSupplier
+      );
+      for (var fragment : fragments) {
         int fragmentStartOffset = fragment.getStartOffset();
         int start = fragmentStartOffset;
         int end = fragment.getEndOffset();
