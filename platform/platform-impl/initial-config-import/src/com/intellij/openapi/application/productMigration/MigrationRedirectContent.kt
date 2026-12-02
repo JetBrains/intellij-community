@@ -28,6 +28,7 @@ private val TEXT_KEYS = setOf(WINDOW_TITLE, TITLE, BODY, PRIMARY_BUTTON)
 
 private const val SOURCE_LOGO = "sourceLogo"
 private const val TARGET_LOGO = "targetLogo"
+private const val BACKGROUND = "background"
 
 /**
  * The texts of the redirect window after the migration, in one locale. Each text is plain text, not HTML.
@@ -38,7 +39,13 @@ class MigrationRedirectTexts(
   val title: @NlsSafe String,
   val body: @NlsSafe String,
   val primaryButton: @NlsSafe String,
+  /** The width of the redirect window in points. The client keeps it between [MIN_REDIRECT_WIDTH] and [MAX_REDIRECT_WIDTH]. */
+  val width: Int = DEFAULT_REDIRECT_WIDTH,
 )
+
+const val MIN_REDIRECT_WIDTH: Int = 420
+const val MAX_REDIRECT_WIDTH: Int = 600
+const val DEFAULT_REDIRECT_WIDTH: Int = 460
 
 /** Everything that the redirect window shows. The window loads nothing from the network. */
 @ApiStatus.Internal
@@ -46,6 +53,8 @@ class MigrationRedirectContent(
   val texts: MigrationRedirectTexts,
   val sourceLogo: MigrationImageData,
   val targetLogo: MigrationImageData,
+  /** The optional picture at the top right corner, behind the text. */
+  val background: MigrationImageData? = null,
 )
 
 /**
@@ -70,6 +79,7 @@ fun writeMigrationRedirectContent(content: MigrationRedirectContent?, file: Path
   val texts = content.texts
   val text = formatMigrationJson {
     writeNumberProperty("version", CONTENT_VERSION)
+    writeNumberProperty("width", texts.width.coerceIn(MIN_REDIRECT_WIDTH, MAX_REDIRECT_WIDTH))
     writeName("texts")
     writeStartObject()
     writeStringProperty(WINDOW_TITLE, texts.windowTitle)
@@ -81,6 +91,7 @@ fun writeMigrationRedirectContent(content: MigrationRedirectContent?, file: Path
     writeStartObject()
     writeImage(SOURCE_LOGO, content.sourceLogo)
     writeImage(TARGET_LOGO, content.targetLogo)
+    content.background?.let { writeImage(BACKGROUND, it) }
     writeEndObject()
   }
   Files.createDirectories(file.parent)
@@ -117,16 +128,18 @@ fun readMigrationRedirectContent(file: Path): MigrationRedirectContent? {
 
 private fun parseContent(text: String): MigrationRedirectContent {
   var version: Int? = null
+  var width: Int? = null
   val texts = HashMap<String, String?>()
   val images = HashMap<String, MigrationImageData>()
   parseMigrationJson(text) { parser, name ->
     when (name) {
       "version" -> version = parser.intOrNull()
+      "width" -> width = parser.intOrNull()
       "texts" -> readMigrationJsonObject(parser) { textParser, key ->
         if (key in TEXT_KEYS) texts[key] = textParser.stringOrNull() else textParser.skipChildren()
       }
       "images" -> readMigrationJsonObject(parser) { imageParser, key ->
-        if (key == SOURCE_LOGO || key == TARGET_LOGO) images[key] = readImage(imageParser, key) else imageParser.skipChildren()
+        if (key == SOURCE_LOGO || key == TARGET_LOGO || key == BACKGROUND) images[key] = readImage(imageParser, key, isBackground = key == BACKGROUND) else imageParser.skipChildren()
       }
       else -> parser.skipChildren()
     }
@@ -140,13 +153,15 @@ private fun parseContent(text: String): MigrationRedirectContent {
       title = text(TITLE),
       body = text(BODY),
       primaryButton = text(PRIMARY_BUTTON),
+      width = (width ?: DEFAULT_REDIRECT_WIDTH).coerceIn(MIN_REDIRECT_WIDTH, MAX_REDIRECT_WIDTH),
     ),
     sourceLogo = images[SOURCE_LOGO] ?: invalidMigrationJson("no 'images.${SOURCE_LOGO}'"),
     targetLogo = images[TARGET_LOGO] ?: invalidMigrationJson("no 'images.${TARGET_LOGO}'"),
+    background = images[BACKGROUND],
   )
 }
 
-private fun readImage(parser: JsonParser, name: String): MigrationImageData {
+private fun readImage(parser: JsonParser, name: String, isBackground: Boolean = false): MigrationImageData {
   var light: ByteArray? = null
   var dark: ByteArray? = null
   readMigrationJsonObject(parser) { variantParser, variant ->
@@ -157,18 +172,18 @@ private fun readImage(parser: JsonParser, name: String): MigrationImageData {
     }
   }
   return MigrationImageData(
-    light = checkedSvg(light ?: invalidMigrationJson("no 'images.${name}.light'"), "${name}.light"),
-    dark = checkedSvg(dark ?: invalidMigrationJson("no 'images.${name}.dark'"), "${name}.dark"),
+    light = checkedImage(light ?: invalidMigrationJson("no 'images.${name}.light'"), "${name}.light", isBackground),
+    dark = checkedImage(dark ?: invalidMigrationJson("no 'images.${name}.dark'"), "${name}.dark", isBackground),
   )
 }
 
-private fun checkedSvg(data: ByteArray, name: String): ByteArray {
+private fun checkedImage(data: ByteArray, name: String, isBackground: Boolean): ByteArray {
   try {
-    getSvgDocumentSize(data)
+    if (isBackground) checkMigrationBackground(data) else getSvgDocumentSize(data)
   }
   catch (e: Exception) {
     rethrowControlFlowException(e)
-    invalidMigrationJson("'images.${name}' is not an SVG image: ${e.message}")
+    invalidMigrationJson("'images.${name}' is not ${if (isBackground) "an SVG or a PNG image" else "an SVG image"}: ${e.message}")
   }
   return data
 }

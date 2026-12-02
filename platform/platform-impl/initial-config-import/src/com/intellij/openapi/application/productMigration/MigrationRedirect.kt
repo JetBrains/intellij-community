@@ -4,7 +4,6 @@
 package com.intellij.openapi.application.productMigration
 
 import com.intellij.diagnostic.rethrowControlFlowException
-import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.laf.setEarlyNewUiDarkLaF
 import com.intellij.idea.ApplicationStartArguments
 import com.intellij.idea.WellKnownCommand
@@ -13,14 +12,14 @@ import com.intellij.openapi.updateSettings.impl.MigrationKillSwitch
 import com.intellij.openapi.updateSettings.impl.installDialogCustomHeader
 import com.intellij.ui.AppUIUtil
 import com.intellij.ui.ColorUtil
-import com.intellij.ui.ComponentUtil
-import com.intellij.ui.JBColor
+import com.intellij.ui.PopupBorder
+import com.intellij.ui.WindowMoveListener
+import com.intellij.ui.WindowRoundedCornersManager
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.io.URLUtil
 import com.intellij.util.io.awaitExit
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
-import com.intellij.util.ui.GridBag
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
@@ -29,10 +28,8 @@ import kotlinx.coroutines.runInterruptible
 import org.jetbrains.annotations.ApiStatus
 import java.awt.BorderLayout
 import java.awt.Dialog
-import java.awt.FlowLayout
 import java.awt.Frame
-import java.awt.GridBagConstraints
-import java.awt.GridBagLayout
+import java.awt.Graphics
 import java.awt.Toolkit
 import java.awt.event.KeyEvent
 import java.nio.file.Files
@@ -41,8 +38,8 @@ import java.nio.file.Path
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JDialog
-import javax.swing.JLabel
 import javax.swing.JPanel
+import javax.swing.JRootPane
 import javax.swing.KeyStroke
 
 private val LOG = logger<MigrationRedirect>()
@@ -50,11 +47,7 @@ private val LOG = logger<MigrationRedirect>()
 private const val OPEN_TIMEOUT_SECONDS = 30L
 // a launcher that cannot start the IDE ends in about a second; the time delays the exit of each redirected start
 private const val LINUX_LAUNCHER_WAIT_MILLIS = 3_000L
-private const val CONTENT_WIDTH = 420
-private const val CONTENT_INSET = 24
-private const val LOGO_SIZE = 32
-// the size step of `JBFont.h3`
-private const val TITLE_SIZE_INCREASE = 3f
+// the window is 420 wide
 private const val WAIT_OPTION = "--wait"
 private val GUI_COMMANDS = setOf("diff", "merge")
 
@@ -284,7 +277,7 @@ fun showMigrationRedirect(
     lookAndFeel = setLookAndFeel()
     // the logo variant follows the real background of the look and feel
     val isDark = ColorUtil.isDark(UIUtil.getPanelBackground())
-    val logoSize = JBUI.scale(LOGO_SIZE)
+    val logoSize = JBUI.scale(MIGRATION_LOGO_SIZE)
     val sourceLogo = migrationSvgIcon(content.sourceLogo, logoSize, logoSize, isDark)
     val targetLogo = migrationSvgIcon(content.targetLogo, logoSize, logoSize, isDark)
     LOG.info("the migration redirect window is shown")
@@ -377,30 +370,27 @@ private class MigrationRedirectWindow(
     primary.font = textFont
 
     val bar = JPanel(BorderLayout()).apply {
-      border = JBUI.Borders.compound(JBUI.Borders.customLineTop(JBColor.border()), JBUI.Borders.empty(12, 20))
+      border = JBUI.Borders.empty(8, MIGRATION_SIDE_INSET, 16, MIGRATION_SIDE_INSET)
       add(primary, BorderLayout.EAST)
     }
 
-    val width = maxOf(JBUI.scale(CONTENT_WIDTH), bar.preferredSize.width - JBUI.scale(2 * CONTENT_INSET))
-    val logos = JPanel(FlowLayout(FlowLayout.LEFT, JBUI.scale(8), 0)).apply {
-      isOpaque = false
-      add(JLabel(sourceLogo))
-      add(JLabel(AllIcons.General.ArrowRight))
-      add(JLabel(targetLogo))
-    }
-    val body = plainTextArea(texts.body, textFont, width).apply {
-      foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND
-    }
-    val message = JPanel(GridBagLayout()).apply {
-      border = JBUI.Borders.empty(CONTENT_INSET, CONTENT_INSET, 20, CONTENT_INSET)
-      val gridBag = GridBag().setDefaultAnchor(GridBagConstraints.WEST)
-      add(logos, gridBag.nextLine().insetBottom(JBUI.scale(16)))
-      add(plainTextArea(texts.title, textFont.biggerOn(TITLE_SIZE_INCREASE).asBold(), width), gridBag.nextLine().insetBottom(JBUI.scale(8)))
-      add(body, gridBag.nextLine())
+    val width = maxOf(JBUI.scale(texts.width - 2 * MIGRATION_SIDE_INSET), bar.preferredSize.width - JBUI.scale(2 * MIGRATION_SIDE_INSET))
+    val message = migrationHeaderPanel(sourceLogo, targetLogo, texts.title, texts.body, width).apply {
+      border = JBUI.Borders.empty(MIGRATION_TOP_INSET, MIGRATION_SIDE_INSET, 24, MIGRATION_SIDE_INSET)
     }
 
+    // the picture is drawn under the text, at the top right corner, as in the offer window
+    val isDark = ColorUtil.isDark(UIUtil.getPanelBackground())
+    val background = content.background?.let { MigrationBackground(it) { isDark } }
+    val center = object : JPanel(BorderLayout()) {
+      override fun paintComponent(g: Graphics) {
+        super.paintComponent(g)
+        background?.paint(this, g, this.width, this.height)
+      }
+    }.apply { add(message, BorderLayout.CENTER) }
+
     contentPane = JPanel(BorderLayout()).apply {
-      add(message, BorderLayout.CENTER)
+      add(center, BorderLayout.CENTER)
       add(bar, BorderLayout.SOUTH)
     }
 
@@ -409,11 +399,15 @@ private class MigrationRedirectWindow(
                                     JComponent.WHEN_IN_FOCUSED_WINDOW)
     // the getter creates the context; the protected AWT field of the same name stays null until then
     getAccessibleContext().accessibleDescription = texts.body
-    // on macOS, the native title bar follows the dark look and feel, not the appearance of the system
-    ComponentUtil.decorateWindowHeader(rootPane)
-    if (customHeader && installDialogCustomHeader(this)) {
-      isResizable = false
-    }
+    // no title bar, as the offer window: a card with a thin border that moves by its content, and Esc as the way out
+    isUndecorated = true
+    rootPane.windowDecorationStyle = JRootPane.NONE
+    rootPane.border = PopupBorder.Factory.create(true, true)
+    WindowMoveListener(contentPane as JComponent).installTo(contentPane as JComponent)
+    pack()
+    setLocationRelativeTo(null)
+    // the rounded corners need the services of the platform, so a failure leaves square corners and does not stop the window
+    runCatching { WindowRoundedCornersManager.setRoundedCorners(this) }
   }
 
   private fun close(choice: MigrationRedirectChoice) {

@@ -1,0 +1,91 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.openapi.application.productMigration
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.nio.file.Path
+import javax.imageio.ImageIO
+
+/** The background picture of the migration windows: the size check of a PNG and the read of the picture from the content file. */
+internal class MigrationBackgroundTest {
+  @TempDir
+  lateinit var dir: Path
+
+  private fun png(width: Int, height: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", out)
+    return out.toByteArray()
+  }
+
+  private val svg = """<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>""".toByteArray()
+
+  private val logo = MigrationImageData(svg, svg)
+
+  private fun content(background: MigrationImageData?) =
+    MigrationRedirectContent(MigrationRedirectTexts("Title", "Heading", "Body", "Go"), logo, logo, background)
+
+  @Test
+  fun `the size of a PNG is read from its header`() {
+    val size = readMigrationPngSize(png(1000, 878))
+    assertThat(size.width).isEqualTo(1000)
+    assertThat(size.height).isEqualTo(878)
+  }
+
+  @Test
+  fun `a PNG on the limit is accepted`() {
+    checkMigrationBackground(png(1200, 1200))
+  }
+
+  @Test
+  fun `a PNG wider than the limit is rejected`() {
+    assertThatThrownBy { checkMigrationBackground(png(1201, 100)) }.hasMessageContaining("1201x100")
+  }
+
+  @Test
+  fun `a PNG higher than the limit is rejected`() {
+    assertThatThrownBy { checkMigrationBackground(png(100, 1201)) }.hasMessageContaining("100x1201")
+  }
+
+  @Test
+  fun `bytes that only start like a PNG are rejected`() {
+    val broken = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 1, 2, 3, 4, 5, 6)
+    assertThatThrownBy { checkMigrationBackground(broken) }.isInstanceOf(IllegalArgumentException::class.java)
+  }
+
+  @Test
+  fun `an SVG is accepted and text is rejected`() {
+    checkMigrationBackground(svg)
+    assertThatThrownBy { checkMigrationBackground("not a picture".toByteArray()) }.isInstanceOf(Exception::class.java)
+  }
+
+  @Test
+  fun `a PNG background survives the content file`() {
+    val picture = png(600, 400)
+    val file = dir.resolve("migration-redirect.json")
+    writeMigrationRedirectContent(content(MigrationImageData(picture, picture)), file)
+    val read = readMigrationRedirectContent(file)
+    assertThat(read?.background?.light).isEqualTo(picture)
+    assertThat(read?.background?.dark).isEqualTo(picture)
+  }
+
+  @Test
+  fun `a content file without a background has none`() {
+    val file = dir.resolve("migration-redirect.json")
+    writeMigrationRedirectContent(content(null), file)
+    val read = readMigrationRedirectContent(file)
+    assertThat(read).isNotNull
+    assertThat(read?.background).isNull()
+  }
+
+  @Test
+  fun `a content file with an oversized PNG background is not valid`() {
+    val picture = png(1300, 100)
+    val file = dir.resolve("migration-redirect.json")
+    writeMigrationRedirectContent(content(MigrationImageData(picture, picture)), file)
+    assertThat(readMigrationRedirectContent(file)).isNull()
+  }
+}
