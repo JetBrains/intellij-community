@@ -11098,6 +11098,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/memberVisibilityCanBePrivate/constructorParam.kt");
         }
 
+        @TestMetadata("constructorParamDisabledForDataClass.kt")
+        public void testConstructorParamDisabledForDataClass() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/memberVisibilityCanBePrivate/constructorParamDisabledForDataClass.kt");
+        }
+
         @TestMetadata("interdependentProperties.kt")
         public void testInterdependentProperties() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/memberVisibilityCanBePrivate/interdependentProperties.kt");

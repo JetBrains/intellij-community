@@ -61,28 +61,28 @@ class K2MemberVisibilityCanBePrivateInspection : AbstractKotlinInspection() {
         return object : KtVisitorVoid() {
             override fun visitProperty(property: KtProperty) {
                 super.visitProperty(property)
-                if (!property.isLocal && canBePrivate(property)) {
+                if (!property.isLocal && canBePrivate(property, isOnTheFly)) {
                     registerProblem(holder, property)
                 }
             }
 
             override fun visitNamedFunction(function: KtNamedFunction) {
                 super.visitNamedFunction(function)
-                if (canBePrivate(function)) {
+                if (canBePrivate(function, isOnTheFly)) {
                     registerProblem(holder, function)
                 }
             }
 
             override fun visitParameter(parameter: KtParameter) {
                 super.visitParameter(parameter)
-                if (parameter.isConstructorDeclaredProperty() && canBePrivate(parameter)) {
+                if (parameter.isConstructorDeclaredProperty() && canBePrivate(parameter, isOnTheFly)) {
                     registerProblem(holder, parameter)
                 }
             }
         }
     }
 
-    private fun canBePrivate(declaration: KtNamedDeclaration): Boolean {
+    private fun canBePrivate(declaration: KtNamedDeclaration, isOnTheFly: Boolean): Boolean {
         analyze(declaration) {
             if (declaration.hasModifier(KtTokens.PRIVATE_KEYWORD) || declaration.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return false
             if (KotlinPsiHeuristics.hasNonSuppressAnnotations(declaration)) return false
@@ -103,6 +103,12 @@ class K2MemberVisibilityCanBePrivateInspection : AbstractKotlinInspection() {
                     }
                 )
             ) return false
+
+            if (isOnTheFly &&
+                declaration is KtParameter &&
+                declaration.containingClassOrObject?.isData() == true) {
+                return false
+            }
 
             if (!declaration.canBePrivate()) return false
 
