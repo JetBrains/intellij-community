@@ -17,9 +17,11 @@ import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyNamedParameter
 import com.jetbrains.python.psi.types.TypeEvalContext
+import com.jetbrains.python.testing.pyTestFixtures.PyTextFixtureTypeProvider
 import com.jetbrains.python.testing.pyTestFixtures.isFixture
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -83,6 +85,33 @@ class PyTestFixtureLookupWorkTest : PyCodeInsightTestCase() {
       documentManager.commitDocument(document)
     }
     assertEquals(listOf(true, true, true), fixtures())
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94431"], classes = [PyTextFixtureTypeProvider::class])
+  fun `the types of the parameters scan no fixture when pytest is missing and is not the runner`() {
+    TestRunnerService.getInstance(myFixture.module).selectedFactory = originalFactory
+    assertEquals(0L, fixtureScansOfParameterTypes())
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94431"], classes = [PyTextFixtureTypeProvider::class])
+  fun `the types of the parameters scan the fixtures when pytest is in the project`() {
+    TestRunnerService.getInstance(myFixture.module).selectedFactory = originalFactory
+    runInEdtAndWait { myFixture.addFileToProject("pytest.py", "def fixture(function): return function") }
+    assertTrue(fixtureScansOfParameterTypes() > 0)
+  }
+
+  private fun fixtureScansOfParameterTypes(): Long {
+    val file = myFixture.configureByText("test_numbers.py", "class TestNumbers:\n    def number(self): ...\n    def test_number(self, number): ...\n")
+    IdempotenceChecker.disableRandomChecksUntil(myFixture.testRootDisposable)
+    val counts = PyCodeInsightCounters.countOnCurrentThread {
+      runReadActionBlocking {
+        val context = TypeEvalContext.codeAnalysis(file.project, file)
+        PsiTreeUtil.findChildrenOfType(file, PyNamedParameter::class.java).forEach { context.getType(it) }
+      }
+    }
+    return counts.getValue(Counter.PYTEST_FIXTURE_SCANS)
   }
 
   private fun configureTests(): PyFile {

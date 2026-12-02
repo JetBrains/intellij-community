@@ -35,13 +35,16 @@ import com.jetbrains.python.psi.PyParameter
 import com.jetbrains.python.psi.PyStringLiteralExpression
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.resolve.ImportedResolveResult
+import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder
+import com.jetbrains.python.psi.resolve.isPackageKnownMissing
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeProviderBase
 import com.jetbrains.python.psi.types.PyUnionType
 import com.jetbrains.python.psi.types.TypeEvalContext
+import com.jetbrains.python.testing.PyModuleTestRunnerQuery
 import com.jetbrains.python.testing.isTestElement
 import org.jetbrains.annotations.ApiStatus
 
@@ -125,9 +128,14 @@ class PyTestFixtureReference(pyElement: PsiElement, fixture: PyTestFixture, priv
 private const val FIXTURE_REQUEST_CLASS = "_pytest.fixtures.FixtureRequest"
 private const val SUB_REQUEST_CLASS = "_pytest.fixtures.SubRequest"
 
+private val PYTEST_SPEC = PackageAvailabilitySpec("pytest", "pytest", "_pytest")
+
 class PyTextFixtureTypeProvider : PyTypeProviderBase() {
   override fun getParameterType(param: PyNamedParameter, func: PyFunction, context: TypeEvalContext): Ref<PyType>? {
     if (!context.maySwitchToAST(func)) {
+      return null
+    }
+    if (isPackageKnownMissing(func, PYTEST_SPEC) && !PyModuleTestRunnerQuery.getInstance().isPyTestEnabled(func)) {
       return null
     }
     if (param.name == REQUEST_FIXTURE) {
@@ -152,7 +160,7 @@ class PyTextFixtureTypeProvider : PyTypeProviderBase() {
   private fun getRequestFixtureType(func: PyFunction, context: TypeEvalContext): Ref<PyType>? {
     val requestClassQName = when {
       func.isFixture() -> SUB_REQUEST_CLASS
-      isTestElement(func, ThreeState.NO, context) && ModuleUtilCore.findModuleForPsiElement(func)?.let(::isPyTestEnabled) == true ->
+      isTestElement(func, ThreeState.NO, context) && PyModuleTestRunnerQuery.getInstance().isPyTestEnabled(func) ->
         FIXTURE_REQUEST_CLASS
       else -> return null
     }

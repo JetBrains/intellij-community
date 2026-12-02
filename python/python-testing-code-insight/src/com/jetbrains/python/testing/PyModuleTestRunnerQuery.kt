@@ -20,6 +20,9 @@ interface PyModuleTestRunnerQuery {
    */
   fun isPyTestEnabled(module: Module): Boolean
 
+  /** [isPyTestEnabled] for the module that the Python project of [anchor] resides on. `false` outside every Python project. */
+  fun isPyTestEnabled(anchor: PsiElement): Boolean
+
   /**
    * `true` if only the subclasses of `TestCase` are tests, as the "unittest" runner requires.
    * [explicit] other than [ThreeState.UNSURE] is the answer. [ThreeState.UNSURE] reads the runner of the module of [anchor].

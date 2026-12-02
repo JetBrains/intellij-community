@@ -29,6 +29,7 @@ import com.jetbrains.python.psi.PyPsiFacade;
 import com.jetbrains.python.psi.PyStringLiteralExpression;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
+import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec;
 import com.jetbrains.python.psi.resolve.PyResolveImportUtil;
 import com.jetbrains.python.psi.types.PyClassTypeImpl;
 import com.jetbrains.python.psi.types.PyType;
@@ -51,6 +52,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.jetbrains.python.psi.resolve.PackageAvailabilityKt.isPackageKnownMissing;
 import static com.jetbrains.python.psi.types.PyTypeUtilKt.isUnknown;
 
 /**
@@ -67,6 +69,9 @@ public final class NumpyDocStringTypeProvider extends PyTypeProviderBase {
   public static final String NDARRAY = "numpy.core.multiarray.ndarray";
 
   private static final String NDARRAY_OR_ITERABLE = NDARRAY + " or collections.abc.Iterable or int or long or float";
+
+  /** The packages that {@link #isInsideNumPy} accepts. matplotlib and SciPy need NumPy. */
+  private static final PackageAvailabilitySpec NUMPY_SPEC = new PackageAvailabilitySpec("numpy", "numpy", "matplotlib", "scipy");
 
   static {
     NUMPY_ALIAS_TO_REAL_TYPE.put("ndarray", NDARRAY);
@@ -365,7 +370,11 @@ public final class NumpyDocStringTypeProvider extends PyTypeProviderBase {
       }
     }
 
-    return isInsideNumPy(element);
+    return isInsideInstalledNumPy(element);
+  }
+
+  private static boolean isInsideInstalledNumPy(@NotNull PsiElement element) {
+    return !isPackageKnownMissing(element, NUMPY_SPEC) && isInsideNumPy(element);
   }
 
   private static PyPsiFacade getPsiFacade(@NotNull PsiElement anchor) {
@@ -493,7 +502,7 @@ public final class NumpyDocStringTypeProvider extends PyTypeProviderBase {
   @Override
   public Ref<PyType> getReferenceType(@NotNull PsiElement referenceTarget, @NotNull TypeEvalContext context, @Nullable PsiElement anchor) {
     if (referenceTarget instanceof PyFunction) {
-      if (NumpyUfuncs.isUFunc(((PyFunction)referenceTarget).getName()) && isInsideNumPy(referenceTarget)) {
+      if (NumpyUfuncs.isUFunc(((PyFunction)referenceTarget).getName()) && isInsideInstalledNumPy(referenceTarget)) {
         // we intentionally looking here for the user stub class
         PyPsiFacade facade = PyPsiFacade.getInstance(referenceTarget.getProject());
         final PyClass uFuncClass = facade.createClassByQName("numpy.core.ufunc", referenceTarget);

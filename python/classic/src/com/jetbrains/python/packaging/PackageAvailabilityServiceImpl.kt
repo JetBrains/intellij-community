@@ -3,19 +3,27 @@ package com.jetbrains.python.packaging
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.QualifiedName
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.configuration.findModuleInterpreterIfReady
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.packaging.management.PythonPackageManager
+import com.jetbrains.python.packaging.management.PythonPackageManagerService
+import com.jetbrains.python.psi.PyExpressionCodeFragment
+import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.resolve.PackageAvailabilityService
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec
 import com.jetbrains.python.psi.resolve.PyResolveCachesInvalidator
+import com.jetbrains.python.psi.resolve.fromFoothold
 import com.jetbrains.python.psi.resolve.fromInterpreter
 import com.jetbrains.python.psi.resolve.resolveQualifiedName
 import com.jetbrains.python.pyi.PyiFile
@@ -88,6 +96,27 @@ internal class PackageAvailabilityServiceImpl : PackageAvailabilityService {
     val normalizedName = PyPackageName.from(packageName)
     return PythonPackageManager.forPythonInterpreter(interpreter).listInstalledPackagesSnapshot()
       .firstOrNull { it.normalizedName == normalizedName }?.version
+  }
+
+  override fun isPackageKnownMissing(anchor: PsiElement, spec: PackageAvailabilitySpec): Boolean {
+    val containingFile = anchor.containingFile ?: return false
+    // A code fragment is new at each call, and its resolve has no path cache. Its context file holds the answer.
+    val file = if (containingFile is PyExpressionCodeFragment) containingFile.context?.containingFile ?: return false else containingFile
+    return CachedValuesManager.getCachedValue(file, spec.missingCacheKey) {
+      CachedValueProvider.Result.create(computeMissing(file, spec), *PyResolveCachesInvalidator.getInstance(file.project).pathCacheDependencies)
+    }
+  }
+
+  private fun computeMissing(file: PsiFile, spec: PackageAvailabilitySpec): Boolean {
+    PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.PACKAGE_MISSING_COMPUTATIONS)
+    val interpreter = PyBuiltinCache.findInterpreterForFile(file) ?: return false
+    val packageManager = file.project.service<PythonPackageManagerService>().cachedFor(interpreter)
+    val normalizedName = PyPackageName.from(spec.packageName)
+    if (packageManager != null && packageManager.listInstalledPackagesSnapshot().any { it.normalizedName == normalizedName }) {
+      return false
+    }
+    val context = fromFoothold(file).copyWithMembers()
+    return spec.fqns.none { resolveQualifiedName(QualifiedName.fromDottedString(it), context).isNotEmpty() }
   }
 
   private fun isPackageInstalledInPackageManager(project: Project, interpreter: PythonInterpreter, packageName: String): Boolean {
