@@ -1927,6 +1927,28 @@ class PyNarrowingTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class StructuralTypeNarrowing {
     @Test
+    @TestFor(issues = ["PY-94683"])
+    @TestInspections(enableInspections = [PyTypeCheckerInspection::class])
+    fun `equality after membership in literals of an unannotated parameter`() = test("""
+      def f(model):
+          if model in ('a', 'b'):
+              pass
+          expr = model
+      #   └ TYPE Literal['a', 'b'] | {__eq__}
+          if model == 'b':
+              pass
+          if 'b' == model:
+              pass
+          model += 'c'
+
+      def g(model):
+          if model in ('a', 'b'):
+              pass
+          model + 1
+      #         └ WARNING '+' is not supported between 'Literal['a', 'b']' and 'Literal[1]'
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-85030"])
     fun `structural attribute access after narrowing and reassignment in if`() = test("""
       def f(p):

@@ -121,6 +121,7 @@ import com.jetbrains.python.psi.types.PyParamSpecType
 import com.jetbrains.python.psi.types.PyPositionalVariadicType
 import com.jetbrains.python.psi.types.PySelfType
 import com.jetbrains.python.psi.types.PySentinelType
+import com.jetbrains.python.psi.types.PyStructuralType
 import com.jetbrains.python.psi.types.PyTupleType
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeChecker
@@ -1381,8 +1382,8 @@ open class PyTypeCheckerInspection : PyInspection() {
 
       if (lhsType !is PyUnionType && rhsType !is PyUnionType) return false
 
-      val leftTypes = lhsType?.strictUnionSequence()?.filterNotNull()?.filterNot { it.containsAny(context = myTypeEvalContext) }?.toList().orEmpty()
-      val rightTypes = rhsType?.strictUnionSequence()?.filterNotNull()?.filterNot { it.containsAny(context = myTypeEvalContext) }?.toList().orEmpty()
+      val leftTypes = lhsType?.strictUnionSequence()?.filterNotNull()?.filterNot { isUnknownOperand(it) }?.toList().orEmpty()
+      val rightTypes = rhsType?.strictUnionSequence()?.filterNotNull()?.filterNot { isUnknownOperand(it) }?.toList().orEmpty()
       if (leftTypes.isEmpty() || rightTypes.isEmpty()) return false
 
       val operatorElement = callSite.nameElement?.psi ?: return false
@@ -1426,6 +1427,10 @@ open class PyTypeCheckerInspection : PyInspection() {
       return reportUnsupportedOperandCombinations(operatorText, operatorElement, directCandidates, reflectedCandidates,
                                                   unsupportedPairs, directOperators, reflectedOperators)
     }
+
+    /** A structural type inferred from the usages of a parameter knows no signatures of its operators, so it counts as unknown. */
+    private fun isUnknownOperand(type: PyType): Boolean =
+      type.containsAny(context = myTypeEvalContext) || type is PyStructuralType && type.isInferredFromUsages
 
     /**
      * The (left member, right member) combinations for which neither a direct operator on the left member
