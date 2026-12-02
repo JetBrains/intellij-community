@@ -207,7 +207,7 @@ class ContainerDeploymentTest {
     ExpectedFailure(EngineResult.Unsupported, Reason.UNSUPPORTED, "Test engine"),
     ExpectedFailure(EngineResult.MissingPrerequisite("The Docker engine does not run."), Reason.MISSING_PREREQUISITE, "does not run"),
     ExpectedFailure(EngineResult.MissingContainer, Reason.MISSING_CONTAINER, SHORT_ID),
-    ExpectedFailure(EngineResult.Failure(1, "permission denied\n"), Reason.FAILURE, "exit code 1: permission denied"),
+    ExpectedFailure(EngineResult.Failure(1, "permission denied\n"), Reason.FAILURE, "exit code 1.\npermission denied"),
     ExpectedFailure(EngineResult.Failure(null, "the environment is gone"), Reason.FAILURE, "the environment is gone"),
   )
 

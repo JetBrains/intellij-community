@@ -118,12 +118,17 @@ internal fun <T> EngineResult<T>.valueOrThrow(connection: EngineConnection, desc
     )
     is EngineResult.MissingPrerequisite -> throw unavailable(Reason.MISSING_PREREQUISITE, reason)
     EngineResult.MissingContainer -> throw missingContainer(connection, descriptor)
-    is EngineResult.Failure -> throw unavailable(
+    is EngineResult.Failure -> throw ContainerEelUnavailableException(
       Reason.FAILURE,
-      when (val code = exitCode) {
-        null -> ContainerEngineEelBundle.message("container.engine.failed.no.exit.code", connection.name, stderr.trim())
-        else -> ContainerEngineEelBundle.message("container.engine.failed", connection.name, code.toString(), stderr.trim())
-      },
+      ContainerFailure(
+        summaryOf(Reason.FAILURE),
+        when (val code = exitCode) {
+          null -> ContainerEngineEelBundle.message("container.engine.failed.no.exit.code", connection.name)
+          else -> ContainerEngineEelBundle.message("container.engine.failed", connection.name, code.toString())
+        },
+        outputTail(stderr),
+      ),
+      null,
     )
   }
 

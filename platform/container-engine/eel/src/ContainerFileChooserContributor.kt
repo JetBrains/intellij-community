@@ -14,6 +14,7 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.ContainerState
 import com.intellij.platform.containerEngine.EngineConnection
+import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
 import com.intellij.platform.eel.EelUnavailableException
@@ -64,19 +65,31 @@ internal class ContainerFileChooserContributor private constructor(tab: Containe
 @ApiStatus.Internal
 fun createContainerFileChooserContributor(): ContainerRootsContributor = ContainerFileChooserContributor()
 
-/** The mount failures of the container roots, see [ContainerFileChooserTab]. */
+/**
+ * What the "Containers" tab knows about one root of its last [UniversalFileChooserContributor.getRoots].
+ *
+ * @property connectionId the ID of the saved engine connection of the container.
+ * @property connectionName the name of that connection.
+ * @property image the image of the container, or null when the engine does not give it.
+ * @property failure the last failed deployment in the container, or null when the root has no failure.
+ */
 @ApiStatus.Internal
-interface ContainerRootFailures {
-  /**
-   * Returns the full message of the last failed deployment in the container of the root [rootId], or null when the root has no failure.
-   * The comment of the root shows only a short summary of the message.
-   */
-  fun failureOf(rootId: String): @Nls String?
-}
+data class ContainerRootInfo(
+  val connectionId: EngineConnectionId,
+  val connectionName: @NlsSafe String,
+  val image: @NlsSafe String?,
+  val failure: ContainerFailure?,
+)
 
-/** The "Containers" tab of the universal file chooser, with the mount failures of its roots. See [createContainerFileChooserContributor]. */
+/** The "Containers" tab of the universal file chooser, with the data of its roots. See [createContainerFileChooserContributor]. */
 @ApiStatus.Internal
-interface ContainerRootsContributor : UniversalFileChooserContributor, ContainerRootFailures
+interface ContainerRootsContributor : UniversalFileChooserContributor {
+  /**
+   * Returns the data of the root [rootId] of the last [getRoots], or null when the last listing did not give that root.
+   * The comment of a failed root shows only [ContainerFailure.summary].
+   */
+  fun rootInfoOf(rootId: String): ContainerRootInfo?
+}
 
 /**
  * The IJent sessions of the container roots. Production code uses [PlatformContainerChooserSessions]. A test gives a fake.
@@ -117,8 +130,8 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  * The next mount deploys again.
  *
  * The chooser shows no error of [mountVirtualRoot] to the user. So when the deployment fails, [mountVirtualRoot] keeps the
- * message of the failure. Each next [getRoots] shows the root with an error icon and a short summary of the message as the comment,
- * see [summarizeContainerFailure]. [failureOf] gives the full message.
+ * [ContainerFailure]. Each next [getRoots] shows the root with an error icon and [ContainerFailure.summary] as the comment.
+ * [rootInfoOf] gives the full failure. A healthy root has the connection name as the comment.
  * The failure stays until the next mount attempt of the root, or until [getRoots] no longer lists the container.
  *
  * The root ID is the root path of the container, see [ContainerEelRoots.descriptorOf].
@@ -129,11 +142,11 @@ internal class ContainerFileChooserTab(
   private val listTimeout: Duration,
   private val progress: ContainerProgress,
 ) : ContainerRootsContributor {
-  /** The key is the root ID. The value is the message of the last failed deployment of [mountVirtualRoot]. */
-  private val mountFailures = ConcurrentHashMap<String, @Nls String>()
+  /** The key is the root ID. The value is the last failed deployment of [mountVirtualRoot]. */
+  private val mountFailures = ConcurrentHashMap<String, ContainerFailure>()
 
-  /** The key is the root ID. The value is the container name of the last [getRoots]. The progress of [mount] shows it. */
-  private val containerNames = ConcurrentHashMap<String, @NlsSafe String>()
+  /** The key is the root ID. The value is the container of the last [getRoots]. [rootInfoOf] and the progress of [mount] read it. */
+  private val listedContainers = ConcurrentHashMap<String, ListedContainer>()
 
   override val tabTitle: String
     get() = ContainerEngineEelBundle.message("file.chooser.tab.title")
@@ -143,15 +156,19 @@ internal class ContainerFileChooserTab(
     val containers = coroutineScope {
       connections.map { connection -> async { runningContainers(connection) } }.awaitAll()
     }.flatten()
-    val listedIds = containers.mapTo(HashSet()) { it.descriptor.rootPathString }
+    val listedIds = containers.mapTo(HashSet()) { it.rootId }
     mountFailures.keys.retainAll(listedIds)
+    listedContainers.keys.retainAll(listedIds)
     containers
-      .map { container -> container.toRoot(mountFailures[container.descriptor.rootPathString]) }
-      .sortedWith(ROOT_ORDER)
-      .onEach { root -> containerNames[root.id] = root.presentation.presentableName }
+      .sortedWith(CONTAINER_ORDER)
+      .onEach { container -> listedContainers[container.rootId] = container }
+      .map { container -> container.toRoot(mountFailures[container.rootId]) }
   }
 
-  override fun failureOf(rootId: String): @Nls String? = mountFailures[rootId]
+  override fun rootInfoOf(rootId: String): ContainerRootInfo? {
+    val container = listedContainers[rootId] ?: return null
+    return ContainerRootInfo(container.connection.id, container.connection.name, container.snapshot.image, mountFailures[rootId])
+  }
 
   override suspend fun getFilteredRoots(path: Path): List<Root> {
     val descriptor = descriptorOrNull(path) ?: return emptyList()
@@ -174,7 +191,7 @@ internal class ContainerFileChooserTab(
   override suspend fun mount(path: Path) {
     val descriptor = descriptorOrNull(path) ?: return
     mountFailures.remove(descriptor.rootPathString)
-    val name = containerNames[descriptor.rootPathString] ?: descriptor.containerId
+    val name = listedContainers[descriptor.rootPathString]?.name ?: descriptor.containerId
     if (!progress.run(name) { sessions.connect(descriptor) }) {
       LOG.info("The user cancelled the deployment in the container root ${descriptor.rootPathString}")
     }
@@ -190,9 +207,14 @@ internal class ContainerFileChooserTab(
         return null
       }
     }
+    catch (e: ContainerEelUnavailableException) {
+      LOG.warn("Cannot open the container root ${virtualRoot.id}", e)
+      mountFailures[virtualRoot.id] = e.failure
+      return null
+    }
     catch (e: EelUnavailableException) {
       LOG.warn("Cannot open the container root ${virtualRoot.id}", e)
-      mountFailures[virtualRoot.id] = e.localizedMessage ?: e.message
+      mountFailures[virtualRoot.id] = ContainerFailure(ContainerEngineEelBundle.message("container.summary.unknown"), e.localizedMessage ?: e.message)
       return null
     }
     return Path.of(descriptor.rootPathString)
@@ -206,7 +228,11 @@ internal class ContainerFileChooserTab(
     if (environment.connections().isNullOrEmpty()) ContainerEngineEelBundle.message("file.chooser.no.connections")
     else ContainerEngineEelBundle.message("file.chooser.no.running.containers")
 
-  private class ListedContainer(val connection: EngineConnection, val snapshot: ContainerSnapshot, val descriptor: ContainerEelDescriptor)
+  private class ListedContainer(val connection: EngineConnection, val snapshot: ContainerSnapshot, val descriptor: ContainerEelDescriptor) {
+    val rootId: String get() = descriptor.rootPathString
+
+    val name: @NlsSafe String get() = snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId }
+  }
 
   /** Returns the running containers of [connection]. A failure gives an empty list and a log line. */
   private suspend fun runningContainers(connection: EngineConnection): List<ListedContainer> {
@@ -253,15 +279,12 @@ internal class ContainerFileChooserTab(
     return ListedContainer(connection, snapshot, descriptor)
   }
 
-  private fun ListedContainer.toRoot(failure: @Nls String?): Root {
-    val rootPath = descriptor.rootPathString
-    val name = snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId }
+  private fun ListedContainer.toRoot(failure: ContainerFailure?): Root {
     val icon: Icon = if (failure != null) AllIcons.General.Error else CONTAINER_ICON
-    val comment = failure?.let(::summarizeContainerFailure)?.ifEmpty { null } ?: connection.name
     return Root(
-      id = rootPath,
-      presentation = Presentation(presentableName = name, icon = icon, comment = comment),
-      path = if (sessions.isConnected(descriptor)) Path.of(rootPath) else null,
+      id = rootId,
+      presentation = Presentation(presentableName = name, icon = icon, comment = failure?.summary ?: connection.name),
+      path = if (sessions.isConnected(descriptor)) Path.of(rootId) else null,
     )
   }
 
@@ -269,9 +292,9 @@ internal class ContainerFileChooserTab(
     private val LOG = logger<ContainerFileChooserTab>()
 
     /** The order of the roots: by the container name, and then by the connection name. Both comparisons ignore the case. */
-    private val ROOT_ORDER: Comparator<Root> =
-      compareBy<Root, String>(String.CASE_INSENSITIVE_ORDER) { it.presentation.presentableName }
-        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.presentation.comment.orEmpty() }
+    private val CONTAINER_ORDER: Comparator<ListedContainer> =
+      compareBy<ListedContainer, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.connection.name }
 
     /** The platform has no icon of a Podman container. The Docker file type icon is the closest container icon of the platform. */
     private val CONTAINER_ICON: Icon get() = AllIcons.FileTypes.Docker
@@ -306,19 +329,3 @@ internal class ContainerFileChooserTab(
  */
 internal val CONTAINER_LIST_TIMEOUT: Duration = 10.seconds
 
-/**
- * The maximum length of the summary of [summarizeContainerFailure], with the ellipsis.
- * The first line of each message of a known cause in [agentExitMessage] fits in it.
- */
-internal const val FAILURE_SUMMARY_MAX_LENGTH: Int = 100
-
-/**
- * Returns a short one-line summary of the failure [message] for the comment of a root.
- *
- * The summary is the first line of [message] that is not blank, without the leading and trailing spaces.
- * A line longer than [FAILURE_SUMMARY_MAX_LENGTH] ends with an ellipsis. A blank message gives an empty summary.
- */
-internal fun summarizeContainerFailure(message: @Nls String): @Nls String {
-  val line = message.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
-  return if (line.length <= FAILURE_SUMMARY_MAX_LENGTH) line else line.take(FAILURE_SUMMARY_MAX_LENGTH - 1).trimEnd() + "\u2026"
-}

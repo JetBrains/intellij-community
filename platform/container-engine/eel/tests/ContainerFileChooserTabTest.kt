@@ -21,6 +21,7 @@ import com.intellij.platform.containerEngine.docker.eel.DockerEndpointSelector
 import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
 import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
 import com.intellij.platform.eel.EelProcess
+import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.ijent.IjentProcessExited
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.CoroutineScope
@@ -139,6 +140,10 @@ class ContainerFileChooserTabTest {
 
     // The ID is stable: the next listing gives the same roots.
     assertEquals(roots, tab.getRoots())
+
+    assertEquals(ContainerRootInfo(podmanConnection.id, "Podman machine", "alpine:latest", null), tab.rootInfoOf(roots[0].id))
+    assertEquals(ContainerRootInfo(dockerConnection.id, "Local Docker", "alpine:latest", null), tab.rootInfoOf(roots[1].id))
+    assertNull(tab.rootInfoOf(rootPathOf(dockerConnection, dockerStopped)))
   }
 
   @Test
@@ -237,10 +242,10 @@ class ContainerFileChooserTabTest {
     repeat(2) {
       val failed = tab.getRoots().single()
       assertNull(failed.path)
-      assertEquals(summarizeContainerFailure(expected), failed.presentation.comment)
+      assertEquals("Container not running", failed.presentation.comment)
       assertSame(AllIcons.General.Error, failed.presentation.icon)
     }
-    assertEquals(expected, tab.failureOf(virtual.id))
+    assertEquals(ContainerFailure("Container not running", expected), tab.rootInfoOf(virtual.id)!!.failure)
 
     // A mount of a real root throws, and the chooser shows the message of the exception on the root.
     val error = assertThrows<ContainerEelUnavailableException> { tab.mount(Path.of(virtual.id)) }
@@ -248,12 +253,12 @@ class ContainerFileChooserTabTest {
     assertEquals(expected, error.localizedMessage)
 
     // The mount attempt removed the old failure.
-    assertNull(tab.failureOf(virtual.id))
+    assertNull(tab.rootInfoOf(virtual.id)!!.failure)
     assertEquals("Local Docker", tab.getRoots().single().presentation.comment)
   }
 
   @Test
-  fun `an exit of the deployment shell gives the cause as the comment and the stderr in the full message`(): Unit = timeoutRunBlocking {
+  fun `an exit of the deployment shell gives the short cause as the comment and the stderr in the details`(): Unit = timeoutRunBlocking {
     val operations = DeployableOperations(listOf(dockerWeb))
     val environment = FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
     val stderr = "mktemp: failed to create directory via template '/tmp/tmp.XXXXXXXXXX': Read-only file system"
@@ -271,20 +276,22 @@ class ContainerFileChooserTabTest {
     assertNull(tab.mountVirtualRoot(virtual))
 
     val failed = tab.getRoots().single()
-    assertEquals(headline, failed.presentation.comment)
+    assertEquals("Read-only file system", failed.presentation.comment)
     assertSame(AllIcons.General.Error, failed.presentation.icon)
-    assertEquals("$headline\n$stderr", tab.failureOf(virtual.id))
+    assertEquals(ContainerFailure("Read-only file system", headline, listOf(stderr)), tab.rootInfoOf(virtual.id)!!.failure)
   }
 
-  /** Sessions whose [connect] throws [failure] when it is not null, and else connects. */
-  private class ScriptedSessions(@Volatile var failure: String?) : ContainerChooserSessions {
+  /** Sessions whose [connect] throws [error] when it is not null, and else connects. */
+  private class ScriptedSessions(@Volatile var error: EelUnavailableException?) : ContainerChooserSessions {
+    constructor(failure: String) : this(ContainerEelUnavailableException(ContainerEelUnavailableException.Reason.FAILURE, failure, null))
+
     @Volatile
     var connected = false
 
     override fun isConnected(descriptor: ContainerEelDescriptor): Boolean = connected
 
     override suspend fun connect(descriptor: ContainerEelDescriptor) {
-      failure?.let { throw ContainerEelUnavailableException(ContainerEelUnavailableException.Reason.FAILURE, it, null) }
+      error?.let { throw it }
       connected = true
     }
   }
@@ -297,7 +304,7 @@ class ContainerFileChooserTabTest {
     "Expected: linux-x86_64\nActual: linux-aarch64\nSee the log for details."
 
   @Test
-  fun `a long failure gives a short comment, keeps the full message and goes at the next mount`(): Unit = timeoutRunBlocking {
+  fun `a long failure gives a short comment, keeps the full failure and goes at the next mount`(): Unit = timeoutRunBlocking {
     val environment = FakeEnvironment(
       listOf(dockerConnection),
       FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerWeb)) }) },
@@ -309,17 +316,14 @@ class ContainerFileChooserTabTest {
     assertNull(tab.mountVirtualRoot(virtual))
 
     repeat(2) {
-      val comment = tab.getRoots().single().presentation.comment!!
-      assertEquals(summarizeContainerFailure(longFailure), comment)
-      assertFalse(comment.contains('\n'), comment)
-      assertTrue(comment.length <= FAILURE_SUMMARY_MAX_LENGTH, comment)
+      assertEquals("Engine failed", tab.getRoots().single().presentation.comment)
     }
-    assertEquals(longFailure, tab.failureOf(virtual.id))
+    assertEquals(ContainerFailure("Engine failed", longFailure), tab.rootInfoOf(virtual.id)!!.failure)
 
-    sessions.failure = null
+    sessions.error = null
     assertEquals(Path.of(virtual.id), tab.mountVirtualRoot(virtual))
 
-    assertNull(tab.failureOf(virtual.id))
+    assertNull(tab.rootInfoOf(virtual.id)!!.failure)
     val real = tab.getRoots().single()
     assertEquals("Local Docker", real.presentation.comment)
     assertSame(AllIcons.FileTypes.Docker, real.presentation.icon)
@@ -336,28 +340,29 @@ class ContainerFileChooserTabTest {
 
     val virtual = tab.getRoots().single()
     assertNull(tab.mountVirtualRoot(virtual))
-    assertEquals("The deployment failed", tab.getRoots().single().presentation.comment)
+    assertEquals("Engine failed", tab.getRoots().single().presentation.comment)
 
     listed = emptyList()
     assertEquals(emptyList<Root>(), tab.getRoots())
-    assertNull(tab.failureOf(virtual.id))
+    assertNull(tab.rootInfoOf(virtual.id))
 
     listed = listOf(dockerWeb)
     assertEquals("Local Docker", tab.getRoots().single().presentation.comment)
   }
 
   @Test
-  fun `the summary of a failure is the first line that is not blank`() {
-    assertEquals("The first line", summarizeContainerFailure("The first line\nThe second line\nThe third line"))
-    assertEquals("The first line", summarizeContainerFailure("\n  \n   The first line   \nThe second line"))
-    assertEquals("A short line", summarizeContainerFailure("A short line"))
-    assertEquals("", summarizeContainerFailure(" \n "))
+  fun `a failure of another kind gives a generic short cause and keeps the message`(): Unit = timeoutRunBlocking {
+    val environment = FakeEnvironment(
+      listOf(dockerConnection),
+      FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerWeb)) }) },
+    )
+    val tab = scriptedTab(environment, ScriptedSessions(EelUnavailableException.CommunicationFailure("The connection is lost", null)))
 
-    val long = "word ".repeat(40)
-    val summary = summarizeContainerFailure(long)
-    assertEquals(FAILURE_SUMMARY_MAX_LENGTH, summary.length, summary)
-    assertTrue(summary.endsWith("\u2026"), summary)
-    assertTrue(long.startsWith(summary.removeSuffix("\u2026")), summary)
+    val virtual = tab.getRoots().single()
+    assertNull(tab.mountVirtualRoot(virtual))
+
+    assertEquals("Cannot connect", tab.getRoots().single().presentation.comment)
+    assertEquals(ContainerFailure("Cannot connect", "The connection is lost"), tab.rootInfoOf(virtual.id)!!.failure)
   }
 
   @Test

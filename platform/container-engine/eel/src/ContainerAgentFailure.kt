@@ -5,16 +5,15 @@ import com.intellij.openapi.diagnostic.ExceptionWithAttachments
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.ijent.IjentProcessExited
-import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.util.Collections
 import java.util.IdentityHashMap
 
-/** The maximum number of stderr lines in the message of [agentExitMessage]. */
-internal const val AGENT_STDERR_TAIL_LINES: Int = 10
+/** The maximum number of output lines in [ContainerFailure.details], see [outputTail]. */
+internal const val OUTPUT_TAIL_LINES: Int = 10
 
-/** The maximum length of one stderr line in the message of [agentExitMessage], without the ellipsis. */
-private const val AGENT_STDERR_LINE_MAX_LENGTH = 300
+/** The maximum length of one output line in [ContainerFailure.details], without the ellipsis. */
+private const val OUTPUT_LINE_MAX_LENGTH = 300
 
 /** The name of the attachment of [IjentProcessExited] with the stderr of the process. */
 private const val STDERR_ATTACHMENT = "stderr"
@@ -37,7 +36,7 @@ internal enum class AgentExitCause {
  * Translates a failed deployment of [target] into an error that the user can act on.
  *
  * The function looks for [IjentProcessExited] in the causes and the suppressed errors of [error].
- * It reads the stderr of the deployment shell from its attachment, see [agentExitMessage].
+ * It reads the stderr of the deployment shell from its attachment, see [agentExitFailure].
  * The result keeps [error] as the cause, so the log keeps the stack and the label of the session.
  *
  * @return null when [error] has no [IjentProcessExited], or when it already is a [ContainerEelUnavailableException].
@@ -49,32 +48,31 @@ internal fun agentExitFailureOrNull(error: EelUnavailableException, target: Cont
   val exit = exits.firstOrNull { stderrOf(it) != null } ?: exits.firstOrNull() ?: return null
   val exitCode = EXIT_CODE_REGEX.find(exit.message)?.groupValues?.get(1)?.toIntOrNull()
   val stderr = stderrOf(exit).orEmpty()
-  return ContainerEelUnavailableException(
-    ContainerEelUnavailableException.Reason.AGENT_EXITED,
-    agentExitMessage(target.name, exitCode, stderr),
-    error,
-  )
+  return ContainerEelUnavailableException(ContainerEelUnavailableException.Reason.AGENT_EXITED, agentExitFailure(target.name, exitCode, stderr), error)
 }
 
 /**
- * Returns the message of a failed start of the remote agent in the container [containerName].
+ * Returns the failure of a failed start of the remote agent in the container [containerName].
  *
- * The first line tells the cause, see [agentExitCause]. It makes sense alone, because the row of a root shows only it.
- * The next lines are the last [AGENT_STDERR_TAIL_LINES] lines of [stderr] that are not blank, without the leading and trailing spaces.
+ * The summary and the headline tell the cause, see [agentExitCause]. The headline makes sense alone.
+ * The details are the last lines of [stderr], see [outputTail].
  *
  * @param exitCode the exit code of the process, or null when it is not known.
  */
-internal fun agentExitMessage(containerName: @NlsSafe String, exitCode: Int?, stderr: @NlsSafe String): @Nls String {
-  val headline = when (agentExitCause(stderr)) {
-    AgentExitCause.READ_ONLY_FILE_SYSTEM -> ContainerEngineEelBundle.message("container.agent.read.only.file.system")
-    AgentExitCause.NO_SHELL -> ContainerEngineEelBundle.message("container.agent.no.shell")
-    AgentExitCause.UNKNOWN -> when (exitCode) {
-      null -> ContainerEngineEelBundle.message("container.agent.exited.no.exit.code", containerName)
-      else -> ContainerEngineEelBundle.message("container.agent.exited", containerName, exitCode.toString())
-    }
+internal fun agentExitFailure(containerName: @NlsSafe String, exitCode: Int?, stderr: @NlsSafe String): ContainerFailure {
+  val (summary, headline) = when (agentExitCause(stderr)) {
+    AgentExitCause.READ_ONLY_FILE_SYSTEM ->
+      ContainerEngineEelBundle.message("container.summary.read.only.file.system") to
+        ContainerEngineEelBundle.message("container.agent.read.only.file.system")
+    AgentExitCause.NO_SHELL ->
+      ContainerEngineEelBundle.message("container.summary.no.shell") to ContainerEngineEelBundle.message("container.agent.no.shell")
+    AgentExitCause.UNKNOWN ->
+      summaryOf(ContainerEelUnavailableException.Reason.AGENT_EXITED) to when (exitCode) {
+        null -> ContainerEngineEelBundle.message("container.agent.exited.no.exit.code", containerName)
+        else -> ContainerEngineEelBundle.message("container.agent.exited", containerName, exitCode.toString())
+      }
   }
-  val tail = stderrTail(stderr)
-  return if (tail.isEmpty()) headline else headline + "\n" + tail.joinToString("\n")
+  return ContainerFailure(summary, headline, outputTail(stderr))
 }
 
 /**
@@ -98,13 +96,17 @@ internal fun agentExitCause(stderr: String): AgentExitCause {
 @NonNls
 private val QUOTED_SHELL_PATHS = listOf("\"/bin/sh\"", "`/bin/sh`", "'/bin/sh'")
 
-private fun stderrTail(stderr: String): List<@NlsSafe String> =
-  stderr.lineSequence()
+/**
+ * Returns the last [OUTPUT_TAIL_LINES] lines of the program [output] that are not blank, without the leading and trailing spaces.
+ * A line longer than [OUTPUT_LINE_MAX_LENGTH] ends with an ellipsis.
+ */
+internal fun outputTail(output: @NlsSafe String): List<@NlsSafe String> =
+  output.lineSequence()
     .map { it.trim() }
     .filter { it.isNotEmpty() }
     .toList()
-    .takeLast(AGENT_STDERR_TAIL_LINES)
-    .map { if (it.length <= AGENT_STDERR_LINE_MAX_LENGTH) it else it.take(AGENT_STDERR_LINE_MAX_LENGTH) + "…" }
+    .takeLast(OUTPUT_TAIL_LINES)
+    .map { if (it.length <= OUTPUT_LINE_MAX_LENGTH) it else it.take(OUTPUT_LINE_MAX_LENGTH) + "…" }
 
 private fun stderrOf(error: ExceptionWithAttachments): String? =
   error.attachments.firstOrNull { it.path == STDERR_ATTACHMENT }?.displayText

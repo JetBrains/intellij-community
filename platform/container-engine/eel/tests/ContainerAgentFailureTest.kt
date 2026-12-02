@@ -36,19 +36,19 @@ class ContainerAgentFailureTest {
   private val noShellHeadline: String = ContainerEngineEelBundle.message("container.agent.no.shell")
 
   @Test
-  fun `a read-only file system gives its own headline and the stderr`() {
+  fun `a read-only file system gives its own summary, headline and the stderr`() {
     for (stderr in listOf(readOnlyBusybox, readOnlyCoreutils)) {
       assertEquals(AgentExitCause.READ_ONLY_FILE_SYSTEM, agentExitCause(stderr))
-      assertEquals("$readOnlyHeadline\n$stderr", agentExitMessage("web", 1, "$stderr\n"))
+      assertEquals(ContainerFailure("Read-only file system", readOnlyHeadline, listOf(stderr)), agentExitFailure("web", 1, "$stderr\n"))
     }
     assertEquals("The container has a read-only file system. The remote agent needs a writable temporary directory.", readOnlyHeadline)
   }
 
   @Test
-  fun `an engine that cannot start the shell gives the no-shell headline`() {
+  fun `an engine that cannot start the shell gives the no-shell summary and headline`() {
     for (stderr in listOf(noShellDocker, noShellPodman)) {
       assertEquals(AgentExitCause.NO_SHELL, agentExitCause(stderr), stderr)
-      assertEquals("$noShellHeadline\n$stderr", agentExitMessage("web", 127, stderr))
+      assertEquals(ContainerFailure("No /bin/sh", noShellHeadline, listOf(stderr)), agentExitFailure("web", 127, stderr))
     }
     assertEquals("The container has no /bin/sh. The IDE needs /bin/sh to start its remote agent.", noShellHeadline)
   }
@@ -64,41 +64,65 @@ class ContainerAgentFailureTest {
     val lines = (1..15).map { "line $it" }
     val stderr = lines.joinToString("\n", postfix = "\n") { "  $it  \n  " }
 
-    val message: String = agentExitMessage("compose-web-1", 2, stderr)
+    val failure = agentExitFailure("compose-web-1", 2, stderr)
 
     val expectedHeadline: String = ContainerEngineEelBundle.message("container.agent.exited", "compose-web-1", "2")
     assertEquals("The remote agent did not start in the container compose-web-1. Exit code: 2.", expectedHeadline)
-    assertEquals(listOf(expectedHeadline) + lines.takeLast(AGENT_STDERR_TAIL_LINES), message.lines())
+    assertEquals("Remote agent did not start", failure.summary)
+    assertEquals(expectedHeadline, failure.headline)
+    assertEquals(lines.takeLast(OUTPUT_TAIL_LINES), failure.details)
+    assertEquals(listOf(expectedHeadline) + lines.takeLast(OUTPUT_TAIL_LINES), failure.text.lines())
   }
 
   @Test
   fun `an empty stderr gives only the headline`() {
-    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "1"), agentExitMessage("web", 1, ""))
-    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "1"), agentExitMessage("web", 1, " \n\n "))
-    assertEquals("The remote agent did not start in the container web.", agentExitMessage("web", null, ""))
+    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "1"), agentExitFailure("web", 1, "").text)
+    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "1"), agentExitFailure("web", 1, " \n\n ").text)
+    assertEquals(emptyList<String>(), agentExitFailure("web", 1, " \n\n ").details)
+    assertEquals("The remote agent did not start in the container web.", agentExitFailure("web", null, "").text)
   }
 
   @Test
   fun `a long stderr line is cut`() {
-    val message: String = agentExitMessage("web", 1, "x".repeat(1000))
-    assertTrue(message.lines()[1].length < 400, message)
-    assertTrue(message.endsWith("…"), message)
+    val line = agentExitFailure("web", 1, "x".repeat(1000)).details.single()
+    assertTrue(line.length < 400, line)
+    assertTrue(line.endsWith("…"), line)
   }
 
   @Test
-  fun `the first line of each message fits in the summary and names no connection`() {
-    val messages: List<String> = listOf(
-      agentExitMessage(SHORT_ID, 1, readOnlyCoreutils),
-      agentExitMessage(SHORT_ID, 127, noShellDocker),
-      agentExitMessage(SHORT_ID, 1, "Something else"),
-      agentExitMessage(SHORT_ID, null, ""),
+  fun `each summary is short and no failure names the connection`() {
+    val failures = listOf(
+      agentExitFailure(SHORT_ID, 1, readOnlyCoreutils),
+      agentExitFailure(SHORT_ID, 127, noShellDocker),
+      agentExitFailure(SHORT_ID, 1, "Something else"),
+      agentExitFailure(SHORT_ID, null, ""),
     )
-    for (message in messages) {
-      val headline = message.lines().first()
-      assertTrue(headline.length <= FAILURE_SUMMARY_MAX_LENGTH, headline)
-      assertEquals(headline, summarizeContainerFailure(message))
-      assertFalse(message.contains(CONNECTION_ID.value), message)
+    for (failure in failures) {
+      assertTrue(failure.summary.length <= 30, failure.summary)
+      assertFalse(failure.summary.endsWith("."), failure.summary)
+      assertFalse(failure.text.contains(CONNECTION_ID.value), failure.text)
     }
+  }
+
+  @Test
+  fun `each reason has a short summary`() {
+    for (reason in Reason.entries) {
+      val summary = summaryOf(reason)
+      assertTrue(summary.isNotBlank() && summary.length <= 30, "$reason: $summary")
+      assertFalse(summary.endsWith("."), summary)
+      assertEquals(summary, ContainerEelUnavailableException(reason, "A headline.", null).failure.summary)
+    }
+  }
+
+  @Test
+  fun `a copy for the caller keeps the failure`() {
+    val failure = agentExitFailure("web", 1, readOnlyCoreutils)
+    val original = ContainerEelUnavailableException(Reason.AGENT_EXITED, failure, null)
+
+    val copy = original.copyForCaller() as ContainerEelUnavailableException
+
+    assertEquals(failure, copy.failure)
+    assertEquals(failure.text, copy.message)
   }
 
   @Test
@@ -110,6 +134,7 @@ class ContainerAgentFailureTest {
     val failure = agentExitFailureOrNull(copy, target)!!
 
     assertEquals(Reason.AGENT_EXITED, failure.reason)
+    assertEquals("Read-only file system", failure.failure.summary)
     assertEquals("$readOnlyHeadline\n$readOnlyCoreutils", failure.message)
     assertSame(copy, failure.cause)
     assertFalse(failure.message.contains(CONNECTION_ID.value), failure.message)
