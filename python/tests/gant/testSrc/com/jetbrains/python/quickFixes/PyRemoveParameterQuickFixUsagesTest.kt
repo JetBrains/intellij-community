@@ -123,5 +123,88 @@ class PyRemoveParameterQuickFixUsagesTest : PyCodeInsightTestCase() {
     """,
   )
 
+  @Test
+  fun `the fix removes the argument of a method call`() = testQuickFix(
+    """
+    class A:
+        def m(self, a, b):
+            return a
+
+
+    A().m(1, 2)
+    """,
+    "Remove parameter",
+    """
+    class A:
+        def m(self, a):
+            return a
+
+
+    A().m(1)
+    """,
+  )
+
+  @Test
+  fun `the fix removes the argument of a method call on a union receiver once`() = testQuickFix(
+    """
+    class A:
+        def m(self, a, b):
+            return a
+
+
+    class B(A):
+        pass
+
+
+    def g(x: A | B):
+        x.m(1, 2)
+    """,
+    "Remove parameter",
+    """
+    class A:
+        def m(self, a):
+            return a
+
+
+    class B(A):
+        pass
+
+
+    def g(x: A | B):
+        x.m(1)
+    """,
+  )
+
+  @Test
+  fun `the fix removes the arguments of constructor calls`() = testQuickFix(
+    """
+    class A:
+        def __init__(self, x, y):
+            self.x = x
+
+
+    class B(A):
+        def __init__(self):
+            A.__init__(self, 1, 2)
+
+
+    A(1, 2)
+    """,
+    "Remove parameter",
+    """
+    class A:
+        def __init__(self, x):
+            self.x = x
+
+
+    class B(A):
+        def __init__(self):
+            A.__init__(self, 1)
+
+
+    A(1)
+    """,
+  )
+
   private fun fileText(fileName: String): String = myFixture.psiManager.findFile(myFixture.findFileInTempDir(fileName))!!.text
 }

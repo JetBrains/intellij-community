@@ -18,8 +18,6 @@ import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyParameter;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
-import com.jetbrains.python.psi.types.PyCallableParameter;
-import com.jetbrains.python.psi.types.PyCallableParameterImpl;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.pyi.PyiUtil;
 import one.util.streamex.StreamEx;
@@ -46,8 +44,7 @@ public class PyRemoveParameterQuickFix extends ModCommandQuickFix {
       return ModCommand.psiUpdate(psi, PsiElement::delete);
     }
 
-    final PyCallableParameter parameter = PyCallableParameterImpl.psi(psi);
-    final var parameterName = parameter.getName();
+    final var parameterName = psi.getName();
     final var context = TypeEvalContext.codeAnalysis(project, psi.getContainingFile());
     final var resolveContext = PyResolveContext.defaultContext(context);
 
@@ -59,7 +56,7 @@ public class PyRemoveParameterQuickFix extends ModCommandQuickFix {
       .select(PyCallExpression.class)
       .flatCollection(callExpression -> callExpression.multiMapArguments(resolveContext))
       .flatCollection(mapping -> mapping.getMappedParameters().entrySet())
-      .filter(entry -> parameter.equals(entry.getValue()))
+      .filter(entry -> psi.equals(entry.getValue().getParameter()))
       .map(Map.Entry::getKey)
       .toList();
 
