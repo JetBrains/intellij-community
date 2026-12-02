@@ -5,6 +5,9 @@ import com.intellij.ide.starter.process.findAndKillProcessesByName
 import com.intellij.ide.starter.runner.events.IdeAfterLaunchEvent
 import com.intellij.ide.starter.utils.FileSystem.deleteRecursivelyQuietly
 import com.intellij.ide.starter.utils.HttpClient
+import com.intellij.ide.starter.utils.editXmlConfig
+import com.intellij.ide.starter.utils.orCreateChildElement
+import com.intellij.ide.starter.utils.orCreateComponentOption
 import com.intellij.openapi.diagnostic.LogLevel
 import com.intellij.tools.ide.performanceTesting.commands.dto.MavenArchetypeInfo
 import com.intellij.tools.ide.starter.bus.EventsBus
@@ -15,6 +18,8 @@ import java.nio.file.Path
 import kotlin.io.path.bufferedReader
 import kotlin.io.path.bufferedWriter
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
+import kotlin.io.path.div
 import kotlin.io.path.fileSize
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
@@ -56,6 +61,23 @@ open class MavenBuildTool(testContext: IDETestContext) : BuildTool(BuildToolType
   fun useNewMavenLocalRepository(): MavenBuildTool {
     temporaryMavenM3RepoPath.createDirectories()
     testContext.applyVMOptionsPatch { addSystemProperty("maven.repo.local", temporaryMavenM3RepoPath.toString()) }
+    return this
+  }
+
+  /**
+   * Turns off the download of library sources after a Maven sync.
+   * The download can run longer than the wait for the indicators, and each new sources jar starts a scan in dumb mode.
+   * The setting goes into `.idea/workspace.xml`, so call this before the IDE starts.
+   * The other content of `workspace.xml` stays, and a file that does not exist is created.
+   */
+  fun disableSourcesDownload(): MavenBuildTool {
+    // the workspace config of a project can grow large, so the result does not go to the log
+    editXmlConfig(testContext.resolvedProjectHome / ".idea" / "workspace.xml", "project", logContent = false) {
+      it.orCreateComponentOption("MavenImportPreferences", "importingSettings", "MavenImportingSettings")
+        .orCreateChildElement("option", "downloadSourcesAutomatically")
+        .setAttribute("value", "false")
+    }
+    logOutput("Maven download of library sources is disabled in ${testContext.resolvedProjectHome}")
     return this
   }
 

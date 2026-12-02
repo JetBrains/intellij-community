@@ -17,6 +17,7 @@ interface ToolWindow {
   fun show()
   fun hide()
   fun isVisible(): Boolean
+  fun isAvailable(): Boolean
 }
 
 fun Driver.getToolWindow(id: String): ToolWindow {
