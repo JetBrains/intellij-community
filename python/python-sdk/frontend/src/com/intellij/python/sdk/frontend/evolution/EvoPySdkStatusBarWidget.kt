@@ -4,13 +4,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.icon
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.components.service
-import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootEvent
-import com.intellij.openapi.roots.ModuleRootListener
-import com.intellij.openapi.roots.ModuleRootManager
-import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBarWidget
@@ -103,10 +97,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * The frontend cannot derive any of this — `PyProject` is a backend notion — so until the first emission arrives the
    * widget knows of no target at all and stays hidden. Every later emission replaces this wholesale, so the three
    * questions below are always answered from one consistent generation.
-   *
-   * [project] is the project that the backend sent the structure for, see [targetProject].
    */
-  private class Structure(val project: Project, private val dtos: List<EvoPyProjectDto>) {
+  private class Structure(private val dtos: List<EvoPyProjectDto>) {
     private val byKey: Map<String, EvoPyProjectDto> = dtos.associateBy { it.key }
 
     /** The `PyProject` rooted at the project's own base dir; `null` when the project root is not a Python one. */
@@ -115,16 +107,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val keys: Set<String> get() = byKey.keys
 
     operator fun get(key: String): EvoPyProjectDto? = byKey[key]
-
-    /**
-     * The `PyProject` [module] is, or `null` when it is not a Python module at all.
-     *
-     * Matched by content root rather than by module name: a `PyProject`'s key *is* one of its module's content roots
-     * (see `PyProject.baseDir`), and a path — unlike a name — is not reassigned by a rename. Both sides spell it
-     * system-independently, so this is plain string equality.
-     */
-    fun of(module: Module): EvoPyProjectDto? =
-      ModuleRootManager.getInstance(module).contentRoots.firstNotNullOfOrNull { byKey[it.path] }
 
     /** The `PyProject` whose module holds [path], by the content roots the backend sent — see [pyProjectForPath]. */
     fun ofPath(path: String): EvoPyProjectDto? = pyProjectForPath(dtos, path)
@@ -158,10 +140,11 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   /** Current Eel interpreter (for display) + popup data (nodes, associated interpreters, shortcuts), fetched asynchronously over RPC. */
   private data class Cached(
     /**
-     * The [ProjectRootModificationTracker] value this was computed at. Anything that could change the answers — an SDK
-     * reassigned, a root added — bumps that counter, so a mismatch means the entry is out of date and gets refetched
-     * (while still being shown, so nothing blinks). Changes to the *set* of `PyProject`s do not come through here:
-     * those arrive as a new [Structure].
+     * The structure generation at the start of the fetch, see [Followed.generation].
+     *
+     * Each change of the Python project model, such as a reassigned interpreter or an added root, comes as a new
+     * [Structure] and increments the generation. A mismatch so means that the entry is out of date. The widget then
+     * fetches it again and shows the old entry until the new one arrives, so nothing blinks.
      */
     val stamp: Long,
     val current: PyInterpreterDto?,
@@ -202,7 +185,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     /**
      * Data for every interpreter the user has visited, by the key [Structure.dataKeyOf] gives it — so switching back
      * and forth between two files renders from memory instead of re-running the whole fetch, and two projects on one
-     * interpreter share the entry. Entries are validated on read against the project-model [Cached.stamp], and evicted
+     * interpreter share the entry. Entries are validated on read against the structure generation [Cached.stamp], and evicted
      * once no project can reach them.
      */
     val cache = ConcurrentHashMap<String, Cached>()
@@ -261,8 +244,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     @Volatile
     var refreshingShortcuts: Boolean = false
 
-    /** Current project-model generation; see [Cached.stamp]. */
-    fun modelStamp(): Long = ProjectRootModificationTracker.getInstance(project).modificationCount
+    /** The number of [Structure] emissions so far; see [Cached.stamp]. */
+    @Volatile
+    var generation: Long = 0
 
     /**
      * Forgets the built tree when it was built from the data held under [dataKey].
@@ -336,20 +320,15 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
   }
 
-  /** Follows the Python structure, the configuration lock and the root changes of the project of [f] until the next switch. */
+  /** Follows the Python structure and the configuration lock of the project of [f] until the next switch. */
   private suspend fun subscribe(f: Followed): Unit = coroutineScope {
     val target = f.project
-    target.messageBus.connect(this).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
-      override fun rootsChanged(event: ModuleRootEvent) {
-        // Every entry is now behind the project-model generation, so the next getWidgetState refetches the target in
-        // front of the user while still showing what it has. Nothing needs evicting here: a key can only be retired by
-        // a new Structure, and that arrives on its own.
-        update()
-      }
-    })
     launch {
       requestEvoPyProjects(target.projectId()).collect { dtos ->
-        f.structure = Structure(target, dtos)
+        // Every entry is now behind the generation, so the next getWidgetState refetches the target in front of the
+        // user while still showing what it has.
+        f.generation++
+        f.structure = Structure(dtos)
         f.evictUnknown()
         // Also retire the built tree outright: it was built against the previous structure — its popup title names the
         // workspace a target takes part in — so reusing it would show what the project looked like a moment ago.
@@ -365,7 +344,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         if (!inProgress) {
           target.service<EvoConfiguringTracker>().nodeId = null   // stop attributing the fade to a tool
           // A configuration can retype an interpreter in place, keeping the SDK's name and every root, so neither the
-          // key this data is held under nor its model stamp moves and nothing else would retire it (PY-92507). Safe to
+          // key this data is held under nor its generation moves and nothing else would retire it (PY-92507). Safe to
           // drop unconditionally: nothing cached is on screen while the lock is held.
           f.cache.clear()
           f.dropPopupTree()
@@ -404,7 +383,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     // Nothing fetched yet, or out of date (an SDK changed under us) — fetch behind whatever we are showing, so the
     // widget never blinks out. Unlike before, there is no "is this Python at all" question to wait on: the target came
     // out of the structure, so it *is* a PyProject and the widget can show its loading state right away.
-    if (cached == null || cached.stamp != f.modelStamp()) refresh(f, askedProject, dataKey)
+    if (cached == null || cached.stamp != f.generation) refresh(f, askedProject, dataKey)
     // The suggestions the popup would show go stale on their own, without anything the checks above can see. Re-read
     // them here, where the widget is told about the edits that change them, so the next open is built from a fresh list.
     else if (cached.current == null && System.currentTimeMillis() - cached.shortcutsAt > SHORTCUTS_TTL_MS) {
@@ -465,7 +444,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     f.fetches.launch {
       // Read the generation before fetching, so a model change *during* the fetch leaves the result marked stale
       // rather than passing for current.
-      val stamp = f.modelStamp()
+      val stamp = f.generation
       val projectId = f.project.projectId()
       val prev = f.cache[dataKey]
       fun publish(entry: Cached) {
@@ -670,19 +649,13 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * This copy exists because the frontend holds [EvoPyProjectDto] and not `EvoPyProject`. Change the two together: a
    * surface that answers on its own rule names an interpreter another surface does not (PY-90174).
    *
-   * Which module a file belongs to is asked of the module model first, so where there is one it stays the authority
-   * and a file it owns by nobody still takes the fallback. A JetBrains Client has no module model at all, its
-   * silence is no answer, and the question goes to the content roots the backend sent — [pyProjectForPath], which
-   * states that rule and is where a unit test reaches it (PY-94235).
+   * The content roots that the backend sent decide which `PyProject` holds a file, see [pyProjectForPath]. The widget
+   * does not ask the module model: a JetBrains Client and JetBrains Light have none (PY-94235).
    */
   private fun forFile(structure: Structure, file: VirtualFile?): EvoPyProjectDto? {
     file ?: return structure.main
-    findModule(structure.project, file)?.let { return structure.of(it) }
     return structure.ofPath(file.path) ?: structure.main
   }
-
-  private fun findModule(target: Project, file: VirtualFile): Module? =
-    ModuleManager.getInstance(target).modules.firstOrNull { it.moduleContentScope.contains(file) }
 
 }
 
