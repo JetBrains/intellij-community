@@ -104,6 +104,12 @@ A batch applies several writes and slot operations as one atomic change.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
 - `SettingsKey.store` and the `store` entry of a batch must store the value in any case.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- The `setIfUnset` entry of a batch must store its value only when no layer that the key reads at the context
+  stores a value of the key, and only when the value differs from the value that the key reads. The vault must
+  check it when it applies the batch. See [ADR 00PYHB](../adr/00PYHB-a-set-if-unset-write-stores-a-value-only-into-a-key-with-no-stored-value-and-only-a-value-that-differs.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsSetIfUnsetTest.kt
+- A stored value that does not parse must count as a stored value for `setIfUnset`.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsSetIfUnsetTest.kt
 
 ### Asynchronous writes
 

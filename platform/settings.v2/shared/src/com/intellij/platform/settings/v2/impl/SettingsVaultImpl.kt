@@ -596,7 +596,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   }
 
   override suspend fun <T> set(context: SettingsContext, key: SettingsKey<T>, value: T) {
-    applyMutations(listOf(SetMutation(context, key, value, storesInAnyCase = false)))
+    applyMutations(listOf(SetMutation(context, key, value, StoreCondition.IF_DIFFERS)))
   }
 
   override fun <T> setAsync(context: SettingsContext, key: SettingsKey<T>, value: T) {
@@ -604,7 +604,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   }
 
   override suspend fun <T> store(context: SettingsContext, key: SettingsKey<T>, value: T) {
-    applyMutations(listOf(SetMutation(context, key, value, storesInAnyCase = true)))
+    applyMutations(listOf(SetMutation(context, key, value, StoreCondition.IN_ANY_CASE)))
   }
 
   override suspend fun copySlot(context: SettingsContext, mapKey: SettingsMapKey, from: String, to: String) {
@@ -627,7 +627,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * not open is dropped with a warning ([isAtNotOpenProject]).
    *
    * The two kinds of entry apply differently. A [SetMutation] is routed to one layer, which [planMutation] resolves up
-   * front. It is skipped when its key already reads its value (see [applySet]). A
+   * front. It is skipped by its [StoreCondition] (see [applySet]). A
    * [SlotMutation] is broadcast to every layer at its context that holds the slot, with no single target (see
    * [broadcastSlotMutation]). Last, each affected storage unit gets a scheduled save.
    */
@@ -698,10 +698,9 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /**
    * Applies a routed [SetMutation] plan into its single resolved `(context, locality, provider)` layer of [batchModel].
-   * A plain write is skipped when its key already reads its value at the context of the write. The read sees the
-   * published [model], so the values from before the batch. Then the write changes no layer, schedules no save and
-   * collects no change event. A [store][SetMutation.storesInAnyCase] applies in any case (ADR 00OKD4). Call under
-   * [vaultWriteMutex].
+   * The entry is skipped when [SetMutation.storesValue] is `false`. The check sees the published [model], so the
+   * values from before the batch. Then the write changes no layer, schedules no save and collects no change event.
+   * Call under [vaultWriteMutex], so the check and the write are one step (ADR 00OKD4, ADR 00PYHB).
    *
    * @return [batchModel] with the entry applied; the caller publishes it once for the whole batch
    */
@@ -712,7 +711,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     storageUnitsToSave: MutableSet<Pair<SettingsContext, LayerCoordinate>>,
   ): Map<String, ContextLayers> {
     val mutation = plan.entry
-    if (!mutation.storesInAnyCase && mutation.isValueRead()) return batchModel
+    if (!mutation.storesValue()) return batchModel
     // apply() needs the resolved (possibly access-pinned) context for the discriminator; the model stores the real
     // context, since its identity is what layers are keyed by and an overlay must not leak into the cache.
     val realContext = plan.targetContext.realContext
@@ -771,10 +770,16 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     override fun context(context: SettingsContext): SettingsMutationBuilder = apply { currentContext = context }
 
     override fun <T> set(key: SettingsKey<T>, value: T, context: SettingsContext?): SettingsMutationBuilder =
-      apply { mutations.add(SetMutation(context ?: currentContext, key, value, storesInAnyCase = false)) }
+      addWrite(key, value, context, StoreCondition.IF_DIFFERS)
 
     override fun <T> store(key: SettingsKey<T>, value: T, context: SettingsContext?): SettingsMutationBuilder =
-      apply { mutations.add(SetMutation(context ?: currentContext, key, value, storesInAnyCase = true)) }
+      addWrite(key, value, context, StoreCondition.IN_ANY_CASE)
+
+    override fun <T> setIfUnset(key: SettingsKey<T>, value: T, context: SettingsContext?): SettingsMutationBuilder =
+      addWrite(key, value, context, StoreCondition.IF_UNSET)
+
+    private fun <T> addWrite(key: SettingsKey<T>, value: T, context: SettingsContext?, condition: StoreCondition): SettingsMutationBuilder =
+      apply { mutations.add(SetMutation(context ?: currentContext, key, value, condition)) }
 
     override fun copySlot(mapKey: SettingsMapKey, from: String, to: String, context: SettingsContext?): SettingsMutationBuilder =
       apply { mutations.add(CopySlotMutation(context ?: currentContext, mapKey, from, to)) }
@@ -1269,17 +1274,27 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     abstract fun apply(map: MapValue, targetContext: SettingsContext): MapValue
   }
 
-  /**
-   * Represents a write of [value] for [key]. A plain write stores the value only when the key reads another value
-   * (ADR 00OKD4).
-   *
-   * @property storesInAnyCase `true` for a `store`, which stores the value also when the key already reads it
-   */
+  /** Tells when a [SetMutation] stores its value. */
+  private enum class StoreCondition {
+    /** A `set`: the key reads another value (ADR 00OKD4). */
+    IF_DIFFERS,
+
+    /** A `store`: in any case. */
+    IN_ANY_CASE,
+
+    /**
+     * A `setIfUnset`: no layer that the key reads stores a value of the key, and the key reads another value
+     * (ADR 00PYHB).
+     */
+    IF_UNSET,
+  }
+
+  /** Represents a write of [value] for [key], which [storeCondition] lets store or skip. */
   private class SetMutation<T>(
     override val context: SettingsContext,
     override val key: SettingsKey<T>,
     private val value: T,
-    val storesInAnyCase: Boolean,
+    private val storeCondition: StoreCondition,
   ) : Mutation() {
     override fun validate() {
       require(key !is SettingsMapKey) {
@@ -1293,10 +1308,18 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     override fun apply(map: MapValue, targetContext: SettingsContext): MapValue = map.with(targetContext, key, value)
 
     /**
-     * Returns whether [key] reads [value] at [context] now, by `equals`. A key with no stored value, or with a stored
-     * value that does not parse, reads its default.
+     * Returns whether the entry stores [value] now, by its [storeCondition]. The value check compares by `equals`. A
+     * key with no stored value, or with a stored value that does not parse, reads its default. The empty check looks
+     * at the stored form, so a stored value that does not parse counts as stored. Both checks read at [context], as a
+     * read of the key does.
      */
-    fun isValueRead(): Boolean = key[context] == value
+    fun storesValue(): Boolean = when (storeCondition) {
+      StoreCondition.IF_DIFFERS -> !isValueRead()
+      StoreCondition.IN_ANY_CASE -> true
+      StoreCondition.IF_UNSET -> key.resolveRaw(context) == null && !isValueRead()
+    }
+
+    private fun isValueRead(): Boolean = key[context] == value
   }
 
   /**

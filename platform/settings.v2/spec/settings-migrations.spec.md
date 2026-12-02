@@ -107,6 +107,8 @@ not list, and records each migration that ends with success.
   switch brings a config with another ledger.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsMigrationTest.kt
   [@test] ../../../../remote-dev/settings/v2/lambdaTests/src/com/intellij/platform/settings/v2/lambdaTests/SettingsMigrationStartTest.kt
+- A migration can run again, so it should write through the `setIfUnset` entry of a batch. A repeated run then
+  keeps a value that the user set after the first run. See [ADR 00PYHB](../adr/00PYHB-a-set-if-unset-write-stores-a-value-only-into-a-key-with-no-stored-value-and-only-a-value-that-differs.md).
 
 ### Migration ledger
 

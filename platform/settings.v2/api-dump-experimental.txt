@@ -247,6 +247,8 @@
 - bs:renameSlot$default(com.intellij.platform.settings.v2.SettingsMutationBuilder,com.intellij.platform.settings.v2.SettingsMapKey,java.lang.String,java.lang.String,com.intellij.platform.settings.v2.SettingsContext,I,java.lang.Object):com.intellij.platform.settings.v2.SettingsMutationBuilder
 - a:set(com.intellij.platform.settings.v2.SettingsKey,java.lang.Object,com.intellij.platform.settings.v2.SettingsContext):com.intellij.platform.settings.v2.SettingsMutationBuilder
 - bs:set$default(com.intellij.platform.settings.v2.SettingsMutationBuilder,com.intellij.platform.settings.v2.SettingsKey,java.lang.Object,com.intellij.platform.settings.v2.SettingsContext,I,java.lang.Object):com.intellij.platform.settings.v2.SettingsMutationBuilder
+- a:setIfUnset(com.intellij.platform.settings.v2.SettingsKey,java.lang.Object,com.intellij.platform.settings.v2.SettingsContext):com.intellij.platform.settings.v2.SettingsMutationBuilder
+- bs:setIfUnset$default(com.intellij.platform.settings.v2.SettingsMutationBuilder,com.intellij.platform.settings.v2.SettingsKey,java.lang.Object,com.intellij.platform.settings.v2.SettingsContext,I,java.lang.Object):com.intellij.platform.settings.v2.SettingsMutationBuilder
 - a:store(com.intellij.platform.settings.v2.SettingsKey,java.lang.Object,com.intellij.platform.settings.v2.SettingsContext):com.intellij.platform.settings.v2.SettingsMutationBuilder
 - bs:store$default(com.intellij.platform.settings.v2.SettingsMutationBuilder,com.intellij.platform.settings.v2.SettingsKey,java.lang.Object,com.intellij.platform.settings.v2.SettingsContext,I,java.lang.Object):com.intellij.platform.settings.v2.SettingsMutationBuilder
 *f:com.intellij.platform.settings.v2.SettingsValidationException

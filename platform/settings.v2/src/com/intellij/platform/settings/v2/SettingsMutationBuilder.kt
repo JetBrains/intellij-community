@@ -28,9 +28,9 @@ import org.jetbrains.annotations.ApiStatus.Experimental
  *   application, a project and a file.
  * - **In order.** The entries apply in the order added, and each one sees the effect of the earlier ones. A slotted
  *   entry uses the slots that its own context pins (see [accessFor]). An earlier entry that moves a discriminator
- *   does not change where it lands. One exception: the check whether a [set] entry changes the value of its key
- *   compares with the values before the batch. An entry that must be stored after a slot operation or
- *   after another write of the same key uses [store].
+ *   does not change where it lands. One exception: the checks of a [set] and a [setIfUnset] entry compare with the
+ *   values before the batch. An entry that must be stored after a slot operation or after another
+ *   write of the same key uses [store].
  * - **Atomic.** [apply] validates and resolves every entry first, so a rejected entry fails the whole batch before
  *   anything is written. Then it applies them all under one lock, and no other writer interleaves. A read takes no
  *   lock, and it sees the model before the batch or after it, never a part of it (ADR 0136).
@@ -61,6 +61,18 @@ interface SettingsMutationBuilder {
    * @param context the context of the entry, or `null` for the current context
    */
   fun <T> store(key: SettingsKey<T>, value: T, context: SettingsContext? = null): SettingsMutationBuilder
+
+  /**
+   * Adds a write of [value] for [key] at [context] that stores [value] only into an unset key. The key is unset when
+   * no layer that [key] reads at [context] stores a value of it. A stored value that does not parse is a stored value
+   * too. As for [set], the entry stores [value] only when [key] reads another value, so it stores no default.
+   *
+   * Use it in a migration, which can run again. A repeated run then keeps a value that the user set after the first
+   * run (ADR 00PYHB).
+   *
+   * @param context the context of the entry, or `null` for the current context
+   */
+  fun <T> setIfUnset(key: SettingsKey<T>, value: T, context: SettingsContext? = null): SettingsMutationBuilder
 
   /**
    * Adds a copy of the [from] slot of [mapKey] to [to] at [context]. See [SettingsMapKey.copySlot].
