@@ -19,39 +19,40 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.jetbrains.env.EnvTestTagsRequired;
-import com.jetbrains.env.PyEnvTestCase;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.jetbrains.env.PyTaskRunner;
 import com.jetbrains.env.ut.PyScriptTestProcessRunner;
 import com.jetbrains.env.ut.PyUnitTestProcessRunner;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.testing.PyUnitTestConfiguration;
 import com.jetbrains.python.testing.PyUnitTestFactory;
 import com.jetbrains.python.testing.PythonTestConfigurationType;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.List;
 
+import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
 import static com.jetbrains.env.ut.PyScriptTestProcessRunner.TEST_TARGET_PREFIX;
-import static org.hamcrest.Matchers.endsWith;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Parent of unittest and trial test.
  * All tests here should run with trial and unit
  */
-public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRunner<?>> extends PyEnvTestCase {
+public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRunner<?>> {
+  protected final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
+
   /**
    * Ensure "[" in test does not break output
    */
   @Test
   public void testEscaping() throws Exception {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test_escaping.py", this::createTestRunner) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test_escaping.py", this::createTestRunner) {
 
 
       @Override
@@ -72,37 +73,37 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
    * Ensure that sys.path[0] is script folder, not helpers folder
    */
   @Test
-  @EnvTestTagsRequired(tags = {}, skipOnFlavors = {})
   public void testSysPath() throws Exception {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("testRunner/env/unit/sysPath", "test_sample.py", this::createTestRunner, true) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("testRunner/env/unit/sysPath", "test_sample.py", this::createTestRunner, true) {
 
       @Override
       protected void checkTestResults(@NotNull final T runner,
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        Assert.assertEquals(runner.getFormattedTestTree(), 1, runner.getAllTestsCount());
+        assertEquals(1, runner.getAllTestsCount(), runner.getFormattedTestTree());
         myFixture.getTempDirFixture().getFile("sysPath");
 
         final VirtualFile folderWithScript = myFixture.getTempDirFixture().getFile(".");
         assert folderWithScript != null : "No folder for script " + getMyScriptName();
-        Assert.assertThat("sys.path[0] should point to folder with test, while it does not", stdout,
-                          Matchers.containsString(String.format("path[0]=%s", new File(folderWithScript.getPath()).getAbsolutePath())));
+        assertThat(stdout)
+          .describedAs("sys.path[0] should point to folder with test, while it does not")
+          .contains(String.format("path[0]=%s", new File(folderWithScript.getPath()).getAbsolutePath()));
       }
     });
   }
 
   @Test
   public void testUTRunner() {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test1.py", this::createTestRunner, true) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test1.py", this::createTestRunner, true) {
 
       @Override
       protected void checkTestResults(@NotNull final T runner,
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        assertEquals(runner.getFormattedTestTree(), 2, runner.getAllTestsCount());
-        assertEquals(runner.getFormattedTestTree(), 2, runner.getPassedTestsCount());
+        assertEquals(2, runner.getAllTestsCount(), runner.getFormattedTestTree());
+        assertEquals(2, runner.getPassedTestsCount(), runner.getFormattedTestTree());
         runner.assertAllTestsPassed();
       }
     });
@@ -114,7 +115,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
   @Test
   public void testWithDocString() throws Exception {
 
-    runPythonTest(
+    runner.get().run(
       new PyUnitTestLikeProcessWithConsoleTestTask<>("testRunner/env/unit/withDocString", "test_test.py", this::createTestRunner, true, 1) {
 
         @Override
@@ -123,24 +124,23 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
                                         @NotNull final String stderr,
                                         @NotNull final String all, int exitCode) {
           if (runner.getCurrentRerunStep() == 0) {
-            assertEquals("test with docstring produced bad tree", """
+            assertEquals("""
               Test tree:
               [root](-)
               .test_test(-)
               ..SomeTestCase(-)
               ...testSomething (Only with docstring test is parsed with extra space)(+)
               ...testSomethingBad (Fail)(-)
-              """, runner.getFormattedTestTree());
+              """, runner.getFormattedTestTree(), "test with docstring produced bad tree");
           }
           else {
-            assertEquals("test with docstring failed to rerun",
-                         """
+            assertEquals("""
                            Test tree:
                            [root](-)
                            .test_test(-)
                            ..SomeTestCase(-)
                            ...testSomethingBad (Fail)(-)
-                           """, runner.getFormattedTestTree());
+                           """, runner.getFormattedTestTree(), "test with docstring failed to rerun");
           }
         }
       });
@@ -148,7 +148,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
 
   @Test
   public void testClass() {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit",
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit",
                                                                  TEST_TARGET_PREFIX + "test_file.GoodTest", this::createTestRunner) {
 
       @Override
@@ -164,16 +164,16 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
 
   @Test
   public void testUTRunner2() {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test2.py", this::createTestRunner, true) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test2.py", this::createTestRunner, true) {
 
       @Override
       protected void checkTestResults(@NotNull final T runner,
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        assertEquals(runner.getFormattedTestTree(), 3, runner.getAllTestsCount());
-        assertEquals(runner.getFormattedTestTree(), 1, runner.getPassedTestsCount());
-        assertEquals(runner.getFormattedTestTree(), 2, runner.getFailedTestsCount());
+        assertEquals(3, runner.getAllTestsCount(), runner.getFormattedTestTree());
+        assertEquals(1, runner.getPassedTestsCount(), runner.getFormattedTestTree());
+        assertEquals(2, runner.getFailedTestsCount(), runner.getFormattedTestTree());
       }
     });
   }
@@ -185,7 +185,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
   @Test
   public void testUnitTestFileReferences() {
     final String fileName = "reference_tests.py";
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", fileName, this::createTestRunner, true) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", fileName, this::createTestRunner, true) {
 
       @Override
       protected void checkTestResults(@NotNull final T runner,
@@ -193,12 +193,12 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
         final List<String> fileNames = runner.getHighlightedStringsInConsole().getSecond();
-        Assert.assertTrue(String.format("Not enough highlighted entries(%s) in the following output: %s",
-                                        StringUtil.join(fileNames, ","),
-                                        runner.getAllConsoleText()),
-                          fileNames.size() >= 3);
+        assertTrue(fileNames.size() >= 3,
+                   String.format("Not enough highlighted entries(%s) in the following output: %s",
+                                 StringUtil.join(fileNames, ","),
+                                 runner.getAllConsoleText()));
         // UnitTest highlights file name
-        Assert.assertThat("Bad line highlighted", fileNames, hasItem(endsWith(fileName)));
+        assertThat(fileNames).describedAs("Bad line highlighted").anyMatch(name -> name.endsWith(fileName));
       }
     });
   }
@@ -208,7 +208,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
    */
   @Test
   public void testUTSkippedAndIgnored() {
-    runPythonTest(
+    runner.get().run(
       new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test_with_skips_and_errors.py", this::createTestRunner, true) {
 
         @Override
@@ -225,7 +225,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
           assertEquals(4, runner.getAllTestsCount());
           assertEquals(2, runner.getPassedTestsCount());
           assertEquals(2, runner.getFailedTestsCount());
-          Assert.assertFalse("Suite is not finished", runner.getTestProxy().isInterrupted());
+          assertFalse(runner.getTestProxy().isInterrupted(), "Suite is not finished");
         }
       });
   }
@@ -233,7 +233,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
 
   @Test
   public void testDependent() {
-    runPythonTest(
+    runner.get().run(
       new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "dependentTests/test_my_class.py", this::createTestRunner) {
 
         @Override
@@ -252,7 +252,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
    */
   @Test
   public void testRunModuleAsFile() throws Exception {
-    runPythonTest(new RunModuleAsFileTask<PyUnitTestProcessRunner>() {
+    runner.get().run(new RunModuleAsFileTask<PyUnitTestProcessRunner>() {
       @NotNull
       @Override
       protected PyUnitTestProcessRunner createProcessRunner() throws Exception {
@@ -267,25 +267,24 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
    */
   @Test
   public void testRerunDerivedClass() throws Exception {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "rerun_derived.py", this::createTestRunner, true, 2) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "rerun_derived.py", this::createTestRunner, true, 2) {
       @Override
       protected void checkTestResults(@NotNull final T runner,
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        Assert.assertThat("Wrong number of failed tests", runner.getFailedTestsCount(), equalTo(1));
+        assertEquals(1, runner.getFailedTestsCount(), "Wrong number of failed tests");
         final int expectedNumberOfTests = (runner.getCurrentRerunStep() == 0 ? 2 : 1);
-        Assert.assertThat("Wrong number tests", runner.getAllTestsCount(), equalTo(expectedNumberOfTests));
+        assertEquals(expectedNumberOfTests, runner.getAllTestsCount(), "Wrong number tests");
         if (runner.getCurrentRerunStep() == 1) {
           // Make sure derived tests are launched, not abstract
-          Assert.assertEquals("Wrong tests after rerun",
-                              """
-                                Test tree:
-                                [root](-)
-                                .rerun_derived(-)
-                                ..TestDerived(-)
-                                ...test_a(-)
-                                """, runner.getFormattedTestTree());
+          assertEquals("""
+                         Test tree:
+                         [root](-)
+                         .rerun_derived(-)
+                         ..TestDerived(-)
+                         ...test_a(-)
+                         """, runner.getFormattedTestTree(), "Wrong tests after rerun");
         }
       }
     });
@@ -295,7 +294,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
   // Ensures setup/teardown does not break anything
   @Test
   public void testSetupTearDown() throws Exception {
-    runPythonTest(new SetupTearDownTestTask<PyUnitTestProcessRunner>() {
+    runner.get().run(new SetupTearDownTestTask<PyUnitTestProcessRunner>() {
       @NotNull
       @Override
       protected PyUnitTestProcessRunner createProcessRunner() throws Exception {
@@ -307,7 +306,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
 
   @Test
   public void testFolder() {
-    runPythonTest(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test_folder/", this::createTestRunner) {
+    runner.get().run(new PyUnitTestLikeProcessWithConsoleTestTask<>("/testRunner/env/unit", "test_folder/", this::createTestRunner) {
 
       @Override
       protected void checkTestResults(@NotNull final T runner,
@@ -322,7 +321,7 @@ public abstract class PythonUnitTestingLikeTest<T extends PyScriptTestProcessRun
 
   @Test
   public void testMultipleCases() {
-    runPythonTest(
+    runner.get().run(
       new CreateConfigurationMultipleCasesTask<>(new PyUnitTestFactory(PythonTestConfigurationType.getInstance()).getName(),
                                                  PyUnitTestConfiguration.class) {
         @Override

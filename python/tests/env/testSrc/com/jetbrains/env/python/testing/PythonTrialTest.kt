@@ -15,37 +15,40 @@
  */
 package com.jetbrains.env.python.testing
 
-import com.jetbrains.env.EnvTestTagsRequired
+import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
+import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.ut.PyScriptTestProcessRunner
 import com.jetbrains.python.testing.PyTrialTestConfiguration
 import com.jetbrains.python.testing.PyTrialTestFactory
 import com.jetbrains.python.testing.PythonTestConfigurationType
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.util.function.Function
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.pathString
 
 // Twisted trial test case
-@EnvTestTagsRequired(tags = ["twisted"])
+@RequiresPyEnvConfiguration
+@RunOnEnvironments(PredefinedPyEnvironments.VENV_3_12)
 internal class PythonTrialTest : PythonUnitTestingLikeTest<PyTrialTestProcessRunner>() {
   override fun createTestRunner(config: TestRunnerConfig) = PyTrialTestProcessRunner(config.scriptName, config.rerunFailedTests)
   @Test
   fun testEscape() {
-    runPythonTest(object : PyUnitTestLikeProcessWithConsoleTestTask<PyTrialTestProcessRunner>(
+    runner.get().run(object : PyUnitTestLikeProcessWithConsoleTestTask<PyTrialTestProcessRunner>(
       relativePathToTestData = "/testRunner/env/trial/",
       myScriptName = "test_exception.py",
       processRunnerCreator = Function { createTestRunner(it) },
       isToFullPath = true) {
 
       override fun checkTestResults(runner: PyTrialTestProcessRunner, stdout: String, stderr: String, all: String, exitCode: Int) {
-        Assert.assertEquals(
-          "Exception broke test tree",
+        Assertions.assertEquals(
           "Test tree:\n" +
           "[root](-)\n" +
           ".test_exception(-)\n" +
           "..TestFailure(-)\n" +
-          "...testBadCode(-)\n", runner.formattedTestTree)
+          "...testBadCode(-)\n", runner.formattedTestTree,
+          "Exception broke test tree")
       }
     })
   }
