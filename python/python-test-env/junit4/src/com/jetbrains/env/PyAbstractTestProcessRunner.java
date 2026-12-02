@@ -21,7 +21,7 @@ import com.intellij.testFramework.EdtTestUtil;
 import com.jetbrains.python.run.AbstractPythonRunConfiguration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import javax.swing.JComponent;
 import java.util.List;
@@ -69,7 +69,7 @@ public class PyAbstractTestProcessRunner<CONF_T extends AbstractPythonRunConfigu
   }
 
   protected void assertExitCodeForSkippedTests(int code) {
-    Assert.assertEquals("Exit code must be 0 if all tests are ignored", 0, code);
+    Assertions.assertEquals(0, code, "Exit code must be 0 if all tests are ignored");
   }
 
   @Override
@@ -80,13 +80,13 @@ public class PyAbstractTestProcessRunner<CONF_T extends AbstractPythonRunConfigu
     // If test framework doesn't support exit codes, overwrite this method
     SMRootTestProxy proxy = getTestProxy();
     if (proxy.isPassed()) {
-      Assert.assertEquals("Exit code must be 0 if all tests are passed", 0, code);
+      Assertions.assertEquals(0, code, "Exit code must be 0 if all tests are passed");
     }
     else if (proxy.isIgnored()) {
       assertExitCodeForSkippedTests(code);
     }
     else {
-      Assert.assertNotEquals("Exit code must NOT be 0 if some tests failed", 0, code);
+      Assertions.assertNotEquals(0, code, "Exit code must NOT be 0 if some tests failed");
     }
   }
 
@@ -114,8 +114,8 @@ public class PyAbstractTestProcessRunner<CONF_T extends AbstractPythonRunConfigu
    */
   public void assertAllTestsPassed() {
     final String consoleText = getAllConsoleText();
-    Assert.assertEquals(getFormattedTestTree() + consoleText, 0, myProxyManager.getProxy().getChildren(Filter.NOT_PASSED).size());
-    Assert.assertEquals(getFormattedTestTree() + consoleText, 0, getFailedTestsCount());
+    Assertions.assertEquals(0, myProxyManager.getProxy().getChildren(Filter.NOT_PASSED).size(), getFormattedTestTree() + consoleText);
+    Assertions.assertEquals(0, getFailedTestsCount(), getFormattedTestTree() + consoleText);
   }
 
   /**
@@ -125,7 +125,7 @@ public class PyAbstractTestProcessRunner<CONF_T extends AbstractPythonRunConfigu
     final String consoleText = getAllConsoleText();
     int notPassed = myProxyManager.getProxy().getChildren(Filter.NOT_PASSED).size();
     int ignored = myProxyManager.getProxy().getChildren(Filter.IGNORED).size();
-    Assert.assertEquals(getFormattedTestTree() + consoleText, 0, notPassed - ignored);
+    Assertions.assertEquals(0, notPassed - ignored, getFormattedTestTree() + consoleText);
   }
 
   /**
@@ -214,6 +214,6 @@ public class PyAbstractTestProcessRunner<CONF_T extends AbstractPythonRunConfigu
     assert !allTests.isEmpty() : "No tests at all.";
     final GlobalSearchScope scope = GlobalSearchScope.allScope(project);
     EdtTestUtil.runInEdtAndWait(() -> allTests.subList(1, allTests.size())
-      .forEach(t -> Assert.assertNotNull("No location " + t, t.getLocation(project, scope))));
+      .forEach(t -> Assertions.assertNotNull(t.getLocation(project, scope), "No location " + t)));
   }
 }

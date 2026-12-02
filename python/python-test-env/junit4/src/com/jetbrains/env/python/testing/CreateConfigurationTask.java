@@ -18,12 +18,13 @@ import com.jetbrains.python.run.PythonConfigurationFactoryBase;
 import com.jetbrains.python.run.PythonRunConfiguration;
 import com.jetbrains.python.sdk.InvalidSdkException;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 
 /**
@@ -56,7 +57,7 @@ public abstract class CreateConfigurationTask<T extends AbstractPythonRunConfigu
         if (configurationShouldBeProducedForElement(elementToRightClickOn)) {
           // Checked one line above
           final T typedConfiguration = createConfigurationByElement(elementToRightClickOn, myExpectedConfigurationType);
-          Assert.assertTrue("Should use module sdk", typedConfiguration.isUseModuleSdk());
+          Assertions.assertTrue(typedConfiguration.isUseModuleSdk(), "Should use module sdk");
           checkConfiguration(typedConfiguration, elementToRightClickOn);
         }
         else {
@@ -94,24 +95,24 @@ public abstract class CreateConfigurationTask<T extends AbstractPythonRunConfigu
                                                                             @NotNull Class<T> expectedConfigurationType) {
     final List<ConfigurationFromContext> configurationsFromContext =
       new ConfigurationContext(elementToRightClickOn).getConfigurationsFromContext();
-    Assert.assertNotNull("Producers were not able to create any configuration in " + elementToRightClickOn, configurationsFromContext);
+    Assertions.assertNotNull(configurationsFromContext, "Producers were not able to create any configuration in " + elementToRightClickOn);
 
 
-    Assert.assertEquals("One and only one configuration should be produced, got: " + configurationsFromContext , 1, configurationsFromContext.size());
+    Assertions.assertEquals(1, configurationsFromContext.size(), "One and only one configuration should be produced, got: " + configurationsFromContext);
 
     final ConfigurationFromContext configurationFromContext = configurationsFromContext.get(0);
-    Assert.assertThat("Bad configuration type", configurationFromContext.getConfiguration(),
-                      Matchers.instanceOf(expectedConfigurationType));
+    assertThat(configurationFromContext.getConfiguration()).describedAs("Bad configuration type")
+      .isInstanceOf(expectedConfigurationType);
 
     final RunnerAndConfigurationSettings runnerAndConfigurationSettings = configurationFromContext.getConfigurationSettings();
 
 
-    Assert.assertNotNull("Producers were not able to create any configuration in " + elementToRightClickOn, runnerAndConfigurationSettings);
+    Assertions.assertNotNull(runnerAndConfigurationSettings, "Producers were not able to create any configuration in " + elementToRightClickOn);
     final RunConfiguration configuration = runnerAndConfigurationSettings.getConfiguration();
-    Assert.assertNotNull("No real configuration created", configuration);
-    Assert.assertThat("No name for configuration", configuration.getName(), Matchers.not(Matchers.isEmptyOrNullString()));
-    Assert.assertThat("Bad configuration type in " + elementToRightClickOn, configuration,
-                      Matchers.is(Matchers.instanceOf(expectedConfigurationType)));
+    Assertions.assertNotNull(configuration, "No real configuration created");
+    assertThat(configuration.getName()).describedAs("No name for configuration").isNotEmpty();
+    assertThat(configuration).describedAs("Bad configuration type in " + elementToRightClickOn)
+      .isInstanceOf(expectedConfigurationType);
 
     RunManager.getInstance(elementToRightClickOn.getProject()).addConfiguration(runnerAndConfigurationSettings);
 

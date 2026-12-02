@@ -30,7 +30,7 @@ import com.jetbrains.python.run.PythonCommandLineState;
 import com.jetbrains.python.run.PythonRunner;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -205,7 +205,7 @@ public abstract class ConfigurationBasedProcessRunner<CONF_T extends AbstractPyt
         RunManager runManager = RunManager.getInstance(project);
         runManager.addConfiguration(settings);
         runManager.setSelectedConfiguration(settings);
-        Assert.assertSame(settings, runManager.getSelectedConfiguration());
+        Assertions.assertSame(settings, runManager.getSelectedConfiguration());
       });
     }
     catch (IOException e) {

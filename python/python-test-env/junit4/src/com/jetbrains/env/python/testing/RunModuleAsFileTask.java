@@ -20,7 +20,7 @@ import com.jetbrains.env.PyProcessWithConsoleTestTask;
 import com.jetbrains.env.ut.PyScriptTestProcessRunner;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 /**
  * Ensures that python target pointing to module works correctly
@@ -40,7 +40,7 @@ abstract class RunModuleAsFileTask<T extends PyAbstractTestProcessRunner<?>> ext
                                         @NotNull final String stdout,
                                         @NotNull final String stderr,
                                         @NotNull final String all, int exitCode) {
-    Assert.assertEquals(stderr, 1, runner.getAllTestsCount());
-    Assert.assertEquals(stderr, 1, runner.getPassedTestsCount());
+    Assertions.assertEquals(1, runner.getAllTestsCount(), stderr);
+    Assertions.assertEquals(1, runner.getPassedTestsCount(), stderr);
   }
 }

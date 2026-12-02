@@ -20,7 +20,7 @@ import com.jetbrains.env.ut.PyScriptTestProcessRunner;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Ilya.Kazakevich
@@ -41,8 +41,8 @@ abstract class RerunSubfolderTask<T extends PyScriptTestProcessRunner<?>>
                                   @NotNull String stdout,
                                   @NotNull String stderr,
                                   @NotNull String all, int exitCode) {
-    assertEquals(stderr, myExpectedFailedTests, runner.getFailedTestsCount());
-    assertEquals(stderr, myExpectedFailedTests, runner.getAllTestsCount());
+    assertEquals(myExpectedFailedTests, runner.getFailedTestsCount(), stderr);
+    assertEquals(myExpectedFailedTests, runner.getAllTestsCount(), stderr);
   }
 }
 

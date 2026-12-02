@@ -7,7 +7,7 @@ import com.intellij.execution.target.TargetProgressIndicator
 import com.intellij.execution.target.TargetedCommandLineBuilder
 import com.jetbrains.python.PYTHON_VERSION_ARG
 import com.jetbrains.python.sdk.flavors.PythonSdkFlavor
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 
 
 suspend fun getPythonVersion(commandLineBuilder: TargetedCommandLineBuilder,
@@ -23,7 +23,7 @@ suspend fun getPythonVersion(commandLineBuilder: TargetedCommandLineBuilder,
 
   val err = result.stdErr.decodeToString()
   val out = result.stdOut.decodeToString()
-  Assert.assertEquals(err, 0, result.exitCode)
+  Assertions.assertEquals(0, result.exitCode, err)
   val versionString = out.ifBlank { err }.trim()
   return PythonSdkFlavor.getVersionStringFromOutput(versionString)
 }

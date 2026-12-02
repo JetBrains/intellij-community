@@ -27,7 +27,7 @@ import com.jetbrains.python.debugger.PyDebugValueExecutionService;
 import com.jetbrains.python.run.AbstractPythonRunConfiguration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.concurrent.Semaphore;
 
@@ -152,8 +152,8 @@ public abstract class PyCustomConfigDebuggerTask extends PyBaseDebuggerTask {
 
   protected void waitForAllThreadsPause() throws InterruptedException {
     waitForPause();
-    Assert.assertTrue(String.format("All threads didn't stop within timeout\n" +
-                                    "Output: %s", output()), waitForAllThreads());
+    Assertions.assertTrue(waitForAllThreads(), String.format("All threads didn't stop within timeout\n" +
+                                                             "Output: %s", output()));
     XDebuggerTestUtil.waitForSwing();
   }
 
@@ -234,13 +234,13 @@ public abstract class PyCustomConfigDebuggerTask extends PyBaseDebuggerTask {
       RunManager runManager = RunManager.getInstance(getProject());
       runManager.addConfiguration(mySettings);
       runManager.setSelectedConfiguration(mySettings);
-      Assert.assertSame(mySettings, runManager.getSelectedConfiguration());
+      Assertions.assertSame(mySettings, runManager.getSelectedConfiguration());
     });
   }
 
   private PyDebugRunner getRunner() {
     PyDebugRunner runner = (PyDebugRunner)ProgramRunner.getRunner(getExecutorId(), mySettings.getConfiguration());
-    Assert.assertTrue(runner.canRun(getExecutorId(), myRunConfiguration));
+    Assertions.assertTrue(runner.canRun(getExecutorId(), myRunConfiguration));
     return runner;
   }
 

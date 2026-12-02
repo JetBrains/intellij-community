@@ -18,9 +18,9 @@ package com.jetbrains.env.python.testing;
 import com.intellij.execution.testframework.AbstractTestProxy;
 import com.intellij.execution.testframework.sm.runner.ui.MockPrinter;
 import com.jetbrains.env.ut.PyScriptTestProcessRunner;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Checks test output is correct
@@ -34,12 +34,10 @@ abstract class PyTestsOutputRunner<T extends PyScriptTestProcessRunner<?>> exten
   @Override
   protected void checkMethod(@NotNull final AbstractTestProxy method, @NotNull final String functionName) {
     if (functionName.endsWith("test_metheggs")) {
-      Assert.assertThat("Method output is broken",
-                        MockPrinter.fillPrinter(method).getStdOut().trim(), Matchers.containsString("I am method"));
+      assertThat(MockPrinter.fillPrinter(method).getStdOut().trim()).describedAs("Method output is broken").contains("I am method");
     }
     else if (functionName.endsWith("test_funeggs")) {
-      Assert.assertThat("Function output is broken",
-                        MockPrinter.fillPrinter(method).getStdOut().trim(), Matchers.containsString("I am function"));
+      assertThat(MockPrinter.fillPrinter(method).getStdOut().trim()).describedAs("Function output is broken").contains("I am function");
     }
     else if (functionName.endsWith("test_first") || functionName.endsWith("test_second")) {
       // No output expected

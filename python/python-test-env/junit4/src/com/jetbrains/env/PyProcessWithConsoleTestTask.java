@@ -36,7 +36,7 @@ import com.jetbrains.python.fixtures.PyProjectStructureTestUtilKt;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -121,7 +121,7 @@ public abstract class PyProcessWithConsoleTestTask<T extends ProcessWithConsoleR
    */
   protected void exceptionThrown(@NotNull Throwable e, @NotNull T runner) {
     Logger.getInstance(PyProcessWithConsoleTestTask.class).error(e);
-    Assert.fail("Exception thrown, see logs for details: " + e.getMessage());
+    Assertions.fail("Exception thrown, see logs for details: " + e.getMessage());
   }
 
   private void executeRunner(final String sdkHome, @Nullable PythonInterpreter interpreter, final T runner) throws InterruptedException {

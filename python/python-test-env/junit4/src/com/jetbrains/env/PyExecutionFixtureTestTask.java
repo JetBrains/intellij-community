@@ -40,7 +40,7 @@ import com.jetbrains.python.tools.sdkTools.PySdkTools;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -285,7 +285,7 @@ public abstract class PyExecutionFixtureTestTask extends PyTestTask {
   protected Sdk createTempSdk(@NotNull final String sdkHome, @NotNull final SdkCreationType sdkCreationType) throws InvalidSdkException {
 
     final VirtualFile sdkHomeFile = StandardFileSystems.local().findFileByPath(sdkHome);
-    Assert.assertNotNull("Interpreter file not found: " + sdkHome, sdkHomeFile);
+    Assertions.assertNotNull(sdkHomeFile, "Interpreter file not found: " + sdkHome);
 
     // There can't be two SDKs with same path
     removeSdkIfExists(sdkHomeFile.toNioPath());

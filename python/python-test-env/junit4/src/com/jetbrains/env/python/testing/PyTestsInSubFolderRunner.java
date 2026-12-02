@@ -22,9 +22,10 @@ import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.jetbrains.env.ut.PyScriptTestProcessRunner;
 import com.jetbrains.python.psi.PyFunction;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Checks tests are resolved when launched from subfolder
@@ -44,10 +45,10 @@ abstract class PyTestsInSubFolderRunner<T extends PyScriptTestProcessRunner<?>> 
 
     final Location<?> methodLocation = method.getLocation(getProject(), GlobalSearchScope.moduleScope(myFixture.getModule()));
 
-    Assert.assertNotNull("Failed to resolve method location " + method, methodLocation);
+    Assertions.assertNotNull(methodLocation, "Failed to resolve method location " + method);
     final PsiElement methodPsiElement = methodLocation.getPsiElement();
-    Assert.assertNotNull("Failed to get PSI for method location", methodPsiElement);
-    Assert.assertThat("Wrong test returned", methodPsiElement, Matchers.instanceOf(PyFunction.class));
-    Assert.assertEquals("Wrong method name", functionName, ((PsiNamedElement)methodPsiElement).getName());
+    Assertions.assertNotNull(methodPsiElement, "Failed to get PSI for method location");
+    assertThat(methodPsiElement).describedAs("Wrong test returned").isInstanceOf(PyFunction.class);
+    Assertions.assertEquals(functionName, ((PsiNamedElement)methodPsiElement).getName(), "Wrong method name");
   }
 }

@@ -19,7 +19,7 @@ import com.jetbrains.env.PyProcessWithConsoleTestTask;
 import com.jetbrains.env.ut.PyScriptTestProcessRunner;
 import com.jetbrains.python.tools.sdkTools.SdkCreationType;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 /**
  * Runs test with setup/teardown (script shall be test_test.py) and checks it works
@@ -39,14 +39,14 @@ abstract class SetupTearDownTestTask<T extends PyScriptTestProcessRunner<?>> ext
                                         @NotNull final String all, int exitCode) {
 
     if (runner.getCurrentRerunStep() == 0) {
-      Assert.assertEquals(runner.getFormattedTestTree(), 1, runner.getFailedTestsCount());
-      Assert.assertEquals(runner.getFormattedTestTree(), 1, runner.getPassedTestsCount());
-      Assert.assertEquals(runner.getFormattedTestTree(), 2, runner.getAllTestsCount());
+      Assertions.assertEquals(1, runner.getFailedTestsCount(), runner.getFormattedTestTree());
+      Assertions.assertEquals(1, runner.getPassedTestsCount(), runner.getFormattedTestTree());
+      Assertions.assertEquals(2, runner.getAllTestsCount(), runner.getFormattedTestTree());
     }
     else {
-      Assert.assertEquals(runner.getFormattedTestTree(), 1, runner.getFailedTestsCount());
-      Assert.assertEquals(runner.getFormattedTestTree(), 0, runner.getPassedTestsCount());
-      Assert.assertEquals(runner.getFormattedTestTree(), 1, runner.getAllTestsCount());
+      Assertions.assertEquals(1, runner.getFailedTestsCount(), runner.getFormattedTestTree());
+      Assertions.assertEquals(0, runner.getPassedTestsCount(), runner.getFormattedTestTree());
+      Assertions.assertEquals(1, runner.getAllTestsCount(), runner.getFormattedTestTree());
     }
   }
 }

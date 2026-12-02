@@ -18,7 +18,7 @@ import com.jetbrains.python.testing.PyUnitTestFactory;
 import com.jetbrains.python.testing.PythonTestConfigurationType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -54,15 +54,15 @@ public class PyUnitTestDebuggingTask extends PyCustomConfigDebuggerTask {
     waitForPause();
     String exceptionValue = eval("__exception__").getValue();
     PythonExceptionData exceptionData = PythonExceptionData.fromString(exceptionValue);
-    Assert.assertNotNull("Can't parse exception value: " + exceptionValue, exceptionData);
-    Assert.assertEquals(exceptionClass, exceptionData.getExceptionClass());
-    Assert.assertEquals(errorMessage, exceptionData.getErrorMessage());
+    Assertions.assertNotNull(exceptionData, "Can't parse exception value: " + exceptionValue);
+    Assertions.assertEquals(exceptionClass, exceptionData.getExceptionClass());
+    Assertions.assertEquals(errorMessage, exceptionData.getErrorMessage());
   }
 
   @Override
   protected AbstractPythonRunConfiguration<?> createRunConfiguration(@NotNull String sdkHome, @Nullable PythonInterpreter interpreter) {
     ConfigurationFactory factory = getRunConfigurationFactory();
-    Assert.assertNotNull("There is no test run configuration with name '" + getRunConfigurationFactoryClass().getName() + "'.", factory);
+    Assertions.assertNotNull(factory, "There is no test run configuration with name '" + getRunConfigurationFactoryClass().getName() + "'.");
     mySettings = RunManager.getInstance(getProject()).createConfiguration(getFullTargetName() + getClass().getName()
                                                                           + "_RunConfiguration", factory);
 
@@ -76,7 +76,7 @@ public class PyUnitTestDebuggingTask extends PyCustomConfigDebuggerTask {
     runConfiguration.getTarget().setTarget(getFullTargetName());
     runConfiguration.getTarget().setTargetType(PyRunTargetVariant.PYTHON);
 
-    Assert.assertTrue(runner.canRun(executor.getId(), runConfiguration));
+    Assertions.assertTrue(runner.canRun(executor.getId(), runConfiguration));
 
     return runConfiguration;
   }

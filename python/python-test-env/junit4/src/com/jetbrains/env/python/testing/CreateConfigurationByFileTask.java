@@ -22,14 +22,14 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.impl.file.PsiDirectoryFactory;
 import com.jetbrains.python.testing.AbstractPythonTestRunConfiguration;
 import com.jetbrains.python.testing.PyAbstractTestConfiguration;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Creates configuration for each file provided to it
@@ -96,10 +96,10 @@ class CreateConfigurationByFileTask<T extends AbstractPythonTestRunConfiguration
     @Override
     protected void checkConfiguration(@NotNull T configuration, @NotNull PsiElement elementToRightClickOn) {
       super.checkConfiguration(configuration, elementToRightClickOn);
-      Assert.assertThat("Wrong name generated", configuration.getName(), Matchers.containsString("TheTest"));
-      Assert.assertThat("Bad target generated", configuration.getTarget().getTarget(), Matchers.endsWith("TheTest"));
+      assertThat(configuration.getName()).describedAs("Wrong name generated").contains("TheTest");
+      assertThat(configuration.getTarget().getTarget()).describedAs("Bad target generated").endsWith("TheTest");
       myFixture.renameElementAtCaret("FooTest");
-      Assert.assertThat("Name not renamed", configuration.getName(), Matchers.containsString("FooTest"));
+      assertThat(configuration.getName()).describedAs("Name not renamed").contains("FooTest");
     }
   }
 
@@ -113,16 +113,16 @@ class CreateConfigurationByFileTask<T extends AbstractPythonTestRunConfiguration
     @Override
     protected void checkConfiguration(@NotNull final T configuration, @NotNull PsiElement elementToRightClickOn) {
       super.checkConfiguration(configuration, elementToRightClickOn);
-      Assert.assertThat("Wrong name generated", configuration.getName(), Matchers.containsString("folderWithTests"));
-      Assert.assertThat("Bad target generated", configuration.getTarget().getTarget(), Matchers.containsString("folderWithTests"));
+      assertThat(configuration.getName()).describedAs("Wrong name generated").contains("folderWithTests");
+      assertThat(configuration.getTarget().getTarget()).describedAs("Bad target generated").contains("folderWithTests");
 
       final VirtualFile virtualFolder = myFixture.getTempDirFixture().getFile("folderWithTests");
       assert virtualFolder != null : "Can't find folder";
       final PsiDirectory psiFolder = PsiManager.getInstance(getProject()).findDirectory(virtualFolder);
       assert psiFolder != null : "No psi for folder found";
       myFixture.renameElement(psiFolder, "newFolder");
-      Assert.assertThat("Name not renamed", configuration.getName(), Matchers.containsString("newFolder"));
-      Assert.assertThat("Target not renamed", configuration.getTarget().getTarget(), Matchers.containsString("newFolder"));
+      assertThat(configuration.getName()).describedAs("Name not renamed").contains("newFolder");
+      assertThat(configuration.getTarget().getTarget()).describedAs("Target not renamed").contains("newFolder");
     }
   }
 }

@@ -23,12 +23,12 @@ import com.jetbrains.python.sdk.flavors.CPythonSdkFlavor;
 import com.jetbrains.python.testing.PyUnitTestConfiguration;
 import com.jetbrains.python.testing.PyUnitTestFactory;
 import com.jetbrains.python.testing.PythonTestConfigurationType;
-import org.hamcrest.MatcherAssert;
-import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@link ProcessWithConsoleRunner} to run unittest
@@ -69,6 +69,6 @@ public class PyUnitTestProcessRunner extends PyScriptTestProcessRunner<PyUnitTes
   @Override
   protected void assertExitCodeForSkippedTests(int code) {
     //TODO: Return `isPython312OrGreater ? 5 : 0` when the bug in СPython is fixed
-    MatcherAssert.assertThat("Exit code must be 0 or 5 if all tests are ignored", code, Matchers.isIn(EXIT_CODES_FOR_SKIPPED_TESTS));
+    assertThat(code).describedAs("Exit code must be 0 or 5 if all tests are ignored").isIn(EXIT_CODES_FOR_SKIPPED_TESTS);
   }
 }
