@@ -116,13 +116,19 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
 
   @VisibleForTesting
   public void cacheElement(@Nullable E element) {
+    Reference<E> current = myElement.get();
     if (element == null) {
-      myElement.set(null);
-    } else if (PsiManagerEx.getInstanceEx(getProject()).isBatchFilesProcessingMode()) {
-      myElement.set(new WeakReference<>(element));
-    } else {
-      myElement.set(new SoftReference<>(element));
+      if (com.intellij.reference.SoftReference.dereference(current) != null) {
+        myElement.set(null);
+      }
+      return;
     }
+    boolean weak = PsiManagerEx.getInstanceEx(getProject()).isBatchFilesProcessingMode();
+    if (current != null && current.get() == element && (current instanceof WeakReference) == weak) {
+      // The cache already holds this element. A new entry in the versioned reference is expensive.
+      return;
+    }
+    myElement.set(weak ? new WeakReference<>(element) : new SoftReference<>(element));
   }
 
   @Override
