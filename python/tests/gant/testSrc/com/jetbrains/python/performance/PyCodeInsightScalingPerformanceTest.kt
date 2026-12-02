@@ -36,8 +36,10 @@ import com.jetbrains.python.psi.impl.PyClassImpl
 import com.jetbrains.python.psi.impl.PyFunctionImpl
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyClassTypeImpl
+import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -281,6 +283,43 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     val (file, targets) = configureOverloads(overloads, arguments = 4)
     val type = runReadActionBlocking { TypeEvalContext.codeAnalysis(file.project, file).getType(targets.last())?.name }
     assertEquals("A${overloads - 1}", type)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94632"], classes = [PyTypeChecker::class])
+  fun `a protocol match stops at a missing member`() {
+    assertGrowth("protocol_missing_member/match steps", OVERLOAD_SIZES, PyGrowth.CONSTANT) { overloads ->
+      val file = configureProtocolWithMissingMember(overloads)
+      var matches = true
+      val steps = perf.probe.work {
+        matches = runReadActionBlocking {
+          PyTypeChecker.match(PyClassTypeImpl(file.findTopLevelClass("P")!!, false),
+                              PyClassTypeImpl(file.findTopLevelClass("C")!!, false),
+                              TypeEvalContext.codeAnalysis(file.project, file))
+        }
+      }[Counter.MATCH_STEPS]
+      assertFalse(matches, "C has no method missing")
+      steps
+    }
+  }
+
+  /** A protocol `P` and a class `C` with the same `N` overloads of `__getitem__`. `C` has no method `missing` of `P`. */
+  private fun configureProtocolWithMissingMember(overloads: Int): PyFile {
+    val code = buildString {
+      appendLine("from typing import Protocol, overload")
+      appendLine()
+      for (i in 0 until overloads) appendLine("class A$i: pass")
+      val getItem = (0 until overloads).joinToString("\n") { "@overload\ndef __getitem__(self, key: A$it) -> A$it: ..." }
+      appendLine()
+      appendLine("class P(Protocol):")
+      appendLine(getItem.prependIndent("    "))
+      appendLine("    def missing(self) -> None: ...")
+      appendLine()
+      appendLine("class C:")
+      appendLine(getItem.prependIndent("    "))
+      appendLine("    def __getitem__(self, key): ...")
+    }
+    return myFixture.configureByText("protocol_$overloads.py", code) as PyFile
   }
 
   @PerformanceUnitTest

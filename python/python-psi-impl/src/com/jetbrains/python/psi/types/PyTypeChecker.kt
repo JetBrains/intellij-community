@@ -1441,6 +1441,12 @@ object PyTypeChecker {
   }
 
   private fun matchProtocols(expected: PyClassType, actual: PyClassType, matchContext: MatchContext): Boolean {
+    // A missing member decides the match. Only a breakdown needs the match of the other members.
+    if (matchContext.diagnostics == null &&
+        inspectProtocolSubclass(expected, actual, matchContext.context).any { (_, members) -> members.isEmpty() }) {
+      return false
+    }
+
     // See https://typing.python.org/en/latest/spec/generics.html#use-in-protocols
     // > If a protocol uses Self in methods or attribute annotations, then a class Foo is assignable to the protocol
     //   if its corresponding methods and attribute annotations use either Self or Foo or any of Foo’s subclasses.
