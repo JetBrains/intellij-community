@@ -286,16 +286,6 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     driver.waitForIndicators(::project, timeout)
   }
 
-  @ManualWaitForIndicators
-  @ApiStatus.Internal
-  @Deprecated("The Driver brings the frame to the front once after the IDE start. A test calls waitForIndicators only.",
-              ReplaceWith("waitForIndicators(timeout)"))
-  @OptIn(ManualEnsureFocused::class)
-  fun waitForIndicatorsAndEnsureFocused(timeout: Duration = 5.minutes) {
-    waitForIndicators(timeout)
-    ensureFocused()
-  }
-
   /**
    * Brings the frame to the front when the frame is not focused or the IDE does not get the keys.
    *
