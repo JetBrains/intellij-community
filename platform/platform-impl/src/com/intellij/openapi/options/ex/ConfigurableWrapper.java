@@ -171,6 +171,7 @@ public class ConfigurableWrapper implements SearchableConfigurable, Weighted, Hi
   }
 
   private final ConfigurableEP<?> myEp;
+  private volatile @Nullable String myDeclaredDisplayName;
   int myWeight; // see ConfigurableExtensionPointUtil.getConfigurableToReplace
 
   private ConfigurableWrapper(@NotNull ConfigurableEP<?> ep) {
@@ -209,9 +210,18 @@ public class ConfigurableWrapper implements SearchableConfigurable, Weighted, Hi
     return myWeight;
   }
 
+  private @NotNull String getDeclaredDisplayName() {
+    String displayName = myDeclaredDisplayName;
+    if (displayName == null) {
+      displayName = myEp.getDisplayName();
+      myDeclaredDisplayName = displayName;
+    }
+    return displayName;
+  }
+
   @Override
   public @Nullable String getDisplayNameFast() {
-    return myEp.displayName == null && myEp.key == null ? null : myEp.getDisplayName();
+    return myEp.displayName == null && myEp.key == null ? null : getDeclaredDisplayName();
   }
 
   @Override
@@ -231,7 +241,7 @@ public class ConfigurableWrapper implements SearchableConfigurable, Weighted, Hi
         return name;
       }
     }
-    return myEp.getDisplayName();
+    return getDeclaredDisplayName();
   }
 
   public String getProviderClass() {

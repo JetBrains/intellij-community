@@ -13,8 +13,10 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
+import com.intellij.openapi.options.ConfigurableEP
 import com.intellij.openapi.options.ConfigurableGroup
 import com.intellij.openapi.options.SearchableConfigurable
+import com.intellij.openapi.options.ex.ConfigurableWrapper
 import com.intellij.openapi.options.newEditor.SETTINGS_TOOL_WINDOW_ID
 import com.intellij.openapi.options.newEditor.SettingsDialogFactory
 import com.intellij.openapi.options.newEditor.SettingsLoadingWindow
@@ -51,6 +53,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import java.util.ListResourceBundle
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -141,6 +144,36 @@ internal class ShowSettingsUtilImplTest {
       assertThat(recorded.opening?.entry).isEqualTo(OpeningEntry.BY_CLASS)
       assertThat(taskSupport.progresses).hasSize(1)
       assertSettingsProgress(taskSupport.progresses.single(), project, recorded.groups)
+    }
+
+  @Test
+  fun `non-modal tree reads declared names before showing the window`(@TestDisposable disposable: Disposable): Unit =
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val ep = SettingsNameConfigurableEP()
+      val configurable = ConfigurableWrapper.wrapConfigurable(ep, true) as ConfigurableWrapper
+      val group = TestGroup(SettingsNameCompositePage(configurable))
+      val factoryResult = CompletableDeferred<String>()
+      val factory = object : SettingsNonModalDialogFactory() {
+        override fun show(
+          project: Project,
+          groups: () -> List<ConfigurableGroup>,
+          configurable: (List<ConfigurableGroup>) -> Configurable?,
+          filter: String?,
+        ) {
+          val parent = groups().single().configurables.single() as Configurable.Composite
+          val wrapper = parent.configurables.single() as ConfigurableWrapper
+          assertThat(SwingUtilities.isEventDispatchThread()).isTrue()
+          factoryResult.complete(wrapper.displayName)
+        }
+      }
+      ApplicationManager.getApplication().replaceService(SettingsNonModalDialogFactory::class.java, factory, disposable)
+
+      val callerThread = Thread.currentThread()
+      TestShowSettingsUtilImpl().show(project, { listOf(group) })
+
+      assertThat(factoryResult.await()).isEqualTo("Bundle page name")
+      assertThat(ep.bundleReadCount.get()).isEqualTo(1)
+      assertThat(ep.bundleReadThread.get()).isNotSameAs(callerThread)
     }
 
   @Test
@@ -557,6 +590,42 @@ private class TestPage : SearchableConfigurable {
   override fun getId(): String = "test.settings.page"
 
   override fun getDisplayName(): String = "Test page"
+
+  override fun createComponent(): JComponent = JPanel()
+
+  override fun isModified(): Boolean = false
+
+  override fun apply() = Unit
+
+  override fun reset() = Unit
+}
+
+private class SettingsNameConfigurableEP : ConfigurableEP<Configurable>() {
+  val bundleReadCount = AtomicInteger()
+  val bundleReadThread = AtomicReference<Thread>()
+
+  init {
+    key = BUNDLE_KEY
+    instanceClass = TestPage::class.java.name
+  }
+
+  override fun findBundle(): ListResourceBundle {
+    bundleReadCount.incrementAndGet()
+    bundleReadThread.set(Thread.currentThread())
+    return object : ListResourceBundle() {
+      override fun getContents(): Array<Array<Any>> = arrayOf(arrayOf<Any>(BUNDLE_KEY, "Bundle page name"))
+    }
+  }
+
+  private companion object {
+    const val BUNDLE_KEY = "settings.page.name"
+  }
+}
+
+private class SettingsNameCompositePage(private val child: Configurable) : Configurable, Configurable.Composite {
+  override fun getDisplayName(): String = "Parent page"
+
+  override fun getConfigurables(): Array<Configurable> = arrayOf(child)
 
   override fun createComponent(): JComponent = JPanel()
 

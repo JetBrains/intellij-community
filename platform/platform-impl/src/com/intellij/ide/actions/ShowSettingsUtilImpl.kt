@@ -7,6 +7,7 @@ import com.intellij.ide.startup.StartupManagerEx
 import com.intellij.ide.ui.search.SearchUtil
 import com.intellij.ide.ui.search.SearchableOptionsRegistrar
 import com.intellij.ide.ui.search.SearchableOptionsRegistrarImpl
+import com.intellij.ide.ui.search.getConfigurablesSafely
 import com.intellij.idea.AppMode
 import com.intellij.internal.statistic.collectors.fus.ui.SettingsOpeningTracker
 import com.intellij.internal.statistic.collectors.fus.ui.SettingsOpeningTracker.OpeningEntry
@@ -412,7 +413,7 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
     }
 
     coroutineScope {
-      val build = async(Dispatchers.Default) { filterEmptyGroups(groups()) }
+      val build = async(Dispatchers.Default) { prepareSettingsTree(groups()) }
       val readyGroups = withTimeoutOrNull(ProgressUIUtil.DEFAULT_PROGRESS_DELAY_MILLIS.milliseconds) {
         build.await()
       }
@@ -452,7 +453,10 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
     groups: () -> List<ConfigurableGroup>,
   ): List<ConfigurableGroup> {
     val application = ApplicationManager.getApplication()
-    if (!application.isDispatchThread || application.holdsReadLock() || application.isWriteAccessAllowed) {
+    if (!application.isDispatchThread) {
+      return prepareSettingsTree(groups())
+    }
+    if (application.holdsReadLock() || application.isWriteAccessAllowed) {
       return filterEmptyGroups(groups())
     }
 
@@ -461,7 +465,7 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
       title = IdeBundle.message("settings.loading.message"),
       cancellation = TaskCancellation.nonCancellable(),
     ) {
-      filterEmptyGroups(groups())
+      prepareSettingsTree(groups())
     }
   }
 
@@ -568,7 +572,7 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
           actionTree
         }
         else {
-          SettingsActionTree(filterEmptyGroups(groups), configurable = null, filter = null, loadingWindow = null)
+          SettingsActionTree(prepareSettingsTree(groups), configurable = null, filter = null, loadingWindow = null)
         }
         withContext(Dispatchers.EDT) {
           SettingsOpeningTracker.continueOpening(opening) {
@@ -878,13 +882,30 @@ private fun filterEmptyGroups(group: List<ConfigurableGroup>): List<Configurable
   return group.filter { it.configurables.isNotEmpty() }
 }
 
+/** Reads page names on the tree-building thread before the tree view uses them. */
+internal fun prepareSettingsTree(groups: List<ConfigurableGroup>): List<ConfigurableGroup> {
+  val filteredGroups = filterEmptyGroups(groups)
+
+  fun prepareConfigurable(configurable: Configurable) {
+    runCatching { configurable.displayNameFast }.getOrLogException(LOG)
+    if (configurable is Configurable.Composite) {
+      configurable.getConfigurablesSafely()?.forEach(::prepareConfigurable)
+    }
+  }
+
+  for (group in filteredGroups) {
+    group.getConfigurablesSafely()?.forEach(::prepareConfigurable)
+  }
+  return filteredGroups
+}
+
 private suspend fun buildSettingsTree(
   project: Project,
   groups: () -> List<ConfigurableGroup>,
 ): List<ConfigurableGroup> {
   return withBackgroundProgress(project, IdeBundle.message("settings.loading.message"), TaskCancellation.nonCancellable()) {
     withContext(Dispatchers.Default) {
-      filterEmptyGroups(groups())
+      prepareSettingsTree(groups())
     }
   }
 }

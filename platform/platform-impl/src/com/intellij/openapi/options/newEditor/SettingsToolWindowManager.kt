@@ -4,6 +4,7 @@ package com.intellij.openapi.options.newEditor
 import com.intellij.CommonBundle
 import com.intellij.ide.ActivityTracker
 import com.intellij.ide.SaveAndSyncHandler
+import com.intellij.ide.actions.prepareSettingsTree
 import com.intellij.ide.plugins.PluginManagerConfigurable
 import com.intellij.ide.plugins.newui.EventHandler
 import com.intellij.ide.startup.StartupManagerEx
@@ -197,9 +198,9 @@ internal class SettingsToolWindowManager(private val project: Project, private v
     }
     editorJob = coroutineScope.launch {
       (project.serviceAsync<StartupManager>() as StartupManagerEx).waitForInitProjectActivities(null)
-      // the filter reads `configurables` of every group, so it stays on the background thread.
+      // Filter the groups and read page names on the background thread.
       // The tool window belongs to the frame owner, so a frame with frame guests gets the tree of all its projects
-      val groups = FrameProjectsConfigurableGroup.buildSettingsWindowGroups(project).filter { it.configurables.isNotEmpty() }
+      val groups = prepareSettingsTree(FrameProjectsConfigurableGroup.buildSettingsWindowGroups(project))
       withContext(Dispatchers.EDT) {
         if (editor == null) {
           createEditor(groups, configurable = null, filter = null)
