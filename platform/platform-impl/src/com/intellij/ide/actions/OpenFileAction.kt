@@ -57,6 +57,7 @@ import com.intellij.util.SlowOperations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -119,6 +120,24 @@ open class OpenFileAction : AnAction(), DumbAware, LightEditCompatible, ActionRe
 
   override fun actionPerformed(e: AnActionEvent) {
     val project = e.project
+    chooseFiles(project) { files ->
+      service<CoreUiCoroutineScopeHolder>().coroutineScope.launch {
+        if (!MultipleFileOpener.openFiles(files, project)) {
+          for (file in files) {
+            doOpenFile(project, file)
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Shows the file chooser of this action for [project] and gives the selected files to [onChosen]. The chooser starts
+   * in the default project directory of the settings, see [GeneralLocalSettings.defaultProjectDirectory]. When one
+   * selected file is not selectable, the user gets a message and [onChosen] does not run.
+   */
+  @ApiStatus.Internal
+  protected fun chooseFiles(project: Project?, onChosen: (List<VirtualFile>) -> Unit) {
     var toSelect: VirtualFile? = null
     val defaultProjectDirectory = GeneralLocalSettings.getInstance().defaultProjectDirectory
     if (defaultProjectDirectory.isNotEmpty()) {
@@ -133,13 +152,7 @@ open class OpenFileAction : AnAction(), DumbAware, LightEditCompatible, ActionRe
           return@chooseFiles
         }
       }
-      service<CoreUiCoroutineScopeHolder>().coroutineScope.launch {
-        if (!MultipleFileOpener.openFiles(files, project)) {
-          for (file in files) {
-            doOpenFile(project, file)
-          }
-        }
-      }
+      onChosen(files)
     }
   }
 
