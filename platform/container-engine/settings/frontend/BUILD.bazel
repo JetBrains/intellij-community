@@ -89,7 +89,6 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//platform/testFramework",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
     ],
@@ -101,10 +100,14 @@ jvm_library(
         "//platform/container-engine/docker",
         "//platform/container-engine/podman",
         "//platform/util",
+        "//platform/core-api:core",
+        "//platform/platform-api:ide",
+        "//platform/eel",
         "//libraries/junit6",
         "//libraries/kotlinx/coroutines/core",
         "//platform/testFramework/junit5",
         "//platform/testFramework/common",
+        "//platform/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.settings.frontend.tests` end

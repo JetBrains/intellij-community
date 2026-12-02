@@ -107,4 +107,9 @@ internal class ContainerEnginesConfigurable : Configurable, Configurable.NoScrol
     pageScope = null
     page = null
   }
+
+  companion object {
+    /** The ID of the page in the `applicationConfigurable` registration. */
+    const val ID: String = "containerEngines"
+  }
 }

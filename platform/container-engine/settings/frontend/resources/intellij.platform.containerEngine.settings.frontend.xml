@@ -28,6 +28,8 @@
                              bundle="messages.ContainerEngineSettingsBundle"
                              key="configurable.display.name"
                              instance="com.intellij.platform.containerEngine.settings.frontend.ContainerEnginesConfigurable"/>
+    <search.optionContributor
+      implementation="com.intellij.platform.containerEngine.settings.frontend.ContainerEnginesSearchableOptionContributor"/>
   </extensions>
   <extensions defaultExtensionNs="com.intellij.platform.containerEngine.settings">
     <parameterEditor implementation="com.intellij.platform.containerEngine.settings.frontend.DockerParameterEditor"/>
