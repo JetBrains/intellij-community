@@ -342,6 +342,9 @@ class ProductPluginInitContext(
           if (cssBasicModulesExtractedFromCssPlugin.any { doesDependOnModule(descriptor, it) }) {
             yieldIfResolves(DependencyRef.of(CSS_PLUGIN_ID))
           }
+          if (sassBasicModulesExtractedFromSassPlugin.any { doesDependOnModule(descriptor, it) }) {
+            yieldIfResolves(DependencyRef.of(SASS_PLUGIN_ID))
+          }
         }
         for (depends in descriptor.pluginDependencies) {
           if (depends.subDescriptor != null) { // will be processed when invoked for the sub-descriptor
@@ -520,6 +523,18 @@ private val cssBasicModulesExtractedFromCssPlugin = arrayOf(
 ).map { PluginModuleId(it, PluginModuleId.JETBRAINS_NAMESPACE) }
 
 private val CSS_PLUGIN_ID = PluginId.getId("com.intellij.css")
+
+/**
+ * Content modules that moved from the plugin `org.jetbrains.plugins.sass` to the plugin `org.jetbrains.plugins.sass.basic`.
+ * `org.jetbrains.plugins.sass` embedded them, so a dependency on one of them gave the class loader of the main module of `org.jetbrains.plugins.sass`.
+ * To keep compatibility, an external plugin that depends on one of them gets a soft dependency on `org.jetbrains.plugins.sass`.
+ */
+private val sassBasicModulesExtractedFromSassPlugin = arrayOf(
+  "intellij.sass",
+  "intellij.sass.common",
+).map { PluginModuleId(it, PluginModuleId.JETBRAINS_NAMESPACE) }
+
+private val SASS_PLUGIN_ID = PluginId.getId("org.jetbrains.plugins.sass")
 
 private val COLLABORATION_TOOLS_MODULE_ID = PluginModuleId("intellij.platform.collaborationTools", PluginModuleId.JETBRAINS_NAMESPACE)
 

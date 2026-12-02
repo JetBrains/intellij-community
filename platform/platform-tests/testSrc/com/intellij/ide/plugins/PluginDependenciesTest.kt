@@ -1450,6 +1450,61 @@ internal class PluginDependenciesTest {
       dependencies { plugin("com.intellij.css.basic") }
     }.installAt(pluginDirPath)
 
+    @Test
+    fun `external descriptor that depends on a sass basic module gets soft dependency on sass plugin`() {
+      `sass basic plugin`()
+      `sass plugin`()
+      plugin("external.consumer") {
+        dependencies { module("intellij.sass") }
+        content {
+          module("external.consumer.module", ModuleLoadingRuleValue.REQUIRED) {
+            packagePrefix = "external.consumer.module"
+            dependencies { module("intellij.sass") }
+          }
+        }
+      }.installAt(pluginDirPath)
+      plugin("jetbrains.consumer") {
+        vendor = "JetBrains"
+        dependencies { module("intellij.sass") }
+      }.installAt(pluginDirPath)
+
+      val pluginSet = buildPluginSet()
+      val sass = pluginSet.getEnabledPlugin("org.jetbrains.plugins.sass")
+      val sassModule = pluginSet.getEnabledModule("intellij.sass")
+
+      assertThat(pluginSet.getEnabledPlugin("external.consumer")).hasExactDirectParentClassloaders(sassModule, sass)
+      assertThat(pluginSet.getEnabledModule("external.consumer.module")).hasExactDirectParentClassloaders(sassModule, sass)
+      assertThat(pluginSet.getEnabledPlugin("jetbrains.consumer")).hasExactDirectParentClassloaders(sassModule)
+    }
+
+    @Test
+    fun `external descriptor that depends on a sass basic module loads without sass plugin`() {
+      `sass basic plugin`()
+      plugin("external.consumer") {
+        dependencies { module("intellij.sass") }
+      }.installAt(pluginDirPath)
+
+      val pluginSet = buildPluginSet()
+
+      assertThat(pluginSet).hasExactlyEnabledPlugins("org.jetbrains.plugins.sass.basic", "external.consumer")
+      assertThat(pluginSet.getEnabledPlugin("external.consumer"))
+        .hasExactDirectParentClassloaders(pluginSet.getEnabledModule("intellij.sass"))
+    }
+
+    private fun `sass basic plugin`() = plugin("org.jetbrains.plugins.sass.basic") {
+      vendor = "JetBrains"
+      content(namespace = "jetbrains") {
+        for (moduleName in listOf("intellij.sass", "intellij.sass.common")) {
+          module(moduleName, ModuleLoadingRuleValue.REQUIRED) { packagePrefix = moduleName; moduleVisibility = ModuleVisibilityValue.PUBLIC }
+        }
+      }
+    }.installAt(pluginDirPath)
+
+    private fun `sass plugin`() = plugin("org.jetbrains.plugins.sass") {
+      vendor = "JetBrains"
+      dependencies { plugin("org.jetbrains.plugins.sass.basic") }
+    }.installAt(pluginDirPath)
+
     /**
      * With [isBackendAvailable] `null`, the plugin has no module `intellij.php.backend`.
      * With `false`, the module does not load, as in the light mode, where `intellij.platform.backend` is not available.
