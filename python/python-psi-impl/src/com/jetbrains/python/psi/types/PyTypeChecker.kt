@@ -1640,8 +1640,10 @@ object PyTypeChecker {
       // The write type is contravariant. For a plain attribute, it is the member type, so the member is invariant.
       val protocolWriteType = substitute(dropSelfInProtocolMember(expected, protocolMember.writeType(context), context),
                                          expectedSubstitutions, context)
+      // An inferred `float` attribute takes an `int` value too, as the enriched `float | int` of an annotation does.
       val subclassWriteType = subclassElementType(expected, actual, subclassElementMember, subclassElementMember.writeType(context), actualSubstitutions, protocolContext)
         .widenClassObjectLiteral(context)
+        ?.let(PyNumericTowerUtil::enrich)
       return match(subclassWriteType, protocolWriteType, protocolContext).getOrDefault(true)
     }
     return true
