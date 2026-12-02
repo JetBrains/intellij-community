@@ -78,7 +78,7 @@ internal object UndeclaredDevDistRunner : DevBuildServerRunner {
  * Returns whether a test under Bazel runfiles that declares no distribution gets [UndeclaredDevDistRunner].
  *
  * The legacy engine works under Bazel runfiles only with [bazelTargetsJsonFile], the value of
- * [BAZEL_TARGETS_JSON_FILE_PROPERTY]. A target that passes it, for example `//codeInsight:ultimate-codeInsight-tests_test`,
+ * [BAZEL_TARGETS_JSON_FILE_PROPERTY]. A target that passes it, for example `//tests/ideFunctionalTests:functional-tests_test`,
  * keeps the legacy engine (AT-5301).
  */
 internal fun legacyEngineHasNoBazelInputs(underBazel: Boolean, bazelTargetsJsonFile: String?): Boolean =
@@ -190,7 +190,7 @@ private fun StringBuilder.appendDistributionDeclaration(label: String) {
 
 private fun StringBuilder.appendLegacyEngineInputs(reason: String) {
   append("The test needs the legacy engine, because $reason. The Bazel dev distribution does not support this yet. ")
-  append("Give the legacy engine its Bazel inputs, as `//codeInsight:ultimate-codeInsight-tests_test` does (AT-5301):\n")
+  append("Give the legacy engine its Bazel inputs, as `//tests/ideFunctionalTests:functional-tests_test` does (AT-5301):\n")
   append("  load(\"@community//build:bazel_targets_json.bzl\", \"current_bazel_targets_json\")\n")
   append("  BAZEL_TARGETS_JSON = current_bazel_targets_json()\n")
   append("  data = [\"//build:all_ultimate_targets\", BAZEL_TARGETS_JSON],\n")

@@ -387,9 +387,6 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
               testModule.name != "intellij.python.tests.performance" &&
               mainModule.name != "intellij.clion.main.tests" &&
               !(mainModule.name == "intellij.idea.ultimate.tests.main" && options.testGroups?.split(';')?.contains("COMMUNITY_JAVA_TESTS") == true) &&
-              !(testModule.name == "intellij.idea.ultimate.tests.integration" && options.testGroups?.split(';')?.contains(GroupBasedTestClassFilter.ALL_EXCLUDE_DEFINED) == true) &&
-              !(testModule.name == "intellij.idea.ultimate.codeInsight.tests" && options.testGroups?.split(';')?.contains(GroupBasedTestClassFilter.ALL_EXCLUDE_DEFINED) == true) &&
-              !(testModule.name == "intellij.idea.ultimate.codeInsight.tests.smoke" && options.testGroups?.split(';')?.contains("IdeaSmokeTests") == true) &&
               !(testModule.name == "intellij.gradle.java.tests.integration.eel" && options.testGroups?.split(';')?.contains("GRADLE_ON_EEL_INTEGRATION_TESTS") == true) &&
               !(testModule.name == "intellij.gradle.tests.integration.eel" && options.testGroups?.split(';')?.contains("GRADLE_ON_EEL_INTEGRATION_TESTS") == true) &&
               !(testModule.name == "intellij.maven.integration.tests.docker" && options.testGroups?.split(';')?.contains("MAVEN_IN_DOCKER_INTEGRATION_TESTS") == true)
