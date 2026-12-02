@@ -4,8 +4,8 @@ package org.jetbrains.plugins.terminal;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.wm.MultiProjectToolWindowFactory;
 import com.intellij.openapi.wm.ToolWindow;
-import com.intellij.openapi.wm.ToolWindowFactory;
 import com.intellij.openapi.wm.ex.ToolWindowEx;
 import com.intellij.ui.ExperimentalUI;
 import com.intellij.util.PlatformUtils;
@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.terminal.arrangement.TerminalArrangementManager;
 
-public final class TerminalToolWindowFactory implements ToolWindowFactory, DumbAware {
+public final class TerminalToolWindowFactory implements MultiProjectToolWindowFactory, DumbAware {
   public static final @NonNls String TOOL_WINDOW_ID = "Terminal";
 
   @Override
