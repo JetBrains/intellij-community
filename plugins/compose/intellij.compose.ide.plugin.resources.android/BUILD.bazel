@@ -1,5 +1,10 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.compose.ide.plugin.resources.android` start
+content_module_jar(module = ":ide-plugin-resources-android")
+### auto-generated section `dev intellij.compose.ide.plugin.resources.android` end
 
 ### auto-generated section `build intellij.compose.ide.plugin.resources.android` start
 jvm_library(

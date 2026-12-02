@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "testData",
@@ -40,6 +41,10 @@ jps_test(
     runtime_deps = [":ide-plugin-codeInsight-tests_test_lib"],
 )
 ### skip generation section `test intellij.compose.ide.plugin.codeInsight.tests`
+
+### auto-generated section `dev intellij.compose.ide.plugin.codeInsight` start
+content_module_jar(module = ":ide-plugin-codeInsight")
+### auto-generated section `dev intellij.compose.ide.plugin.codeInsight` end
 
 ### auto-generated section `build intellij.compose.ide.plugin.codeInsight` start
 create_kotlinc_options(

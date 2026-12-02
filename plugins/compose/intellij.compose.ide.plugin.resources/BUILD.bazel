@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 jps_test(
     name = "ide-plugin-resources-tests_test",
@@ -29,6 +30,10 @@ filegroup(
     name = "testData",
     srcs = glob(["testData/**"]),
 )
+
+### auto-generated section `dev intellij.compose.ide.plugin.resources` start
+content_module_jar(module = ":ide-plugin-resources")
+### auto-generated section `dev intellij.compose.ide.plugin.resources` end
 
 ### auto-generated section `build intellij.compose.ide.plugin.resources` start
 jvm_library(
