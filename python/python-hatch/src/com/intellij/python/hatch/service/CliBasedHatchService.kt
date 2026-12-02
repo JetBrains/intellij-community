@@ -27,7 +27,6 @@ import com.intellij.python.hatch.cli.new
 import com.intellij.python.hatch.runtime.HatchConstants
 import com.intellij.python.hatch.runtime.createHatchRuntime
 import com.intellij.python.hatch.runtime.hatchCli
-import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pytools.backend.runtime.PyToolRuntime
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
@@ -38,10 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.nio.file.Path
-import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
-import kotlin.io.path.isRegularFile
-import kotlin.io.path.readText
 
 internal class CliBasedHatchService<P : PathHolder> private constructor(
   private val fileSystem: FileSystem<P>,
@@ -97,20 +93,6 @@ internal class CliBasedHatchService<P : PathHolder> private constructor(
     return withContext(Dispatchers.IO) {
       hatchCli().env().remove(envName)
     }
-  }
-
-  override suspend fun isHatchManagedProject(): Boolean {
-    val isHatchManaged = withContext(Dispatchers.IO) {
-      when {
-        workingDirectoryPath.resolve("hatch.toml").exists() -> true
-        else -> {
-          val pyProjectTomlPath = workingDirectoryPath.resolve(PY_PROJECT_TOML).takeIf { it.isRegularFile() }
-          val hatchRegex = """^\[tool\.hatch\..+]$""".toRegex(RegexOption.MULTILINE)
-          pyProjectTomlPath?.readText()?.contains(hatchRegex) == true
-        }
-      }
-    }
-    return isHatchManaged
   }
 
   /**

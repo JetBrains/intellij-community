@@ -25,6 +25,9 @@ import com.intellij.python.hatch.cli.HatchEnvironment
 import com.intellij.python.hatch.getHatchService
 import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.pyproject.PY_PROJECT_TOML
+import com.intellij.python.pyproject.PyProjectToml
+import com.intellij.python.pyproject.safeGet
+import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.hatch.PyHatchBundle
 import com.jetbrains.python.PythonBinary
@@ -32,6 +35,7 @@ import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.hatch.sdk.createSdk
 import com.jetbrains.python.orLogException
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.getEel
 import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.add.v2.toFileSystem
@@ -42,6 +46,8 @@ import com.jetbrains.python.sdk.configuration.EnvExists
 import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
 import com.jetbrains.python.util.runWithModalBlockingOrInBackground
+import org.apache.tuweni.toml.TomlTable
+import kotlin.io.path.exists
 
 internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
   companion object {
@@ -81,9 +87,13 @@ internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
     pyProject: PyProject, checkToml: CheckToml,
   ): EnvCheckerResult = reportRawProgress {
     it.text(PyHatchBundle.message("sdk.set.up.hatch.project.analysis"))
-    val eel = pyProject.getEel()
-    val hatchService = pyProject.baseDir.getHatchService(eel.toFileSystem()).getOr { return EnvCheckerResult.CannotConfigure }
-    val canManage = if (checkToml) hatchService.isHatchManagedProject() else true
+    val fileSystem = pyProject.getEel().toFileSystem()
+    if (fileSystem.resolveExecutable(HatchPyTool.getInstance()) == null) {
+      return@reportRawProgress if (pyProject.declaresHatchEnvironments()) suggestHatchInstallation(pyProject)
+      else EnvCheckerResult.CannotConfigure
+    }
+    val hatchService = pyProject.baseDir.getHatchService(fileSystem).getOr { return EnvCheckerResult.CannotConfigure }
+    val canManage = if (checkToml) pyProject.declaresHatchProject() else true
     val intentionName = PyHatchBundle.message("sdk.set.up.hatch.environment")
     val envNotFound = EnvCheckerResult.EnvNotFound(intentionName)
 
@@ -101,6 +111,19 @@ internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
       }
     }
     else EnvCheckerResult.CannotConfigure
+  }
+
+  /**
+   * The suggestion to install Hatch for [pyProject], whose files declare Hatch environments. The detection of the
+   * executable looks again after the installation.
+   */
+  private fun suggestHatchInstallation(pyProject: PyProject): EnvCheckerResult.SuggestToolInstallation {
+    val tool = HatchPyTool.getInstance()
+    return EnvCheckerResult.SuggestToolInstallation(
+      toolToInstall = tool.packageName.name,
+      pathPersister = { PyExecutableCache.getInstance().invalidate(pyProject.eelDescriptor, tool) },
+      intentionName = PyHatchBundle.message("sdk.install.hatch"),
+    )
   }
 
   /**
@@ -148,6 +171,32 @@ internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
     )
   }
 
+}
+
+/**
+ * Whether the files of this project configure Hatch: a `hatch.toml`, or a `[tool.hatch]` table in the `pyproject.toml`.
+ * The build backend hatchling also reads `[tool.hatch]`, so a project that only builds with hatchling also passes.
+ */
+private suspend fun PyProject.declaresHatchProject(): Boolean =
+  hasHatchToml() || pyProjectHatchTable() != null
+
+/**
+ * Whether the files of this project declare Hatch environments: a `hatch.toml`, or a `[tool.hatch.envs]` table in the
+ * `pyproject.toml`. Only the Hatch CLI reads them, so a project that only builds with hatchling does not pass.
+ */
+private suspend fun PyProject.declaresHatchEnvironments(): Boolean =
+  hasHatchToml() || pyProjectHatchTable()?.safeGet<TomlTable>("envs", unquotedDottedKey = false)?.successOrNull != null
+
+private suspend fun PyProject.hasHatchToml(): Boolean = withContext(Dispatchers.IO) { baseDir.resolve(HATCH_TOML).exists() }
+
+/**
+ * The `[tool.hatch]` table of the `pyproject.toml` of this project, or `null` when the file or the table is not there.
+ * [PyProjectToml.parseCached] gives no table for a file without a `[project]` table.
+ */
+private suspend fun PyProject.pyProjectHatchTable(): TomlTable? {
+  val pyProjectToml = withContext(Dispatchers.IO) { PyProjectToml.findPyProjectTomlFile(this@pyProjectHatchTable) } ?: return null
+  val parsed = PyProjectToml.parseCached(project, pyProjectToml.virtualFile) ?: return null
+  return parsed.toml.safeGet<TomlTable>("tool.hatch", unquotedDottedKey = true).successOrNull
 }
 
 /**

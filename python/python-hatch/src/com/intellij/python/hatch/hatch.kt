@@ -94,8 +94,6 @@ interface HatchService<P : PathHolder> {
 
   suspend fun syncDependencies(envName: String? = null): PyResult<String>
 
-  suspend fun isHatchManagedProject(): Boolean
-
   /**
    * param[basePythonBinaryPath] base python for environment, the one on the PATH should be used if null.
    * param[envName] environment name to create, 'default' should be used if null.
