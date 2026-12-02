@@ -9,6 +9,7 @@ import com.intellij.debugger.ui.breakpoints.Breakpoint
 import com.intellij.debugger.ui.breakpoints.BreakpointManager
 import com.intellij.debugger.ui.breakpoints.JavaLineBreakpointType
 import com.intellij.debugger.ui.breakpoints.LineBreakpoint
+import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtilRt
@@ -145,8 +146,8 @@ internal class BreakpointCreator(
     private fun createBreakpoint(fileName: String, lineMarker: String, action: (PsiFile, Int) -> Unit) {
         val sourceFiles = runReadAction {
             val actualType = FileUtilRt.getExtension(fileName).lowercase(Locale.getDefault())
-            assert(isKotlinSourceFile(fileName)) {
-                "Could not set a breakpoint on a non-kt file"
+            assert(isKotlinSourceFile(fileName) || actualType == JavaFileType.DEFAULT_EXTENSION) {
+                "Could not set a breakpoint on a file that is not a Kotlin or Java file"
             }
             FilenameIndex.getAllFilesByExt(project, actualType)
                 .filter { it.name == fileName && it.contentsToByteArray().toString(Charsets.UTF_8).contains(lineMarker) }
@@ -201,7 +202,12 @@ internal class BreakpointCreator(
         condition: String?,
         suspendPolicy: String?
     ) {
-        val kotlinLineBreakpointType = findBreakpointType(KotlinLineBreakpointType::class.java)
+        // The main Kotlin file comes as a light class file, a `PsiJavaFile`.
+        val lineBreakpointType = if (file.virtualFile.extension == JavaFileType.DEFAULT_EXTENSION) {
+            findBreakpointType(JavaLineBreakpointType::class.java)
+        } else {
+            findBreakpointType(KotlinLineBreakpointType::class.java)
+        }
         val updatedLambdaOrdinal = lambdaOrdinal?.let { if (it != JavaLineBreakpointProperties.NO_LAMBDA) it - 1 else it }
 
         if (updatedLambdaOrdinal != null && updatedLambdaOrdinal != JavaLineBreakpointProperties.NO_LAMBDA) {
@@ -213,7 +219,7 @@ internal class BreakpointCreator(
 
         val javaBreakpoint = createBreakpointOfType(
             breakpointManager,
-            kotlinLineBreakpointType,
+            lineBreakpointType,
             lineIndex,
             file.virtualFile,
             updatedLambdaOrdinal,

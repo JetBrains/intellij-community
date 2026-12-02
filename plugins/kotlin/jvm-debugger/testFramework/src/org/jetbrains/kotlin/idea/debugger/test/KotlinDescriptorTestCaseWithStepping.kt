@@ -7,6 +7,7 @@ import com.intellij.debugger.actions.SmartStepTarget
 import com.intellij.debugger.engine.BasicStepMethodFilter
 import com.intellij.debugger.engine.ContextUtil
 import com.intellij.debugger.engine.DebugProcessImpl
+import com.intellij.debugger.engine.JavaStackFrame
 import com.intellij.debugger.engine.MethodFilter
 import com.intellij.debugger.engine.NamedMethodFilter
 import com.intellij.debugger.engine.SuspendContextImpl
@@ -367,10 +368,10 @@ abstract class KotlinDescriptorTestCaseWithStepping : KotlinDescriptorTestCase()
         val debugProcess = debuggerContext.debugProcess ?: error("Debug process is absent")
         val nodeManager = debugProcess.xdebugProcess!!.nodeManager
         val descriptor = nodeManager.getStackFrameDescriptor(null, frameProxy)
+        // A Java frame, as in JavaExecutionStack.
         val stackFrames = debugProcess.positionManager.createStackFrames(descriptor)
-        if (stackFrames.isNullOrEmpty()) {
-            error("Can't create stack frame for $descriptor")
-        }
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOf(JavaStackFrame(descriptor, true))
 
         ApplicationManager.getApplication().executeOnPooledThread {
             stackFrames.callback()
