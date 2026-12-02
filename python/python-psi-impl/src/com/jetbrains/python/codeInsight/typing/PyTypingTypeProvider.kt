@@ -25,6 +25,7 @@ import com.jetbrains.python.PyTokenTypes
 import com.jetbrains.python.ast.PyAstFunction
 import com.jetbrains.python.ast.PyAstTypeParameter
 import com.jetbrains.python.ast.impl.PyUtilCore
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.controlflow.ScopeOwner
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.codeInsight.functionTypeComments.psi.PyFunctionTypeAnnotation
@@ -2273,8 +2274,7 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       val typeParameterOwner = ScopeUtil.getScopeOwner(element)
       val scopeOwner: PyQualifiedNameOwner? = typeParameterOwner as? PyQualifiedNameOwner
 
-      val defaultExpression = element.defaultExpressionText?.takeIf { withDefaultAndBound }
-        ?.let { PyUtil.createExpressionFromFragment(it, element) }
+      val (defaultExpression, boundFragment) = if (withDefaultAndBound) getDefaultAndBoundFragments(element) else null to null
       val defaultType = defaultExpression?.let {
         val defaultExprWithoutParens = PyPsiUtils.flattenParens(it)
         if (defaultExprWithoutParens != null) {
@@ -2283,9 +2283,7 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
         else Ref<PyType?>(PyAnyType.unknown)
       }
 
-      val boundExpression = element.boundExpressionText?.takeIf { withDefaultAndBound }?.let { boundExpressionText ->
-        PyPsiUtils.flattenParens(PyUtil.createExpressionFromFragment(boundExpressionText, element))
-      }
+      val boundExpression = PyPsiUtils.flattenParens(boundFragment)
       val (declaredBoundType, declaredConstraints) = when (boundExpression) {
         null -> PyAnyType.unknown to emptyList()
 
@@ -2333,6 +2331,17 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
         }
       }
     }
+
+    /** The default and the bound of [typeParameter], parsed from their text once for each PSI change. */
+    private fun getDefaultAndBoundFragments(typeParameter: PyTypeParameter): Pair<PyExpression?, PyExpression?> =
+      CachedValuesManager.getCachedValue(typeParameter, CachedValueProvider {
+        PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_FRAGMENT_PARSES)
+        CachedValueProvider.Result.create(
+          Pair(typeParameter.defaultExpressionText?.let { PyUtil.createExpressionFromFragment(it, typeParameter) },
+               typeParameter.boundExpressionText?.let { PyUtil.createExpressionFromFragment(it, typeParameter) }),
+          PsiModificationTracker.MODIFICATION_COUNT,
+        )
+      })
 
     /**
      * Returns [PyAnyType.unknown] for the `...` default of a ParamSpec.

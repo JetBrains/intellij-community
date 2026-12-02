@@ -19,6 +19,7 @@ import com.jetbrains.python.codeInsight.controlflow.PyControlFlowBuilder
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtilCore
 import com.jetbrains.python.codeInsight.dataflow.scope.impl.ScopeImpl
+import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.PyRedeclarationInspection
 import com.jetbrains.python.inspections.PyTypeCheckerInspection
@@ -320,6 +321,21 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
       appendLine("    def __getitem__(self, key): ...")
     }
     return myFixture.configureByText("protocol_$overloads.py", code) as PyFile
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94632"], classes = [PyTypingTypeProvider::class])
+  fun `the calls of a generic function parse the default and the bound of its type parameter once`() {
+    for (calls in OVERLOAD_SIZES) {
+      val code = buildString {
+        appendLine("def f[T: int = int](x: T) -> T: ...")
+        appendLine()
+        for (i in 0 until calls) appendLine("r$i = f($i)")
+      }
+      val file = myFixture.configureByText("type_parameter_$calls.py", code) as PyFile
+      val targets = runReadActionBlocking { (0 until calls).map { file.findTopLevelAttribute("r$it")!! } }
+      assertEquals(1L, perf.probe.work { inferAll(file, targets) }[Counter.TYPE_PARAMETER_FRAGMENT_PARSES], "calls=$calls")
+    }
   }
 
   @PerformanceUnitTest

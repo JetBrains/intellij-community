@@ -2558,6 +2558,8 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
     x: Mutual
     print(x)
     #     └ TYPE Mutual[T, T]
+    print(Mutual())
+    #     ^^^^^^^^ TYPE Mutual[Unknown, Unknown]
     """.trimIndent())
 
   @Test

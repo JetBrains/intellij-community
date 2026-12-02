@@ -50,6 +50,8 @@ object PyCodeInsightCounters {
     CSP_PROBLEMS_BUILT("csp.problemsBuilt"),
     CSP_INFERENCE_VARIABLES("csp.inferenceVariables"),
     FUNCTION_MODIFIER_SIBLING_VISITS("psi.function.modifier.siblingVisits"),
+    /** The parses of the default and the bound of a PEP 695 type parameter from their text. */
+    TYPE_PARAMETER_FRAGMENT_PARSES("type.typeParameter.fragmentParses"),
     DEFINED_BEFORE_INSTRUCTION_VISITS("flow.definedBefore.instructionVisits"),
     CLASS_DECORATOR_METACLASS_RESOLVES("psi.class.decoratorMetaclass.resolves"),
     PYTEST_FIXTURE_SCANS("testing.pytest.fixtureScans"),
