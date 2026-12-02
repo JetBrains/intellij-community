@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.testFramework;
 
 import org.jetbrains.annotations.ApiStatus;
@@ -17,8 +17,19 @@ import java.util.Locale;
 public class GlobalState {
   private static final GlobalState ourInstance = new GlobalState();
 
-  private final PrintStream originalSystemOut = System.out;
-  private final PrintStream originalSystemErr = System.err;
+  private volatile PrintStream originalSystemOut = System.out;
+  private volatile PrintStream originalSystemErr = System.err;
+
+  /**
+   * Remembers the current System.out and System.err as the original streams.
+   * <p>
+   * A JUnit test plan that captures the output gives both streams its own interceptor. So the start of each test plan
+   * calls this method, and the checks of the plan compare the streams with those of its start.
+   */
+  public static void rememberSystemStreams() {
+    ourInstance.originalSystemOut = System.out;
+    ourInstance.originalSystemErr = System.err;
+  }
 
   /**
    * Check that System.out and System.err still have their initial values.
@@ -29,25 +40,27 @@ public class GlobalState {
   }
 
   private void checkSystemOut() {
+    PrintStream original = originalSystemOut;
     PrintStream out = System.out;
-    if (out != originalSystemOut) {
-      System.setOut(originalSystemOut);
-      throwStreamRedirected("System.out", originalSystemOut, out);
+    if (out != original) {
+      System.setOut(original);
+      throwStreamRedirected("System.out", original, out);
     }
 
-    if (originalSystemOut.checkError()) {
+    if (original.checkError()) {
       throwStreamClosed("System.out");
     }
   }
 
   private void checkSystemErr() {
+    PrintStream original = originalSystemErr;
     PrintStream err = System.err;
-    if (err != originalSystemErr) {
-      System.setErr(originalSystemErr);
-      throwStreamRedirected("System.err", originalSystemErr, err);
+    if (err != original) {
+      System.setErr(original);
+      throwStreamRedirected("System.err", original, err);
     }
 
-    if (originalSystemErr.checkError()) {
+    if (original.checkError()) {
       throwStreamClosed("System.err");
     }
   }

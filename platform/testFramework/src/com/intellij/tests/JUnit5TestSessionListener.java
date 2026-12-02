@@ -149,7 +149,7 @@ public class JUnit5TestSessionListener implements LauncherSessionListener {
 
       // testGlobalState
       catchExceptionAndReportAsTestIfFailed(_FirstInSuiteTestPrefix + "testGlobalState" + testProcessName + buildConfName, () -> {
-        GlobalState.checkSystemStreams(); // Rather initialize than check.
+        GlobalState.rememberSystemStreams();
       });
     }
 

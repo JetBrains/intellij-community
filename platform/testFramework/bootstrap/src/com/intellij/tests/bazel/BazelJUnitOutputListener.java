@@ -83,15 +83,23 @@ public class BazelJUnitOutputListener implements TestExecutionListener, Closeabl
   }
 
   // the tests of a parallel run end on several threads at once
-  private final Set<TestIdentifier> testsWithThrowableResult = ConcurrentHashMap.newKeySet();
+  private final Set<UniqueId> testsWithThrowableResult = ConcurrentHashMap.newKeySet();
+  private boolean hasTestSuitesElement;
 
+  /**
+   * The first test plan opens the {@code testsuites} element, and {@link #close} ends it. A later test plan, such as the
+   * rerun of the failed tests, writes its suites into the same element.
+   */
   @Override
   public void testPlanExecutionStarted(TestPlan testPlan) {
     this.testPlan = testPlan;
+    if (hasTestSuitesElement) {
+      return;
+    }
 
     try {
-      // Closed when we call `testPlanExecutionFinished`
       xml.writeStartElement("testsuites");
+      hasTestSuitesElement = true;
     } catch (XMLStreamException e) {
       throw new RuntimeException(e);
     }
@@ -101,13 +109,6 @@ public class BazelJUnitOutputListener implements TestExecutionListener, Closeabl
   public void testPlanExecutionFinished(TestPlan testPlan) {
     if (this.testPlan == null) {
       throw new IllegalStateException("Test plan is not currently executing");
-    }
-
-    try {
-      // Closing `testsuites` element
-      xml.writeEndElement();
-    } catch (XMLStreamException e) {
-      throw new RuntimeException(e);
     }
 
     this.testPlan = null;
@@ -226,11 +227,14 @@ public class BazelJUnitOutputListener implements TestExecutionListener, Closeabl
 
   @Override
   public void executionFinished(TestIdentifier testIdentifier, TestExecutionResult testExecutionResult) {
-    testExecutionResult.getThrowable().ifPresent(testThrowable -> {
-      if (!IgnoreException.isIgnoringThrowable(testThrowable)) {
-        testsWithThrowableResult.add(testIdentifier);
-      }
-    });
+    Throwable testThrowable = testExecutionResult.getThrowable().orElse(null);
+    if (testThrowable != null && !IgnoreException.isIgnoringThrowable(testThrowable)) {
+      testsWithThrowableResult.add(testIdentifier.getUniqueIdObject());
+    }
+    else if (testExecutionResult.getStatus() == TestExecutionResult.Status.SUCCESSFUL) {
+      // a pass of a rerun ends the failure of the earlier attempt
+      testsWithThrowableResult.remove(testIdentifier.getUniqueIdObject());
+    }
 
     getResult(testIdentifier).mark(testExecutionResult);
     outputIfTestRootIsComplete(testIdentifier);
@@ -238,6 +242,11 @@ public class BazelJUnitOutputListener implements TestExecutionListener, Closeabl
 
   public Boolean hasTestsWithThrowableResults() {
     return !testsWithThrowableResult.isEmpty();
+  }
+
+  /** The tests and containers whose last result has a throwable that does not ignore the test. */
+  public Set<UniqueId> getFailedIds() {
+    return Set.copyOf(testsWithThrowableResult);
   }
 
   private void outputIfTestRootIsComplete(TestIdentifier testIdentifier) {

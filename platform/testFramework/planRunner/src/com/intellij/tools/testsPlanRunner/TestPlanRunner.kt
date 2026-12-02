@@ -4,6 +4,7 @@ package com.intellij.tools.testsPlanRunner
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import com.intellij.platform.bazel.runfiles.BazelRunfilesManifest
 import com.intellij.tests.BazelTestRun
+import com.intellij.tests.FailedTestRerun
 import com.intellij.tests.JUnit5TeamCityRunner
 import com.intellij.tests.ShardFilter
 import org.junit.platform.engine.DiscoverySelector
@@ -28,6 +29,7 @@ import kotlin.system.exitProcess
  * only the units of the shard, also in a run without shards. After the discovery, it fails when a unit of the shard
  * cannot load: JUnit skips such a class without a sign. With `JB_TEST_FILTER`, `JB_TEST_UNIQUE_IDS` or `TESTBRIDGE_TEST_ONLY` of the form
  * `Class#method`, the runner resolves the selectors and keeps a test only in the shard of its top-level class.
+ * With `JB_TEST_RERUN_FAILED=1`, the runner runs the failed tests once more, see [FailedTestRerun].
  */
 object TestPlanRunner {
   /** The runfiles path of the plan file, as `$(rlocationpath)` gives it. */
@@ -97,7 +99,7 @@ object TestPlanRunner {
       exitProcess(BazelTestRun.EXIT_CODE_SUCCESS)
     }
 
-    BazelTestRun.executeTestPlan(launcher, testPlan, xmlOutputFile)
+    BazelTestRun.executeTestPlan(launcher, testPlan, xmlOutputFile, FailedTestRerun.isEnabled())
   }
 
   /** The selectors of `JB_TEST_UNIQUE_IDS`, `JB_TEST_FILTER` and `TESTBRIDGE_TEST_ONLY` of the form `Class#method`. */
