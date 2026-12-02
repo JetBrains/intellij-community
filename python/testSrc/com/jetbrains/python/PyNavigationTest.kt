@@ -338,6 +338,80 @@ class PyNavigationTest : PyTestCase() {
     }
   }
 
+  @TestFor(issues = ["PY-90908"])
+  fun testGtdOnCollectionsAbcCallableInImportGoesToCollectionsAbc() {
+    assertGotoCollectionsAbcCallable("""
+      from collections.abc import Calla<caret>ble
+    """.trimIndent())
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  fun testGtdOnCollectionsAbcCallableInAnnotationGoesToCollectionsAbc() {
+    assertGotoCollectionsAbcCallable("""
+      from collections.abc import Callable
+
+      f: Calla<caret>ble
+    """.trimIndent())
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  fun testGtdOnTypingCallableGoesToCollectionsAbc() {
+    runWithAdditionalFileInLibDir("typing.py", "Callable = object()") {
+      assertGotoCollectionsAbcCallable("""
+        from typing import Calla<caret>ble
+      """.trimIndent())
+    }
+  }
+
+  private fun assertGotoCollectionsAbcCallable(text: String) {
+    runWithAdditionalFileInLibDir("_collections_abc.py", "class Callable: ...") {
+      myFixture.configureByText("test.py", text)
+      val targetClass = assertInstanceOf(gotoDeclaration(), PyClass::class.java)
+      assertEquals("Callable", targetClass.name)
+      assertEquals("_collections_abc.py", targetClass.containingFile.name)
+    }
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  fun testGtdOnTypingNameWithoutRedirectionGoesToTypingPy() {
+    runWithAdditionalFileInLibDir("typing.py", "Union = object()") {
+      assertGotoTypingPyTarget("Union", """
+        from typing import Un<caret>ion
+      """.trimIndent())
+    }
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  fun testGtdOnTypingDequeWithSkeletonOfCollectionsGoesToTypingPy() {
+    runWithAdditionalFileInLibDir("typing.py", "Deque = object()") {
+      runWithAdditionalFileInSkeletonDir("_collections.py", "class deque: ...") {
+        assertGotoTypingPyTarget("Deque", """
+          from typing import Deque
+
+          d: De<caret>que[int]
+        """.trimIndent())
+      }
+    }
+  }
+
+  @TestFor(issues = ["PY-90908"])
+  fun testGtdOnTypingDefaultDictWithoutCollectionsGoesToTypingPy() {
+    runWithAdditionalFileInLibDir("typing.py", "DefaultDict = object()") {
+      assertGotoTypingPyTarget("DefaultDict", """
+        from typing import DefaultDict
+
+        d: Default<caret>Dict[str, int]
+      """.trimIndent())
+    }
+  }
+
+  private fun assertGotoTypingPyTarget(name: String, text: String) {
+    myFixture.configureByText("test.py", text)
+    val targetExpression = assertInstanceOf(gotoDeclaration(), PyTargetExpression::class.java)
+    assertEquals(name, targetExpression.name)
+    assertEquals("typing.py", targetExpression.containingFile.name)
+  }
+
   // PY-80931
   fun testUnionAttribute() {
     val (a, b) = checkMulti(

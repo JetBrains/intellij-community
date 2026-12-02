@@ -35,6 +35,7 @@ import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyKnownDecorator;
 import com.jetbrains.python.psi.PyKnownDecoratorUtil;
+import com.jetbrains.python.psi.PyQualifiedNameOwner;
 import com.jetbrains.python.psi.PyTypedElement;
 import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.resolve.PyQualifiedNameResolveContext;
@@ -77,21 +78,13 @@ public final class PyiUtil {
     if (!(file instanceof PyiFile)) return null;
 
     // PY-38169 special case definitions in typing.pyi as stubs for definitions in `_collections_abc`/`_collections`
-    // Not getParentOfType: it walks the PSI parents and loads the AST of the .pyi file
-    final var pyClass = (element instanceof PyClass elementClass
-                         ? elementClass
-                         : PsiTreeUtil.getStubOrPsiParentOfType(element, PyClass.class));
-    if (pyClass != null) {
-      final var typingRedirection = PyTypeShed.INSTANCE.getTypingRedirections().get(pyClass.getQualifiedName());
-
-      if (typingRedirection != null) {
-        final var result = PyResolveImportUtil.resolveQualifiedName(
-          QualifiedName.fromDottedString(typingRedirection),
-          PyResolveImportUtil.fromFoothold(element).copyWithoutStubs().copyWithMembers()
-        );
-        if (result.isEmpty()) return null;
-        return result.get(0);
-      }
+    final String typingRedirection = findTypingRedirection(element);
+    if (typingRedirection != null) {
+      final PsiElement redirected = ContainerUtil.getFirstItem(PyResolveImportUtil.resolveQualifiedName(
+        QualifiedName.fromDottedString(typingRedirection),
+        PyResolveImportUtil.fromFoothold(element).copyWithoutStubs().copyWithMembers()
+      ));
+      if (redirected != null && !isInSkeleton(redirected)) return redirected;
     }
 
     final PyFile originalFile = getOriginalFile((PyiFile)file);
@@ -119,6 +112,21 @@ public final class PyiUtil {
     }
 
     return result;
+  }
+
+  /**
+   * Returns the qualified name of the real definition of a {@code typing.pyi} declaration that {@code element} is in.
+   * A member of a class gives the redirection of its class. A top-level declaration, such as {@code typing.Callable}, gives its own.
+   */
+  private static @Nullable String findTypingRedirection(@NotNull PyElement element) {
+    // Not getParentOfType: it walks the PSI parents and loads the AST of the .pyi file
+    final PyClass pyClass = element instanceof PyClass elementClass
+                            ? elementClass
+                            : PsiTreeUtil.getStubOrPsiParentOfType(element, PyClass.class);
+    final PyQualifiedNameOwner owner = pyClass != null ? pyClass : ObjectUtils.tryCast(element, PyQualifiedNameOwner.class);
+    if (owner == null) return null;
+    final String qualifiedName = owner.getQualifiedName();
+    return qualifiedName != null ? PyTypeShed.INSTANCE.getTypingRedirections().get(qualifiedName) : null;
   }
 
   /**
