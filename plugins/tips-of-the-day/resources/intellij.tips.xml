@@ -1,4 +1,4 @@
-<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" visibility="public">
+<idea-plugin visibility="public">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <module name="intellij.libraries.fastutil"/>
@@ -26,24 +26,6 @@
   </dependencies>
   <!-- endregion -->
   <resource-bundle>messages.TipsOfTheDayBundle</resource-bundle>
-
-  <!-- Per-product tips content, contributed by product-specific tips-<product> library JARs
-       (tips-goland, tips-clion, tips-appcode, tips-phpstorm, tips-webstorm, tips-datagrip,
-       tips-database-plugin, tips-big-data-tools, tips-idea, tips-pycharm-community, tips-pycharm-pro,
-       tips-rubymine). -->
-  <xi:include href="/META-INF/tips-goland.xml"/>
-  <xi:include href="/META-INF/tips-clion.xml"/>
-  <xi:include href="/META-INF/tips-appcode.xml"/>
-  <xi:include href="/META-INF/tips-phpstorm.xml"/>
-  <xi:include href="/META-INF/tips-webstorm.xml"/>
-  <xi:include href="/META-INF/tips-datagrip.xml"/>
-  <xi:include href="/META-INF/tips-database-plugin.xml"/>
-  <xi:include href="/META-INF/tips-big-data-tools.xml"/>
-  <xi:include href="/META-INF/tips-intellij-idea.xml"/>
-  <xi:include href="/META-INF/tips-intellij-idea-community.xml"/>
-  <xi:include href="/META-INF/tips-pycharm.xml"/>
-  <xi:include href="/META-INF/tips-pycharm-community.xml"/>
-  <xi:include href="/META-INF/tips-rubymine.xml"/>
 
   <extensionPoints>
     <extensionPoint qualifiedName="com.intellij.tipAndTrickPromotionFactory" interface="com.intellij.ide.util.TipAndTrickPromotionFactory" dynamic="true"/>

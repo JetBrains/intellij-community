@@ -13,5 +13,18 @@
   <incompatible-with>com.intellij.jetbrains.client</incompatible-with>
   <content namespace="jetbrains">
     <module name="intellij.tips" loading="required"/>
+    <module name="intellij.tips.goland"/>
+    <module name="intellij.tips.clion"/>
+    <module name="intellij.tips.appcode"/>
+    <module name="intellij.tips.phpstorm"/>
+    <module name="intellij.tips.webstorm"/>
+    <module name="intellij.tips.datagrip"/>
+    <module name="intellij.tips.databasePlugin"/>
+    <module name="intellij.tips.bigDataTools"/>
+    <module name="intellij.tips.idea"/>
+    <module name="intellij.tips.ideaCommunity"/>
+    <module name="intellij.tips.pycharm"/>
+    <module name="intellij.tips.pycharmCommunity"/>
+    <module name="intellij.tips.rubymine"/>
   </content>
 </idea-plugin>

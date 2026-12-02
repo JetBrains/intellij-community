@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.goland` start
+content_module_jar(
+    libraries = ["@lib//:tips-goland-tips-goland"],
+    module = ":goland",
+)
+### auto-generated section `dev intellij.tips.goland` end
+
+### auto-generated section `build intellij.tips.goland` start
+jvm_library(
+    name = "goland",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.goland",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-goland-tips-goland",
+    ],
+)
+### auto-generated section `build intellij.tips.goland` end
+
+### auto-generated section `iml intellij.tips.goland` start
+jps_module(
+    name = "intellij.tips.goland",
+    descriptors = ["resources/intellij.tips.goland.xml"],
+    target = "goland",
+)
+### auto-generated section `iml intellij.tips.goland` end

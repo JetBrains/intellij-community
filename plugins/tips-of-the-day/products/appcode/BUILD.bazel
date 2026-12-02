@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.appcode` start
+content_module_jar(
+    libraries = ["@lib//:tips-appcode-tips-appcode"],
+    module = ":appcode",
+)
+### auto-generated section `dev intellij.tips.appcode` end
+
+### auto-generated section `build intellij.tips.appcode` start
+jvm_library(
+    name = "appcode",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.appcode",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-appcode-tips-appcode",
+    ],
+)
+### auto-generated section `build intellij.tips.appcode` end
+
+### auto-generated section `iml intellij.tips.appcode` start
+jps_module(
+    name = "intellij.tips.appcode",
+    descriptors = ["resources/intellij.tips.appcode.xml"],
+    target = "appcode",
+)
+### auto-generated section `iml intellij.tips.appcode` end

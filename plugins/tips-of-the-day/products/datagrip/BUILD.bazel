@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.datagrip` start
+content_module_jar(
+    libraries = ["@lib//:tips-datagrip-tips-datagrip"],
+    module = ":datagrip",
+)
+### auto-generated section `dev intellij.tips.datagrip` end
+
+### auto-generated section `build intellij.tips.datagrip` start
+jvm_library(
+    name = "datagrip",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.datagrip",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-datagrip-tips-datagrip",
+    ],
+)
+### auto-generated section `build intellij.tips.datagrip` end
+
+### auto-generated section `iml intellij.tips.datagrip` start
+jps_module(
+    name = "intellij.tips.datagrip",
+    descriptors = ["resources/intellij.tips.datagrip.xml"],
+    target = "datagrip",
+)
+### auto-generated section `iml intellij.tips.datagrip` end

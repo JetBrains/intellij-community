@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.rubymine` start
+content_module_jar(
+    libraries = ["@lib//:tips-rubymine-tips-rubymine"],
+    module = ":rubymine",
+)
+### auto-generated section `dev intellij.tips.rubymine` end
+
+### auto-generated section `build intellij.tips.rubymine` start
+jvm_library(
+    name = "rubymine",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.rubymine",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-rubymine-tips-rubymine",
+    ],
+)
+### auto-generated section `build intellij.tips.rubymine` end
+
+### auto-generated section `iml intellij.tips.rubymine` start
+jps_module(
+    name = "intellij.tips.rubymine",
+    descriptors = ["resources/intellij.tips.rubymine.xml"],
+    target = "rubymine",
+)
+### auto-generated section `iml intellij.tips.rubymine` end

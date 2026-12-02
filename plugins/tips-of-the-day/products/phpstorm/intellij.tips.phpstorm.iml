@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/resources" type="java-resource" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module" module-name="intellij.platform.ide.impl" scope="RUNTIME" />
+    <orderEntry type="module-library" scope="RUNTIME">
+      <library name="tips-phpstorm" type="repository">
+        <properties maven-id="com.jetbrains.intellij.documentation:tips-phpstorm:241.67">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/intellij/documentation/tips-phpstorm/241.67/tips-phpstorm-241.67.jar">
+              <sha256sum>39b96be28e800ba2e6554747c1ab31f5be3462ea8a3875de575eab081f005b42</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/intellij/documentation/tips-phpstorm/241.67/tips-phpstorm-241.67.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES />
+      </library>
+    </orderEntry>
+  </component>
+</module>

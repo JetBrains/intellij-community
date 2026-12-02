@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/resources" type="java-resource" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module" module-name="intellij.platform.ide.impl" scope="RUNTIME" />
+    <orderEntry type="module-library" scope="RUNTIME">
+      <library name="tips-big-data-tools" type="repository">
+        <properties maven-id="com.jetbrains.intellij.documentation:tips-big-data-tools:241.60">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/intellij/documentation/tips-big-data-tools/241.60/tips-big-data-tools-241.60.jar">
+              <sha256sum>11123033cc1c015c4b8f10a9edddeb16ad8bab5fd8545d6bf0294707c3536e43</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/intellij/documentation/tips-big-data-tools/241.60/tips-big-data-tools-241.60.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES />
+      </library>
+    </orderEntry>
+  </component>
+</module>

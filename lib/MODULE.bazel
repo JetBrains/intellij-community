@@ -15611,17 +15611,17 @@ http_file(
 )
 
 http_file(
-    name = "com_jetbrains_intellij_documentation-tips-pycharm-community-241_74_http",
-    downloaded_file_path = "tips-pycharm-community-241.74.jar",
-    sha256 = "7f9fd8e37ec4dfdef7bfc3bc6a687fa5a322976fc588432fa46d2feb1fefc966",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/intellij/documentation/tips-pycharm-community/241.74/tips-pycharm-community-241.74.jar",
-)
-
-http_file(
     name = "com_jetbrains_intellij_documentation-tips-pycharm-241_68_http",
     downloaded_file_path = "tips-pycharm-241.68.jar",
     sha256 = "72011459844f5dc3490b1d69cc83554a917db2e6254896af3da979e10d8baede",
     url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/intellij/documentation/tips-pycharm/241.68/tips-pycharm-241.68.jar",
+)
+
+http_file(
+    name = "com_jetbrains_intellij_documentation-tips-pycharm-community-241_74_http",
+    downloaded_file_path = "tips-pycharm-community-241.74.jar",
+    sha256 = "7f9fd8e37ec4dfdef7bfc3bc6a687fa5a322976fc588432fa46d2feb1fefc966",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/com/jetbrains/intellij/documentation/tips-pycharm-community/241.74/tips-pycharm-community-241.74.jar",
 )
 
 http_file(

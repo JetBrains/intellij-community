@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.ideaCommunity` start
+content_module_jar(
+    libraries = ["@lib//:tips-idea_community-tips-idea-ce"],
+    module = ":idea-community",
+)
+### auto-generated section `dev intellij.tips.ideaCommunity` end
+
+### auto-generated section `build intellij.tips.ideaCommunity` start
+jvm_library(
+    name = "idea-community",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.ideaCommunity",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-idea_community-tips-idea-ce",
+    ],
+)
+### auto-generated section `build intellij.tips.ideaCommunity` end
+
+### auto-generated section `iml intellij.tips.ideaCommunity` start
+jps_module(
+    name = "intellij.tips.ideaCommunity",
+    descriptors = ["resources/intellij.tips.ideaCommunity.xml"],
+    target = "idea-community",
+)
+### auto-generated section `iml intellij.tips.ideaCommunity` end

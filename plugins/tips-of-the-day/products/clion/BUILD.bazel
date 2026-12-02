@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.clion` start
+content_module_jar(
+    libraries = ["@lib//:tips-clion-tips-clion"],
+    module = ":clion",
+)
+### auto-generated section `dev intellij.tips.clion` end
+
+### auto-generated section `build intellij.tips.clion` start
+jvm_library(
+    name = "clion",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.clion",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-clion-tips-clion",
+    ],
+)
+### auto-generated section `build intellij.tips.clion` end
+
+### auto-generated section `iml intellij.tips.clion` start
+jps_module(
+    name = "intellij.tips.clion",
+    descriptors = ["resources/intellij.tips.clion.xml"],
+    target = "clion",
+)
+### auto-generated section `iml intellij.tips.clion` end

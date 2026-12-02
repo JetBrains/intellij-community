@@ -19348,7 +19348,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-appcode",
+    name = "tips-appcode-tips-appcode",
     jar = "@com_jetbrains_intellij_documentation-tips-appcode-222_33_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19362,7 +19362,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-big-data-tools",
+    name = "tips-big_data_tools-tips-big-data-tools",
     jar = "@com_jetbrains_intellij_documentation-tips-big-data-tools-241_60_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19376,7 +19376,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-clion",
+    name = "tips-clion-tips-clion",
     jar = "@com_jetbrains_intellij_documentation-tips-clion-241_61_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19390,7 +19390,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-database-plugin",
+    name = "tips-database_plugin-tips-database-plugin",
     jar = "@com_jetbrains_intellij_documentation-tips-database-plugin-241_71_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19404,7 +19404,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-datagrip",
+    name = "tips-datagrip-tips-datagrip",
     jar = "@com_jetbrains_intellij_documentation-tips-datagrip-241_59_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19418,7 +19418,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-goland",
+    name = "tips-goland-tips-goland",
     jar = "@com_jetbrains_intellij_documentation-tips-goland-241_63_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19432,7 +19432,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-idea",
+    name = "tips-idea-tips-idea",
     jar = "@com_jetbrains_intellij_documentation-tips-intellij-idea-241_73_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19446,7 +19446,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-idea-ce",
+    name = "tips-idea_community-tips-idea-ce",
     jar = "@com_jetbrains_intellij_documentation-tips-intellij-idea-community-241_62_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19460,22 +19460,8 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-phpstorm",
+    name = "tips-phpstorm-tips-phpstorm",
     jar = "@com_jetbrains_intellij_documentation-tips-phpstorm-241_67_http//file",
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
-    name = "com.jetbrains.intellij.documentation/tips-pycharm-community-241.74.jar_copy",
-    src = "@com_jetbrains_intellij_documentation-tips-pycharm-community-241_74_http//file",
-    out = "com.jetbrains.intellij.documentation/tips-pycharm-community-241.74.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-jvm_import(
-    name = "tips-tips-pycharm-community",
-    jar = "@com_jetbrains_intellij_documentation-tips-pycharm-community-241_74_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -19488,8 +19474,22 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-pycharm-pro",
+    name = "tips-pycharm-tips-pycharm-pro",
     jar = "@com_jetbrains_intellij_documentation-tips-pycharm-241_68_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "com.jetbrains.intellij.documentation/tips-pycharm-community-241.74.jar_copy",
+    src = "@com_jetbrains_intellij_documentation-tips-pycharm-community-241_74_http//file",
+    out = "com.jetbrains.intellij.documentation/tips-pycharm-community-241.74.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "tips-pycharm_community-tips-pycharm-community",
+    jar = "@com_jetbrains_intellij_documentation-tips-pycharm-community-241_74_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -19502,7 +19502,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-rubymine",
+    name = "tips-rubymine-tips-rubymine",
     jar = "@com_jetbrains_intellij_documentation-tips-rubymine-241_58_http//file",
     visibility = ["//visibility:public"],
 )
@@ -19516,7 +19516,7 @@ copy_file(
 )
 
 jvm_import(
-    name = "tips-tips-webstorm",
+    name = "tips-webstorm-tips-webstorm",
     jar = "@com_jetbrains_intellij_documentation-tips-webstorm-241_72_http//file",
     visibility = ["//visibility:public"],
 )

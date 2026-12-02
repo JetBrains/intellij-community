@@ -2560,6 +2560,19 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/plugin/intellij.textmate.plugin.iml" filepath="$PROJECT_DIR$/plugins/textmate/plugin/intellij.textmate.plugin.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/tests/intellij.textmate.tests.iml" filepath="$PROJECT_DIR$/plugins/textmate/tests/intellij.textmate.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/intellij.tips.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/intellij.tips.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/appcode/intellij.tips.appcode.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/appcode/intellij.tips.appcode.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/big-data-tools/intellij.tips.bigDataTools.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/big-data-tools/intellij.tips.bigDataTools.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/clion/intellij.tips.clion.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/clion/intellij.tips.clion.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/database-plugin/intellij.tips.databasePlugin.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/database-plugin/intellij.tips.databasePlugin.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/datagrip/intellij.tips.datagrip.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/datagrip/intellij.tips.datagrip.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/goland/intellij.tips.goland.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/goland/intellij.tips.goland.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/idea/intellij.tips.idea.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/idea/intellij.tips.idea.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/idea-community/intellij.tips.ideaCommunity.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/idea-community/intellij.tips.ideaCommunity.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/phpstorm/intellij.tips.phpstorm.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/phpstorm/intellij.tips.phpstorm.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/pycharm/intellij.tips.pycharm.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/pycharm/intellij.tips.pycharm.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/pycharm-community/intellij.tips.pycharmCommunity.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/pycharm-community/intellij.tips.pycharmCommunity.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/rubymine/intellij.tips.rubymine.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/rubymine/intellij.tips.rubymine.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/products/webstorm/intellij.tips.webstorm.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/products/webstorm/intellij.tips.webstorm.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/tips-of-the-day/plugin/intellij.tipsOfTheDay.plugin.iml" filepath="$PROJECT_DIR$/plugins/tips-of-the-day/plugin/intellij.tipsOfTheDay.plugin.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/toml/intellij.toml.iml" filepath="$PROJECT_DIR$/plugins/toml/intellij.toml.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/toml/backend/intellij.toml.backend.iml" filepath="$PROJECT_DIR$/plugins/toml/backend/intellij.toml.backend.iml" />

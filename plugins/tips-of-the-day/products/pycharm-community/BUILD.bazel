@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.tips.pycharmCommunity` start
+content_module_jar(
+    libraries = ["@lib//:tips-pycharm_community-tips-pycharm-community"],
+    module = ":pycharm-community",
+)
+### auto-generated section `dev intellij.tips.pycharmCommunity` end
+
+### auto-generated section `build intellij.tips.pycharmCommunity` start
+jvm_library(
+    name = "pycharm-community",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.tips.pycharmCommunity",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl:ide-impl",
+        "@lib//:tips-pycharm_community-tips-pycharm-community",
+    ],
+)
+### auto-generated section `build intellij.tips.pycharmCommunity` end
+
+### auto-generated section `iml intellij.tips.pycharmCommunity` start
+jps_module(
+    name = "intellij.tips.pycharmCommunity",
+    descriptors = ["resources/intellij.tips.pycharmCommunity.xml"],
+    target = "pycharm-community",
+)
+### auto-generated section `iml intellij.tips.pycharmCommunity` end
