@@ -1,0 +1,13 @@
+@RequiresOptIn
+annotation class Marker
+
+open class Foo {
+    constructor()
+
+    @Marker
+    constructor(value: Int)
+}
+
+class Bar : Foo {
+    constructor() : super()
+}

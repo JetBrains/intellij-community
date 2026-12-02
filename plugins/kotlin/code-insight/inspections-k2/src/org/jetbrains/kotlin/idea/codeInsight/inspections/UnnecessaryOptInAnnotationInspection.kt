@@ -60,6 +60,7 @@ import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassLiteralExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunction
@@ -328,6 +329,13 @@ private class OptInMarkerVisitor : KtTreeVisitor<MarkerCollector>() {
             markerCollector.collectMarkers(expression)
         }
         return super.visitReferenceExpression(expression, markerCollector)
+    }
+
+    override fun visitConstructorDelegationCall(call: KtConstructorDelegationCall, markerCollector: MarkerCollector): Void? {
+        analyze(call) {
+            call.calleeExpression?.let { markerCollector.collectMarkers(it) }
+        }
+        return super.visitConstructorDelegationCall(call, markerCollector)
     }
 
     override fun visitClassOrObject(expression: KtClassOrObject, markerCollector: MarkerCollector): Void? {
