@@ -30,7 +30,7 @@ internal class ComboBoxWithWidePopupPanel : UISandboxPanel {
         cbWidePopup(items(20))
       }
       row(DevkitUiDslBundle.message("sandbox.long.items")) {
-        cbWidePopup(items(10, "Long items ".repeat(5)))
+        cbWidePopup((1..10).map { DevkitUiDslBundle.message("sandbox.long.item.0", it) })
       }
     }
 

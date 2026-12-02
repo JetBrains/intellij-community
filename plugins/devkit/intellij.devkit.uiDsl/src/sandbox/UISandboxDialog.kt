@@ -17,6 +17,9 @@ import com.intellij.devkit.uiDsl.sandbox.components.EditorTextFieldPanel
 import com.intellij.devkit.uiDsl.sandbox.components.ExpandableTextFieldPanel
 import com.intellij.devkit.uiDsl.sandbox.components.ExtendableTextFieldPanel
 import com.intellij.devkit.uiDsl.sandbox.components.FontComboBoxPanel
+import com.intellij.devkit.uiDsl.sandbox.components.GotItTooltipPanel
+import com.intellij.devkit.uiDsl.sandbox.components.HelpTooltipPanel
+import com.intellij.devkit.uiDsl.sandbox.components.HideableTitledPanelPanel
 import com.intellij.devkit.uiDsl.sandbox.components.HyperlinkLabelPanel
 import com.intellij.devkit.uiDsl.sandbox.components.IconsPanel
 import com.intellij.devkit.uiDsl.sandbox.components.InlineBannerPanel
@@ -24,9 +27,15 @@ import com.intellij.devkit.uiDsl.sandbox.components.InplaceButtonPanel
 import com.intellij.devkit.uiDsl.sandbox.components.IntegerFieldPanel
 import com.intellij.devkit.uiDsl.sandbox.components.JBIntSpinnerPanel
 import com.intellij.devkit.uiDsl.sandbox.components.JBLabelPanel
+import com.intellij.devkit.uiDsl.sandbox.components.JBLoadingPanelPanel
 import com.intellij.devkit.uiDsl.sandbox.components.JBOptionButtonPanel
+import com.intellij.devkit.uiDsl.sandbox.components.JBPanelWithEmptyTextPanel
 import com.intellij.devkit.uiDsl.sandbox.components.JBPasswordFieldPanel
+import com.intellij.devkit.uiDsl.sandbox.components.JBScrollPanePanel
 import com.intellij.devkit.uiDsl.sandbox.components.JBSliderPanel
+import com.intellij.devkit.uiDsl.sandbox.components.JBSlidingPanelPanel
+import com.intellij.devkit.uiDsl.sandbox.components.JBSplitterPanel
+import com.intellij.devkit.uiDsl.sandbox.components.JBTabbedPanePanel
 import com.intellij.devkit.uiDsl.sandbox.components.JBTextAreaPanel
 import com.intellij.devkit.uiDsl.sandbox.components.JButtonPanel
 import com.intellij.devkit.uiDsl.sandbox.components.JCheckBoxPanel
@@ -38,6 +47,7 @@ import com.intellij.devkit.uiDsl.sandbox.components.JTextFieldPanel
 import com.intellij.devkit.uiDsl.sandbox.components.LabeledComponentPanel
 import com.intellij.devkit.uiDsl.sandbox.components.LinkLabelPanel
 import com.intellij.devkit.uiDsl.sandbox.components.MultiSelectComboBoxPanel
+import com.intellij.devkit.uiDsl.sandbox.components.NotificationPanel
 import com.intellij.devkit.uiDsl.sandbox.components.OnOffButtonPanel
 import com.intellij.devkit.uiDsl.sandbox.components.PillButtonPanel
 import com.intellij.devkit.uiDsl.sandbox.components.PortFieldPanel
@@ -189,19 +199,27 @@ internal class UISandboxDialog(private val project: Project?) : DialogWrapper(pr
     ExpandableTextFieldPanel(),
     ExtendableTextFieldPanel(),
     FontComboBoxPanel(),
+    GotItTooltipPanel(),
+    HelpTooltipPanel(),
     IconsPanel(),
     InlineBannerPanel(),
     InplaceButtonPanel(),
     JButtonPanel(),
     JBLabelPanel(),
+    JBLoadingPanelPanel(),
     JBOptionButtonPanel(),
+    JBPanelWithEmptyTextPanel(),
     JBPasswordFieldPanel(),
+    JBScrollPanePanel(),
     JBSliderPanel(),
+    JBSplitterPanel(),
+    JBTabbedPanePanel(),
     JBTextAreaPanel(),
     JCheckBoxPanel(),
     JProgressBarPanel(),
     JRadioButtonPanel(),
     JTextFieldPanel(),
+    NotificationPanel(),
     OnOffButtonPanel(),
     PillButtonPanel(),
     RawCommandLineEditorPanel(),
@@ -218,9 +236,11 @@ internal class UISandboxDialog(private val project: Project?) : DialogWrapper(pr
     ToolbarDecoratorPanel(),
     ToolbarSplitButtonPanel(),
     Group("Obsolete", children = listOf(
+      HideableTitledPanelPanel(),
       HyperlinkLabelPanel(),
       IntegerFieldPanel(),
       JBIntSpinnerPanel(),
+      JBSlidingPanelPanel(),
       JComboBoxPanel(),
       JSpinnerPanel(),
       LabeledComponentPanel(),

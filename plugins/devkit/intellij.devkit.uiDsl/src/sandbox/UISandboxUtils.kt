@@ -1,12 +1,15 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.devkit.uiDsl.sandbox
 
+import com.intellij.devkit.uiDsl.DevkitUiDslBundle
+import com.intellij.devkit.uiDsl.showcase.UiDslShowcaseDialog
 import com.intellij.ide.DataManager
 import com.intellij.ide.ui.laf.darcula.ui.DarculaButtonUI
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.ui.EditorTextField
@@ -18,6 +21,7 @@ import com.intellij.ui.dsl.builder.Row
 import com.intellij.ui.dsl.builder.rows
 import com.intellij.util.ui.ThreeStateCheckBox
 import org.jetbrains.annotations.Nls
+import org.jetbrains.annotations.NonNls
 import java.awt.Component
 import javax.swing.AbstractButton
 import javax.swing.JButton
@@ -113,8 +117,8 @@ internal fun <T : EditorTextField> T.columns(columns: Int): T = apply {
   setPreferredWidth(columns * getFontMetrics(font).charWidth('m'))
 }
 
-internal fun items(count: Int, prefix: String = "Item"): List<String> {
-  return (1..count).map { "$prefix $it" }.toList()
+internal fun items(count: Int): List<@Nls String> {
+  return (1..count).map { DevkitUiDslBundle.message("sandbox.item.0", it) }
 }
 
 internal fun intList(count: Int = 100): List<Int> {
@@ -122,16 +126,33 @@ internal fun intList(count: Int = 100): List<Int> {
 }
 
 /**
- * Adds a row with [text] that has a link. The link opens the UI DSL Showcase.
+ * Adds a row with [text] that has a link. The link opens the UI DSL Showcase on [tab].
  * A page ends with this row when the showcase shows a feature better than the page.
  */
-internal fun Panel.uiDslShowcaseRow(text: @NlsContexts.Label String) {
+internal fun Panel.uiDslShowcaseRow(text: @NlsContexts.Label String, tab: UiDslShowcaseDialog.Tab) {
   row {
     text(text) { event ->
-      val action = ActionManager.getInstance().getAction("UiDslShowcaseAction") ?: return@text
+      val component = event.source as? Component ?: return@text
+      val project = CommonDataKeys.PROJECT.getData(DataManager.getInstance().getDataContext(component))
+      UiDslShowcaseDialog(project, DevkitUiDslBundle.message("action.UiDslShowcaseAction.text"), tab).show()
+    }
+  }
+}
+
+/**
+ * Adds a row with [text] that has a link. The link runs the action with [actionId], for example an internal demo.
+ * A page ends with this row when the action shows a feature better than the page.
+ * The IDE can have no such action, for example when its plugin is not installed. Then the page has no row.
+ */
+internal fun Panel.actionLinkRow(text: @NlsContexts.Label String, actionId: @NonNls String) {
+  val action = ActionManager.getInstance().getAction(actionId) ?: return
+  row {
+    text(text) { event ->
       val component = event.source as? Component ?: return@text
       val dataContext = DataManager.getInstance().getDataContext(component)
-      ActionUtil.performAction(action, AnActionEvent.createEvent(action, dataContext, null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null))
+      val actionEvent = AnActionEvent.createEvent(action, dataContext, null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null)
+      ActionUtil.updateAction(action, actionEvent)
+      ActionUtil.performAction(action, actionEvent)
     }
   }
 }
