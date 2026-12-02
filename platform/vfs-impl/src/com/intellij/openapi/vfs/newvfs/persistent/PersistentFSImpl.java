@@ -1369,15 +1369,14 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
       private void writeToDisk(@NotNull NewVirtualFileSystem fs,
                                @NotNull VFileContentChangeEvent event,
                                @NotNull List<VFileEvent> events) throws IOException {
-        long resolvedTimeStamp = (timeStamp > 0) ? timeStamp : System.currentTimeMillis();
-        try (OutputStream ioFileStream = fs.getOutputStream(file, requestor, modStamp, resolvedTimeStamp)) {
+        try (OutputStream ioFileStream = fs.getOutputStream(file, requestor, modStamp, timeStamp)) {
           ioFileStream.write(buf, 0, count);
         }
         finally {
           closed = true;
 
           FileAttributes attributes = fs.getAttributes(file);
-          // due to timestamps rounding in FS, the timestamp of the file can differ from the resolvedTimeStamp just set
+          // due to FS rounding, the timestamp of the file can differ from the timeStamp just set => re-query it
           long newTimestamp = attributes != null ? attributes.lastModified : DEFAULT_TIMESTAMP;
           //TODO RC: why we even read attribute.length here -- (how) could it be (file.length != count)?
           long newLength = attributes != null ? attributes.length : DEFAULT_LENGTH;
