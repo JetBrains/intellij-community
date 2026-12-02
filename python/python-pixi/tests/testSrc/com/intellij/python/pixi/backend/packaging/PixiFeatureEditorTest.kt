@@ -2,6 +2,9 @@
 package com.intellij.python.pixi.backend.packaging
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.psi.PsiManager
 import com.intellij.python.pixi.backend.workspace.findPixiWorkspace
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -82,5 +85,28 @@ internal class PixiFeatureEditorTest {
     manifest.writeText(original)
     assertThat(preservePixiFeature(projectFixture.get(), rootFixture.get(), "tools").isSuccess).isTrue()
     assertThat(manifest.readText()).isEqualTo(original)
+  }
+
+  /**
+   * A reader of the PSI text, such as `PyProjectToml.parseCached`, loads the document of the manifest. Pixi then drops
+   * the empty feature on the disk, and the refresh reloads the document. The PSI keeps the old text until a commit.
+   */
+  @TestFor(issues = ["PY-94706"])
+  @ParameterizedTest
+  @ValueSource(strings = ["pixi.toml", "pyproject.toml"])
+  fun `a feature that Pixi dropped is restored while the manifest has a loaded document`(manifestName: String): Unit = timeoutRunBlocking {
+    val prefix = if (manifestName == "pyproject.toml") "tool.pixi." else ""
+    val project = if (manifestName == "pyproject.toml") "[project]\nname = 'packaging-test'\nversion = '0.1.0'\n" else ""
+    val withoutFeature = "$project[${prefix}workspace]\nchannels = ['conda-forge']\n[${prefix}environments]\nanalysis = ['tools']\n"
+    val manifest = rootFixture.get().resolve(manifestName)
+    manifest.writeText("$withoutFeature[${prefix}feature.tools.pypi-dependencies]\nsix = '*'\n")
+    val virtualFile = checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(manifest))
+    readAction { checkNotNull(PsiManager.getInstance(projectFixture.get()).findFile(virtualFile)).text }
+    manifest.writeText(withoutFeature)
+
+    assertThat(preservePixiFeature(projectFixture.get(), rootFixture.get(), "tools").isSuccess).isTrue()
+    val restored = manifest.readText()
+    assertThat(restored).startsWith(withoutFeature)
+    assertThat(Toml.parse(restored).getTable("${prefix}feature")?.keySet()).describedAs("The restored manifest: %s", restored).containsExactly("tools")
   }
 }

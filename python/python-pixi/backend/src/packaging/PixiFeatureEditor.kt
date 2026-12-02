@@ -6,8 +6,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.ManagingFS
-import com.intellij.psi.PsiDocumentManager
-import com.intellij.psi.PsiManager
 import com.intellij.python.pixi.backend.PyPixiBackendBundle
 import com.intellij.python.pixi.backend.workspace.findPixiWorkspace
 import com.intellij.python.pixi.backend.workspace.parsePixiToml
@@ -15,8 +13,6 @@ import com.jetbrains.python.errorProcessing.PyResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.toml.lang.TomlLanguage
-import org.toml.lang.psi.TomlPsiFactory
 import java.io.IOException
 import java.nio.file.Path
 import kotlin.io.path.exists
@@ -28,22 +24,15 @@ internal suspend fun preservePixiFeature(project: Project, ownerDir: Path, featu
     VirtualFileManager.getInstance().refreshAndFindFileByNioPath(manifest)?.also { it.refresh(false, false) }
   } ?: return PyResult.localizedError(PyPixiBackendBundle.message("python.pixi.packaging.workspace.missing"))
   writeCommandAction(project, PyPixiBackendBundle.message("python.pixi.packaging.feature.preserve")) {
-    val file = PsiManager.getInstance(project).findFile(virtualFile)?.takeIf { it.language == TomlLanguage }
-               ?: return@writeCommandAction PyResult.localizedError(PyPixiBackendBundle.message("python.pixi.packaging.manifest.invalid"))
-    val parsed = parsePixiToml(file.text)
+    val document = FileDocumentManager.getInstance().getDocument(virtualFile)
+                   ?: return@writeCommandAction PyResult.localizedError(PyPixiBackendBundle.message("python.pixi.packaging.manifest.invalid"))
+    val parsed = parsePixiToml(document.text)
                  ?: return@writeCommandAction PyResult.localizedError(PyPixiBackendBundle.message("python.pixi.packaging.manifest.invalid"))
     val pixi = parsed.getTable("tool.pixi") ?: parsed
     if (pixi.getTable("feature")?.getTable(listOf(feature)) == null) {
       val prefix = if (virtualFile.name == "pyproject.toml") "tool.pixi." else ""
-      val factory = TomlPsiFactory(project)
-      file.add(factory.createNewline())
-      file.add(factory.createTable("${prefix}feature.${Json.encodeToString(feature)}"))
-      file.add(factory.createNewline())
-      val document = PsiDocumentManager.getInstance(project).getDocument(file)
-      if (document != null) {
-        PsiDocumentManager.getInstance(project).doPostponedOperationsAndUnblockDocument(document)
-        FileDocumentManager.getInstance().saveDocument(document)
-      }
+      document.insertString(document.textLength, "\n[${prefix}feature.${Json.encodeToString(feature)}]\n")
+      FileDocumentManager.getInstance().saveDocument(document)
     }
     PyResult.success(Unit)
   }.getOr { return it }
