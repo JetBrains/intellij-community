@@ -8,9 +8,11 @@ import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyBuiltinCache
+import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyImportedModuleType
@@ -19,6 +21,7 @@ import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.PyUnionType
 import com.jetbrains.python.psi.types.TypeEvalContext
+import com.jetbrains.python.psi.types.isNoneType
 
 /**
  * Looks up [name] as an attribute, method, or nested class of [element].
@@ -55,6 +58,16 @@ internal fun typeOfOwner(owner: PsiElement, context: TypeEvalContext): PyType? {
   val target = PyUtil.turnDirIntoInit(owner) ?: owner
   val typedTarget = target as? PyTypedElement ?: return null
   return context.getType(typedTarget)
+}
+
+/** A module-level name of type `None` that an unresolved import also defines, as `x = None` after `except ImportError`. */
+internal fun isNoneFallbackOfUnresolvedImport(element: PsiElement, type: PyType?): Boolean {
+  if (!type.isNoneType) return false
+  val target = element as? PyTargetExpression ?: return false
+  val name = target.name ?: return false
+  val module = ScopeUtil.getScopeOwner(target) as? PyFile ?: return false
+  val fromImportElements = module.fromImports.flatMap { it.importElements.asList() }
+  return (module.importTargets + fromImportElements).any { it.visibleName == name && it.multiResolve().isEmpty() }
 }
 
 /** Whether [type] is a module or a class whose attributes are all known, so a missing [name] is an error. */

@@ -14,7 +14,9 @@ import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyModuleType
+import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.TypeEvalContext
+import com.jetbrains.python.psi.types.isNoneType
 
 /** `"attr"` in `patch.object(target, "attr")` and `monkeypatch.setattr(target, "attr", v)`; soft when unverifiable. */
 internal class PyPatchedAttributeReference(
@@ -34,7 +36,14 @@ internal class PyPatchedAttributeReference(
 
   private fun canCheckMembers(): Boolean {
     val context = codeAnalysisContext()
-    return canCheckMembersOf(context.getType(target), element.stringValue, element, context)
+    val type = context.getType(target)
+    if (type.isNoneType && resolvesToNoneFallbackOfUnresolvedImport(type, context)) return false
+    return canCheckMembersOf(type, element.stringValue, element, context)
+  }
+
+  private fun resolvesToNoneFallbackOfUnresolvedImport(type: PyType?, context: TypeEvalContext): Boolean {
+    val declarations = PyUtil.multiResolveTopPriority(target, PyResolveContext.defaultContext(context))
+    return declarations.any { it != null && isNoneFallbackOfUnresolvedImport(it, type) }
   }
 
   /** Reads the source of other files only when the code analysis context cannot check [target]. */

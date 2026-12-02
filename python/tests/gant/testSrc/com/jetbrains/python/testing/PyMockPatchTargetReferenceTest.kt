@@ -270,6 +270,45 @@ class PyMockPatchTargetReferenceTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-94676"])
+  fun `attribute of an optional import that falls back to None is not checked`() = test("""
+    from unittest.mock import patch
+
+    import lib
+
+    @patch("lib.optional_lib.Connection")
+    @patch.object(lib.optional_lib, "Connection")
+    @patch("lib.optional_backend.Connection")
+    @patch.object(lib.optional_backend, "Connection")
+    @patch("lib.nothing.does_not_exist")
+    #                   ^^^^^^^^^^^^^^ ERROR Unresolved reference 'does_not_exist'
+    @patch.object(lib.known, "does_not_exist")
+    #                         ^^^^^^^^^^^^^^ ERROR Unresolved reference 'does_not_exist'
+    def test_foo(first_mock, second_mock, third_mock, fourth_mock, fifth_mock, sixth_mock):
+        pass
+    """.trimIndent(), "lib.py" to """
+    import sys
+
+    try:
+        import optional_lib
+    except ImportError:
+        optional_lib = None
+
+    try:
+        from missing_pkg import backend as optional_backend
+    except ImportError:
+        optional_backend = None
+
+    class Known: ...
+
+    if sys.platform == "win32":
+        import missing_pkg as known
+    known: Known = Known()
+
+    nothing = None
+    """.trimIndent())
+
+  @Test
   @TestFor(issues = ["PY-91101"])
   fun `patch target navigates to a method of a module-level instance from another file`() =
     assertCaretResolvesTo("logging.Logger.error", """

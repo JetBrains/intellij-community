@@ -80,10 +80,13 @@ private class PyMockSegmentReference(
   private fun canCheckMembersOfParent(): Boolean {
     if (segmentIndex == 0) return true
     val typeContext = codeAnalysisContext()
-    val parent = resolveSegmentAt(segments, segmentIndex - 1, fromFoothold(element).copyWithMembers(), typeContext) ?: return false
+    val nameContext = fromFoothold(element).copyWithMembers()
+    val parent = resolveSegmentAt(segments, segmentIndex - 1, nameContext, typeContext) ?: return false
     // A namespace package has no `__init__.py`, and all its attributes are its submodules
     if (parent is PsiDirectory && PyUtil.turnDirIntoInit(parent) == null) return true
-    return canCheckMembersOf(typeOfOwner(parent, typeContext), segments[segmentIndex], element, typeContext)
+    val parentType = typeOfOwner(parent, typeContext)
+    if (isNoneFallbackOfUnresolvedImport(parent, parentType)) return false
+    return canCheckMembersOf(parentType, segments[segmentIndex], element, typeContext)
   }
 
   /** Reads the source of other files only when the code analysis context cannot check the parent. */
