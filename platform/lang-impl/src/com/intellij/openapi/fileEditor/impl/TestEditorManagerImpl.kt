@@ -25,7 +25,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorOpenMode
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
-import com.intellij.openapi.fileEditor.ex.buildFileEditorOpenOptions
 import com.intellij.openapi.fileEditor.FileEditorComposite
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
@@ -38,8 +37,11 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
+import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.text.TextEditorImpl
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectCloseListener
@@ -125,15 +127,16 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
     })
   }
 
-  override fun openFile(file: VirtualFile, window: EditorWindow?, options: FileEditorOpenOptions): FileEditorComposite {
-    return doOpenFile(descriptor = OpenFileDescriptor(project, file), options = options)
+  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite {
+    return doOpenFile(descriptor = OpenFileDescriptor(project, request.file), request = request)
   }
 
+  // the editors of a light test are ready when the open returns
   // editor creation is EDT-confined, while the suspending API contract allows calls from any thread
-  override suspend fun openFile(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite =
+  override suspend fun openFile(request: EditorOpenRequest): FileEditorComposite =
     EditorOpenTracker.getInstance(project).runWithTracking {
       withContext(Dispatchers.EDT) {
-        doOpenFile(descriptor = OpenFileDescriptor(project, file), options = options)
+        doOpenFile(descriptor = OpenFileDescriptor(project, request.file), request = request)
       }
     }
 
@@ -163,7 +166,7 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
   private suspend fun openInEditorNow(descriptor: FileEditorNavigatable, request: FileEditorOpenRequest): FileEditorComposite {
     checkRequest(request)
     return withContext(Dispatchers.EDT) {
-      doOpenFile(descriptor, buildFileEditorOpenOptions(request))
+      doOpenFile(descriptor, request.toEditorOpenRequest(descriptor.file))
     }
   }
 
@@ -196,10 +199,11 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
     return super.openFile(file, request)
   }
 
-  private fun openFileImpl3(openFileDescriptor: FileEditorNavigatable, options: FileEditorOpenOptions): FileEditorComposite {
+  private fun openFileImpl3(openFileDescriptor: FileEditorNavigatable, request: EditorOpenRequest): FileEditorComposite {
     val file = openFileDescriptor.file
     if (!isCurrentlyUnderLocalId) {
-      clientFileEditorManager?.openFile(file = file, options = options) ?: return FileEditorComposite.EMPTY
+      val clientRequest = EditorOpenRequest(file, request.activation, request.place, request.reuseOpen, request.pin, request.preview)
+      clientFileEditorManager?.openBlocking(clientRequest) ?: return FileEditorComposite.EMPTY
     }
 
     val isNewEditor = !virtualFileToEditor.containsKey(file)
@@ -521,7 +525,12 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
 
   @Suppress("OVERRIDE_DEPRECATION")
   override fun openTextEditor(descriptor: OpenFileDescriptor, focusEditor: Boolean): Editor? {
-    for ((fileEditor, _) in doOpenFile(descriptor, FileEditorOpenOptions(requestFocus = focusEditor)).allEditorsWithProviders) {
+    for ((fileEditor, _) in doOpenFile(
+      descriptor,
+      focusRequest(
+        descriptor, focusEditor
+      )
+    ).allEditorsWithProviders) {
       if (fileEditor is TextEditor) {
         return fileEditor.editor
       }
@@ -529,9 +538,13 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
     return null
   }
 
-  private fun doOpenFile(descriptor: FileEditorNavigatable, options: FileEditorOpenOptions): FileEditorComposite {
+  private fun focusRequest(descriptor: FileEditorNavigatable, focusEditor: Boolean): EditorOpenRequest {
+    return EditorOpenRequest(descriptor.file, if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT)
+  }
+
+  private fun doOpenFile(descriptor: FileEditorNavigatable, request: EditorOpenRequest): FileEditorComposite {
     val hostDescriptor = runReadActionBlocking { normalizeFileEditorDescriptor(descriptor) }
-    val composite = openFileImpl3(hostDescriptor, options)
+    val composite = openFileImpl3(hostDescriptor, request)
     for ((fileEditor, provider) in composite.allEditorsWithProviders) {
       if (fileEditor is NavigatableFileEditor && hostDescriptor.file == fileEditor.file) {
         if (fileEditor.canNavigateTo(hostDescriptor)) {
@@ -567,7 +580,7 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
 
   @Suppress("OVERRIDE_DEPRECATION")
   override fun openFileEditor(descriptor: FileEditorNavigatable, focusEditor: Boolean): List<FileEditor> {
-    return doOpenFile(descriptor, options = FileEditorOpenOptions(requestFocus = focusEditor)).allEditors
+    return doOpenFile(descriptor, focusRequest(descriptor, focusEditor)).allEditors
   }
 
   override val preferredFocusedComponent: JComponent?

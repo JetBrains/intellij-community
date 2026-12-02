@@ -7,10 +7,11 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeModel
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import kotlinx.coroutines.CoroutineScope
+import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Experimental
@@ -47,10 +48,15 @@ interface ClientFileEditorManager {
   fun getEditorsWithProviders(file: VirtualFile): List<FileEditorWithProvider>
   fun getEditors(file: VirtualFile): List<FileEditor>
 
-  fun openFile(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite
+  /**
+   * Opens the tab of [request] for the client. It waits for the editors if [EditorOpenRequest.waitForAvailability] is `true`.
+   * The client ignores the place of a window.
+   */
+  suspend fun open(request: EditorOpenRequest): FileEditorComposite
 
-  @Experimental
-  suspend fun openFileAsync(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite
+  /** The same open for a caller that cannot suspend. */
+  @RequiresBlockingContext
+  fun openBlocking(request: EditorOpenRequest): FileEditorComposite
 
   fun closeFile(file: VirtualFile, closeAllCopies: Boolean)
   fun isFileOpen(file: VirtualFile): Boolean

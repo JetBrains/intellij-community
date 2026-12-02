@@ -50,6 +50,10 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.skeleton.rendering.EditorSkeletonFadeIn
 import com.intellij.openapi.fileEditor.impl.text.FileEditorDropHandler
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.keymap.KeymapUtil
@@ -1309,8 +1313,9 @@ open class EditorsSplitters internal constructor(
           window.addComposite(
             composite = it,
             file = it.file,
-            options = FileEditorOpenOptions(requestFocus = moveFocus, usePreviewTab = it.isPreview),
+            activation = if (moveFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
             isNewEditor = true,
+            preview = if (it.isPreview) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
           )
         }
       }
@@ -1576,38 +1581,39 @@ open class EditorsSplitters internal constructor(
 
   @JvmOverloads
   @RequiresEdt
-  fun openInRightSplit(file: VirtualFile, requestFocus: Boolean = true, forceFocus: Boolean = false): EditorWindow? =
-    openInRightSplit(file, requestFocus, forceFocus, null)
-
-  internal fun openInRightSplit(
-    file: VirtualFile,
-    requestFocus: Boolean = true,
-    forceFocus: Boolean = false,
-    internalHint: FileEditorOpenOptionsHint? = null,
-  ): EditorWindow? {
-    return openInRightSplit(file, FileEditorOpenOptions(requestFocus = requestFocus,
-                                                       forceFocus = forceFocus,
-                                                       waitForCompositeOpen = false,
-                                                       internalHint = internalHint), newWindowOptions = null)
+  fun openInRightSplit(file: VirtualFile, requestFocus: Boolean = true, forceFocus: Boolean = false): EditorWindow? {
+    val activation = when {
+      !requestFocus -> EditorTabActivation.SELECT
+      forceFocus -> EditorTabActivation.FORCE_FOCUS
+      else -> EditorTabActivation.FOCUS
+    }
+    return openInRightSplit(
+      EditorOpenRequest(
+        file, activation, EditorTabPlace.RightSplit, waitForAvailability = false
+      ),
+      newWindowRequest = null
+    )
   }
 
-  internal fun openInRightSplit(file: VirtualFile, options: FileEditorOpenOptions): EditorWindow? =
-    openInRightSplit(file, options, newWindowOptions = options)
+  /** Opens the tab of [request] in the window on the right of the current window, or in a new split. `null`: no split. */
+  internal fun openInRightSplit(request: EditorOpenRequest): EditorWindow? =
+    openInRightSplit(request, newWindowRequest = request)
 
-  private fun openInRightSplit(file: VirtualFile, options: FileEditorOpenOptions, newWindowOptions: FileEditorOpenOptions?): EditorWindow? {
+  private fun openInRightSplit(request: EditorOpenRequest, newWindowRequest: EditorOpenRequest?): EditorWindow? {
+    val file = request.file
     if (!FileEditorManagerImpl.canOpenInSplit(manager, file, allowSplitCopy = false)) return null
     val window = currentWindow ?: return null
     findRightSplitWindow(window)?.let { rightSplitWindow ->
-      manager.openFile(file = file, window = rightSplitWindow, options = options)
+      val windowRequest = request.copy(place = rightSplitWindow.tabPlace())
+      manager.openFileBlocking(windowRequest)
       return rightSplitWindow
     }
     return window.split(orientation = JSplitPane.HORIZONTAL_SPLIT,
                         forceSplit = true,
                         virtualFile = file,
-                        focusNew = options.requestFocus,
-                        forceFocus = options.forceFocus,
-                        internalHint = options.internalHint,
-                        openOptions = newWindowOptions)
+                        focusNew = request.activation >= EditorTabActivation.FOCUS,
+                        forceFocus = request.activation == EditorTabActivation.FORCE_FOCUS,
+                        request = newWindowRequest)
   }
 
   private fun findRightSplitWindow(window: EditorWindow): EditorWindow? {
@@ -1819,17 +1825,14 @@ private class UiBuilder(private val splitters: EditorsSplitters, private val isL
     val session = fileEditorManager.project.serviceAsync<ClientSessionsManager<ClientProjectSession>>().getSession(ClientId.current)
     val virtualFileManager = VirtualFileManager.getInstance()
     if (session != null && !session.isLocal) {
-      for ((index, fileEntry) in fileEntries.withIndex()) {
+      for (fileEntry in fileEntries) {
         val file = resolveFileOrLogError(fileEntry, virtualFileManager, fileEditorManager.project) ?: return
-        session.serviceOrNull<ClientFileEditorManager>()?.openFileAsync(
+        session.serviceOrNull<ClientFileEditorManager>()?.open(EditorOpenRequest(
           file = file,
-          options = FileEditorOpenOptions(
-            selectAsCurrent = fileEntry.currentInTab,
-            pin = fileEntry.pinned,
-            index = index,
-            usePreviewTab = fileEntry.isPreview,
-          ),
-        )
+          activation = if (fileEntry.currentInTab) EditorTabActivation.SELECT else EditorTabActivation.BACKGROUND,
+          pin = fileEntry.pinned,
+          preview = if (fileEntry.isPreview) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
+        ))
       }
       return
     }

@@ -10,6 +10,8 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -46,9 +48,8 @@ internal open class MoveEditorToOppositeTabGroupAction(
     }
     fileEditorManager.openFileImpl(
       window = siblings.get(0),
-      _file = vFile,
-      entry = entry,
-      options = FileEditorOpenOptions(requestFocus = true),
+      request = EditorOpenRequest(vFile, EditorTabActivation.FOCUS, fileEntry = entry),
+      index = -1,
     )
     vFile.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)
   }

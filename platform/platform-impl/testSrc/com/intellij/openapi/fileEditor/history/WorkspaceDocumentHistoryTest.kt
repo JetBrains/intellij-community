@@ -16,10 +16,9 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.history.PlaceInfo as HistoryPlaceInfo
 import com.intellij.openapi.fileEditor.history.RecentPlacesListener as HistoryPlacesListener
-import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -261,8 +260,8 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   private inner class RecordingEditorManager(private val opens: MutableList<VirtualFile>) : Mock.MyFileEditorManager() {
-    override fun openFile(file: VirtualFile, window: EditorWindow?, options: FileEditorOpenOptions): FileEditorComposite {
-      opens.add(file)
+    override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite {
+      opens.add(request.file)
       return FileEditorComposite.fromPair(Pair(arrayOf<FileEditor>(editor), arrayOf<FileEditorProvider>(provider)))
     }
 

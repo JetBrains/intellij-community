@@ -21,14 +21,19 @@ import com.intellij.openapi.fileEditor.impl.EditorOpenTracker
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.impl.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.launchEditorOpenFuture
 import com.intellij.openapi.fileEditor.impl.selectPreferredTextEditor
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader.Companion.performWhenLoaded
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.docking.DockContainer
+import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -167,9 +172,17 @@ abstract class FileEditorManagerEx : FileEditorManager() {
     get() = splitters.getAllComposites()
 
   override fun openFile(file: VirtualFile, focusEditor: Boolean): Array<FileEditor> {
-    return openFile(file = file, window = null, options = FileEditorOpenOptions(requestFocus = focusEditor))
-      .allEditors
-      .toTypedArray()
+    return openFileBlocking(inputEventRequest(file, focusEditor)).allEditors.toTypedArray()
+  }
+
+  /** The request of an old blocking open of [file]: the current input event names the place. */
+  private fun inputEventRequest(file: VirtualFile, focusEditor: Boolean, reuseOpen: Boolean = false): EditorOpenRequest {
+    return EditorOpenRequest(
+      file = file,
+      activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+      place = inputEventTabPlace(),
+      reuseOpen = reuseOpen,
+    )
   }
 
   /**
@@ -182,7 +195,7 @@ abstract class FileEditorManagerEx : FileEditorManager() {
 
   @ApiStatus.Experimental
   override fun requestOpenFile(file: VirtualFile, request: FileEditorOpenRequest): CompletableFuture<FileEditorComposite> =
-    requestOpenFile(file, buildFileEditorOpenOptions(resolveOpenMode(request), waitForCompositeOpen = false))
+    requestOpen(resolveOpenMode(request).toEditorOpenRequest(file))
 
   /**
    * Opens in [window] ignoring the input event.
@@ -196,10 +209,7 @@ abstract class FileEditorManagerEx : FileEditorManager() {
       "An explicit window requires MANAGED or DEFAULT placement"
     }
     require(window.manager === this) { "The window belongs to another editor manager" }
-    return requestOpenFile(
-      file,
-      options = buildFileEditorOpenOptions(request, waitForCompositeOpen = false).copy(window = window)
-    )
+    return requestOpen(request.toEditorOpenRequest(file, window.tabPlace()))
   }
 
   /**
@@ -212,15 +222,12 @@ abstract class FileEditorManagerEx : FileEditorManager() {
       "An explicit window requires MANAGED or DEFAULT placement"
     }
     require(window.manager === this) { "The window belongs to another editor manager" }
-    return openFile(
-      file,
-      options = buildFileEditorOpenOptions(request).copy(window = window)
-    )
+    return openFile(request.toEditorOpenRequest(file, window.tabPlace()))
   }
 
   @ApiStatus.Experimental
   override suspend fun openFile(file: VirtualFile, request: FileEditorOpenRequest): FileEditorComposite =
-    openFile(file, buildFileEditorOpenOptions(request))
+    openFile(request.toEditorOpenRequest(file))
 
   @ApiStatus.Experimental
   override suspend fun openTextEditor(descriptor: OpenFileDescriptor, request: FileEditorOpenRequest): Editor? {
@@ -230,10 +237,10 @@ abstract class FileEditorManagerEx : FileEditorManager() {
     }
   }
 
-  private fun requestOpenFile(file: VirtualFile, options: FileEditorOpenOptions): CompletableFuture<FileEditorComposite> {
+  private fun requestOpen(request: EditorOpenRequest): CompletableFuture<FileEditorComposite> {
     return EditorOpenTracker.getInstance(project).launchEditorOpenFuture(submitContext()) {
       val composite = withContext(Dispatchers.EDT) {
-        openFile(file = file, window = null, options = options)
+        openFileBlocking(request.copy(waitForAvailability = false))
       }
       if (composite is EditorComposite) {
         composite.waitForAvailable()
@@ -281,32 +288,39 @@ abstract class FileEditorManagerEx : FileEditorManager() {
   }
 
   /**
+   * Opens the tab of [request] and waits for its editors. `EMPTY`: no editor.
+   * It preloads the document before the open, with the current progress or with a cancellable background task.
+   *
    * For external plugins use [requestOpenFile] or [openFile] with [FileEditorOpenRequest] parameter.
    *
-   * The [window] provided by call sites that already hold a resolved window.
-   * It's processed first, then one from [options]
-   *
-   * Implementations must keep this overload and the suspending [openFile] semantically aligned;
+   * Implementations must keep this member and [openFileBlocking] semantically aligned;
    * the synchronous variant is planned to become a facade over the suspending one (IJPL-247133).
    */
   @Internal
-  abstract fun openFile(
+  abstract suspend fun openFile(request: EditorOpenRequest): FileEditorComposite
+
+  /** The same open for a caller that cannot suspend. */
+  @Internal
+  @RequiresBlockingContext
+  abstract fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite
+
+  /** Interim. Use [openBlocking] or [showBlocking]. The removal of the open options deletes this member. */
+  @Internal
+  fun openFile(
     file: VirtualFile,
     window: EditorWindow?,
     options: FileEditorOpenOptions = FileEditorOpenOptions(),
-  ): FileEditorComposite
+  ): FileEditorComposite {
+    val request = options.toEditorOpenRequest(file, window, blocking = true)
+    return if (options.waitForCompositeOpen) openBlocking(request) else showBlocking(request)
+  }
 
-  /**
-   * Preloads the document before opening the file.
-   * Uses the current progress or creates a cancellable background task when loading is needed.
-   *
-   * For external plugins use [requestOpenFile] or [openFile] with [FileEditorOpenRequest] parameter.
-   *
-   * Implementations must keep this overload and the synchronous [openFile] semantically aligned;
-   * the synchronous variant is planned to become a facade over the suspending one (IJPL-247133).
-   */
+  /** Interim. Use [open] or [show]. The removal of the open options deletes this member. */
   @Internal
-  abstract suspend fun openFile(file: VirtualFile, options: FileEditorOpenOptions = FileEditorOpenOptions()): FileEditorComposite
+  suspend fun openFile(file: VirtualFile, options: FileEditorOpenOptions = FileEditorOpenOptions()): FileEditorComposite {
+    val request = options.toEditorOpenRequest(file, window = null, blocking = false)
+    return if (options.waitForCompositeOpen) open(request) else show(request)
+  }
 
   /**
    * Legacy synchronous API.
@@ -314,32 +328,37 @@ abstract class FileEditorManagerEx : FileEditorManager() {
    * or [openFile] from coroutine code.
    */
   final override fun openFile(file: VirtualFile): List<FileEditor> {
-    return openFile(file = file, window = null, options = FileEditorOpenOptions(requestFocus = false)).allEditors
+    return openFileBlocking(inputEventRequest(file, focusEditor = false)).allEditors
   }
 
   final override fun openFile(file: VirtualFile, focusEditor: Boolean, searchForOpen: Boolean): Array<FileEditor> {
-    return openFile(
-      file = file,
-      window = null,
-      options = FileEditorOpenOptions(requestFocus = focusEditor, reuseOpen = searchForOpen),
-    )
-      .allEditors
-      .toTypedArray()
+    return openFileBlocking(
+      inputEventRequest(
+        file, focusEditor, reuseOpen = searchForOpen
+      )
+    ).allEditors.toTypedArray()
   }
 
-  @Deprecated(message = "Use openFile()", ReplaceWith("openFile(file, window, options)"), level = DeprecationLevel.ERROR)
+  @Deprecated(message = "Use openFileBlocking()", ReplaceWith("openFileBlocking(request)"), level = DeprecationLevel.ERROR)
   fun openFileWithProviders(file: VirtualFile,
                             focusEditor: Boolean,
                             searchForSplitter: Boolean): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    val openOptions = FileEditorOpenOptions(requestFocus = focusEditor, reuseOpen = searchForSplitter)
-    return openFile(file = file, window = null, options = openOptions).retrofit()
+    return openFileBlocking(
+      inputEventRequest(
+        file, focusEditor, reuseOpen = searchForSplitter
+      )
+    ).retrofit()
   }
 
-  @Deprecated(message = "Use openFile()", ReplaceWith("openFile(file, window, options)"), level = DeprecationLevel.ERROR)
+  @Deprecated(message = "Use openFileBlocking()", ReplaceWith("openFileBlocking(request)"), level = DeprecationLevel.ERROR)
   fun openFileWithProviders(file: VirtualFile,
                             focusEditor: Boolean,
                             window: EditorWindow): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openFile(file = file, window = window, options = FileEditorOpenOptions(requestFocus = focusEditor)).retrofit()
+    return openFileBlocking(EditorOpenRequest(
+      file = file,
+      activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+      place = window.takeUnless { it.isDisposed }?.tabPlace() ?: inputEventTabPlace(),
+    )).retrofit()
   }
 
   abstract fun isChanged(editor: EditorComposite): Boolean

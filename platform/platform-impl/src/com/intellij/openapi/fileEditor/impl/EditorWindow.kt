@@ -27,6 +27,11 @@ import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
@@ -124,6 +129,14 @@ class EditorWindow internal constructor(
 
   val isShowing: Boolean
     get() = component.isShowing
+
+  /**
+   * The one way to name this window in an [EditorOpenRequest]. [index] is the index of a new tab.
+   * `-1`: the window chooses the index. Do not keep the place: the window can go.
+   */
+  @Internal
+  @JvmOverloads
+  fun tabPlace(index: Int = -1): EditorTabPlace = EditorWindowTabPlace(this, index)
 
   @get:Internal
   val manager: FileEditorManagerImpl
@@ -319,38 +332,41 @@ class EditorWindow internal constructor(
   }
 
   @ApiStatus.ScheduledForRemoval
-  @Deprecated("Use {@link #setComposite(EditorComposite, boolean)}",
-              ReplaceWith("setComposite(editor, FileEditorOpenOptions().withRequestFocus(focusEditor))",
-                          "com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions"))
+  @Deprecated("Use FileEditorManagerEx.openBlocking with EditorWindow.tabPlace()")
   fun setEditor(@Suppress("DEPRECATION") editor: EditorWithProviderComposite, focusEditor: Boolean) {
     addComposite(
       composite = editor,
       file = editor.file,
-      options = FileEditorOpenOptions(requestFocus = focusEditor),
+      activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
       isNewEditor = findTabByComposite(composite = editor) == null,
     )
   }
 
+  /** Adds the tab of [composite], or shows its open tab. [index] is the index of a new tab. `-1`: the window chooses the index. */
   @RequiresEdt
   internal fun addComposite(
     composite: EditorComposite,
     file: VirtualFile,
-    options: FileEditorOpenOptions,
+    activation: EditorTabActivation,
     isNewEditor: Boolean,
+    preview: EditorTabPreview = EditorTabPreview.SETTINGS,
+    pin: Boolean = false,
+    index: Int = -1,
   ) {
-    val isPreviewMode = (isNewEditor || composite.isPreview) && shouldReservePreview(composite.file, options, owner.manager.project)
+    val isPreviewMode = (isNewEditor || composite.isPreview) &&
+                        shouldReservePreview(composite.file, activation, preview, owner.manager.project)
     composite.isPreview = isPreviewMode
     if (isNewEditor) {
       owner.scheduleUpdateFileIcon(file)
 
-      var indexToInsert = options.index
+      var indexToInsert = index
       if (indexToInsert == -1) {
         if (isPreviewMode) {
           indexToInsert = composites().indexOfLast { it.isPreview }
         }
         if (indexToInsert == -1) {
           val editorTabs = tabbedPane.tabs as? EditorTabs
-          indexToInsert = editorTabs?.getPreferredInsertionIndex(file, tabbedPane.selectedIndex, options.pin)
+          indexToInsert = editorTabs?.getPreferredInsertionIndex(file, tabbedPane.selectedIndex, pin)
                           ?: if (UISettings.getInstance().openTabsAtTheEnd) tabbedPane.tabCount else tabbedPane.selectedIndex + 1
         }
       }
@@ -378,11 +394,11 @@ class EditorWindow internal constructor(
 
     owner.scheduleUpdateFileColor(file)
 
-    if (options.pin) {
+    if (pin) {
       setFilePinned(composite = composite, pinned = true)
     }
 
-    if (options.selectAsCurrent) {
+    if (activation != EditorTabActivation.BACKGROUND) {
       setCurrentCompositeAndSelectTab(composite)
 
       owner.setCurrentWindow(window = this@EditorWindow)
@@ -400,12 +416,12 @@ class EditorWindow internal constructor(
         }
 
         // transfer focus into editor
-        if (options.requestFocus) {
+        if (activation >= EditorTabActivation.FOCUS) {
           withContext(Dispatchers.Default) {
             composite.waitForAvailable()
             // IJPL-237573
             withContext(Dispatchers.UiWithModelAccess) {
-              focusEditorOnComposite(composite = composite, splitters = owner, forceFocus = options.forceFocus)
+              focusEditorOnComposite(composite = composite, splitters = owner, forceFocus = activation == EditorTabActivation.FORCE_FOCUS)
             }
           }
         }
@@ -495,8 +511,7 @@ class EditorWindow internal constructor(
     focusNew: Boolean,
     fileIsSecondaryComponent: Boolean = true,
     forceFocus: Boolean = false,
-    internalHint: FileEditorOpenOptionsHint?,
-    openOptions: FileEditorOpenOptions? = null,
+    request: EditorOpenRequest?,
   ): EditorWindow? {
     checkConsistency()
     if (tabCount < 1) {
@@ -509,9 +524,12 @@ class EditorWindow internal constructor(
       if (virtualFile != null && selectedComposite != null) {
         owner.manager.openFileImpl(
           window = target,
-          _file = virtualFile,
-          entry = selectedComposite.takeIf { it.file == virtualFile }?.currentStateAsFileEntry(),
-          options = FileEditorOpenOptions(requestFocus = focusNew, forceFocus = forceFocus, internalHint = null),
+          request = EditorOpenRequest(
+            file = virtualFile,
+            activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.SELECT),
+            fileEntry = selectedComposite.takeIf { it.file == virtualFile }?.currentStateAsFileEntry(),
+          ),
+          index = -1,
         )
       }
       return target
@@ -544,24 +562,20 @@ class EditorWindow internal constructor(
 
     // open only selected file in the new splitter instead of opening all tabs
     val nextFile = virtualFile ?: selectedComposite!!.file
-    val composite = owner.manager.openFileInNewCompositeInEdt(
-      window = newWindow,
-      file = nextFile,
-      fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry(),
-      options = openOptions?.copy(isExactState = true, pin = openOptions.pin || getComposite(nextFile)?.isPinned == true)
-                ?: FileEditorOpenOptions(
-        requestFocus = focusNew,
-        isExactState = true,
-        pin = getComposite(nextFile)?.isPinned ?: false,
-        selectAsCurrent = focusNew,
-        forceFocus = forceFocus,
-        internalHint = internalHint
-      ),
-    ) ?: return newWindow
+    val fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry()
+    val pinned = getComposite(nextFile)?.isPinned == true
+    val newWindowRequest = request?.copy(file = nextFile, pin = request.pin || pinned, fileEntry = fileEntry)
+                           ?: EditorOpenRequest(
+                             file = nextFile,
+                             activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.BACKGROUND),
+                             pin = pinned,
+                             fileEntry = fileEntry,
+                           )
+    val composite = owner.manager.openFileInNewCompositeInEdt(window = newWindow, request = newWindowRequest) ?: return newWindow
     if (composite is EditorComposite && newWindow.selectedComposite == null) {
       newWindow.setCurrentCompositeAndSelectTab(composite)
     }
-    if (!focusNew && openOptions == null) {
+    if (!focusNew && request == null) {
       LOG.assertTrue(currentCompositeFlow.value == selectedComposite)
       IdeFocusManager.getGlobalInstance().doWhenFocusSettlesDown {
         selectedComposite?.preferredFocusedComponent?.let {
@@ -664,9 +678,8 @@ class EditorWindow internal constructor(
     val file = info.restoreFile() ?: return
     manager.openFileImpl(
       window = this,
-      _file = file,
-      entry = null,
-      options = info.openOptions.copy(selectAsCurrent = true, requestFocus = true, waitForCompositeOpen = false),
+      request = EditorOpenRequest(file, EditorTabActivation.FOCUS, pin = info.pinned, waitForAvailability = false),
+      index = info.index,
     )
   }
 
@@ -717,8 +730,11 @@ class EditorWindow internal constructor(
         val editorTabs = tabbedPane.editorTabs
         // composite could close itself on decomposition
         if (componentIndex >= 0) {
-          val openOptions = FileEditorOpenOptions(index = componentIndex, pin = composite.isPinned)
-          removedTabs.addLast(RemovedTabInfo(file, openOptions))
+          removedTabs.addLast(
+            RemovedTabInfo(
+              file, index = componentIndex, pinned = composite.isPinned
+            )
+          )
           if (removedTabs.size >= tabLimit) {
             removedTabs.removeFirst()
           }
@@ -887,7 +903,6 @@ class EditorWindow internal constructor(
     var compositeToSelect = selectedComposite ?: siblingWindows.firstNotNullOfOrNull { eachSibling -> eachSibling.selectedComposite }
 
     // we'll select and focus on a single editor in the end
-    val openOptions = FileEditorOpenOptions(selectAsCurrent = false, requestFocus = false)
     val editorTabLimit = UISettings.getInstance().state.editorTabLimit
     for (siblingWindow in siblingWindows) {
       for (siblingComposite in siblingWindow.composites().toList()) {
@@ -898,7 +913,7 @@ class EditorWindow internal constructor(
           addComposite(
             composite = siblingComposite,
             file = siblingComposite.file,
-            options = openOptions,
+            activation = EditorTabActivation.BACKGROUND,
             isNewEditor = true,
           )
         }
@@ -1139,17 +1154,26 @@ class EditorWindow internal constructor(
   }
 }
 
-private fun shouldReservePreview(file: VirtualFile, options: FileEditorOpenOptions, project: Project): Boolean {
+private fun shouldReservePreview(file: VirtualFile, activation: EditorTabActivation, preview: EditorTabPreview, project: Project): Boolean {
   return when {
     FileEditorManagerKeys.FORBID_PREVIEW_TAB.get(file, false) -> false
-    options.forcePreviewTab -> true
+    preview == EditorTabPreview.FORCED_PREVIEW -> true
     !UISettings.getInstance().openInPreviewTabIfPossible -> false
-    options.usePreviewTab -> true
-    !options.selectAsCurrent || options.requestFocus -> false
+    preview == EditorTabPreview.PREVIEW -> true
+    activation != EditorTabActivation.SELECT -> false
     else -> {
       val focusOwner = IdeFocusManager.getInstance(project).focusOwner ?: return false
       hasClientPropertyInHierarchy(focusOwner, FileEditorManagerKeys.OPEN_IN_PREVIEW_TAB)
     }
+  }
+}
+
+/** The activation of the tab of a split. [noFocus] is the activation with no focus. */
+private fun splitActivation(focus: Boolean, forceFocus: Boolean, noFocus: EditorTabActivation): EditorTabActivation {
+  return when {
+    !focus -> noFocus
+    forceFocus -> EditorTabActivation.FORCE_FOCUS
+    else -> EditorTabActivation.FOCUS
   }
 }
 
@@ -1206,7 +1230,8 @@ internal fun forgetClosedTabsOf(project: Project, classLoaders: Collection<Class
 
 private data class RemovedTabInfo(
   private val file: VirtualFile,
-  val openOptions: FileEditorOpenOptions,
+  val index: Int,
+  val pinned: Boolean,
 ) {
   fun restoreFile(): VirtualFile? {
     if (file.isValid) {

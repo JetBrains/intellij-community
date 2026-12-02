@@ -53,7 +53,7 @@ object FileEditorManagerKeys {
   /**
    * If the marked [JComponent] is the parent of a currently focused component, the [openFile] requests will try to open in a preview tab.
    *
-   * See also [com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions.usePreviewTab].
+   * See also [com.intellij.openapi.fileEditor.workspace.EditorTabPreview.PREVIEW].
    * Works on [JComponent] objects
    */
   @JvmField
@@ -79,7 +79,7 @@ object FileEditorManagerKeys {
    *
    * If the marked editor is shown in a Split, a sibling split will be used instead.
    *
-   * See also [com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions.isSingletonEditorInWindow].
+   * See also [com.intellij.openapi.fileEditor.workspace.EditorTabPlace.NewWindow.singleEditor].
    * Works on [FileEditor] objects
    */
   @JvmField

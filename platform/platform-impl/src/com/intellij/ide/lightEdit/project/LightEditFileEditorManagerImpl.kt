@@ -17,8 +17,7 @@ import com.intellij.openapi.fileEditor.FileEditorProvider
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeModel
-import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -39,7 +38,8 @@ internal class LightEditFileEditorManagerImpl(
 
   override fun getState(): Element? = null
 
-  override fun openFileImpl2(window: EditorWindow, file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
+  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite {
+    val file = request.file
     LightEditService.getInstance().openFile(file)
     val data = getSelectedEditorWithProvider(file) ?: return EMPTY
     return object : FileEditorComposite {

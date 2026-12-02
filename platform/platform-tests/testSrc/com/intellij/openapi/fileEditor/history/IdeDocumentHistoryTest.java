@@ -15,8 +15,7 @@ import com.intellij.openapi.fileEditor.FileEditorState;
 import com.intellij.openapi.fileEditor.FileEditorStateLevel;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider;
-import com.intellij.openapi.fileEditor.impl.EditorWindow;
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions;
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -313,9 +312,7 @@ public class IdeDocumentHistoryTest {
 
   private final class EditorManager extends Mock.MyFileEditorManager {
     @Override
-    public @NotNull FileEditorComposite openFile(@NotNull VirtualFile file,
-                                                 @Nullable EditorWindow window,
-                                                 @NotNull FileEditorOpenOptions options) {
+    public @NotNull FileEditorComposite openFileBlocking(@NotNull EditorOpenRequest request) {
       return FileEditorComposite.Companion.fromPair(new Pair<>(new FileEditor[]{mySelectedEditor}, new FileEditorProvider[]{myProvider}));
     }
 

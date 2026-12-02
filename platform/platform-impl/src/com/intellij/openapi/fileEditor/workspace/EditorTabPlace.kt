@@ -1,12 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.workspace
 
+import com.intellij.openapi.fileEditor.impl.EditorWindow
 import org.jetbrains.annotations.ApiStatus
 
 /**
  * The place of the tab of an open. Only the workspace manager reads a place.
  *
- * [inputEventTabPlace] gives the place that the current input event names.
+ * [EditorWindow.tabPlace] gives the place of a window. [inputEventTabPlace] gives the place that the current input event
+ * names.
  */
 @ApiStatus.Internal
 sealed interface EditorTabPlace {

@@ -82,12 +82,18 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
-import com.intellij.openapi.fileEditor.ex.buildFileEditorOpenOptions
 import com.intellij.openapi.fileEditor.ex.resolveOpenMode
+import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.TEXT_EDITOR_PROVIDER_TYPE_ID
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
 import com.intellij.openapi.fileTypes.FileTypeListener
 import com.intellij.openapi.fileTypes.FileTypeManager
@@ -1104,84 +1110,92 @@ open class FileEditorManagerImpl(
     return isFileOpen(file) || allClientFileEditorManagers.any { it.isFileOpen(file) }
   }
 
-  final override fun openFile(file: VirtualFile, window: EditorWindow?, options: FileEditorOpenOptions): FileEditorComposite {
+  override fun openFileBlocking(request: EditorOpenRequest): FileEditorComposite = openInBlockingContext(request)
+
+  /** The body of [openFileBlocking]. */
+  private fun openInBlockingContext(request: EditorOpenRequest): FileEditorComposite {
+    val file = request.file
     require(file.isValid) { "file is not valid: $file" }
 
-    var windowToOpenIn = window ?: options.window
-    if (windowToOpenIn != null && windowToOpenIn.isDisposed) {
-      windowToOpenIn = null
-    }
-
-    if (windowToOpenIn == null) {
-      val mode = options.openMode ?: getOpenMode(IdeEventQueue.getInstance().trueCurrentEvent)
-      if (mode == OpenMode.NEW_WINDOW) {
-        findExistingCompositeInDockedWindow(file, options)?.let {
-          return it
-        }
-
-        if (forbidSplitFor(file)) {
-          closeFile(file)
-        }
-
-        // Don't create a new window on backend for OpenMode.NEW_WINDOW,
-        // it will lead to creating two windows -- one from backend (Lux-ed),
-        // and another from frontend
-        if (ClientId.isCurrentlyUnderLocalId) {
-          return (DockManager.getInstance(project) as DockManagerImpl).createNewDockContainerFor(
-            file = file,
-            fileEditorManager = this,
-            isSingletonEditorInWindow = options.isSingletonEditorInWindow,
-          ) { editorWindow ->
-            if (forbidSplitFor(file = file) && !editorWindow.isFileOpen(file = file)) {
-              closeFile(file = file)
-            }
-            doOpenFile(file = file, windowToOpenIn = editorWindow, options = options)
+    val windowPlace = request.liveWindowPlace()
+    if (windowPlace == null) {
+      when (val place = request.place) {
+        is EditorTabPlace.NewWindow -> {
+          findExistingCompositeInDockedWindow(request)?.let {
+            return it
           }
-        }
-      }
-      else if (mode == OpenMode.RIGHT_SPLIT) {
-        openInRightSplit(file, options)?.let { composite ->
-          // a new split window opens its composite with no wait
-          if (composite is EditorComposite && options.waitForCompositeOpen) {
-            blockingWaitForCompositeFileOpen(composite)
-            if (composite.providerSequence.none()) {
-              windows.firstOrNull { it.getComposite(composite.file) === composite }?.let {
-                closeFile(window = it, composite = composite, runChecks = false)
+
+          if (forbidSplitFor(file)) {
+            closeFile(file)
+          }
+
+          // Don't create a new window on backend for a new window place,
+          // it will lead to creating two windows -- one from backend (Lux-ed),
+          // and another from frontend
+          if (ClientId.isCurrentlyUnderLocalId) {
+            return (DockManager.getInstance(project) as DockManagerImpl).createNewDockContainerFor(
+              file = file,
+              fileEditorManager = this,
+              isSingletonEditorInWindow = place.singleEditor,
+            ) { editorWindow ->
+              if (forbidSplitFor(file = file) && !editorWindow.isFileOpen(file = file)) {
+                closeFile(file = file)
               }
-              return FileEditorComposite.EMPTY
+              doOpenFile(windowToOpenIn = editorWindow, request = request)
             }
           }
-          return composite
         }
+        EditorTabPlace.RightSplit -> {
+          openInRightSplit(request)?.let { composite ->
+            // a new split window opens its composite with no wait
+            if (composite is EditorComposite && request.waitForAvailability) {
+              blockingWaitForCompositeFileOpen(composite)
+              if (composite.providerSequence.none()) {
+                windows.firstOrNull { it.getComposite(composite.file) === composite }?.let {
+                  closeFile(window = it, composite = composite, runChecks = false)
+                }
+                return FileEditorComposite.EMPTY
+              }
+            }
+            return composite
+          }
+        }
+        // a disposed window is the default place
+        EditorTabPlace.Default, is EditorWindowTabPlace -> {}
       }
     }
 
-    if (windowToOpenIn == null) {
-      windowToOpenIn = getWindowToOpen(options, file)
-    }
+    val windowToOpenIn = windowPlace?.window ?: getWindowToOpen(request)
     if (forbidSplitFor(file = file) && !windowToOpenIn.isFileOpen(file)) {
       closeFile(file)
     }
-    return openFileImpl(window = windowToOpenIn, _file = file, entry = null, options = options)
+    return openFileImpl(window = windowToOpenIn, request = request, index = windowPlace?.index ?: -1)
   }
 
-  private fun doOpenFile(file: VirtualFile, windowToOpenIn: EditorWindow, options: FileEditorOpenOptions): FileEditorComposite {
+  private fun doOpenFile(windowToOpenIn: EditorWindow, request: EditorOpenRequest): FileEditorComposite {
+    val file = request.file
     if (forbidSplitFor(file = file) && !windowToOpenIn.isFileOpen(file)) {
       closeFile(file)
     }
-    return openFileImpl(window = windowToOpenIn, _file = file, entry = null, options = options)
+    return openFileImpl(window = windowToOpenIn, request = request, index = -1)
+  }
+
+  /** The place of a window of this request, or `null` for another place and for a disposed window. */
+  private fun EditorOpenRequest.liveWindowPlace(): EditorWindowTabPlace? {
+    return (place as? EditorWindowTabPlace)?.takeUnless { it.window.isDisposed }
   }
 
   /**
-   * For [OpenMode.NEW_WINDOW] with [FileEditorOpenOptions.reuseOpen]:
+   * For [EditorTabPlace.NewWindow] with [EditorOpenRequest.reuseOpen]:
    * reuses a composite already open in a docked (non-main) window instead of creating another window.
    */
   @RequiresEdt
-  private fun findExistingCompositeInDockedWindow(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite? {
+  private fun findExistingCompositeInDockedWindow(request: EditorOpenRequest): FileEditorComposite? {
     EDT.assertIsEdt()
-    if (!options.reuseOpen) {
+    if (!request.reuseOpen) {
       return null
     }
+    val file = request.file
 
     val existingWindow = (project.serviceIfCreated<DockManager>()?.containers?.asSequence() ?: emptySequence())
       .filterIsInstance<DockableEditorTabbedContainer>()
@@ -1189,121 +1203,131 @@ open class FileEditorManagerImpl(
       .filter { it != mainSplitters }
       .flatMap { sequenceOfNotNull(it.currentWindow) /* check current first */ + it.windows() }
       .firstOrNull { it.getComposite(file) != null } ?: return null
-    val result = openFileImpl(window = existingWindow, _file = file, entry = null, options = options)
-    if (options.requestFocus && options.selectAsCurrent) {
+    val result = openFileImpl(window = existingWindow, request = request, index = -1)
+    if (request.activation >= EditorTabActivation.FOCUS) {
       existingWindow.requestFocus(true)
       existingWindow.toFront()
     }
     return result
   }
 
-  override suspend fun openFile(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
+  override suspend fun openFile(request: EditorOpenRequest): FileEditorComposite {
     return EditorOpenTracker.getInstance(project).runWithTracking {
-      openFileSuspending(file, options)
+      openFileSuspending(request)
     }
   }
 
-  private suspend fun openFileSuspending(requestedFile: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
+  /** The body of [openFile]. */
+  private suspend fun openFileSuspending(requestedOpen: EditorOpenRequest): FileEditorComposite {
+    val requestedFile = requestedOpen.file
+    val request = requestedOpen.copy(file = getOriginalFile(requestedFile))
     EditorHistoryManager.preloadHistory(project)
 
     val file = getOriginalFile(requestedFile)
     if (!ClientId.isCurrentlyUnderLocalId) {
-      return clientFileEditorManager?.openFileAsync(
-        file = file,
-        // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
-        // otherwise, any navigation will open a new editor composite which is invisible in RD mode
-        options = options.copy(reuseOpen = true),
-      ) ?: FileEditorComposite.EMPTY
+      val clientManager = clientFileEditorManager ?: return FileEditorComposite.EMPTY
+      // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
+      // otherwise, any navigation will open a new editor composite which is invisible in RD mode
+      val clientRequest = request.copy(reuseOpen = true)
+      return clientManager.open(clientRequest)
     }
-    return doOpen(file, options)
+    return doOpen(request)
   }
 
-  private suspend fun doOpen(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
-    // an explicitly requested window takes precedence over the open mode; a disposed window falls back to the open mode
-    val requestedWindow = options.window?.takeIf { !it.isDisposed }
-    if (requestedWindow == null) {
-      val mode = options.openMode
-      if (mode == OpenMode.NEW_WINDOW) {
-        val composite = withContext(Dispatchers.EDT) {
-          findExistingCompositeInDockedWindow(file, options.copy(waitForCompositeOpen = false))?.let {
-            return@withContext it
-          }
-
-          if (forbidSplitFor(file)) {
-            closeFile(file)
-          }
-          (DockManager.getInstance(project) as DockManagerImpl).createNewDockContainerFor(
-            file = file,
-            fileEditorManager = this@FileEditorManagerImpl,
-            isSingletonEditorInWindow = options.isSingletonEditorInWindow,
-          ) { editorWindow ->
-            if (forbidSplitFor(file = file) && !editorWindow.isFileOpen(file = file)) {
-              closeFile(file = file)
+  private suspend fun doOpen(request: EditorOpenRequest): FileEditorComposite {
+    val file = request.file
+    // the place of a window takes precedence; a disposed window is the default place
+    val windowPlace = request.liveWindowPlace()
+    if (windowPlace == null) {
+      when (val place = request.place) {
+        is EditorTabPlace.NewWindow -> {
+          val composite = withContext(Dispatchers.EDT) {
+            findExistingCompositeInDockedWindow(request.copy(waitForAvailability = false))?.let {
+              return@withContext it
             }
 
-            doOpenFile(file = file, windowToOpenIn = editorWindow, options = options.copy(waitForCompositeOpen = false))
-          }
-        }
-        if (composite is EditorComposite && options.waitForCompositeOpen) {
-          composite.waitForAvailable()
-          // the inner open request above schedules closing of an empty composite itself; align the result with the sync path
-          if (composite.providerSequence.none()) {
-            return FileEditorComposite.EMPTY
-          }
-        }
-        return composite
-      }
-      else if (mode == OpenMode.RIGHT_SPLIT) {
-        val composite = withContext(Dispatchers.EDT) {
-          // the inner open schedules the close only for a reused split window, so schedule it here as well
-          val composite = openInRightSplit(file, options.copy(waitForCompositeOpen = false))
-          if (composite is EditorComposite && !options.waitForCompositeOpen) {
-            val targetWindow = windows.firstOrNull { it.getComposite(composite.file) === composite }
-            if (targetWindow != null) {
-              scheduleCloseIfEmpty(targetWindow, composite)
+            if (forbidSplitFor(file)) {
+              closeFile(file)
             }
-          }
-          composite
-        }
-        if (composite != null) {
-          if (composite is EditorComposite && options.waitForCompositeOpen) {
-            withContext(Dispatchers.Default) {
-              composite.waitForAvailable()
-            }
-            if (composite.providerSequence.any()) {
-              return composite
-            }
-            // cleanup
-            withContext(Dispatchers.EDT) {
-              val window = windows.firstOrNull { it.getComposite(composite.file) === composite }
-              if (window != null && !window.isDisposed) {
-                closeFile(window = window, composite = composite, runChecks = false)
+            (DockManager.getInstance(project) as DockManagerImpl).createNewDockContainerFor(
+              file = file,
+              fileEditorManager = this@FileEditorManagerImpl,
+              isSingletonEditorInWindow = place.singleEditor,
+            ) { editorWindow ->
+              if (forbidSplitFor(file = file) && !editorWindow.isFileOpen(file = file)) {
+                closeFile(file = file)
               }
+
+              doOpenFile(
+                windowToOpenIn = editorWindow,
+                request = request.copy(
+                  waitForAvailability = false
+                )
+              )
             }
-            return FileEditorComposite.EMPTY
+          }
+          if (composite is EditorComposite && request.waitForAvailability) {
+            composite.waitForAvailable()
+            // the inner open request above schedules closing of an empty composite itself; align the result with the sync path
+            if (composite.providerSequence.none()) {
+              return FileEditorComposite.EMPTY
+            }
           }
           return composite
         }
+        EditorTabPlace.RightSplit -> {
+          val composite = withContext(Dispatchers.EDT) {
+            // the inner open schedules the close only for a reused split window, so schedule it here as well
+            val composite = openInRightSplit(request.copy(waitForAvailability = false))
+            if (composite is EditorComposite && !request.waitForAvailability) {
+              val targetWindow = windows.firstOrNull { it.getComposite(composite.file) === composite }
+              if (targetWindow != null) {
+                scheduleCloseIfEmpty(targetWindow, composite)
+              }
+            }
+            composite
+          }
+          if (composite != null) {
+            if (composite is EditorComposite && request.waitForAvailability) {
+              withContext(Dispatchers.Default) {
+                composite.waitForAvailable()
+              }
+              if (composite.providerSequence.any()) {
+                return composite
+              }
+              // cleanup
+              withContext(Dispatchers.EDT) {
+                val window = windows.firstOrNull { it.getComposite(composite.file) === composite }
+                if (window != null && !window.isDisposed) {
+                  closeFile(window = window, composite = composite, runChecks = false)
+                }
+              }
+              return FileEditorComposite.EMPTY
+            }
+            return composite
+          }
+        }
+        EditorTabPlace.Default, is EditorWindowTabPlace -> {}
       }
     }
 
     val (window, composite) = withContext(Dispatchers.EDT) {
-      val window = requestedWindow?.takeIf {
+      val window = windowPlace?.window?.takeIf {
         !it.isDisposed
-      } ?: getWindowToOpen(options, file)
+      } ?: getWindowToOpen(request)
       if (forbidSplitFor(file) && !window.isFileOpen(file)) {
         closeFile(file)
       }
 
       @Suppress("DuplicatedCode")
       window to runBulkTabChangeInEdt(window.owner) {
-        doOpenInEdt(window = window, file = file, options = options, fileEntry = null)
+        doOpenInEdt(window = window, file = file, request = request, index = windowPlace?.index ?: -1, fileEntry = request.fileEntry)
       }
     }
 
     // same as sync path
     if (composite is EditorComposite) {
-      if (options.waitForCompositeOpen) {
+      if (request.waitForAvailability) {
         composite.waitForAvailable()
         if (composite.providerSequence.none()) {
           withContext(Dispatchers.EDT) {
@@ -1320,11 +1344,8 @@ open class FileEditorManagerImpl(
   }
 
   @ApiStatus.Internal
-  protected fun getWindowToOpen(
-    options: FileEditorOpenOptions,
-    file: VirtualFile,
-  ): EditorWindow {
-    return findExistingWindow(file, options) ?: getOrCreateCurrentWindow(file)
+  protected fun getWindowToOpen(request: EditorOpenRequest): EditorWindow {
+    return findExistingWindow(request) ?: getOrCreateCurrentWindow(request.file)
   }
 
   /**
@@ -1342,20 +1363,21 @@ open class FileEditorManagerImpl(
     check(initJob.isCompleted) { "The editor manager is not initialized" }
     val originalFile = getOriginalFile(file)
     require(originalFile == file) { "$file wraps $originalFile. Pass the original file." }
-    val window = findExistingWindow(file, options) ?: findCurrentWindow(file)
+    val request = options.toEditorOpenRequest(file, window = null, blocking = false)
+    val window = findExistingWindow(request) ?: findCurrentWindow(file)
     return window?.takeIf { it.isFileOpen(file) }
   }
 
   /**
-   * Finds the window for [file] by the settings and [options].
+   * Finds the window for the file of [request] by the settings and [request].
    * Returns null when no window fits.
    * Does not change the current window, and does not create a window.
    */
-  private fun findExistingWindow(file: VirtualFile, options: FileEditorOpenOptions): EditorWindow? {
+  private fun findExistingWindow(request: EditorOpenRequest): EditorWindow? {
     val forceUseActiveSplitter = !AdvancedSettings.getBoolean(EDITOR_OPEN_INACTIVE_SPLITTER)
     val existingWindow = when {
       forceUseActiveSplitter -> getActiveSplitterSync().currentWindow
-      options.reuseOpen -> findWindowInAllSplitters(file)
+      request.reuseOpen -> findWindowInAllSplitters(request.file)
       else -> null
     }
     return existingWindow?.takeIf { !isSingletonDockWindow(it) }
@@ -1426,22 +1448,17 @@ open class FileEditorManagerImpl(
 
   @JvmOverloads
   fun openFileInNewWindow(file: VirtualFile, reuseOpen: Boolean = false): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openFile(
+    return openFileBlocking(EditorOpenRequest(
       file = file,
-      window = null,
-      options = FileEditorOpenOptions(
-        reuseOpen = reuseOpen,
-        requestFocus = true,
-        openMode = OpenMode.NEW_WINDOW,
-      ),
-    ).retrofit()
+      activation = EditorTabActivation.FOCUS,
+      place = EditorTabPlace.NewWindow(singleEditor = false),
+      reuseOpen = reuseOpen,
+    )).retrofit()
   }
 
   @RequiresEdt
-  private fun openInRightSplit(
-    file: VirtualFile,
-    options: FileEditorOpenOptions,
-  ): FileEditorComposite? {
+  private fun openInRightSplit(request: EditorOpenRequest): FileEditorComposite? {
+    val file = request.file
     if (!canOpenInSplit(this, file, allowSplitCopy = false)) {
       // the file has one editor, so the right split shows its copy
       openSplitCopyInRightSplit(file, options)?.let {
@@ -1450,15 +1467,15 @@ open class FileEditorManagerImpl(
       // without a copy, the open editor is selected in its window
       val openWindow = windows.firstOrNull { it.isFileOpen(file) }
       if (openWindow != null) {
-        return openFileImpl(window = openWindow, _file = file, entry = null, options = options)
+        return openFileImpl(window = openWindow, request = request, index = -1)
       }
     }
     val window = splitters.currentWindow ?: return null
     findLastSiblingWithFile(window, file)?.let { sibling ->
-      return openFileImpl(window = sibling, _file = file, entry = null, options = options)
+      return openFileImpl(window = sibling, request = request, index = -1)
     }
     // propagate the requestFocus for a split view as well
-    return window.owner.openInRightSplit(file, options)
+    return window.owner.openInRightSplit(request)
       ?.composites()?.firstOrNull { it.file == file }
   }
 
@@ -1499,17 +1516,19 @@ open class FileEditorManagerImpl(
   @Suppress("DeprecatedCallableAddReplaceWith")
   @Deprecated("Use public API.", level = DeprecationLevel.ERROR)
   fun openFileImpl2(window: EditorWindow, file: VirtualFile, focusEditor: Boolean): Pair<Array<FileEditor>, Array<FileEditorProvider>> {
-    return openFileImpl2(window = window, file = file, options = FileEditorOpenOptions(requestFocus = focusEditor)).retrofit()
+    val activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT
+    return openFileBlocking(EditorOpenRequest(file, activation, window.tabPlace())).retrofit()
   }
 
-  open fun openFileImpl2(window: EditorWindow, file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
-    if (forbidSplitFor(file) && !window.isFileOpen(file)) {
-      closeFile(file)
-    }
-    return openFileImpl(window = window, _file = file, entry = null, options = options)
+  /** Interim. Use [openBlocking] with the place of [window]. The removal of the open options deletes this member. */
+  fun openFileImpl2(window: EditorWindow, file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
+    val request = options.toEditorOpenRequest(file, window, blocking = true)
+    return if (options.waitForCompositeOpen) openBlocking(request) else showBlocking(request)
   }
 
-  internal suspend fun checkForbidSplitAndOpenFile(window: EditorWindow, file: VirtualFile, options: FileEditorOpenOptions) {
+  /** Opens the tab of [request] in [window], at [index]. `-1`: the window chooses the index. It does not wait for the editors. */
+  internal suspend fun checkForbidSplitAndOpenFile(window: EditorWindow, request: EditorOpenRequest, index: Int) {
+    val file = request.file
     if (forbidSplitFor(file) && !window.isFileOpen(file)) {
       withContext(Dispatchers.EDT) {
         closeFile(file)
@@ -1517,18 +1536,15 @@ open class FileEditorManagerImpl(
     }
 
     if (!ClientId.isCurrentlyUnderLocalId) {
-      clientFileEditorManager?.openFileAsync(
-        file = file,
-        // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
-        // otherwise, any navigation will open a new editor composite which is invisible in RD mode
-        options = options.copy(reuseOpen = true),
-      )
+      // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
+      // otherwise, any navigation will open a new editor composite which is invisible in RD mode
+      clientFileEditorManager?.open(request.copy(reuseOpen = true))
       return
     }
 
     withContext(Dispatchers.EDT) {
       runBulkTabChangeInEdt(window.owner) {
-        doOpenInEdt(window = window, file = file, options = options, fileEntry = null)
+        doOpenInEdt(window = window, file = file, request = request, index = index, fileEntry = null)
       }
     }
   }
@@ -1554,19 +1570,21 @@ open class FileEditorManagerImpl(
   @JvmName("openFileImpl")
   internal fun openFileImpl(
     window: EditorWindow,
-    @Suppress("LocalVariableName") _file: VirtualFile,
-    entry: FileEntry?,
-    options: FileEditorOpenOptions,
+    request: EditorOpenRequest,
+    index: Int,
   ): FileEditorComposite {
     assert(EDT.isCurrentThreadEdt() || !ApplicationManager.getApplication().isReadAccessAllowed) {
       "must not attempt opening files under read action"
     }
 
-    val file = getOriginalFile(_file)
+    val file = getOriginalFile(request.file)
+    val entry = request.fileEntry
     if (!ClientId.isCurrentlyUnderLocalId) {
+      val clientManager = clientFileEditorManager ?: return FileEditorComposite.EMPTY
       // it used to be passed as forceCreate=false there, so we need to pass it as reuseOpen=true
       // otherwise, any navigation will open a new editor composite which is invisible in RD mode
-      return openFileUsingClient(file, options.copy(reuseOpen = true))
+      val clientRequest = request.copy(file = file, reuseOpen = true)
+      return clientManager.openBlocking(clientRequest)
     }
 
     if (!file.isValid) {
@@ -1579,7 +1597,8 @@ open class FileEditorManagerImpl(
           window = window,
           file = file,
           fileEntry = entry,
-          options = options,
+          request = request,
+          index = index,
         ) ?: FileEditorComposite.EMPTY
       }
     }
@@ -1587,7 +1606,7 @@ open class FileEditorManagerImpl(
     if (EDT.isCurrentThreadEdt()) {
       val composite = open()
       if (composite is EditorComposite) {
-        if (options.waitForCompositeOpen) {
+        if (request.waitForAvailability) {
           blockingWaitForCompositeFileOpen(composite)
           if (composite.providerSequence.none()) {
             closeFile(window = window, composite = composite, runChecks = false)
@@ -1606,7 +1625,7 @@ open class FileEditorManagerImpl(
           open()
         }
         if (composite is EditorComposite) {
-          if (options.waitForCompositeOpen) {
+          if (request.waitForAvailability) {
             composite.waitForAvailable()
             if (composite.providerSequence.none()) {
               withContext(Dispatchers.EDT) {
@@ -1644,40 +1663,36 @@ open class FileEditorManagerImpl(
 
   @Suppress("DuplicatedCode")
   @RequiresEdt
-  internal fun openFileInNewCompositeInEdt(
-    window: EditorWindow,
-    file: VirtualFile,
-    fileEntry: FileEntry?,
-    options: FileEditorOpenOptions,
-  ): FileEditorComposite? {
+  internal fun openFileInNewCompositeInEdt(window: EditorWindow, request: EditorOpenRequest): FileEditorComposite? {
     EDT.assertIsEdt()
 
-    val effectiveFile = getOriginalFile(file)
+    val effectiveFile = getOriginalFile(request.file)
     if (!ClientId.isCurrentlyUnderLocalId) {
-      return clientFileEditorManager?.openFile(file = file, options) ?: FileEditorComposite.EMPTY
+      return clientFileEditorManager?.openBlocking(
+        request.copy(
+          waitForAvailability = false
+        )
+      ) ?: FileEditorComposite.EMPTY
     }
 
     return runBulkTabChangeInEdt(window.owner) {
       doOpenInEdt(
         window = window,
         file = effectiveFile,
-        options = options,
-        fileEntry = fileEntry,
+        request = request,
+        index = -1,
+        fileEntry = request.fileEntry,
         forceCompositeCreation = true,
       )
     }
-  }
-
-  private fun openFileUsingClient(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite {
-    val clientManager = clientFileEditorManager ?: return FileEditorComposite.EMPTY
-    return clientManager.openFile(file = file, options)
   }
 
   private fun doOpenInEdt(
     window: EditorWindow,
     file: VirtualFile,
     fileEntry: FileEntry?,
-    options: FileEditorOpenOptions,
+    request: EditorOpenRequest,
+    index: Int,
     forceCompositeCreation: Boolean = false,
   ): EditorComposite? {
     var composite = if (forceCompositeCreation) null else window.getComposite(file)
@@ -1689,7 +1704,7 @@ open class FileEditorManagerImpl(
         file = file,
         window = window,
         fileEntry = fileEntry,
-        hint = options.internalHint,
+        source = request.hint,
         prepareDocument = fileEntry == null && ClientId.isCurrentlyUnderLocalId,
       ) ?: return null
       composite = created.composite
@@ -1705,8 +1720,11 @@ open class FileEditorManagerImpl(
       window.addComposite(
         composite = composite,
         file = composite.file,
-        options = options,
+        activation = request.activation,
         isNewEditor = isNewEditor,
+        preview = request.preview,
+        pin = request.pin,
+        index = index,
       )
       mounted = true
     }
@@ -1725,7 +1743,7 @@ open class FileEditorManagerImpl(
         }
       }
     }
-    if (options.requestFocus) {
+    if (request.activation >= EditorTabActivation.FOCUS) {
       // a frame with guests shows the editors of one project at a time, see FrameEditorArea
       WindowManagerEx.getInstanceEx().setActiveProject(project)
     }
@@ -1740,7 +1758,7 @@ open class FileEditorManagerImpl(
           restoreEditorState(
             fileEditorWithProvider = editorWithProvider,
             state = state,
-            exactState = options.isExactState,
+            exactState = false,
             project = project,
           )
         }
@@ -1768,9 +1786,9 @@ open class FileEditorManagerImpl(
     file: VirtualFile,
     window: EditorWindow,
     fileEntry: FileEntry? = null,
-    hint: FileEditorOpenOptionsHint? = null,
+    source: FileEditorOpenOptionsHint? = null,
   ): EditorComposite? {
-    return createCompositeAndModelImpl(file, window, fileEntry, hint, prepareDocument = false)?.composite
+    return createCompositeAndModelImpl(file, window, fileEntry, source, prepareDocument = false)?.composite
   }
 
   private class CompositeCreation(val composite: EditorComposite, val documentPreparation: EditorDocumentPreparation?)
@@ -1779,11 +1797,11 @@ open class FileEditorManagerImpl(
     file: VirtualFile,
     window: EditorWindow,
     fileEntry: FileEntry?,
-    hint: FileEditorOpenOptionsHint?,
+    source: FileEditorOpenOptionsHint?,
     prepareDocument: Boolean,
   ): CompositeCreation? {
     val providerComposite = COMPOSITE_PROVIDER_EP.computeSafeIfAny {
-      it.createComposite(project, file, window, fileEntry, hint)
+      it.createComposite(project, file, window, fileEntry, source)
     }
     if (providerComposite != null) {
       EditorOpenTracker.getInstance(project).trackComposite(providerComposite)
@@ -1937,10 +1955,7 @@ open class FileEditorManagerImpl(
     val effectiveDescriptor = readAction {
       normalizeFileEditorDescriptor(descriptor)
     }
-    val composite = openFileSuspending(
-      requestedFile = effectiveDescriptor.file,
-      options = buildFileEditorOpenOptions(request),
-    )
+    val composite = openFileSuspending(request.toEditorOpenRequest(effectiveDescriptor.file))
     val selectedEditor = withContext(Dispatchers.EDT) {
       navigateToDescriptor(composite, effectiveDescriptor)
     }
@@ -1972,14 +1987,13 @@ open class FileEditorManagerImpl(
   private fun openEditorImpl(descriptor: FileEditorNavigatable, focusEditor: Boolean): kotlin.Pair<List<FileEditor>, FileEditor?> {
     val effectiveDescriptor = runReadActionBlocking { normalizeFileEditorDescriptor(descriptor) }
     val file = effectiveDescriptor.file
-    val openOptions = FileEditorOpenOptions(
+    val composite: FileEditorComposite = openFileBlocking(EditorOpenRequest(
+      file = file,
+      activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+      place = inputEventTabPlace(),
       reuseOpen = !effectiveDescriptor.isUseCurrentWindow,
-      usePreviewTab = effectiveDescriptor.isUsePreviewTab,
-      requestFocus = focusEditor,
-      openMode = getOpenMode(IdeEventQueue.getInstance().trueCurrentEvent),
-    )
-
-    val composite: FileEditorComposite = openFile(file = file, window = null, options = openOptions)
+      preview = if (effectiveDescriptor.isUsePreviewTab) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
+    ))
     val fileEditors = composite.allEditors
     val selectedEditor = navigateToDescriptor(composite, effectiveDescriptor)
     return fileEditors to selectedEditor
@@ -2602,11 +2616,11 @@ open class FileEditorManagerImpl(
             continue
           }
 
-          val openResult = fileEditorManager.openFileImpl2(
-            window = window,
+          val openResult = fileEditorManager.openFileBlocking(EditorOpenRequest(
             file = newFile,
-            options = FileEditorOpenOptions(index = index, requestFocus = composite === selected),
-          )
+            activation = if (composite === selected) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+            place = window.tabPlace(index),
+          ))
           val position = newFilePair.second
           if (position != null) {
             val openedEditor = EditorFileSwapper.findSinglePsiAwareEditor(openResult.allEditors)?.editor
@@ -2747,7 +2761,7 @@ open class FileEditorManagerImpl(
         val fileEntry = item.fileEntry
         val file = item.file
         // In the case of the JetBrains client, the editor composite is requested from the backend
-        val composite = createCompositeAndModel(file, window, fileEntry, hint = item.hint)
+        val composite = createCompositeAndModel(file, window, fileEntry, source = item.hint)
 
         if (composite == null) {
           LOG.warn("Couldn't create composite for ${file.url}, file won't be reopened")
@@ -3084,27 +3098,30 @@ private fun reopenVirtualFileInEditor(
   val oldComposite = window.getComposite(oldFile) ?: return // the old file is not opened in this split
   val active = window.selectedComposite == oldComposite
   val pinned = window.isFilePinned(oldFile)
-  var newOptions = FileEditorOpenOptions(selectAsCurrent = active, requestFocus = active, pin = pinned)
+  val activation = if (active) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
 
   val isSingletonEditor = isSingletonDockWindow(window) && window.isFileOpen(oldFile)
   if (isSingletonEditor) {
     window.closeFile(oldFile)
-    editorManager.openFile(newFile, window, newOptions.copy(openMode = FileEditorManagerImpl.OpenMode.NEW_WINDOW,
-                                                            isSingletonEditorInWindow = true))
+    // the close disposes the singleton window, so the new tab gets a new window
+    editorManager.openFileBlocking(
+      EditorOpenRequest(
+        newFile, activation, EditorTabPlace.NewWindow(singleEditor = true), pin = pinned
+      )
+    )
   }
   else if (oldFile == newFile) {
     val index = window.files().indexOf(oldFile)
-    newOptions = newOptions.copy(index = index)
     window.closeFile(oldFile, disposeIfNeeded = false)
-    editorManager.openFile(newFile, window, newOptions)
+    editorManager.openFileBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
   }
   else {
+    var index = -1
     if (fullReplacement) {
-      val index = window.files().indexOf(oldFile)
-      newOptions = newOptions.copy(index = index)
+      index = window.files().indexOf(oldFile)
       window.closeFile(oldFile, disposeIfNeeded = false)
     }
-    val composite = editorManager.openFile(newFile, window, newOptions)
+    val composite = editorManager.openFileBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
     if (composite.allEditors.any { it.file == newFile } && !fullReplacement) {
       window.closeFile(oldFile)
     }

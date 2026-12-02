@@ -16,7 +16,7 @@ import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider;
 import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.EditorWindow;
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters;
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions;
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.UserDataHolderBase;
@@ -337,15 +337,13 @@ public final class Mock {
     }
 
     @Override
-    public @NotNull FileEditorComposite openFile(@NotNull VirtualFile file, @Nullable EditorWindow window, @NotNull FileEditorOpenOptions options) {
+    public @NotNull FileEditorComposite openFileBlocking(@NotNull EditorOpenRequest request) {
       return FileEditorComposite.Companion.fromPair(new kotlin.Pair<>(FileEditor.EMPTY_ARRAY, FileEditorProvider.EMPTY_ARRAY));
     }
 
     @Override
-    public @Nullable Object openFile(@NotNull VirtualFile file,
-                                     @NotNull FileEditorOpenOptions options,
-                                     @NotNull Continuation<? super FileEditorComposite> $completion) {
-      return FileEditorComposite.Companion.fromPair(new kotlin.Pair<>(FileEditor.EMPTY_ARRAY, FileEditorProvider.EMPTY_ARRAY));
+    public @Nullable Object openFile(@NotNull EditorOpenRequest request, @NotNull Continuation<? super FileEditorComposite> $completion) {
+      return openFileBlocking(request);
     }
   }
 

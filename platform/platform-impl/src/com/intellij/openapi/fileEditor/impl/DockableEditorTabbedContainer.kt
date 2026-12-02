@@ -12,6 +12,8 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.options.advanced.AdvancedSettings.Companion.getBoolean
 import com.intellij.openapi.ui.AbstractPainter
 import com.intellij.openapi.util.Disposer
@@ -245,13 +247,12 @@ class DockableEditorTabbedContainer internal constructor(
     recordDragStats(if (dropIntoNewlyCreatedWindow) -1 else SwingConstants.CENTER, sameWindow)
     val selectAsCurrent = !sameWindow || !Registry.`is`("ide.tabs.smooth.drag", true) || dockableEditor.isSelected
     coroutineScope.launch {
-      val openOptions = FileEditorOpenOptions(
-        index = index,
-        selectAsCurrent = selectAsCurrent,
-        requestFocus = selectAsCurrent,
+      val request = EditorOpenRequest(
+        file = file,
+        activation = if (selectAsCurrent) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND,
         pin = pinFromDrag == true || (dropInBetweenPinnedTabs ?: dockableEditor.isPinned),
       )
-      splitters.manager.checkForbidSplitAndOpenFile(window = window, file = file, options = openOptions)
+      splitters.manager.checkForbidSplitAndOpenFile(window = window, request = request, index = index)
     }
   }
 
