@@ -126,6 +126,14 @@ internal open class MacScrollBarUI : DefaultScrollBarUI {
     return isOpaque(state.scrollBar) || (state.animationBehavior.trackFrame > 0 && state.animationBehavior.thumbFrame > 0)
   }
 
+  override fun isThumbShown(): Boolean {
+    if (!SystemInfoRt.isMac) {
+      return super.isThumbShown()
+    }
+    val state = installedState ?: return false
+    return isOpaque(state.scrollBar) || state.animationBehavior.thumbFrame > 0
+  }
+
   override val isTrackExpandable: Boolean
     get() {
       if (!SystemInfoRt.isMac) {

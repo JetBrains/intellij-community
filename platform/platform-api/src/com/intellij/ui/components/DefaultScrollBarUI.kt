@@ -122,8 +122,13 @@ open class DefaultScrollBarUI @JvmOverloads internal constructor(
     return isOpaque(state.scrollBar) || state.animationBehavior.trackFrame > 0
   }
 
+  /**
+   * Whether a press on the thumb bounds belongs to the thumb.
+   */
+  internal open fun isThumbShown(): Boolean = true
+
   private fun isMousePressedOnVisiblePart(event: MouseEvent): Boolean {
-    return event.id == MouseEvent.MOUSE_PRESSED && isThumbContains(event.x, event.y)
+    return event.id == MouseEvent.MOUSE_PRESSED && isThumbShown() && isThumbContains(event.x, event.y)
   }
 
   open val isTrackExpandable: Boolean
