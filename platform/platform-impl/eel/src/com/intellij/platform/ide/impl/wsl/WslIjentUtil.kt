@@ -51,6 +51,11 @@ internal suspend fun WSLDistribution.createIjentSession(
 
 @OptIn(DelicateCoroutinesApi::class)
 private suspend fun initMultipleTransports(wslDistribution: WSLDistribution, ijentSession: IjentSession.Posix) {
+  if (!Registry.`is`("ijent.allow.hyperv.connection") || wslDistribution.version != 2) {
+    CONN_MGR_LOG.info("Skipping Hyper-V transports for WSL distribution ${wslDistribution.id} because Hyper-V transports are disabled or unsupported")
+    return
+  }
+
   val vmId = withContext(blockingDispatcher) { guessVmIdOfWsl() } ?: return
 
   if (!ijentSession.requestHyperVTransports(vmId)) {
