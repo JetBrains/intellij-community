@@ -4,7 +4,6 @@
     <module name="intellij.libraries.allure.java.commons"/>
     <module name="intellij.libraries.hamcrest"/>
     <module name="intellij.libraries.jna"/>
-    <module name="intellij.libraries.junit4"/>
     <module name="intellij.libraries.junit5.pioneer"/>
     <module name="intellij.libraries.junit6"/>
     <module name="intellij.libraries.junit6.jupiter"/>
