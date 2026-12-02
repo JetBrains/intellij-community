@@ -5,7 +5,6 @@ import com.intellij.analysis.AnalysisBundle;
 import com.intellij.codeInsight.template.Expression;
 import com.intellij.codeInsight.template.RecalculatableResult;
 import com.intellij.codeInsight.template.Result;
-import com.intellij.codeInsight.template.impl.ConstantNode;
 import com.intellij.codeInsight.template.impl.ModCommandAwareTemplateOptionalProcessor;
 import com.intellij.codeInsight.template.impl.TemplateImpl;
 import com.intellij.codeInsight.template.impl.TemplateOptionalProcessor;
@@ -71,13 +70,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -767,22 +763,6 @@ final class PsiUpdateImpl {
       TextRange identifierRange = nameIdentifier != null ? getRange(nameIdentifier) : null;
       identifierRange = identifierRange == null ? null : mapRange(identifierRange);
       myRenameSymbol = new ModStartRename(navigationFile(), new ModStartRename.RenameSymbolRange(range, identifierRange), suggestedNames);
-    }
-
-    @Override
-    public void renameInTemplate(@NotNull PsiNameIdentifierOwner element,
-                                 @NotNull Collection<? extends PsiElement> references,
-                                 @NotNull List<@NotNull String> suggestedNames) {
-      String name = requireNonNull(element.getName());
-      Set<String> choices = new LinkedHashSet<>();
-      choices.add(name);
-      choices.addAll(suggestedNames);
-      String varName = "var";
-      ModTemplateBuilder builder = templateBuilder();
-      builder.field(requireNonNull(element.getNameIdentifier()), varName, new ConstantNode(name).withLookupStrings(choices));
-      for (PsiElement reference : references) {
-        builder.field(reference, varName, varName, false);
-      }
     }
 
     @Override

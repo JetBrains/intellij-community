@@ -20,6 +20,7 @@ import com.intellij.refactoring.introduceField.ElementToWorkOn;
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase.IntroduceVariableResult;
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase.JavaReplaceChoice;
 import com.intellij.refactoring.introduceVariable.JavaIntroduceVariableModCommandService.ToVariableContext.OccurrenceChoice;
+import com.intellij.refactoring.rename.JavaTemplateRenameUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.siyeh.ig.psiutils.VariableAccessUtils;
 import com.siyeh.ig.psiutils.VariableNameGenerator;
@@ -104,7 +105,8 @@ public final class JavaIntroduceVariableModCommandServiceImpl extends JavaIntrod
         .generateAll(true);
       switch (renameMode) {
         case INLINE -> updater.rename(variable, names);
-        case TEMPLATE -> updater.renameInTemplate(variable, VariableAccessUtils.getVariableReferences(variable), names);
+        case TEMPLATE -> JavaTemplateRenameUtil.renameInTemplate(updater, variable,
+                                                                 VariableAccessUtils.getVariableReferences(variable), names);
       }
     };
     return site.psiUpdate(context, action);

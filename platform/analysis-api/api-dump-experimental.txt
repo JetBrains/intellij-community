@@ -263,7 +263,6 @@ com.intellij.modcommand.ModCommand
 com.intellij.modcommand.ModPsiUpdater
 - com.intellij.openapi.editor.ModNavigator
 - *a:editorAction(java.lang.String,Z):V
-- *a:renameInTemplate(com.intellij.psi.PsiNameIdentifierOwner,java.util.Collection,java.util.List):V
 - *a:trackDeclaration(com.intellij.psi.PsiElement):V
 com.intellij.modcommand.ModTemplateBuilder
 - *a:field(com.intellij.psi.PsiElement,com.intellij.openapi.util.TextRange,java.lang.String,java.lang.String,java.lang.String):com.intellij.modcommand.ModTemplateBuilder

@@ -18,6 +18,7 @@ import com.intellij.psi.PsiTypes;
 import com.intellij.psi.codeStyle.VariableKind;
 import com.intellij.psi.util.PsiTypesUtil;
 import com.intellij.psi.util.PsiUtil;
+import com.intellij.refactoring.rename.JavaTemplateRenameUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.ThreeState;
 import com.siyeh.ig.psiutils.CodeBlockSurrounder;
@@ -128,6 +129,6 @@ record ExtractedVariableInfo(PsiLocalVariable variable,
   void templateRename(ModPsiUpdater updater) {
     PsiLocalVariable variable = variable();
     List<PsiReferenceExpression> refs = VariableAccessUtils.getVariableReferences(variable);
-    updater.renameInTemplate(variable, refs, names());
+    JavaTemplateRenameUtil.renameInTemplate(updater, variable, refs, names());
   }
 }
