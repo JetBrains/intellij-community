@@ -251,6 +251,41 @@ class TestCase(unittest.TestCase):
             '-another_arg'
         ])
 
+    # PY-94109, PY-34879
+    @unittest.skipIf(sys.version_info < (3,),
+                     "Test skipped on Python versions less than 3")
+    def test_quote_args_windows_round_trip(self):
+        from unittest.mock import patch
+
+        # str_to_args_windows gives '""' for an empty argument, so the empty argument is checked on its own.
+        self.assertEqual('""', pydev_monkey.quote_arg_win32(''))
+        args = [
+            'argu\tment',
+            'a"b',
+            'C:\\dir with space\\',
+            'C:\\dir\\',
+            'a\\"b',
+            'a b\\\\"c',
+            '{"d2":"pling \\"\\" plong","d":"really derp \\" with quotes"}',
+        ]
+        with patch('sys.platform', 'win32'):
+            quoted = pydev_monkey.quote_args(args)
+        self.assertEqual(args, pydev_monkey.str_to_args_windows(' '.join(quoted)))
+
+    # PY-94109
+    @unittest.skipIf(sys.version_info < (3,),
+                     "Test skipped on Python versions less than 3")
+    def test_patch_arg_str_win_keeps_a_tab_argument(self):
+        from unittest.mock import patch
+
+        SetupHolder.setup = {'client': '127.0.0.1', 'port': '0'}
+        cmd_line = 'C:\\bin\\python.exe child_proc_script.py "argu\tment"'
+        with patch('sys.platform', 'win32'):
+            patched = pydev_monkey.patch_arg_str_win(cmd_line)
+        self.assertEqual(['C:\\bin\\python.exe', get_pydevd_file(), '--port', '0', '--client', '127.0.0.1',
+                          '--file', 'child_proc_script.py', 'argu\tment'],
+                         pydev_monkey.str_to_args_windows(patched))
+
 
 if __name__ == '__main__':
     unittest.main()

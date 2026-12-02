@@ -1,5 +1,6 @@
 # License: EPL
 import os
+import re
 import sys
 import traceback
 from _pydev_imps._pydev_saved_modules import threading
@@ -144,19 +145,28 @@ def remove_quotes_from_args(args):
         return args
 
 
+def quote_arg_win32(arg):
+    """
+    Quotes the argument so that the Windows command line parser gives the same argument back.
+
+    PY-94109: an argument with a tab, a double quote or a trailing backslash also needs quoting, not only an
+    argument with a space. The rules come from the `quote_arg_win32` of the pydevd in debugpy.
+    """
+    # An empty string needs quoting, as does a string with whitespace or a double quote. A backslash does not.
+    if arg and not set(arg).intersection(' "\t\n\v'):
+        return arg
+
+    # N backslashes followed by a double quote become 2N+1 backslashes followed by the double quote.
+    # N backslashes at the end, before the closing double quote, become 2N backslashes.
+    # N backslashes in any other position stay as they are.
+    arg = re.sub(r'(\\*)"', r'\1\1\\"', arg)
+    arg = re.sub(r'(\\*)$', r'\1\1', arg)
+    return '"%s"' % arg
+
+
 def quote_args(args):
     if sys.platform == "win32":
-        quoted_args = []
-        for x in args:
-            if x.startswith('"') and x.endswith('"'):
-                quoted_args.append(x)
-            else:
-                if ' ' in x:
-                    x = x.replace('"', '\\"')
-                    quoted_args.append('"%s"' % x)
-                else:
-                    quoted_args.append(x)
-        return quoted_args
+        return [quote_arg_win32(x) for x in args]
     else:
         return args
 
