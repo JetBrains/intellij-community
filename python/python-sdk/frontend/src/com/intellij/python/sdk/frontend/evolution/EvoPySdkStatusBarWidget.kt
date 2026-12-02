@@ -32,6 +32,8 @@ import com.intellij.ui.AnimatedIcon
 import java.util.concurrent.ConcurrentHashMap
 import javax.swing.Icon
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
@@ -139,14 +141,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   /** Current Eel interpreter (for display) + popup data (nodes, associated interpreters, shortcuts), fetched asynchronously over RPC. */
   private data class Cached(
-    /**
-     * The structure generation at the start of the fetch, see [ProjectState.generation].
-     *
-     * Each change of the Python project model, such as a reassigned interpreter or an added root, comes as a new
-     * [Structure] and increments the generation. A mismatch so means that the entry is out of date. The widget then
-     * fetches it again and shows the old entry until the new one arrives, so nothing blinks.
-     */
-    val stamp: Long,
+    val structure: Structure,
     val current: PyInterpreterDto?,
     val nodes: List<EvoNodeDto>,
     val associated: List<PyInterpreterDto>,
@@ -172,26 +167,18 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val unavailable: PyInterpreterDto? = null,
   )
 
-  /**
-   * The state of the widget for one project: the project the widget shows, see [targetProject].
-   *
-   * A switch to another project replaces the whole object. A fetch writes only into the object that it started for.
-   * So a late answer for the previous project lands in a dropped object.
-   */
+  /** The state of the widget for one project. */
   private class ProjectState(val project: Project, parentScope: CoroutineScope) {
-    /** The scope of the fetches for [project]. A switch cancels it, so the fetches of a dropped object stop. */
     val fetches: CoroutineScope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext.job))
+
+    val jobs = ConcurrentHashMap<String, Job>()
 
     /**
      * Data for every interpreter the user has visited, by the key [Structure.dataKeyOf] gives it — so switching back
      * and forth between two files renders from memory instead of re-running the whole fetch, and two projects on one
-     * interpreter share the entry. Entries are validated on read against the structure generation [Cached.stamp], and evicted
-     * once no project can reach them.
+     * interpreter share the entry. Entries are evicted once no project can reach them.
      */
     val cache = ConcurrentHashMap<String, Cached>()
-
-    /** Targets a load is currently in flight for. Guards against redundant re-fetches. */
-    val loading: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The pushed project structure; `null` until the backend's first emission. */
     @Volatile
@@ -232,21 +219,18 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     @Volatile
     var configuring: Boolean = false
 
-    /** Guards against stacking concurrent node re-probes (see [refreshNodes]). */
-    @Volatile
-    var refreshingNodes: Boolean = false
+    fun isRunning(key: String): Boolean = jobs[key]?.isActive == true
 
-    /** Guards against stacking concurrent associated-interpreter reads (see [refreshAssociated]). */
-    @Volatile
-    var refreshingAssociated: Boolean = false
-
-    /** Guards against stacking concurrent shortcut re-reads (see [refreshShortcuts]). */
-    @Volatile
-    var refreshingShortcuts: Boolean = false
-
-    /** The number of [Structure] emissions so far; see [Cached.stamp]. */
-    @Volatile
-    var generation: Long = 0
+    fun launchOnce(key: String, block: suspend CoroutineScope.() -> Unit): Job? {
+      var started: Job? = null
+      jobs.compute(key) { _, running ->
+        running?.takeIf { it.isActive } ?: fetches.launch(start = CoroutineStart.LAZY, block = block).also { started = it }
+      }
+      val job = started ?: return null
+      job.invokeOnCompletion { jobs.remove(key, job) }
+      job.start()
+      return job
+    }
 
     /**
      * Forgets the built tree when it was built from the data held under [dataKey].
@@ -280,16 +264,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
   }
 
-  /** The current project state. [getWidgetState] replaces it when [targetProject] changes. */
   private val projectState = MutableStateFlow(ProjectState(project, scope))
 
-  /**
-   * The project the widget speaks for: the project of the current editor, or the project of the widget when no editor
-   * is current. `null` when that project is disposed.
-   *
-   * The frame of a JetBrains Light workspace belongs to the host project, and the editor belongs to a member project.
-   * The widget so does not use the project of the status bar when an editor is current.
-   */
   private fun targetProject(): Project? {
     val target = getEditor()?.project ?: project
     return target.takeUnless { it.isDisposed }
@@ -312,7 +288,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
           subscribe(state)
         }
         catch (e: Throwable) {
-          // a member project can close while the widget shows it
           rethrowControlFlowException(e)
           LOG.warn("Cannot follow the Python structure of ${state.project.name}", e)
         }
@@ -320,14 +295,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
   }
 
-  /** Collects the Python structure and the configuration lock of the project of [state] until the next switch. */
   private suspend fun subscribe(state: ProjectState): Unit = coroutineScope {
     val target = state.project
     launch {
       requestEvoPyProjects(target.projectId()).collect { dtos ->
-        // Every entry is now behind the generation, so the next getWidgetState refetches the target in front of the
-        // user while still showing what it has.
-        state.generation++
         state.structure = Structure(dtos)
         state.evictUnknown()
         // Also retire the built tree outright: it was built against the previous structure — its popup title names the
@@ -344,7 +315,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         if (!inProgress) {
           target.service<EvoConfiguringTracker>().nodeId = null   // stop attributing the fade to a tool
           // A configuration can retype an interpreter in place, keeping the SDK's name and every root, so neither the
-          // key this data is held under nor its generation moves and nothing else would retire it (PY-92507). Safe to
+          // key this data is held under nor its structure moves and nothing else would retire it (PY-92507). Safe to
           // drop unconditionally: nothing cached is on screen while the lock is held.
           state.cache.clear()
           state.dropPopupTree()
@@ -369,7 +340,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val targetProject = targetProject() ?: return hidden()
     val state = projectState.value
     if (state.project !== targetProject) {
-      // the new object has no structure yet, and its subscription shows the widget when the structure arrives
       val next = ProjectState(targetProject, scope)
       if (projectState.compareAndSet(state, next)) state.fetches.cancel() else next.fetches.cancel()
       return hidden()
@@ -383,7 +353,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     // Nothing fetched yet, or out of date (an SDK changed under us) — fetch behind whatever we are showing, so the
     // widget never blinks out. Unlike before, there is no "is this Python at all" question to wait on: the target came
     // out of the structure, so it *is* a PyProject and the widget can show its loading state right away.
-    if (cached == null || cached.stamp != state.generation) refresh(state, askedProject, dataKey)
+    if (cached == null || cached.structure !== structure) refresh(state, structure, askedProject, dataKey)
     // The suggestions the popup would show go stale on their own, without anything the checks above can see. Re-read
     // them here, where the widget is told about the edits that change them, so the next open is built from a fresh list.
     else if (cached.current == null && System.currentTimeMillis() - cached.shortcutsAt > SHORTCUTS_TTL_MS) {
@@ -406,7 +376,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
 
     val interpreter = cached?.current
-    if (interpreter == null && askedProject in state.loading) {
+    if (interpreter == null && state.isRunning("refresh:$askedProject")) {
       // The interpreter is still being fetched — a neutral animated "loading" state, not the "No interpreter" warning.
       return WidgetState(
         PySdkFrontendBundle.message("evo.sdk.loading.description"),
@@ -439,12 +409,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * first and shown immediately, and the slower popup data loads afterwards. The previous value stays visible until the
    * new one arrives, so neither the initial load nor a refresh ever flashes "No interpreter".
    */
-  private fun refresh(state: ProjectState, askedProject: String, dataKey: String) {
-    if (!state.loading.add(askedProject)) return // already in flight
-    state.fetches.launch {
-      // Read the generation before fetching, so a model change *during* the fetch leaves the result marked stale
-      // rather than passing for current.
-      val stamp = state.generation
+  private fun refresh(state: ProjectState, structure: Structure, askedProject: String, dataKey: String) {
+    state.launchOnce("refresh:$askedProject") {
       val projectId = state.project.projectId()
       val prev = state.cache[dataKey]
       fun publish(entry: Cached) {
@@ -452,38 +418,32 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         state.dropPopupTreeBuiltFrom(dataKey) // the tree was built from what we just replaced
         update()
       }
-      try {
-        // The tools a machine has and the interpreter a project uses are unrelated questions, so they are asked at the
-        // same time rather than one after the other.
-        val nodesAsync = async { evoRpcOrNull { requestEvoNodes(projectId, askedProject) }.orEmpty() }
+      // The tools a machine has and the interpreter a project uses are unrelated questions, so they are asked at the
+      // same time rather than one after the other.
+      val nodesAsync = async { evoRpcOrNull { requestEvoNodes(projectId, askedProject) }.orEmpty() }
 
-        // Published as soon as it is known, so the widget shows the interpreter without waiting on the tool probes.
-        // Waiting for all of it instead means one slow probe leaves the widget loading for as long as it takes.
-        val fetched = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, askedProject) }
-        val interpreter = fetched?.takeIf { it.problem == null }
-        val unavailable = fetched?.takeIf { it.problem != null }
-        publish(Cached(stamp, interpreter, prev?.nodes.orEmpty(), prev?.associated.orEmpty(),
-                       prev?.nodesAt ?: 0, prev?.shortcuts.orEmpty(), prev?.shortcutsAt ?: 0,
-                       prev?.packageManagerActions.orEmpty(), unavailable))
+      // Published as soon as it is known, so the widget shows the interpreter without waiting on the tool probes.
+      // Waiting for all of it instead means one slow probe leaves the widget loading for as long as it takes.
+      val fetched = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, askedProject) }
+      val interpreter = fetched?.takeIf { it.problem == null }
+      val unavailable = fetched?.takeIf { it.problem != null }
+      publish(Cached(structure, interpreter, prev?.nodes.orEmpty(), prev?.associated.orEmpty(),
+                     prev?.nodesAt ?: 0, prev?.shortcuts.orEmpty(), prev?.shortcutsAt ?: 0,
+                     prev?.packageManagerActions.orEmpty(), unavailable))
 
-        // The "Shortcuts" autoconfigure suggestions are only shown (and only worth computing) when there is no interpreter.
-        val shortcuts = if (interpreter == null) evoRpcOrNull { requestEvoShortcuts(projectId, askedProject) }.orEmpty() else emptyList()
-        // The package-manager rows act on the interpreter, so they are only worth asking for once there is one.
-        val packageManagerActions =
-          if (interpreter != null) evoRpcOrNull { requestEvoPackageManagerActions(projectId, askedProject) }.orEmpty() else emptyList()
-        val now = System.currentTimeMillis()
-        publish(Cached(stamp, interpreter, nodesAsync.await(), prev?.associated.orEmpty(), now, shortcuts, now,
-                       packageManagerActions, unavailable))
-        // The associated interpreters fill a submenu, so the widget and the popup never wait for them: reading one
-        // costs a look at its interpreter, and a project with several system Pythons among them used to hold up the
-        // whole load for as long as that took (PY-91967).
-        refreshAssociated(state, askedProject, dataKey)
-      }
-      finally {
-        state.loading.remove(askedProject)
-        update()
-      }
-    }
+      // The "Shortcuts" autoconfigure suggestions are only shown (and only worth computing) when there is no interpreter.
+      val shortcuts = if (interpreter == null) evoRpcOrNull { requestEvoShortcuts(projectId, askedProject) }.orEmpty() else emptyList()
+      // The package-manager rows act on the interpreter, so they are only worth asking for once there is one.
+      val packageManagerActions =
+        if (interpreter != null) evoRpcOrNull { requestEvoPackageManagerActions(projectId, askedProject) }.orEmpty() else emptyList()
+      val now = System.currentTimeMillis()
+      publish(Cached(structure, interpreter, nodesAsync.await(), prev?.associated.orEmpty(), now, shortcuts, now,
+                     packageManagerActions, unavailable))
+      // The associated interpreters fill a submenu, so the widget and the popup never wait for them: reading one
+      // costs a look at its interpreter, and a project with several system Pythons among them used to hold up the
+      // whole load for as long as that took (PY-91967).
+      refreshAssociated(state, askedProject, dataKey)
+    }?.invokeOnCompletion { update() }
   }
 
   /**
@@ -493,20 +453,13 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * popup's own rows show depends on it, and reading one asks its interpreter for a version.
    */
   private fun refreshAssociated(state: ProjectState, askedProject: String, dataKey: String) {
-    if (state.refreshingAssociated) return
-    state.refreshingAssociated = true
-    state.fetches.launch {
-      try {
-        val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(state.project.projectId(), askedProject) }.orEmpty()
-        val base = state.cache[dataKey] ?: return@launch
-        if (!interpreterRowsChanged(base.associated, associated)) return@launch
-        state.cache[dataKey] = base.copy(associated = associated)
-        state.dropPopupTreeBuiltFrom(dataKey)
-        update()
-      }
-      finally {
-        state.refreshingAssociated = false
-      }
+    state.launchOnce("associated:$askedProject") {
+      val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(state.project.projectId(), askedProject) }.orEmpty()
+      val base = state.cache[dataKey] ?: return@launchOnce
+      if (!interpreterRowsChanged(base.associated, associated)) return@launchOnce
+      state.cache[dataKey] = base.copy(associated = associated)
+      state.dropPopupTreeBuiltFrom(dataKey)
+      update()
     }
   }
 
@@ -517,22 +470,16 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * from the fresh nodes. Skipped while a full refresh or another node re-probe is in flight.
    */
   private fun refreshNodes(state: ProjectState, askedProject: String, dataKey: String) {
-    if (askedProject in state.loading || state.refreshingNodes) return
-    state.refreshingNodes = true
-    state.fetches.launch {
-      try {
-        val nodes = evoRpcOrNull { requestEvoNodes(state.project.projectId(), askedProject) }.orEmpty()
-        val base = state.cache[dataKey] ?: return@launch
-        // Compare by node ids (stable identity) — a newly available or removed tool changes this set; icon/label
-        // identity is irrelevant and IconId equality is not guaranteed across fetches.
-        if (base.nodes.map { it.id } == nodes.map { it.id }) return@launch
-        state.cache[dataKey] = base.copy(nodes = nodes, nodesAt = System.currentTimeMillis())
-        state.dropPopupTreeBuiltFrom(dataKey)
-        update()
-      }
-      finally {
-        state.refreshingNodes = false
-      }
+    if (state.isRunning("refresh:$askedProject")) return
+    state.launchOnce("nodes:$askedProject") {
+      val nodes = evoRpcOrNull { requestEvoNodes(state.project.projectId(), askedProject) }.orEmpty()
+      val base = state.cache[dataKey] ?: return@launchOnce
+      // Compare by node ids (stable identity) — a newly available or removed tool changes this set; icon/label
+      // identity is irrelevant and IconId equality is not guaranteed across fetches.
+      if (base.nodes.map { it.id } == nodes.map { it.id }) return@launchOnce
+      state.cache[dataKey] = base.copy(nodes = nodes, nodesAt = System.currentTimeMillis())
+      state.dropPopupTreeBuiltFrom(dataKey)
+      update()
     }
   }
 
@@ -544,22 +491,16 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * Skipped while a full [refresh] or another re-read is in flight.
    */
   private fun refreshShortcuts(state: ProjectState, askedProject: String, dataKey: String) {
-    if (askedProject in state.loading || state.refreshingShortcuts) return
-    state.refreshingShortcuts = true
-    state.fetches.launch {
-      try {
-        val shortcuts = evoRpcOrNull { requestEvoShortcuts(state.project.projectId(), askedProject) }.orEmpty()
-        val base = state.cache[dataKey] ?: return@launch
-        state.cache[dataKey] = base.copy(shortcuts = shortcuts, shortcutsAt = System.currentTimeMillis())
-        // Compare by what a row says and what it does: an IconId is not guaranteed to be equal across fetches, so the
-        // DTOs themselves cannot answer this.
-        if (base.shortcuts.map { it.title to it.action } == shortcuts.map { it.title to it.action }) return@launch
-        state.dropPopupTreeBuiltFrom(dataKey)
-        update()
-      }
-      finally {
-        state.refreshingShortcuts = false
-      }
+    if (state.isRunning("refresh:$askedProject")) return
+    state.launchOnce("shortcuts:$askedProject") {
+      val shortcuts = evoRpcOrNull { requestEvoShortcuts(state.project.projectId(), askedProject) }.orEmpty()
+      val base = state.cache[dataKey] ?: return@launchOnce
+      state.cache[dataKey] = base.copy(shortcuts = shortcuts, shortcutsAt = System.currentTimeMillis())
+      // Compare by what a row says and what it does: an IconId is not guaranteed to be equal across fetches, so the
+      // DTOs themselves cannot answer this.
+      if (base.shortcuts.map { it.title to it.action } == shortcuts.map { it.title to it.action }) return@launchOnce
+      state.dropPopupTreeBuiltFrom(dataKey)
+      update()
     }
   }
 
@@ -567,7 +508,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   override fun createPopup(context: DataContext): ListPopup? {
     val state = projectState.value
-    // the widget updates with a delay, so a click right after a switch can come before the update
     if (state.project !== targetProject()) return null
     if (state.configuring) return null // no popup while a configuration is in progress
     // The popup belongs to the target the widget is currently showing. It is re-resolved against the current structure
