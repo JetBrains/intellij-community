@@ -614,8 +614,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
           g.fillRect(x, 0, area.width(), getHeight());
           g.setPaint(myEditor.getColorsScheme().getColor(EditorColors.LINE_NUMBERS_COLOR));
           g.setFont(JBUI.Fonts.smallFont().lessOn(2f));
-          int y = SwingUtilities.convertPoint(myEditor.getComponent(), p, myEditor.getScrollPane()).y;
-          g.drawString(String.valueOf(area.width()), x, y + g.getClipBounds().y - 10);
+          g.drawString(String.valueOf(area.width()), x, p.y - 10);
 
           showToolTip(area.toString(), p, Balloon.Position.below); //NON-NLS
           break;
