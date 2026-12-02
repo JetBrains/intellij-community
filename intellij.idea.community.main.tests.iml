@@ -172,6 +172,11 @@
     <orderEntry type="module" module-name="intellij.platform.core.nio.fs.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.diagnostic.telemetry.agent.extension" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.eel.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.containerEngine.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.containerEngine.docker.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.containerEngine.podman.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.containerEngine.settings.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.containerEngine.eel.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.externalSystem.dependencyUpdater.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.icons.impl.intellij.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.testFramework.selfContainedProjects" scope="TEST" />
