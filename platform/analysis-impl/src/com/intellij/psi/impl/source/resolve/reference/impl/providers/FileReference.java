@@ -522,7 +522,7 @@ public class FileReference implements PsiFileReference, FileReferenceOwner, PsiP
         }
         if (VfsUtilCore.isAncestor(contextFile, dstVFile, true)) {
           String path = VfsUtilCore.getRelativePath(dstVFile, contextFile, '/');
-          if (path != null) return rename(path);
+          if (path != null) return renameToPath(path, element);
         }
       }
 
@@ -547,11 +547,11 @@ public class FileReference implements PsiFileReference, FileReferenceOwner, PsiP
       }
     }
 
-    if (myFileReferenceSet.isUrlEncoded()) {
-      newName = encode(newName, element);
-    }
+    return renameToPath(newName, element);
+  }
 
-    return rename(newName);
+  private PsiElement renameToPath(String path, PsiElement element) {
+    return rename(myFileReferenceSet.isUrlEncoded() ? encode(path, element) : path);
   }
 
   /**

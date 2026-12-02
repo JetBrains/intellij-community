@@ -38,6 +38,17 @@ class FileLinkDestinationReferenceWithExtensionTest {
   fun testRenameWithDefaultExtension(): Unit = links.testRenameFile(Path.of("stub_in_root.md"), "renamed.md")
 
   @Test
+  fun testRenameImageToNameWithSpaces() {
+    val fixture = links.fixture
+    val image = fixture.addFileToProject("image.png", "")
+    fixture.configureByText("document.md", "![my-image.png](image.png)")
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      fixture.renameElement(image, "image with spaces.png")
+    }
+    fixture.checkResult("![my-image.png](image%20with%20spaces.png)")
+  }
+
+  @Test
   @TestFor(issues = ["IJPL-172056"])
   fun testRenameInFolderWithUnderscore(): Unit = links.testRenameFile(Path.of("underscore_", "stub_in_underscore_dir.md"), "renamed.md")
 
