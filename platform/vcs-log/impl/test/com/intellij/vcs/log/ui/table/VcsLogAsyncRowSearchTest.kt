@@ -4,14 +4,15 @@ package com.intellij.vcs.log.ui.table
 import com.intellij.vcs.log.VcsLogCommitStorageIndex
 import com.intellij.vcs.log.ui.table.VcsLogAsyncRowSearch.Direction
 import com.intellij.vcs.log.ui.table.VcsLogAsyncRowSearch.State
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -235,9 +236,15 @@ class VcsLogAsyncRowSearchTest {
 
   @Test
   fun `first cancels pending next search`() = withSearch(matchingRows = setOf(1, 80)) { rows, search ->
+    // hold the job in prepare: otherwise IO hops may finish without suspending and the job ends before FIRST
+    val prepareStarted = CompletableDeferred<Unit>()
+    rows.prepareHook = {
+      prepareStarted.complete(Unit)
+      awaitCancellation()
+    }
     assertNull(search.find("a", 2, Direction.NEXT, cycleScrolling = false))
     val nextJob = (search.state as State.Running).job
-    yield() // let the job start
+    prepareStarted.await()
 
     assertEquals(1, search.find("a", 2, Direction.FIRST, cycleScrolling = false))
     assertTrue(nextJob.isCancelled)
@@ -360,6 +367,8 @@ class VcsLogAsyncRowSearchTest {
     @Volatile
     var onMatch: (VcsLogCommitStorageIndex) -> Unit = {}
     var onFoundHook: (Int, String) -> Unit = { _, _ -> }
+    @Volatile
+    var prepareHook: suspend () -> Unit = {}
     val memoryRows = mutableListOf<Int>()
     val backgroundRows = CopyOnWriteArrayList<Int>()
     val backgroundThreads = CopyOnWriteArrayList<Thread>()
@@ -388,6 +397,7 @@ class VcsLogAsyncRowSearchTest {
       prepareCalls.incrementAndGet()
       prepareThreads.add(Thread.currentThread())
       preparePatterns.add(pattern)
+      prepareHook()
       return "$snapshot!"
     }
 
