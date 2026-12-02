@@ -16,7 +16,7 @@ import java.nio.file.Paths
  */
 
 val repo: Path = Paths.get("../../../../../../../../../typeshed").abs().normalize()
-val bundled: Path = Paths.get("../../../../../../../../community/python/helpers/typeshed").abs().normalize()
+val bundled: Path = Paths.get("../../../../../../../../community/python/bundledPyiStubs/typeshed").abs().normalize()
 
 println("Repo: ${repo.abs()}")
 println("Bundled: ${bundled.abs()}")
@@ -45,21 +45,13 @@ fun sync(repo: Path, bundled: Path) {
     println("Removed: ${bundled.abs()}")
   }
 
-  val exclude = setOf(".git", ".idea")
+  sequenceOf("stdlib", "stubs").forEach {
+    val source = repo.resolve(it)
+    val target = bundled.resolve(it)
 
-  Files
-    .newDirectoryStream(repo)
-    .forEach {
-      if (it.name() !in exclude) {
-        val target = bundled.resolve(it.fileName)
-
-        it.copyRecursively(target)
-        println("Copied: ${it.abs()} to ${target.abs()}")
-      }
-      else {
-        println("Skipped: ${it.abs()}")
-      }
-    }
+    source.copyRecursively(target)
+    println("Copied: ${source.abs()} to ${target.abs()}")
+  }
 }
 
 fun cleanTopLevelPackages(typeshed: Path, blackList: Set<String>) {
@@ -110,5 +102,4 @@ fun printStdlibNamesAvailableOnlyInSubsetOfSupportedLanguageLevels(repo: Path, b
 
 fun Path.abs() = toAbsolutePath()
 fun Path.copyRecursively(target: Path) = toFile().copyRecursively(target.toFile())
-fun Path.name() = toFile().name
 fun Path.nameWithoutExtension() = toFile().nameWithoutExtension

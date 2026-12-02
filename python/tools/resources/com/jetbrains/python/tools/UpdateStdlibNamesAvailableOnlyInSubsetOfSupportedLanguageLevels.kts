@@ -12,7 +12,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 val typeshedRepoPath: Path = Paths.get("../../../../../../../../../typeshed").abs().normalize()
-val bundledHelpersPath: Path = Paths.get("../../../../../../../../community/python/helpers/typeshed").abs().normalize()
+val bundledTypeshedPath: Path = Paths.get("../../../../../../../../community/python/bundledPyiStubs/typeshed").abs().normalize()
 
 val blacklistedPackages = sequenceOf(
   "google-cloud-ndb",
@@ -22,7 +22,7 @@ val blacklistedPackages = sequenceOf(
 ).mapTo(hashSetOf()) { it.lowercase() }
 
 println("Processing stdlib/VERSIONS")
-printPythonPackageVersions(bundledHelpersPath, blacklistedPackages)
+printPythonPackageVersions(bundledTypeshedPath, blacklistedPackages)
 
 // Transforms version string from '3.x-3.y' to 'LanguageLevel.PYTHON3X to LanguageLevel.PYTHON3Y'
 fun toLanguageLevel(version: String): String {

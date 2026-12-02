@@ -30,10 +30,9 @@ import java.io.File
 import kotlin.io.path.absolutePathString
 
 /**
- * Utilities for managing the local copy of the typeshed repository.
+ * Utilities for managing the bundled copy of the typeshed stubs: `stdlib` and `stubs`.
  *
- * The original Git repo is located [here](https://github.com/JetBrains/typeshed).
- *
+ * The original Git repo is located [here](https://github.com/python/typeshed).
  */
 object PyTypeShed {
   private const val METADATA_TOML = "METADATA.toml"
