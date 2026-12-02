@@ -10,6 +10,7 @@ import com.intellij.codeInsight.javadoc.SnippetMarkup;
 import com.intellij.ide.fileTemplates.FileTemplate;
 import com.intellij.ide.fileTemplates.FileTemplateManager;
 import com.intellij.ide.fileTemplates.JavaTemplateUtil;
+import com.intellij.ide.highlighter.ArchiveFileType;
 import com.intellij.ide.highlighter.JavaClassFileType;
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.java.JavaLanguage;
@@ -17,7 +18,6 @@ import com.intellij.model.Pointer;
 import com.intellij.model.Symbol;
 import com.intellij.model.psi.PsiSymbolReference;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.module.LanguageLevelUtil;
@@ -211,7 +211,7 @@ public class JavaPsiImplementationHelperImpl extends JavaPsiImplementationHelper
         String moduleName = module.getName();
         finder = root -> !JrtFileSystem.isModuleRoot(root) || moduleName.equals(root.getName()) ? root.findChild(PsiJavaModule.MODULE_INFO_FILE) : null;
         filter = psi -> {
-          PsiJavaModule candidate = psi instanceof PsiJavaFile file ? file.getModuleDeclaration() : null;
+          PsiJavaModule candidate = psi instanceof PsiJavaFile ? ((PsiJavaFile)psi).getModuleDeclaration() : null;
           return candidate != null && moduleName.equals(candidate.getName());
         };
       }
@@ -295,20 +295,19 @@ public class JavaPsiImplementationHelperImpl extends JavaPsiImplementationHelper
     if (level != null) {
       return level;
     }
-    return ReadAction.nonBlocking(() -> {
-      ProjectFileIndex index = ProjectRootManager.getInstance(myProject).getFileIndex();
-      Module module = index.getModuleForFile(virtualFile);
-      if (module != null && index.isInSourceContent(virtualFile)) {
-        return LanguageLevelUtil.getEffectiveLanguageLevel(module);
-      }
 
-      if (virtualFile instanceof LightVirtualFile) {
-        return LanguageLevel.HIGHEST;
-      }
+    ProjectFileIndex index = ProjectRootManager.getInstance(myProject).getFileIndex();
+    Module module = index.getModuleForFile(virtualFile);
+    if (module != null && index.isInSourceContent(virtualFile)) {
+      return LanguageLevelUtil.getEffectiveLanguageLevel(module);
+    }
 
-      LanguageLevel classesLanguageLevel = ReadAction.nonBlocking(() -> getClassesLanguageLevel(virtualFile)).executeSynchronously();
-      return classesLanguageLevel != null ? classesLanguageLevel : PsiUtil.getLanguageLevel(myProject);
-    }).executeSynchronously();
+    if (virtualFile instanceof LightVirtualFile) {
+      return LanguageLevel.HIGHEST;
+    }
+
+    LanguageLevel classesLanguageLevel = getClassesLanguageLevel(virtualFile);
+    return classesLanguageLevel != null ? classesLanguageLevel : PsiUtil.getLanguageLevel(myProject);
   }
 
   /**
@@ -357,13 +356,13 @@ public class JavaPsiImplementationHelperImpl extends JavaPsiImplementationHelper
     return null;
   }
 
-  private @Nullable PsiJavaFile getPsiFileInRoot(VirtualFile dirFile, @Nullable String className) {
+  private @Nullable PsiJavaFile getPsiFileInRoot(final VirtualFile dirFile, @Nullable String className) {
     if (className != null) {
       final VirtualFile classFile = dirFile.findChild(StringUtil.getQualifiedName(className, JavaClassFileType.INSTANCE.getDefaultExtension()));
       if (classFile != null) {
         final PsiFile psiFile = PsiManager.getInstance(myProject).findFile(classFile);
-        if (psiFile instanceof PsiJavaFile file) {
-          return file;
+        if (psiFile instanceof PsiJavaFile) {
+          return (PsiJavaFile)psiFile;
         }
       }
     }
@@ -372,8 +371,8 @@ public class JavaPsiImplementationHelperImpl extends JavaPsiImplementationHelper
     for (VirtualFile child : children) {
       if (FileTypeRegistry.getInstance().isFileOfType(child, JavaClassFileType.INSTANCE) && child.isValid()) {
         final PsiFile psiFile = PsiManager.getInstance(myProject).findFile(child);
-        if (psiFile instanceof PsiJavaFile file) {
-          return file;
+        if (psiFile instanceof PsiJavaFile) {
+          return (PsiJavaFile)psiFile;
         }
       }
     }
