@@ -152,6 +152,11 @@ object SettingsOpeningTracker {
    */
   internal val pendingOpening: AtomicReference<Opening?> = AtomicReference()
 
+  /** Returns the pending opening or creates one for [project] and [entry]. */
+  internal fun pendingOrNewOpening(project: Project?, entry: OpeningEntry): Opening {
+    return pendingOpening.get() ?: Opening(currentOrDefaultProject(project), entry, System.nanoTime())
+  }
+
   /**
    * True after the first [com.intellij.openapi.options.newEditor.SettingsEditor] of the IDE session is created.
    */
@@ -162,12 +167,16 @@ object SettingsOpeningTracker {
    * A null [project] means the default project, the same as for the Settings dialog.
    *
    * [entry] is the way that the opening starts. The opening starts at this call, so a caller that waits for the project
-   * startup calls it after the wait. The opening is pending only while [block] runs. A nested call keeps the outer opening,
-   * so the outer call sets the entry. When [block] returns, the opening is discarded. So an opening that reuses an open window,
-   * or that fails, leaves nothing for a later window.
+   * startup calls it after the wait. A nested call keeps the outer opening, so the outer call sets the entry. An asynchronous
+   * open can keep this opening pending with [continueOpening]. An opening that reuses a window or fails leaves nothing later.
    */
   internal inline fun <T> trackOpening(project: Project?, entry: OpeningEntry, block: () -> T): T {
     val opening = Opening(currentOrDefaultProject(project), entry, System.nanoTime())
+    return continueOpening(opening, block)
+  }
+
+  /** Runs [block] with [opening] pending when no other opening is active. */
+  internal inline fun <T> continueOpening(opening: Opening, block: () -> T): T {
     // an earlier opening that is still pending is kept, so the outer call sets the entry
     val started = pendingOpening.compareAndSet(null, opening)
     try {

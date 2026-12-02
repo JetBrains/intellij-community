@@ -4,6 +4,7 @@ package com.intellij.openapi.options.newEditor
 import com.intellij.CommonBundle
 import com.intellij.diagnostic.LoadingState
 import com.intellij.ide.HelpTooltip
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.SaveAndSyncHandler
 import com.intellij.idea.ActionsBundle
 import com.intellij.ide.plugins.PluginManagerConfigurable
@@ -39,8 +40,10 @@ import com.intellij.ui.ClientProperty
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.UIBundle
 import com.intellij.ui.border.CustomLineBorder
+import com.intellij.ui.components.JBLoadingPanel
 import com.intellij.ui.components.panels.NonOpaquePanel
 import com.intellij.ui.mac.touchbar.Touchbar
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.DialogUtil
 import com.intellij.util.ui.GridBag
 import com.intellij.util.ui.JBInsets
@@ -85,12 +88,19 @@ import javax.swing.border.CompoundBorder
  * to hook into the window lifecycle. Use [SettingsNonModalDialogFactory] to provide a custom subclass.
  */
 @ApiStatus.Internal
-open class SettingsNonModalDialog @ApiStatus.Internal constructor(
+open class SettingsNonModalDialog private constructor(
   project: Project,
-  private val groups: List<ConfigurableGroup>,
+  private var groups: List<ConfigurableGroup>?,
   configurable: Configurable?,
   filter: String?,
-) : NonModalWindowWrapper(project, FLOAT_MODE_KEY, DIMENSION_KEY) {
+  isLoadingWindow: Boolean,
+) : NonModalWindowWrapper(project, FLOAT_MODE_KEY, DIMENSION_KEY), SettingsLoadingWindow {
+
+  @ApiStatus.Internal
+  constructor(project: Project, groups: List<ConfigurableGroup>, configurable: Configurable?, filter: String?) :
+    this(project, groups, configurable, filter, isLoadingWindow = false)
+
+  internal constructor(project: Project) : this(project, null, null, null, isLoadingWindow = true)
 
   companion object {
     private val LOG = logger<SettingsNonModalDialog>()
@@ -108,6 +118,24 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       override fun createSpotlightPainter(
         project: Project, target: JComponent, parent: com.intellij.openapi.Disposable, updater: (SpotlightPainter) -> Unit,
       ): SpotlightPainter = SpotlightPainter(target, updater)
+    }
+
+    /** Returns `true` when the non-modal Settings window of [project] is open. The result is a snapshot off the EDT. */
+    fun isOpen(project: Project): Boolean {
+      val existing = ourInstance ?: return false
+      return !existing.isDisposed && existing.project == project
+    }
+
+    /** Shows the window of [project] with a loading panel. Returns `null` when a Settings window is open. */
+    @RequiresEdt
+    fun showLoading(project: Project): SettingsLoadingWindow? {
+      val existing = ourInstance
+      if (existing != null && !existing.isDisposed) return null
+
+      return SettingsNonModalDialog(project).also { dialog ->
+        ourInstance = dialog
+        dialog.show()
+      }
     }
 
     /**
@@ -136,7 +164,7 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       if (existing != null && !existing.isDisposed) {
         if (existing.project == project) {
           // the open window holds its own tree, so [groups] is never called here
-          existing.navigateTo(configurable(existing.groups), filter)
+          existing.requestNavigation(configurable, filter)
           return existing
         }
         else {
@@ -167,7 +195,7 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       if (existing.isDisposed || existing.project != project) {
         return false
       }
-      existing.navigateTo(configurable(existing.groups), filter)
+      existing.requestNavigation(configurable, filter)
       existing.show()
       return true
     }
@@ -184,6 +212,11 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       val existing = ourInstance ?: return null
       if (existing.isDisposed || existing.project != project) {
         return null
+      }
+      if (!existing.hasEditor) {
+        existing.afterCancel()
+        existing.close()
+        return true
       }
       existing.editor.checkCurrentModified()
       when (existing.resolveUnsavedChanges(message)) {
@@ -203,15 +236,44 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
     fun isSettingsWindow(window: Window?): Boolean = isInSettingsWindow(window)
   }
 
-  private val editor: SettingsEditor
-  private val mainPanel: JPanel
+  private lateinit var editor: SettingsEditor
+  private val mainPanel = JPanel(BorderLayout())
+  private var loadingPanel: JBLoadingPanel? = null
+  private val pendingNavigations = mutableListOf<PendingNavigation>()
   private var exitActionType: ExitActionType = ExitActionType.UNDEFINED
+
+  private val hasEditor: Boolean
+    get() = ::editor.isInitialized
 
   // ── Initialization ────────────────────────────────────────────────────────────
 
   init {
     setupLifecycleSubscriptions()
 
+    if (isLoadingWindow) {
+      val panel = JBLoadingPanel(BorderLayout(), frameDisposable, 0).apply {
+        setLoadingText(IdeBundle.message("settings.loading.message"))
+        startLoading()
+      }
+      loadingPanel = panel
+      mainPanel.add(panel, BorderLayout.CENTER)
+      initWindow(mainPanel, JBUI.size(900, 700), JBUI.size(900, 700))
+    }
+    else {
+      createEditor(checkNotNull(groups), configurable, filter)
+      mainPanel.add(editor, BorderLayout.CENTER)
+      val initialSize = editor.getDialogInitialSize()?.takeIf { it.width > 0 && it.height > 0 }
+                        ?: JBUI.size(900, 700)
+      // activeWindow is set by initWindow(); createButtonPanel() accesses it for the default button.
+      // Adding the button panel to mainPanel after initWindow() is fine — Swing re-lays out on show().
+      initWindow(mainPanel, JBUI.size(900, 700), initialSize)
+      mainPanel.add(createButtonPanel(), BorderLayout.SOUTH)
+      MnemonicHelper.init(mainPanel)
+    }
+  }
+
+  private fun createEditor(groups: List<ConfigurableGroup>, configurable: Configurable?, filter: String?) {
+    this.groups = groups
     editor = SettingsEditor(
       frameDisposable, project, groups, configurable, filter,
       true,  // useLeaveState: auto-reset unmodified configurables when navigating back
@@ -219,17 +281,47 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       spotlightPainterFactory,
       createModeAction(),
     )
+  }
 
-    mainPanel = JPanel(BorderLayout())
-    mainPanel.add(editor, BorderLayout.CENTER)
+  override val isClosed: Boolean
+    get() = isDisposed
 
-    val initialSize = editor.getDialogInitialSize()?.takeIf { it.width > 0 && it.height > 0 }
-                      ?: JBUI.size(900, 700)
-    // activeWindow is set by initWindow(); createButtonPanel() accesses it for the default button.
-    // Adding the button panel to mainPanel after initWindow() is fine — Swing re-lays out on show().
-    initWindow(mainPanel, JBUI.size(900, 700), initialSize)
-    mainPanel.add(createButtonPanel(), BorderLayout.SOUTH)
-    MnemonicHelper.init(mainPanel)
+  @RequiresEdt
+  override fun showContent(groups: List<ConfigurableGroup>, configurable: Configurable?, filter: String?) {
+    if (isDisposed || hasEditor) return
+
+    try {
+      var selectedConfigurable = configurable
+      var selectedFilter = filter
+      for (navigation in pendingNavigations) {
+        val nextConfigurable = navigation.configurable(groups)
+        if (nextConfigurable != null) {
+          selectedConfigurable = nextConfigurable
+          selectedFilter = navigation.filter
+        }
+        else {
+          navigation.filter?.let { selectedFilter = it }
+        }
+      }
+      pendingNavigations.clear()
+      createEditor(groups, selectedConfigurable, selectedFilter)
+      loadingPanel?.stopLoading()
+      loadingPanel?.let(mainPanel::remove)
+      loadingPanel = null
+      mainPanel.add(editor, BorderLayout.CENTER)
+      mainPanel.add(createButtonPanel(), BorderLayout.SOUTH)
+      MnemonicHelper.init(mainPanel)
+      mainPanel.revalidate()
+      mainPanel.repaint()
+      SettingsDialogPerformanceTracker.finishDialogShown()
+      EventQueue.invokeLater {
+        if (!isDisposed) getPreferredFocusComponent()?.requestFocusInWindow()
+      }
+    }
+    catch (e: Throwable) {
+      close()
+      throw e
+    }
   }
 
   // ── NonModalWindowWrapper overrides ──────────────────────────────────────────
@@ -239,26 +331,30 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
   override fun getAccessibleWindowName(): String = CommonBundle.settingsTitle()
 
   override fun getPreferredFocusComponent(): JComponent? =
-    editor.getPreferredFocusedComponent() ?: mainPanel
+    if (hasEditor) editor.getPreferredFocusedComponent() ?: mainPanel else mainPanel
 
   override fun onShown() {
     getUiEventLogger().logShowDialog(SettingsNonModalDialog::class.java)
-    SettingsDialogPerformanceTracker.finishDialogShown()
+    if (hasEditor) SettingsDialogPerformanceTracker.finishDialogShown()
   }
 
-  override fun onWindowDeactivated(): Unit = editor.recordWindowLeaveState()
+  override fun onWindowDeactivated() {
+    if (hasEditor) editor.recordWindowLeaveState()
+  }
 
-  override fun onWindowActivated(): Unit = editor.resetUnmodifiedOnWindowFocus()
+  override fun onWindowActivated() {
+    if (hasEditor) editor.resetUnmodifiedOnWindowFocus()
+  }
 
   override fun onWindowClosing(e: WindowEvent) {
-    if (editor.cancel(e)) {
+    if (!hasEditor || editor.cancel(e)) {
       afterCancel()
       close()
     }
   }
 
   override fun canClose(e: AWTEvent): Boolean {
-    val result = editor.cancel(e)
+    val result = !hasEditor || editor.cancel(e)
     if (result) afterCancel()
     return result
   }
@@ -273,11 +369,11 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
   }
 
   override val dataProject: Project
-    get() = editor.shownProject ?: project
+    get() = if (hasEditor) editor.shownProject ?: project else project
 
   override fun uiDataSnapshot(sink: DataSink) {
     super.uiDataSnapshot(sink)
-    sink.uiDataSnapshot(editor)
+    if (hasEditor) sink.uiDataSnapshot(editor)
   }
 
   override fun dispose() {
@@ -319,7 +415,7 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
    * @return `true` if the window was actually canceled and closed.
    */
   protected fun performCancel(e: AWTEvent?): Boolean {
-    if (!editor.cancel(e)) return false
+    if (hasEditor && !editor.cancel(e)) return false
     afterCancel()
     close()
     return true
@@ -364,7 +460,7 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
    */
   @ApiStatus.Internal
   protected fun tryAddOptionsListener(colleague: OptionsEditorColleague) {
-    editor.addOptionsListener(colleague)
+    if (hasEditor) editor.addOptionsListener(colleague)
   }
 
   /**
@@ -374,7 +470,7 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
    * synchronize with that initial page instead of waiting for the next navigation.
    */
   @ApiStatus.Internal
-  protected fun getCurrentConfigurable(): Configurable? = editor.selectedConfigurable
+  protected fun getCurrentConfigurable(): Configurable? = if (hasEditor) editor.selectedConfigurable else null
 
   /**
    * Whether to show the Apply button. Override to suppress it for a product where a separate
@@ -402,7 +498,8 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       override fun canClose(p: Project): Boolean {
         if (p != project) {
           // a frame guest of the window keeps its changes in its own pages, so the question covers only these pages
-          return SettingsFrameGuestClose.canClose(editor, p, ::askUnsavedChanges).also { if (!it) bringToFront() }
+          val currentEditor = if (hasEditor) editor else return true
+          return SettingsFrameGuestClose.canClose(currentEditor, p, ::askUnsavedChanges).also { if (!it) bringToFront() }
         }
         return promptUnsavedChangesOrCancel(
           ApplicationBundle.message("settings.close.project.unsaved.message", p.name))
@@ -446,7 +543,7 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
    * @return the user's choice as an [UnsavedChangesResult].
    */
   private fun resolveUnsavedChanges(@NlsContexts.DialogMessage message: String): UnsavedChangesResult {
-    if (!editor.isModified) return UnsavedChangesResult.NOT_MODIFIED
+    if (!hasEditor || !editor.isModified) return UnsavedChangesResult.NOT_MODIFIED
 
     val hasNonPluginChanges = editor.modifiedConfigurables.any {
       ConfigurableWrapper.cast(PluginManagerConfigurable::class.java, it) == null
@@ -484,7 +581,18 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
       .show(parentComponent = activeWindow)
   }
 
+  private fun requestNavigation(configurable: (List<ConfigurableGroup>) -> Configurable?, filter: String?) {
+    val groups = groups
+    if (groups == null) {
+      pendingNavigations.add(PendingNavigation(configurable, filter))
+    }
+    else {
+      navigateTo(configurable(groups), filter)
+    }
+  }
+
   private fun navigateTo(configurable: Configurable?, filter: String?) {
+    if (!hasEditor) return
     if (configurable != null) {
       editor.selectWithFilter(configurable, filter)
     }
@@ -654,4 +762,9 @@ open class SettingsNonModalDialog @ApiStatus.Internal constructor(
     }
     return panel
   }
+
+  private data class PendingNavigation(
+    val configurable: (List<ConfigurableGroup>) -> Configurable?,
+    val filter: String?,
+  )
 }

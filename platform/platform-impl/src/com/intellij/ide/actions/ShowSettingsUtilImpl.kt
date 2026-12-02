@@ -7,12 +7,15 @@ import com.intellij.ide.startup.StartupManagerEx
 import com.intellij.ide.ui.search.SearchUtil
 import com.intellij.ide.ui.search.SearchableOptionsRegistrar
 import com.intellij.ide.ui.search.SearchableOptionsRegistrarImpl
+import com.intellij.idea.AppMode
 import com.intellij.internal.statistic.collectors.fus.ui.SettingsOpeningTracker
 import com.intellij.internal.statistic.collectors.fus.ui.SettingsOpeningTracker.OpeningEntry
 import com.intellij.openapi.application.ApplicationBundle
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.contextModality
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.debug
@@ -34,6 +37,7 @@ import com.intellij.openapi.options.newEditor.SettingsDialogFactory
 import com.intellij.openapi.options.newEditor.SettingsDialogPerformanceTracker
 import com.intellij.openapi.options.newEditor.SettingsEditor
 import com.intellij.openapi.options.newEditor.SettingsFrameProjects
+import com.intellij.openapi.options.newEditor.SettingsLoadingWindow
 import com.intellij.openapi.options.newEditor.SettingsNonModalDialog
 import com.intellij.openapi.options.newEditor.SettingsNonModalDialogFactory
 import com.intellij.openapi.options.newEditor.SettingsToolWindowManager
@@ -48,25 +52,51 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
+import com.intellij.platform.ide.progress.ModalTaskOwner
+import com.intellij.platform.ide.progress.TaskCancellation
+import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.ui.navigation.Place
+import com.intellij.ui.progress.ProgressUIUtil
 import com.intellij.util.asSafely
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.update.Activatable
 import com.intellij.util.ui.update.UiNotifyConnector
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NotNull
 import java.awt.Component
 import java.awt.Composite
 import java.awt.Window
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 import java.util.function.Predicate
 import javax.swing.SwingUtilities
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.milliseconds
 
 private val LOG = logger<ShowSettingsUtilImpl>()
+
+private data class SettingsWindowTree(val project: Project?) : () -> List<ConfigurableGroup> {
+  override fun invoke(): List<ConfigurableGroup> = FrameProjectsConfigurableGroup.buildSettingsWindowGroups(project)
+}
+
+private data class PendingModalDialog(
+  val modality: ModalityState,
+  val toSelect: (List<ConfigurableGroup>) -> Configurable?,
+  val filter: String?,
+)
 
 // extended externally
 open class ShowSettingsUtilImpl : ShowSettingsUtil() {
@@ -174,7 +204,7 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
     SettingsDialogPerformanceTracker.markOpeningStarted()
     val windowProject = project?.let(::settingsWindowProject)
     SettingsOpeningTracker.trackOpening(windowProject, entry) {
-      doShow(windowProject, { FrameProjectsConfigurableGroup.buildSettingsWindowGroups(windowProject) }, { groups ->
+      doShow(windowProject, SettingsWindowTree(windowProject), { groups ->
         // the caller names a project, so the window shows that project, also before [toSelect] casts a page
         if (project != null) {
           selectRequester(groups, project)
@@ -216,16 +246,222 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
     // a caller that knows its entry tracks the opening before this call, so here the entry is only a fallback
     SettingsOpeningTracker.trackOpening(project, OpeningEntry.OTHER) {
       if (!isModal) {
-        if (SettingsToolWindowManager.isEnabled(project!!)) {
-          SettingsToolWindowManager.getInstance(project).show({ filterEmptyGroups(groups()) }, toSelect, filter)
+        val project = checkNotNull(project)
+        if (hasSettingsTree(project)) {
+          showNonModal(project, groups, toSelect, filter)
         }
         else {
-          SettingsNonModalDialogFactory.getInstance().show(project, { filterEmptyGroups(groups()) }, toSelect, filter)
+          val opening = SettingsOpeningTracker.pendingOrNewOpening(project, OpeningEntry.OTHER)
+          project.service<CoreUiCoroutineScopeHolder>().coroutineScope.launch {
+            showNonModalUnderTreeBuildLock(project, groups, toSelect, filter, opening)
+          }
         }
-      } else {
-        val filteredGroups = filterEmptyGroups(groups())
-        createDialogWrapper(project, filteredGroups, toSelect(filteredGroups), filter).show()
       }
+      else {
+        if (!joinPendingModalDialog(groups, ModalityState.current(), toSelect, filter)) {
+          val filteredGroups = buildGroupsForModalDialog(project, groups)
+          showModalDialog(createDialogWrapper(project, filteredGroups, toSelect(filteredGroups), filter))
+        }
+      }
+    }
+  }
+
+  private val settingsTreeBuildMutex = Mutex()
+  private val modalDialogCount = AtomicInteger()
+  private val pendingModalDialogs = HashMap<() -> List<ConfigurableGroup>, MutableList<PendingModalDialog>>()
+
+  private fun showModalDialog(dialog: DialogWrapper) {
+    modalDialogCount.incrementAndGet()
+    dialog.show()
+  }
+
+  private fun joinPendingModalDialog(
+    groups: () -> List<ConfigurableGroup>,
+    modality: ModalityState,
+    toSelect: (List<ConfigurableGroup>) -> Configurable?,
+    filter: String?,
+  ): Boolean = synchronized(pendingModalDialogs) {
+    val pendingDialogs = pendingModalDialogs[groups] ?: return@synchronized false
+    val index = pendingDialogs.indexOfFirst { it.modality == modality }
+    if (index < 0) {
+      return@synchronized false
+    }
+
+    pendingDialogs[index] = pendingDialogs[index].copy(toSelect = toSelect, filter = filter)
+    true
+  }
+
+  private fun registerPendingModalDialog(
+    groups: () -> List<ConfigurableGroup>,
+    modality: ModalityState,
+    toSelect: (List<ConfigurableGroup>) -> Configurable?,
+  ): Boolean = synchronized(pendingModalDialogs) {
+    val pendingDialogs = pendingModalDialogs.getOrPut(groups) { ArrayList() }
+    val index = pendingDialogs.indexOfFirst { it.modality == modality }
+    if (index >= 0) {
+      pendingDialogs[index] = pendingDialogs[index].copy(toSelect = toSelect, filter = null)
+      false
+    }
+    else {
+      pendingDialogs.add(PendingModalDialog(modality, toSelect, filter = null))
+      true
+    }
+  }
+
+  private fun takePendingModalDialog(
+    groups: () -> List<ConfigurableGroup>,
+    modality: ModalityState,
+  ): PendingModalDialog? = synchronized(pendingModalDialogs) {
+    val pendingDialogs = pendingModalDialogs[groups] ?: return@synchronized null
+    val index = pendingDialogs.indexOfFirst { it.modality == modality }
+    if (index < 0) {
+      return@synchronized null
+    }
+
+    val pending = pendingDialogs.removeAt(index)
+    if (pendingDialogs.isEmpty()) {
+      pendingModalDialogs.remove(groups)
+    }
+    pending
+  }
+
+  private suspend fun showNonModalUnderTreeBuildLock(
+    project: Project,
+    groups: () -> List<ConfigurableGroup>,
+    toSelect: (List<ConfigurableGroup>) -> Configurable?,
+    filter: String?,
+    opening: SettingsOpeningTracker.Opening,
+    showNewTree: suspend (List<ConfigurableGroup>, SettingsLoadingWindow?) -> Unit = { filteredGroups, loadingWindow ->
+      withContext(Dispatchers.EDT) {
+        SettingsOpeningTracker.continueOpening(opening) {
+          showTreeInNewWindow(project, filteredGroups, toSelect, filter, loadingWindow)
+        }
+      }
+    },
+  ) {
+    settingsTreeBuildMutex.withLock {
+      if (hasSettingsTree(project)) {
+        val settingsShown = withContext(Dispatchers.EDT) {
+          if (hasSettingsTree(project)) {
+            SettingsOpeningTracker.continueOpening(opening) {
+              showNonModal(project, groups, toSelect, filter)
+            }
+            true
+          }
+          else {
+            false
+          }
+        }
+        if (settingsShown) {
+          return@withLock
+        }
+      }
+
+      showNonModalWithNewTree(project, groups, showNewTree)
+    }
+  }
+
+  private fun showNonModal(
+    project: Project,
+    groups: () -> List<ConfigurableGroup>,
+    toSelect: (List<ConfigurableGroup>) -> Configurable?,
+    filter: String?,
+  ) {
+    if (SettingsToolWindowManager.isEnabled(project)) {
+      SettingsToolWindowManager.getInstance(project).show(groups, toSelect, filter)
+    }
+    else {
+      SettingsNonModalDialogFactory.getInstance().show(project, groups, toSelect, filter)
+    }
+  }
+
+  /**
+   * Shows a new tree in [loadingWindow], or in a new window when the wait showed no loading window.
+   * A loading window that the user closed stays closed, and [toSelect] is not called.
+   */
+  private fun showTreeInNewWindow(
+    project: Project,
+    groups: List<ConfigurableGroup>,
+    toSelect: (List<ConfigurableGroup>) -> Configurable?,
+    filter: String?,
+    loadingWindow: SettingsLoadingWindow?,
+  ) {
+    if (loadingWindow == null) {
+      showNonModal(project, { groups }, toSelect, filter)
+    }
+    else if (!loadingWindow.isClosed) {
+      loadingWindow.showContent(groups, toSelect(groups), filter)
+    }
+  }
+
+  /**
+   * Builds the tree off the EDT and gives it to [showNewTree]. A slow build shows the loading window first,
+   * and [showNewTree] gets that window.
+   */
+  private suspend fun showNonModalWithNewTree(
+    project: Project,
+    groups: () -> List<ConfigurableGroup>,
+    showNewTree: suspend (List<ConfigurableGroup>, SettingsLoadingWindow?) -> Unit,
+  ) {
+    val loadingWindowFactory = loadingWindowFactory(project)
+
+    if (loadingWindowFactory == null) {
+      val filteredGroups = buildSettingsTree(project, groups)
+      showNewTree(filteredGroups, null)
+      return
+    }
+
+    coroutineScope {
+      val build = async(Dispatchers.Default) { filterEmptyGroups(groups()) }
+      val readyGroups = withTimeoutOrNull(ProgressUIUtil.DEFAULT_PROGRESS_DELAY_MILLIS.milliseconds) {
+        build.await()
+      }
+      if (readyGroups != null) {
+        showNewTree(readyGroups, null)
+        return@coroutineScope
+      }
+
+      val loadingWindow = withContext(Dispatchers.EDT) { loadingWindowFactory.showLoading(project) }
+      if (loadingWindow == null) {
+        val filteredGroups = withBackgroundProgress(
+          project,
+          IdeBundle.message("settings.loading.message"),
+          TaskCancellation.nonCancellable(),
+        ) {
+          build.await()
+        }
+        showNewTree(filteredGroups, null)
+      }
+      else {
+        var contentShown = false
+        try {
+          showNewTree(build.await(), loadingWindow)
+          contentShown = true
+        }
+        finally {
+          if (!contentShown) {
+            withContext(NonCancellable + Dispatchers.EDT) { loadingWindow.close() }
+          }
+        }
+      }
+    }
+  }
+
+  private fun buildGroupsForModalDialog(
+    project: Project?,
+    groups: () -> List<ConfigurableGroup>,
+  ): List<ConfigurableGroup> {
+    val application = ApplicationManager.getApplication()
+    if (!application.isDispatchThread || application.holdsReadLock() || application.isWriteAccessAllowed) {
+      return filterEmptyGroups(groups())
+    }
+
+    return runWithModalProgressBlocking(
+      owner = project?.let(ModalTaskOwner::project) ?: ModalTaskOwner.guess(),
+      title = IdeBundle.message("settings.loading.message"),
+      cancellation = TaskCancellation.nonCancellable(),
+    ) {
+      filterEmptyGroups(groups())
     }
   }
 
@@ -246,16 +482,71 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
 
     // only the Settings action and the macOS application menu call this method, after the wait for the project startup
     SettingsOpeningTracker.trackOpening(project, OpeningEntry.ACTION) {
-      // an open window of the same project already holds a tree, so no tree is built for this call
-      if (withContext(Dispatchers.EDT) { showOpenSettings(requester) }) {
-        return
+      if (showOpenSettingsOnEdt(requester)) {
+        return@trackOpening
       }
 
-      val groups = FrameProjectsConfigurableGroup.buildSettingsWindowGroups(project)
+      val opening = SettingsOpeningTracker.pendingOrNewOpening(project, OpeningEntry.ACTION)
+      val groups = SettingsWindowTree(project)
       // the window of a frame with several projects shows the project that asked for it.
       // The selection changes on the EDT
-      withContext(Dispatchers.EDT) { selectRequester(groups, requester) }
-      showSettingsDialog(project, groups)
+      val toSelect: (List<ConfigurableGroup>) -> Configurable? = { groups ->
+        selectRequester(groups, requester)
+        null
+      }
+      val isModal = project.isDefault || !NonModalSettingsPolicy.isNonModalSettingsEnabledByAllPolicies()
+      if (!isModal) {
+        showNonModalUnderTreeBuildLock(project, groups, toSelect, filter = null, opening = opening) { filteredGroups, loadingWindow ->
+          val tree = withContext(Dispatchers.EDT) {
+            if (loadingWindow != null && loadingWindow.isClosed) {
+              null
+            }
+            else {
+              SettingsActionTree(filteredGroups, toSelect(filteredGroups), filter = null, loadingWindow)
+            }
+          }
+          if (tree != null) {
+            showActionTree(project, tree)
+          }
+        }
+      }
+      else {
+        val modalDialogCountAtBuildStart = modalDialogCount.get()
+        val modality = currentCoroutineContext().contextModality() ?: ModalityState.nonModal()
+        if (!registerPendingModalDialog(groups, modality, toSelect)) {
+          return@trackOpening
+        }
+        try {
+          val filteredGroups = buildSettingsTree(project, groups)
+          val tree = withContext(Dispatchers.EDT) {
+            val pending = takePendingModalDialog(groups, modality) ?: return@withContext null
+            if (modalDialogCount.get() != modalDialogCountAtBuildStart) return@withContext null
+            val configurable = runCatching { pending.toSelect(filteredGroups) }.getOrLogException(LOG)
+            SettingsActionTree(filteredGroups, configurable, pending.filter, loadingWindow = null)
+          }
+          if (tree != null) {
+            showActionTree(project, tree)
+          }
+        }
+        finally {
+          takePendingModalDialog(groups, modality)
+        }
+      }
+    }
+  }
+
+  /**
+   * Gives the tree that the Settings action built to the overridable `showSettingsDialog(project, groups)`,
+   * so an override sees the window of the action. The base function finds [tree] in the coroutine context.
+   * An override that shows its own window does not use the loading window, so this function closes it.
+   */
+  private suspend fun showActionTree(project: Project, tree: SettingsActionTree) {
+    withContext(tree) {
+      showSettingsDialog(project, tree.groups)
+    }
+    val loadingWindow = tree.loadingWindow
+    if (loadingWindow != null && !tree.isLoadingWindowUsed) {
+      withContext(Dispatchers.EDT) { loadingWindow.close() }
     }
   }
 
@@ -268,19 +559,42 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
     val project = settingsWindowProject(project)
     val isModal = project.isDefault || !NonModalSettingsPolicy.isNonModalSettingsEnabledByAllPolicies()
     SettingsOpeningTracker.trackOpening(project, OpeningEntry.OTHER) {
-      // the filter reads `configurables` of every group, so it stays on the background thread
-      val filteredGroups = filterEmptyGroups(groups)
-      withContext(Dispatchers.EDT) {
-        if (!isModal) {
-          if (SettingsToolWindowManager.isEnabled(project)) {
-            SettingsToolWindowManager.getInstance(project).show({ filteredGroups }, { null }, null)
+      val opening = SettingsOpeningTracker.pendingOrNewOpening(project, OpeningEntry.OTHER)
+      val actionTree = currentCoroutineContext()[SettingsActionTree]
+      if (actionTree != null) {
+        // The Settings action built the tree and holds the tree build lock, so this call only shows the tree.
+        // An override can give different groups. They are not filtered, and the page of the action is not in them
+        val tree = if (groups === actionTree.groups) {
+          actionTree
+        }
+        else {
+          SettingsActionTree(filterEmptyGroups(groups), configurable = null, filter = null, loadingWindow = null)
+        }
+        withContext(Dispatchers.EDT) {
+          SettingsOpeningTracker.continueOpening(opening) {
+            if (!isModal) {
+              tree.isLoadingWindowUsed = true
+              showTreeInNewWindow(project, tree.groups, { tree.configurable }, tree.filter, tree.loadingWindow)
+            }
+            else {
+              val settingsDialogFactory = serviceAsync<SettingsDialogFactory>()
+              showModalDialog(settingsDialogFactory.create(project, tree.groups, tree.configurable, tree.filter))
+            }
           }
-          else {
-            SettingsNonModalDialogFactory.getInstance().show(project, { filteredGroups }, { null }, null)
+        }
+      }
+      else if (!isModal) {
+        showNonModalUnderTreeBuildLock(project, { groups }, { null }, filter = null, opening = opening)
+      }
+      else {
+        val modalDialogCountAtBuildStart = modalDialogCount.get()
+        val filteredGroups = buildSettingsTree(project) { groups }
+        withContext(Dispatchers.EDT) {
+          if (modalDialogCount.get() != modalDialogCountAtBuildStart) return@withContext
+          SettingsOpeningTracker.continueOpening(opening) {
+            val settingsDialogFactory = serviceAsync<SettingsDialogFactory>()
+            showModalDialog(settingsDialogFactory.create(project, filteredGroups, null, null))
           }
-        } else {
-          val settingsDialogFactory = serviceAsync<SettingsDialogFactory>()
-          settingsDialogFactory.create(project, filteredGroups, null, null).show()
         }
       }
     }
@@ -468,6 +782,18 @@ open class ShowSettingsUtilImpl : ShowSettingsUtil() {
   }
 }
 
+/** Returns `true` when the Settings tree of [project] is open. It gives an exact answer on the EDT and a snapshot on other threads. */
+private fun hasSettingsTree(project: Project): Boolean {
+  return SettingsToolWindowManager.hasTree(project) || SettingsNonModalDialog.isOpen(project)
+}
+
+/** Checks for open Settings off the EDT, then shows it on the EDT. */
+private suspend fun showOpenSettingsOnEdt(requester: Project): Boolean {
+  return hasSettingsTree(settingsWindowProject(requester)) && withContext(Dispatchers.EDT) {
+    showOpenSettings(requester)
+  }
+}
+
 /**
  * Shows the Settings of [requester] in the open non-modal window or in the Settings tool window, and returns `true`.
  * The window of a frame with several projects shows [requester].
@@ -480,6 +806,31 @@ private fun showOpenSettings(requester: Project): Boolean {
     null
   }
   return SettingsNonModalDialog.navigateOpenDialog(project, null, toSelect) || SettingsToolWindowManager.showIfCreated(project, toSelect)
+}
+
+/** Returns the factory that can show the loading window of [project], or `null` when the window opens after the tree build. */
+private fun loadingWindowFactory(project: Project): SettingsNonModalDialogFactory? {
+  // the remote development host shows the window on the client
+  if (AppMode.isRemoteDevHost() || SettingsToolWindowManager.isEnabled(project)) return null
+  return SettingsNonModalDialogFactory.getInstance().takeIf { it.isLoadingWindowSupported }
+}
+
+/**
+ * The tree that the Settings action built, in the coroutine context of its call of the overridable
+ * `showSettingsDialog(project, groups)`. The base function shows [groups] with [configurable] and [filter],
+ * in [loadingWindow] when the action opened one.
+ */
+private class SettingsActionTree(
+  val groups: List<ConfigurableGroup>,
+  val configurable: Configurable?,
+  val filter: String?,
+  val loadingWindow: SettingsLoadingWindow?,
+) : AbstractCoroutineContextElement(SettingsActionTree) {
+  companion object Key : CoroutineContext.Key<SettingsActionTree>
+
+  /** Becomes `true` when the base function takes [loadingWindow]. An override that shows its own window leaves it `false`. */
+  @Volatile
+  var isLoadingWindowUsed: Boolean = false
 }
 
 /**
@@ -525,6 +876,17 @@ private fun findPreselectedByDisplayName(preselectedConfigurableDisplayName: Str
  */
 private fun filterEmptyGroups(group: List<ConfigurableGroup>): List<ConfigurableGroup> {
   return group.filter { it.configurables.isNotEmpty() }
+}
+
+private suspend fun buildSettingsTree(
+  project: Project,
+  groups: () -> List<ConfigurableGroup>,
+): List<ConfigurableGroup> {
+  return withBackgroundProgress(project, IdeBundle.message("settings.loading.message"), TaskCancellation.nonCancellable()) {
+    withContext(Dispatchers.Default) {
+      filterEmptyGroups(groups())
+    }
+  }
 }
 
 private fun isWorthToShowApplyButton(configurable: Configurable): Boolean {
@@ -576,14 +938,15 @@ internal fun scheduleDoShowSettingsDialogWithACheckThatProjectIsInitialized(proj
       (serviceAsync<SearchableOptionsRegistrar>() as? SearchableOptionsRegistrarImpl)?.initialize()
     }
 
-    // an open window of the same project already holds a tree, so no tree is built for this call
-    if (withContext(Dispatchers.EDT) { showOpenSettings(project) }) {
+    if (showOpenSettingsOnEdt(project)) {
       return@launch
     }
 
     if (!project.isDefault) {
-      (project.serviceAsync<StartupManager>() as StartupManagerEx).waitForInitProjectActivities(IdeBundle.message("settings.modal.opening.message"))
+      (project.serviceAsync<StartupManager>() as StartupManagerEx)
+        .waitForInitProjectActivities(IdeBundle.message("settings.modal.opening.message"))
     }
+
     serviceAsync<ShowSettingsUtil>().showSettingsDialog(project)
 
     if (LOG.isDebugEnabled()) {

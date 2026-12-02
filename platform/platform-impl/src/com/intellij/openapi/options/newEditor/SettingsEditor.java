@@ -156,6 +156,8 @@ public final class SettingsEditor extends AbstractEditor implements UiDataProvid
    * The opening that created this editor, for the FUS event of the first page, or null when it is logged or not tracked.
    */
   private @Nullable SettingsOpeningTracker.Opening myOpening;
+  private boolean myFirstSelectionDone;
+  private @Nullable Runnable myNavigationToRepeat;
 
   private final AbstractAction myResetAllAction = new AbstractAction(UIBundle.message("settings.reset.all.action.name")) {
     @Override
@@ -466,7 +468,15 @@ public final class SettingsEditor extends AbstractEditor implements UiDataProvid
       configurable = findConfigurableOrFirst(id != null ? id : DEFAULT_CONFIGURABLE_ID, groups);
     }
 
-    treeView.select(configurable).onProcessed(it -> this.filter.update(filter));
+    treeView.select(configurable).onProcessed(it -> {
+      this.filter.update(filter);
+      myFirstSelectionDone = true;
+      Runnable navigationToRepeat = myNavigationToRepeat;
+      myNavigationToRepeat = null;
+      if (navigationToRepeat != null && !isDisposed) {
+        navigationToRepeat.run();
+      }
+    });
 
     Disposer.register(this, treeView);
     installSpotlightRemover();
@@ -705,6 +715,9 @@ public final class SettingsEditor extends AbstractEditor implements UiDataProvid
   }
 
   void selectWithFilter(@NotNull Configurable configurable, @Nullable String filterText) {
+    if (!myFirstSelectionDone) {
+      myNavigationToRepeat = () -> selectWithFilter(configurable, filterText);
+    }
     filter.update(filterText);
     treeView.refilterAndSelect(configurable);
   }

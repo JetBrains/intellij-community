@@ -94,8 +94,12 @@ internal class SettingsToolWindowManager(private val project: Project, private v
   companion object {
     fun getInstance(project: Project): SettingsToolWindowManager = project.service()
 
-    /** Whether the Settings of [project] open here instead of a non-modal dialog. */
-    @RequiresEdt
+    /** Returns `true` when the Settings tree of [project] is open in the tool window. The result is a snapshot off the EDT. */
+    fun hasTree(project: Project): Boolean {
+      return isEnabled(project) && project.serviceIfCreated<SettingsToolWindowManager>()?.editor != null
+    }
+
+    /** Whether the Settings of [project] open here instead of a non-modal dialog. The result is a snapshot off the EDT. */
     fun isEnabled(project: Project): Boolean {
       return !project.isDefault &&
              RegistryManager.getInstance().`is`(SETTINGS_TOOL_WINDOW_REGISTRY_KEY) &&
@@ -132,6 +136,7 @@ internal class SettingsToolWindowManager(private val project: Project, private v
   /** The content of the Settings editor tab. */
   val content: Wrapper = Wrapper()
 
+  @Volatile
   private var editor: SettingsEditor? = null
   private var groups: List<ConfigurableGroup> = emptyList()
   private var editorJob: Job? = null
