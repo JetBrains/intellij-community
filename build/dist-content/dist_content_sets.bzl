@@ -20,7 +20,6 @@ load("//build:dist_plugin_components.bzl", "plugin_components")
 _LABELS = {
     "intellij.android.design-plugin.descriptor": "//android/design-plugin/descriptor:intellij.android.design-plugin.descriptor_dev_plugin",
     "intellij.android.gradle.declarative.lang.ide": "//android/gradle-declarative-lang-ide:intellij.android.gradle.declarative.lang.ide_dev_plugin",
-    "intellij.android.gradle.dsl": "//android/gradle-dsl:intellij.android.gradle.dsl_dev_plugin",
     "intellij.compose.ide.plugin": "//build/dist-descriptors/intellij.compose.ide.plugin:intellij.compose.ide.plugin_dev_plugin",
     "intellij.dev": "//build/dist-descriptors/intellij.dev:intellij.dev_dev_plugin",
     "intellij.devkit": "//build/dist-descriptors/intellij.devkit:intellij.devkit_dev_plugin",
@@ -67,6 +66,7 @@ _PLATFORM_STEMS = {
 # The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.
 _IJ_PLUGIN_LABELS = {
     "intellij.android.compose-ide-plugin": "//android/compose-ide-plugin:compose-ide-plugin_plugin",
+    "intellij.android.gradle.dsl": "//android/gradle-dsl:gradle-dsl_plugin",
     "intellij.android.smali": "//android/smali:smali_plugin",
     "intellij.configurationScript": "//plugins/configuration-script:configuration-script_plugin",
     "intellij.copyright": "//plugins/copyright:copyright_plugin",
