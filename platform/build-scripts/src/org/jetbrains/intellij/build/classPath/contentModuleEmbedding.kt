@@ -505,16 +505,11 @@ internal class XIncludeElementResolverImpl(
       }
     }
 
-    if (DescriptorSearchPass.MODULE_OUTPUT !in context.searchPasses) {
-      for ((modules, descriptorCache, searchInDependencies) in searchPath) {
-        if (searchInDependencies == DescriptorSearchScope.SearchMode.WITHOUT_DEPENDENCIES) {
-          continue
-        }
-        for (module in modules) {
-          val data = findFileInModuleLibraryDependencies(context.outputProvider.findRequiredModule(module), loadPath, context.outputProvider) ?: continue
-          descriptorCache.putIfAbsent(loadPath, data)
-          return JDOMUtil.load(data)
-        }
+    for ((modules, descriptorCache, _) in searchPath) {
+      for (module in modules) {
+        val data = findFileInModuleLibraryDependencies(context.outputProvider.findRequiredModule(module), loadPath, context.outputProvider) ?: continue
+        descriptorCache.putIfAbsent(loadPath, data)
+        return JDOMUtil.load(data)
       }
     }
 
