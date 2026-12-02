@@ -5,7 +5,8 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.mock.MockProject
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -72,7 +73,7 @@ class FileEditorManagerActiveProjectTest {
   fun `an open with the focus makes the project active`(): Unit = timeoutRunBlocking {
     val file = createFile("focused.txt")
 
-    manager.openFile(file, FileEditorOpenOptions(requestFocus = true))
+    manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
 
     assertSame(project, windowManager.getActiveProject(project), "The frame shows the project whose editor takes the focus")
   }
@@ -80,10 +81,10 @@ class FileEditorManagerActiveProjectTest {
   @Test
   fun `a second open of an open tab with the focus makes the project active again`(): Unit = timeoutRunBlocking {
     val file = createFile("reopened.txt")
-    manager.openFile(file, FileEditorOpenOptions(requestFocus = true))
+    manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
     windowManager.setActiveProject(guest)
 
-    manager.openFile(file, FileEditorOpenOptions(requestFocus = true))
+    manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
 
     assertSame(project, windowManager.getActiveProject(project), "The frame shows the project of the tab that takes the focus")
   }
@@ -92,7 +93,7 @@ class FileEditorManagerActiveProjectTest {
   fun `an open without the focus leaves the active project alone`(): Unit = timeoutRunBlocking {
     val file = createFile("background.txt")
 
-    manager.openFile(file, FileEditorOpenOptions(requestFocus = false))
+    manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
 
     assertSame(guest, windowManager.getActiveProject(project), "A background open shows no other project")
   }

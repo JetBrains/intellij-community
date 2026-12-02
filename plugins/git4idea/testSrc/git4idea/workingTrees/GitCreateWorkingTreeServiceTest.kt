@@ -9,7 +9,8 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.ui.Messages
@@ -205,7 +206,11 @@ internal class GitCreateWorkingTreeServiceTest(private val eelHolder: EelHolder)
     )
 
     timeoutRunBlocking(timeout = 120.seconds) {
-      FileEditorManagerEx.getInstanceEx(project).openFile(file = includeFile, options = FileEditorOpenOptions())
+      FileEditorManagerEx.getInstanceEx(project).openFile(
+        EditorOpenRequest(
+          includeFile, EditorTabActivation.SELECT
+        )
+      )
       // An unsaved in-memory edit, as if the user added a pattern and reached Create without ever saving
       // or closing that editor (e.g. by reopening the New Worktree dialog instead of closing the tab).
       edtWriteAction { FileDocumentManager.getInstance().getDocument(includeFile)!!.setText("notes/*.md\n") }

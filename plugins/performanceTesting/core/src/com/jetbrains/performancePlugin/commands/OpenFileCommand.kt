@@ -7,8 +7,9 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.waitForFullyCompleted
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.BaseProjectDirectories.Companion.getBaseDirectories
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.playback.PlaybackContext
@@ -96,7 +97,7 @@ class OpenFileCommand(text: String, line: Int) : PerformanceCommandCoroutineAdap
     }
 
     val fileEditor = (project.serviceAsync<FileEditorManager>() as FileEditorManagerEx)
-      .openFile(file = file, options = FileEditorOpenOptions(requestFocus = true))
+      .openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
 
     if (useWaitForCodeAnalysisCode(options)) {
       HighlightingTestUtil.waitForAnalysisWithNewApproach(project, spanRef, timeout, suppressErrors)

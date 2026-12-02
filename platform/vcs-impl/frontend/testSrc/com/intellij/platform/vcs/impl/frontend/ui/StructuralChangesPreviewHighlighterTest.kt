@@ -9,7 +9,9 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.RegistryManager
@@ -151,7 +153,11 @@ internal class StructuralChangesPreviewHighlighterTest {
       val (_, markup) = withContext(Dispatchers.EDT) {
         highlight(fixture).also { (handle, _) -> Disposer.register(handle) { cleared.complete(Unit) } }
       }
-      fixture.manager.openFile(LightVirtualFile("other.txt", "other"), options = FileEditorOpenOptions())
+      fixture.manager.openFile(
+        EditorOpenRequest(
+          LightVirtualFile("other.txt", "other"), EditorTabActivation.SELECT
+        )
+      )
       cleared.await()
       withContext(Dispatchers.EDT) {
         assertFalse(markup.isValid)
@@ -197,7 +203,12 @@ internal class StructuralChangesPreviewHighlighterTest {
     val manager = fileEditorManagerFixture.get()
     val file = LightVirtualFile("selected.txt", "before selected after")
     try {
-      val composite = manager.openFile(file, options = FileEditorOpenOptions(usePreviewTab = preview, forcePreviewTab = preview))
+      val tabPreview = if (preview) EditorTabPreview.FORCED_PREVIEW else EditorTabPreview.SETTINGS
+      val composite = manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.SELECT, preview = tabPreview
+        )
+      )
       val editor = withContext(Dispatchers.EDT) {
         composite.allEditors.filterIsInstance<TextEditor>().single().editor.also { EditorTestUtil.waitForLoading(it) }
       }

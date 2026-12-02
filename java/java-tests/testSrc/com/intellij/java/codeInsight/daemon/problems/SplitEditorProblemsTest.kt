@@ -14,6 +14,8 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.JavaPsiFacade
@@ -124,7 +126,8 @@ internal class SplitEditorProblemsTest {
       val currentWindow = editorManager.currentWindow!!
       editorManager.createSplitter(SwingConstants.HORIZONTAL, currentWindow)
       val nextWindow = editorManager.getNextWindow(currentWindow)!!
-      editorManager.openFile(file = childClass.containingFile.virtualFile, nextWindow).allEditors.first()
+      val childFile = childClass.containingFile.virtualFile
+      editorManager.openFileBlocking(EditorOpenRequest(childFile, EditorTabActivation.SELECT, nextWindow.tabPlace())).allEditors.first()
     }
 
     // rename parent, check for errors

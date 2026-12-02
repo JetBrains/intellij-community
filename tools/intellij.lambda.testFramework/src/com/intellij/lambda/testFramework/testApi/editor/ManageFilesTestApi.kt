@@ -11,7 +11,8 @@ import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -149,7 +150,11 @@ suspend fun openFileAndWaitEditorSelected(
   expectedEditorName: String? = null,
   timeout: Duration = 20.seconds,
 ): FileEditor {
-  FileEditorManagerEx.getInstanceEx(project).openFile(file, FileEditorOpenOptions(requestFocus = true))
+  FileEditorManagerEx.getInstanceEx(project).openFile(
+    EditorOpenRequest(
+      file, EditorTabActivation.FOCUS
+    )
+  )
   return awaitEditorSelected(file.name, project, expectedEditorName, timeout)
 }
 

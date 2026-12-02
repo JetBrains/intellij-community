@@ -8,8 +8,9 @@ import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorCompositeProvider
 import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptionsHint
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -82,7 +83,7 @@ class FileEditorManagerCompositeScopeTest : FileEditorManagerTestBase() {
       withContext(Dispatchers.EDT) {
         assertThat(manager.getComposite(selectedFile)?.isRestoredOnStartup).isTrue()
       }
-      manager.openFile(file = opened, options = FileEditorOpenOptions())
+      manager.openFile(EditorOpenRequest(opened, EditorTabActivation.SELECT))
       withContext(Dispatchers.EDT) {
         assertThat(manager.getComposite(opened)?.isRestoredOnStartup).isFalse()
       }

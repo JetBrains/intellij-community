@@ -4,7 +4,8 @@ package com.intellij.openapi.fileEditor
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -106,7 +107,7 @@ class StatusBarActiveProjectEditorTest {
 
   private suspend fun openEditor(manager: FileEditorManagerImpl, file: VirtualFile): FileEditor {
     // no focus: an open with the focus would make its project active, and the test sets the active project itself
-    manager.openFile(file, FileEditorOpenOptions(requestFocus = false))
+    manager.openFile(EditorOpenRequest(file, EditorTabActivation.SELECT))
     return manager.selectedEditorFlow.first { it?.file == file }!!
   }
 

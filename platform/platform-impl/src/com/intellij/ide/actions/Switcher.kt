@@ -45,8 +45,10 @@ import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.EditorTabPresentationUtil.getCustomEditorTabTitle
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.getOpenMode
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.LightEditActionFactory
 import com.intellij.openapi.project.Project
@@ -709,18 +711,14 @@ object Switcher : BaseSwitcherAction(null) {
                 else if (value.window != null) {
                   val editorWindow = findAppropriateWindow(value.window)
                   if (editorWindow != null) {
-                    manager.openFileImpl2(window = editorWindow, file = file, options = FileEditorOpenOptions(requestFocus = true))
+                    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace()))
                   }
                 }
                 else {
                   val settings = UISettings.getInstance().state
                   val oldValue = settings.reuseNotModifiedTabs
                   settings.reuseNotModifiedTabs = false
-                  manager.openFile(
-                    file = file,
-                    window = null,
-                    options = FileEditorOpenOptions(requestFocus = true, reuseOpen = true),
-                  )
+                  manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true))
                   if (LightEdit.owns(project)) {
                     LightEditFeatureUsagesUtil.logFileOpen(project, file, OpenPlace.RecentFiles)
                   }

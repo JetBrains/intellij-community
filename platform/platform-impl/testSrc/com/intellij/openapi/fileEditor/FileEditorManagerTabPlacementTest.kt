@@ -10,10 +10,11 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
 import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -80,7 +81,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     openFiles(getXMLText())
     // note that foo.xml is pinned
     assertOpenFiles("foo.xml")
-    manager.openFile(getSourceFile("3.txt"), null, FileEditorOpenOptions().withRequestFocus())
+    manager.openFileBlocking(EditorOpenRequest(getSourceFile("3.txt"), EditorTabActivation.FOCUS))
     // the limit is still 1, but a pinned flag prevents closing the tab, and the actual tab number may exceed the limit
     assertOpenFiles("foo.xml", "3.txt")
 

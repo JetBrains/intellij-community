@@ -9,7 +9,9 @@ import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.ToolWindowManager
@@ -72,18 +74,14 @@ internal fun openEditorForFile(
         else if (value.editorWindow != null) {
           val editorWindow = findAppropriateWindow(value.editorWindow)
           if (editorWindow != null) {
-            manager.openFileImpl2(window = editorWindow, file = file, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = false))
+            manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, editorWindow.tabPlace(), waitForAvailability = false))
           }
         }
         else {
           val settings = UISettings.getInstance().state
           val oldValue = settings.reuseNotModifiedTabs
           settings.reuseNotModifiedTabs = false
-          manager.openFile(
-            file = file,
-            window = null,
-            options = FileEditorOpenOptions(requestFocus = true, reuseOpen = true, waitForCompositeOpen = false),
-          )
+          manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, inputEventTabPlace(), reuseOpen = true, waitForAvailability = false))
           if (LightEdit.owns(project)) {
             LightEditFeatureUsagesUtil.logFileOpen(project, file, OpenPlace.RecentFiles)
           }

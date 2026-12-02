@@ -12,7 +12,9 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -57,16 +59,13 @@ class VcsEditorTabFilesManager :
       return editorManager.openFile(file = file, focusEditor = focusEditor, searchForOpen = true).toList()
     }
 
-    return editorManager.openFile(
+    val request = EditorOpenRequest(
       file = file,
-      window = null,
-      options = FileEditorOpenOptions(
-        openMode = if (shouldOpenInNewWindow) FileEditorManagerImpl.OpenMode.NEW_WINDOW else FileEditorManagerImpl.OpenMode.DEFAULT,
-        isSingletonEditorInWindow = true,
-        reuseOpen = true,
-        requestFocus = focusEditor,
-      ),
-    ).allEditors
+      activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+      place = if (shouldOpenInNewWindow) EditorTabPlace.NewWindow(singleEditor = true) else EditorTabPlace.Default,
+      reuseOpen = true,
+    )
+    return editorManager.openFileBlocking(request).allEditors
   }
 
   override fun dispose() {}

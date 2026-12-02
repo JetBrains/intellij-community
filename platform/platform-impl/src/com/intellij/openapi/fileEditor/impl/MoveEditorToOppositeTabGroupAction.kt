@@ -36,7 +36,7 @@ internal open class MoveEditorToOppositeTabGroupAction(
     val fileEditorManager = FileEditorManagerEx.getInstanceEx(project) as FileEditorManagerImpl
     if (!closeSource && FileEditorManagerImpl.forbidSplitFor(vFile)) {
       FileEditorSplitCopy.open(project, vFile) { copy ->
-        fileEditorManager.openFileImpl(window = siblings.get(0), _file = copy, entry = null, options = FileEditorOpenOptions(requestFocus = true))
+        fileEditorManager.openFileImpl(window = siblings.get(0), request = EditorOpenRequest(copy, EditorTabActivation.FOCUS), index = -1)
       }
       return
     }

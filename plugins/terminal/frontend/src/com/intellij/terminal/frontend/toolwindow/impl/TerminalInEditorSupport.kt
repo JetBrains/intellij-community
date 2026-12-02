@@ -2,7 +2,9 @@ package com.intellij.terminal.frontend.toolwindow.impl
 
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.impl.content.ToolWindowInEditorSupport
 import com.intellij.terminal.frontend.editor.TerminalViewVirtualFile
@@ -30,7 +32,8 @@ internal class TerminalInEditorSupport : ToolWindowInEditorSupport {
     file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, true)
     try {
       val manager = editorWindow.manager
-      manager.openFile(file, editorWindow, FileEditorOpenOptions(requestFocus = true))
+      val place = editorWindow.takeIf { !it.isDisposed }?.tabPlace() ?: inputEventTabPlace()
+      manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, place))
     }
     finally {
       file.putUserData(FileEditorManagerKeys.CLOSING_TO_REOPEN, null)

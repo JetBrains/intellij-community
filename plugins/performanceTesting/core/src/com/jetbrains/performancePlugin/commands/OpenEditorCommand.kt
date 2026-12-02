@@ -8,8 +8,9 @@ import com.intellij.openapi.fileEditor.FileEditorComposite
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.waitForFullyCompleted
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.playback.PlaybackContext
 import com.intellij.openapi.ui.playback.commands.PlaybackCommandCoroutineAdapter
@@ -42,7 +43,7 @@ class OpenEditorCommand(text: String, line: Int) : PlaybackCommandCoroutineAdapt
         ProjectUtil.focusProjectWindow(project, stealFocusIfAppInactive = true)
       }
       measureOpen(path) {
-        manager.openFile(file, FileEditorOpenOptions(requestFocus = true))
+        manager.openFile(EditorOpenRequest(file, EditorTabActivation.FOCUS))
       }
     }
 

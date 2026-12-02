@@ -18,7 +18,9 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions;
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequests;
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation;
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlaces;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
@@ -75,7 +77,8 @@ final class OpenHtmlInEmbeddedBrowserAction extends DumbAwareAction {
             OpenInRightSplitAction.openInRightSplit(project, List.of(file), false);
           }
           else {
-            FileEditorManagerEx.getInstanceEx(project).openFile(file, null, new FileEditorOpenOptions().withReuseOpen());
+            FileEditorManagerEx.getInstanceEx(project)
+              .openFileBlocking(EditorOpenRequests.of(file, EditorTabActivation.SELECT, EditorTabPlaces.inputEventTabPlace(), true));
           }
         });
       }

@@ -23,12 +23,15 @@ import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy
 import com.intellij.openapi.fileEditor.impl.navigateAndSelectEditor
 import com.intellij.openapi.fileEditor.impl.withProgressReport
 import com.intellij.openapi.fileEditor.knownFileType
 import com.intellij.openapi.fileEditor.navigateInProjectView
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.INativeFileType
@@ -503,20 +506,26 @@ private suspend fun openFile(
   }
   // the split is already there, so the request states it explicitly instead of asking for another one
   val targetWindow = rightSplitBatch?.window?.takeIf { !it.isDisposed && !options.openInRightSplit }
-  val composite = fileEditorManager.openFile(
+  val activation = when {
+    !options.requestFocus -> EditorTabActivation.SELECT
+    options.forceFocus -> EditorTabActivation.FORCE_FOCUS
+    else -> EditorTabActivation.FOCUS
+  }
+  val preview = when {
+    options.forcePreviewTab -> EditorTabPreview.FORCED_PREVIEW
+    request.usePreviewTab || options.usePreviewTab -> EditorTabPreview.PREVIEW
+    else -> EditorTabPreview.SETTINGS
+  }
+  // the manager selects a file without an available right split in its window
+  val modePlace = if (options.openInRightSplit) EditorTabPlace.RightSplit else EditorTabPlace.Default
+  val composite = fileEditorManager.openFile(EditorOpenRequest(
     file = file,
-    options = FileEditorOpenOptions(
-      // an open editor of the same file must not win over the split the batch opens into
-      reuseOpen = targetWindow == null && !request.useCurrentWindow,
-      usePreviewTab = request.usePreviewTab || options.usePreviewTab,
-      requestFocus = options.requestFocus,
-      // the manager selects a file without an available right split in its window
-      openMode = if (options.openInRightSplit) FileEditorManagerImpl.OpenMode.RIGHT_SPLIT else FileEditorManagerImpl.OpenMode.DEFAULT,
-      window = targetWindow,
-      forceFocus = options.forceFocus,
-      forcePreviewTab = options.forcePreviewTab,
-    ),
-  )
+    activation = activation,
+    place = targetWindow?.tabPlace() ?: modePlace,
+    // an open editor of the same file must not win over the split the batch opens into
+    reuseOpen = targetWindow == null && !request.useCurrentWindow,
+    preview = preview,
+  ))
 
   val editorComposite = composite as? EditorComposite
   val fileEditors = composite.allEditors

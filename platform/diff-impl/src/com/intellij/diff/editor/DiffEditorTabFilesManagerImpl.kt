@@ -14,10 +14,14 @@ import com.intellij.openapi.fileEditor.FileEditorOpenMode
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.FileOpenedSyncListener
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
-import com.intellij.openapi.fileEditor.ex.buildFileEditorOpenOptions
+import com.intellij.openapi.fileEditor.ex.tabPlace
+import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
+import com.intellij.openapi.fileEditor.workspace.toTabPlace
 import com.intellij.openapi.options.advanced.AdvancedSettingsChangeListener
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -37,16 +41,12 @@ internal class DiffEditorTabFilesManagerImpl(
   override fun showDiffFile(diffFile: VirtualFile, focusEditor: Boolean, openInEditor: Boolean): Array<out FileEditor> {
     val editorManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
     val openMode = if (openInEditor) FileEditorManagerImpl.OpenMode.DEFAULT else FileEditorManagerImpl.OpenMode.NEW_WINDOW
-    val newTab = editorManager.openFile(
+    val newTab = editorManager.openFileBlocking(EditorOpenRequest(
       file = diffFile,
-      window = null,
-      options = FileEditorOpenOptions(
-        openMode = openMode,
-        isSingletonEditorInWindow = true,
-        reuseOpen = true,
-        requestFocus = focusEditor,
-      ),
-    )
+      activation = if (focusEditor) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+      place = openMode.toTabPlace(singleEditor = true),
+      reuseOpen = true,
+    ))
     return newTab.allEditors.toTypedArray()
   }
 
@@ -91,7 +91,9 @@ internal class DiffEditorTabFilesManagerImpl(
 
   private suspend fun openInWindow(diffFile: VirtualFile, request: FileEditorOpenRequest): List<FileEditor> {
     val editorManager = FileEditorManager.getInstanceAsync(project) as FileEditorManagerImpl
-    return editorManager.openFile(diffFile, buildFileEditorOpenOptions(request).copy(isSingletonEditorInWindow = true)).allEditors
+    val requestPlace = request.tabPlace()
+    val place = if (requestPlace is EditorTabPlace.NewWindow) EditorTabPlace.NewWindow(singleEditor = true) else requestPlace
+    return editorManager.openFile(request.toEditorOpenRequest(diffFile, place)).allEditors
   }
 
   override fun isDiffOpenedInWindow(file: VirtualFile): Boolean {

@@ -7,7 +7,9 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.toolWindow.InternalDecoratorImpl
@@ -45,16 +47,10 @@ internal class ToolWindowEditorTabTransferController(private val project: Projec
     }
 
     val file = tabManager.createEditorTabFileForContent(toolWindow.id, content)
-    FileEditorManagerEx.getInstanceEx(project).openFile(
-      file = file,
-      window = window,
-      options = FileEditorOpenOptions(
-        requestFocus = true,
-        // Keep the default: Wait for the editor composite to be fully opened so the check `isFileOpen`
-        // observes the final result rather than racing an asynchronous open.
-        waitForCompositeOpen = true,
-      )
-    )
+    val place = window?.takeIf { !it.isDisposed }?.tabPlace() ?: inputEventTabPlace()
+    // The open waits for the editors, so the `isFileOpen` check below sees the final result and does not race an asynchronous open.
+    val request = EditorOpenRequest(file, EditorTabActivation.FOCUS, place)
+    FileEditorManagerEx.getInstanceEx(project).openFileBlocking(request)
 
     // Restore the content to the tool window if opening the editor tab failed. This is unexpected, but still possible.
     if (!FileEditorManager.getInstance(project).isFileOpen(file)) {

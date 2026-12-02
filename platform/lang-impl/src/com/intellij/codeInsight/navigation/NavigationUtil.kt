@@ -36,7 +36,9 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.openapi.fileTypes.INativeFileType
 import com.intellij.openapi.fileTypes.UnknownFileType
@@ -236,10 +238,10 @@ suspend fun openFileWithPsiElementAsync(element: PsiElement, searchForOpen: Bool
   }
 
   // Content loading may take an indefinite time, there is no way to tell in advance whether a given open
-  // will need it. The blocking openFile(file, window, options) overload waits for the composite to become
+  // will need it. The blocking openFileBlocking(request) waits for the composite to become
   // available via blockingWaitForCompositeFileOpen on the EDT, which keeps the document-load coroutine bound to
   // the EDT pump and prevents the read action from being cancelled. Every open is routed through the suspend
-  // openFile(file, options) overload, which releases the EDT while composite.waitForAvailable() suspends —
+  // openFile(request), which releases the EDT while composite.waitForAvailable() suspends —
   // the load stays cancellable
   return navigateWithoutCommand(element, openAsNative, searchForOpen, requestFocus, commandProcessor,
                                 registerUndo = hasDecompiler)
@@ -360,9 +362,10 @@ private suspend fun activatePsiElementIfOpenAsync(element: PsiElement, searchFor
   val (navigationElement, vFile) = resolved
   val fileEditorManager = FileEditorManagerEx.getInstanceEx(element.project)
   val wasAlreadyOpen = fileEditorManager.isFileOpen(vFile)
-  val openOptions = FileEditorOpenOptions(requestFocus = requestFocus, reuseOpen = searchForOpen)
+  val activation = if (requestFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT
+  val openRequest = EditorOpenRequest(vFile, activation, reuseOpen = searchForOpen)
   if (!wasAlreadyOpen) {
-    fileEditorManager.openFile(file = vFile, options = openOptions)
+    fileEditorManager.openFile(openRequest)
   }
 
   // After the file is opened (mirror is now available), compute textRange.
@@ -376,7 +379,7 @@ private suspend fun activatePsiElementIfOpenAsync(element: PsiElement, searchFor
         if (range.containsOffset(offset)) {
           if (wasAlreadyOpen) {
             // select the file — composite is already open, the blocking call returns immediately
-            fileEditorManager.openFile(file = vFile, window = null, options = openOptions)
+            fileEditorManager.openFileBlocking(EditorOpenRequest(vFile, activation, inputEventTabPlace(), reuseOpen = searchForOpen))
           }
           return@withContext true
         }
@@ -431,7 +434,7 @@ private fun doActivatePsiElementIfOpen(element: PsiElement, searchForOpen: Boole
 
   val fileEditorManager = FileEditorManagerEx.getInstanceEx(element.project)
   val wasAlreadyOpen = fileEditorManager.isFileOpen(vFile)
-  val openOptions = FileEditorOpenOptions(requestFocus = requestFocus, reuseOpen = searchForOpen)
+  val activation = if (requestFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT
   if (!wasAlreadyOpen) {
     if (hasBinaryDecompiler(element)) {
       val success = ProgressManager.getInstance().runProcessWithProgressSynchronously(
@@ -441,7 +444,7 @@ private fun doActivatePsiElementIfOpen(element: PsiElement, searchForOpen: Boole
         IdeBundle.message("progress.title.preparing.navigation"), true, element.project)
       if(!success) return false
     }
-    fileEditorManager.openFile(file = vFile, window = null, options = openOptions)
+    fileEditorManager.openFileBlocking(EditorOpenRequest(vFile, activation, inputEventTabPlace(), reuseOpen = searchForOpen))
   }
 
   val range = element.textRange ?: return false
@@ -452,7 +455,7 @@ private fun doActivatePsiElementIfOpen(element: PsiElement, searchForOpen: Boole
       if (range.containsOffset(offset)) {
         if (wasAlreadyOpen) {
           // select the file
-          fileEditorManager.openFile(file = vFile, window = null, options = openOptions)
+          fileEditorManager.openFileBlocking(EditorOpenRequest(vFile, activation, inputEventTabPlace(), reuseOpen = searchForOpen))
         }
         return true
       }

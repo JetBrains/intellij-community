@@ -8,7 +8,8 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.EmptyRunnable
 import com.intellij.openapi.vfs.StandardFileSystems
@@ -59,7 +60,11 @@ class NewDocumentHistoryTest {
     val file = getFile("/src/1.txt")!!
     val manager = FileEditorManagerEx.getInstanceEx(project)
     withContext(Dispatchers.EDT) {
-      val editors = manager.openFile(file = file, window = null, options = FileEditorOpenOptions(requestFocus = true)).allEditors
+      val editors = manager.openFileBlocking(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS
+        )
+      ).allEditors
       assertThat(editors).hasSize(2)
       assertThat(manager.getSelectedEditor(file)?.name).isEqualTo("Text")
 

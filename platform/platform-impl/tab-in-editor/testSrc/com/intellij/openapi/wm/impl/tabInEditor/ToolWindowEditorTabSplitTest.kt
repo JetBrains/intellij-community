@@ -22,8 +22,10 @@ import com.intellij.openapi.fileEditor.FileEditorProviderBean
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.FileEditorSplitCopy
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
@@ -128,7 +130,7 @@ class ToolWindowEditorTabSplitTest {
   private fun openTab(content: Content = createTabContent()): Pair<ToolWindowEditorTabFile, EditorWindow> {
     val file = createTabFile(project, toolWindowId, content).also { tabFiles += it }
     // Wait for the composite, so the editor of the tab is available to the action event.
-    manager.openFile(file, window = null, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = true))
+    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS))
     val window = requireNotNull(manager.currentWindow)
     assertThat(manager.getSelectedEditor(file)).isInstanceOf(ToolWindowEditorTabFileEditor::class.java)
     assertThat(window.fileList).containsExactly(file)
@@ -301,8 +303,8 @@ class ToolWindowEditorTabSplitTest {
       val content = createTabContent(displayName = "original")
       val (file, window) = openTab(content)
       val plainFile = LightVirtualFile("plain.txt")
-      manager.openFile(plainFile, window = window, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = true))
-      manager.openFile(file, window = window, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = true))
+      manager.openFileBlocking(EditorOpenRequest(plainFile, EditorTabActivation.FOCUS, window.tabPlace()))
+      manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.FOCUS, window.tabPlace()))
       // No context menu is open, so the context tab of the window is its selected tab.
       assertThat(window.getContextFile()).isEqualTo(file)
 
@@ -322,7 +324,7 @@ class ToolWindowEditorTabSplitTest {
       val support = registerSupport { createTabContent(displayName = "copy") }
       val (file, window) = openTab()
       val plainFile = LightVirtualFile("plain.txt")
-      manager.openFile(plainFile, window = window, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = true))
+      manager.openFileBlocking(EditorOpenRequest(plainFile, EditorTabActivation.FOCUS, window.tabPlace()))
       assertThat(window.getContextFile()).isEqualTo(plainFile)
 
       val event = createEvent(window, manager.getSelectedEditor(file))
@@ -388,11 +390,11 @@ class ToolWindowEditorTabSplitTest {
       val content = createTabContent(displayName = "original")
       val (file, window) = openTab(content)
 
-      val composite = manager.openFile(file, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      val composite = manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
 
       assertThat(support.splitRequests).containsExactly(content)
       assertThat(manager.windows).hasSize(2)
@@ -412,11 +414,11 @@ class ToolWindowEditorTabSplitTest {
       val content = createTabContent(displayName = "original")
       val (file, window) = openTab(content)
 
-      val composite = manager.openFile(file, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      val composite = manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
 
       assertThat(support.splitRequests).containsExactly(content)
       assertThat(manager.windows).containsExactly(window)
@@ -430,24 +432,24 @@ class ToolWindowEditorTabSplitTest {
     timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
       val support = registerSupport { createTabContent(displayName = "copy") }
       val plainFile = LightVirtualFile("plain.txt")
-      manager.openFile(plainFile, window = null, options = FileEditorOpenOptions(requestFocus = true, waitForCompositeOpen = true))
+      manager.openFileBlocking(EditorOpenRequest(plainFile, EditorTabActivation.FOCUS))
       val leftWindow = requireNotNull(manager.currentWindow)
       val content = createTabContent(displayName = "original")
       val file = createTabFile(project, toolWindowId, content).also { tabFiles += it }
-      manager.openFile(file, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
       val rightWindow = manager.windows.single { it !== leftWindow }
       assertThat(rightWindow.fileList).containsExactly(file)
       manager.currentWindow = leftWindow
 
-      val composite = manager.openFile(file, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      val composite = manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
 
       assertThat(support.splitRequests).isEmpty()
       assertThat(manager.windows).containsExactlyInAnyOrder(leftWindow, rightWindow)
@@ -462,20 +464,20 @@ class ToolWindowEditorTabSplitTest {
       val content = createTabContent(displayName = "original")
       val (file, leftWindow) = openTab(content)
       val plainFile = LightVirtualFile("plain.txt")
-      manager.openFile(plainFile, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      manager.openFile(
+        EditorOpenRequest(
+          plainFile, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
       val rightWindow = manager.windows.single { it !== leftWindow }
       assertThat(rightWindow.fileList).containsExactly(plainFile)
       manager.currentWindow = rightWindow
 
-      val composite = manager.openFile(file, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      val composite = manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
 
       assertThat(support.splitRequests).isEmpty()
       assertThat(manager.windows).containsExactlyInAnyOrder(leftWindow, rightWindow)
@@ -540,11 +542,11 @@ class ToolWindowEditorTabSplitTest {
       val content = createTabContent(displayName = "original")
       val (file, window) = openTab(content)
       val plainFile = LightVirtualFile("plain.txt")
-      manager.openFile(plainFile, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      manager.openFile(
+        EditorOpenRequest(
+          plainFile, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
       val oppositeWindow = manager.windows.single { it !== window }
       val openInOppositeGroup = requireNotNull(ActionManager.getInstance().getAction("OpenEditorInOppositeTabGroup"))
       val event = createWindowFileEvent(openInOppositeGroup, file, window)
@@ -568,11 +570,11 @@ class ToolWindowEditorTabSplitTest {
       val content = createTabContent(displayName = "original")
       val (file, window) = openTab(content)
       val plainFile = LightVirtualFile("plain.txt")
-      manager.openFile(plainFile, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = true,
-      ))
+      manager.openFile(
+        EditorOpenRequest(
+          plainFile, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit
+        )
+      )
       val oppositeWindow = manager.windows.single { it !== window }
       val openInOppositeGroup = requireNotNull(ActionManager.getInstance().getAction("OpenEditorInOppositeTabGroup"))
       val event = createWindowFileEvent(openInOppositeGroup, file, window)
@@ -619,11 +621,11 @@ class ToolWindowEditorTabSplitTest {
       val provider = PendingFileEditorProvider { it is ToolWindowEditorTabFile && it !== file }
       FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(provider), disposable)
 
-      manager.openFile(file, FileEditorOpenOptions(
-        requestFocus = true,
-        openMode = FileEditorManagerImpl.OpenMode.RIGHT_SPLIT,
-        waitForCompositeOpen = false,
-      ))
+      manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.FOCUS, EditorTabPlace.RightSplit, waitForAvailability = false
+        )
+      )
       val copyWindow = manager.windows.single { it !== window }
       val copy = (copyWindow.fileList.single() as ToolWindowEditorTabFile).also { tabFiles += it }
       // The composite of the copy is open, so the open of the split copy did not release the copy.

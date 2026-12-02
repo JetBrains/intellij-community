@@ -9,6 +9,8 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.CompositeTabIconHolderCreator
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsContexts
@@ -158,7 +160,13 @@ internal class EditorCompositeInitializationTest {
       disposable,
     )
 
-    val result = runCatching { manager.openFile(file, FileEditorOpenOptions()) }
+    val result = runCatching {
+      manager.openFile(
+        EditorOpenRequest(
+          file, EditorTabActivation.SELECT
+        )
+      )
+    }
     assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java).hasMessage("tab mount failed")
     val composite = checkNotNull(failedComposite)
     composite.availableJob.join()

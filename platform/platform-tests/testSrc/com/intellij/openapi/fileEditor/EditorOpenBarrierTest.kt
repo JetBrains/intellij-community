@@ -23,8 +23,9 @@ import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.EditorOpenTracker
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.FileEditorProviderManagerImpl
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -523,7 +524,7 @@ class EditorOpenBarrierTest {
     // a window must exist before the non-waiting open below
     manager.openFile(createFile("2.txt"), false)
     val window = checkNotNull(manager.currentWindow)
-    manager.openFileImpl2(window, file, FileEditorOpenOptions(waitForCompositeOpen = false))
+    manager.openFileBlocking(EditorOpenRequest(file, EditorTabActivation.SELECT, window.tabPlace(), waitForAvailability = false))
 
     creationStarted.await()
     assertThat(EditorOpenTracker.getInstance(project).pendingEditorOpen().isCompleted).isFalse()

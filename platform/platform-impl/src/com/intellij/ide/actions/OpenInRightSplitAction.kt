@@ -19,7 +19,9 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -124,11 +126,12 @@ class OpenInRightSplitAction : AnAction(), DumbAware, ActionRemoteBehaviorSpecif
 
       val editorWindow = fileEditorManager.splitters.openInRightSplit(file, requestFocus)
       if (editorWindow == null) {
-        element?.navigate(requestFocus) ?: fileEditorManager.openFile(
+        element?.navigate(requestFocus) ?: fileEditorManager.openFileBlocking(EditorOpenRequest(
           file = file,
-          window = null,
-          options = FileEditorOpenOptions(requestFocus = requestFocus, waitForCompositeOpen = false),
-        )
+          activation = if (requestFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+          place = inputEventTabPlace(),
+          waitForAvailability = false,
+        ))
         return null
       }
 

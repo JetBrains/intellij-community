@@ -1461,7 +1461,7 @@ open class FileEditorManagerImpl(
     val file = request.file
     if (!canOpenInSplit(this, file, allowSplitCopy = false)) {
       // the file has one editor, so the right split shows its copy
-      openSplitCopyInRightSplit(file, options)?.let {
+      openSplitCopyInRightSplit(request)?.let {
         return it
       }
       // without a copy, the open editor is selected in its window
@@ -1497,19 +1497,24 @@ open class FileEditorManagerImpl(
   }
 
   /**
-   * Opens the [FileEditorSplitCopy] of [file] in the right split and returns the composite of the copy.
+   * Opens the [FileEditorSplitCopy] of the file of [request] in the right split and returns the composite of the copy.
    *
-   * Returns `null` if [findLastSiblingWithFile] finds a group that shows [file], if [file] has no split copy,
+   * Returns `null` if [findLastSiblingWithFile] finds a group that shows the file, if the file has no split copy,
    * or if the copy does not open.
    */
   @RequiresEdt
-  private fun openSplitCopyInRightSplit(file: VirtualFile, options: FileEditorOpenOptions): FileEditorComposite? {
+  private fun openSplitCopyInRightSplit(request: EditorOpenRequest): FileEditorComposite? {
+    val file = request.file
     val window = splitters.currentWindow ?: return null
     if (findLastSiblingWithFile(window, file) != null) {
       return null
     }
     return FileEditorSplitCopy.open(project, file) { copy ->
-      window.owner.openInRightSplit(copy, options)?.composites()?.firstOrNull { it.file == copy }
+      window.owner.openInRightSplit(
+        request.copy(
+          file = copy
+        )
+      )?.composites()?.firstOrNull { it.file == copy }
     }
   }
 
