@@ -3,14 +3,15 @@ package com.intellij.diff.merge
 
 import com.intellij.diff.contents.DocumentContent
 import com.intellij.diff.fragments.MergeLineFragment
+import com.intellij.diff.fragments.MergeLineFragmentImpl
 import com.intellij.diff.merge.LangSpecificMergeConflictResolverWrapper.CoroutineScopeService.Companion.scope
 import com.intellij.diff.tools.util.text.LineOffsets
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.diff.util.MergeConflictResolutionStrategy
+import com.intellij.diff.util.ThreeSide
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
@@ -67,10 +68,15 @@ class LangSpecificMergeConflictResolverWrapper(private val project: Project?, co
                          scheduleRediff: Runnable) {
     val localMergeChangeList = mergeChangeList.toList()
     if (!isAvailable() || project == null || !hasChunksInitiallyResolved || localMergeChangeList.size != resolvedChanges.size) return
+    val lineFragmentList = localMergeChangeList.map { change ->
+      MergeLineFragmentImpl(change.getStartLine(ThreeSide.LEFT), change.getEndLine(ThreeSide.LEFT),
+                            change.resultStartLine, change.resultEndLine,
+                            change.getStartLine(ThreeSide.RIGHT), change.getEndLine(ThreeSide.RIGHT))
+    }
+    val textList = fileList.map { it.fileDocument.immutableCharSequence }
     project.scope.coroutineContext.cancelChildren()
     project.scope.launch(ModalityState.defaultModalityState().asContextElement()) {
-      val lineOffsetsList = readAction { fileList.map { LineOffsetsUtil.create(it.fileDocument) } }
-      val lineFragmentList = localMergeChangeList.map { it.fragment }
+      val lineOffsetsList = textList.map(LineOffsetsUtil::create)
 
       calculateConflicts(lineOffsetsList, lineFragmentList, fileList)
 

@@ -9,17 +9,24 @@ import com.intellij.diff.merge.TextMergeChange
 import com.intellij.diff.tools.util.text.LineOffsets
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.diff.util.LineRange
+import com.intellij.diff.util.MergeConflictType
 import com.intellij.diff.util.ThreeSide
 import com.intellij.lang.properties.psi.codeStyle.PropertiesCodeStyleSettings
 import com.intellij.openapi.application.PluginPathManager
 import com.intellij.openapi.command.UndoConfirmationPolicy
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.LineTokenizer
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.util.containers.ContainerUtil
 import it.unimi.dsi.fastutil.ints.IntList
 
 
@@ -272,14 +279,72 @@ class PropertiesMergeConflictResolverTest : BasePlatformTestCase() {
     }
   }
 
+  fun testRecomputeAfterResultShrinks() {
+    val fragmentWithMetaDataList = listOf(
+      MergeLineFragmentWithMetaData.create(1, 2, 1, 1, 1, 2, true),
+      MergeLineFragmentWithMetaData.create(7, 8, 6, 7, 7, 8, false),
+    )
+    val fileList = configureFiles()
+    val resultDocument = fileList[1].fileDocument
+    val model = MockMergeThreeSideModel(project, resultDocument, fragmentWithMetaDataList)
+    Disposer.register(testRootDisposable, model)
+    val resolver = createResolver(fileList, fragmentWithMetaDataList)
+
+    // Remove "third=3" and "fourth=4", so the result has fewer lines than the base end line of the second conflict.
+    WriteCommandAction.runWriteCommandAction(project) {
+      resultDocument.deleteString(resultDocument.getLineStartOffset(2), resultDocument.getLineStartOffset(4))
+    }
+    PsiDocumentManager.getInstance(project).commitDocument(resultDocument)
+
+    val changeList = fragmentWithMetaDataList.mapIndexed { index, fragmentMetaData ->
+      TextMergeChange(index, false, fragmentMetaData.fragment, MergeConflictType(MergeConflictType.Type.CONFLICT, true, true, null), model)
+    }
+    val errorList = ContainerUtil.createConcurrentList<Throwable>()
+    var isRecomputed = false
+    LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+        errorList.add(t ?: AssertionError(message))
+        return Action.NONE
+      }
+    }) {
+      resolver.updateHighlighting(fileList, changeList, emptyMap(), scheduleRediff = { isRecomputed = true })
+      PlatformTestUtil.waitWithEventsDispatching("The recompute did not finish", { isRecomputed || errorList.isNotEmpty() }, 10)
+    }
+
+    errorList.firstOrNull()?.let { throw it }
+    assertTrue(resolver.canResolveConflictSemantically(0))
+    assertFalse(resolver.canResolveConflictSemantically(1))
+  }
+
   private fun doTest(fragmentWithMetaDataList: List<MergeLineFragmentWithMetaData> = emptyList()) {
-    val prefix = getTestName(true)
-    val fileList = myFixture.configureByFiles("$prefix/left.properties", "$prefix/base.properties", "$prefix/right.properties").toList()
+    val fileList = configureFiles()
 
     val baseFile = fileList[1]
     val model = MockMergeThreeSideModel(project, baseFile.fileDocument, fragmentWithMetaDataList)
     Disposer.register(testRootDisposable, model)
 
+    val resolver = createResolver(fileList, fragmentWithMetaDataList)
+
+    fragmentWithMetaDataList.forEachIndexed { index, fragmentMetaData ->
+      assertEquals(fragmentMetaData.canResolve, resolver.canResolveConflictSemantically(index))
+      if (fragmentMetaData.canResolve) {
+        modifyDocumentWithChange(resolver, model, index)
+      }
+    }
+
+    myFixture.openFileInEditor(baseFile.virtualFile)
+    myFixture.checkResultByFile("${getTestName(true)}/result.properties")
+  }
+
+  private fun configureFiles(): List<PsiFile> {
+    val prefix = getTestName(true)
+    return myFixture.configureByFiles("$prefix/left.properties", "$prefix/base.properties", "$prefix/right.properties").toList()
+  }
+
+  private fun createResolver(
+    fileList: List<PsiFile>,
+    fragmentWithMetaDataList: List<MergeLineFragmentWithMetaData>,
+  ): LangSpecificMergeConflictResolverWrapper {
     val diffContentFactory = DiffContentFactory.getInstance()
 
     val diffContentList = fileList.map {
@@ -293,16 +358,7 @@ class PropertiesMergeConflictResolverTest : BasePlatformTestCase() {
     runWithModalProgressBlocking(project, "") {
       resolver.init(lineOffsets, fragmentWithMetaDataList.map { it.fragment }, fileList)
     }
-
-    fragmentWithMetaDataList.forEachIndexed { index, fragmentMetaData ->
-      assertEquals(fragmentMetaData.canResolve, resolver.canResolveConflictSemantically(index))
-      if (fragmentMetaData.canResolve) {
-        modifyDocumentWithChange(resolver, model, index)
-      }
-    }
-
-    myFixture.openFileInEditor(baseFile.virtualFile)
-    myFixture.checkResultByFile("$prefix/result.properties")
+    return resolver
   }
 
   private fun modifyDocumentWithChange(
