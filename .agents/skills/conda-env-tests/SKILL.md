@@ -11,8 +11,8 @@ One file holds every conda pin:
 
 `community/python/python-test-env/common/src/com/intellij/python/test/env/common/PredefinedPyEnvironments.kt`
 
-`CONDA` is the default. `@PyEnvTestCaseWithConda` and `LocalCondaRule` use it. A bump moves `CONDA`
-only. No test uses `CONDA_24` or `CONDA_25`.
+`CONDA` is the default. `@PyEnvTestCaseWithConda` uses it, and so does `localCondaFixture()` in
+`community/python/tests/env`. A bump moves `CONDA` only. No test uses `CONDA_24` or `CONDA_25`.
 
 The provider builds the download URL from the pin. It verifies no checksum, and it accepts the
 terms of service of the Anaconda channels:
