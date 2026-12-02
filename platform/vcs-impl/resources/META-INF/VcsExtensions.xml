@@ -389,6 +389,8 @@
     <applicationService serviceInterface="com.intellij.platform.vcs.impl.shared.rpc.ChangesViewInclusionModelApi"
                         serviceImplementation="com.intellij.vcs.changes.ChangesViewInclusionModelApiImpl"/>
 
+    <applicationService serviceInterface="com.intellij.openapi.vcs.changes.ui.ChangeDiffRequestProducerFactory"
+                        serviceImplementation="com.intellij.openapi.vcs.changes.actions.diff.ChangeDiffRequestProducerFactoryImpl"/>
     <applicationService serviceImplementation="com.intellij.openapi.vcs.changes.ui.BackendChangesTreeCompatibilityProvider"
                         serviceInterface="com.intellij.openapi.vcs.changes.ChangesTreeCompatibilityProvider" open="true"/>
 

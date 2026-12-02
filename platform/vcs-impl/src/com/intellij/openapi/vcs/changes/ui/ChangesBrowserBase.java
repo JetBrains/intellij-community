@@ -25,7 +25,6 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.DiffPreview;
-import com.intellij.openapi.vcs.changes.actions.diff.ChangeDiffRequestProducer;
 import com.intellij.ui.IdeBorderFactory;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.SideBorder;
@@ -166,8 +165,9 @@ public abstract class ChangesBrowserBase extends JPanel implements UiCompatibleD
 
 
   protected @Nullable ChangeDiffRequestChain.Producer getDiffRequestProducer(@NotNull Object userObject) {
-    if (userObject instanceof Change) {
-      return ChangeDiffRequestProducer.create(myProject, (Change)userObject);
+    if (userObject instanceof Change change) {
+      ChangeDiffRequestProducerFactory factory = ChangeDiffRequestProducerFactory.getInstance();
+      return factory != null ? factory.create(myProject, change) : null;
     }
     return null;
   }
