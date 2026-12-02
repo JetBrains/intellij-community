@@ -60,8 +60,9 @@ public class FSRecordsImpl_MultiThreaded_Test {
   @Test
   public void concurrentlyInsertedRoots_AreStillConsistent() throws Exception {
     int CPUs = Runtime.getRuntime().availableProcessors();
-    int totalRoots = 100_000;//too many roots could exceed attribute storage max record size
-    int rootsPerThread = totalRoots / CPUs;
+    int maxTotalRoots = 100_000;//too many roots could exceed attribute storage max record size
+    int rootsPerThread = maxTotalRoots / CPUs;
+    int totalRoots = rootsPerThread * CPUs;
     ExecutorService pool = Executors.newFixedThreadPool(CPUs);
     try {
       List<Future<List<String>>> futures  = IntStream.range(0, CPUs)
