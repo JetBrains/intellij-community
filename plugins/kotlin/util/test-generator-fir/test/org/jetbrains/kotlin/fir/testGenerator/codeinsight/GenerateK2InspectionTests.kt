@@ -43,6 +43,7 @@ internal fun MutableTWorkspace.generateK2InspectionTests() {
             model("${idea}/inspectionsLocal/doubleBang")
             model("${idea}/inspectionsLocal/doubleNegation")
             model("${idea}/inspectionsLocal/emptyRange")
+            model("${idea}/inspectionsLocal/removeEmptyPrimaryConstructor")
             model("${idea}/inspectionsLocal/safeCastWithReturn")
             model("${idea}/intentions/removeExplicitSuperQualifier")
             model("${idea}/intentions/destructuringInLambda")

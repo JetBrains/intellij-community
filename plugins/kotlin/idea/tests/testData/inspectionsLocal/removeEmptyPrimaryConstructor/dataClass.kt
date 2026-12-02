@@ -1,4 +1,4 @@
-// IS_APPLICABLE: false
+// PROBLEM: none
 // ERROR: Data class must have at least one primary constructor parameter
 // K2_ERROR: DATA_CLASS_WITHOUT_PARAMETERS
 

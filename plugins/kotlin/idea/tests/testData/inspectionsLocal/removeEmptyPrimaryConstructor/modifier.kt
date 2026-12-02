@@ -1,3 +1,3 @@
-// IS_APPLICABLE: false
+// PROBLEM: none
 
 class Foo private constructor()<caret>
