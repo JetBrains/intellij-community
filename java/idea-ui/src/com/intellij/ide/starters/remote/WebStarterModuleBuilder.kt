@@ -268,11 +268,11 @@ abstract class WebStarterModuleBuilder : ModuleBuilder() {
   override fun setupRootModel(modifiableRootModel: ModifiableRootModel) {
     val sdk = setupNewModuleJdk(modifiableRootModel, moduleJdk, starterContext.isCreatingNewProject)
     val moduleExt = modifiableRootModel.getModuleExtension(LanguageLevelModuleExtension::class.java)
-    if (moduleExt != null && sdk != null) {
+    if (moduleExt != null) {
       val languageLevel = starterContext.languageLevel
       if (languageLevel != null) {
         val selectedVersion = JavaSdkVersion.fromVersionString(languageLevel.id)
-        val sdkVersion = JavaSdk.getInstance().getVersion(sdk)
+        val sdkVersion = starterContext.jdkIntent.javaVersion?.let(JavaSdkVersion::fromJavaVersion) ?: sdk?.let { JavaSdk.getInstance().getVersion(it) }
         if (selectedVersion != null && sdkVersion != null && sdkVersion.isAtLeast(selectedVersion)) {
           moduleExt.languageLevel = selectedVersion.maxLanguageLevel
         }

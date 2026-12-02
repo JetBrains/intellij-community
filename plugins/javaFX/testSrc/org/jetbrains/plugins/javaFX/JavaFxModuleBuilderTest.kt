@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.javaFX
 
+import com.intellij.ide.projectWizard.ProjectWizardJdkIntent
 import com.intellij.ide.starters.local.StarterModuleBuilder.Companion.setupTestModule
 import com.intellij.ide.starters.shared.GRADLE_PROJECT
 import com.intellij.ide.starters.shared.GROOVY_STARTER_LANGUAGE
@@ -12,6 +13,7 @@ import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.javaFX.wizard.JavaFxModuleBuilder
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @TestApplication
@@ -327,6 +329,24 @@ class JavaFxModuleBuilderTest {
       rootProject.name = "demo"
 
     """.trimIndent())
+  }
+
+  @Test
+  fun selectedJdkVersionWinsOverModuleJdk() {
+    // The module JDK of the fixture is Java 11. The wizard selection is a JDK 26 that is not on the disk.
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = JAVA_STARTER_LANGUAGE
+      projectType = MAVEN_PROJECT
+      testFramework = JUNIT_TEST_RUNNER
+      isCreatingNewProject = true
+      jdkIntent = ProjectWizardJdkIntent.DetectedJdk("26.0.1", "/missing/jdk-26", false)
+    }
+
+    fixture.configureFromTempProjectFile("pom.xml")
+    val pom = fixture.file.text
+    for (expected in listOf("<source>26</source>", "<target>26</target>", "<version>27.0.1.1</version>")) {
+      assertTrue(pom.contains(expected)) { "pom.xml has no '$expected':\n$pom" }
+    }
   }
 
   private fun expectFile(path: String, content: String) {

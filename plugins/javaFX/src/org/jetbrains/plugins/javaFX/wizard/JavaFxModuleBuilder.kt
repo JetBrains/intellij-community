@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.javaFX.wizard
 
 import com.intellij.icons.AllIcons
@@ -24,7 +24,6 @@ import com.intellij.ide.starters.shared.StarterLanguage
 import com.intellij.ide.starters.shared.StarterProjectType
 import com.intellij.ide.starters.shared.StarterTestRunner
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.util.lang.JavaVersion
@@ -115,8 +114,7 @@ internal class JavaFxModuleBuilder : StarterModuleBuilder() {
   override fun getGeneratorContextProperties(sdk: Sdk?, dependencyConfig: DependencyConfig): Map<String, String> {
     val properties = HashMap(super.getGeneratorContextProperties(sdk, dependencyConfig))
 
-    val sdkVersion = sdk?.let { JavaSdk.getInstance().getVersion(it) }
-    val sdkFeatureVersion = sdkVersion?.maxLanguageLevel?.feature()
+    val sdkFeatureVersion = selectedJdkVersion?.maxLanguageLevel?.feature()
 
     if (sdkFeatureVersion == null) {
       properties["javafx.version"] = getUnknownFxVersion(dependencyConfig)
