@@ -37,13 +37,20 @@ class UnindexedFilesFinder(
     FileBasedIndexInfrastructureExtension.EP_NAME.extensionList.mapNotNull { it.createFileIndexingStatusProcessor(project) }
   private val shouldProcessUpToDateFiles: Boolean = stateProcessors.any { it.shouldProcessUpToDateFiles() }
 
-  private class UnindexedFileStatusBuilder(val applicationMode: FileIndexingResult.ApplicationMode) {
-    var shouldIndex: Boolean = false
-    var indexesWereProvidedByInfrastructureExtension: Boolean = false
-    var timeTotalEvaluation: Long = 0
+  /** The evaluation times of one file. A restart of the read action adds to the same times. */
+  private class UnindexedFileEvaluationTimes {
     var timeProcessingUpToDateFiles: Long = 0
     var timeUpdatingContentLessIndexes: Long = 0
     var timeIndexingWithoutContentViaInfrastructureExtension: Long = 0
+  }
+
+  private class UnindexedFileStatusBuilder(
+    val applicationMode: FileIndexingResult.ApplicationMode,
+    val times: UnindexedFileEvaluationTimes = UnindexedFileEvaluationTimes(),
+  ) {
+    var shouldIndex: Boolean = false
+    var indexesWereProvidedByInfrastructureExtension: Boolean = false
+    var timeTotalEvaluation: Long = 0
     var indexInfrastructureExtensionInvalidated: Boolean = false
     var mayMarkFileIndexed: Boolean = true
 
@@ -73,9 +80,9 @@ class UnindexedFilesFinder(
       UnindexedFileStatus(
         shouldIndex,
         indexesWereProvidedByInfrastructureExtension,
-        timeProcessingUpToDateFiles,
-        timeUpdatingContentLessIndexes,
-        timeIndexingWithoutContentViaInfrastructureExtension,
+        times.timeProcessingUpToDateFiles,
+        times.timeUpdatingContentLessIndexes,
+        times.timeIndexingWithoutContentViaInfrastructureExtension,
         timeTotalEvaluation
       )
 
@@ -140,13 +147,14 @@ class UnindexedFilesFinder(
     // snapshot after the file type detection, which can update the file mod count:
     // if file changes while being processed, we can detect this on the following scanning
     val indexingStamp = indexingRequest.getFileIndexingStamp(file)
+    val times = UnindexedFileEvaluationTimes()
     return readActionUndispatched {
       if (project.isDisposed || !file.isValid) {
         return@readActionUndispatched null
       }
       val fileType = if (checker.get()) cachedFileType else null
 
-      val fileStatusBuilder = UnindexedFileStatusBuilder(applicationMode)
+      val fileStatusBuilder = UnindexedFileStatusBuilder(applicationMode, times)
 
       val indexedFile = IndexedFileImpl(file, fileType, project)
       val inputId = FileBasedIndex.getFileId(file)
@@ -206,7 +214,7 @@ class UnindexedFilesFinder(
               }
               finally {
                 if (contentlessStartTime >= 0) {
-                  fileStatusBuilder.timeUpdatingContentLessIndexes += System.nanoTime() - contentlessStartTime
+                  fileStatusBuilder.times.timeUpdatingContentLessIndexes += System.nanoTime() - contentlessStartTime
                 }
               }
             }
@@ -229,7 +237,7 @@ class UnindexedFilesFinder(
                 fileStatusBuilder.appliers.forEach { it.apply() }
               }
               finally {
-                fileStatusBuilder.timeUpdatingContentLessIndexes += System.nanoTime() - applyingStart
+                fileStatusBuilder.times.timeUpdatingContentLessIndexes += System.nanoTime() - applyingStart
               }
               finishGettingStatus(file, indexedFile, inputId, fileStatusBuilder, indexingStamp)
             }
@@ -269,7 +277,7 @@ class UnindexedFilesFinder(
             }
           }
           finally {
-            fileStatusBuilder.timeProcessingUpToDateFiles += System.nanoTime() - nowTime
+            fileStatusBuilder.times.timeProcessingUpToDateFiles += System.nanoTime() - nowTime
           }
         }
       }
@@ -351,7 +359,7 @@ class UnindexedFilesFinder(
       }
     }
     finally {
-      fileStatusBuilder.timeProcessingUpToDateFiles += System.nanoTime() - nowTime
+      fileStatusBuilder.times.timeProcessingUpToDateFiles += System.nanoTime() - nowTime
     }
   }
 
@@ -378,7 +386,7 @@ class UnindexedFilesFinder(
         tryIndexWithoutContentViaInfrastructureExtension(indexedFile, inputId, indexId)
       }
       finally {
-        fileStatusBuilder.timeIndexingWithoutContentViaInfrastructureExtension += System.nanoTime() - nowTime
+        fileStatusBuilder.times.timeIndexingWithoutContentViaInfrastructureExtension += System.nanoTime() - nowTime
       }
       if (wasIndexedByInfrastructure) {
         fileStatusBuilder.indexesWereProvidedByInfrastructureExtension = true
