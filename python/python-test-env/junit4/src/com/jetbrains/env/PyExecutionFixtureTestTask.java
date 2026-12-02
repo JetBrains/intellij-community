@@ -17,7 +17,6 @@ import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.RefreshQueueImpl;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.builders.ModuleFixtureBuilder;
@@ -135,8 +134,6 @@ public abstract class PyExecutionFixtureTestTask extends PyTestTask {
 
   @Override
   public void setUp(final String testName) throws Exception {
-    // The light project of an earlier test closes, so the next light test gets a new one.
-    EdtTestUtil.runInEdtAndWait(() -> LightPlatformTestCase.closeAndDeleteProject());
     final IdeaTestFixtureFactory fixtureFactory = IdeaTestFixtureFactory.getFixtureFactory();
     fixtureFactory.registerFixtureBuilder(MyModuleFixtureBuilder.class, MyModuleFixtureBuilderImpl.class);
     final TestFixtureBuilder<IdeaProjectTestFixture> fixtureBuilder =
