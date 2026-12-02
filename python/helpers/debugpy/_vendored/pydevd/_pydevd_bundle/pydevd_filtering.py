@@ -187,6 +187,12 @@ class FilesFiltering(object):
                 roots.append(site_paths)
 
         for path in sys.path:
+            # JetBrains extension (PY-92065): sys.path can hold a pathlib.Path, so the root becomes a str
+            # and the sort below compares str to str only.
+            try:
+                path = os.fspath(path)
+            except TypeError:
+                continue
             if os.path.exists(path) and os.path.basename(path) in ("site-packages", "pip-global"):
                 roots.append(path)
 
