@@ -18,7 +18,6 @@ import com.intellij.openapi.projectRoots.impl.jdkDownloader.JdkPredicate;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
@@ -28,14 +27,18 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaDocumentedElement;
 import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiModifierList;
+import com.intellij.psi.PsiPackage;
+import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.searches.AllClassesSearch;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.ObjectUtils;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -114,7 +117,9 @@ final class JavaDocInfoGeneratorJdkTest {
       ensureJdkHasJavadocSources(project);
 
       var sdk = ProjectRootManager.getInstance(project).getProjectSdk();
-      var scope = new JdkScope(project, sdk.getRootProvider().getFiles(OrderRootType.CLASSES), VirtualFile.EMPTY_ARRAY, sdk.getName());
+      var rootProvider = sdk.getRootProvider();
+      var scope = new JdkScope(project, rootProvider.getFiles(OrderRootType.CLASSES), rootProvider.getFiles(OrderRootType.SOURCES), sdk.getName());
+      // Go through the classes
       AllClassesSearch.search(scope, project).forEach(psiClass -> {
         if (collector.isLimitReached()) return false;
         if (shouldTestClass(psiClass)) {
@@ -125,6 +130,17 @@ final class JavaDocInfoGeneratorJdkTest {
           for (var field : filterPrivate(psiClass.getFields())) {
             if (!testDocumentation(project, field, collector)) return false;
           }
+        }
+        return !collector.isLimitReached();
+      });
+      
+      // Go through package-info.java statements
+      var psiManager = PsiManager.getInstance(project);
+      FilenameIndex.processFilesByName(PsiPackage.PACKAGE_INFO_FILE, true, scope, vFile -> {
+        if (collector.isLimitReached()) return false;
+        if (psiManager.findFile(vFile) instanceof PsiJavaFile javaFile && shouldTestInsidePackage(javaFile.getPackageName())) {
+          var statement = ObjectUtils.tryCast(javaFile.getPackageStatement().getPackageReference().resolve(), PsiPackage.class);
+          if (statement != null && !testDocumentation(project, statement, collector)) return false;
         }
         return !collector.isLimitReached();
       });
@@ -143,7 +159,11 @@ final class JavaDocInfoGeneratorJdkTest {
     }
     PsiFile file = psiClass.getContainingFile();
     if (!(file instanceof PsiJavaFile javaFile)) return false;
-    String packageName = javaFile.getPackageName();
+    return shouldTestInsidePackage(javaFile.getPackageName());
+  }
+
+  /// {@return Whether the element is in a package that should be tested}
+  private static boolean shouldTestInsidePackage(String packageName) {
     if (packageName.startsWith("jdk.internal") ||
         packageName.startsWith("com.sun.") ||
         packageName.startsWith("sun.") ||
@@ -155,7 +175,7 @@ final class JavaDocInfoGeneratorJdkTest {
   }
 
   private static boolean testDocumentation(Project project,
-                                           PsiJavaDocumentedElement element,
+                                           PsiElement element,
                                            UnresolvedLinksCollector collector) {
     if (element.getNavigationElement() instanceof PsiJavaDocumentedElement originalElement && originalElement.getDocComment() == null) {
       return !collector.isLimitReached();
@@ -189,6 +209,7 @@ final class JavaDocInfoGeneratorJdkTest {
       case PsiClass _ -> "CLASS ";
       case PsiMethod _ -> "METHOD ";
       case PsiField _ -> "FIELD ";
+      case PsiPackage _ -> "PACKAGE ";
       default -> element.toString();
     } + qualifiedName;
   }

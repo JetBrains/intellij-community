@@ -32,7 +32,14 @@ jvm_library(
         "//java/java-backend:backend",
         "//java/java-frontend:frontend",
     ],
-    runtime_deps = ["//xml/plugin"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//platform/structure-view-impl/plugin",
+        "//aether-dependency-resolver/plugin",
+        "//xml/plugin",
+    ],
     deps = [
         # do not sort,
         "//libraries/junit6",
