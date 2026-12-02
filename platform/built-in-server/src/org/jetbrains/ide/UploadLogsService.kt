@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.ide
 
 import com.intellij.ide.IdeBundle
@@ -11,8 +11,8 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
+import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.ide.progress.withBackgroundProgress
-import com.intellij.platform.util.progress.reportProgress
 import com.intellij.util.ui.IoErrorText
 import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.http.FullHttpRequest
@@ -51,23 +51,20 @@ internal class UploadLogsService : RestService() {
     val project = getLastFocusedOrOpenedProject() ?: return null
     service<ReportFeedbackService>().coroutineScope.launch {
       try {
-        withBackgroundProgress(project, IdeBundle.message("collect.upload.logs.progress.title"), true) {
-          reportProgress { reporter ->
-            reporter.indeterminateStep {
-              @Suppress("IncorrectCancellationExceptionHandling")
-              try {
-                val file = LogPacker.packLogs(project)
-                checkCanceled()
-                val uploadedID = LogUploader.uploadFile(file)
-                LogUploader.notify(project, uploadedID)
-                val byteOut = BufferExposingByteArrayOutputStream()
-                JSON.std.write(mapOf("Upload_id" to uploadedID), byteOut)
-                send(byteOut, request, context)
-              }
-              catch (_: CancellationException) {
-                sendStatus(HttpResponseStatus.BAD_REQUEST, false, channel)
-              }
-            }
+        withBackgroundProgress(project, IdeBundle.message("collect.upload.logs.progress.title"), cancellable = true) {
+          @Suppress("IncorrectCancellationExceptionHandling")
+          try {
+            val file = LogPacker.packLogs(project)
+            checkCanceled()
+            val uploadedID = LogUploader.uploadFile(file)
+            LogUploader.notify(project, uploadedID)
+            NioFiles.deleteQuietly(file)
+            val byteOut = BufferExposingByteArrayOutputStream()
+            JSON.std.write(mapOf("Upload_id" to uploadedID), byteOut)
+            send(byteOut, request, context)
+          }
+          catch (_: CancellationException) {
+            sendStatus(HttpResponseStatus.BAD_REQUEST, false, channel)
           }
         }
       }

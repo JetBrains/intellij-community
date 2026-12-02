@@ -162,7 +162,6 @@ private class TroubleInfoCollectionService(private val coroutineScope: Coroutine
   /**
    * Process EPs, abandoning the hanging collectors if timeout is set.
    */
-  @Suppress("IncorrectCancellationExceptionHandling")
   suspend fun collectInfo(project: Project): String {
     val timeoutSeconds = RegistryManager.getInstanceAsync().intValue("ide.logs.troubleshoot.collector.timeout.seconds")
     val timeout = if (timeoutSeconds < 0) Duration.INFINITE else timeoutSeconds.seconds
@@ -202,7 +201,7 @@ private class TroubleInfoCollectionService(private val coroutineScope: Coroutine
           settings.append(collectorText)
         }
         catch (_: CancellationException) {
-          currentCoroutineContext().ensureActive() // throws if the current coroutine was cancelled
+          currentCoroutineContext().ensureActive() // throws if the current coroutine was canceled
           settings.append("=== Collector ${result.collectorPresentation} was cancelled ===\n\n")
         }
         catch (e: Throwable) {
