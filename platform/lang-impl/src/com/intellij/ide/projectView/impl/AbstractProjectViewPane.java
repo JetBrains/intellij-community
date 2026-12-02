@@ -1165,7 +1165,12 @@ public abstract class AbstractProjectViewPane implements UiCompatibleDataProvide
     @Override
     protected Boolean hideEmptyMiddlePackages(@NotNull DataContext dataContext) {
       Project project = dataContext.getData(CommonDataKeys.PROJECT);
-      return project != null && ProjectView.getInstance(project).isHideEmptyMiddlePackages(AbstractProjectViewPane.this.getId());
+      if (project == null) return false;
+      // The action update runs on a background thread, and the Project View builds Swing components in its
+      // constructor. Use the existing instance only, because the creation of a new one needs the EDT.
+      ProjectView projectView = ProjectView.getInstanceIfCreated(project);
+      if (projectView == null) return false;
+      return projectView.isHideEmptyMiddlePackages(AbstractProjectViewPane.this.getId());
     }
   };
 
