@@ -211,7 +211,8 @@ fun openFileWithPsiElement(element: PsiElement, searchForOpen: Boolean, requestF
   return false
 }
 
-internal suspend fun openFileWithPsiElementAsync(element: PsiElement, searchForOpen: Boolean, requestFocus: Boolean): Boolean {
+@ApiStatus.Internal
+suspend fun openFileWithPsiElementAsync(element: PsiElement, searchForOpen: Boolean, requestFocus: Boolean): Boolean {
   val openAsNative = shouldOpenAsNative(element)
   val hasDecompiler = readAction { hasBinaryDecompiler(element) }
   val commandProcessor = (serviceAsync<CommandProcessor>() as CommandProcessorEx)
