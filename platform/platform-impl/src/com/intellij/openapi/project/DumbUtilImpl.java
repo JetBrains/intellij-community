@@ -18,6 +18,11 @@ public final class DumbUtilImpl implements DumbUtil {
   }
 
   @Override
+  public boolean isDumbModeEndless(@NotNull Project project) {
+    return project.getService(SmartModeScheduler.class).isDumbModeEndless();
+  }
+
+  @Override
   public String chooseDumbModeMessage(@NotNull String nonLightModeMessage, @NotNull String lightModeMessage) {
     return IdeProductMode.isLight() ? lightModeMessage : nonLightModeMessage;
   }

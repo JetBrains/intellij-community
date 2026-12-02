@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.ClassRule
 import org.junit.Rule
@@ -195,5 +196,49 @@ class SmartModeSchedulerImplTest {
 
     scanner.isRunning.value = false
     awaitRun(runs)
+  }
+
+  @Test
+  fun `the dumb mode is endless when the always dumb provider is first`() {
+    useProviders(AlwaysDumbModeProvider(), ConstantProvider(0))
+    assertTrue(scheduler.isDumbModeEndless())
+    assertTrue(DumbUtil.getInstance().isDumbModeEndless(project))
+  }
+
+  @Test
+  fun `the dumb mode is not endless when another provider is first`() {
+    useProviders(ConstantProvider(SmartModeScheduler.DUMB), AlwaysDumbModeProvider())
+    assertFalse(scheduler.isDumbModeEndless())
+    assertFalse(DumbUtil.getInstance().isDumbModeEndless(project))
+  }
+
+  @Test
+  fun `a change of the providers changes the endless dumb mode`() {
+    val alwaysDumb = Disposer.newDisposable(disposableRule.disposable)
+    useProviders(AlwaysDumbModeProvider(), parentDisposable = alwaysDumb)
+    assertTrue(scheduler.isDumbModeEndless())
+    Disposer.dispose(alwaysDumb)
+
+    val upgraded = Disposer.newDisposable(disposableRule.disposable)
+    useProviders(AlwaysSmartModeProvider(), AlwaysDumbModeProvider(), parentDisposable = upgraded)
+    assertFalse(scheduler.isDumbModeEndless())
+    Disposer.dispose(upgraded)
+
+    useProviders(AlwaysDumbModeProvider())
+    assertTrue(scheduler.isDumbModeEndless())
+  }
+
+  @Test
+  fun `the dumb mode is not endless without a provider`() {
+    useProviders()
+    assertFalse(scheduler.isDumbModeEndless())
+    assertFalse(DumbUtil.getInstance().isDumbModeEndless(project))
+  }
+
+  @Test
+  fun `the dumb mode of the default project is not endless`() {
+    useProviders(AlwaysDumbModeProvider())
+    val defaultProject = ProjectManager.getInstance().defaultProject
+    assertFalse(defaultProject.service<SmartModeScheduler>().isDumbModeEndless())
   }
 }

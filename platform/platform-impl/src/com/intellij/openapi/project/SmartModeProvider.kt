@@ -25,6 +25,16 @@ interface SmartModeProvider {
    */
   fun modeChanged(project: Project): Flow<*>
 
+  /**
+   * Tells whether the provider keeps [project] dumb until another provider replaces it.
+   * When the result is true, no progress can end the dumb mode.
+   * When the result is false, the dumb mode of [DumbService] can still stay.
+   * For example, a frontend provider reports smart mode while [DumbService] mirrors the dumb mode of the backend.
+   *
+   * The method must be thread safe and cheap. Completion calls it from a background thread in a read action.
+   */
+  fun isDumbModeEndless(project: Project): Boolean = false
+
   companion object {
     val EP_NAME: ExtensionPointName<SmartModeProvider> = ExtensionPointName("com.intellij.smartModeProvider")
   }
@@ -50,4 +60,6 @@ class AlwaysDumbModeProvider : SmartModeProvider {
   override fun getCurrentMode(project: Project): Int = SmartModeScheduler.DUMB
 
   override fun modeChanged(project: Project): Flow<*> = emptyFlow<Nothing>()
+
+  override fun isDumbModeEndless(project: Project): Boolean = true
 }

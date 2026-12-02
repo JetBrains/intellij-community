@@ -136,6 +136,11 @@ internal class SmartModeSchedulerImpl(private val project: Project, scope: Corou
     return SmartModeProvider.EP_NAME.extensionList.firstOrNull()?.getCurrentMode(project) ?: 0
   }
 
+  override fun isDumbModeEndless(): Boolean {
+    if (project.isDefault) return false
+    return SmartModeProvider.EP_NAME.extensionList.firstOrNull()?.isDumbModeEndless(project) == true
+  }
+
   override fun dispose() {
     myRunWhenSmartQueue.clear()
   }

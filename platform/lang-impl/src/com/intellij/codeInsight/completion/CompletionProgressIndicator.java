@@ -305,7 +305,7 @@ public final class CompletionProgressIndicator extends ProgressIndicatorBase imp
     if (DumbService.isDumb(getProject())) {
       addAdvertisement(DumbUtil.dumbModeMessage(IdeBundle.message("dumb.mode.analyzing.project"),
                                                 IdeBundle.message("dumb.mode.light.analyzing.project")),
-                       AnimatedIcon.Default.INSTANCE);
+                       DumbUtil.getInstance().isDumbModeEndless(getProject()) ? null : AnimatedIcon.Default.INSTANCE);
       return;
     }
 

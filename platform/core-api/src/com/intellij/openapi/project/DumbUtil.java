@@ -20,6 +20,16 @@ public interface DumbUtil {
   boolean mayUseIndices(@NotNull Project project);
 
   /**
+   * Tells whether the dumb mode of the project has no end.
+   * Then no progress can end the dumb mode, so do not show a progress indicator for it.
+   *
+   * @return true when only a change of the loaded modules can end the dumb mode
+   */
+  default boolean isDumbModeEndless(@NotNull Project project) {
+    return false;
+  }
+
+  /**
    * Chooses a dumb mode message for the current product mode.
    *
    * @param nonLightModeMessage the message for modes other than Light mode

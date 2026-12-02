@@ -27,6 +27,13 @@ interface SmartModeScheduler {
    */
   fun getCurrentMode(): Int
 
+  /**
+   * @return true when the first [SmartModeProvider] keeps the project dumb until another provider replaces it.
+   * The default project is never dumb, so the result for it is false.
+   * @see SmartModeProvider.isDumbModeEndless
+   */
+  fun isDumbModeEndless(): Boolean
+
   companion object {
     const val SCANNING: Int = 1
     const val DUMB: Int = 1.shl(1)
