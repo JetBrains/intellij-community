@@ -34,7 +34,6 @@ class EngineConnectionStoreTest {
   fun `add, rename and remove keep the id`() {
     val store = EngineConnectionStore()
     val added = store.add("Local Docker", docker, LocalEelDescriptor, mapOf("context" to "default"))
-    UUID.fromString(added.id.value)
     assertEquals(listOf(added), store.connections.value)
 
     val renamed = added.copy(name = "Docker Desktop", parameters = mapOf("context" to "desktop-linux"))
@@ -47,6 +46,15 @@ class EngineConnectionStoreTest {
     assertFalse(store.remove(added.id))
     assertFalse(store.replace(renamed))
     assertEquals(emptyList<SavedEngineConnection>(), store.state.connections)
+  }
+
+  @Test
+  fun `an add with the ID of a saved connection changes nothing`() {
+    val store = EngineConnectionStore()
+    val added = store.add("Local Docker", docker, LocalEelDescriptor, emptyMap())
+    assertFalse(store.add(added.copy(name = "Other")))
+    assertEquals(listOf(added), store.connections.value)
+    assertEquals(listOf(added.toSaved()), store.state.connections)
   }
 
   @Test
@@ -142,6 +150,18 @@ class EngineConnectionStoreTest {
     threads.forEach { it.join() }
     assertEquals(200, store.state.connections.size)
     assertEquals(store.state.connections, store.connections.value.map { it.toSaved() })
+  }
+
+  /** Saves a new connection with a random UUID as its ID, and returns it. */
+  private fun EngineConnectionStore.add(
+    name: String,
+    providerId: EngineProviderId,
+    accessEnvironment: EelDescriptor,
+    parameters: Map<String, String>,
+  ): EngineConnection {
+    val connection = EngineConnection(EngineConnectionId(UUID.randomUUID().toString()), name, providerId, accessEnvironment, parameters)
+    assertTrue(add(connection))
+    return connection
   }
 
   private fun namesOf(element: Element): List<String> =

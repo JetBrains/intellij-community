@@ -6,16 +6,12 @@ import com.intellij.openapi.components.SerializablePersistentStateComponent
 import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
-import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineConnectionId
 import com.intellij.platform.containerEngine.EngineConnectionList
-import com.intellij.platform.containerEngine.EngineProviderId
-import com.intellij.platform.eel.EelDescriptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.UUID
 
 /**
  * The application store of the saved engine connections. It is the [EngineConnectionList] of the IDE.
@@ -49,15 +45,14 @@ internal class EngineConnectionStore
   }
 
   /**
-   * Saves a new connection with a random UUID as its ID, and returns it.
+   * Saves [connection] as a new entry at the end of the list.
    *
-   * @throws IllegalArgumentException when the store cannot save [accessEnvironment]. See [toSaved].
+   * @return false when a saved entry has the ID of [connection]. The state does not change then.
+   * @throws IllegalArgumentException when the store cannot save the access environment. See [toSaved].
    */
-  override fun add(name: @NlsSafe String, providerId: EngineProviderId, accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineConnection {
-    val connection = EngineConnection(EngineConnectionId(UUID.randomUUID().toString()), name, providerId, accessEnvironment, parameters)
+  override fun add(connection: EngineConnection): Boolean {
     val saved = connection.toSaved()
-    edit { it + saved }
-    return connection
+    return edit { entries -> if (entries.any { it.id == saved.id }) null else entries + saved }
   }
 
   /**

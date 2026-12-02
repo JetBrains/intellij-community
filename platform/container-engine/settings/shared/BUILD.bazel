@@ -1,0 +1,49 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.platform.containerEngine.settings.shared` start
+create_kotlinc_options(
+    name = "custom_shared",
+    warn = "error",
+    x_warning_level = ["DEPRECATION:warning"],
+)
+
+jvm_library(
+    name = "shared",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_shared",
+    module_name = "intellij.platform.containerEngine.settings.shared",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//libraries/kotlinx/serialization/json"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/kernel/rpc.lite",
+        "//platform/platform-impl/rpc",
+        "//libraries/kotlinx/serialization/core",
+    ],
+)
+### auto-generated section `build intellij.platform.containerEngine.settings.shared` end
+
+### auto-generated section `iml intellij.platform.containerEngine.settings.shared` start
+jps_module(
+    name = "intellij.platform.containerEngine.settings.shared",
+    descriptors = ["resources/intellij.platform.containerEngine.settings.shared.xml"],
+    target = "shared",
+)
+### auto-generated section `iml intellij.platform.containerEngine.settings.shared` end

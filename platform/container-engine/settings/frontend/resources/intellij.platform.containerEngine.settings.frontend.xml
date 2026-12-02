@@ -1,0 +1,36 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="fleet.rpc"/>
+    <module name="intellij.libraries.kotlinx.coroutines.core"/>
+    <module name="intellij.platform.containerEngine"/>
+    <module name="intellij.platform.containerEngine.docker"/>
+    <module name="intellij.platform.containerEngine.podman"/>
+    <module name="intellij.platform.containerEngine.settings.shared"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.frontend"/>
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.observable"/>
+    <module name="intellij.platform.util.coroutines"/>
+    <module name="intellij.platform.util.ui"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.intellij.platform.containerEngine.settings.parameterEditor"
+                    interface="com.intellij.platform.containerEngine.settings.frontend.EngineParameterEditor" dynamic="true"/>
+  </extensionPoints>
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationConfigurable id="containerEngines"
+                             parentId="build"
+                             bundle="messages.ContainerEngineSettingsBundle"
+                             key="configurable.display.name"
+                             instance="com.intellij.platform.containerEngine.settings.frontend.ContainerEnginesConfigurable"/>
+  </extensions>
+  <extensions defaultExtensionNs="com.intellij.platform.containerEngine.settings">
+    <parameterEditor implementation="com.intellij.platform.containerEngine.settings.frontend.DockerParameterEditor"/>
+    <parameterEditor implementation="com.intellij.platform.containerEngine.settings.frontend.PodmanParameterEditor"/>
+  </extensions>
+</idea-plugin>

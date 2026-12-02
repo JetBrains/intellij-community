@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.containerEngine.settings
+package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ModalityState
@@ -7,14 +7,12 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.options.ConfigurationException
-import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.platform.containerEngine.EngineProvider
-import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.EelPathBoundDescriptor
-import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
+import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
+import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
+import com.intellij.platform.containerEngine.settings.shared.EngineSettingsStateDto
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.CollectionListModel
@@ -48,11 +46,19 @@ import javax.swing.ListSelectionModel
  * The Swing part of the Container Engines page: the connection list and the detail editor of the selected row.
  *
  * [EngineSettingsModel] holds the state. The page renders it after each change. The page lives on the UI thread.
- * [scope] owns the discovery and the background work of the detail editor. The owner cancels it when the page goes away.
+ * The page reads and changes the engine state only through [ContainerEngineSettingsApi], and never waits for it on the UI thread.
+ * [scope] owns the discovery, the reads, and the background work of the detail editor. The owner cancels it when the page goes away.
+ * [settingsScope] writes the changes of [apply], so a write goes on after the page goes away.
  */
-internal class ContainerEnginesPage(store: MutableEngineConnectionList, private val scope: CoroutineScope) {
-  private val model = EngineSettingsModel(store)
-  private val discovery = EngineDiscovery(scope) { providers() }
+internal class ContainerEnginesPage(private val scope: CoroutineScope, private val settingsScope: ContainerEngineSettingsScope) {
+  private val model = EngineSettingsModel()
+  private val discovery = EngineDiscovery(scope) { accessEnvironment, providerId ->
+    ContainerEngineSettingsApi.getInstance().discover(accessEnvironment, providerId)
+  }
+  private var providers: List<EngineProviderDto> = emptyList()
+  private var environments: List<AccessEnvironmentDto> = emptyList()
+  /** Increases with each [apply]. A read that started before an [apply] does not replace the saved connections. */
+  private var applyCount = 0
   private val listModel = CollectionListModel<EngineRow>()
   private val list = JBList(listModel)
   private val detailHolder = BorderLayoutPanel().withBorder(JBUI.Borders.empty(5, 10))
@@ -79,7 +85,7 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
           text(ContainerEngineSettingsBundle.message("row.detected")) { foreground = greyForeground }
         }
       }
-      if (row.accessEnvironment != LocalEelDescriptor) {
+      if (!row.accessEnvironment.isLocal) {
         text(row.accessEnvironment.name) { foreground = greyForeground }
       }
     }
@@ -91,7 +97,7 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
     }
     val decorated = ToolbarDecorator.createDecorator(list)
       .setAddAction { addDraft() }
-      .setAddActionUpdater { providers().isNotEmpty() }
+      .setAddActionUpdater { providers.isNotEmpty() && localEnvironment() != null }
       .setRemoveAction { removeSelected() }
       .setRemoveActionUpdater { canRemove(list.selectedValue) }
       .disableUpDownActions()
@@ -105,10 +111,10 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
   val isModified: Boolean
     get() = model.isModified
 
-  /** Shows the saved connections and starts the discovery in the local environment. */
+  /** Reads the saved connections, shows them, and starts the discovery in the local environment. */
   fun start() {
     renderList()
-    startDiscovery(LocalEelDescriptor)
+    load(::show)
   }
 
   @Throws(ConfigurationException::class)
@@ -117,8 +123,10 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
       renderList(invalid, rebuildDetail = true)
       throw ConfigurationException(ContainerEngineSettingsBundle.message("error.name.blank"))
     }
-    val savedKeys = model.apply()
-    renderList(detail?.key?.let { savedKeys[it] ?: it }, rebuildDetail = true)
+    val changes = model.apply()
+    applyCount++
+    settingsScope.write(changes)
+    renderList(detail?.key?.let { changes.savedKeys[it] ?: it }, rebuildDetail = true)
   }
 
   fun reset() {
@@ -129,13 +137,40 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
     }
     model.reset()
     renderList(fallback, rebuildDetail = true)
+    load(::show)
   }
 
-  private fun providers(): List<EngineProvider> = EngineProvider.EP_NAME.extensionList
-
-  private fun startDiscovery(accessEnvironment: EelDescriptor) {
+  /**
+   * Reads the state of the settings page after the pending writes, and gives it to [onLoaded] on the UI thread.
+   * The page drops a state that it read before an [apply].
+   */
+  private fun load(onLoaded: (EngineSettingsStateDto) -> Unit) {
     val modality = ModalityState.current().asContextElement()
-    discovery.start(accessEnvironment, model::onDiscoveryStarted) { environment, providerId, result ->
+    val started = applyCount
+    scope.launch {
+      val state = settingsScope.afterWrites { ContainerEngineSettingsApi.getInstance().state() }
+      withContext(Dispatchers.UI + modality) {
+        if (started == applyCount) onLoaded(state)
+      }
+    }
+  }
+
+  /** Shows [state] and starts the discovery in the local environment, when it did not start before. */
+  private fun show(state: EngineSettingsStateDto) {
+    providers = state.providers
+    environments = state.accessEnvironments
+    model.load(state.connections)
+    renderList()
+    localEnvironment()?.let(::startDiscovery)
+  }
+
+  private fun localEnvironment(): AccessEnvironmentDto? = environments.firstOrNull { it.isLocal }
+
+  private fun providerName(providerId: String): String = providers.firstOrNull { it.id == providerId }?.displayName ?: providerId
+
+  private fun startDiscovery(accessEnvironment: AccessEnvironmentDto) {
+    val modality = ModalityState.current().asContextElement()
+    discovery.start(accessEnvironment, providers.map { it.id }, model::onDiscoveryStarted) { environment, providerId, result ->
       withContext(Dispatchers.UI + modality) {
         model.onDiscovered(environment, providerId, result)
         renderList()
@@ -161,7 +196,7 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
         for (problem in problems) {
           row {
             icon(AllIcons.General.Warning).align(AlignY.TOP).gap(RightGap.SMALL)
-            comment(HtmlChunk.text(problemText(problem)).toString())
+            comment(HtmlChunk.text(noticeText(problem)).toString())
           }
         }
       }
@@ -171,9 +206,9 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
     noticeHolder.repaint()
   }
 
-  private fun problemText(problem: DiscoveryProblem): @Nls String {
-    val provider = EngineProvider.find(problem.providerId)?.displayName ?: problem.providerId.value
-    return if (problem.accessEnvironment == LocalEelDescriptor) {
+  private fun noticeText(problem: DiscoveryProblem): @Nls String {
+    val provider = providerName(problem.providerId)
+    return if (problem.accessEnvironment.isLocal) {
       ContainerEngineSettingsBundle.message("discovery.problem", provider, problem.reason)
     }
     else {
@@ -219,8 +254,9 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
   }
 
   private fun addDraft() {
-    val provider = providers().firstOrNull() ?: return
-    renderList(model.addDraft(provider.displayName, provider.id, LocalEelDescriptor))
+    val provider = providers.firstOrNull() ?: return
+    val local = localEnvironment() ?: return
+    renderList(model.addDraft(provider.displayName, provider.id, local))
   }
 
   private fun removeSelected() {
@@ -236,13 +272,8 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
     is EngineRow.Detected, null -> false
   }
 
-  /** Local, and the environment of each open project. A page can save only these kinds of access environment. */
-  private fun environments(current: EelDescriptor): List<EelDescriptor> {
-    val projects = ProjectManager.getInstance().openProjects.map { it.getEelDescriptor() }
-    return (listOf(LocalEelDescriptor) + projects + current)
-      .filter { it == LocalEelDescriptor || it is EelPathBoundDescriptor }
-      .distinct()
-  }
+  /** Local, the environment of each open project when the page read its state, and [current]. The store can save each of them. */
+  private fun environments(current: AccessEnvironmentDto): List<AccessEnvironmentDto> = (environments + current).distinct()
 
   /** The editor of one row. [key] changes when the user adds a detected candidate, and the editor stays. */
   private inner class Detail(row: EngineRow, val scope: CoroutineScope) {
@@ -261,10 +292,10 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
         }
         row(ContainerEngineSettingsBundle.message("detail.environment.label")) {
           if (isManualDraft(row)) {
-            comboBox(environments(row.accessEnvironment), textListCellRenderer<EelDescriptor?> { it?.name })
+            comboBox(environments(row.accessEnvironment), textListCellRenderer<AccessEnvironmentDto?> { it?.name })
               .applyToComponent { selectedItem = row.accessEnvironment }
               .columns(COLUMNS_LARGE)
-              .onChanged { combo -> (combo.selectedItem as EelDescriptor?)?.let(::selectEnvironment) }
+              .onChanged { combo -> (combo.selectedItem as AccessEnvironmentDto?)?.let(::selectEnvironment) }
           }
           else {
             readOnlyText(row.accessEnvironment.name)
@@ -272,14 +303,13 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
         }
         row(ContainerEngineSettingsBundle.message("detail.engine.label")) {
           if (isManualDraft(row)) {
-            val providers = providers()
-            comboBox(providers, textListCellRenderer<EngineProvider?> { it?.displayName })
+            comboBox(providers, textListCellRenderer<EngineProviderDto?> { it?.displayName })
               .applyToComponent { selectedItem = providers.firstOrNull { it.id == row.providerId } }
               .columns(COLUMNS_LARGE)
-              .onChanged { combo -> (combo.selectedItem as EngineProvider?)?.let(::selectProvider) }
+              .onChanged { combo -> (combo.selectedItem as EngineProviderDto?)?.let(::selectProvider) }
           }
           else {
-            readOnlyText(EngineProvider.find(row.providerId)?.displayName ?: row.providerId.value)
+            readOnlyText(providerName(row.providerId))
           }
         }
         EngineParameterEditor.find(row.providerId)?.let { editor ->
@@ -312,16 +342,16 @@ internal class ContainerEnginesPage(store: MutableEngineConnectionList, private 
       renderList(draftKey)
     }
 
-    private fun selectEnvironment(accessEnvironment: EelDescriptor) {
+    private fun selectEnvironment(accessEnvironment: AccessEnvironmentDto) {
       model.setAccessEnvironment(key, accessEnvironment)
       startDiscovery(accessEnvironment)
       renderLater(key)
     }
 
-    private fun selectProvider(provider: EngineProvider) {
+    private fun selectProvider(provider: EngineProviderDto) {
       val current = model.row(key) ?: return
       if (current.providerId == provider.id) return
-      val oldName = EngineProvider.find(current.providerId)?.displayName
+      val oldName = providers.firstOrNull { it.id == current.providerId }?.displayName
       if (current.name == oldName || current.name.isBlank()) model.setName(key, provider.displayName)
       model.setProvider(key, provider.id)
       renderLater(key)

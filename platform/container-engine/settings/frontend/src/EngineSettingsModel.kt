@@ -1,38 +1,38 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.containerEngine.settings
+package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.platform.containerEngine.EngineCandidate
-import com.intellij.platform.containerEngine.EngineConnection
-import com.intellij.platform.containerEngine.EngineConnectionId
-import com.intellij.platform.containerEngine.EngineProviderId
-import com.intellij.platform.containerEngine.EngineResult
-import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
+import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
+import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
 import org.jetbrains.annotations.Nls
+import org.jetbrains.annotations.NonNls
+import java.util.UUID
 
 /** The identity of one row of the settings page. It stays the same while the user edits the row. */
 internal sealed interface EngineRowKey {
-  data class Saved(val id: EngineConnectionId) : EngineRowKey
+  data class Saved(val id: @NonNls String) : EngineRowKey
 
   data class Draft(val serial: Int) : EngineRowKey
 
-  data class Detected(val candidate: EngineCandidate) : EngineRowKey
+  data class Detected(val candidate: EngineCandidateDto) : EngineRowKey
 }
 
 /** One row of the connection list of the settings page. */
 internal sealed interface EngineRow {
   val key: EngineRowKey
   val name: @NlsSafe String
-  val providerId: EngineProviderId
-  val accessEnvironment: EelDescriptor
+  val providerId: @NonNls String
+  val accessEnvironment: AccessEnvironmentDto
   val parameters: Map<String, String>
 
   /** A saved connection, with the edits of the page. */
-  data class Saved(val connection: EngineConnection) : EngineRow {
+  data class Saved(val connection: EngineConnectionDto) : EngineRow {
     override val key: EngineRowKey.Saved get() = EngineRowKey.Saved(connection.id)
     override val name: String get() = connection.name
-    override val providerId: EngineProviderId get() = connection.providerId
-    override val accessEnvironment: EelDescriptor get() = connection.accessEnvironment
+    override val providerId: String get() = connection.providerId
+    override val accessEnvironment: AccessEnvironmentDto get() = connection.accessEnvironment
     override val parameters: Map<String, String> get() = connection.parameters
   }
 
@@ -45,18 +45,18 @@ internal sealed interface EngineRow {
   data class Draft(
     override val key: EngineRowKey.Draft,
     override val name: @NlsSafe String,
-    override val providerId: EngineProviderId,
-    override val accessEnvironment: EelDescriptor,
+    override val providerId: String,
+    override val accessEnvironment: AccessEnvironmentDto,
     override val parameters: Map<String, String>,
-    val candidate: EngineCandidate?,
+    val candidate: EngineCandidateDto?,
   ) : EngineRow
 
   /** A detected candidate. It is not part of the configuration. */
-  data class Detected(val candidate: EngineCandidate) : EngineRow {
+  data class Detected(val candidate: EngineCandidateDto) : EngineRow {
     override val key: EngineRowKey.Detected get() = EngineRowKey.Detected(candidate)
     override val name: String get() = candidate.name
-    override val providerId: EngineProviderId get() = candidate.providerId
-    override val accessEnvironment: EelDescriptor get() = candidate.accessEnvironment
+    override val providerId: String get() = candidate.providerId
+    override val accessEnvironment: AccessEnvironmentDto get() = candidate.accessEnvironment
     override val parameters: Map<String, String> get() = candidate.parameters
   }
 }
@@ -64,11 +64,23 @@ internal sealed interface EngineRow {
 /**
  * A provider whose discovery in [accessEnvironment] did not succeed.
  *
- * @property reason the localized reason of [problemReason].
+ * @property reason the localized text of the problem. See [problemText].
  */
-internal data class DiscoveryProblem(val accessEnvironment: EelDescriptor, val providerId: EngineProviderId, val reason: @Nls String)
+internal data class DiscoveryProblem(val accessEnvironment: AccessEnvironmentDto, val providerId: @NonNls String, val reason: @Nls String)
 
-private data class DiscoveryKey(val accessEnvironment: EelDescriptor, val providerId: EngineProviderId)
+private data class DiscoveryKey(val accessEnvironment: AccessEnvironmentDto, val providerId: String)
+
+/**
+ * The changes that [EngineSettingsModel.apply] gives to the store, in this order: the removals, the updates, then the new connections.
+ *
+ * @property savedKeys the key of the saved connection for the key of each draft.
+ */
+internal data class EngineConnectionChanges(
+  val removed: List<String>,
+  val updated: List<EngineConnectionDto>,
+  val added: List<EngineConnectionDto>,
+  val savedKeys: Map<EngineRowKey, EngineRowKey>,
+)
 
 /**
  * The state of the Container Engines settings page, without Swing.
@@ -77,16 +89,17 @@ private data class DiscoveryKey(val accessEnvironment: EelDescriptor, val provid
  * A candidate that the user added stays in its place as a draft.
  * A candidate that equals a saved connection is not shown. Equal means the same provider, access environment and parameters.
  *
- * Discovery never makes the page modified. [apply] writes the changes to [store], and [reset] drops them.
+ * The model starts with no saved connections. [load] gives it the saved connections of the store.
+ * Discovery never makes the page modified. [apply] gives the changes for the store and takes them as saved, and [reset] drops them.
  * The model also keeps the state of each discovery: [isDiscovering] and [discoveryProblems].
  * The model is not thread-safe. The page calls it on the UI thread only.
  */
-internal class EngineSettingsModel(private val store: MutableEngineConnectionList) {
-  private var saved: List<EngineConnection> = store.connections.value
-  private val edits = LinkedHashMap<EngineConnectionId, EngineConnection>()
-  private val removed = LinkedHashSet<EngineConnectionId>()
+internal class EngineSettingsModel(private val newId: () -> String = { UUID.randomUUID().toString() }) {
+  private var saved: List<EngineConnectionDto> = emptyList()
+  private val edits = LinkedHashMap<String, EngineConnectionDto>()
+  private val removed = LinkedHashSet<String>()
   private val drafts = ArrayList<EngineRow.Draft>()
-  private val discovered = LinkedHashMap<EelDescriptor, LinkedHashMap<EngineProviderId, List<EngineCandidate>>>()
+  private val discovered = LinkedHashMap<AccessEnvironmentDto, LinkedHashMap<String, List<EngineCandidateDto>>>()
   private val running = LinkedHashSet<DiscoveryKey>()
   private val problems = LinkedHashMap<DiscoveryKey, @Nls String>()
   private var nextSerial = 0
@@ -98,7 +111,7 @@ internal class EngineSettingsModel(private val store: MutableEngineConnectionLis
       }
       drafts.filter { it.candidate == null }.forEach(::add)
       val adopted = drafts.filter { it.candidate != null }.associateBy { it.candidate }
-      val shown = HashSet<EngineCandidate>()
+      val shown = HashSet<EngineCandidateDto>()
       for (candidate in candidates()) {
         if (!shown.add(candidate)) continue
         val draft = adopted[candidate]
@@ -124,31 +137,24 @@ internal class EngineSettingsModel(private val store: MutableEngineConnectionLis
   fun row(key: EngineRowKey): EngineRow? = rows.firstOrNull { it.key == key }
 
   /** Marks the discovery of [providerId] in [accessEnvironment] as running. */
-  fun onDiscoveryStarted(accessEnvironment: EelDescriptor, providerId: EngineProviderId) {
+  fun onDiscoveryStarted(accessEnvironment: AccessEnvironmentDto, providerId: String) {
     running += DiscoveryKey(accessEnvironment, providerId)
   }
 
   /**
    * Replaces the candidates that [providerId] found in [accessEnvironment] and ends the running state of that discovery.
    *
-   * A result that is not a success gives no candidates. A result with a reason of [problemReason] replaces the problem of that discovery.
-   * Each other result removes it.
+   * A result with a problem replaces the problem of that discovery. A result without a problem removes it.
    */
-  fun onDiscovered(accessEnvironment: EelDescriptor, providerId: EngineProviderId, result: EngineResult<List<EngineCandidate>>) {
+  fun onDiscovered(accessEnvironment: AccessEnvironmentDto, providerId: String, result: EngineDiscoveryDto) {
     val key = DiscoveryKey(accessEnvironment, providerId)
     running -= key
-    val candidates = when (result) {
-      is EngineResult.Success -> result.value
-      is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer,
-      is EngineResult.Failure,
-      -> emptyList()
-    }
-    discovered.getOrPut(accessEnvironment) { LinkedHashMap() }[providerId] = candidates
-    val reason = problemReason(result)
-    if (reason == null) problems.remove(key) else problems[key] = reason
+    discovered.getOrPut(accessEnvironment) { LinkedHashMap() }[providerId] = result.candidates
+    val problem = result.problem
+    if (problem == null) problems.remove(key) else problems[key] = problemText(problem)
   }
 
-  fun addDraft(name: @NlsSafe String, providerId: EngineProviderId, accessEnvironment: EelDescriptor): EngineRowKey.Draft {
+  fun addDraft(name: @NlsSafe String, providerId: String, accessEnvironment: AccessEnvironmentDto): EngineRowKey.Draft {
     val draft = EngineRow.Draft(EngineRowKey.Draft(nextSerial++), name, providerId, accessEnvironment, emptyMap(), candidate = null)
     drafts += draft
     return draft.key
@@ -186,12 +192,12 @@ internal class EngineSettingsModel(private val store: MutableEngineConnectionLis
   }
 
   /** Changes the access environment of a manual draft. The parameters stay. */
-  fun setAccessEnvironment(key: EngineRowKey, accessEnvironment: EelDescriptor) {
+  fun setAccessEnvironment(key: EngineRowKey, accessEnvironment: AccessEnvironmentDto) {
     editDraft(key) { if (it.candidate == null) it.copy(accessEnvironment = accessEnvironment) else it }
   }
 
   /** Changes the engine provider of a manual draft. The parameters of the old provider go away. */
-  fun setProvider(key: EngineRowKey, providerId: EngineProviderId) {
+  fun setProvider(key: EngineRowKey, providerId: String) {
     editDraft(key) { if (it.candidate == null && it.providerId != providerId) it.copy(providerId = providerId, parameters = emptyMap()) else it }
   }
 
@@ -204,47 +210,59 @@ internal class EngineSettingsModel(private val store: MutableEngineConnectionLis
   }?.key
 
   /**
-   * Writes the changes to the store: the removals, then the edits of saved connections, then the drafts in the row order.
-   * Then the model reads the store again.
-   *
-   * @return the key of the saved connection for the key of each draft.
+   * Replaces the saved connections with [connections], the saved connections of the store.
+   * An edit or a removal of a connection that is not in [connections] goes away. The other changes stay.
    */
-  fun apply(): Map<EngineRowKey, EngineRowKey> {
-    removed.forEach { store.remove(it) }
-    edits.values.filter { it.id !in removed }.forEach { store.replace(it) }
+  fun load(connections: List<EngineConnectionDto>) {
+    saved = connections
+    val ids = connections.mapTo(HashSet()) { it.id }
+    edits.keys.retainAll(ids)
+    removed.retainAll(ids)
+  }
+
+  /**
+   * Takes the changes as saved and returns them for the store: the removals, then the edits of saved connections,
+   * then the drafts in the row order. Each draft gets a new ID.
+   * The saved connections then hold the result, in the order that the store gives.
+   */
+  fun apply(): EngineConnectionChanges {
+    val updated = edits.values.filter { it.id !in removed }
+    val added = ArrayList<EngineConnectionDto>()
     val savedKeys = HashMap<EngineRowKey, EngineRowKey>()
     for (row in rows) {
       when (row) {
         is EngineRow.Draft -> {
-          val connection = store.add(row.name, row.providerId, row.accessEnvironment, row.parameters)
+          val connection = EngineConnectionDto(newId(), row.name, row.providerId, row.accessEnvironment, row.parameters)
+          added += connection
           savedKeys[row.key] = EngineRowKey.Saved(connection.id)
         }
         is EngineRow.Saved, is EngineRow.Detected -> Unit
       }
     }
+    val changes = EngineConnectionChanges(removed.toList(), updated, added, savedKeys)
+    saved = saved.filter { it.id !in removed }.map { edits[it.id] ?: it } + added
     reset()
-    return savedKeys
+    return changes
   }
 
   /** Drops the changes. A manual draft goes away, and an added candidate becomes detected again. The candidates stay. */
   fun reset() {
-    saved = store.connections.value
     edits.clear()
     removed.clear()
     drafts.clear()
   }
 
-  private fun candidates(): Sequence<EngineCandidate> =
+  private fun candidates(): Sequence<EngineCandidateDto> =
     discovered.values.asSequence().flatMap { byProvider -> byProvider.values.asSequence().flatten() }
 
-  private fun isSaved(candidate: EngineCandidate): Boolean = saved.any {
+  private fun isSaved(candidate: EngineCandidateDto): Boolean = saved.any {
     it.id !in removed &&
     it.providerId == candidate.providerId &&
     it.accessEnvironment == candidate.accessEnvironment &&
     it.parameters == candidate.parameters
   }
 
-  private fun editSaved(key: EngineRowKey, change: (EngineConnection) -> EngineConnection) {
+  private fun editSaved(key: EngineRowKey, change: (EngineConnectionDto) -> EngineConnectionDto) {
     if (key !is EngineRowKey.Saved) return
     val original = saved.firstOrNull { it.id == key.id } ?: return
     val edited = change(edits[key.id] ?: original)

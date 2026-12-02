@@ -1,0 +1,159 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.containerEngine.settings
+
+import com.intellij.platform.containerEngine.ContainerOperations
+import com.intellij.platform.containerEngine.EngineCandidate
+import com.intellij.platform.containerEngine.EngineConnection
+import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineProvider
+import com.intellij.platform.containerEngine.EngineProviderId
+import com.intellij.platform.containerEngine.EngineResult
+import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
+import com.intellij.platform.containerEngine.settings.shared.EngineCandidateDto
+import com.intellij.platform.containerEngine.settings.shared.EngineConnectionDto
+import com.intellij.platform.containerEngine.settings.shared.EngineDiscoveryDto
+import com.intellij.platform.containerEngine.settings.shared.EngineProblemDto
+import com.intellij.platform.containerEngine.settings.shared.EngineProviderDto
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelOsFamily
+import com.intellij.platform.eel.EelPathBoundDescriptor
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.testFramework.junit5.eel.fixture.eelFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+@TestApplication
+class ContainerEngineSettingsApiImplTest {
+  @Suppress("DEPRECATION")
+  private val eel = eelFixture()
+
+  private val docker = EngineProviderId("docker")
+  private val podman = EngineProviderId("podman")
+  private val local = AccessEnvironmentDto(null, LocalEelDescriptor.name)
+
+  @Test
+  fun `the state maps the local and a path-bound access environment and leaves out the others`(): Unit = timeoutRunBlocking {
+    val environment = eel.get().eelDescriptor as EelPathBoundDescriptor
+    val store = EngineConnectionStore()
+    val api = api(store, environments = listOf(environment, NoRootDescriptor, LocalEelDescriptor, environment))
+    store.add(EngineConnection(EngineConnectionId("1"), "Docker", docker, environment, mapOf("context" to "default")))
+
+    val state = api.state()
+    val remote = AccessEnvironmentDto(environment.rootPath.toString(), environment.name)
+    assertEquals(listOf(local, remote), state.accessEnvironments)
+    assertEquals(listOf(EngineConnectionDto("1", "Docker", "docker", remote, mapOf("context" to "default"))), state.connections)
+    assertEquals(listOf(EngineProviderDto("docker", "docker")), state.providers)
+    assertEquals(environment, remote.toDescriptorOrNull())
+    assertEquals(LocalEelDescriptor, local.toDescriptorOrNull())
+    assertNull(AccessEnvironmentDto("/no-such-environment", "Gone").toDescriptorOrNull())
+  }
+
+  @Test
+  fun `add, update and remove change the store`(): Unit = timeoutRunBlocking {
+    val store = EngineConnectionStore()
+    val api = api(store)
+    val connection = EngineConnectionDto("1", "Docker", "docker", local, mapOf("context" to "default"))
+
+    assertTrue(api.add(connection))
+    assertFalse(api.add(connection.copy(name = "Other")))
+    assertEquals(listOf(EngineConnection(EngineConnectionId("1"), "Docker", docker, LocalEelDescriptor, mapOf("context" to "default"))),
+                 store.connections.value)
+
+    val renamed = connection.copy(name = "Docker Desktop", parameters = emptyMap())
+    assertTrue(api.update(renamed))
+    assertFalse(api.update(renamed.copy(id = "2")))
+    assertEquals(listOf(renamed), api.state().connections)
+
+    assertTrue(api.remove("1"))
+    assertFalse(api.remove("1"))
+    assertEquals(emptyList<EngineConnection>(), store.connections.value)
+  }
+
+  @Test
+  fun `a connection whose access environment does not resolve is not saved`(): Unit = timeoutRunBlocking {
+    val store = EngineConnectionStore()
+    val api = api(store)
+    val gone = AccessEnvironmentDto("/no-such-environment", "Gone")
+    assertFalse(api.add(EngineConnectionDto("1", "Docker", "docker", gone, emptyMap())))
+
+    assertTrue(api.add(EngineConnectionDto("2", "Docker", "docker", local, emptyMap())))
+    assertFalse(api.update(EngineConnectionDto("2", "Docker", "docker", gone, emptyMap())))
+    assertEquals(listOf(EngineConnectionId("2")), store.connections.value.map { it.id })
+    assertEquals(local, api.state().connections.single().accessEnvironment)
+  }
+
+  @Test
+  fun `the discovery gives the candidates of the provider in the access environment`(): Unit = timeoutRunBlocking {
+    val other = object : EelDescriptor {
+      override val name: String = "other"
+      override val osFamily: EelOsFamily = EelOsFamily.Posix
+    }
+    val desktop = EngineCandidate("Docker (desktop-linux)", docker, LocalEelDescriptor, mapOf("context" to "desktop-linux"))
+    val foreign = EngineCandidate("Podman (machine)", podman, LocalEelDescriptor, emptyMap())
+    val elsewhere = EngineCandidate("Docker (other)", docker, other, emptyMap())
+    val provider = FakeProvider(docker, EngineResult.Success(listOf(desktop, foreign, elsewhere)))
+    val api = api(EngineConnectionStore(), providers = listOf(provider))
+
+    val expected = EngineCandidateDto("Docker (desktop-linux)", "docker", local, mapOf("context" to "desktop-linux"))
+    assertEquals(EngineDiscoveryDto(listOf(expected), null), api.discover(local, "docker"))
+    assertEquals(EngineDiscoveryDto(emptyList(), null), api.discover(local, "podman"))
+    assertEquals(EngineDiscoveryDto(emptyList(), null), api.discover(AccessEnvironmentDto("/no-such-environment", "Gone"), "docker"))
+  }
+
+  @Test
+  fun `the discovery gives the reason when it finds nothing`(): Unit = timeoutRunBlocking {
+    val api = api(EngineConnectionStore(), providers = listOf(
+      FakeProvider(docker, EngineResult.MissingPrerequisite("docker is not found in Local.")),
+      FakeProvider(podman, EngineResult.Failure(125, "\n  Error: the host is down  \nmore details\n")),
+      FailingProvider(EngineProviderId("failing")),
+      FakeProvider(EngineProviderId("empty"), EngineResult.Success(emptyList())),
+      FakeProvider(EngineProviderId("unsupported"), EngineResult.Unsupported),
+    ))
+
+    assertEquals(EngineDiscoveryDto(emptyList(), EngineProblemDto.Reason("docker is not found in Local.")), api.discover(local, "docker"))
+    assertEquals(EngineDiscoveryDto(emptyList(), EngineProblemDto.CliFailed(125, "Error: the host is down")), api.discover(local, "podman"))
+    assertEquals(EngineDiscoveryDto(emptyList(), EngineProblemDto.CliFailed(null, "no engine")), api.discover(local, "failing"))
+    assertEquals(EngineDiscoveryDto(emptyList(), null), api.discover(local, "empty"))
+    assertEquals(EngineDiscoveryDto(emptyList(), null), api.discover(local, "unsupported"))
+  }
+
+  @Test
+  fun `a failure without error output has no error line`() {
+    assertEquals(EngineProblemDto.CliFailed(1, null), engineProblemOf(EngineResult.Failure(1, " \n")))
+    assertEquals(EngineProblemDto.CliFailed(null, null), engineProblemOf(EngineResult.Failure(null, "")))
+    assertNull(engineProblemOf(EngineResult.MissingContainer))
+  }
+
+  private fun api(
+    store: EngineConnectionStore,
+    providers: List<EngineProvider> = listOf(FakeProvider(docker, EngineResult.Success(emptyList()))),
+    environments: List<EelDescriptor> = emptyList(),
+  ): ContainerEngineSettingsApiImpl = ContainerEngineSettingsApiImpl({ store }, { providers }, { environments })
+
+  private class FakeProvider(override val id: EngineProviderId, val result: EngineResult<List<EngineCandidate>>) : EngineProvider {
+    override val displayName: String get() = id.value
+
+    override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> = result
+
+    override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = EngineResult.Unsupported
+  }
+
+  private class FailingProvider(override val id: EngineProviderId) : EngineProvider {
+    override val displayName: String get() = id.value
+
+    override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
+      throw IllegalStateException("no engine")
+
+    override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = EngineResult.Unsupported
+  }
+
+  private object NoRootDescriptor : EelDescriptor {
+    override val name: String = "No root"
+    override val osFamily: EelOsFamily = EelOsFamily.Posix
+  }
+}

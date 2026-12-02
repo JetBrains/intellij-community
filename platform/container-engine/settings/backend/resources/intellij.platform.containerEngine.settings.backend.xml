@@ -1,0 +1,16 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="fleet.rpc"/>
+    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.containerEngine.settings"/>
+    <module name="intellij.platform.containerEngine.settings.shared"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.rpc.backend"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.platform.containerEngine.settings.backend.ContainerEngineSettingsApiProvider"
+                                            apiInterfaces="com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi"/>
+  </extensions>
+</idea-plugin>

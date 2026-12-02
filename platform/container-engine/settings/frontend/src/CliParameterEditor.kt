@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.containerEngine.settings
+package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
@@ -8,11 +8,7 @@ import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.platform.containerEngine.EngineProviderId
-import com.intellij.platform.containerEngine.EngineResult
-import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.EelUnavailableException
-import com.intellij.platform.eel.provider.toEelApi
-import com.intellij.platform.eel.where
+import com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi
 import com.intellij.ui.CollectionComboBoxModel
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.components.JBCheckBox
@@ -69,7 +65,8 @@ internal class CliParameterKeys(private val executableKey: @NonNls String, priva
 /**
  * The provider section of an engine with a CLI: the automatic detection of the CLI, the path of the CLI, and an editable selector.
  *
- * The choices of the selector come from the CLI in the background. The selector stays editable, so a failed listing does not block the user.
+ * The choices of the selector come from the CLI in the background, through [ContainerEngineSettingsApi.listSelectors].
+ * The selector stays editable, so a failed listing does not block the user.
  * The comment of the selector shows the reason of a failed listing, until a later listing succeeds.
  */
 internal abstract class CliParameterEditor(
@@ -81,9 +78,6 @@ internal abstract class CliParameterEditor(
   protected abstract val executableLabel: @NlsContexts.Label String
   protected abstract val selectorLabel: @NlsContexts.Label String
   protected abstract val selectorComment: @NlsContexts.DetailedDescription String
-
-  /** Returns the choices of the selector, or the result of a CLI that is absent, fails or does not answer. */
-  protected abstract suspend fun listSelectors(accessEnvironment: EelDescriptor, executable: String): EngineResult<List<String>>
 
   override fun createSection(panel: Panel, context: EngineParameterContext): EngineParameterSection {
     val initial = keys.formOf(context.parameters)
@@ -104,18 +98,12 @@ internal abstract class CliParameterEditor(
       val toRun = executableToRun()
       listing = context.scope.launch(modality) {
         delay(delayMillis)
-        val listed = listSelectors(context.accessEnvironment, toRun)
-        val names = when (listed) {
-          is EngineResult.Success -> listed.value
-          is EngineResult.Unsupported, is EngineResult.MissingPrerequisite, is EngineResult.MissingContainer,
-          is EngineResult.Failure,
-          -> emptyList()
-        }
+        val listed = ContainerEngineSettingsApi.getInstance().listSelectors(context.accessEnvironment, providerId.value, toRun)
         val comment = HtmlBuilder().append(selectorComment)
-        problemReason(listed)?.let { comment.br().append(it) }
+        listed.problem?.let { comment.br().append(problemText(it)) }
         withContext(Dispatchers.UI) {
           val current = selector.editor.item
-          choices.replaceAll(names)
+          choices.replaceAll(listed.names)
           choices.selectedItem = current
           selectorCommentPane?.text = comment.toString()
         }
@@ -124,7 +112,7 @@ internal abstract class CliParameterEditor(
 
     fun showDetectedPath() {
       context.scope.launch(modality) {
-        val path = whereExecutable(context.accessEnvironment, defaultExecutable) ?: return@launch
+        val path = ContainerEngineSettingsApi.getInstance().findExecutable(context.accessEnvironment, defaultExecutable) ?: return@launch
         withContext(Dispatchers.UI) {
           if (automatic.isSelected) executable.text = path
         }
@@ -168,11 +156,3 @@ internal abstract class CliParameterEditor(
     return EngineParameterSection { keys.parametersOf(form(), context.parameters) }
   }
 }
-
-private suspend fun whereExecutable(accessEnvironment: EelDescriptor, executable: String): String? =
-  try {
-    accessEnvironment.toEelApi().exec.where(executable)?.toString()
-  }
-  catch (_: EelUnavailableException) {
-    null
-  }

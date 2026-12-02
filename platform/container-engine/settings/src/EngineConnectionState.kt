@@ -59,7 +59,16 @@ internal fun EngineConnection.toSaved(): SavedEngineConnection = SavedEngineConn
   parameters = parameters,
 )
 
-private fun savedRootPath(accessEnvironment: EelDescriptor): String? = when {
+/** Returns true when the store can save [accessEnvironment]: it is [LocalEelDescriptor] or an [EelPathBoundDescriptor]. */
+internal fun canSave(accessEnvironment: EelDescriptor): Boolean =
+  accessEnvironment == LocalEelDescriptor || accessEnvironment is EelPathBoundDescriptor
+
+/**
+ * Returns the saved root path of [accessEnvironment], or null for [LocalEelDescriptor].
+ *
+ * @throws IllegalArgumentException when the store cannot save [accessEnvironment]. See [canSave].
+ */
+internal fun savedRootPath(accessEnvironment: EelDescriptor): String? = when {
   accessEnvironment == LocalEelDescriptor -> null
   accessEnvironment is EelPathBoundDescriptor -> accessEnvironment.rootPath.toString()
   else -> throw IllegalArgumentException("The access environment $accessEnvironment has no root path, so the store cannot save it")
@@ -83,7 +92,12 @@ internal fun SavedEngineConnection.toConnectionOrNull(): EngineConnection? {
   )
 }
 
-private fun restoreAccessEnvironment(rootPath: String?): EelDescriptor? {
+/**
+ * Returns the access environment of a saved root path, or null when this IDE cannot restore it.
+ * A null [rootPath] gives [LocalEelDescriptor].
+ * See [toConnectionOrNull].
+ */
+internal fun restoreAccessEnvironment(rootPath: String?): EelDescriptor? {
   if (rootPath == null) return LocalEelDescriptor
   val path = try {
     Path.of(rootPath)

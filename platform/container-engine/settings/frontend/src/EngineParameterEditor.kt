@@ -1,9 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.containerEngine.settings
+package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.platform.containerEngine.EngineProviderId
-import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
 import com.intellij.ui.dsl.builder.Panel
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.annotations.ApiStatus
@@ -30,7 +30,8 @@ interface EngineParameterEditor {
     val EP_NAME: ExtensionPointName<EngineParameterEditor> =
       ExtensionPointName("com.intellij.platform.containerEngine.settings.parameterEditor")
 
-    fun find(providerId: EngineProviderId): EngineParameterEditor? = EP_NAME.extensionList.firstOrNull { it.providerId == providerId }
+    /** Returns the editor of the engine provider with the ID [providerId], or null when no editor has this ID. */
+    fun find(providerId: String): EngineParameterEditor? = EP_NAME.extensionList.firstOrNull { it.providerId.value == providerId }
   }
 }
 
@@ -38,6 +39,7 @@ interface EngineParameterEditor {
  * The input of [EngineParameterEditor.createSection].
  *
  * @property accessEnvironment the access environment of the connection. A path in the section is a path in this environment.
+ * The section runs the CLI in it through [com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi].
  * @property parameters the connection parameters when the section opens.
  * @property scope the scope for background work of the section, for example a listing of the CLI.
  * The page cancels it when the section goes away.
@@ -45,7 +47,7 @@ interface EngineParameterEditor {
  */
 @ApiStatus.Internal
 class EngineParameterContext(
-  val accessEnvironment: EelDescriptor,
+  val accessEnvironment: AccessEnvironmentDto,
   val parameters: Map<String, String>,
   val scope: CoroutineScope,
   val onChanged: () -> Unit,

@@ -594,6 +594,7 @@ jvm_library(
         "//platform/container-engine/docker:containerEngine-docker-tests_test_lib",
         "//platform/container-engine/podman:containerEngine-podman-tests_test_lib",
         "//platform/container-engine/settings:containerEngine-settings-tests_test_lib",
+        "//platform/container-engine/settings/frontend:containerEngine-settings-frontend-tests_test_lib",
         "//platform/container-engine/eel:containerEngine-eel-tests_test_lib",
         "//platform/external-system-api/dependency-updater:externalSystem-dependencyUpdater-tests_test_lib",
         "//platform/icons-impl/intellij/tests:tests_test_lib",

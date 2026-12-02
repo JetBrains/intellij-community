@@ -1,38 +1,23 @@
 <idea-plugin visibility="internal">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
+    <module name="fleet.rpc"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.containerEngine"/>
     <module name="intellij.platform.containerEngine.docker"/>
     <module name="intellij.platform.containerEngine.podman"/>
+    <module name="intellij.platform.containerEngine.settings.shared"/>
     <module name="intellij.platform.core"/>
-    <module name="intellij.platform.core.ui"/>
-    <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.eel.provider"/>
-    <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.core"/>
-    <module name="intellij.platform.ide.observable"/>
     <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.util.coroutines"/>
-    <module name="intellij.platform.util.ui"/>
   </dependencies>
   <!-- endregion -->
-  <extensionPoints>
-    <extensionPoint qualifiedName="com.intellij.platform.containerEngine.settings.parameterEditor"
-                    interface="com.intellij.platform.containerEngine.settings.EngineParameterEditor" dynamic="true"/>
-  </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
     <applicationService serviceInterface="com.intellij.platform.containerEngine.EngineConnectionList"
                         serviceImplementation="com.intellij.platform.containerEngine.settings.EngineConnectionStore"/>
-    <applicationConfigurable id="containerEngines"
-                             parentId="build"
-                             bundle="messages.ContainerEngineSettingsBundle"
-                             key="configurable.display.name"
-                             instance="com.intellij.platform.containerEngine.settings.ContainerEnginesConfigurable"/>
-  </extensions>
-  <extensions defaultExtensionNs="com.intellij.platform.containerEngine.settings">
-    <parameterEditor implementation="com.intellij.platform.containerEngine.settings.DockerParameterEditor"/>
-    <parameterEditor implementation="com.intellij.platform.containerEngine.settings.PodmanParameterEditor"/>
+    <applicationService serviceInterface="com.intellij.platform.containerEngine.settings.shared.ContainerEngineSettingsApi"
+                        serviceImplementation="com.intellij.platform.containerEngine.settings.ContainerEngineSettingsApiImpl"/>
   </extensions>
 </idea-plugin>
