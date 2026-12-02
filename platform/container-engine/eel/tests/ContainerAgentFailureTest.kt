@@ -36,6 +36,27 @@ class ContainerAgentFailureTest {
   private val noShellHeadline: String = ContainerEngineEelBundle.message("container.agent.no.shell")
 
   @Test
+  fun `the details have no line of the tool search of the deployment shell`() {
+    val stderr = listOf(
+      "whoami is /usr/bin/whoami",
+      "mv is a tracked alias for /usr/bin/mv",
+      "sha256sum is /usr/bin/sha256sum",
+      "shasum: not found",
+      "ls is /usr/bin/ls",
+      readOnlyCoreutils,
+    ).joinToString("\n")
+
+    assertEquals(listOf(readOnlyCoreutils), agentExitFailure("web", 1, stderr).details)
+  }
+
+  @Test
+  fun `an error of the shell about an absent tool stays in the details`() {
+    val stderr = "mkdir is /usr/bin/mkdir\n/bin/sh: 1: mktemp: not found\nsh: mktemp: not found"
+
+    assertEquals(listOf("/bin/sh: 1: mktemp: not found", "sh: mktemp: not found"), agentExitFailure("web", 127, stderr).details)
+  }
+
+  @Test
   fun `a read-only file system gives its own summary, headline and the stderr`() {
     for (stderr in listOf(readOnlyBusybox, readOnlyCoreutils)) {
       assertEquals(AgentExitCause.READ_ONLY_FILE_SYSTEM, agentExitCause(stderr))

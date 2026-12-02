@@ -72,7 +72,7 @@ internal fun agentExitFailure(containerName: @NlsSafe String, exitCode: Int?, st
         else -> ContainerEngineEelBundle.message("container.agent.exited", containerName, exitCode.toString())
       }
   }
-  return ContainerFailure(summary, headline, outputTail(stderr))
+  return ContainerFailure(summary, headline, outputTail(withoutToolProbes(stderr)))
 }
 
 /**
@@ -107,6 +107,20 @@ internal fun outputTail(output: @NlsSafe String): List<@NlsSafe String> =
     .toList()
     .takeLast(OUTPUT_TAIL_LINES)
     .map { if (it.length <= OUTPUT_LINE_MAX_LENGTH) it else it.take(OUTPUT_LINE_MAX_LENGTH) + "…" }
+
+/**
+ * A line that the deployment shell prints for each tool that it looks for, before it does any work.
+ * The shell runs `type <tool> 1>&2`, which prints `mkdir is /usr/bin/mkdir` for a tool and `shasum: not found` for an absent one.
+ * An error of the shell has one more colon, for example `sh: mktemp: not found`, so the pattern keeps it.
+ */
+private val TOOL_PROBE_LINE = Regex("""^[\w.+-]+( is .+|: not found)$""")
+
+/**
+ * Returns [stderr] without the lines of the tool search of the deployment shell, see [TOOL_PROBE_LINE].
+ * These lines come before the error and tell the user nothing, and they can push the error out of the tail.
+ */
+internal fun withoutToolProbes(stderr: @NlsSafe String): @NlsSafe String =
+  stderr.lineSequence().filterNot { TOOL_PROBE_LINE.matches(it.trim()) }.joinToString("\n")
 
 private fun stderrOf(error: ExceptionWithAttachments): String? =
   error.attachments.firstOrNull { it.path == STDERR_ATTACHMENT }?.displayText
