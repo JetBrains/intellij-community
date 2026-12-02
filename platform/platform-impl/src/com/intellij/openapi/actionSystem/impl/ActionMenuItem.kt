@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.actionSystem.impl
 
-import com.intellij.featureStatistics.FeatureUsageTracker
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.actionSystem.ActionManager
@@ -260,10 +259,6 @@ class ActionMenuItem internal constructor(action: AnAction,
   override fun isSelected(): Boolean = isToggled
 
   private fun performAction(modifiers: Int) {
-    val id = ActionManager.getInstance().getId(actionRef.getAction())
-    if (id != null) {
-      FeatureUsageTracker.getInstance().triggerFeatureUsed("context.menu.click.stats.${id.replace(' ', '.')}")
-    }
     IdeFocusManager.findInstanceByContext(context).runOnOwnContext(context) {
       val action = actionRef.getAction()
       val currentEvent = IdeEventQueue.getInstance().trueCurrentEvent
