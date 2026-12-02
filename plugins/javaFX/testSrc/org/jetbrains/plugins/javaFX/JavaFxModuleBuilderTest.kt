@@ -7,12 +7,14 @@ import com.intellij.ide.starters.shared.GRADLE_PROJECT
 import com.intellij.ide.starters.shared.GROOVY_STARTER_LANGUAGE
 import com.intellij.ide.starters.shared.JAVA_STARTER_LANGUAGE
 import com.intellij.ide.starters.shared.JUNIT_TEST_RUNNER
+import com.intellij.ide.starters.shared.KOTLIN_STARTER_LANGUAGE
 import com.intellij.ide.starters.shared.MAVEN_PROJECT
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_11
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.javaFX.wizard.JavaFxModuleBuilder
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -181,7 +183,7 @@ class JavaFxModuleBuilderTest {
       plugins {
           java
           application
-          id("org.javamodularity.moduleplugin") version "1.8.15"
+          id("org.javamodularity.moduleplugin") version "2.1.0"
           id("org.openjfx.javafxplugin") version "0.1.0"
           id("org.beryx.jlink") version "2.25.0"
       }
@@ -217,7 +219,8 @@ class JavaFxModuleBuilderTest {
       
       dependencies {
           testImplementation("org.junit.jupiter:junit-jupiter-api:${dlr}{junitVersion}")
-          testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${dlr}{junitVersion}")
+          testImplementation("org.junit.jupiter:junit-jupiter-engine:${dlr}{junitVersion}")
+          testRuntimeOnly("org.junit.platform:junit-platform-launcher")
       }
 
       tasks.withType<Test> {
@@ -271,7 +274,7 @@ class JavaFxModuleBuilderTest {
           java
           application
           groovy
-          id("org.javamodularity.moduleplugin") version "1.8.15"
+          id("org.javamodularity.moduleplugin") version "2.1.0"
           id("org.openjfx.javafxplugin") version "0.1.0"
           id("org.beryx.jlink") version "2.25.0"
       }
@@ -308,7 +311,8 @@ class JavaFxModuleBuilderTest {
       dependencies {
           implementation("org.apache.groovy:groovy:4.0.33")
           testImplementation("org.junit.jupiter:junit-jupiter-api:${dlr}{junitVersion}")
-          testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${dlr}{junitVersion}")
+          testImplementation("org.junit.jupiter:junit-jupiter-engine:${dlr}{junitVersion}")
+          testRuntimeOnly("org.junit.platform:junit-platform-launcher")
       }
 
       tasks.withType<Test> {
@@ -342,10 +346,102 @@ class JavaFxModuleBuilderTest {
       jdkIntent = ProjectWizardJdkIntent.DetectedJdk("26.0.1", "/missing/jdk-26", false)
     }
 
-    fixture.configureFromTempProjectFile("pom.xml")
-    val pom = fixture.file.text
-    for (expected in listOf("<source>26</source>", "<target>26</target>", "<version>27.0.1.1</version>")) {
-      assertTrue(pom.contains(expected)) { "pom.xml has no '$expected':\n$pom" }
+    expectFileContains("pom.xml",
+                       "<source>26</source>", "<target>26</target>",
+                       "<version>27.0.1.1</version>",
+                       "<junit.version>6.1.3</junit.version>")
+  }
+
+  @Test
+  fun gradleProjectForJdk11UsesGradle8() {
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = JAVA_STARTER_LANGUAGE
+      projectType = GRADLE_PROJECT
+      testFramework = JUNIT_TEST_RUNNER
+      isCreatingNewProject = true
+    }
+
+    expectFileContains("gradle/wrapper/gradle-wrapper.properties", "gradle-8.14.8-bin.zip")
+  }
+
+  @Test
+  fun gradleProjectForJdk17AndHigherUsesGradle9() {
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = JAVA_STARTER_LANGUAGE
+      projectType = GRADLE_PROJECT
+      testFramework = JUNIT_TEST_RUNNER
+      isCreatingNewProject = true
+      jdkIntent = ProjectWizardJdkIntent.DetectedJdk("26.0.1", "/missing/jdk-26", false)
+    }
+
+    expectFileContains("gradle/wrapper/gradle-wrapper.properties", "gradle-9.9.3-bin.zip")
+    expectFileContains("build.gradle.kts",
+                       "id(\"org.beryx.jlink\") version \"4.2.0\"",
+                       "val junitVersion = \"6.1.3\"",
+                       "languageVersion = JavaLanguageVersion.of(26)",
+                       "version = \"27.0.1.1\"")
+  }
+
+  @Test
+  fun kotlinGradleProjectUsesSelectedJdkAsToolchain() {
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = KOTLIN_STARTER_LANGUAGE
+      projectType = GRADLE_PROJECT
+      isCreatingNewProject = true
+      jdkIntent = ProjectWizardJdkIntent.DetectedJdk("25.0.5", "/missing/jdk-25", false)
+    }
+
+    expectFileContains("build.gradle.kts", "jvmToolchain(25)", "version = \"25.0.5.1\"")
+    assertFalse(fixture.file.text.contains("options.release"))
+  }
+
+  @Test
+  fun kotlinGradleProjectLimitsJavaReleaseToKotlinJvmTarget() {
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = KOTLIN_STARTER_LANGUAGE
+      projectType = GRADLE_PROJECT
+      isCreatingNewProject = true
+      jdkIntent = ProjectWizardJdkIntent.DetectedJdk("27.0.1", "/missing/jdk-27", false)
+    }
+
+    expectFileContains("build.gradle.kts", "jvmToolchain(27)", "options.release = 26", "version = \"27.0.1.1\"")
+  }
+
+  @Test
+  fun libraryVersionsFollowSelectedJdk() {
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = JAVA_STARTER_LANGUAGE
+      projectType = GRADLE_PROJECT
+      isCreatingNewProject = true
+      libraryIds.addAll(listOf("tilesfx", "fxgl"))
+      jdkIntent = ProjectWizardJdkIntent.DetectedJdk("27.0.1", "/missing/jdk-27", false)
+    }
+
+    expectFileContains("build.gradle.kts",
+                       "implementation(\"org.openjfx:jdk-jsobject:",
+                       "implementation(\"eu.hansolo:tilesfx:21.0.9\")",
+                       "implementation(\"com.github.almasb:fxgl:25.0.1\")")
+    assertFalse(fixture.file.text.contains("org.jetbrains.kotlin"))
+  }
+
+  @Test
+  fun libraryVersionsForJdk11() {
+    JavaFxModuleBuilder().setupTestModule(fixture.module) {
+      language = JAVA_STARTER_LANGUAGE
+      projectType = MAVEN_PROJECT
+      isCreatingNewProject = true
+      libraryIds.addAll(listOf("tilesfx", "fxgl"))
+    }
+
+    expectFileContains("pom.xml", "<version>11.48</version>", "<version>11.17</version>")
+    assertFalse(fixture.file.text.contains("jdk-jsobject"))
+  }
+
+  private fun expectFileContains(path: String, vararg expected: String) {
+    fixture.configureFromTempProjectFile(path)
+    val text = fixture.file.text
+    for (part in expected) {
+      assertTrue(text.contains(part)) { "$path has no '$part':\n$text" }
     }
   }
 

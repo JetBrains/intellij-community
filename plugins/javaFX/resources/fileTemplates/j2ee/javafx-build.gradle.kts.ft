@@ -1,4 +1,12 @@
 #set ($D = '$')
+#set ($kotlinJvmTargetMax = $context.sdkFeatureVersion.parseInt($context.getBomProperty("kotlin.jvmTarget.max")))
+#if ($context.sdkFeatureVersion >= 17)
+#set ($jlinkVersion = $context.getBomProperty("jlink17.version"))
+#set ($junitVersion = $context.getBomProperty("junit17.version"))
+#else
+#set ($jlinkVersion = $context.getBomProperty("jlink.version"))
+#set ($junitVersion = $context.getBomProperty("junit.version"))
+#end
 plugins {
     java
     application
@@ -10,7 +18,7 @@ plugins {
 #end
     id("org.javamodularity.moduleplugin") version "${context.getBomProperty("javamodularity.version")}"
     id("org.openjfx.javafxplugin") version "${context.getVersion("org.openjfx", "javafxplugin")}"
-    id("org.beryx.jlink") version "${context.getVersion("org.beryx", "badass-jlink-plugin")}"
+    id("org.beryx.jlink") version "${jlinkVersion}"
 }
 
 group = "${context.group}"
@@ -21,7 +29,7 @@ repositories {
 }
 
 #if ($context.testRunnerId == "junit")
-val junitVersion = "${context.getVersion("org.junit.jupiter", "junit-jupiter-engine")}"
+val junitVersion = "${junitVersion}"
 #end
 
 #if ($context.sdkFeatureVersion > 0 && !$context.hasLanguage("kotlin"))
@@ -34,6 +42,9 @@ java {
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
+#if ($context.hasLanguage("kotlin") && $context.sdkFeatureVersion > $kotlinJvmTargetMax)
+    options.release = ${kotlinJvmTargetMax}
+#end
 }
 
 application {
@@ -42,7 +53,7 @@ application {
 }
 #if ($context.hasLanguage("kotlin"))
 kotlin {
-    jvmToolchain(#if ($context.sdkFeatureVersion < 17) 11 #else 17 #end)
+    jvmToolchain(#if ($context.sdkFeatureVersion < 11)11#else${context.sdkFeatureVersion}#end)
 }
 #end
 
@@ -74,20 +85,26 @@ dependencies {
 #if ($context.hasLibrary("bootstrapfx"))
     implementation("org.kordamp.bootstrapfx:bootstrapfx-core:${context.getVersion("org.kordamp.bootstrapfx", "bootstrapfx-core")}")
 #end
+#if ($context.hasLibrary("tilesfx") && $context.sdkFeatureVersion >= 26)
+    implementation("org.openjfx:jdk-jsobject:${D}{javafx.version}:${D}{javafx.platform.classifier}")
+#end
 #if ($context.hasLibrary("tilesfx"))
-    implementation("eu.hansolo:tilesfx:${context.getVersion("eu.hansolo", "tilesfx")}") {
+    implementation("eu.hansolo:tilesfx:${context.getProperty("tilesfx.version")}") {
         exclude(group = "org.openjfx")
     }
 #end
 #if ($context.hasLibrary("fxgl"))
-    implementation("com.github.almasb:fxgl:#if ($context.sdkFeatureVersion >= 17)${context.getBomProperty("fxgl17.version")}#else${context.getBomProperty("fxgl11.version")}#end") {
+    implementation("com.github.almasb:fxgl:${context.getProperty("fxgl.version")}") {
         exclude(group = "org.openjfx")
+#if ($context.hasLanguage("kotlin"))
         exclude(group = "org.jetbrains.kotlin")
+#end
     }
 #end
 #if ($context.testRunnerId == "junit")
     testImplementation("org.junit.jupiter:junit-jupiter-api:${context.asPlaceholder("junitVersion")}")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${context.asPlaceholder("junitVersion")}")
+    testImplementation("org.junit.jupiter:junit-jupiter-engine:${context.asPlaceholder("junitVersion")}")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 #end
 #if ($context.testRunnerId == "testng")
     testImplementation("org.testng:testng:${context.getVersion("org.testng", "testng")}")
