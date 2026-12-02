@@ -138,20 +138,6 @@ class PyEvoWidgetCollectorTest {
   }
 
   @Test
-  fun `a static section reports its opening without the scan fields`(@TestDisposable disposable: Disposable) {
-    // The Associated node is built from already-fetched SDKs, so there is no scan to time. Absent scan fields are the
-    // marker for that — a zero duration would drag the tool-scan timings this event also carries toward zero.
-    val data = logged(disposable, "node.expanded") {
-      PyEvoWidgetCollector.staticNodeOpened(null, EvoNodeStats(EvoNodeKind.ASSOCIATED))
-    }
-    assertEquals("ASSOCIATED", data["node_kind"])
-    assertEquals("OK", data["node_outcome"])
-    assertNull(data["duration_ms"])
-    assertNull(data["is_reload"])
-    assertNull(data["was_slow"])
-  }
-
-  @Test
   fun `a control that belongs to no node names no tool`(@TestDisposable disposable: Disposable) {
     val events = FUCollectorTestCase.collectLogEvents(disposable) {
       PyEvoWidgetCollector.controlUsed(

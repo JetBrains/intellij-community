@@ -9,8 +9,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.components.Service
-import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.CommonBundle
 import com.intellij.openapi.ui.MessageDialogBuilder
@@ -49,17 +47,6 @@ import java.util.function.BiFunction
 import com.intellij.util.ui.EmptyIcon
 
 /**
- * Remembers the tool node whose interpreter configuration is currently in progress, so the status-bar widget shows that
- * tool's (fading) logo while the SDK-configuration lock is held. Set by the select/create actions before they call the
- * backend; cleared by the widget when the lock is released.
- */
-@Service(Service.Level.PROJECT)
-internal class EvoConfiguringTracker {
-  @Volatile
-  var nodeId: String? = null
-}
-
-/**
  * Creates (and assigns to the module) an environment for the chosen version [token] via [requestEvoSelectInterpreter]
  * with a [EvoRowAction.CreateEnv]. [folder] is the base location (uv/pip: the containing dir; other tools: tool
  * specific) and [name] the user-editable env name from the add-new field (uv/pip: the env folder name; conda: the env
@@ -82,7 +69,6 @@ internal fun createEvoEnv(
   traceId: String,
   scope: CoroutineScope,
 ) {
-  project.service<EvoConfiguringTracker>().nodeId = nodeId   // so the widget fades this tool's logo while configuring
   scope.launch {
     val ref = EvoRowAction.CreateEnv(token, folder, name, installPythonVersion)
     PyEvoWidgetCollector.interpreterSelected(project, nodeStats, ref.evoRefKind(), source)
@@ -197,9 +183,8 @@ private val LOG = logger<SelectEnvAction>()
  * Destroys the environment that [interpreterRef] names and builds it again on [baseToken], once the user confirms.
  *
  * The confirmation is modal and comes first, because this is the one row in the widget that throws something away. It
- * is asked before [EvoConfiguringTracker] is set, so a cancelled dialog never fades the widget's tool logo, and after
- * the popup has closed — a leaf's action runs from `getFinalRunnable`, so the whole popup chain is already gone and the
- * dialog cannot appear behind it.
+ * is asked after the popup has closed. A leaf's action runs from `getFinalRunnable`, so the whole popup chain is
+ * already gone and the dialog cannot appear behind it.
  */
 internal fun recreateEvoEnv(
   project: Project,
@@ -230,8 +215,7 @@ internal fun recreateEvoEnv(
     val answer = withContext(Dispatchers.EDT) {
       confirmRecreate(project, envTitle, baseTitle, canSyncPackages, toolChange)
     } ?: return@launch
-    project.service<EvoConfiguringTracker>().nodeId = nodeId   // so the widget fades this tool's logo while configuring
-    PyEvoWidgetCollector.interpreterSelected(project, nodeStats, PyEvoWidgetCollector.RefKind.CREATE_ENV,
+      PyEvoWidgetCollector.interpreterSelected(project, nodeStats, PyEvoWidgetCollector.RefKind.CREATE_ENV,
                                              PyEvoWidgetCollector.Source.RECREATE)
     val request = EvoRecreateRequestDto(interpreterRef, baseToken, installPythonVersion, answer)
     when (val result = requestEvoRecreateEnvironment(project.projectId(), pyProjectKey, nodeId, request, traceId)) {
@@ -323,7 +307,6 @@ internal fun selectInterpreter(
   traceId: String,
   scope: CoroutineScope,
 ) {
-  project.service<EvoConfiguringTracker>().nodeId = nodeId   // so the widget fades this tool's logo while configuring
   scope.launch {
     PyEvoWidgetCollector.interpreterSelected(project, nodeStats, ref.evoRefKind(), source)
     when (val result = requestEvoSelectInterpreter(project.projectId(), pyProjectKey, ref, nodeId, traceId)) {

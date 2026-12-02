@@ -177,18 +177,6 @@ object PyEvoWidgetCollector : CounterUsagesCollector() {
     add(EventFields.DurationMs.with(durationMs))
   }
 
-  /**
-   * A node whose submenu is built from data already in hand was opened — today the "Associated environments" node.
-   *
-   * Reported as the same `node.expanded` event so "which sections do people open" stays a single query, but without
-   * the scan fields: there was no scan, and a fabricated `duration_ms` of 0 would drag the tool-scan timings it exists
-   * to measure toward zero. Their absence is what marks a section as static.
-   */
-  fun staticNodeOpened(project: Project?, node: EvoNodeStats): Unit = NODE_EXPANDED.log(project) {
-    addNode(node)
-    add(NODE_OUTCOME.with(NodeOutcome.OK))
-  }
-
   /** The user picked a row that switches or creates an environment — intent, before the backend has answered. */
   fun interpreterSelected(project: Project?, node: EvoNodeStats, refKind: RefKind, source: Source): Unit =
     INTERPRETER_SELECTED.log(project) {

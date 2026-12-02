@@ -34,6 +34,7 @@ import com.intellij.python.sdk.common.evolution.EvoNodeStats
 import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
 import com.intellij.python.sdk.common.evolution.evoRpc
 import com.intellij.python.sdk.common.evolution.evoRpcOrNull
+import com.intellij.python.sdk.common.evolution.requestEvoAssociatedInterpreters
 import com.intellij.python.sdk.common.evolution.requestEvoCurrentRecreate
 import com.intellij.python.sdk.common.evolution.requestEvoNode
 import com.intellij.python.sdk.frontend.PySdkFrontendBundle
@@ -149,9 +150,9 @@ class EvoPySdkSwitchPopupFactory(
   val workspaceRootName: @NlsSafe String?,
   val currentInterpreter: PyInterpreterDto?,
   val nodes: List<EvoNodeDto>,
-  val associated: List<PyInterpreterDto>,
   /** The "Shortcuts" rows shown when there is no current interpreter — the IDE's autoconfigure suggestion(s). */
   val shortcuts: List<EvoLeafDto>,
+  /** Where the chosen rows run. It outlives the popup. */
   val scope: CoroutineScope,
   /**
    * Reveals the tools the folded list leaves out — what the "Show more…" row runs.
@@ -537,23 +538,30 @@ class EvoPySdkSwitchPopupFactory(
     )
   }
 
-  /** A single "Associated environments" node holding the interpreters the classic widget lists, shown inside the tool list. */
-  private fun associatedInterpretersNode(traceId: String): EvoTreeStaticNodeElement =
-    EvoTreeStaticNodeElement(
+  /**
+   * A single "Associated environments" node holding the interpreters the classic widget lists, shown inside the tool list.
+   *
+   * Asked only when the user opens it: reading one interpreter costs a look at it, and a project with several system
+   * Pythons kept the whole popup waiting for that (PY-91967).
+   */
+  private fun associatedInterpretersNode(traceId: String): EvoTreeLazyNodeElement =
+    EvoTreeLazyNodeElement(
       text = PySdkFrontendBundle.message("evo.sdk.status.bar.popup.associated.interpreters"),
       // The chain link, as "Related Symbol" uses it: these interpreters are tied to the module the widget speaks for.
       icon = AllIcons.Nodes.Related,
-      sections = listOf(
-        EvoTreeSection(
-          label = null,
-          elements = associated.map {
-            EvoTreeLeafElement(selectEnvAction(project, pyProjectKey, it, ASSOCIATED_NODE_ID, EvoNodeStats(EvoNodeKind.ASSOCIATED), traceId, scope))
-          },
-        ),
-      ),
-      // A static node, so it never runs the lazy loader that reports every other node's opening.
-      onOpened = { PyEvoWidgetCollector.staticNodeOpened(project, EvoNodeStats(EvoNodeKind.ASSOCIATED)) },
-    ).apply {
+      nodeStats = EvoNodeStats(EvoNodeKind.ASSOCIATED),
+      signsUnavailable = false,
+      loadsOnOpen = true,
+    ) { _ ->
+      val associated = evoRpc { requestEvoAssociatedInterpreters(project.projectId(), pyProjectKey) }
+      if (associated.isEmpty()) throw EvoWarningException(PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.empty"))
+      EvoLoadedNode(
+        sections = listOf(EvoTreeSection(elements = associated.map {
+          EvoTreeLeafElement(selectEnvAction(project, pyProjectKey, it, ASSOCIATED_NODE_ID, EvoNodeStats(EvoNodeKind.ASSOCIATED), traceId, scope))
+        })),
+        refreshable = false,
+      )
+    }.apply {
       stepDescription = PySdkFrontendBundle.message("evo.sdk.status.bar.popup.panel.associated.step")
     }
 
@@ -639,8 +647,7 @@ class EvoPySdkSwitchPopupFactory(
 
   /**
    * Builds the popup tree. A fresh trace root (`traceId`) is minted here, so all of this tree's backend commands
-   * (tool listing, version probes) group under one "Python Interpreter Widget" root — the widget builds a tree once
-   * per data change and reuses it across re-opens, so a re-open makes no new calls and mints no new root.
+   * (tool listing, version probes) group under one "Python Interpreter Widget" root.
    */
   fun buildTree(): EvoTreeStaticNodeElement {
     val projectId = project.projectId()
@@ -686,7 +693,7 @@ class EvoPySdkSwitchPopupFactory(
       if (node.id == activeNodeId && activeTool == null) activeTool = element
     }
     // Above "Custom", where it has always sat.
-    if (associated.isNotEmpty()) nonToolNodes.add(0, associatedInterpretersNode(traceId))
+    nonToolNodes.add(0, associatedInterpretersNode(traceId))
     // Last, under "Custom": it leaves the popup for a settings dialog rather than offering an environment, which is
     // what every row above it does.
     nonToolNodes += EvoTreeLeafElement(settingsAction())
@@ -792,21 +799,17 @@ class EvoPySdkSwitchPopupFactory(
     else PySdkFrontendBundle.message("evo.sdk.status.bar.popup.title.workspace", workspaceRootName, displayName)
 
   /**
-   * Wraps an already-built [tree] into a popup; [onClose] fires when it is dismissed (the widget starts its TTL then).
+   * Wraps an already-built [tree] into a popup. [onClose] runs when the popup is disposed.
    *
-   * [context] is passed through as it stands. It used to have the interpreter's dependency file put in front of it, for
-   * the package-manager rows: they took their file from the context, and the editor's — which has nothing to do with
-   * the interpreter — would have had conda's "export to environment.yml" overwrite an open `pyproject.toml`. Those rows
-   * are now both gated and run on the backend, against the file resolved there, so there is no longer a context here
-   * for them to be driven by.
+   * The submenus load in [loadScope], so a close can cancel them. The chosen rows run in [scope], after the popup closes.
    */
-  fun createPopup(tree: EvoTreeStaticNodeElement, context: DataContext, onClose: () -> Unit): ListPopup =
+  fun createPopup(tree: EvoTreeStaticNodeElement, context: DataContext, loadScope: CoroutineScope, onClose: () -> Unit): ListPopup =
     EvoSdkManagerTreePopup(
       title = popupTitle(),
       evoTreeNodeElement = tree,
       dataContext = context,
       disposeCallback = onClose,
-      scope = scope,
+      scope = loadScope,
     ).apply {
       setExecuteExpandedItemOnClick(true)
     }

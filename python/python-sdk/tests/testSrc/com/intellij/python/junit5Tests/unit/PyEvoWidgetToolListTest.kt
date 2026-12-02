@@ -69,7 +69,6 @@ class PyEvoWidgetToolListTest {
       workspaceRootName = null,
       currentInterpreter = interpreter,
       nodes = nodes,
-      associated = emptyList(),
       shortcuts = emptyList(),
       // Never used by this: only a lazy tool node needs it, and nothing here opens one.
       scope = @OptIn(DelicateCoroutinesApi::class) GlobalScope,

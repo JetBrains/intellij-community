@@ -3,6 +3,7 @@ package com.intellij.python.sdk.frontend.evolution
 import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.icon
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.ListPopup
@@ -11,36 +12,54 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
+import com.intellij.platform.project.projectId
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
-import com.intellij.python.sdk.common.evolution.PyEvoRegistry
 import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
 import com.intellij.python.sdk.common.evolution.PyInterpreterDto
+import com.intellij.python.sdk.common.evolution.evoRpcOrNull
+import com.intellij.python.sdk.common.evolution.requestEvoNodes
+import com.intellij.python.sdk.common.evolution.requestEvoPackageManagerActions
+import com.intellij.python.sdk.common.evolution.requestEvoShortcuts
 import com.intellij.python.sdk.frontend.PySdkFrontendBundle
 import com.intellij.python.sdk.frontend.evolution.PyInterpreterWidgetModel.Data
 import com.intellij.python.sdk.frontend.evolution.PyInterpreterWidgetModel.Structure
+import com.intellij.python.sdk.frontend.evolution.components.EvoTreeMessageLeafElement
+import com.intellij.python.sdk.frontend.evolution.components.EvoTreeSection
 import com.intellij.python.sdk.frontend.evolution.components.EvoTreeStaticNodeElement
+import com.intellij.python.sdk.frontend.evolution.components.State
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.awt.RelativePoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.awt.Point
 import javax.swing.Icon
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val ID: String = "EvoPySdkStatusBarWidget"
 
-/** How long (ms) after the popup is closed a re-open still reuses the built tree instead of rebuilding (rescanning). */
-private fun popupTreeTtlMs(): Long = PyEvoRegistry.popupTreeCacheSeconds.toLong() * 1000
+/** How long a click waits for the popup data before it shows a "Loading…" popup. */
+private val POPUP_LOADING_DELAY = 200.milliseconds
 
-/** Fading Python logo for the neutral "loading" state (no specific tool yet); configuring uses the tool's own logo. */
+/** Fading Python logo for the "loading" and the "configuring" states. */
 private val PYTHON_FADING_ICON: Icon = AnimatedIcon.Fading(AllIcons.Language.Python)
 
 internal class PySdkStatusBarWidgetFactory : StatusBarWidgetFactory {
@@ -72,35 +91,18 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   @Volatile
   private var shown: Shown? = null
 
-  /**
-   * The popup tree built from [popupTreeSource], reused when the widget is re-opened within the reuse window
-   * (see [popupTreeTtlMs]) of being closed — so a mis-click close-and-reopen does not re-scan every tool. Rebuilt
-   * once the window elapses (to pick up newly created environments) or immediately when the data it was built from
-   * changes. A rebuild mints a fresh trace root (see `EvoPySdkSwitchPopupFactory.buildTree`).
-   */
+  /** The popup open that runs now: it fetches the popup data, then holds the popup until it closes. */
   @Volatile
-  private var popupTree: EvoTreeStaticNodeElement? = null
-
-  @Volatile
-  private var popupTreeSource: Shown? = null
-
-  /**
-   * Set by [expandTools] so that the next popup is built holding every tool, and cleared as soon as it is read.
-   *
-   * One-shot, because the choice belongs to the list the user is looking at rather than to the widget: [createPopup]
-   * folds the tree again on every open it is not set for, so every open the user starts shows the folded list with the
-   * "Show more…" row.
-   */
-  private var expandToolsOnce: Boolean = false
-
-  /** When the popup was last closed (epoch ms); the [popupTreeTtlMs] reuse window is measured from this moment. */
-  @Volatile
-  private var popupClosedAt: Long = 0
+  private var session: Job? = null
 
   init {
     scope.launch {
       request.filterNotNull().flatMapLatest { (project, file) -> shownFlow(project, file) }.collect {
+        val previous = shown
         shown = it
+        if (it == null || it.configuring || it.project !== previous?.project || it.target.key != previous.target.key) {
+          session?.cancel()
+        }
         update()
       }
     }
@@ -118,17 +120,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   }
 
   private fun targetProject(): Project? = (getEditor()?.project ?: project).takeUnless { it.isDisposed }
-
-  /**
-   * The per-tool fading icon for the "configuring" state: the logo of the tool whose environment is being set up
-   * (recorded by the select/create action in [EvoConfiguringTracker]), or the Python logo when the tool is unknown
-   * (e.g. autoconfigure / associated interpreters).
-   */
-  private fun configuringIcon(project: Project, data: Data?): Icon {
-    val nodeId = project.service<EvoConfiguringTracker>().nodeId
-    val toolIcon = nodeId?.let { id -> data?.nodes?.firstOrNull { it.id == id }?.icon?.icon() }
-    return AnimatedIcon.Fading(toolIcon ?: AllIcons.Language.Python)
-  }
 
   override fun getWidgetState(file: VirtualFile?): WidgetState {
     val targetProject = targetProject() ?: return WidgetState.HIDDEN
@@ -148,10 +139,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         PySdkFrontendBundle.message("evo.sdk.status.bar.configuring.description"),
         PySdkFrontendBundle.message("evo.sdk.status.bar.configuring.title"),
         true,
-      ).apply { icon = configuringIcon(targetProject, data) }
+      ).apply { icon = PYTHON_FADING_ICON }
     }
 
-    if (data == null || data.current == null && data.loading) {
+    if (data == null) {
       // The interpreter is still being fetched — a neutral animated "loading" state, not the "No interpreter" warning.
       return WidgetState(
         PySdkFrontendBundle.message("evo.sdk.loading.description"),
@@ -182,66 +173,95 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   override fun isEnabledForFile(file: VirtualFile?): Boolean = true
 
+  /**
+   * Starts a popup open and shows nothing at once: the popup asks the backend for its data on each open.
+   *
+   * The popup shows when the data comes. A "Loading…" popup shows in its place when the data takes longer than
+   * [POPUP_LOADING_DELAY].
+   */
   override fun createPopup(context: DataContext): ListPopup? {
-    val shown = shown ?: return null
-    val targetProject = targetProject() ?: return null
-    val current = targetProject.service<PyInterpreterWidgetModel>().structure.value ?: return null
-    if (shown.project !== targetProject || forFile(current, getSelectedFile())?.key != shown.target.key) return null
-    if (shown.configuring) return null // no popup while a configuration is in progress
-    val data = shown.data ?: return null
+    if (session?.isActive == true) return null
+    val shown = shown?.takeUnless { it.configuring } ?: return null
+    if (shown.project !== targetProject()) return null
+    val structure = shown.project.service<PyInterpreterWidgetModel>().structure.value ?: return null
+    if (forFile(structure, getSelectedFile())?.key != shown.target.key) return null
+    session = scope.launch(Dispatchers.EDT) { openPopup(shown, context) }
+    return null
+  }
+
+  private suspend fun openPopup(shown: Shown, context: DataContext): Unit = coroutineScope {
+    val opening = coroutineContext.job
+    var loading: ListPopup? = null
+    val timer = launch {
+      delay(POPUP_LOADING_DELAY)
+      if (!component.isShowing) return@launch
+      loading = messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.loading"), State.LOADING, this) {
+        if (loading != null) opening.cancel()
+      }.also { show(it) }
+    }
+    lateinit var tree: EvoTreeStaticNodeElement
+    lateinit var factory: EvoPySdkSwitchPopupFactory
+    suspend fun showTree(): Nothing = showUntilClosed { onClose -> factory.createPopup(tree, context, this, onClose) }
+    fun expandTools() {
+      tree.isFolded = false
+      session = scope.launch(Dispatchers.EDT) { showTree() }
+    }
+    val loaded = try {
+      popupFactory(shown, ::expandTools)
+    }
+    finally {
+      timer.cancel()
+      loading?.let {
+        loading = null
+        it.cancel()
+      }
+    }
+    factory = loaded ?: showUntilClosed { onClose ->
+      messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.failed"), State.DONE, this, onClose)
+    }
+    tree = factory.buildTree()
+    PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = factory.currentInterpreter != null, toolCount = factory.nodes.size)
+    showTree()
+  }
+
+  /** The popup data of [shown], asked of the backend now. `null` when the backend cannot list the tools. */
+  private suspend fun popupFactory(shown: Shown, expandTools: () -> Unit): EvoPySdkSwitchPopupFactory? = coroutineScope {
+    val project = shown.project
     val structure = shown.structure
     val target = shown.target
-    // Reuse the tree only for the data it was built from, and only within the window measured from the last close,
-    // so a quick reopen after a mis-click doesn't rescan; otherwise rebuild. The window restarts on each close.
-    val source = popupTreeSource
-    val reusable = popupTree?.takeIf {
-      source != null && source.project === shown.project && source.target.key == target.key &&
-      source.structure === structure && source.data === data &&
-      System.currentTimeMillis() - popupClosedAt < popupTreeTtlMs()
+    val projectId = project.projectId()
+    val askedProject = structure.askedProjectOf(target)
+    val current = project.service<PyInterpreterWidgetModel>().data(structure.dataKeyOf(target)).filterNotNull().first().current
+    val nodes = async { evoRpcOrNull { requestEvoNodes(projectId, askedProject) } }
+    val shortcuts = async { if (current != null) emptyList() else evoRpcOrNull { requestEvoShortcuts(projectId, askedProject) }.orEmpty() }
+    val actions = async { if (current == null) emptyList() else evoRpcOrNull { requestEvoPackageManagerActions(projectId, askedProject) }.orEmpty() }
+    EvoPySdkSwitchPopupFactory(project, target.key, target.name, structure.workspaceRootName(target), current,
+                               nodes.await() ?: return@coroutineScope null, shortcuts.await(), scope, expandTools,
+                               actions.await(), target.toolsEnabled)
+  }
+
+  /** Shows the popup of [create] until it closes. A close ends the session, and the session end closes the popup. */
+  private suspend fun showUntilClosed(create: CoroutineScope.(onClose: () -> Unit) -> ListPopup): Nothing = coroutineScope {
+    if (!component.isShowing) throw CancellationException()
+    val job = coroutineContext.job
+    val popup = create { job.cancel() }
+    try {
+      show(popup)
+      awaitCancellation()
     }
-    // Outside the reuse window, also re-probe the available tools so one installed since the last scan (e.g. via
-    // Settings | Python | Tools) shows up — otherwise the node list would stay cached for the widget's whole life.
-    // The re-probe is async (takes effect from the next open) and availability is backed by PyExecutableCache, so a
-    // warm cache makes it near-instant; it only does real work after an install invalidated that cache.
-    if (reusable == null) shown.project.service<PyInterpreterWidgetModel>().reprobeNodes(structure.dataKeyOf(target))
-    PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = data.current != null, toolCount = data.nodes.size)
-    val expandTools = expandToolsOnce
-    expandToolsOnce = false
-    val factory = EvoPySdkSwitchPopupFactory(shown.project, target.key, target.name, structure.workspaceRootName(target),
-                                             data.current, data.nodes, data.associated, data.shortcuts, scope,
-                                             expandTools = ::expandTools, data.packageManagerActions,
-                                             target.toolsEnabled)
-    val tree = reusable ?: factory.buildTree().also { popupTree = it; popupTreeSource = shown }
-    // Written on every open, not only where it changes: the tree is reused, so a fold left over from the last popup
-    // would decide this one. Every open the user starts is folded; only the reopen the "Show more…" row asks for is
-    // not, and [expandToolsOnce] lasts exactly that long.
-    tree.isFolded = !expandTools
-    return factory.createPopup(tree, context) { popupClosedAt = System.currentTimeMillis() }
+    finally {
+      popup.cancel()
+    }
   }
 
-  /**
-   * Unfolds the tool list, and opens the popup again over the whole list.
-   *
-   * The tree is kept, because it already holds every tool: unfolding shows the rows it was hiding. Rebuilding instead
-   * threw away whatever the tool nodes had loaded, so a submenu the user had already opened was scanned again.
-   */
-  private fun expandTools() {
-    expandToolsOnce = true
-    reopenPopup()
+  private fun messagePopup(context: DataContext, message: @Nls String, state: State, loadScope: CoroutineScope, onClose: () -> Unit): ListPopup {
+    val row = EvoTreeMessageLeafElement(message, state)
+    val node = EvoTreeStaticNodeElement("", AllIcons.Language.Python, listOf(EvoTreeSection(elements = listOf(row))))
+    return EvoSdkManagerTreePopup(null, node, context, onClose, loadScope)
   }
 
-  /**
-   * Shows the popup again, for a row that changed the list it is showing — the "Show more…" row.
-   *
-   * A popup is laid out and placed once, so a list that gained rows has to be reopened rather than grown underneath the
-   * user. Repeats what `EditorBasedStatusBarPopup.showPopup` does, because that method is private and takes the
-   * `MouseEvent` of a real click: the popup's own preferred height, anchored so its bottom sits on the widget.
-   *
-   * Repeats what `EditorBasedStatusBarPopup.showPopup` does, because that method is private and takes the `MouseEvent`
-   * of a real click: the popup's own preferred height, anchored so its bottom sits on the widget.
-   */
-  private fun reopenPopup() {
-    val popup = createPopup(context) ?: return
+  /** Shows [popup] over the widget, as `EditorBasedStatusBarPopup.showPopup` does for a click. */
+  private fun show(popup: ListPopup) {
     popup.show(RelativePoint(component, Point(0, -popup.content.preferredSize.height)))
     Disposer.register(this, popup)
   }
@@ -274,7 +294,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     file ?: return structure.main
     return structure.ofPath(file.path) ?: structure.main
   }
-
 }
 
 /**

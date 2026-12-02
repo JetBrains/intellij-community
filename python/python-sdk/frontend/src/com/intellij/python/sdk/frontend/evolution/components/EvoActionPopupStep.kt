@@ -54,7 +54,7 @@ open class EvoActionPopupStep(
 
   /**
    * The popup this step served is being disposed — `ListPopupImpl.dispose` removes itself here — so stop holding it
-   * through [node]. The tree outlives the popup: the widget reuses it on the next open.
+   * through [node]. The tree outlives the popup: the "Show more…" row shows it again.
    */
   override fun removeListener(listener: ListPopupStep.ListPopupModelListener) {
     listeners.remove(listener)
@@ -66,13 +66,14 @@ open class EvoActionPopupStep(
    * what [isSelectable] requires, so a row swapped in later is inert until this has run over it.
    *
    * A row the folded list hides is skipped, because a tool node's load runs that tool. It is loaded when the user
-   * unfolds the list: that reopens the popup, and the new step runs this again over the rows now shown.
+   * unfolds the list: that reopens the popup, and the new step runs this again over the rows now shown. A node that
+   * [EvoTreeLazyNodeElement.loadsOnOpen] is skipped as well: [onChosen] loads it.
    */
   private fun loadNewElements() {
     val project = CommonDataKeys.PROJECT.getData(dataContext) ?: return
     node.sections.forEach { section ->
       section.elements
-        .filter { it.state == State.CREATED && node.shows(it) }
+        .filter { it.state == State.CREATED && node.shows(it) && (it as? EvoTreeLazyNodeElement)?.loadsOnOpen != true }
         .forEach { it.load(project, scope, listeners) }
     }
   }
@@ -128,8 +129,9 @@ open class EvoActionPopupStep(
       // "add new environment" node is handled here too; EvoTreePopup repositions its submenu to the left.
       is EvoTreeNodeElement ->
         if (element.isEnabled && element.hasContent()) {
-          // Only a static node opts in; a lazy one reports itself from its loader instead, so this cannot double-count.
-          (element as? EvoTreeStaticNodeElement)?.onOpened?.invoke()
+          CommonDataKeys.PROJECT.getData(dataContext)?.let { project ->
+            (element as? EvoTreeLazyNodeElement)?.takeIf { it.loadsOnOpen }?.loadOnOpen(project, scope, listeners)
+          }
           EvoActionPopupStep(null, element, dataContext, scope)
         }
         else null
