@@ -47,7 +47,7 @@ public class TestNGTestDiscoveryRunnableState extends TestNGRunnableState {
 
   @Override
   public @Nullable SearchForTestsTask createSearchingForTestsTask(@NotNull TargetEnvironment targetEnvironment) {
-    return new SearchingForTestsTask(getServerSocket(), getConfiguration(), myTempFile) {
+    return new SearchingForTestsTask(getServerSocket(), getConfiguration(), myTempFile, targetEnvironment, getTargetProgressIndicator()) {
       @Override
       protected void search() throws CantRunException {
         Project project = getProject();

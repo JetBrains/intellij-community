@@ -4,7 +4,13 @@ package com.theoryinpractice.testng.configuration;
 
 import com.intellij.execution.CantRunException;
 import com.intellij.execution.ExecutionException;
+import com.intellij.execution.target.TargetConfigurationWithLocalFsAccess;
+import com.intellij.execution.target.TargetEnvironment;
+import com.intellij.execution.target.TargetEnvironmentUtil;
+import com.intellij.execution.target.TargetProgressIndicator;
+import com.intellij.execution.target.local.LocalTargetEnvironmentRequest;
 import com.intellij.execution.testframework.SearchForTestsTask;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
@@ -32,6 +38,8 @@ import com.theoryinpractice.testng.model.TestData;
 import com.theoryinpractice.testng.model.TestNGTestObject;
 import com.theoryinpractice.testng.model.TestType;
 import com.theoryinpractice.testng.util.TestNGUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.testng.xml.LaunchSuite;
 import org.testng.xml.Parser;
 import org.testng.xml.SuiteGenerator;
@@ -44,28 +52,41 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
+@SuppressWarnings("IO_FILE_USAGE")
 public class SearchingForTestsTask extends SearchForTestsTask {
   private static final Logger LOG = Logger.getInstance(SearchingForTestsTask.class);
   protected final Map<PsiClass, Map<PsiMethod, List<String>>> myClasses;
   private final TestData myData;
   private final TestNGConfiguration myConfig;
   private final File myTempFile;
+  private final @NotNull TargetEnvironment myTargetEnvironment;
+  private final @NotNull TargetProgressIndicator myTargetProgressIndicator;
+  private final Set<File> myGeneratedSuites = new LinkedHashSet<>();
 
   public SearchingForTestsTask(ServerSocket serverSocket,
                                TestNGConfiguration config,
-                               File tempFile) {
+                               File tempFile,
+                               @NotNull TargetEnvironment targetEnvironment,
+                               @Nullable TargetProgressIndicator targetProgressIndicator) {
     super(config.getProject(), serverSocket);
     myData = config.getPersistantData();
     myConfig = config;
     myTempFile = tempFile;
+    myTargetEnvironment = targetEnvironment;
+    myTargetProgressIndicator = targetProgressIndicator != null ? targetProgressIndicator : TargetProgressIndicator.EMPTY;
     myClasses = new LinkedHashMap<>();
   }
 
@@ -94,6 +115,34 @@ public class SearchingForTestsTask extends SearchForTestsTask {
     catch (IOException e) {
       LOG.error(e);
     }
+  }
+
+  /**
+   * On a remote target, uploads the suite files and the temp file before {@link #finish()} releases the test process.
+   */
+  @Override
+  public void onSuccess() {
+    if (isLocalTarget()) {
+      super.onSuccess();
+      return;
+    }
+    List<File> files = new ArrayList<>(myGeneratedSuites);
+    files.add(myTempFile);
+    reuploadFiles(files.iterator());
+  }
+
+  private void reuploadFiles(@NotNull Iterator<File> files) {
+    if (!files.hasNext()) {
+      ApplicationManager.getApplication().invokeLater(super::onSuccess, myProject.getDisposed());
+      return;
+    }
+    TargetEnvironmentUtil.reuploadRootFile(
+      files.next(),
+      myTargetEnvironment.getRequest(),
+      myTargetEnvironment,
+      myTargetProgressIndicator,
+      () -> reuploadFiles(files)
+    );
   }
 
   @Override
@@ -178,7 +227,7 @@ public class SearchingForTestsTask extends SearchForTestsTask {
       }
       LaunchSuite suite =
         SuiteGenerator.createSuite(myProject.getName(), null, methodNames, groupNames, testParams, "jdk", logLevel);
-      xmlFile = suite.save(new File(PathManager.getSystemPath()));
+      xmlFile = suite.save(new File(getSuiteDirectory()));
     }
     else {
       XmlSuite suite = new XmlSuite();
@@ -188,7 +237,7 @@ public class SearchingForTestsTask extends SearchForTestsTask {
         suite.setThreadCount(-1);
       }
       xmlFile = TestNGXmlSuiteHelper.writeSuite(map, myProject.getName(),
-                                                PathManager.getSystemPath(),
+                                                getSuiteDirectory(),
                                                 new TestNGXmlSuiteHelper.Logger() {
                                                   @Override
                                                   public void log(Throwable e) {
@@ -196,8 +245,8 @@ public class SearchingForTestsTask extends SearchForTestsTask {
                                                   }
                                                 }, requireToDowngradeToHttp(), suite);
     }
-    String path = xmlFile.getAbsolutePath() + "\n";
     try {
+      String path = toTargetPath(xmlFile) + "\n";
       FileUtil.writeToFile(myTempFile, path.getBytes(StandardCharsets.UTF_8), true);
     }
     catch (IOException e) {
@@ -251,7 +300,7 @@ public class SearchingForTestsTask extends SearchForTestsTask {
     final Map<String, String> buildTestParams = buildTestParameters();
     try {
       if (buildTestParams.isEmpty()) {
-        String path = new File(myData.getSuiteName()).getAbsolutePath() + "\n";
+        String path = toTargetPathOfUserSuite(new File(myData.getSuiteName())) + "\n";
         FileUtil.writeToFile(myTempFile, path.getBytes(StandardCharsets.UTF_8), true);
         return;
       }
@@ -265,11 +314,11 @@ public class SearchingForTestsTask extends SearchForTestsTask {
 
         final String fileId =
           FileUtil.sanitizeFileName(myProject.getName() + '_' + suite.getName() + '_' + Integer.toHexString(suite.getName().hashCode()) + ".xml");
-        final File suiteFile = new File(PathManager.getSystemPath(), fileId);
+        final File suiteFile = new File(getSuiteDirectory(), fileId);
         try (FileWriter fileWriter = new FileWriter(suiteFile, StandardCharsets.UTF_8)) {
           fileWriter.write(suite.toXml());
         }
-        String path = suiteFile.getAbsolutePath() + "\n";
+        String path = toTargetPath(suiteFile) + "\n";
         FileUtil.writeToFile(myTempFile, path.getBytes(StandardCharsets.UTF_8), true);
       }
     }
@@ -306,5 +355,38 @@ public class SearchingForTestsTask extends SearchForTestsTask {
     }
     testParams.putAll(myData.TEST_PROPERTIES);
     return testParams;
+  }
+
+  private boolean isLocalTarget() {
+    return myTargetEnvironment.getRequest() instanceof LocalTargetEnvironmentRequest;
+  }
+
+  private @NotNull String getSuiteDirectory() {
+    return isLocalTarget() ? PathManager.getSystemPath() : myTempFile.getParent();
+  }
+
+  private @NotNull String toTargetPath(@NotNull File generatedFile) throws IOException {
+    if (isLocalTarget()) {
+      return generatedFile.getAbsolutePath();
+    }
+    Path uploadRootPath = myTempFile.toPath().getParent();
+    for (TargetEnvironment.UploadRoot uploadRoot : myTargetEnvironment.getRequest().getUploadVolumes()) {
+      if (uploadRootPath.equals(uploadRoot.getLocalRootPath())) {
+        myGeneratedSuites.add(generatedFile);
+        return myTargetEnvironment.getUploadVolumes()
+          .get(uploadRoot)
+          .resolveTargetPath(generatedFile.getName());
+      }
+    }
+    throw new IOException("No upload volume for " + uploadRootPath);
+  }
+
+  private @NotNull String toTargetPathOfUserSuite(@NotNull File suiteFile) {
+    String targetPath = myTargetEnvironment.getRequest().getConfiguration() instanceof TargetConfigurationWithLocalFsAccess configuration
+                        ? configuration.getTargetPathIfLocalPathIsOnTarget(suiteFile.toPath())
+                        : null;
+    return targetPath != null
+           ? targetPath
+           : suiteFile.getAbsolutePath();
   }
 }
