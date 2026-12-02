@@ -638,6 +638,47 @@ public class IterationStateTest {
   }
 
   @Test
+  public void testSyntaxAttributesStayAboveLowerHighlighter() {
+    myFixture.runTest(() -> {
+      init("a()b");
+      setBraceHighlighter(Color.red);
+      myFixture.getEditor().getMarkupModel().addRangeHighlighter(
+        0,
+        4,
+        HighlighterLayer.SYNTAX - 1,
+        new TextAttributes(Color.green, null, null, null, Font.PLAIN),
+        HighlighterTargetArea.EXACT_RANGE
+      );
+      verifySplitting(true,
+                      new StateSegment(0, 1, Color.green),
+                      new StateSegment(1, 2, Color.red),
+                      new StateSegment(2, 3, Color.red),
+                      new StateSegment(3, 4, Color.green));
+    });
+  }
+
+  @Test
+  public void testSyntaxLayerStaysAboveLowerHighlighterLayer() {
+    myFixture.runTest(() -> {
+      init("a()b");
+      setBraceHighlighter(new TextAttributes(null, Color.red, null, null, Font.PLAIN));
+      addRangeHighlighter(0, 4, HighlighterLayer.SYNTAX - 1, Color.green);
+      IterationState it = new IterationState(
+        (EditorEx)myFixture.getEditor(),
+        1,
+        2,
+        null,
+        false,
+        false,
+        true,
+        false
+      );
+      List<Color> layerColors = ContainerUtil.map(it.getBackgroundLayers(), BackgroundLayer::getColor);
+      assertEquals(List.of(Color.red, Color.green), layerColors);
+    });
+  }
+
+  @Test
   public void testStepOfTokensWithoutAttributesEndsAtTheIterationEnd() {
     myFixture.runTest(() -> {
       init("ab cd ef");
@@ -779,9 +820,17 @@ public class IterationStateTest {
    * Sets a plain text highlighter that gives the parentheses the foreground color, and no attributes to the other tokens.
    */
   private void setBraceHighlighter(Color braceColor) {
+    setBraceHighlighter(new TextAttributes(braceColor, null, null, null, Font.PLAIN));
+  }
+
+  /**
+   * Sets a plain text highlighter that gives the parentheses {@code braceAttributes}, and no attributes to the other
+   * tokens.
+   */
+  private void setBraceHighlighter(TextAttributes braceAttributes) {
     EditorEx editor = (EditorEx)myFixture.getEditor();
     EditorColorsScheme scheme = editor.getColorsScheme();
-    scheme.setAttributes(BRACE, new TextAttributes(braceColor, null, null, null, Font.PLAIN));
+    scheme.setAttributes(BRACE, braceAttributes);
     SyntaxHighlighter highlighter = new SyntaxHighlighterBase() {
       @Override
       public @NotNull Lexer getHighlightingLexer() {

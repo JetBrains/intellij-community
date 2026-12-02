@@ -993,6 +993,27 @@ public final class IterationState {
   }
 
   /**
+   * Inserts the attributes at {@code index} of the merge, and the layer at {@code layerIndex} of {@code layers}.
+   * An index of -1 adds at the end.
+   */
+  private void insertAttributes(
+    List<BackgroundLayer> layers,
+    TextAttributes attributes,
+    @Nullable BackgroundLayer layer,
+    int index,
+    int layerIndex
+  ) {
+    if (index < 0) {
+      addAttributes(layers, attributes, layer);
+      return;
+    }
+    myCachedAttributesList.add(index, attributes);
+    if (layer != null) {
+      layers.add(layerIndex, layer);
+    }
+  }
+
+  /**
    * Gives the color of a background layer, or null when the color is absent or the iteration reads no background.
    */
   private @Nullable Color layerColor(@Nullable Color color) {
@@ -1119,19 +1140,19 @@ public final class IterationState {
       ContainerUtil.quickSort(myCurrentHighlighters, createByLayerThenByAttributesComparator(myColorsScheme));
     }
 
-    for (int i = 0; i < size; i++) {
-      RangeHighlighterEx highlighter = myCurrentHighlighters.get(i);
-      if (highlighter.getTextAttributes(myColorsScheme) == TextAttributes.ERASE_MARKER) {
-        syntax = null;
-      }
-    }
-
     List<TextAttributes> cachedAttributes = myCachedAttributesList;
     if (!cachedAttributes.isEmpty()) cachedAttributes.clear();
     if (!layers.isEmpty()) layers.clear();
 
+    boolean syntaxErased = false;
+    int syntaxIndex = -1; // the index of the syntax attributes in cachedAttributes, or -1 for the end
+    int syntaxLayerIndex = -1; // the index of the syntax layer in layers, or -1 for the end
     for (int i = 0; i < size; i++) {
       RangeHighlighterEx highlighter = myCurrentHighlighters.get(i);
+      TextAttributes textAttributes = highlighter.getTextAttributes(myColorsScheme);
+      if (textAttributes == TextAttributes.ERASE_MARKER) {
+        syntaxErased = true;
+      }
       if (atBreak &&
           highlighter.getTargetArea() == HighlighterTargetArea.EXACT_RANGE &&
           myStartOffset == (myReverseIteration ? highlighter.getEndOffset() : highlighter.getStartOffset())) {
@@ -1159,12 +1180,11 @@ public final class IterationState {
         caret = null;
       }
 
-      if (syntax != null && highlighter.getLayer() < HighlighterLayer.SYNTAX) {
-        addAttributes(layers, syntax, syntaxLayer(syntax));
-        syntax = null;
+      if (syntax != null && syntaxIndex < 0 && highlighter.getLayer() < HighlighterLayer.SYNTAX) {
+        syntaxIndex = cachedAttributes.size();
+        syntaxLayerIndex = layers.size();
       }
 
-      TextAttributes textAttributes = highlighter.getTextAttributes(myColorsScheme);
       if (textAttributes != null && textAttributes != TextAttributes.ERASE_MARKER) {
         addAttributes(layers, textAttributes, highlighterLayer(highlighter, textAttributes));
       }
@@ -1174,7 +1194,9 @@ public final class IterationState {
     if (fold != null) addAttributes(layers, fold, foldLayer(fold));
     if (guard != null) addAttributes(layers, guard, guardLayer());
     if (caret != null) addAttributes(layers, caret, caretRowLayer(caret));
-    if (syntax != null) addAttributes(layers, syntax, syntaxLayer(syntax));
+    if (syntax != null && !syntaxErased) {
+      insertAttributes(layers, syntax, syntaxLayer(syntax), syntaxIndex, syntaxLayerIndex);
+    }
 
     Color fore = null;
     Color back = isInGuardedBlock ? myReadOnlyColor : null;
