@@ -3,6 +3,7 @@ package com.jetbrains.python.testing.pyMock
 
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.QualifiedName
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyClass
@@ -14,6 +15,8 @@ import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.psi.resolve.PyResolveContext
+import com.jetbrains.python.psi.resolve.fromFoothold
+import com.jetbrains.python.psi.resolve.resolveModuleAt
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyImportedModuleType
 import com.jetbrains.python.psi.types.PyModuleType
@@ -34,11 +37,21 @@ internal fun findMemberByName(element: PsiElement, name: String): PsiElement? {
     is PyFile -> target.findTopLevelAttribute(name)
                  ?: target.findTopLevelFunction(name)
                  ?: target.findTopLevelClass(name)
+                 ?: findSubmodule(target, name)
     is PyClass -> target.findMethodByName(name, false, null)
                   ?: target.findInstanceAttribute(name, false)
                   ?: target.findClassAttribute(name, false, null)
     else -> null
   }
+}
+
+/** Any import of a submodule, also a transitive one, makes it an attribute of its package at runtime. */
+private fun findSubmodule(module: PyFile, name: String): PsiElement? {
+  if (!PyUtil.isPackage(module)) return null
+  val submodule = resolveModuleAt(QualifiedName.fromComponents(name), module.containingDirectory, fromFoothold(module))
+    .firstOrNull()
+    ?: return null
+  return PyUtil.turnDirIntoInit(submodule) ?: submodule
 }
 
 /** Looks up [name] through the type of [owner], so inherited, star-imported and instance attributes resolve too. */

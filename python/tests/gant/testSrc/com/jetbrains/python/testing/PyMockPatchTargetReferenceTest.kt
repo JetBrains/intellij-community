@@ -238,6 +238,21 @@ class PyMockPatchTargetReferenceTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-91101"])
+  fun `submodule of a package is an attribute of the package in patch object`() = test("""
+    from unittest.mock import patch
+
+    import pkg
+    from pkg import child as c
+
+    @patch.object(pkg, "child")
+    @patch.object(pkg, "does_not_exist")
+    #                   ^^^^^^^^^^^^^^ ERROR Unresolved reference 'does_not_exist'
+    def test_foo(first_mock, second_mock):
+        pass
+    """.trimIndent(), "pkg/__init__.py" to "", "pkg/child.py" to "")
+
+  @Test
+  @TestFor(issues = ["PY-91101"])
   fun `missing member of a namespace package is reported`() = test("""
     from unittest.mock import patch
 
