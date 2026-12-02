@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel.impl
 
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.ContainerRef
@@ -35,12 +36,14 @@ internal object PlatformContainerDeployEnvironment : ContainerDeployEnvironment 
  * A running container with the operations of its connection, as [resolveDeployTarget] found it.
  *
  * @property container the reference with the full container ID from the inspect operation.
+ * @property name the container name from the inspect operation, or the short container ID when the name is empty.
  */
 internal class ContainerDeployTarget(
   val descriptor: ContainerEelDescriptor,
   val connection: EngineConnection,
   val operations: ContainerOperations,
   val container: ContainerRef,
+  val name: @NlsSafe String,
 )
 
 /**
@@ -92,7 +95,7 @@ internal suspend fun resolveDeployTarget(descriptor: ContainerEelDescriptor, env
       ContainerEngineEelBundle.message("container.not.running", snapshot.name.ifEmpty { descriptor.containerId }, connection.name),
     )
   }
-  return ContainerDeployTarget(descriptor, connection, operations, snapshot.ref)
+  return ContainerDeployTarget(descriptor, connection, operations, snapshot.ref, snapshot.name.removePrefix("/").ifEmpty { descriptor.containerId })
 }
 
 /**

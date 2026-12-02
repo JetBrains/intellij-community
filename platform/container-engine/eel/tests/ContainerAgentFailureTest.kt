@@ -1,0 +1,143 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.containerEngine.eel.impl
+
+import com.intellij.openapi.diagnostic.Attachment
+import com.intellij.platform.containerEngine.ContainerRef
+import com.intellij.platform.containerEngine.EngineResult
+import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
+import com.intellij.platform.containerEngine.eel.impl.ContainerEelUnavailableException.Reason
+import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.ijent.IjentProcessExited
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * The translation of a failed start of the remote agent into a message for the user.
+ *
+ * The Docker texts come from a real container. `alpine:latest` with `--read-only` gave the BusyBox read-only text.
+ * A `docker exec` of an absent executable gave the no-shell text with the exit code 127.
+ * The coreutils read-only text comes from the IDE log of a compose project. The Podman text follows the format of `crun`.
+ */
+class ContainerAgentFailureTest {
+  private val label = "Container docker:$SHORT_ID@${CONNECTION_ID.value}"
+
+  private val readOnlyBusybox = "mktemp: : Read-only file system"
+  private val readOnlyCoreutils = "mktemp: failed to create directory via template '/tmp/tmp.XXXXXXXXXX': Read-only file system"
+  private val noShellDocker =
+    "OCI runtime exec failed: exec failed: unable to start container process: exec: \"/bin/sh\": stat /bin/sh: no such file or directory"
+  private val noShellPodman =
+    "Error: crun: executable file `/bin/sh` not found: No such file or directory: OCI runtime attempted to invoke a command that was not found"
+
+  private val readOnlyHeadline: String = ContainerEngineEelBundle.message("container.agent.read.only.file.system")
+  private val noShellHeadline: String = ContainerEngineEelBundle.message("container.agent.no.shell")
+
+  @Test
+  fun `a read-only file system gives its own headline and the stderr`() {
+    for (stderr in listOf(readOnlyBusybox, readOnlyCoreutils)) {
+      assertEquals(AgentExitCause.READ_ONLY_FILE_SYSTEM, agentExitCause(stderr))
+      assertEquals("$readOnlyHeadline\n$stderr", agentExitMessage("web", 1, "$stderr\n"))
+    }
+    assertEquals("The container has a read-only file system. The remote agent needs a writable temporary directory.", readOnlyHeadline)
+  }
+
+  @Test
+  fun `an engine that cannot start the shell gives the no-shell headline`() {
+    for (stderr in listOf(noShellDocker, noShellPodman)) {
+      assertEquals(AgentExitCause.NO_SHELL, agentExitCause(stderr), stderr)
+      assertEquals("$noShellHeadline\n$stderr", agentExitMessage("web", 127, stderr))
+    }
+    assertEquals("The container has no /bin/sh. The IDE needs /bin/sh to start its remote agent.", noShellHeadline)
+  }
+
+  @Test
+  fun `a missing tool in the shell is not a missing shell`() {
+    assertEquals(AgentExitCause.UNKNOWN, agentExitCause("/bin/sh: 1: mktemp: not found"))
+    assertEquals(AgentExitCause.UNKNOWN, agentExitCause("/bin/sh: exec: line 3: /tmp/tmp.abc/ijent: not found"))
+  }
+
+  @Test
+  fun `an unknown stderr gives the generic headline with the name, the exit code and the last lines`() {
+    val lines = (1..15).map { "line $it" }
+    val stderr = lines.joinToString("\n", postfix = "\n") { "  $it  \n  " }
+
+    val message: String = agentExitMessage("compose-web-1", 2, stderr)
+
+    val expectedHeadline: String = ContainerEngineEelBundle.message("container.agent.exited", "compose-web-1", "2")
+    assertEquals("The remote agent did not start in the container compose-web-1. Exit code: 2.", expectedHeadline)
+    assertEquals(listOf(expectedHeadline) + lines.takeLast(AGENT_STDERR_TAIL_LINES), message.lines())
+  }
+
+  @Test
+  fun `an empty stderr gives only the headline`() {
+    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "1"), agentExitMessage("web", 1, ""))
+    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "1"), agentExitMessage("web", 1, " \n\n "))
+    assertEquals("The remote agent did not start in the container web.", agentExitMessage("web", null, ""))
+  }
+
+  @Test
+  fun `a long stderr line is cut`() {
+    val message: String = agentExitMessage("web", 1, "x".repeat(1000))
+    assertTrue(message.lines()[1].length < 400, message)
+    assertTrue(message.endsWith("…"), message)
+  }
+
+  @Test
+  fun `the first line of each message fits in the summary and names no connection`() {
+    val messages: List<String> = listOf(
+      agentExitMessage(SHORT_ID, 1, readOnlyCoreutils),
+      agentExitMessage(SHORT_ID, 127, noShellDocker),
+      agentExitMessage(SHORT_ID, 1, "Something else"),
+      agentExitMessage(SHORT_ID, null, ""),
+    )
+    for (message in messages) {
+      val headline = message.lines().first()
+      assertTrue(headline.length <= FAILURE_SUMMARY_MAX_LENGTH, headline)
+      assertEquals(headline, summarizeContainerFailure(message))
+      assertFalse(message.contains(CONNECTION_ID.value), message)
+    }
+  }
+
+  @Test
+  fun `the translation reads the stderr attachment through a copy for the caller`() {
+    val original = IjentProcessExited("The process $label suddenly exited with the code 1", null, Attachment("stderr", "$readOnlyCoreutils\n"))
+    val copy = original.copyForCaller()
+    val target = target()
+
+    val failure = agentExitFailureOrNull(copy, target)!!
+
+    assertEquals(Reason.AGENT_EXITED, failure.reason)
+    assertEquals("$readOnlyHeadline\n$readOnlyCoreutils", failure.message)
+    assertSame(copy, failure.cause)
+    assertFalse(failure.message.contains(CONNECTION_ID.value), failure.message)
+  }
+
+  @Test
+  fun `the translation reads the exit code and finds a suppressed exit`() {
+    val exit = IjentProcessExited("The process $label suddenly exited with the code 42", null, Attachment("stderr", "boom"))
+    val error = EelUnavailableException.CommunicationFailure("Deployment shell command failed", null).apply { addSuppressed(exit) }
+
+    val failure = agentExitFailureOrNull(error, target())!!
+
+    assertEquals(ContainerEngineEelBundle.message("container.agent.exited", "web", "42") + "\nboom", failure.message)
+  }
+
+  @Test
+  fun `the translation keeps other errors`() {
+    val own = ContainerEelUnavailableException(Reason.NOT_RUNNING, "The container does not run.", null)
+    assertNull(agentExitFailureOrNull(own, target()))
+    assertNull(agentExitFailureOrNull(EelUnavailableException.CommunicationFailure("A lost connection", null), target()))
+  }
+
+  private fun target(): ContainerDeployTarget =
+    ContainerDeployTarget(
+      ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!,
+      connection(DOCKER_PROVIDER_ID),
+      RecordingOperations(EngineResult.MissingContainer),
+      ContainerRef(DOCKER_PROVIDER_ID, FULL_ID),
+      "web",
+    )
+}

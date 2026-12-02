@@ -2,6 +2,7 @@
 package com.intellij.platform.containerEngine.eel.impl
 
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.MountStatus
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Presentation
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.Root
@@ -20,6 +21,7 @@ import com.intellij.platform.containerEngine.docker.eel.DockerEndpointSelector
 import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
 import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
 import com.intellij.platform.eel.EelProcess
+import com.intellij.platform.ijent.IjentProcessExited
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -250,6 +252,30 @@ class ContainerFileChooserTabTest {
     assertEquals("Local Docker", tab.getRoots().single().presentation.comment)
   }
 
+  @Test
+  fun `an exit of the deployment shell gives the cause as the comment and the stderr in the full message`(): Unit = timeoutRunBlocking {
+    val operations = DeployableOperations(listOf(dockerWeb))
+    val environment = FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
+    val stderr = "mktemp: failed to create directory via template '/tmp/tmp.XXXXXXXXXX': Read-only file system"
+    val tab = tab(environment, shellOpeningStarter {
+      val exit = IjentProcessExited(
+        "The process Container docker:a1b2c3d4e5f6@${dockerConnection.id.value} suddenly exited with the code 1",
+        null,
+        Attachment("stderr", "$stderr\n"),
+      )
+      throw exit.copyForCaller()
+    })
+    val headline = ContainerEngineEelBundle.message("container.agent.read.only.file.system")
+
+    val virtual = tab.getRoots().single()
+    assertNull(tab.mountVirtualRoot(virtual))
+
+    val failed = tab.getRoots().single()
+    assertEquals(headline, failed.presentation.comment)
+    assertSame(AllIcons.General.Error, failed.presentation.icon)
+    assertEquals("$headline\n$stderr", tab.failureOf(virtual.id))
+  }
+
   /** Sessions whose [connect] throws [failure] when it is not null, and else connects. */
   private class ScriptedSessions(@Volatile var failure: String?) : ContainerChooserSessions {
     @Volatile
@@ -286,7 +312,7 @@ class ContainerFileChooserTabTest {
       val comment = tab.getRoots().single().presentation.comment!!
       assertEquals(summarizeContainerFailure(longFailure), comment)
       assertFalse(comment.contains('\n'), comment)
-      assertTrue(comment.length <= 80, comment)
+      assertTrue(comment.length <= FAILURE_SUMMARY_MAX_LENGTH, comment)
     }
     assertEquals(longFailure, tab.failureOf(virtual.id))
 
@@ -329,7 +355,7 @@ class ContainerFileChooserTabTest {
 
     val long = "word ".repeat(40)
     val summary = summarizeContainerFailure(long)
-    assertEquals(80, summary.length, summary)
+    assertEquals(FAILURE_SUMMARY_MAX_LENGTH, summary.length, summary)
     assertTrue(summary.endsWith("\u2026"), summary)
     assertTrue(long.startsWith(summary.removeSuffix("\u2026")), summary)
   }

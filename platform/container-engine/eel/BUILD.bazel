@@ -108,6 +108,7 @@ jvm_library(
         "//platform/util:util-ui",
         "//platform/util/base/multiplatform",
         "//platform/util/multiplatform",
+        "//platform/util-rt",
     ],
 )
 ### auto-generated section `build intellij.platform.containerEngine.eel.tests` end

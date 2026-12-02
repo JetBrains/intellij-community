@@ -52,6 +52,8 @@ internal fun interface ContainerSessionStarter {
  * - [IjentSessionState.Failed]: the last deployment failed. The next call deploys again. The machine never retries by itself.
  *
  * Each deployment reads the saved connection again and inspects the container again.
+ * When the deployment shell or the remote agent exits, the deployment throws a [ContainerEelUnavailableException]
+ * with the cause and the stderr, see [agentExitFailureOrNull].
  * The scope of the sessions is [scope], a child scope of the resolver. Its cancellation ends the sessions.
  */
 @ApiStatus.Internal
@@ -92,7 +94,12 @@ class ContainerEelMachine internal constructor(
     state.value = IjentSessionState.Deploying
     try {
       val target = resolveDeployTarget(descriptor, environment)
-      val session = starter.start(target, sessionScope)
+      val session = try {
+        starter.start(target, sessionScope)
+      }
+      catch (e: EelUnavailableException) {
+        throw agentExitFailureOrNull(e, target) ?: e
+      }
       state.value = IjentSessionState.Deployed(session)
       return session
     }

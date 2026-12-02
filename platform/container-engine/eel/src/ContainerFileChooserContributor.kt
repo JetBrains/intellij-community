@@ -306,8 +306,11 @@ internal class ContainerFileChooserTab(
  */
 internal val CONTAINER_LIST_TIMEOUT: Duration = 10.seconds
 
-/** The maximum length of the summary of [summarizeContainerFailure], with the ellipsis. */
-private const val FAILURE_SUMMARY_MAX_LENGTH = 80
+/**
+ * The maximum length of the summary of [summarizeContainerFailure], with the ellipsis.
+ * The first line of each message of a known cause in [agentExitMessage] fits in it.
+ */
+internal const val FAILURE_SUMMARY_MAX_LENGTH: Int = 100
 
 /**
  * Returns a short one-line summary of the failure [message] for the comment of a root.

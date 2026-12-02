@@ -43,6 +43,9 @@ class ContainerEelUnavailableException(
 
     /** [com.intellij.platform.containerEngine.EngineResult.Failure]. */
     FAILURE,
+
+    /** The deployment shell or the remote agent exited before the session started, see [agentExitFailureOrNull]. */
+    AGENT_EXITED,
   }
 
   override fun copyForCaller(): EelUnavailableException = ContainerEelUnavailableException(reason, message, this)
