@@ -3,7 +3,9 @@ package com.intellij.openapi.editor.impl
 
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.editor.ex.FoldingModelEx
+import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.LOREM_IPSUM
 import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.SURROGATE_PAIR
+import com.intellij.openapi.editor.impl.view.VisualLinesIterator
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -19,6 +21,17 @@ import kotlin.test.assertFailsWith
 class EditorMappingTest {
   companion object {
     private val projectFixture = projectFixture(openAfterCreation = true)
+
+    private val WRAPPED_TEXT = listOf(
+      LOREM_IPSUM,
+      "short",
+      "",
+      LOREM_IPSUM.substring(0, 50),
+      LOREM_IPSUM,
+      "x",
+      LOREM_IPSUM,
+      "",
+    ).joinToString("\n")
   }
 
   private val fixture by editorModelFixture(codeInsightModuleFixture(projectFixture))
@@ -493,6 +506,130 @@ class EditorMappingTest {
     initText("a\n${SURROGATE_PAIR}bcde")
 
     assertEquals(2, editorImpl.visualLineStartOffset(1))
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator with soft wraps`(): Unit = fixture.runTest {
+    initText(WRAPPED_TEXT)
+    configureSoftWraps(20)
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator with soft wraps and collapsed folds`(): Unit = fixture.runTest {
+    initText(WRAPPED_TEXT)
+    configureSoftWraps(20)
+    val document = editor.document
+    val line6StartOffset = document.getLineStartOffset(6)
+    addCollapsedFoldRegion(30, document.getLineStartOffset(3) + 10, "...")
+    addCollapsedFoldRegion(document.getLineEndOffset(4), document.getLineStartOffset(5), "")
+    addCollapsedFoldRegion(line6StartOffset + 50, line6StartOffset + 60, "inner")
+    val outerFoldRegion = addCollapsedFoldRegion(line6StartOffset + 40, line6StartOffset + 90, "outer")
+
+    assertVisualLineStartsMatchIterator()
+
+    toggleFoldRegionState(outerFoldRegion, true)
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator with soft wraps and custom fold regions`(): Unit = fixture.runTest {
+    initText(WRAPPED_TEXT)
+    configureSoftWraps(20)
+    assertNotNull(addCustomFoldRegion(1, 3, 30))
+    assertNotNull(addCustomFoldRegion(6, 6, 30))
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator with custom soft wraps`(): Unit = fixture.runTest {
+    setUpCustomWrapSupport()
+    initText(WRAPPED_TEXT)
+    val document = editor.document
+    editor.customWrapModel.runBatchMutation {
+      assertNotNull(addWrap(10))
+      assertNotNull(addWrap(document.getLineStartOffset(3) + 5))
+      assertNotNull(addWrap(document.getLineStartOffset(6) + 70))
+    }
+
+    assertVisualLineStartsMatchIterator()
+
+    configureSoftWraps(20)
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator with soft wraps and inlays`(): Unit = fixture.runTest {
+    initText(WRAPPED_TEXT)
+    val document = editor.document
+    addInlay(15, 50)
+    addInlay(document.getLineStartOffset(4) + 33, 120)
+    addBlockInlay(document.getLineStartOffset(3))
+    addAfterLineEndInlay(document.getLineEndOffset(1), 100)
+    configureSoftWraps(20)
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator after edits of soft-wrapped text`(): Unit = fixture.runTest {
+    initText(WRAPPED_TEXT)
+    configureSoftWraps(20)
+    assertVisualLineStartsMatchIterator()
+    val document = editor.document
+
+    runWriteCommand {
+      document.insertString(document.getLineStartOffset(4), LOREM_IPSUM + "\n")
+      document.deleteString(document.getLineStartOffset(1), document.getLineStartOffset(3))
+    }
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset matches visual lines iterator with soft wraps between surrogate pairs`(): Unit = fixture.runTest {
+    initText(SURROGATE_PAIR.repeat(30) + "\n" + "a$SURROGATE_PAIR".repeat(20))
+    configureSoftWraps(7)
+
+    assertVisualLineStartsMatchIterator()
+  }
+
+  @Test
+  fun `test visualLineStartOffset ignores soft wraps in pure painting mode`(): Unit = fixture.runTest {
+    initText("abcdefghi\nxyz")
+    configureSoftWraps(4)
+    verifySoftWrapPositions(4, 7)
+
+    editorImpl.isPurePaintingMode = true
+    try {
+      assertEquals(10, editorImpl.visualLineStartOffset(1))
+      assertEquals(10, editorImpl.visualLineStartOffset(2))
+    } finally {
+      editorImpl.isPurePaintingMode = false
+    }
+  }
+
+  /**
+   * Checks [EditorImpl.visualLineStartOffset] of each visual line against a [VisualLinesIterator] from the first visual line.
+   * The editor must have soft wraps, so that the check covers the search of the soft wraps.
+   */
+  private fun assertVisualLineStartsMatchIterator() {
+    assertTrue(editorImpl.softWrapModel.registeredSoftWraps.isNotEmpty())
+    val iterator = VisualLinesIterator(editorImpl, 0)
+    var visualLineCount = 0
+    while (!iterator.atEnd()) {
+      val visualLine = iterator.visualLine
+      val startOffset = iterator.visualLineStartOffset
+      assertEquals(startOffset, editorImpl.visualLineStartOffset(visualLine)) { "the start offset of the visual line $visualLine" }
+      assertEquals(visualLine, editorImpl.offsetToVisualLine(startOffset, false)) { "the visual line of the offset $startOffset" }
+      visualLineCount++
+      iterator.advance()
+    }
+    assertEquals(editorImpl.visibleLineCount, visualLineCount)
   }
 
   private fun assertVisualLineStartOffsets(vararg expectedOffsets: Int) {

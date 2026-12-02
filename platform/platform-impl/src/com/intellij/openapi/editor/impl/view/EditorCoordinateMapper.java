@@ -26,6 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import javax.swing.JScrollBar;
 import java.awt.Insets;
 import java.awt.geom.Point2D;
+import java.util.List;
 
 /**
  * Performs transformations between various location representations in editor
@@ -317,6 +318,57 @@ final class EditorCoordinateMapper {
       int line = myFoldingModel.getLogicalLineForVisualLineWithoutSoftWraps(visualLine);
       return document.lineStartOffset(line);
     }
+    int offset = visualLineToOffsetBySoftWraps(document, visualLine);
+    return offset >= 0 ? offset : visualLineToOffsetByOffsets(document, visualLine);
+  }
+
+  /**
+   * Gives the start offset of the visual line {@code visualLine} from a search of the soft wraps.
+   * It gives -1 when a collapsed fold region hides a soft wrap, or when the soft wraps do not agree with the document.
+   */
+  private int visualLineToOffsetBySoftWraps(@NotNull DocumentText document, int visualLine) {
+    List<? extends SoftWrap> softWraps = mySoftWrapModel.getRegisteredSoftWraps();
+    int low = 0;
+    int high = softWraps.size() - 1;
+    int wrapsUpToLine = 0;
+    boolean wrapStartsLine = false;
+    while (low <= high) {
+      int mid = (low + high) >>> 1;
+      int wrapLine = softWrapVisualLine(document, softWraps.get(mid).getStart(), mid);
+      if (wrapLine < 0) {
+        return -1;
+      }
+      if (wrapLine <= visualLine) {
+        wrapsUpToLine = mid + 1;
+        wrapStartsLine = wrapLine == visualLine;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    if (wrapStartsLine) {
+      return softWraps.get(wrapsUpToLine - 1).getStart();
+    }
+    int line = myFoldingModel.getLogicalLineForVisualLineWithoutSoftWraps(visualLine - wrapsUpToLine);
+    return line < document.lineCount() ? document.lineStartOffset(line) : -1;
+  }
+
+  /**
+   * Gives the visual line that the soft wrap with the index {@code wrapIndex} starts.
+   * It gives -1 when a collapsed fold region hides the soft wrap.
+   */
+  private int softWrapVisualLine(@NotNull DocumentText document, int wrapStart, int wrapIndex) {
+    FoldRegion outermostCollapsed = myFoldingModel.getCollapsedRegionAtOffset(wrapStart);
+    if (outermostCollapsed != null && wrapStart > outermostCollapsed.getStartOffset()) {
+      return -1;
+    }
+    return document.lineNumber(wrapStart) - myFoldingModel.getFoldedLinesCountBefore(wrapStart) + wrapIndex + 1;
+  }
+
+  /**
+   * Gives the start offset of the visual line {@code visualLine} from a search of all offsets of the document.
+   */
+  private int visualLineToOffsetByOffsets(@NotNull DocumentText document, int visualLine) {
     int current = ObjectUtils.binarySearch(
       0,
       document.length(),
