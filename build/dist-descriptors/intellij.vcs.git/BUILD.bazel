@@ -45,6 +45,7 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.vcs.git_dev_plugin",
     content_module_jars = [
+        "//plugins/git4idea/backend:backend_content_module_jar",
         "//plugins/git4idea/frontend:frontend_content_module_jar",
         "//plugins/git4idea/hosting:hosting_content_module_jar",
         "//plugins/git4idea/intellij.vcs.git.coverage:vcs-git-coverage_content_module_jar",
@@ -59,12 +60,10 @@ dev_plugin(
     jars = {
         "lib/vcs-git.jar": [
             "intellij.vcs.git",
-            "intellij.vcs.git.backend",
         ],
     },
     main_module = "intellij.vcs.git",
     modules = {
-        "//plugins/git4idea/backend": "intellij.vcs.git.backend",
         "//plugins/git4idea:vcs-git": "intellij.vcs.git",
     },
     plugin_directory = "plugins/vcs-git",
