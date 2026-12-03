@@ -24,6 +24,11 @@ import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
 import java.util.concurrent.CompletableFuture
 
 interface PyLspServer : Lsp4jServer {
+  companion object {
+    /** Pyrefly sends the hover in this kind when the client lists it in `hover.contentFormat`. */
+    const val JSON_MARKUP_KIND: String = "json"
+  }
+
   /**
    * The innermost expression comes first. With [ExpressionTypeParams.range], the answer has only the expressions that contain
    * the range, or only one expression when the range is the range of that expression.

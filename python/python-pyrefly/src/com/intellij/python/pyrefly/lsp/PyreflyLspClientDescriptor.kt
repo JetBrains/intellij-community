@@ -17,6 +17,8 @@ import com.intellij.platform.lsp.api.customization.LspFindReferencesCustomizer
 import com.intellij.platform.lsp.api.customization.LspFindReferencesDisabled
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled
+import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
+import com.intellij.platform.lsp.api.customization.LspHoverDisabled
 import com.intellij.python.lsp.core.PyLspServer
 import com.intellij.python.lsp.core.PyLspServerCallbacks
 import com.intellij.python.lsp.core.PyLspToolCustomization
@@ -34,6 +36,7 @@ import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.name
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eclipse.lsp4j.ClientCapabilities
 import org.eclipse.lsp4j.ConfigurationItem
 import org.eclipse.lsp4j.DidChangeConfigurationParams
 import org.eclipse.lsp4j.InitializeResult
@@ -63,12 +66,24 @@ class PyreflyLspClientDescriptor(
 
   override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient = PyLspServerCallbacks(handler, project)
 
+  override val clientCapabilities: ClientCapabilities
+    get() = super.clientCapabilities.apply {
+      if (runsBundledPyrefly) {
+        textDocument?.hover?.let { it.contentFormat = it.contentFormat.orEmpty() + PyLspServer.JSON_MARKUP_KIND }
+      }
+    }
+
   override val lspCustomization: PyLspToolCustomization = object : PyLspToolCustomization(toolConfig, pyTool, project, ::isActive) {
     override val foldingRangeCustomizer: LspFoldingRangeCustomizer = LspFoldingRangeDisabled
 
     // In LSP Mode, Find Usages of `PyLspFindUsages` replaces the platform feature, because its usages keep the reference kinds.
     override val findReferencesCustomizer: LspFindReferencesCustomizer =
       if (runsBundledPyrefly) LspFindReferencesDisabled else super.findReferencesCustomizer
+
+    // The platform hover cannot show the JSON hover of `PyLspDocumentation`.
+    // A getter, because the base customizer reads the Documentation setting on each call.
+    override val hoverCustomizer: LspHoverCustomizer
+      get() = if (runsBundledPyrefly) LspHoverDisabled else super.hoverCustomizer
 
     override val diagnosticsSupport: PyLspToolDiagnosticsSupport = object : PyLspToolDiagnosticsSupport() {
       override val showSourceAndCode: Boolean
