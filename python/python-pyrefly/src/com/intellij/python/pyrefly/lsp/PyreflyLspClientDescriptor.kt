@@ -81,8 +81,8 @@ class PyreflyLspClientDescriptor(
     }
   }
 
-  /** The `pyrefly` of the environment runs as a plain LSP tool. */
-  override fun lspArguments(): List<String> = listOf("lsp")
+  override fun lspArguments(): List<String> =
+    if (runsBundledPyrefly) listOf("lsp", "--workspace-indexing-limit", Int.MAX_VALUE.toString()) else listOf("lsp")
 
   override val usesSourceRoots: Boolean = true
 
@@ -126,6 +126,7 @@ class PyreflyLspClientDescriptor(
       put("pythonPath", pythonPath)
       put("pyrefly", buildPyreflyClientSettings())
       put("analysis", buildPyreflyAnalysisSettings())
+      if (runsBundledPyrefly) put("intellijExtensions", true)
     }
   }
 
