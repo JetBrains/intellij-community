@@ -1,0 +1,74 @@
+# Terminal
+
+This directory is the Terminal plugin of the IntelliJ IDEs, `org.jetbrains.plugins.terminal`. The issues are in the
+YouTrack project IJPL, subsystem `Tools. Terminal`.
+
+## Implementations
+
+The setting `TerminalEngine` selects one of three implementations.
+
+| Implementation | State | Core classes and packages |
+| --- | --- | --- |
+| Reworked, `REWORKED` | The main implementation. New work goes here. | The `frontend/` module, `com.intellij.terminal.frontend`: `TerminalViewImpl` in `view/impl/`, `TerminalToolWindowTabsManager` in `toolwindow/`. The shared models in `src/`: `TerminalOutputModel` in `org.jetbrains.plugins.terminal.view`, `TerminalSession` in `session.impl`, `TerminalSessionModel` in `block.reworked`. The `backend/` module, `com.intellij.terminal.backend`. |
+| Classic, `CLASSIC` | The oldest implementation. Obsolete. | `ShellTerminalWidget`, `LocalTerminalDirectRunner` and the package `classic` in `src/`. `JBTerminalWidget` in `community/platform/terminal/`. |
+| New Terminal, `NEW_TERMINAL` | The experimental block terminal. Deprecated. | The package `org.jetbrains.plugins.terminal.block` in `src/`: `BlockTerminalView`, `TerminalWidgetImpl`. The package `exp` is a deprecated alias. The subpackage `block.reworked` belongs to the Reworked terminal. |
+
+The Reworked terminal runs one of two emulators. `TerminalEmulatorType` selects it.
+
+- Ghostty, the main emulator and the default. The registry key `terminal.use.ghostty.emulator` turns it on. The
+  `emulator/` module holds the `TerminalEmulator` API and its libghostty-vt implementation in `impl/ghostty/`. The
+  session is `GhosttyTerminalSession` in `frontend/.../session/ghostty/`.
+- JediTerm. The session is `JediTerminalSession` in `frontend/.../session/jediterm/`. Based on the JediTerm library.
+
+## Modules
+
+The modules of this directory:
+
+| Module | Directory | Purpose |
+| --- | --- | --- |
+| `intellij.terminal` | `src/`, `resources/` | The main module: the settings, the tool window, the shared models and the RPC API of the Reworked terminal, the Classic and the New Terminal, and the shell integration scripts in `resources/shell-integrations/`. |
+| `intellij.terminal.frontend` | `frontend/` | The UI and the sessions of the Reworked terminal. In Remote Development, it runs in the JetBrains Client. |
+| `intellij.terminal.backend` | `backend/` | The backend part of the Reworked terminal: the RPC implementations, the hyperlink filters and the persistent sessions. |
+| `intellij.terminal.emulator` | `emulator/` | The `TerminalEmulator` API and its Ghostty implementation over libghostty-vt. `downloads.bzl` gets the native library, and `libGhosttyVtVersion` pins it. |
+| `intellij.terminal.completion` | `completion/` | The shell command completion: the command specs, the command parser and the suggestions. |
+| `intellij.terminal.completion.ml` | `completion-ml/` | The ML ranking of the shell command completion. |
+| `intellij.terminal.libraries.completionDbWithExtensions` | `libraries/` | The Maven library `completion-db-with-extensions`: the database of the command specs. |
+| `intellij.terminal.execution` | `execution/` | Run a typed command as an IDE feature: the Run Anything bridge and the command that opens a file. Classic Terminal only.|
+| `intellij.terminal.sh` | `sh/` | The integration with the Shell Script plugin.|
+| `intellij.terminal.cloud` | `cloud/` | The terminal of a remote server connection, `CloudTerminalProviderImpl`. |
+| `intellij.terminal.tests` | `tests/` | The tests of the plugin, also of the frontend and the backend. |
+
+The Terminal team also owns this module outside this directory:
+
+| Module | Directory | Purpose |
+| --- | --- | --- |
+| `intellij.platform.terminal` | `community/platform/terminal/` | The JediTerm widget of the platform, `JBTerminalWidget`, and `TerminalExecutionConsole`, the console of a run configuration with a PTY. Other plugins use it without the Terminal plugin. Its API is public. |
+
+In an Ultimate checkout, [`plugins/terminal/AGENTS.md`](../../../plugins/terminal/AGENTS.md) lists the Ultimate-only modules of the Terminal.
+
+Many other plugins integrate with the Terminal in their own `terminal` modules, for example Java, Python, Git, Air and
+the MCP server. Other teams own them. List them with `./community/tools/fd.cmd -t f -i 'terminal.*\.iml$'`.
+
+## Before you change code
+
+Read the design doc of the area that you change (see `docs/design`). Read its Decisions section before you propose a design or a fix. Do
+not propose a rejected alternative. If you have the new fact that its "Revisit when" line names, give the evidence.
+
+An area that is not in `docs/design` has no design doc yet. When your task finds a durable fact about such an area, write
+its design doc by [the process](docs/README.md#the-design-doc).
+
+The code takes precedence over a document. When a design doc disagrees with the code, say so in your report. Fix the
+doc in the same change if your change touches that area. Otherwise, fix it in a separate commit.
+
+## Tests
+
+`./community/tools/bt.cmd --module intellij.terminal.tests --filter <FQN>`. The emulator tests are in
+`intellij.terminal.emulator.tests`, the completion tests in `intellij.terminal.completion.tests`.
+
+## When you finish a task
+
+- Follow [the process](docs/README.md): a bug fix, or a big change.
+- Change a design doc in the same commit as the code that makes the doc true.
+- End the final report with the line "Docs:". Name the design doc sections that you changed, or say why none needed a
+  change.
+- Write a fact about the Terminal into a design doc or a KDoc, not into your private memory.
