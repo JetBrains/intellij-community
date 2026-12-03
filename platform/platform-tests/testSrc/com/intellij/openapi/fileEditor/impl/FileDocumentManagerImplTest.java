@@ -757,6 +757,39 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals("first\nsecond\nTHIRD\n", document.getText());
   }
 
+  /**
+   * The dialog runs after the refresh, so its reload takes the content that the refresh read.
+   * A second write that no refresh saw shows that the reload does not read the disk.
+   */
+  public void testConflictDialog_loadsTheContentThatTheRefreshRead() throws Exception {
+    myAskReloadFromDiskResult = Boolean.TRUE;
+    VirtualFile file = createFileWithUnsavedEdit("dialog-prefetched.txt");
+    Document document = myDocumentManager.getDocument(file);
+    assertNotNull(file.toString(), document);
+
+    changeOnDisk(file, "first\nsecond\nTHIRD\n");
+    FileUtil.writeToFile(new File(file.getPath()), "first\nsecond\nFOURTH\n");
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+
+    assertSame("Expected a conflict dialog for the changed file", file, myConflictDialogFile);
+    assertEquals("first\nsecond\nTHIRD\n", document.getText());
+  }
+
+  /**
+   * No dialog reads the file, so the refresh leaves the VFS content as it was before the prefetch.
+   * A second write that no refresh saw shows that the next reader reads the disk.
+   */
+  public void testContentChanged_keepMemoryChangesDoesNotCacheTheContentOfTheRefresh() throws Exception {
+    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES);
+    VirtualFile file = createFileWithUnsavedEdit("keep-memory-not-cached.txt");
+
+    changeOnDisk(file, "first\nsecond\nTHIRD\n");
+    FileUtil.writeToFile(new File(file.getPath()), "first\nsecond\nFOURTH\n");
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+
+    assertEquals("first\nsecond\nFOURTH\n", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
+  }
+
   public void testConflictDialog_reportsTheAnswerWhenNoClientAsksToMerge() throws Exception {
     myAskReloadFromDiskResult = Boolean.TRUE;
     VirtualFile file = createFileWithUnsavedEdit("dialog-merge-off.txt");

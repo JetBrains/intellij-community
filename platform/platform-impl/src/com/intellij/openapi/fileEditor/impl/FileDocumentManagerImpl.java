@@ -829,6 +829,9 @@ public class FileDocumentManagerImpl extends FileDocumentManagerBase implements 
           !isDocumentUnsaved(document) ||
           canApplyMerge(virtualFile, document, prefetched, resolved)) {
         reloadFromDisk(document, prefetched, resolved);
+      } else if (prefetched != null && myConflictResolver.isInConflictQueue(virtualFile)) {
+        // the conflict dialog reads the file later on the EDT, and the cache keeps that read off the disk
+        prefetched.cacheInVfs(virtualFile);
       }
     }
   }
