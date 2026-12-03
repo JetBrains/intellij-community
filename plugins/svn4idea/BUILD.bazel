@@ -140,6 +140,10 @@ jvm_library(
         "//platform/vcs-impl:vcs-impl-tests_test_lib",
         "//platform/util/concurrency",
         "//platform/vcs-impl/shared",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.vcs.svn.tests` end

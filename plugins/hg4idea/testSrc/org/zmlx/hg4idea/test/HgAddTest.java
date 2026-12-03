@@ -16,23 +16,32 @@ import com.intellij.execution.process.ProcessOutput;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.Before;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BDIR;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE_PATH;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
 import static org.zmlx.hg4idea.test.HgTestOutputParser.added;
 
 /**
  * Tests adding files to the Mercurial repository.
  */
-public class HgAddTest extends HgSingleUserTest {
+@TestApplication
+public class HgAddTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
 
   protected static final Logger LOG = Logger.getInstance(HgAddTest.class);
 
-  @Before
-  @Override
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-    doNothingSilently(VcsConfiguration.StandardConfirmation.ADD);
+    HgFixture fixture = hgFixture.get();
+    fixture.doNothingSilently(VcsConfiguration.StandardConfirmation.ADD);
   }
 
   /**
@@ -42,11 +51,12 @@ public class HgAddTest extends HgSingleUserTest {
    */
   @Test
   public void fileAddedViaChangeListShouldBeAddedToHg() throws Exception {
-    final VirtualFile vf = createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
-    myChangeListManager.ensureUpToDate();
-    myChangeListManager.addUnversionedFilesToVcs(vf);
-    verifyStatus(added(AFILE));
-    myChangeListManager.checkFilesAreInList(true, vf);
+    HgFixture fixture = hgFixture.get();
+    final VirtualFile vf = fixture.createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.getChangeListManager().addUnversionedFilesToVcs(vf);
+    fixture.verifyStatus(added(AFILE));
+    fixture.getChangeListManager().checkFilesAreInList(true, vf);
   }
 
   /**
@@ -56,11 +66,12 @@ public class HgAddTest extends HgSingleUserTest {
    */
   @Test
   public void fileAddedViaHgShouldBeAddedInChangeList() throws Exception {
-    final VirtualFile vf = createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
-    ProcessOutput processOutput = addAll();
+    HgFixture fixture = hgFixture.get();
+    final VirtualFile vf = fixture.createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
+    ProcessOutput processOutput = fixture.addAll();
     LOG.debug(processOutput.getStdout());
     LOG.debug(processOutput.getStderr());
-    myChangeListManager.checkFilesAreInList(true, vf);
+    fixture.getChangeListManager().checkFilesAreInList(true, vf);
   }
 
   /**
@@ -70,13 +81,14 @@ public class HgAddTest extends HgSingleUserTest {
    */
   @Test
   public void filesInDirsAddedViaChangeListShouldBeAddedToHg() throws Exception {
-    final VirtualFile afile = createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
-    final VirtualFile bdir = createDirInCommand(myWorkingCopyDir, BDIR);
-    final VirtualFile bfile = createFileInCommand(bdir, BFILE, INITIAL_FILE_CONTENT);
-    myChangeListManager.ensureUpToDate();
-    myChangeListManager.addUnversionedFilesToVcs(afile, bdir, bfile);
-    verifyStatus(added(AFILE), added(BFILE_PATH));
-    myChangeListManager.checkFilesAreInList(true, afile, bfile);
+    HgFixture fixture = hgFixture.get();
+    final VirtualFile afile = fixture.createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
+    final VirtualFile bdir = fixture.createDirInCommand(fixture.getWorkingCopyDir(), BDIR);
+    final VirtualFile bfile = fixture.createFileInCommand(bdir, BFILE, INITIAL_FILE_CONTENT);
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.getChangeListManager().addUnversionedFilesToVcs(afile, bdir, bfile);
+    fixture.verifyStatus(added(AFILE), added(BFILE_PATH));
+    fixture.getChangeListManager().checkFilesAreInList(true, afile, bfile);
   }
 
   /**
@@ -86,13 +98,14 @@ public class HgAddTest extends HgSingleUserTest {
    */
   @Test
   public void filesInDirsAddedViaHgShouldBeAddedInChangeList() throws Exception {
-    final VirtualFile afile = createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
-    final VirtualFile bdir = createDirInCommand(myWorkingCopyDir, BDIR);
-    final VirtualFile bfile = createFileInCommand(bdir, BFILE, INITIAL_FILE_CONTENT);
-    ProcessOutput processOutput = addAll();
+    HgFixture fixture = hgFixture.get();
+    final VirtualFile afile = fixture.createFileInCommand(AFILE, INITIAL_FILE_CONTENT);
+    final VirtualFile bdir = fixture.createDirInCommand(fixture.getWorkingCopyDir(), BDIR);
+    final VirtualFile bfile = fixture.createFileInCommand(bdir, BFILE, INITIAL_FILE_CONTENT);
+    ProcessOutput processOutput = fixture.addAll();
     LOG.debug(processOutput.getStdout());
     LOG.debug(processOutput.getStderr());
-    verifyStatus(added(AFILE), added(BFILE_PATH));
-    myChangeListManager.checkFilesAreInList(true, afile, bfile);
+    fixture.verifyStatus(added(AFILE), added(BFILE_PATH));
+    fixture.getChangeListManager().checkFilesAreInList(true, afile, bfile);
   }
 }

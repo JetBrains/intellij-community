@@ -8,17 +8,26 @@ import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vcs.changes.LocalChangeList;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 
-public class SvnNativeListsTest extends SvnTestCase {
-  @Override
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+
+@TestApplication
+public class SvnNativeListsTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
+  @AfterEach
   public void after() throws Exception {
-    final List<LocalChangeList> changeListList = changeListManager.getChangeLists();
+    SvnFixture fixture = svnFixture.get();
+    final List<LocalChangeList> changeListList = fixture.getChangeListManager().getChangeLists();
     for (LocalChangeList list : changeListList) {
       if (list.hasDefaultName()) continue;
       final Collection<Change> changes = list.getChanges();
@@ -27,93 +36,97 @@ public class SvnNativeListsTest extends SvnTestCase {
         clearListForRevision(change.getAfterRevision());
       }
     }
-
-    super.after();
   }
 
   private void clearListForRevision(final ContentRevision revision) throws VcsException {
+    SvnFixture fixture = svnFixture.get();
     if (revision == null) return;
-    SvnChangelistListener.removeFromList(vcs, revision.getFile().getIOFile());
+    SvnChangelistListener.removeFromList(fixture.getVcs(), revision.getFile().getIOFile());
   }
 
   @Test
   public void testAdd() throws Throwable {
-    final LocalChangeList newL = changeListManager.addChangeList("newOne", null);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    final LocalChangeList newL = fixture.getChangeListManager().addChangeList("newOne", null);
+    fixture.refreshChanges();
 
-    changeListManager.setDefaultChangeList(newL);
+    fixture.getChangeListManager().setDefaultChangeList(newL);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    refreshChanges();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.refreshChanges();
     ensureAddedToNativeList();
 
-    runAndVerifyStatus("","--- Changelist 'newOne':", "A a.txt");
+    fixture.runAndVerifyStatus("","--- Changelist 'newOne':", "A a.txt");
   }
 
   private void ensureAddedToNativeList() {
-    refreshChanges();  // first time new changes are detected and added to _IDEA_ changeslist
-    changeListManager.ensureUpToDate();  // and on the same thread a request is put for files addition;
+    SvnFixture fixture = svnFixture.get();
+    fixture.refreshChanges();  // first time new changes are detected and added to _IDEA_ changeslist
+    fixture.getChangeListManager().ensureUpToDate();  // and on the same thread a request is put for files addition;
     // so stay here for 2nd cycle and wait for native addition completion
   }
 
   @Test
   public void testDeleted() throws Throwable {
-    final LocalChangeList newL = changeListManager.addChangeList("newOne", null);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    final LocalChangeList newL = fixture.getChangeListManager().addChangeList("newOne", null);
+    fixture.refreshChanges();
 
-    changeListManager.setDefaultChangeList(newL);
+    fixture.getChangeListManager().setDefaultChangeList(newL);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    refreshChanges();
-    checkin();
-    deleteFileInCommand(file);
-    refreshChanges();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.refreshChanges();
+    fixture.checkin();
+    fixture.deleteFileInCommand(file);
+    fixture.refreshChanges();
     ensureAddedToNativeList();
 
-    runAndVerifyStatus("","--- Changelist 'newOne':", "D a.txt");
+    fixture.runAndVerifyStatus("","--- Changelist 'newOne':", "D a.txt");
   }
 
   @Test
   public void testEdit() throws Throwable {
-    final LocalChangeList newL = changeListManager.addChangeList("newOne", null);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    final LocalChangeList newL = fixture.getChangeListManager().addChangeList("newOne", null);
+    fixture.refreshChanges();
 
-    changeListManager.setDefaultChangeList(newL);
+    fixture.getChangeListManager().setDefaultChangeList(newL);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    refreshChanges();
-    checkin();
-    VcsTestUtil.editFileInCommand(myProject, file, "111");
-    refreshChanges();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.refreshChanges();
+    fixture.checkin();
+    VcsTestUtil.editFileInCommand(fixture.getProject(), file, "111");
+    fixture.refreshChanges();
     ensureAddedToNativeList();
 
-    runAndVerifyStatus("", "--- Changelist 'newOne':", "M a.txt");
+    fixture.runAndVerifyStatus("", "--- Changelist 'newOne':", "M a.txt");
   }
 
   @Test
   public void testEditAndMove() throws Throwable {
-    final LocalChangeList newL = changeListManager.addChangeList("newOne", null);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    final LocalChangeList newL = fixture.getChangeListManager().addChangeList("newOne", null);
+    fixture.refreshChanges();
 
-    changeListManager.setDefaultChangeList(newL);
+    fixture.getChangeListManager().setDefaultChangeList(newL);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    refreshChanges();
-    checkin();
-    VcsTestUtil.editFileInCommand(myProject, file, "111");
-    refreshChanges();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.refreshChanges();
+    fixture.checkin();
+    VcsTestUtil.editFileInCommand(fixture.getProject(), file, "111");
+    fixture.refreshChanges();
     ensureAddedToNativeList();
 
-    runAndVerifyStatus("", "--- Changelist 'newOne':", "M a.txt");
+    fixture.runAndVerifyStatus("", "--- Changelist 'newOne':", "M a.txt");
 
-    renameFileInCommand(file, "b.txt");
-    refreshChanges();
+    fixture.renameFileInCommand(file, "b.txt");
+    fixture.refreshChanges();
     assertRename("a.txt", "b.txt");
 
     ensureAddedToNativeList();
@@ -122,43 +135,45 @@ public class SvnNativeListsTest extends SvnTestCase {
 
   @Test
   public void testMove() throws Throwable {
-    final LocalChangeList newL = changeListManager.addChangeList("newOne", null);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    final LocalChangeList newL = fixture.getChangeListManager().addChangeList("newOne", null);
+    fixture.refreshChanges();
 
-    changeListManager.setDefaultChangeList(newL);
+    fixture.getChangeListManager().setDefaultChangeList(newL);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    refreshChanges();
-    checkin();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.refreshChanges();
+    fixture.checkin();
 
-    renameFileInCommand(file, "b.txt");
-    refreshChanges();
+    fixture.renameFileInCommand(file, "b.txt");
+    fixture.refreshChanges();
     ensureAddedToNativeList();
     assertRename("a.txt", "b.txt");
   }
 
   @Test
   public void testMoveMove() throws Throwable {
-    final LocalChangeList newL = changeListManager.addChangeList("newOne", null);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    final LocalChangeList newL = fixture.getChangeListManager().addChangeList("newOne", null);
+    fixture.refreshChanges();
 
-    changeListManager.setDefaultChangeList(newL);
+    fixture.getChangeListManager().setDefaultChangeList(newL);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    refreshChanges();
-    checkin();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.refreshChanges();
+    fixture.checkin();
 
-    renameFileInCommand(file, "b.txt");
-    refreshChanges();
+    fixture.renameFileInCommand(file, "b.txt");
+    fixture.refreshChanges();
     ensureAddedToNativeList();
     assertRename("a.txt", "b.txt");
 
-    renameFileInCommand(file, "c.txt");
-    refreshChanges();
+    fixture.renameFileInCommand(file, "c.txt");
+    fixture.refreshChanges();
     assertRename("a.txt", "c.txt");
 
     ensureAddedToNativeList();
@@ -166,7 +181,8 @@ public class SvnNativeListsTest extends SvnTestCase {
   }
 
   private void assertRename(@NotNull String beforeName, @NotNull String afterName) throws IOException {
-    runAndVerifyStatus("", "--- Changelist 'newOne':", "D " + beforeName, "> moved to " + afterName, "A + " + afterName,
+    SvnFixture fixture = svnFixture.get();
+    fixture.runAndVerifyStatus("", "--- Changelist 'newOne':", "D " + beforeName, "> moved to " + afterName, "A + " + afterName,
                        "> moved from " + beforeName);
   }
 }

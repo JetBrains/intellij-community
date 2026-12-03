@@ -7,6 +7,10 @@ import org.junit.Rule;
 import org.junit.rules.TestName;
 import org.junit.rules.TestRule;
 
+/**
+ * @deprecated Use the {@link VcsTestFixture} of {@link VcsTestFixturesKt#vcsTestFixture()} in a test class with {@code @TestApplication}.
+ */
+@Deprecated
 public abstract class AbstractJunitVcsTestCase extends AbstractVcsTestCase {
   static {
     Logger.setFactory(TestLoggerFactory.class);

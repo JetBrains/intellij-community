@@ -4,9 +4,12 @@ package org.jetbrains.idea.svn;
 import com.intellij.openapi.vcs.FileStatus;
 import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.idea.svn.api.Depth;
 import org.jetbrains.idea.svn.properties.PropertyValue;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -14,38 +17,42 @@ import java.util.List;
 import java.util.Random;
 
 import static com.intellij.openapi.vfs.VfsUtilCore.virtualToIoFile;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
 import static org.jetbrains.idea.svn.SvnPropertyKeys.SVN_IGNORE;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class SvnIgnoreTest extends SvnTestCase {
-  @Override
+@TestApplication
+public class SvnIgnoreTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
   }
 
   @Test
   public void testOneFileCreatedDeep() throws Exception {
-    final VirtualFile versionedParent = createDirInCommand(myWorkingCopyDir, "versionedParent");
+    SvnFixture fixture = svnFixture.get();
+    final VirtualFile versionedParent = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "versionedParent");
     final String name = "ign123";
     File file = virtualToIoFile(versionedParent);
-    vcs.getFactory(file).createPropertyClient().setProperty(file, SVN_IGNORE, PropertyValue.create(name + "\n"), Depth.EMPTY, true);
-    checkin();
-    update();
+    fixture.getVcs().getFactory(file).createPropertyClient().setProperty(file, SVN_IGNORE, PropertyValue.create(name + "\n"), Depth.EMPTY, true);
+    fixture.checkin();
+    fixture.update();
 
     final List<VirtualFile> ignored = new ArrayList<>();
-    final VirtualFile ignChild = createDirInCommand(versionedParent, name);
+    final VirtualFile ignChild = fixture.createDirInCommand(versionedParent, name);
     ignored.add(ignChild);
     VirtualFile current = ignChild;
     for (int i = 0; i < 10; i++) {
-      current = createDirInCommand(current, "dir" + i);
+      current = fixture.createDirInCommand(current, "dir" + i);
       ignored.add(current);
-      refreshChanges();
+      fixture.refreshChanges();
       assertNoChanges();
     }
     testOneFile(current, "file.txt");
@@ -59,28 +66,29 @@ public class SvnIgnoreTest extends SvnTestCase {
 
   @Test
   public void testManyDeep() throws Exception {
-    final VirtualFile versionedParent = createDirInCommand(myWorkingCopyDir, "versionedParent");
+    SvnFixture fixture = svnFixture.get();
+    final VirtualFile versionedParent = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "versionedParent");
     final String name = "ign123";
     final String name2 = "ign321";
     File file = virtualToIoFile(versionedParent);
-    vcs.getFactory().createPropertyClient()
+    fixture.getVcs().getFactory().createPropertyClient()
        .setProperty(file, SVN_IGNORE, PropertyValue.create(name + "\n" + name2 + "\n"), Depth.EMPTY, true);
-    checkin();
-    update();
+    fixture.checkin();
+    fixture.update();
 
     final List<VirtualFile> ignored = new ArrayList<>();
-    final VirtualFile ignChild = createDirInCommand(versionedParent, name);
-    final VirtualFile ignChild2 = createDirInCommand(versionedParent, name2);
+    final VirtualFile ignChild = fixture.createDirInCommand(versionedParent, name);
+    final VirtualFile ignChild2 = fixture.createDirInCommand(versionedParent, name2);
     ignored.add(ignChild);
     ignored.add(ignChild2);
     VirtualFile current = ignChild;
     for (int i = 0; i < 10; i++) {
-      current = createDirInCommand(current, "dir" + i);
+      current = fixture.createDirInCommand(current, "dir" + i);
       ignored.add(current);
     }
     current = ignChild2;
     for (int i = 0; i < 10; i++) {
-      current = createDirInCommand(current, "dir" + i);
+      current = fixture.createDirInCommand(current, "dir" + i);
       ignored.add(current);
     }
 
@@ -88,7 +96,7 @@ public class SvnIgnoreTest extends SvnTestCase {
     final List<VirtualFile> vf = new ArrayList<>();
     for (int i = 0; i < 200; i++) {
       final int idx = rnd.nextInt(ignored.size());
-      vf.add(createFileInCommand(ignored.get(idx), "file" + i + ".txt", "***"));
+      vf.add(fixture.createFileInCommand(ignored.get(idx), "file" + i + ".txt", "***"));
     }
     for (int i = 0; i < 50; i++) {
       final VirtualFile virtualFile = vf.get(rnd.nextInt(vf.size()));
@@ -97,23 +105,26 @@ public class SvnIgnoreTest extends SvnTestCase {
   }
 
   private void testOneFile(VirtualFile current, final String name) {
-    final VirtualFile file = createFileInCommand(current, name, "123");
+    SvnFixture fixture = svnFixture.get();
+    final VirtualFile file = fixture.createFileInCommand(current, name, "123");
     testImpl(file);
   }
 
   private void testImpl(VirtualFile file) {
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    fixture.refreshChanges();
     assertNoChanges();
 
-    dirtyScopeManager.fileDirty(file);
-    changeListManager.ensureUpToDate();
+    fixture.getDirtyScopeManager().fileDirty(file);
+    fixture.getChangeListManager().ensureUpToDate();
 
     assertNoChanges();
-    final FileStatus status = changeListManager.getStatus(file);
+    final FileStatus status = fixture.getChangeListManager().getStatus(file);
     assertEquals(FileStatus.IGNORED, status);
   }
 
   private void assertNoChanges() {
-    assertThat(changeListManager.getDefaultChangeList().getChanges(), is(empty()));
+    SvnFixture fixture = svnFixture.get();
+    assertThat(fixture.getChangeListManager().getDefaultChangeList().getChanges(), is(empty()));
   }
 }

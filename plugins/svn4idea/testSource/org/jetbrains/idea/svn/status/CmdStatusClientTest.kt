@@ -2,9 +2,10 @@
 package org.jetbrains.idea.svn.status
 
 import com.intellij.testFramework.TestDataPath
-import org.jetbrains.idea.svn.api.AbstractSvnClientTest
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.svn.api.Revision
-import org.junit.Test
+import org.jetbrains.idea.svn.api.svnClientTestFixture
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.io.path.readText
 import kotlin.test.assertEquals
@@ -12,7 +13,11 @@ import kotlin.test.assertNull
 import kotlin.test.fail
 
 @TestDataPath("\$CONTENT_ROOT/../testData/parse/")
-class CmdStatusClientTest : AbstractSvnClientTest() {
+@TestApplication
+class CmdStatusClientTest {
+  private val svnClientFixture = svnClientTestFixture()
+  private val fixture get() = svnClientFixture.get()
+
   @Test
   fun `parse status`() {
     val actual = parseTestData()
@@ -33,16 +38,16 @@ class CmdStatusClientTest : AbstractSvnClientTest() {
   fun `parse status with undefined revision`() {
     val actual = parseTestData()
 
-    assertEquals(File(base, "file1.txt"), actual.file)
+    assertEquals(File(fixture.base, "file1.txt"), actual.file)
     assertEquals(StatusType.STATUS_ADDED, actual.itemStatus)
     assertEquals(StatusType.STATUS_NONE, actual.propertyStatus)
     assertEquals(Revision.UNDEFINED, actual.revision)
   }
 
-  private fun parseTestData(): Status = CmdStatusClient.parseResult(base, getTestData().readText()) ?: fail("Could not parse status")
+  private fun parseTestData(): Status = CmdStatusClient.parseResult(fixture.base, fixture.getTestData().readText()) ?: fail("Could not parse status")
 
   private fun assertStatus(actual: Status) {
-    assertEquals(File(base, "file1.txt"), actual.file)
+    assertEquals(File(fixture.base, "file1.txt"), actual.file)
     assertEquals(StatusType.STATUS_DELETED, actual.itemStatus)
     assertEquals(StatusType.STATUS_MODIFIED, actual.propertyStatus)
     assertEquals(Revision.of(10), actual.revision)
@@ -50,11 +55,11 @@ class CmdStatusClientTest : AbstractSvnClientTest() {
     assertEquals(true, actual.isCopied)
     assertEquals(true, actual.isSwitched)
     assertEquals(true, actual.isTreeConflicted)
-    assertCommitInfo(actual.commitInfo)
-    assertLock(actual.localLock)
+    fixture.assertCommitInfo(actual.commitInfo)
+    fixture.assertLock(actual.localLock)
 
     assertEquals(StatusType.STATUS_ADDED, actual.remoteItemStatus)
     assertEquals(StatusType.STATUS_MODIFIED, actual.remotePropertyStatus)
-    assertLock(actual.remoteLock)
+    fixture.assertLock(actual.remoteLock)
   }
 }

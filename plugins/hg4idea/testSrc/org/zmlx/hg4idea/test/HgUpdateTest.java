@@ -18,8 +18,10 @@ import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.VcsTestUtil;
 import com.intellij.openapi.vcs.update.UpdatedFiles;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.Before;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgChange;
 import org.zmlx.hg4idea.HgFile;
 import org.zmlx.hg4idea.HgFileStatusEnum;
@@ -43,62 +45,59 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static com.intellij.testFramework.vcs.VcsTestFixture.verify;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.zmlx.hg4idea.test.HgFixture.hgCollaborativeFixture;
 
 @SuppressWarnings({"ConstantConditions"})
-public class HgUpdateTest extends HgCollaborativeTest {
-
+@TestApplication
+public class HgUpdateTest {
   private VirtualFile projectRepoVirtualFile;
   private File projectRepo;
   private File remoteRepo;
 
-  @Override
-  protected HgTestRepository initRepositories() throws Exception {
-    myParentRepo = HgTestRepository.create(this);
-    remoteRepo = new File(myParentRepo.getDirFixture().getTempDirPath());
+  private final TestFixture<HgFixture> hgFixture = hgCollaborativeFixture((fixture, parentRepo) -> {
+    remoteRepo = new File(parentRepo.getDirFixture().getTempDirPath());
 
-    File aFile = fillFile(remoteRepo, new String[]{"com", "a.txt"}, "file contents");
-    verify(runHg(remoteRepo, "add", aFile.getPath()));
-    verifyStatus(remoteRepo, HgTestOutputParser.added("com", "a.txt"));
-    verify(runHg(remoteRepo, "commit", "-m", "initial contents"));
+    File aFile = fixture.fillFile(remoteRepo, new String[]{"com", "a.txt"}, "file contents");
+    verify(fixture.runHg(remoteRepo, "add", aFile.getPath()));
+    fixture.verifyStatus(remoteRepo, HgTestOutputParser.added("com", "a.txt"));
+    verify(fixture.runHg(remoteRepo, "commit", "-m", "initial contents"));
+  });
 
-    myRepo = myParentRepo.cloneRepository();
-    projectRepo = new File(myRepo.getDirFixture().getTempDirPath());
-    return myRepo;
-  }
-
-  @Before
-  @Override
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-    projectRepoVirtualFile = myRepo.getDir();
-    registerMockVcsHelper();
+    HgFixture fixture = hgFixture.get();
+    projectRepo = new File(fixture.getRepo().getDirFixture().getTempDirPath());
+    projectRepoVirtualFile = fixture.getRepo().getDir();
+    fixture.registerMockVcsHelper();
   }
 
   @Test
   public void updateKeepsWorkingAfterPull() throws Exception {
+    HgFixture fixture = hgFixture.get();
 
     changeFile_A_AndCommitInRemoteRepository();
 
     //do a simple pull without an update
-    HgPullCommand pull = new HgPullCommand(myProject, projectRepoVirtualFile);
-    HgRepository hgRepository = HgUtil.getRepositoryManager(myProject).getRepositoryForRoot(projectRepoVirtualFile);
+    HgPullCommand pull = new HgPullCommand(fixture.getProject(), projectRepoVirtualFile);
+    HgRepository hgRepository = HgUtil.getRepositoryManager(fixture.getProject()).getRepositoryForRoot(projectRepoVirtualFile);
     assertNotNull(hgRepository);
     hgRepository.updateConfig();
     pull.setSource(hgRepository.getRepositoryConfig().getDefaultPath());
     pull.executeInCurrentThread();
 
-    assertEquals("The update operation should have pulled the incoming changes from the default repository.", 0,
-                 determineNumberOfIncomingChanges(projectRepo));
+    assertEquals(0,
+                 determineNumberOfIncomingChanges(projectRepo), "The update operation should have pulled the incoming changes from the default repository.");
 
     updateThroughPlugin();
 
-    HgRevisionNumber parentRevision = new HgWorkingCopyRevisionsCommand(myProject).firstParent(projectRepoVirtualFile);
-    assertEquals("The working directory should have been updated to the latest version", "1", parentRevision.getRevision());
+    HgRevisionNumber parentRevision = new HgWorkingCopyRevisionsCommand(fixture.getProject()).firstParent(projectRepoVirtualFile);
+    assertEquals("1", parentRevision.getRevision(), "The working directory should have been updated to the latest version");
   }
 
   @Test
@@ -113,36 +112,37 @@ public class HgUpdateTest extends HgCollaborativeTest {
 
     List<VcsException> warnings = updateThroughPlugin();
 
-    assertEquals("Plain update should not generate warnings", 0, warnings.size());
+    assertEquals(0, warnings.size(), "Plain update should not generate warnings");
 
     assertCurrentHeadIsMerge(incomingHead, headBeforeUpdate);
   }
   
   @Test
   public void updateShouldNotMergeIfMultipleHeadsBeforeUpdate() throws Exception {
+    HgFixture fixture = hgFixture.get();
     changeFile_A_AndCommitInRemoteRepository();
     createAndCommitNewFileInLocalRepository();
 
     //create multiple heads locally
-    HgUpdateCommand updateCommand = new HgUpdateCommand(myProject, projectRepoVirtualFile);
-    HgRevisionNumber parent = new HgParentsCommand(myProject).executeInCurrentThread(projectRepoVirtualFile).get(0);
-    HgParentsCommand parentsCommand = new HgParentsCommand(myProject);
+    HgUpdateCommand updateCommand = new HgUpdateCommand(fixture.getProject(), projectRepoVirtualFile);
+    HgRevisionNumber parent = new HgParentsCommand(fixture.getProject()).executeInCurrentThread(projectRepoVirtualFile).get(0);
+    HgParentsCommand parentsCommand = new HgParentsCommand(fixture.getProject());
     parentsCommand.setRevision(parent);
     List<HgRevisionNumber> parents = parentsCommand.executeInCurrentThread(projectRepoVirtualFile);
     updateCommand.setRevision(parents.get(0).getChangeset());
     updateCommand.execute();
 
-    createFileInCommand(projectRepoVirtualFile.findChild("com"),"c.txt", "updated content");
-    myChangeListManager.ensureUpToDate();
-    runHg(projectRepo, "commit", "-m", "creating new local head");
+    fixture.createFileInCommand(projectRepoVirtualFile.findChild("com"),"c.txt", "updated content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHg(projectRepo, "commit", "-m", "creating new local head");
 
-    List<HgRevisionNumber> branchHeads = new HgHeadsCommand(myProject, projectRepoVirtualFile).executeInCurrentThread();
+    List<HgRevisionNumber> branchHeads = new HgHeadsCommand(fixture.getProject(), projectRepoVirtualFile).executeInCurrentThread();
     assertEquals(2, branchHeads.size());
 
-    HgRevisionNumber parentBeforeUpdate = new HgWorkingCopyRevisionsCommand(myProject).identify(projectRepoVirtualFile).getFirst();
+    HgRevisionNumber parentBeforeUpdate = new HgWorkingCopyRevisionsCommand(fixture.getProject()).identify(projectRepoVirtualFile).getFirst();
     assertUpdateThroughPluginFails();
-    HgRevisionNumber parentAfterUpdate = new HgWorkingCopyRevisionsCommand(myProject).identify(projectRepoVirtualFile).getFirst();
-    List<HgRevisionNumber> branchHeadsAfterUpdate = new HgHeadsCommand(myProject, projectRepoVirtualFile).executeInCurrentThread();
+    HgRevisionNumber parentAfterUpdate = new HgWorkingCopyRevisionsCommand(fixture.getProject()).identify(projectRepoVirtualFile).getFirst();
+    List<HgRevisionNumber> branchHeadsAfterUpdate = new HgHeadsCommand(fixture.getProject(), projectRepoVirtualFile).executeInCurrentThread();
 
     assertEquals(3, branchHeadsAfterUpdate.size());
     assertEquals(parentAfterUpdate, parentBeforeUpdate);
@@ -150,18 +150,19 @@ public class HgUpdateTest extends HgCollaborativeTest {
   
   @Test
   public void localChangesShouldBeAllowedWithFastForwardUpdate() throws Exception{
-    createFileInCommand(projectRepoVirtualFile.findChild("com"), "b.txt", "other file");
-    myChangeListManager.ensureUpToDate();
-    runHg(projectRepo, "commit", "-m", "adding second file");
-    runHg(projectRepo, "push");
+    HgFixture fixture = hgFixture.get();
+    fixture.createFileInCommand(projectRepoVirtualFile.findChild("com"), "b.txt", "other file");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHg(projectRepo, "commit", "-m", "adding second file");
+    fixture.runHg(projectRepo, "push");
 
-    runHg(remoteRepo, "update");
+    fixture.runHg(remoteRepo, "update");
     changeFile_A_AndCommitInRemoteRepository();
 
-    fillFile(projectRepo, new String[]{"com", "b.txt"}, "local change");
-    createFileInCommand(projectRepoVirtualFile.findChild("com"), "c.txt", "other file");
+    fixture.fillFile(projectRepo, new String[]{"com", "b.txt"}, "local change");
+    fixture.createFileInCommand(projectRepoVirtualFile.findChild("com"), "c.txt", "other file");
 
-    myChangeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
 
     assertIsChanged(HgFileStatusEnum.MODIFIED, "com", "b.txt");
     assertIsChanged(HgFileStatusEnum.ADDED, "com", "c.txt");
@@ -172,38 +173,39 @@ public class HgUpdateTest extends HgCollaborativeTest {
     List<VcsException> nonFatalWarnings = updateThroughPlugin();
 
     assertTrue(nonFatalWarnings.isEmpty());
-    HgRevisionNumber parentAfterUpdate = new HgParentsCommand(myProject).executeInCurrentThread(projectRepoVirtualFile).get(0);
+    HgRevisionNumber parentAfterUpdate = new HgParentsCommand(fixture.getProject()).executeInCurrentThread(projectRepoVirtualFile).get(0);
     assertEquals(parentAfterUpdate, incomingHead);
 
-    myChangeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     assertIsChanged(HgFileStatusEnum.MODIFIED, "com", "b.txt");
     assertIsChanged(HgFileStatusEnum.ADDED, "com", "c.txt");
   }
 
   @Test
   public void updateShouldNotMergeTwoHeadsComingFromRemote() throws Exception {
-    String originalParent = runHg(remoteRepo, "parents", "--template", "{rev}\n").getStdout().trim();
+    HgFixture fixture = hgFixture.get();
+    String originalParent = fixture.runHg(remoteRepo, "parents", "--template", "{rev}\n").getStdout().trim();
     changeFile_A_AndCommitInRemoteRepository();
 
-    runHg(remoteRepo, "update", "--clean", originalParent);
+    fixture.runHg(remoteRepo, "update", "--clean", originalParent);
 
-    File file = fillFile(remoteRepo, new String[]{"com", "b.txt"}, "second file");
-    runHg(remoteRepo, "add", file.getPath());
-    runHg(remoteRepo, "commit", "-m", "adding second file");
+    File file = fixture.fillFile(remoteRepo, new String[]{"com", "b.txt"}, "second file");
+    fixture.runHg(remoteRepo, "add", file.getPath());
+    fixture.runHg(remoteRepo, "commit", "-m", "adding second file");
 
     assertUpdateThroughPluginFails();
 
-    List<HgRevisionNumber> branchHeads = new HgHeadsCommand(myProject, projectRepoVirtualFile).executeInCurrentThread();
+    List<HgRevisionNumber> branchHeads = new HgHeadsCommand(fixture.getProject(), projectRepoVirtualFile).executeInCurrentThread();
     assertEquals(2, branchHeads.size());
   }
 
   private void assertIsChanged(HgFileStatusEnum status, String... filepath) {
-    Set<HgChange> localChanges = new HgStatusCommand.Builder(true).build(myProject).executeInCurrentThread(projectRepoVirtualFile);
+    HgFixture fixture = hgFixture.get();
+    Set<HgChange> localChanges = new HgStatusCommand.Builder(true).build(fixture.getProject()).executeInCurrentThread(projectRepoVirtualFile);
     assertTrue(localChanges.contains(new HgChange(getHgFile(filepath), status)));
   }
 
-  @Override
-  protected HgFile getHgFile(String... filepath) {
+  private HgFile getHgFile(String... filepath) {
     File fileToInclude = projectRepo;
     for (String path : filepath) {
       fileToInclude = new File(fileToInclude, path);
@@ -212,11 +214,12 @@ public class HgUpdateTest extends HgCollaborativeTest {
   }
 
   private void assertCurrentHeadIsMerge(HgRevisionNumber incomingHead, HgRevisionNumber headBeforeUpdate) {
-    List<HgRevisionNumber> newHeads = new HgHeadsCommand(myProject, projectRepoVirtualFile).executeInCurrentThread();
-    assertEquals("After updating, there should be only one head because the remote heads should have been merged", 1,
-                 newHeads.size());
+    HgFixture fixture = hgFixture.get();
+    List<HgRevisionNumber> newHeads = new HgHeadsCommand(fixture.getProject(), projectRepoVirtualFile).executeInCurrentThread();
+    assertEquals(1,
+                 newHeads.size(), "After updating, there should be only one head because the remote heads should have been merged");
     HgRevisionNumber newHead = newHeads.get(0);
-    HgParentsCommand parents = new HgParentsCommand(myProject);
+    HgParentsCommand parents = new HgParentsCommand(fixture.getProject());
     parents.setRevision(newHead);
     List<HgRevisionNumber> parentRevisions = parents.executeInCurrentThread(projectRepoVirtualFile);
     assertEquals(2, parentRevisions.size());
@@ -226,13 +229,14 @@ public class HgUpdateTest extends HgCollaborativeTest {
 
   @Test
   public void updateShouldMergeButNotCommitWithConflicts() throws Exception{
+    HgFixture fixture = hgFixture.get();
     changeFile_A_AndCommitInRemoteRepository();
 
     VirtualFile commonFile = projectRepoVirtualFile.findChild("com").findChild("a.txt");
     assertNotNull(commonFile);
 
-    VcsTestUtil.editFileInCommand(myProject, commonFile, "conflicting content");
-    runHg(projectRepo, "commit", "-m", "adding conflicting history to local repository");
+    VcsTestUtil.editFileInCommand(fixture.getProject(), commonFile, "conflicting content");
+    fixture.runHg(projectRepo, "commit", "-m", "adding conflicting history to local repository");
     
     PreUpdateInformation preUpdateInformation = new PreUpdateInformation().getPreUpdateInformation();
     HgRevisionNumber incomingHead = preUpdateInformation.getIncomingHead();
@@ -243,7 +247,7 @@ public class HgUpdateTest extends HgCollaborativeTest {
     assertTrue(warnings.get(warnings.size() - 1).getMessage().contains("conflicts"));
     assertTrue(warnings.get(warnings.size() - 1).getMessage().contains("commit"));
 
-    List<HgRevisionNumber> parents = new HgWorkingCopyRevisionsCommand(myProject).parents(projectRepoVirtualFile);
+    List<HgRevisionNumber> parents = new HgWorkingCopyRevisionsCommand(fixture.getProject()).parents(projectRepoVirtualFile);
     assertEquals(2, parents.size());
     assertTrue(parents.contains(incomingHead));
     assertTrue(parents.contains(headBeforeUpdate));
@@ -251,26 +255,27 @@ public class HgUpdateTest extends HgCollaborativeTest {
 
   @Test
   public void updateShouldNotMergeWithNonCommittedChanges() throws Exception {
+    HgFixture fixture = hgFixture.get();
     changeFile_A_AndCommitInRemoteRepository();
 
     //generate some extra local history
     createAndCommitNewFileInLocalRepository();
 
-    HgRevisionNumber parentBeforeUpdate = new HgWorkingCopyRevisionsCommand(myProject).parents(projectRepoVirtualFile).get(0);
+    HgRevisionNumber parentBeforeUpdate = new HgWorkingCopyRevisionsCommand(fixture.getProject()).parents(projectRepoVirtualFile).get(0);
 
-    VcsTestUtil.editFileInCommand(myProject, projectRepoVirtualFile.findFileByRelativePath("com/a.txt"), "modified file contents");
-    myChangeListManager.ensureUpToDate();
+    VcsTestUtil.editFileInCommand(fixture.getProject(), projectRepoVirtualFile.findFileByRelativePath("com/a.txt"), "modified file contents");
+    fixture.getChangeListManager().ensureUpToDate();
 
     assertUpdateThroughPluginFails();
 
-    assertEquals("Remote head should have been pulled in", 2,
-                 new HgHeadsCommand(myProject, projectRepoVirtualFile).executeInCurrentThread().size());
+    assertEquals(2,
+                 new HgHeadsCommand(fixture.getProject(), projectRepoVirtualFile).executeInCurrentThread().size(), "Remote head should have been pulled in");
 
-    assertEquals("No merge should have been attempted", 1,
-                 new HgWorkingCopyRevisionsCommand(myProject).parents(projectRepoVirtualFile).size());
+    assertEquals(1,
+                 new HgWorkingCopyRevisionsCommand(fixture.getProject()).parents(projectRepoVirtualFile).size(), "No merge should have been attempted");
 
-    assertEquals("No merge should have been attempted", parentBeforeUpdate,
-                 new HgWorkingCopyRevisionsCommand(myProject).parents(projectRepoVirtualFile).get(0));
+    assertEquals(parentBeforeUpdate,
+                 new HgWorkingCopyRevisionsCommand(fixture.getProject()).parents(projectRepoVirtualFile).get(0), "No merge should have been attempted");
   }
 
   private void assertUpdateThroughPluginFails() {
@@ -283,17 +288,19 @@ public class HgUpdateTest extends HgCollaborativeTest {
   }
 
   private void createAndCommitNewFileInLocalRepository() throws IOException {
-    createFileInCommand(projectRepoVirtualFile.findChild("com"), "b.txt", "other file");
-    myChangeListManager.ensureUpToDate();
-    runHg(projectRepo, "commit", "-m", "adding non-conflicting history to local repository");
+    HgFixture fixture = hgFixture.get();
+    fixture.createFileInCommand(projectRepoVirtualFile.findChild("com"), "b.txt", "other file");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHg(projectRepo, "commit", "-m", "adding non-conflicting history to local repository");
   }
 
   private List<VcsException> updateThroughPlugin() throws VcsException {
+    HgFixture fixture = hgFixture.get();
     HgUpdateConfigurationSettings hgUpdateConfigurationSettings = new HgUpdateConfigurationSettings();
     hgUpdateConfigurationSettings.setUpdateType(HgUpdateType.MERGE);
     hgUpdateConfigurationSettings.setShouldCommitAfterMerge(true);
 
-    HgRegularUpdater updater = new HgRegularUpdater(myProject, projectRepoVirtualFile, hgUpdateConfigurationSettings);
+    HgRegularUpdater updater = new HgRegularUpdater(fixture.getProject(), projectRepoVirtualFile, hgUpdateConfigurationSettings);
     UpdatedFiles updatedFiles = UpdatedFiles.create();
     EmptyProgressIndicator indicator = new EmptyProgressIndicator();
     ArrayList<VcsException> nonFatalWarnings = new ArrayList<>();
@@ -302,15 +309,17 @@ public class HgUpdateTest extends HgCollaborativeTest {
   }
 
   private void changeFile_A_AndCommitInRemoteRepository() throws IOException {
-    fillFile(remoteRepo, new String[]{"com", "a.txt"}, "update file contents");
-    myChangeListManager.ensureUpToDate();
-    runHg(remoteRepo, "commit", "-m", "Adding history to remote repository");
+    HgFixture fixture = hgFixture.get();
+    fixture.fillFile(remoteRepo, new String[]{"com", "a.txt"}, "update file contents");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHg(remoteRepo, "commit", "-m", "Adding history to remote repository");
 
-    assertEquals("The remote repository should have gotten new history", 1, determineNumberOfIncomingChanges(projectRepo));
+    assertEquals(1, determineNumberOfIncomingChanges(projectRepo), "The remote repository should have gotten new history");
   }
 
   private int determineNumberOfIncomingChanges(File repo) throws IOException {
-    ProcessOutput result = runHg(repo, "-q", "incoming", "--template", "{rev} ");
+    HgFixture fixture = hgFixture.get();
+    ProcessOutput result = fixture.runHg(repo, "-q", "incoming", "--template", "{rev} ");
     String output = result.getStdout();
     return output.length() == 0 ? 0 : output.split(" ").length;
   }
@@ -328,8 +337,9 @@ public class HgUpdateTest extends HgCollaborativeTest {
     }
 
     public PreUpdateInformation getPreUpdateInformation() {
-      List<HgRevisionNumber> currentHeads = new HgHeadsCommand(myProject, projectRepoVirtualFile).executeInCurrentThread();
-      List<HgRevisionNumber> incomingChangesets = new HgIncomingCommand(myProject).executeInCurrentThread(projectRepoVirtualFile);
+      HgFixture fixture = hgFixture.get();
+      List<HgRevisionNumber> currentHeads = new HgHeadsCommand(fixture.getProject(), projectRepoVirtualFile).executeInCurrentThread();
+      List<HgRevisionNumber> incomingChangesets = new HgIncomingCommand(fixture.getProject()).executeInCurrentThread(projectRepoVirtualFile);
 
       assertEquals(1, currentHeads.size());
       assertEquals(1, incomingChangesets.size());

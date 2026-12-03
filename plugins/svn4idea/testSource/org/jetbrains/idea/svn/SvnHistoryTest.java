@@ -8,45 +8,54 @@ import com.intellij.openapi.vcs.history.VcsAbstractHistorySession;
 import com.intellij.openapi.vcs.history.VcsFileRevision;
 import com.intellij.openapi.vcs.history.VcsHistorySessionConsumer;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.concurrency.Semaphore;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.jetbrains.idea.svn.SvnFixture.SubTree;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.intellij.vcsUtil.VcsUtil.getFilePath;
 import static com.intellij.vcsUtil.VcsUtil.getFilePathOnNonLocal;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class SvnHistoryTest extends SvnTestCase {
+@TestApplication
+public class SvnHistoryTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   private SubTree tree;
 
-  @Override
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-
-    tree = new SubTree(myWorkingCopyDir);
-    checkin();
+    tree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
     for (int i = 0; i < 10; i++) {
-      editFileInCommand(tree.myS1File, "1\n2\n3\n4\n" + i);
-      checkin();
+      fixture.editFileInCommand(tree.myS1File, "1\n2\n3\n4\n" + i);
+      fixture.checkin();
     }
   }
 
   @Test
   public void testRepositoryRootHistory() throws Exception {
-    int count = reportHistory(getFilePathOnNonLocal(myRepoUrl, true), true);
+    SvnFixture fixture = svnFixture.get();
+    int count = reportHistory(getFilePathOnNonLocal(fixture.getRepoUrl(), true), true);
     assertTrue(count > 0);
   }
 
   @Test
   public void testSimpleHistory() throws Exception {
-    int count = reportHistory(getFilePathOnNonLocal(myRepoUrl + "/root/source/s1.txt", true), false);
+    SvnFixture fixture = svnFixture.get();
+    int count = reportHistory(getFilePathOnNonLocal(fixture.getRepoUrl() + "/root/source/s1.txt", true), false);
     assertEquals(11, count);
   }
 
@@ -58,8 +67,9 @@ public class SvnHistoryTest extends SvnTestCase {
 
   @Test
   public void testLocallyRenamedFileHistory() throws Exception {
-    renameFileInCommand(tree.myS1File, "renamed.txt");
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    fixture.renameFileInCommand(tree.myS1File, "renamed.txt");
+    fixture.refreshChanges();
 
     int count = reportHistory(tree.myS1File);
     assertEquals(11, count);
@@ -67,9 +77,10 @@ public class SvnHistoryTest extends SvnTestCase {
 
   @Test
   public void testLocallyMovedToRenamedDirectory() throws Exception {
-    renameFileInCommand(tree.myTargetDir, "renamedTarget");
-    moveFileInCommand(tree.myS1File, tree.myTargetDir);
-    refreshChanges();
+    SvnFixture fixture = svnFixture.get();
+    fixture.renameFileInCommand(tree.myTargetDir, "renamedTarget");
+    fixture.moveFileInCommand(tree.myS1File, tree.myTargetDir);
+    fixture.refreshChanges();
 
     int count = reportHistory(tree.myS1File);
     assertEquals(11, count);
@@ -86,11 +97,12 @@ public class SvnHistoryTest extends SvnTestCase {
   }
 
   private int reportHistory(@NotNull FilePath path, boolean firstOnly) throws VcsException {
+    SvnFixture fixture = svnFixture.get();
     Semaphore semaphore = new Semaphore();
     AtomicInteger count = new AtomicInteger();
 
     semaphore.down();
-    vcs.getVcsHistoryProvider().reportAppendableHistory(path, new VcsHistorySessionConsumer() {
+    fixture.getVcs().getVcsHistoryProvider().reportAppendableHistory(path, new VcsHistorySessionConsumer() {
       @Override
       public void reportCreatedEmptySession(VcsAbstractHistorySession session) {
       }

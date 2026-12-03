@@ -20,6 +20,8 @@ import com.intellij.openapi.vcs.update.UpdateSession;
 import com.intellij.openapi.vcs.update.UpdatedFiles;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.idea.svn.api.Depth;
 import org.jetbrains.idea.svn.api.Revision;
@@ -30,9 +32,9 @@ import org.jetbrains.idea.svn.auth.PasswordAuthenticationData;
 import org.jetbrains.idea.svn.auth.SvnAuthenticationManager;
 import org.jetbrains.idea.svn.browse.DirectoryEntry;
 import org.jetbrains.idea.svn.checkout.SvnCheckoutProvider;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -40,15 +42,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import static com.intellij.testFramework.UsefulTestCase.assertExists;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
 import static org.jetbrains.idea.svn.SvnUtil.parseUrl;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Ignore
-public class SvnProtocolsTest extends SvnTestCase {
+@Disabled
+@TestApplication
+public class SvnProtocolsTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   // todo correct URL
   private final static String ourSSH_URL = "svn+ssh://unit-069:222/home/irina/svnrepo";
 
@@ -64,13 +70,12 @@ public class SvnProtocolsTest extends SvnTestCase {
   public static final String SSH_PASSWORD = "qwerty4321";
   public static final int SSH_PORT_NUMBER = 222;
 
-  @Override
-  @Before
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
+    SvnFixture fixture = svnFixture.get();
     // replace authentication provider so that pass credentials without dialogs
-    final SvnConfiguration configuration = SvnConfiguration.getInstance(myProject);
-    final SvnAuthenticationManager interactiveManager = configuration.getInteractiveManager(vcs);
+    final SvnConfiguration configuration = SvnConfiguration.getInstance(fixture.getProject());
+    final SvnAuthenticationManager interactiveManager = configuration.getInteractiveManager(fixture.getVcs());
     final SvnTestInteractiveAuthentication authentication = new SvnTestInteractiveAuthentication() {
       @Override
       public AcceptResult acceptServerAuthentication(Url url, String realm, Object certificate, boolean canCache) {
@@ -79,7 +84,7 @@ public class SvnProtocolsTest extends SvnTestCase {
     };
     interactiveManager.setAuthenticationProvider(authentication);
 
-    final SvnAuthenticationManager manager = configuration.getAuthenticationManager(vcs);
+    final SvnAuthenticationManager manager = configuration.getAuthenticationManager(fixture.getVcs());
     // will be the same as in interactive -> authentication notifier is not used
     manager.setAuthenticationProvider(authentication);
 
@@ -96,8 +101,9 @@ public class SvnProtocolsTest extends SvnTestCase {
   }
 
   private void testBrowseRepositoryImpl(Url url) throws VcsException {
+    SvnFixture fixture = svnFixture.get();
     List<DirectoryEntry> list = new ArrayList<>();
-    vcs.getFactoryFromSettings().createBrowseClient().list(Target.on(url), null, null, list::add);
+    fixture.getVcs().getFactoryFromSettings().createBrowseClient().list(Target.on(url), null, null, list::add);
 
     assertTrue(!list.isEmpty());
   }
@@ -119,7 +125,8 @@ public class SvnProtocolsTest extends SvnTestCase {
   }
 
   private void testHistoryImpl(Url s) throws VcsException {
-    final VcsHistoryProvider provider = vcs.getVcsHistoryProvider();
+    SvnFixture fixture = svnFixture.get();
+    final VcsHistoryProvider provider = fixture.getVcs().getVcsHistoryProvider();
     final VcsAppendableHistoryPartnerAdapter partner = new VcsAppendableHistoryPartnerAdapter() {
       @Override
       public void acceptRevision(VcsFileRevision revision) {
@@ -154,11 +161,12 @@ public class SvnProtocolsTest extends SvnTestCase {
   }*/
 
   private void testUpdateImpl(File wc1, final File created) {
+    SvnFixture fixture = svnFixture.get();
     assertTrue(wc1.isDirectory());
     final VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(wc1.getAbsolutePath());
     final UpdatedFiles files = UpdatedFiles.create();
     final UpdateSession session =
-      vcs.getUpdateEnvironment().updateDirectories(new FilePath[]{VcsUtil.getFilePath(vf)}, files, new EmptyProgressIndicator(),
+      fixture.getVcs().getUpdateEnvironment().updateDirectories(new FilePath[]{VcsUtil.getFilePath(vf)}, files, new EmptyProgressIndicator(),
                                                    new Ref<>());
     assertTrue(session.getExceptions().isEmpty());
     assertFalse(session.isCanceled());
@@ -169,26 +177,28 @@ public class SvnProtocolsTest extends SvnTestCase {
   }
 
   private File testCommitImpl(File wc1) throws IOException {
+    SvnFixture fixture = svnFixture.get();
     assertTrue(wc1.isDirectory());
     final File file = FileUtil.createTempFile(wc1, "file", ".txt");
     final VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
     assertNotNull(vf);
     final ArrayList<VirtualFile> files = new ArrayList<>();
     files.add(vf);
-    final List<VcsException> exceptions = vcs.getCheckinEnvironment().scheduleUnversionedFilesForAddition(files);
+    final List<VcsException> exceptions = fixture.getVcs().getCheckinEnvironment().scheduleUnversionedFilesForAddition(files);
     assertTrue(exceptions.isEmpty());
 
     final Change change = new Change(null, new CurrentContentRevision(VcsUtil.getFilePath(vf)));
-    commit(Collections.singletonList(change), "commit");
+    fixture.commit(Collections.singletonList(change), "commit");
     return file;
   }
 
   private File testCheckoutImpl(Url url) throws IOException {
+    SvnFixture fixture = svnFixture.get();
     final File root = FileUtil.createTempDirectory("checkoutRoot", "");
     root.deleteOnExit();
-    assertExists(root);
+    assertThat(root).exists();
     SvnCheckoutProvider
-      .checkout(myProject, root, url, Revision.HEAD, Depth.INFINITY, false, new CheckoutProvider.Listener() {
+      .checkout(fixture.getProject(), root, url, Revision.HEAD, Depth.INFINITY, false, new CheckoutProvider.Listener() {
         @Override
         public void directoryCheckedOut(File directory, VcsKey vcs) {
         }

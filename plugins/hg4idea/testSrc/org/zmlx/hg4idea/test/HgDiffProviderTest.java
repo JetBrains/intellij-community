@@ -18,34 +18,53 @@ package org.zmlx.hg4idea.test;
 import com.intellij.openapi.vcs.changes.ChangeListManagerImpl;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgRevisionNumber;
 import org.zmlx.hg4idea.provider.HgDiffProvider;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.UPDATED_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.UPDATED_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.UPDATED_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
 
-public class HgDiffProviderTest extends HgSingleUserTest {
+@TestApplication
+public class HgDiffProviderTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
+
   
   @Test
   public void shouldFindCurrentRevisionForRenamedFile() throws Exception{
+    HgFixture fixture = hgFixture.get();
     
-    fillFile(myProjectDir, new String[]{ AFILE }, INITIAL_FILE_CONTENT);
-    addAll();
-    commitAll("initial content");
-    fillFile(myProjectDir, new String[]{AFILE}, UPDATED_FILE_CONTENT);
-    commitAll("updated content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{ AFILE }, INITIAL_FILE_CONTENT);
+    fixture.addAll();
+    fixture.commitAll("initial content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{AFILE}, UPDATED_FILE_CONTENT);
+    fixture.commitAll("updated content");
 
     
-    runHgOnProjectRepo("rename", AFILE, BFILE);
+    fixture.runHgOnProjectRepo("rename", AFILE, BFILE);
     //don't commit 
     
-    refreshVfs();
-    ChangeListManagerImpl.getInstanceImpl(myProject).ensureUpToDate();
+    fixture.refreshVfs();
+    ChangeListManagerImpl.getInstanceImpl(fixture.getProject()).ensureUpToDate();
     
-    HgDiffProvider diffProvider = new HgDiffProvider(myProject);
+    HgDiffProvider diffProvider = new HgDiffProvider(fixture.getProject());
 
-    VirtualFile child = myWorkingCopyDir.findChild(BFILE);
+    VirtualFile child = fixture.getWorkingCopyDir().findChild(BFILE);
     ContentRevision fileContent = diffProvider.createFileContent(diffProvider.getCurrentRevision(child), child);
 
     assertNotNull(fileContent);
@@ -54,23 +73,24 @@ public class HgDiffProviderTest extends HgSingleUserTest {
   
   @Test
   public void currentRevisionShouldBeTheRevisionInWhichTheFileLastChanged() throws Exception{
+    HgFixture fixture = hgFixture.get();
     
-    fillFile(myProjectDir, new String[]{AFILE}, INITIAL_FILE_CONTENT);
-    addAll();
-    commitAll("initial content");
-    fillFile(myProjectDir, new String[]{AFILE}, UPDATED_FILE_CONTENT);
-    commitAll("updated content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{AFILE}, INITIAL_FILE_CONTENT);
+    fixture.addAll();
+    fixture.commitAll("initial content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{AFILE}, UPDATED_FILE_CONTENT);
+    fixture.commitAll("updated content");
     
-    fillFile(myProjectDir, new String[]{BFILE}, INITIAL_FILE_CONTENT);
-    commitAll("added new file");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{BFILE}, INITIAL_FILE_CONTENT);
+    fixture.commitAll("added new file");
 
     
     
-    refreshVfs();
-    HgDiffProvider diffProvider = new HgDiffProvider(myProject);
+    fixture.refreshVfs();
+    HgDiffProvider diffProvider = new HgDiffProvider(fixture.getProject());
 
-    HgRevisionNumber currentRevision = (HgRevisionNumber)diffProvider.getCurrentRevision(myWorkingCopyDir.findChild(AFILE));
-    assertNotNull("The current revision for AFILE should be found", currentRevision);
-    assertEquals("The diff provider should return the revision in which AFILE was last changed", "1", currentRevision.getRevision());
+    HgRevisionNumber currentRevision = (HgRevisionNumber)diffProvider.getCurrentRevision(fixture.getWorkingCopyDir().findChild(AFILE));
+    assertNotNull(currentRevision, "The current revision for AFILE should be found");
+    assertEquals("1", currentRevision.getRevision(), "The diff provider should return the revision in which AFILE was last changed");
   }
 }

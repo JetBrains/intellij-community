@@ -5,42 +5,49 @@ import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.LocalChangeList;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.idea.svn.integrate.AlienDirtyScope;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
 
 import static com.intellij.openapi.vfs.VfsUtilCore.virtualToIoFile;
-import static com.intellij.testFramework.UsefulTestCase.assertDoesntExist;
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class SvnDeleteTest extends SvnTestCase {
+@TestApplication
+public class SvnDeleteTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   // IDEADEV-16066
   @Test
   public void testDeletePackage() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    VirtualFile dir = createDirInCommand(myWorkingCopyDir, "child");
-    createFileInCommand(dir, "a.txt", "content");
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    VirtualFile dir = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "child");
+    fixture.createFileInCommand(dir, "a.txt", "content");
 
-    runAndVerifyStatusSorted("A child", "A child/a.txt");
-    checkin();
+    fixture.runAndVerifyStatusSorted("A child", "A child/a.txt");
+    fixture.checkin();
 
-    deleteFileInCommand(dir);
-    runAndVerifyStatusSorted("D child", "D child/a.txt");
+    fixture.deleteFileInCommand(dir);
+    fixture.runAndVerifyStatusSorted("D child", "D child/a.txt");
 
-    refreshVfs();
+    fixture.refreshVfs();
 
-    final AlienDirtyScope dirtyScope = new AlienDirtyScope(vcs);
-    dirtyScope.addDir(VcsUtil.getFilePath(myWorkingCopyDir));
-    final List<Change> changesManually = getChangesInScope(dirtyScope);
+    final AlienDirtyScope dirtyScope = new AlienDirtyScope(fixture.getVcs());
+    dirtyScope.addDir(VcsUtil.getFilePath(fixture.getWorkingCopyDir()));
+    final List<Change> changesManually = fixture.getChangesInScope(dirtyScope);
     assertEquals(2, changesManually.size());
 
-    refreshChanges();
-    final List<LocalChangeList> lists = changeListManager.getChangeLists();
+    fixture.refreshChanges();
+    final List<LocalChangeList> lists = fixture.getChangeListManager().getChangeLists();
     assertEquals(1, lists.size());
     final Collection<Change> changes = lists.get(0).getChanges();
     assertEquals(2, changes.size());
@@ -48,17 +55,18 @@ public class SvnDeleteTest extends SvnTestCase {
 
   @Test
   public void testDeletePackageWhenVcsRemoveDisabled() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    disableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    VirtualFile dir = createDirInCommand(myWorkingCopyDir, "child");
-    createFileInCommand(dir, "a.txt", "content");
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.disableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    VirtualFile dir = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "child");
+    fixture.createFileInCommand(dir, "a.txt", "content");
 
-    runAndVerifyStatusSorted("A child", "A child/a.txt");
-    checkin();
+    fixture.runAndVerifyStatusSorted("A child", "A child/a.txt");
+    fixture.checkin();
 
     final File wasFile = virtualToIoFile(dir);
-    deleteFileInCommand(dir);
-    runAndVerifyStatusSorted("! child", "! child/a.txt");
-    assertDoesntExist(wasFile);
+    fixture.deleteFileInCommand(dir);
+    fixture.runAndVerifyStatusSorted("! child", "! child/a.txt");
+    assertThat(wasFile).doesNotExist();
   }
 }

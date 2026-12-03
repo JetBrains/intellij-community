@@ -14,6 +14,8 @@ import com.intellij.openapi.vcs.update.UpdateSession;
 import com.intellij.openapi.vcs.update.UpdatedFiles;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.idea.svn.api.Depth;
@@ -26,9 +28,9 @@ import org.jetbrains.idea.svn.auth.PasswordAuthenticationData;
 import org.jetbrains.idea.svn.auth.SvnAuthenticationManager;
 import org.jetbrains.idea.svn.auth.SvnAuthenticationNotifier;
 import org.jetbrains.idea.svn.checkout.SvnCheckoutProvider;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -37,14 +39,18 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
 
-import static com.intellij.testFramework.UsefulTestCase.assertExists;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
 import static org.jetbrains.idea.svn.SvnUtil.parseUrl;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Ignore
-public class SvnNativeClientAuthTest extends SvnTestCase {
+@Disabled
+@TestApplication
+public class SvnNativeClientAuthTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   private AcceptResult myCertificateAnswer = AcceptResult.ACCEPTED_TEMPORARILY;
   private boolean myCredentialsCorrect = true;
   private boolean mySaveCredentials = false;
@@ -63,17 +69,16 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
   private int myExpectedCert = 0;
   private boolean myIsSecure;
 
-  @Override
-  @Before
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-    final File certFile = new File(myPluginRoot, getTestDataDir() + "/svn/____.pfx");
+    SvnFixture fixture = svnFixture.get();
+    final File certFile = new File(fixture.getPluginRoot(), fixture.getTestDataDir() + "/svn/____.pfx");
     // replace authentication provider so that pass credentials without dialogs
-    final SvnConfiguration configuration = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration configuration = SvnConfiguration.getInstance(fixture.getProject());
     final File svnconfig = FileUtil.createTempDirectory("svnconfig", "");
     configuration.setConfigurationDirParameters(false, svnconfig.getPath());
 
-    final SvnAuthenticationManager interactiveManager = configuration.getInteractiveManager(vcs);
+    final SvnAuthenticationManager interactiveManager = configuration.getInteractiveManager(fixture.getVcs());
     final SvnTestInteractiveAuthentication authentication = new SvnTestInteractiveAuthentication() {
       @Override
       public AcceptResult acceptServerAuthentication(Url url, String realm, Object certificate, boolean canCache) {
@@ -89,7 +94,7 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
     };
     interactiveManager.setAuthenticationProvider(authentication);
 
-    final SvnAuthenticationManager manager = configuration.getAuthenticationManager(vcs);
+    final SvnAuthenticationManager manager = configuration.getAuthenticationManager(fixture.getVcs());
     // will be the same as in interactive -> authentication notifier is not used
     manager.setAuthenticationProvider(authentication);
 
@@ -123,10 +128,11 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testTmpHttpUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTP_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -143,11 +149,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testTmpSSLUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -166,11 +173,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testPermanentSSLUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = true;
@@ -189,10 +197,11 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testPermanentHttpUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTP_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = true;
@@ -209,10 +218,11 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testTmpHttpCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTP_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -229,11 +239,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testTmpSSLCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -252,11 +263,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testPermanentSSLCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = true;
@@ -275,11 +287,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void test2PermanentSSLCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = true;
@@ -304,11 +317,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testMixedSSLCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -339,10 +353,11 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testPermanentHttpCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTP_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = true;
@@ -359,10 +374,11 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testFailedThenSuccessTmpHttpUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTP_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -380,11 +396,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testFailedThenSuccessTmpSSLUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -405,11 +422,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testCertificateRejectedThenCredentialsFailedThenSuccessTmpSSLUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -438,10 +456,11 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testCanceledThenFailedThenSuccessTmpHttpUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTP_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -462,11 +481,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
 
   @Test
   public void testCanceledThenFailedThenSuccessTmpSSLUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final File wc1 = testCheckoutImpl(ourHTTPS_URL);
     //Assert.assertEquals(myExpectedCreds, myCredentialsAskedInteractivelyCount);
     //Assert.assertEquals(myExpectedCert, myCertificateAskedInteractivelyCount);
 
-    final SvnConfiguration instance = SvnConfiguration.getInstance(myProject);
+    final SvnConfiguration instance = SvnConfiguration.getInstance(fixture.getProject());
     clearAuthCache(instance);
 
     mySaveCredentials = false;
@@ -488,28 +508,30 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
   }
 
   private File testCommitImpl(File wc1) throws IOException {
+    SvnFixture fixture = svnFixture.get();
     assertTrue(wc1.isDirectory());
     final File file = FileUtil.createTempFile(wc1, "file", ".txt");
     final VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
     assertNotNull(vf);
     final ArrayList<VirtualFile> files = new ArrayList<>();
     files.add(vf);
-    final List<VcsException> exceptions = vcs.getCheckinEnvironment().scheduleUnversionedFilesForAddition(files);
+    final List<VcsException> exceptions = fixture.getVcs().getCheckinEnvironment().scheduleUnversionedFilesForAddition(files);
     assertTrue(exceptions.isEmpty());
 
     final Change change = new Change(null, new CurrentContentRevision(VcsUtil.getFilePath(vf)));
-    commit(Collections.singletonList(change), "commit");
+    fixture.commit(Collections.singletonList(change), "commit");
     ++ myExpectedCreds;
     ++ myExpectedCert;
     return file;
   }
 
   private File testCheckoutImpl(@NotNull Url url) throws IOException, TimeoutException {
+    SvnFixture fixture = svnFixture.get();
     final File root = FileUtil.createTempDirectory("checkoutRoot", "");
     root.deleteOnExit();
-    assertExists(root);
+    assertThat(root).exists();
     SvnCheckoutProvider
-      .checkout(myProject, root, url, Revision.HEAD, Depth.INFINITY, false, new CheckoutProvider.Listener() {
+      .checkout(fixture.getProject(), root, url, Revision.HEAD, Depth.INFINITY, false, new CheckoutProvider.Listener() {
         @Override
         public void directoryCheckedOut(File directory, VcsKey vcs) {
         }
@@ -529,17 +551,18 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
       ++ myExpectedCreds;
       ++ myExpectedCert;
     }
-    vcsManager.setDirectoryMapping(root.getPath(), SvnVcs.VCS_NAME);
-    refreshSvnMappingsSynchronously();
+    fixture.getVcsManager().setDirectoryMapping(root.getPath(), SvnVcs.VCS_NAME);
+    fixture.refreshSvnMappingsSynchronously();
     return root;
   }
 
   private void updateExpectAuthCanceled(File wc1, String expectedText) {
+    SvnFixture fixture = svnFixture.get();
     assertTrue(wc1.isDirectory());
     final VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(wc1.getAbsolutePath());
     final UpdatedFiles files = UpdatedFiles.create();
     final UpdateSession session =
-      vcs.getUpdateEnvironment().updateDirectories(new FilePath[]{VcsUtil.getFilePath(vf)}, files, new EmptyProgressIndicator(),
+      fixture.getVcs().getUpdateEnvironment().updateDirectories(new FilePath[]{VcsUtil.getFilePath(vf)}, files, new EmptyProgressIndicator(),
                                                    new Ref<>());
     assertTrue(session.getExceptions() != null && !session.getExceptions().isEmpty());
     assertFalse(session.isCanceled());
@@ -552,11 +575,12 @@ public class SvnNativeClientAuthTest extends SvnTestCase {
   }
 
   private void updateSimple(File wc1) {
+    SvnFixture fixture = svnFixture.get();
     assertTrue(wc1.isDirectory());
     final VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(wc1.getAbsolutePath());
     final UpdatedFiles files = UpdatedFiles.create();
     final UpdateSession session =
-      vcs.getUpdateEnvironment().updateDirectories(new FilePath[]{VcsUtil.getFilePath(vf)}, files, new EmptyProgressIndicator(),
+      fixture.getVcs().getUpdateEnvironment().updateDirectories(new FilePath[]{VcsUtil.getFilePath(vf)}, files, new EmptyProgressIndicator(),
                                                    new Ref<>());
     assertTrue(session.getExceptions().isEmpty());
     assertFalse(session.isCanceled());

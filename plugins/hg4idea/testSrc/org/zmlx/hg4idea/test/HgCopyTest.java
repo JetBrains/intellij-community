@@ -17,73 +17,85 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiManager;
 import com.intellij.refactoring.copy.CopyFilesOrDirectoriesHandler;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
 
 import static com.intellij.openapi.vcs.Executor.append;
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
 
-public class HgCopyTest extends HgSingleUserTest {
+@TestApplication
+public class HgCopyTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
+
   @Test
   public void testCopyUnmodifiedFile() throws Exception {
-    VirtualFile file = createFileInCommand("a.txt", "new file content");
-    myChangeListManager.ensureUpToDate();
-    runHgOnProjectRepo("commit", "-m", "added file");
-    copyFileInCommand(file, "b.txt");
-    myChangeListManager.ensureUpToDate();
-    verifyStatus(HgTestOutputParser.added("b.txt"));
+    HgFixture fixture = hgFixture.get();
+    VirtualFile file = fixture.createFileInCommand("a.txt", "new file content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHgOnProjectRepo("commit", "-m", "added file");
+    fixture.copyFileInCommand(file, "b.txt");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.verifyStatus(HgTestOutputParser.added("b.txt"));
   }
 
   @Test
   public void testCopyModifiedFile() throws Exception {
-    VirtualFile file = createFileInCommand("a.txt", "new file content");
-    myChangeListManager.ensureUpToDate();
-    runHgOnProjectRepo("commit", "-m", "added file");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile file = fixture.createFileInCommand("a.txt", "new file content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHgOnProjectRepo("commit", "-m", "added file");
     append(new File(file.getPath()), "newer content");
     file.refresh(false, true);
-    verifyStatus(HgTestOutputParser.modified("a.txt"));
-    copyFileInCommand(file, "b.txt");
-    myChangeListManager.ensureUpToDate();
-    verifyStatus(HgTestOutputParser.modified("a.txt"), HgTestOutputParser.added("b.txt"));
+    fixture.verifyStatus(HgTestOutputParser.modified("a.txt"));
+    fixture.copyFileInCommand(file, "b.txt");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.verifyStatus(HgTestOutputParser.modified("a.txt"), HgTestOutputParser.added("b.txt"));
   }
 
   @Test
   public void testCopyUnversionedFile() throws Exception {
-    VirtualFile file = makeFile(new File(myWorkingCopyDir.getPath(), "a.txt"));
-    copyFileInCommand(file, "b.txt");
-    myChangeListManager.ensureUpToDate();
-    verifyStatus(HgTestOutputParser.added("b.txt"), HgTestOutputParser.unknown("a.txt"));
+    HgFixture fixture = hgFixture.get();
+    VirtualFile file = fixture.makeFile(new File(fixture.getWorkingCopyDir().getPath(), "a.txt"));
+    fixture.copyFileInCommand(file, "b.txt");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.verifyStatus(HgTestOutputParser.added("b.txt"), HgTestOutputParser.unknown("a.txt"));
   }
 
   @Test
   public void testCopyCopiedFile() throws Exception {
-    VirtualFile file = createFileInCommand("a.txt", "new file content");
-    myChangeListManager.ensureUpToDate();
-    runHgOnProjectRepo("commit", "-m", "added file");
-    copyFileInCommand(file, "b.txt");
-    myChangeListManager.ensureUpToDate();
-    copyFileInCommand(file, "c.txt");
-    myChangeListManager.ensureUpToDate();
-    verifyStatus(HgTestOutputParser.added("b.txt"), HgTestOutputParser.added("c.txt"));
+    HgFixture fixture = hgFixture.get();
+    VirtualFile file = fixture.createFileInCommand("a.txt", "new file content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHgOnProjectRepo("commit", "-m", "added file");
+    fixture.copyFileInCommand(file, "b.txt");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.copyFileInCommand(file, "c.txt");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.verifyStatus(HgTestOutputParser.added("b.txt"), HgTestOutputParser.added("c.txt"));
   }
 
   @Test
   public void testCopyDirWithFiles() throws Exception {
-    VirtualFile parent = createDirInCommand(myWorkingCopyDir, "com");
-    createFileInCommand(parent, "a.txt", "new file content");
-    myChangeListManager.ensureUpToDate();
-    runHgOnProjectRepo("commit", "-m", "added file");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile parent = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "com");
+    fixture.createFileInCommand(parent, "a.txt", "new file content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHgOnProjectRepo("commit", "-m", "added file");
     copyDir(parent, "org");
-    myChangeListManager.ensureUpToDate();
-    verifyStatus(HgTestOutputParser.added("org", "a.txt"));
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.verifyStatus(HgTestOutputParser.added("org", "a.txt"));
   }
 
 
   private void copyDir(@NotNull VirtualFile vDir, @NotNull String newName) throws IOException {
-    WriteCommandAction.writeCommandAction(myProject).run(() -> {
-      PsiDirectory psiDirectory = PsiManager.getInstance(myProject).findDirectory(vDir);
+    HgFixture fixture = hgFixture.get();
+    WriteCommandAction.writeCommandAction(fixture.getProject()).run(() -> {
+      PsiDirectory psiDirectory = PsiManager.getInstance(fixture.getProject()).findDirectory(vDir);
       CopyFilesOrDirectoriesHandler.copyToDirectory(psiDirectory, newName, psiDirectory.getParentDirectory());
     });
   }

@@ -5,6 +5,8 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.idea.svn.SvnFixture.svnFixture
 import org.jetbrains.idea.svn.SvnPropertyKeys.MERGE_INFO
 import org.jetbrains.idea.svn.SvnUtil.createUrl
 import org.jetbrains.idea.svn.SvnUtil.parseUrl
@@ -20,10 +22,11 @@ import org.jetbrains.idea.svn.integrate.MergeContext
 import org.jetbrains.idea.svn.mergeinfo.BranchInfo
 import org.jetbrains.idea.svn.mergeinfo.MergeCheckResult
 import org.jetbrains.idea.svn.mergeinfo.OneShotMergeInfoHelper
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 
 private const val CONTENT1 = "123\n456\n123"
@@ -36,7 +39,11 @@ private fun newFile(parent: File, name: String) = File(parent, name).also { it.c
 private fun newFolder(parent: String, name: String) = File(parent, name).also { it.mkdir() }
 private fun newFolder(parent: File, name: String) = File(parent, name).also { it.mkdir() }
 
-class SvnMergeInfoTest : SvnTestCase() {
+@TestApplication
+class SvnMergeInfoTest {
+  private val svnFixture = svnFixture()
+  private val fixture get() = svnFixture.get()
+
   private lateinit var myBranchVcsRoot: File
   private lateinit var myOneShotMergeInfoHelper: OneShotMergeInfoHelper
   private lateinit var myMergeChecker: BranchInfo
@@ -51,36 +58,35 @@ class SvnMergeInfoTest : SvnTestCase() {
 
   private val trunkChangeLists: List<SvnChangeList>
     get() {
-      val provider = vcs.committedChangesProvider
+      val provider = fixture.vcs.committedChangesProvider
       return provider.getCommittedChanges(provider.createDefaultSettings(), SvnRepositoryLocation(parseUrl(myTrunkUrl, false)), 0)
     }
 
-  override fun before() {
-    super.before()
+  @BeforeEach
+  fun before() {
+    myTrunkUrl = "${fixture.repoUrl}/trunk"
+    myBranchUrl = "${fixture.repoUrl}/branch"
 
-    myTrunkUrl = "$myRepoUrl/trunk"
-    myBranchUrl = "$myRepoUrl/branch"
-
-    myBranchVcsRoot = File(myTempDirFixture.tempDirPath, "branch")
+    myBranchVcsRoot = File(fixture.tempDirFixture.tempDirPath, "branch")
     myBranchVcsRoot.mkdir()
 
-    vcsManager.setDirectoryMapping(myBranchVcsRoot.absolutePath, SvnVcs.VCS_NAME)
+    fixture.vcsManager.setDirectoryMapping(myBranchVcsRoot.absolutePath, SvnVcs.VCS_NAME)
 
     val vcsRoot = StandardFileSystems.local().findFileByPath(myBranchVcsRoot.absolutePath)
-    val node = Node(vcsRoot!!, createUrl(myBranchUrl), myRepositoryUrl)
+    val node = Node(vcsRoot!!, createUrl(myBranchUrl), fixture.repositoryUrl)
     val root = RootUrlInfo(node, WorkingCopyFormat.ONE_DOT_EIGHT, vcsRoot, null)
     val wcInfo = WCInfo(root, true, Depth.INFINITY)
-    val mergeContext = MergeContext(vcs, parseUrl(myTrunkUrl, false), wcInfo, Url.tail(myTrunkUrl), vcsRoot)
+    val mergeContext = MergeContext(fixture.vcs, parseUrl(myTrunkUrl, false), wcInfo, Url.tail(myTrunkUrl), vcsRoot)
     myOneShotMergeInfoHelper = OneShotMergeInfoHelper(mergeContext)
 
-    vcs.svnConfiguration.isCheckNestedForQuickMerge = true
+    fixture.vcs.svnConfiguration.isCheckNestedForQuickMerge = true
 
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
 
     val wcInfoWithBranches = WCInfoWithBranches(wcInfo, emptyList<WCInfoWithBranches.Branch>(), vcsRoot,
-                                                WCInfoWithBranches.Branch(myRepositoryUrl.appendPath("trunk", false)))
-    myMergeChecker = BranchInfo(vcs, wcInfoWithBranches, WCInfoWithBranches.Branch(myRepositoryUrl.appendPath("branch", false)))
+                                                WCInfoWithBranches.Branch(fixture.repositoryUrl.appendPath("trunk", false)))
+    myMergeChecker = BranchInfo(fixture.vcs, wcInfoWithBranches, WCInfoWithBranches.Branch(fixture.repositoryUrl.appendPath("branch", false)))
   }
 
   @Test
@@ -200,7 +206,7 @@ class SvnMergeInfoTest : SvnTestCase() {
 
   @Test
   fun testWhenInfoInRepo() {
-    val fullBranch = newFolder(myTempDirFixture.tempDirPath, "fullBranch")
+    val fullBranch = newFolder(fixture.tempDirFixture.tempDirPath, "fullBranch")
 
     createTwoFolderStructure(fullBranch)
     // folder1 will be taken as branch wc root
@@ -233,7 +239,7 @@ class SvnMergeInfoTest : SvnTestCase() {
 
     assertMergeInfo(myBranchVcsRoot, "/trunk:3")
 
-    val f1info = vcs.getInfo(File(myBranchVcsRoot, "folder/f1.txt"))
+    val f1info = fixture.vcs.getInfo(File(myBranchVcsRoot, "folder/f1.txt"))
     assertEquals(2, f1info!!.revision.number)
 
     val changeList = trunkChangeLists[0]
@@ -247,7 +253,7 @@ class SvnMergeInfoTest : SvnTestCase() {
   }
 
   private fun createOneFolderStructure() {
-    trunk = newFolder(myTempDirFixture.tempDirPath, "trunk")
+    trunk = newFolder(fixture.tempDirFixture.tempDirPath, "trunk")
     folder = newFolder(trunk, "folder")
     f1 = newFile(folder, "f1.txt")
     f2 = newFile(folder, "f2.txt")
@@ -256,7 +262,7 @@ class SvnMergeInfoTest : SvnTestCase() {
   }
 
   private fun createTwoFolderStructure(branchFolder: File) {
-    trunk = newFolder(myTempDirFixture.tempDirPath, "trunk")
+    trunk = newFolder(fixture.tempDirFixture.tempDirPath, "trunk")
     folder = newFolder(trunk, "folder")
     f1 = newFile(folder, "f1.txt")
     val folder1 = newFolder(folder, "folder1")
@@ -266,8 +272,8 @@ class SvnMergeInfoTest : SvnTestCase() {
   }
 
   private fun importAndCheckOut(trunk: File, branch: File = myBranchVcsRoot) {
-    runInAndVerifyIgnoreOutput("import", "-m", "test", trunk.absolutePath, myTrunkUrl)
-    runInAndVerifyIgnoreOutput("copy", "-m", "test", myTrunkUrl, myBranchUrl)
+    fixture.runInAndVerifyIgnoreOutput("import", "-m", "test", trunk.absolutePath, myTrunkUrl)
+    fixture.runInAndVerifyIgnoreOutput("copy", "-m", "test", myTrunkUrl, myBranchUrl)
 
     FileUtil.delete(trunk)
     checkOutFile(myTrunkUrl, trunk)
@@ -281,18 +287,18 @@ class SvnMergeInfoTest : SvnTestCase() {
   }
 
   private fun editAndCommit(trunk: File, file: VirtualFile, content: String) {
-    editFileInCommand(file, content)
+    fixture.editFileInCommand(file, content)
     commitFile(trunk)
   }
 
   private fun editFile(file: File) {
     val vf = StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)
 
-    editFileInCommand(vf!!, CONTENT1)
+    fixture.editFileInCommand(vf!!, CONTENT1)
   }
 
   private fun assertMergeInfo(file: File, expectedValue: String) {
-    val propertyValue = vcs.getFactory(file).createPropertyClient().getProperty(Target.on(file), MERGE_INFO, false, Revision.WORKING)
+    val propertyValue = fixture.vcs.getFactory(file).createPropertyClient().getProperty(Target.on(file), MERGE_INFO, false, Revision.WORKING)
 
     assertNotNull(propertyValue)
     assertEquals(expectedValue, propertyValue!!.toString())
@@ -313,10 +319,10 @@ class SvnMergeInfoTest : SvnTestCase() {
   private fun assertMergeResultOneShot(changeList: SvnChangeList, mergeResult: MergeCheckResult) =
     assertEquals(mergeResult, myOneShotMergeInfoHelper.checkList(changeList))
 
-  private fun commitFile(file: File) = runInAndVerifyIgnoreOutput("ci", "-m", "test", file.absolutePath)
-  private fun updateFile(file: File) = runInAndVerifyIgnoreOutput("up", file.absolutePath)
-  private fun checkOutFile(url: String, directory: File) = runInAndVerifyIgnoreOutput("co", url, directory.absolutePath)
-  private fun setMergeInfo(file: File, value: String) = runInAndVerifyIgnoreOutput("propset", "svn:mergeinfo", value, file.absolutePath)
+  private fun commitFile(file: File) = fixture.runInAndVerifyIgnoreOutput("ci", "-m", "test", file.absolutePath)
+  private fun updateFile(file: File) = fixture.runInAndVerifyIgnoreOutput("up", file.absolutePath)
+  private fun checkOutFile(url: String, directory: File) = fixture.runInAndVerifyIgnoreOutput("co", url, directory.absolutePath)
+  private fun setMergeInfo(file: File, value: String) = fixture.runInAndVerifyIgnoreOutput("propset", "svn:mergeinfo", value, file.absolutePath)
   private fun merge(file: File, url: String, vararg revisions: String) = merge(file, url, false, *revisions)
   private fun recordMerge(file: File, url: String, vararg revisions: String) = merge(file, url, true, *revisions)
   private fun merge(file: File, url: String, recordOnly: Boolean, vararg revisions: String) {
@@ -325,6 +331,6 @@ class SvnMergeInfoTest : SvnTestCase() {
       parameters.add("--record-only")
     }
 
-    runInAndVerifyIgnoreOutput(*parameters.toTypedArray())
+    fixture.runInAndVerifyIgnoreOutput(*parameters.toTypedArray())
   }
 }

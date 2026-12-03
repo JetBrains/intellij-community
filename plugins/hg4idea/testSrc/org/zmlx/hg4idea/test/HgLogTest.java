@@ -12,26 +12,33 @@
 // limitations under the License.
 package org.zmlx.hg4idea.test;
 
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgFileRevision;
 import org.zmlx.hg4idea.command.HgLogCommand;
 
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
 
-public class HgLogTest extends HgSingleUserTest {
+@TestApplication
+public class HgLogTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
+
   
   @Test
   public void testCommitMessagesWithMultipleLines() throws Exception {
-    fillFile(myProjectDir, new String[]{"file.txt"}, "initial contents");
-    runHgOnProjectRepo("add", ".");
-    runHgOnProjectRepo("commit", "-m", "initial\ncontents");
+    HgFixture fixture = hgFixture.get();
+    fixture.fillFile(fixture.getProjectDir(), new String[]{"file.txt"}, "initial contents");
+    fixture.runHgOnProjectRepo("add", ".");
+    fixture.runHgOnProjectRepo("commit", "-m", "initial\ncontents");
 
-    fillFile(myProjectDir, new String[]{"file.txt"}, "updated contents");
-    runHgOnProjectRepo("commit", "-m", "updated\ncontents");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{"file.txt"}, "updated contents");
+    fixture.runHgOnProjectRepo("commit", "-m", "updated\ncontents");
 
-    List<HgFileRevision> fileLog = new HgLogCommand(myProject).execute(getHgFile("file.txt"), 10, false);
-    assertEquals("The file history should show two entries", 2, fileLog.size());
+    List<HgFileRevision> fileLog = new HgLogCommand(fixture.getProject()).execute(fixture.getHgFile("file.txt"), 10, false);
+    assertEquals(2, fileLog.size(), "The file history should show two entries");
   }
 }

@@ -16,18 +16,26 @@
 package org.zmlx.hg4idea.test;
 
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.command.HgPushCommand;
 
 import java.io.File;
 import java.io.IOException;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.hgCollaborativeFixture;
 
 /**
  * @author Kirill Likhodedov
  */
-public class HgPushTest extends HgCollaborativeTest {
+@TestApplication
+public class HgPushTest {
+  private final TestFixture<HgFixture> hgFixture = hgCollaborativeFixture();
 
   /**
    * Tests 'push' using only native commands.
@@ -35,13 +43,14 @@ public class HgPushTest extends HgCollaborativeTest {
    */
   @Test
   public void testNativeCommands() throws Exception {
-    createFileInCommand(AFILE, "initial content");
-    addAll();
-    commitAll("add");
-    runHgOnProjectRepo("push");
+    HgFixture fixture = hgFixture.get();
+    fixture.createFileInCommand(AFILE, "initial content");
+    fixture.addAll();
+    fixture.commitAll("add");
+    fixture.runHgOnProjectRepo("push");
 
     updateParentRepo();
-    assertNotNull(myParentRepo.getDir().findChild(AFILE));
+    assertNotNull(fixture.getParentRepo().getDir().findChild(AFILE));
   }
 
   /**
@@ -53,20 +62,22 @@ public class HgPushTest extends HgCollaborativeTest {
    */
   @Test
   public void testHgPushCommand() throws Exception {
-    final VirtualFile vf = createFileInCommand(AFILE, "initial content");
-    myChangeListManager.addUnversionedFilesToVcs(vf);
-    myChangeListManager.checkFilesAreInList(true, vf);
-    myChangeListManager.commitFiles(vf);
+    HgFixture fixture = hgFixture.get();
+    final VirtualFile vf = fixture.createFileInCommand(AFILE, "initial content");
+    fixture.getChangeListManager().addUnversionedFilesToVcs(vf);
+    fixture.getChangeListManager().checkFilesAreInList(true, vf);
+    fixture.getChangeListManager().commitFiles(vf);
 
-    new HgPushCommand(myProject, myRepo.getDir(), myParentRepo.getDir().getPath()).executeInCurrentThread();
+    new HgPushCommand(fixture.getProject(), fixture.getRepo().getDir(), fixture.getParentRepo().getDir().getPath()).executeInCurrentThread();
 
     updateParentRepo();
-    assertNotNull(myParentRepo.getDir().findChild(AFILE));
+    assertNotNull(fixture.getParentRepo().getDir().findChild(AFILE));
   }
 
   private void updateParentRepo() throws IOException {
-    VirtualFile parentRepoDir = myParentRepo.getDir();
-    runHg(new File(parentRepoDir.getPath()), "update");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile parentRepoDir = fixture.getParentRepo().getDir();
+    fixture.runHg(new File(parentRepoDir.getPath()), "update");
     parentRepoDir.refresh(false, true);
   }
 }

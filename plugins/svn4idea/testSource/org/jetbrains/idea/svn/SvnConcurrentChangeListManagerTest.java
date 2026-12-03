@@ -6,184 +6,198 @@ import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.LocalChangeList;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.vcs.DuringChangeListManagerUpdateTestScheme;
 import com.intellij.util.containers.ContainerUtil;
-import org.junit.Test;
+import org.jetbrains.idea.svn.SvnFixture.SubTree;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class SvnConcurrentChangeListManagerTest extends SvnTestCase {
+@TestApplication
+public class SvnConcurrentChangeListManagerTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   private DuringChangeListManagerUpdateTestScheme myScheme;
   private String myDefaulListName;
 
-  @Override
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
+    SvnFixture fixture = svnFixture.get();
     myDefaulListName = LocalChangeList.getDefaultName();
-    myScheme = new DuringChangeListManagerUpdateTestScheme(myProject, myTempDirFixture.getTempDirPath());
+    myScheme = new DuringChangeListManagerUpdateTestScheme(fixture.getProject(), fixture.getTempDirFixture().getTempDirPath());
   }
 
   @Test
   public void testRenameList() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     final String newName = "renamed";
 
     myScheme.doTest(() -> {
-      changeListManager.editName(list.getName(), newName);
+      fixture.getChangeListManager().editName(list.getName(), newName);
       checkFilesAreInList(newName, file);
     });
 
     checkFilesAreInList(newName, file);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     checkFilesAreInList(newName, file);
   }
 
   @Test
   public void testSwitchedFileAndFolder() throws Exception {
-    final String branchUrl = prepareBranchesStructure();
-    final SubTree tree = new SubTree(myWorkingCopyDir);
+    SvnFixture fixture = svnFixture.get();
+    final String branchUrl = fixture.prepareBranchesStructure();
+    final SubTree tree = fixture.new SubTree(fixture.getWorkingCopyDir());
 
-    runInAndVerifyIgnoreOutput("switch", branchUrl + "/root/source/s1.txt", tree.myS1File.getPath());
-    runInAndVerifyIgnoreOutput("switch", branchUrl + "/root/target", tree.myTargetDir.getPath());
+    fixture.runInAndVerifyIgnoreOutput("switch", branchUrl + "/root/source/s1.txt", tree.myS1File.getPath());
+    fixture.runInAndVerifyIgnoreOutput("switch", branchUrl + "/root/target", tree.myTargetDir.getPath());
 
-    refreshChanges();
+    fixture.refreshChanges();
 
     final Runnable check = () -> {
-      assertEquals(FileStatus.SWITCHED, changeListManager.getStatus(tree.myS1File));
-      assertEquals(FileStatus.NOT_CHANGED, changeListManager.getStatus(tree.myS2File));
-      assertEquals(FileStatus.NOT_CHANGED, changeListManager.getStatus(tree.mySourceDir));
-      assertEquals(FileStatus.SWITCHED, changeListManager.getStatus(tree.myTargetDir));
-      assertEquals(FileStatus.SWITCHED, changeListManager.getStatus(tree.myTargetFiles.get(1)));
+      assertEquals(FileStatus.SWITCHED, fixture.getChangeListManager().getStatus(tree.myS1File));
+      assertEquals(FileStatus.NOT_CHANGED, fixture.getChangeListManager().getStatus(tree.myS2File));
+      assertEquals(FileStatus.NOT_CHANGED, fixture.getChangeListManager().getStatus(tree.mySourceDir));
+      assertEquals(FileStatus.SWITCHED, fixture.getChangeListManager().getStatus(tree.myTargetDir));
+      assertEquals(FileStatus.SWITCHED, fixture.getChangeListManager().getStatus(tree.myTargetFiles.get(1)));
     };
     // do before refresh check
     check.run();
     myScheme.doTest(check);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     check.run();
 
-    editFileInCommand(tree.myS1File, "1234543534543 3543 ");
-    refreshChanges();
+    fixture.editFileInCommand(tree.myS1File, "1234543534543 3543 ");
+    fixture.refreshChanges();
 
     final Runnable check2 = () -> {
-      assertEquals(FileStatus.MODIFIED, changeListManager.getStatus(tree.myS1File));
-      assertEquals(FileStatus.NOT_CHANGED, changeListManager.getStatus(tree.myS2File));
-      assertEquals(FileStatus.NOT_CHANGED, changeListManager.getStatus(tree.mySourceDir));
-      assertEquals(FileStatus.SWITCHED, changeListManager.getStatus(tree.myTargetDir));
-      assertEquals(FileStatus.SWITCHED, changeListManager.getStatus(tree.myTargetFiles.get(1)));
+      assertEquals(FileStatus.MODIFIED, fixture.getChangeListManager().getStatus(tree.myS1File));
+      assertEquals(FileStatus.NOT_CHANGED, fixture.getChangeListManager().getStatus(tree.myS2File));
+      assertEquals(FileStatus.NOT_CHANGED, fixture.getChangeListManager().getStatus(tree.mySourceDir));
+      assertEquals(FileStatus.SWITCHED, fixture.getChangeListManager().getStatus(tree.myTargetDir));
+      assertEquals(FileStatus.SWITCHED, fixture.getChangeListManager().getStatus(tree.myTargetFiles.get(1)));
     };
     myScheme.doTest(check2);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     check2.run();
   }
 
   @Test
   public void testEditComment() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
     final String listName = "test";
-    final LocalChangeList list = changeListManager.addChangeList(listName, null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList(listName, null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     final String finalText = "final text";
 
     myScheme.doTest(() -> {
       final String intermediate = "intermediate text";
-      changeListManager.editComment(list.getName(), intermediate);
+      fixture.getChangeListManager().editComment(list.getName(), intermediate);
       assertHasChangeList(listName);
-      LocalChangeList list1 = changeListManager.findChangeList(listName);
+      LocalChangeList list1 = fixture.getChangeListManager().findChangeList(listName);
       assertEquals(intermediate, list1.getComment());
 
-      changeListManager.editComment(list1.getName(), finalText);
-      list1 = changeListManager.findChangeList(listName);
+      fixture.getChangeListManager().editComment(list1.getName(), finalText);
+      list1 = fixture.getChangeListManager().findChangeList(listName);
       assertEquals(finalText, list1.getComment());
     });
 
-    LocalChangeList changedList = changeListManager.findChangeList(listName);
+    LocalChangeList changedList = fixture.getChangeListManager().findChangeList(listName);
     assertEquals(finalText, changedList.getComment());
 
-    changeListManager.ensureUpToDate();
-    changedList = changeListManager.findChangeList(listName);
+    fixture.getChangeListManager().ensureUpToDate();
+    changedList = fixture.getChangeListManager().findChangeList(listName);
     assertEquals(finalText, changedList.getComment());
   }
 
   @Test
   public void testMove() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    final LocalChangeList target = changeListManager.addChangeList("target", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    final LocalChangeList target = fixture.getChangeListManager().addChangeList("target", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     myScheme.doTest(() -> {
-      changeListManager.moveChangesTo(target, changeListManager.getChange(file));
+      fixture.getChangeListManager().moveChangesTo(target, fixture.getChangeListManager().getChange(file));
       checkFilesAreInList(target.getName(), file);
     });
 
     checkFilesAreInList(target.getName(), file);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     checkFilesAreInList(target.getName(), file);
   }
 
   @Test
   public void testSetActive() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    final LocalChangeList target = changeListManager.addChangeList("target", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    final LocalChangeList target = fixture.getChangeListManager().addChangeList("target", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     myScheme.doTest(() -> {
-      changeListManager.setDefaultChangeList(target);
+      fixture.getChangeListManager().setDefaultChangeList(target);
       assertIsDefaultChangeList(target.getName());
     });
 
     assertIsDefaultChangeList(target.getName());
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     assertIsDefaultChangeList(target.getName());
   }
 
   @Test
   public void testRemove() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    final VirtualFile fileB = createFileInCommand("b.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    final VirtualFile fileB = fixture.createFileInCommand("b.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     myScheme.doTest(() -> {
-      changeListManager.removeChangeList(list.getName());
+      fixture.getChangeListManager().removeChangeList(list.getName());
       assertNoChangeList(list.getName());
       checkFilesAreInList(myDefaulListName, file, fileB);
     });
@@ -191,124 +205,129 @@ public class SvnConcurrentChangeListManagerTest extends SvnTestCase {
     assertNoChangeList(list.getName());
     checkFilesAreInList(myDefaulListName, file, fileB);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     assertNoChangeList(list.getName());
     checkFilesAreInList(myDefaulListName, file, fileB);
   }
 
   @Test
   public void testDoubleMove() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    final LocalChangeList target = changeListManager.addChangeList("target", null);
-    final LocalChangeList target2 = changeListManager.addChangeList("target2", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    final LocalChangeList target = fixture.getChangeListManager().addChangeList("target", null);
+    final LocalChangeList target2 = fixture.getChangeListManager().addChangeList("target2", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     myScheme.doTest(() -> {
-      changeListManager.moveChangesTo(target, changeListManager.getChange(file));
+      fixture.getChangeListManager().moveChangesTo(target, fixture.getChangeListManager().getChange(file));
       checkFilesAreInList(target.getName(), file);
-      changeListManager.moveChangesTo(target2, changeListManager.getChange(file));
+      fixture.getChangeListManager().moveChangesTo(target2, fixture.getChangeListManager().getChange(file));
       checkFilesAreInList(target2.getName(), file);
     });
 
     checkFilesAreInList(target2.getName(), file);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     checkFilesAreInList(target2.getName(), file);
   }
 
   @Test
   public void testDoubleMoveBack() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    final LocalChangeList target = changeListManager.addChangeList("target", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    final LocalChangeList target = fixture.getChangeListManager().addChangeList("target", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     myScheme.doTest(() -> {
-      changeListManager.moveChangesTo(target, changeListManager.getChange(file));
+      fixture.getChangeListManager().moveChangesTo(target, fixture.getChangeListManager().getChange(file));
       checkFilesAreInList(target.getName(), file);
-      changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+      fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
       checkFilesAreInList(list.getName(), file);
     });
 
     checkFilesAreInList(list.getName(), file);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     checkFilesAreInList(list.getName(), file);
   }
 
   @Test
   public void testAddPlusMove() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    changeListManager.ensureUpToDate();
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.getChangeListManager().ensureUpToDate();
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file));
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file));
 
     final String targetName = "target";
 
     myScheme.doTest(() -> {
-      final LocalChangeList target = changeListManager.addChangeList(targetName, null);
-      changeListManager.moveChangesTo(target, changeListManager.getChange(file));
+      final LocalChangeList target = fixture.getChangeListManager().addChangeList(targetName, null);
+      fixture.getChangeListManager().moveChangesTo(target, fixture.getChangeListManager().getChange(file));
       checkFilesAreInList(targetName, file);
     });
 
     checkFilesAreInList(targetName, file);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     checkFilesAreInList(targetName, file);
   }
 
   @Test
   public void testAddListBySvn() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
     final String targetName = "target";
     // not parralel, just test of correct detection
-    runInAndVerifyIgnoreOutput("changelist", targetName, file.getPath());
+    fixture.runInAndVerifyIgnoreOutput("changelist", targetName, file.getPath());
 
-    refreshChanges();
+    fixture.refreshChanges();
     checkFilesAreInList(targetName, file);
   }
 
   @Test
   public void testComplex() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    final VirtualFile fileB = createFileInCommand("b.txt", "old content");
-    final VirtualFile fileC = createFileInCommand("c.txt", "old content");
-    final VirtualFile fileD = createFileInCommand("d.txt", "old content");
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    final VirtualFile fileB = fixture.createFileInCommand("b.txt", "old content");
+    final VirtualFile fileC = fixture.createFileInCommand("c.txt", "old content");
+    final VirtualFile fileD = fixture.createFileInCommand("d.txt", "old content");
 
-    final LocalChangeList list = changeListManager.addChangeList("test", null);
-    final LocalChangeList toBeDeletedList = changeListManager.addChangeList("toBeDeletedList", null);
-    changeListManager.moveChangesTo(list, changeListManager.getChange(file), changeListManager.getChange(fileB));
-    changeListManager.moveChangesTo(toBeDeletedList, changeListManager.getChange(fileC), changeListManager.getChange(fileD));
-    changeListManager.ensureUpToDate();
+    final LocalChangeList list = fixture.getChangeListManager().addChangeList("test", null);
+    final LocalChangeList toBeDeletedList = fixture.getChangeListManager().addChangeList("toBeDeletedList", null);
+    fixture.getChangeListManager().moveChangesTo(list, fixture.getChangeListManager().getChange(file), fixture.getChangeListManager().getChange(fileB));
+    fixture.getChangeListManager().moveChangesTo(toBeDeletedList, fixture.getChangeListManager().getChange(fileC), fixture.getChangeListManager().getChange(fileD));
+    fixture.getChangeListManager().ensureUpToDate();
 
     final String targetName = "target";
     final String finalName = "final list name";
 
     myScheme.doTest(() -> {
-      final LocalChangeList target = changeListManager.addChangeList(targetName, null);
-      changeListManager.moveChangesTo(target, changeListManager.getChange(file), changeListManager.getChange(fileB));
+      final LocalChangeList target = fixture.getChangeListManager().addChangeList(targetName, null);
+      fixture.getChangeListManager().moveChangesTo(target, fixture.getChangeListManager().getChange(file), fixture.getChangeListManager().getChange(fileB));
       checkFilesAreInList(targetName, file, fileB);
-      changeListManager.editName(targetName, finalName);
+      fixture.getChangeListManager().editName(targetName, finalName);
       checkFilesAreInList(finalName, file, fileB);
-      changeListManager.removeChangeList(toBeDeletedList.getName());
+      fixture.getChangeListManager().removeChangeList(toBeDeletedList.getName());
       checkFilesAreInList(myDefaulListName, fileC, fileD);
-      changeListManager.moveChangesTo(LocalChangeList.createEmptyChangeList(myProject, finalName), changeListManager.getChange(fileC));
+      fixture.getChangeListManager().moveChangesTo(LocalChangeList.createEmptyChangeList(fixture.getProject(), finalName), fixture.getChangeListManager().getChange(fileC));
       checkFilesAreInList(finalName, file, fileB, fileC);
       checkFilesAreInList(myDefaulListName, fileD);
     });
@@ -316,40 +335,40 @@ public class SvnConcurrentChangeListManagerTest extends SvnTestCase {
     checkFilesAreInList(finalName, file, fileB, fileC);
     checkFilesAreInList(myDefaulListName, fileD);
 
-    changeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
     checkFilesAreInList(finalName, file, fileB, fileC);
     checkFilesAreInList(myDefaulListName, fileD);
   }
 
   private void checkFilesAreInList(final String listName, VirtualFile... files) {
+    SvnFixture fixture = svnFixture.get();
     System.out.println("Checking files for list: " + listName);
-    assertNotNull(changeListManager.findChangeList(listName));
-    final Collection<Change> changes = changeListManager.findChangeList(listName).getChanges();
-    assertEquals(changeListManager.getChangeLists().toString(), changes.size(), files.length);
+    assertNotNull(fixture.getChangeListManager().findChangeList(listName));
+    final Collection<Change> changes = fixture.getChangeListManager().findChangeList(listName).getChanges();
+    assertEquals(changes.size(), files.length, fixture.getChangeListManager().getChangeLists().toString());
 
     List<Path> expectedPaths = Arrays.stream(files).map(VirtualFile::toNioPath).toList();
     for (Change change : changes) {
-      assertNotNull("afterRevision is null for " + change, change.getAfterRevision());
+      assertNotNull(change.getAfterRevision(), "afterRevision is null for " + change);
       Path changePath = Path.of(change.getAfterRevision().getFile().getPath());
-      assertTrue("Change path " + changePath + " not found in " + expectedPaths,
-                 ContainerUtil.exists(expectedPaths, p -> p.equals(changePath)));
+      assertTrue(ContainerUtil.exists(expectedPaths, p -> p.equals(changePath)), "Change path " + changePath + " not found in " + expectedPaths);
     }
   }
 
   private void assertHasChangeList(String changeListName) {
-    assertNotNull("Changelist '" + changeListName + "' is not found in " + changeListManager.getChangeLists(),
-                  changeListManager.findChangeList(changeListName));
+    SvnFixture fixture = svnFixture.get();
+    assertNotNull(fixture.getChangeListManager().findChangeList(changeListName), "Changelist '" + changeListName + "' is not found in " + fixture.getChangeListManager().getChangeLists());
   }
 
   private void assertNoChangeList(String changeListName) {
-    assertNull("Changelist '" + changeListName + "' is found in " + changeListManager.getChangeLists(),
-               changeListManager.findChangeList(changeListName));
+    SvnFixture fixture = svnFixture.get();
+    assertNull(fixture.getChangeListManager().findChangeList(changeListName), "Changelist '" + changeListName + "' is found in " + fixture.getChangeListManager().getChangeLists());
   }
 
   private void assertIsDefaultChangeList(String changeListName) {
-    LocalChangeList defaultChangeList = changeListManager.getDefaultChangeList();
+    SvnFixture fixture = svnFixture.get();
+    LocalChangeList defaultChangeList = fixture.getChangeListManager().getDefaultChangeList();
 
-    assertEquals("Default changelist is '" + defaultChangeList.getName() + "' in " + changeListManager.getChangeLists(),
-                 defaultChangeList.getName(), changeListName);
+    assertEquals(defaultChangeList.getName(), changeListName, "Default changelist is '" + defaultChangeList.getName() + "' in " + fixture.getChangeListManager().getChangeLists());
   }
 }

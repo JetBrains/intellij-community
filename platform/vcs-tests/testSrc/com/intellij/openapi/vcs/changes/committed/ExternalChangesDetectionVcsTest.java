@@ -19,23 +19,29 @@ import com.intellij.openapi.vfs.VirtualFileSystem;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
 import com.intellij.testFramework.fixtures.TempDirTestFixture;
-import com.intellij.testFramework.vcs.AbstractJunitVcsTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.vcs.VcsTestFixture;
 import com.intellij.util.Processor;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.List;
 import java.util.regex.Pattern;
 
 import static com.intellij.openapi.vcs.changes.ChangeListManagerExtensionsKt.getUnversionedFiles;
-import static org.junit.Assert.assertTrue;
+import static com.intellij.testFramework.vcs.VcsTestFixturesKt.vcsTestFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class ExternalChangesDetectionVcsTest extends AbstractJunitVcsTestCase  {
+@TestApplication
+public class ExternalChangesDetectionVcsTest {
+  private final TestFixture<VcsTestFixture> vcsFixture = vcsTestFixture();
+
   private MockAbstractVcs myVcs;
   private ProjectLevelVcsManagerImpl myVcsManager;
   private VirtualFileSystem myLFS;
@@ -44,8 +50,9 @@ public class ExternalChangesDetectionVcsTest extends AbstractJunitVcsTestCase  {
   private TempDirTestFixture myTempDirTestFixture;
   private File myClientRoot;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
+    VcsTestFixture fixture = vcsFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       final IdeaTestFixtureFactory fixtureFactory = IdeaTestFixtureFactory.getFixtureFactory();
       myTempDirTestFixture = fixtureFactory.createTempDirTestFixture();
@@ -54,29 +61,30 @@ public class ExternalChangesDetectionVcsTest extends AbstractJunitVcsTestCase  {
       myClientRoot = new File(myTempDirTestFixture.getTempDirPath(), "clientroot");
       myClientRoot.mkdir();
 
-      initProject(myClientRoot, this.getTestName());
+      fixture.initProject(myClientRoot, fixture.getTestName());
 
-      myVcs = new MockAbstractVcs(myProject);
+      myVcs = new MockAbstractVcs(fixture.getProject());
       myVcs.setChangeProvider(new MyMockChangeProvider());
-      myVcsManager = (ProjectLevelVcsManagerImpl)ProjectLevelVcsManager.getInstance(myProject);
+      myVcsManager = (ProjectLevelVcsManagerImpl)ProjectLevelVcsManager.getInstance(fixture.getProject());
       myVcsManager.registerVcs(myVcs);
       myVcsManager.setDirectoryMapping(myClientRoot.getPath(), myVcs.getName());
 
       myLFS = StandardFileSystems.local();
-      myChangeListManager = ChangeListManagerImpl.getInstanceImpl(myProject);
-      myVcsDirtyScopeManager = VcsDirtyScopeManager.getInstance(myProject);
+      myChangeListManager = ChangeListManagerImpl.getInstanceImpl(fixture.getProject());
+      myVcsDirtyScopeManager = VcsDirtyScopeManager.getInstance(fixture.getProject());
     });
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
+    VcsTestFixture fixture = vcsFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       myVcsManager.unregisterVcs(myVcs);
       myVcs = null;
       myVcsManager = null;
       myChangeListManager = null;
       myVcsDirtyScopeManager = null;
-      tearDownProject();
+      fixture.tearDownProject();
       myTempDirTestFixture.tearDown();
       myTempDirTestFixture = null;
       FileUtil.delete(myClientRoot);
@@ -85,35 +93,37 @@ public class ExternalChangesDetectionVcsTest extends AbstractJunitVcsTestCase  {
 
   @Test
   public void testDeletion() throws Exception {
+    VcsTestFixture fixture = vcsFixture.get();
     final File f = new File(myClientRoot, "f.txt");
     f.createNewFile();
     final VirtualFile vf = myLFS.refreshAndFindFileByPath(f.getAbsolutePath());
     myChangeListManager.ensureUpToDate();
     assertTrue(getUnversionedFiles(myChangeListManager).contains(vf));
     FileUtil.delete(f);
-    myWorkingCopyDir.refresh(false, true);
+    fixture.getWorkingCopyDir().refresh(false, true);
     myChangeListManager.ensureUpToDate();
     assertTrue(getUnversionedFiles(myChangeListManager).isEmpty());
   }
 
   @Test
   public void testGeneration() throws Exception {
+    VcsTestFixture fixture = vcsFixture.get();
     for (int i = 0; i < 100; i++) {
       final File f = new File(myClientRoot, "f" + i + ".txt");
       f.createNewFile();
     }
-    myWorkingCopyDir.refresh(false, true);
+    fixture.getWorkingCopyDir().refresh(false, true);
     myChangeListManager.ensureUpToDate();
     final List<VirtualFile> unversionedFiles = getUnversionedFiles(myChangeListManager);
     final Pattern pattern = Pattern.compile("f([0-9])+\\.txt");
     int cnt = 0;
     for (VirtualFile unversionedFile : unversionedFiles) {
-      if (VfsUtilCore.isAncestor(myWorkingCopyDir, unversionedFile, true)) {
+      if (VfsUtilCore.isAncestor(fixture.getWorkingCopyDir(), unversionedFile, true)) {
         ++cnt;
         assertTrue(pattern.matcher(unversionedFile.getName()).matches());
       }
     }
-    Assert.assertEquals(100, cnt);
+    assertEquals(100, cnt);
   }
 
   /*@Test

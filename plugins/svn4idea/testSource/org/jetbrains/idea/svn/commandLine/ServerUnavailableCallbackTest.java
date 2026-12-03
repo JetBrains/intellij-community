@@ -1,17 +1,23 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.idea.svn.commandLine;
 
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import one.util.streamex.StreamEx;
-import org.jetbrains.idea.svn.SvnTestCase;
+import org.jetbrains.idea.svn.SvnFixture;
 import org.jetbrains.idea.svn.auth.AuthenticationService;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class ServerUnavailableCallbackTest extends SvnTestCase {
+@TestApplication
+public class ServerUnavailableCallbackTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   private static final String[][] SVN_ERRORS = {
     {
       // SVN 1.6 "Connection refused", "No route to host", etc.
@@ -172,21 +178,22 @@ svn: E175002: OPTIONS of 'https://a.b.c.d/svn/foobar/trunk': Could not resolve h
 
   @Test
   public void testCanHandle() {
-    ServerUnavailableCallback callback = new ServerUnavailableCallback(new AuthenticationService(vcs, true), myRepositoryUrl);
+    SvnFixture fixture = svnFixture.get();
+    ServerUnavailableCallback callback = new ServerUnavailableCallback(new AuthenticationService(fixture.getVcs(), true), fixture.getRepositoryUrl());
     StreamEx<String[]> error2Exception =
       StreamEx.of(SVN_ERRORS).append(StreamEx.of(UsernamePasswordCallbackTest.AUTH_ERRORS).map(e -> new String[]{e, null}));
     for (String[] pair : error2Exception) {
       String svnError = pair[0];
       String exceptionText = pair[1];
       if (exceptionText == null) {
-        assertFalse(svnError, callback.canHandle(svnError));
+        assertFalse(callback.canHandle(svnError), svnError);
       } else {
-        assertTrue(svnError, callback.canHandle(svnError));
+        assertTrue(callback.canHandle(svnError), svnError);
         try {
           callback.getCredentials(svnError);
         }
         catch (SvnBindException e) {
-          assertEquals(svnError, exceptionText, e.getMessage());
+          assertEquals(exceptionText, e.getMessage(), svnError);
           continue;
         }
         fail(svnError);

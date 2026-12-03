@@ -1,41 +1,47 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.idea.svn.history;
 
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.idea.svn.SvnTestCase;
+import org.jetbrains.idea.svn.SvnFixture;
 import org.jetbrains.idea.svn.api.Revision;
 import org.jetbrains.idea.svn.api.Target;
 import org.jetbrains.idea.svn.api.Url;
 import org.jetbrains.idea.svn.commandLine.SvnBindException;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
 import static org.jetbrains.idea.svn.SvnUtil.createUrl;
 import static org.jetbrains.idea.svn.SvnUtil.getHeadRevision;
 import static org.jetbrains.idea.svn.commandLine.CommandUtil.format;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class FirstInBranchTest extends SvnTestCase {
+@TestApplication
+public class FirstInBranchTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   private Url myTrunkUrl;
   private Url myBranchesUrl;
   private long myHeadRevision;
   private Url myRepositoryUrl;
 
-  @Override
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-
-    myRepositoryUrl = createUrl(myRepoUrl);
+    SvnFixture fixture = svnFixture.get();
+    myRepositoryUrl = createUrl(fixture.getRepoUrl());
     myTrunkUrl = myRepositoryUrl.appendPath("trunk", true);
     myBranchesUrl = myRepositoryUrl.appendPath("branches", true);
 
-    runInAndVerifyIgnoreOutput("mkdir", "-m", "trunk", myTrunkUrl.toString());
-    runInAndVerifyIgnoreOutput("mkdir", "-m", "branches", myBranchesUrl.toString());
+    fixture.runInAndVerifyIgnoreOutput("mkdir", "-m", "trunk", myTrunkUrl.toString());
+    fixture.runInAndVerifyIgnoreOutput("mkdir", "-m", "branches", myBranchesUrl.toString());
 
-    myHeadRevision = getHeadRevision(vcs, myRepositoryUrl).getNumber();
+    myHeadRevision = getHeadRevision(fixture.getVcs(), myRepositoryUrl).getNumber();
   }
 
   @Test
@@ -96,19 +102,21 @@ public class FirstInBranchTest extends SvnTestCase {
 
   @NotNull
   private Url createBranch(@NotNull String branchName, @NotNull Target source) throws IOException, SvnBindException {
+    SvnFixture fixture = svnFixture.get();
     Url branchUrl = myBranchesUrl.appendPath(branchName, true);
 
-    runInAndVerifyIgnoreOutput("copy", "-m", branchName, format(source.getPath(), source.getPegRevision()), branchUrl.toString());
+    fixture.runInAndVerifyIgnoreOutput("copy", "-m", branchName, format(source.getPath(), source.getPegRevision()), branchUrl.toString());
 
     return branchUrl;
   }
 
   private void assertBranchPoint(@NotNull Url sourceUrl, @NotNull Url targetUrl, long sourceRevision, long targetRevision)
     throws Exception {
-    CopyData branchTrunk = new FirstInBranch(vcs, myRepositoryUrl, targetUrl, sourceUrl).run();
+    SvnFixture fixture = svnFixture.get();
+    CopyData branchTrunk = new FirstInBranch(fixture.getVcs(), myRepositoryUrl, targetUrl, sourceUrl).run();
     assertBranchPoint(branchTrunk, sourceRevision, targetRevision, true);
 
-    CopyData trunkBranch = new FirstInBranch(vcs, myRepositoryUrl, sourceUrl, targetUrl).run();
+    CopyData trunkBranch = new FirstInBranch(fixture.getVcs(), myRepositoryUrl, sourceUrl, targetUrl).run();
     assertBranchPoint(trunkBranch, sourceRevision, targetRevision, false);
   }
 

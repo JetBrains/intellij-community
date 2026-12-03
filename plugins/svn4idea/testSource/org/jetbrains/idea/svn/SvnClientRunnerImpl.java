@@ -23,37 +23,37 @@ public class SvnClientRunnerImpl implements SvnClientRunner {
 
   @Override
   public void checkin(final VirtualFile file) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(file), myTestClientRunner, new String[]{"ci", "-m", "test", file.getPath()});
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(file), myTestClientRunner, new String[]{"ci", "-m", "test", file.getPath()});
   }
 
   @Override
   public void update(final VirtualFile file) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(file), myTestClientRunner,
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(file), myTestClientRunner,
                                            new String[]{"up", "--accept", "postpone", file.getPath()});
   }
 
   @Override
   public void checkout(final String repoUrl, final VirtualFile file) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(file), myTestClientRunner, new String[]{"co", repoUrl, file.getPath()});
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(file), myTestClientRunner, new String[]{"co", repoUrl, file.getPath()});
   }
 
   @Override
   public void add(VirtualFile root, String path) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{"add", path});
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{"add", path});
   }
 
   @Override
   public void delete(VirtualFile root, String path) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{"delete", path});
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{"delete", path});
   }
 
   @Override
   public void copyOrMove(VirtualFile root, String from, String to, boolean isMove) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{isMove ? "move" : "copy", from, to});
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{isMove ? "move" : "copy", from, to});
   }
 
   @Override
   public void testSvnVersion(VirtualFile root) throws IOException {
-    SvnTestCase.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{"--version"});
+    SvnFixture.runInAndVerifyIgnoreOutput(virtualToIoFile(root), myTestClientRunner, new String[]{"--version"});
   }
 }

@@ -8,169 +8,182 @@ import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.VcsAnnotationLocalChangesListener;
 import com.intellij.openapi.vcs.history.VcsRevisionDescription;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.Test;
+import org.jetbrains.idea.svn.SvnFixture.SubTree;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Objects;
 
 import static java.util.Collections.singletonList;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class SvnAnnotationIsClosedTest extends SvnTestCase {
+@TestApplication
+public class SvnAnnotationIsClosedTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   private volatile boolean myIsClosed;
   private volatile boolean myIsClosed1;
 
-  @Override
-  @Before
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
     myIsClosed = false;
     myIsClosed1 = false;
   }
 
   @Test
   public void testClosedByCommitFromIdea() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
     setUpAnnotation(tree.myS1File);
 
-    editFileInCommand(tree.myS1File, "1\n2\n3**\n4++\n");
+    fixture.editFileInCommand(tree.myS1File, "1\n2\n3**\n4++\n");
     assertFalse(myIsClosed);
 
-    refreshChanges();
+    fixture.refreshChanges();
 
-    final Change change = changeListManager.getChange(tree.myS1File);
+    final Change change = fixture.getChangeListManager().getChange(tree.myS1File);
     assertNotNull(change);
-    commit(singletonList(change), "commit");
+    fixture.commit(singletonList(change), "commit");
 
-    dirtyScopeManager.fileDirty(tree.myS1File);
-    waitChangesAndAnnotations();
+    fixture.getDirtyScopeManager().fileDirty(tree.myS1File);
+    fixture.waitChangesAndAnnotations();
     assertTrue(myIsClosed);
   }
 
   @Test
   public void testClosedByUpdateInIdea() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
-    runInAndVerifyIgnoreOutput("up", "-r", "2");
+    fixture.runInAndVerifyIgnoreOutput("up", "-r", "2");
     setUpAnnotation(tree.myS1File);
 
-    refreshChanges();
+    fixture.refreshChanges();
 
-    imitUpdate();
+    fixture.imitUpdate();
     assertTrue(myIsClosed);
   }
 
   @Test
   public void testClosedChangedByUpdateInIdea() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
-    runInAndVerifyIgnoreOutput("up", "-r", "2");
+    fixture.runInAndVerifyIgnoreOutput("up", "-r", "2");
     setUpAnnotation(tree.myS1File);
 
-    editFileInCommand(tree.myS1File, "1+\n2\n3\n4\n");
-    refreshChanges();
+    fixture.editFileInCommand(tree.myS1File, "1+\n2\n3\n4\n");
+    fixture.refreshChanges();
     assertFalse(myIsClosed);
 
-    imitUpdate();
+    fixture.imitUpdate();
     assertTrue(myIsClosed);
   }
 
   @Test
   public void testClosedByExternalUpdate() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
-    runInAndVerifyIgnoreOutput("up", "-r", "2");
+    fixture.runInAndVerifyIgnoreOutput("up", "-r", "2");
     setUpAnnotation(tree.myS1File);
 
-    editFileInCommand(tree.myS1File, "1+\n2\n3\n4\n");
-    refreshChanges();
+    fixture.editFileInCommand(tree.myS1File, "1+\n2\n3\n4\n");
+    fixture.refreshChanges();
     assertFalse(myIsClosed);
 
-    update();
-    refreshVfs();
-    waitChangesAndAnnotations();
+    fixture.update();
+    fixture.refreshVfs();
+    fixture.waitChangesAndAnnotations();
     assertTrue(myIsClosed);
   }
 
   @Test
   public void testNotClosedByRenaming() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
     setUpAnnotation(tree.myS1File);
 
-    editFileInCommand(tree.myS1File, "1\n2\n3**\n4++\n");
+    fixture.editFileInCommand(tree.myS1File, "1\n2\n3**\n4++\n");
     assertFalse(myIsClosed);
 
-    renameFileInCommand(tree.myS1File, "5364536");
+    fixture.renameFileInCommand(tree.myS1File, "5364536");
     assertFalse(myIsClosed);
 
-    refreshChanges();
-    assertNotNull(changeListManager.getChange(tree.myS1File));
+    fixture.refreshChanges();
+    assertNotNull(fixture.getChangeListManager().getChange(tree.myS1File));
   }
 
   @Test
   public void testAnnotateRenamed() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
-    editFileInCommand(tree.myS1File, "1\n2\n3**\n4++\n");
+    fixture.editFileInCommand(tree.myS1File, "1\n2\n3**\n4++\n");
     setUpAnnotation(tree.myS1File);
     assertFalse(myIsClosed);
 
-    refreshChanges();
-    assertNotNull(changeListManager.getChange(tree.myS1File));
+    fixture.refreshChanges();
+    assertNotNull(fixture.getChangeListManager().getChange(tree.myS1File));
   }
 
   @Test
   public void testClosedByExternalCommit() throws Exception {
+    SvnFixture fixture = svnFixture.get();
     final SubTree tree = setUpWorkingCopy();
     setUpAnnotation(tree.myS1File);
 
-    editFileInCommand(tree.myS1File, "1+\n2\n3\n4\n");
-    refreshChanges();
+    fixture.editFileInCommand(tree.myS1File, "1+\n2\n3\n4\n");
+    fixture.refreshChanges();
     assertFalse(myIsClosed);
 
-    checkin();
-    refreshVfs();
-    waitChangesAndAnnotations();
+    fixture.checkin();
+    fixture.refreshVfs();
+    fixture.waitChangesAndAnnotations();
     assertTrue(myIsClosed);
   }
 
   @Test
   public void testClosedByUpdateWithExternals() throws Exception {
-    prepareExternal();
+    SvnFixture fixture = svnFixture.get();
+    fixture.prepareExternal();
 
-    VirtualFile sourceDir = Objects.requireNonNull(myWorkingCopyDir.findChild("source"));
+    VirtualFile sourceDir = Objects.requireNonNull(fixture.getWorkingCopyDir().findChild("source"));
     VirtualFile externalDir = Objects.requireNonNull(sourceDir.findChild("external"));
     final VirtualFile vf1 = Objects.requireNonNull(sourceDir.findChild("s1.txt"));
     final VirtualFile vf2 = Objects.requireNonNull(externalDir.findChild("t12.txt"));
-    editFileInCommand(vf1, "test externals 123" + System.currentTimeMillis());
-    editFileInCommand(vf2, "test externals 123" + System.currentTimeMillis());
+    fixture.editFileInCommand(vf1, "test externals 123" + System.currentTimeMillis());
+    fixture.editFileInCommand(vf2, "test externals 123" + System.currentTimeMillis());
 
-    refreshChanges();
-    assertNotNull(changeListManager.getChange(vf1));
-    assertNotNull(changeListManager.getChange(vf2));
+    fixture.refreshChanges();
+    assertNotNull(fixture.getChangeListManager().getChange(vf1));
+    assertNotNull(fixture.getChangeListManager().getChange(vf2));
 
-    runInAndVerifyIgnoreOutput("ci", "-m", "test", sourceDir.getPath());
-    runInAndVerifyIgnoreOutput("ci", "-m", "test", externalDir.getPath());
+    fixture.runInAndVerifyIgnoreOutput("ci", "-m", "test", sourceDir.getPath());
+    fixture.runInAndVerifyIgnoreOutput("ci", "-m", "test", externalDir.getPath());
 
-    editFileInCommand(vf2, "test externals 12344444" + System.currentTimeMillis());
-    runInAndVerifyIgnoreOutput("ci", "-m", "test", externalDir.getPath());
+    fixture.editFileInCommand(vf2, "test externals 12344444" + System.currentTimeMillis());
+    fixture.runInAndVerifyIgnoreOutput("ci", "-m", "test", externalDir.getPath());
     assertRevision(vf1, 3);
     assertRevision(vf2, 5);
 
-    runInAndVerifyIgnoreOutput("up", "-r", "4", sourceDir.getPath());
-    runInAndVerifyIgnoreOutput("up", "-r", "4", externalDir.getPath());
+    fixture.runInAndVerifyIgnoreOutput("up", "-r", "4", sourceDir.getPath());
+    fixture.runInAndVerifyIgnoreOutput("up", "-r", "4", externalDir.getPath());
     assertRevision(vf1, 3);
     assertRevision(vf2, 4);
 
     setUpAnnotation(vf1);
     setUpAnnotation(vf2, () -> myIsClosed1 = true);
-    runInAndVerifyIgnoreOutput("up", sourceDir.getPath());
-    refreshVfs();
-    waitChangesAndAnnotations();
+    fixture.runInAndVerifyIgnoreOutput("up", sourceDir.getPath());
+    fixture.refreshVfs();
+    fixture.waitChangesAndAnnotations();
     assertRevision(vf1, 3);
     assertRevision(vf2, 5);
 
@@ -180,12 +193,13 @@ public class SvnAnnotationIsClosedTest extends SvnTestCase {
 
   @NotNull
   private SubTree setUpWorkingCopy() throws IOException {
-    final SubTree tree = new SubTree(myWorkingCopyDir);
-    checkin();
-    editFileInCommand(tree.myS1File, "1\n2\n3\n4\n");
-    checkin();
-    editFileInCommand(tree.myS1File, "1\n2\n3**\n4\n");
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree tree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
+    fixture.editFileInCommand(tree.myS1File, "1\n2\n3\n4\n");
+    fixture.checkin();
+    fixture.editFileInCommand(tree.myS1File, "1\n2\n3**\n4\n");
+    fixture.checkin();
     return tree;
   }
 
@@ -194,8 +208,9 @@ public class SvnAnnotationIsClosedTest extends SvnTestCase {
   }
 
   private void setUpAnnotation(@NotNull VirtualFile file, @NotNull Runnable closer) throws VcsException {
-    final VcsAnnotationLocalChangesListener listener = vcsManager.getAnnotationLocalChangesListener();
-    final FileAnnotation annotation = createTestAnnotation(vcs.getAnnotationProvider(), file);
+    SvnFixture fixture = svnFixture.get();
+    final VcsAnnotationLocalChangesListener listener = fixture.getVcsManager().getAnnotationLocalChangesListener();
+    final FileAnnotation annotation = fixture.createTestAnnotation(fixture.getVcs().getAnnotationProvider(), file);
     annotation.setCloser(() -> {
       closer.run();
       listener.unregisterAnnotation(annotation);
@@ -204,7 +219,8 @@ public class SvnAnnotationIsClosedTest extends SvnTestCase {
   }
 
   private void assertRevision(@NotNull VirtualFile file, final long number) {
-    final VcsRevisionDescription revision = ((SvnDiffProvider)vcs.getDiffProvider()).getCurrentRevisionDescription(file);
+    SvnFixture fixture = svnFixture.get();
+    final VcsRevisionDescription revision = ((SvnDiffProvider)fixture.getVcs().getDiffProvider()).getCurrentRevisionDescription(file);
     assertEquals(number, ((SvnRevisionNumber)revision.getRevisionNumber()).getLongRevisionNumber());
   }
 }

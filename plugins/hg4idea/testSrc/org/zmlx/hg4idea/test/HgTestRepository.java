@@ -30,7 +30,7 @@ import java.io.File;
  * Representation of a Mercurial repository for tests purposes.
  */
 public class HgTestRepository {
-  @NotNull private final HgTest myTest;
+  @NotNull private final HgFixture myTest;
   @NotNull private final TempDirTestFixture myDirFixture;
   private VirtualFile myDir;
 
@@ -39,7 +39,7 @@ public class HgTestRepository {
    * @param test test instance
    * @param dir  repository root
    */
-  public HgTestRepository(@NotNull HgTest test, @NotNull TempDirTestFixture dir) {
+  public HgTestRepository(@NotNull HgFixture test, @NotNull TempDirTestFixture dir) {
     myTest = test;
     myDirFixture = dir;
   }
@@ -49,7 +49,7 @@ public class HgTestRepository {
    * @param test reference to the test case instance.
    * @return created repository.
    */
-  public static HgTestRepository create(HgTest test) throws Exception {
+  public static HgTestRepository create(HgFixture test) throws Exception {
     final TempDirTestFixture dirFixture = createFixtureDir();
     final File repo = new File(dirFixture.getTempDirPath());
     final ProcessOutput processOutput = test.runHg(repo, "init");

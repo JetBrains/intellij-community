@@ -14,70 +14,80 @@ package org.zmlx.hg4idea.test;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public class HgMoveTest extends HgSingleUserTest {
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
+
+@TestApplication
+public class HgMoveTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
 
   @Test
   public void testMoveNewFile() throws Exception {
-    VirtualFile parent1 = createDirInCommand(myWorkingCopyDir, "com");
-    VirtualFile file = createFileInCommand(parent1, "a.txt", "new file content");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile parent1 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "com");
+    VirtualFile file = fixture.createFileInCommand(parent1, "a.txt", "new file content");
 
-    VirtualFile parent2 = createDirInCommand(myWorkingCopyDir, "org");
-    moveFileInCommand(file, parent2);
-    myChangeListManager.ensureUpToDate();
+    VirtualFile parent2 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "org");
+    fixture.moveFileInCommand(file, parent2);
+    fixture.getChangeListManager().ensureUpToDate();
 
-    verifyStatus(HgTestOutputParser.added("org", "a.txt"));
+    fixture.verifyStatus(HgTestOutputParser.added("org", "a.txt"));
   }
 
   @Test
   public void testMoveUnchangedFile() throws Exception {
-    VirtualFile parent1 = createDirInCommand(myWorkingCopyDir, "com");
-    VirtualFile file = createFileInCommand(parent1, "a.txt", "new file content");
-    myChangeListManager.ensureUpToDate();
-    runHgOnProjectRepo("commit", "-m", "added file");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile parent1 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "com");
+    VirtualFile file = fixture.createFileInCommand(parent1, "a.txt", "new file content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHgOnProjectRepo("commit", "-m", "added file");
 
-    VirtualFile parent2 = createDirInCommand(myWorkingCopyDir, "org");
-    moveFileInCommand(file, parent2);
-    myChangeListManager.ensureUpToDate();
+    VirtualFile parent2 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "org");
+    fixture.moveFileInCommand(file, parent2);
+    fixture.getChangeListManager().ensureUpToDate();
 
-    verifyStatus(HgTestOutputParser.added("org", "a.txt"), HgTestOutputParser.removed("com", "a.txt"));
+    fixture.verifyStatus(HgTestOutputParser.added("org", "a.txt"), HgTestOutputParser.removed("com", "a.txt"));
   }
 
   @Test
   public void testMoveFilesUnderFolder() throws Exception {
-    VirtualFile parent1 = createDirInCommand(myWorkingCopyDir, "com");
-    VirtualFile dir = createDirInCommand(parent1, "zzz");
-    createFileInCommand(dir, "a.txt", "new file content");
-    myChangeListManager.ensureUpToDate();
-    runHgOnProjectRepo("commit", "-m", "added file");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile parent1 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "com");
+    VirtualFile dir = fixture.createDirInCommand(parent1, "zzz");
+    fixture.createFileInCommand(dir, "a.txt", "new file content");
+    fixture.getChangeListManager().ensureUpToDate();
+    fixture.runHgOnProjectRepo("commit", "-m", "added file");
 
-    VirtualFile parent2 = createDirInCommand(myWorkingCopyDir, "org");
-    moveFileInCommand(dir, parent2);
-    myChangeListManager.ensureUpToDate();
+    VirtualFile parent2 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "org");
+    fixture.moveFileInCommand(dir, parent2);
+    fixture.getChangeListManager().ensureUpToDate();
 
-    verifyStatus(HgTestOutputParser.added("org", "zzz", "a.txt"), HgTestOutputParser.removed("com", "zzz", "a.txt"));
+    fixture.verifyStatus(HgTestOutputParser.added("org", "zzz", "a.txt"), HgTestOutputParser.removed("com", "zzz", "a.txt"));
   }
 
   @Test
   public void testMoveUnversionedFile() throws Exception {
-    VirtualFile parent1 = createDirInCommand(myWorkingCopyDir, "com");
+    HgFixture fixture = hgFixture.get();
+    VirtualFile parent1 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "com");
 
     Path unversionedFileNio = parent1.toNioPath().resolve("a.txt");
     Files.writeString(unversionedFileNio, "unversioned file content");
     VirtualFile unversionedFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(unversionedFileNio);
-    myChangeListManager.ensureUpToDate();
+    fixture.getChangeListManager().ensureUpToDate();
 
-    verifyStatus(HgTestOutputParser.unknown("com", "a.txt"));
+    fixture.verifyStatus(HgTestOutputParser.unknown("com", "a.txt"));
 
-    VirtualFile parent2 = createDirInCommand(myWorkingCopyDir, "org");
-    moveFileInCommand(unversionedFile, parent2);
-    myChangeListManager.ensureUpToDate();
+    VirtualFile parent2 = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "org");
+    fixture.moveFileInCommand(unversionedFile, parent2);
+    fixture.getChangeListManager().ensureUpToDate();
 
-    verifyStatus(HgTestOutputParser.unknown("org", "a.txt"));
+    fixture.verifyStatus(HgTestOutputParser.unknown("org", "a.txt"));
   }
 
 }

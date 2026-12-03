@@ -1,13 +1,19 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.idea.svn.commandLine;
 
-import org.jetbrains.idea.svn.SvnTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.jetbrains.idea.svn.SvnFixture;
 import org.jetbrains.idea.svn.auth.AuthenticationService;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class UsernamePasswordCallbackTest extends SvnTestCase {
+@TestApplication
+public class UsernamePasswordCallbackTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   static final String[] AUTH_ERRORS = {
     // SVN 1.6 "Auth failed"
     "svn: OPTIONS of 'https://localhost:1443/svn/foobar': authorization failed: Could not authenticate to server: rejected Basic challenge (https://localhost:1443)",
@@ -29,9 +35,10 @@ Authentication failed"""
 
   @Test
   public void testCanHandle() {
-    UsernamePasswordCallback callback = new UsernamePasswordCallback(new AuthenticationService(vcs, true), myRepositoryUrl);
+    SvnFixture fixture = svnFixture.get();
+    UsernamePasswordCallback callback = new UsernamePasswordCallback(new AuthenticationService(fixture.getVcs(), true), fixture.getRepositoryUrl());
     for (String error : AUTH_ERRORS) {
-      assertTrue(error, callback.canHandle(error));
+      assertTrue(callback.canHandle(error), error);
     }
   }
 }

@@ -9,8 +9,12 @@ import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ui.RollbackWorker;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
+import org.jetbrains.idea.svn.SvnFixture.SubTree;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -22,116 +26,123 @@ import static com.intellij.openapi.vfs.VfsUtilCore.toVirtualFileArray;
 import static com.intellij.openapi.vfs.VfsUtilCore.virtualToIoFile;
 import static com.intellij.testFramework.vcs.DuringChangeListManagerUpdateTestScheme.checkDeletedFilesAreInList;
 import static com.intellij.testFramework.vcs.DuringChangeListManagerUpdateTestScheme.checkFilesAreInList;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class SvnChangesCorrectlyRefreshedTest extends SvnTestCase {
-  @Override
+@TestApplication
+public class SvnChangesCorrectlyRefreshedTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
+  @BeforeEach
   public void before() throws Exception {
-    super.before();
-
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
   }
 
   @Test
   public void testModificationAndAfterRevert() throws Exception {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
-    VcsTestUtil.editFileInCommand(myProject, subTree.myS1File, "new content");
+    VcsTestUtil.editFileInCommand(fixture.getProject(), subTree.myS1File, "new content");
 
     final CharSequence text1 = LoadTextUtil.loadText(subTree.myS1File);
     assertEquals("new content", text1.toString());
 
     StandardFileSystems.local().refreshAndFindFileByPath(virtualToIoFile(subTree.myS1File).getAbsolutePath());
-    refreshChanges();
-    final VcsException updateException = changeListManager.getUpdateException();
+    fixture.refreshChanges();
+    final VcsException updateException = fixture.getChangeListManager().getUpdateException();
     if (updateException != null) {
       updateException.printStackTrace();
     }
     if (!RepeatSvnActionThroughBusy.ourBusyExceptionProcessor.process(updateException)) {
-      assertNull(updateException == null ? null : updateException.getMessage(), updateException);
+      assertNull(updateException, updateException == null ? null : updateException.getMessage());
     }
 
-    checkFilesAreInList(new VirtualFile[]{subTree.myS1File}, changeListManager.getDefaultListName(), changeListManager);
+    checkFilesAreInList(new VirtualFile[]{subTree.myS1File}, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     final CharSequence text = LoadTextUtil.loadText(subTree.myS1File);
     assertEquals(SubTree.ourS1Contents, text.toString());
 
-    refreshChanges();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.refreshChanges();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
   }
 
   @Test
   public void testRenameFileAndAfterRevert() throws Throwable {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
     final String newName = "newName";
-    renameFileInCommand(subTree.myS1File, newName);
+    fixture.renameFileInCommand(subTree.myS1File, newName);
 
     assertVF(subTree.mySourceDir, newName);
 
-    refreshChanges();
-    checkFilesAreInList(new VirtualFile[]{subTree.myS1File}, changeListManager.getDefaultListName(), changeListManager);
+    fixture.refreshChanges();
+    checkFilesAreInList(new VirtualFile[]{subTree.myS1File}, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     assertVF(subTree.mySourceDir, "s1.txt");
 
-    changeListManager.ensureUpToDate();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.getChangeListManager().ensureUpToDate();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
   }
 
   @Test
   public void testMoveFileAndAfterRevert() throws Throwable {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
-    moveFileInCommand(subTree.myS1File, subTree.myTargetDir);
+    fixture.moveFileInCommand(subTree.myS1File, subTree.myTargetDir);
 
     assertVF(subTree.myTargetDir, "s1.txt");
 
-    refreshChanges();
-    checkFilesAreInList(new VirtualFile[]{subTree.myS1File}, changeListManager.getDefaultListName(), changeListManager);
+    fixture.refreshChanges();
+    checkFilesAreInList(new VirtualFile[]{subTree.myS1File}, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     assertVF(subTree.mySourceDir, "s1.txt");
 
-    changeListManager.ensureUpToDate();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.getChangeListManager().ensureUpToDate();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
   }
 
   @Test
   public void testRenameDirAndAfterRevert() throws Throwable {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
     final String newName = "newName";
-    renameFileInCommand(subTree.mySourceDir, newName);
+    fixture.renameFileInCommand(subTree.mySourceDir, newName);
 
     assertVF(subTree.myRootDir, newName);
     assertVF(subTree.mySourceDir, "s1.txt");
     assertVF(subTree.mySourceDir, "s2.txt");
 
-    refreshChanges();
-    checkFilesAreInList(new VirtualFile[]{subTree.mySourceDir, subTree.myS1File, subTree.myS2File}, changeListManager.getDefaultListName(),
-                        changeListManager);
+    fixture.refreshChanges();
+    checkFilesAreInList(new VirtualFile[]{subTree.mySourceDir, subTree.myS1File, subTree.myS2File}, fixture.getChangeListManager().getDefaultListName(),
+                        fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     subTree.mySourceDir = assertVF(subTree.myRootDir, "source");
@@ -139,29 +150,30 @@ public class SvnChangesCorrectlyRefreshedTest extends SvnTestCase {
     assertVF(subTree.mySourceDir, "s1.txt");
     assertVF(subTree.mySourceDir, "s2.txt");
 
-    changeListManager.ensureUpToDate();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.getChangeListManager().ensureUpToDate();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
   }
 
   @Test
   public void testMoveDirEditFileAndAfterRevert() throws Throwable {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
-    moveFileInCommand(subTree.mySourceDir, subTree.myTargetDir);
+    fixture.moveFileInCommand(subTree.mySourceDir, subTree.myTargetDir);
     assertTrue(subTree.mySourceDir.getPath().endsWith("/target/source"));
     assertVF(subTree.myTargetDir, "source");
 
-    VcsTestUtil.editFileInCommand(myProject, subTree.myS1File, "new");
+    VcsTestUtil.editFileInCommand(fixture.getProject(), subTree.myS1File, "new");
     final CharSequence text1 = LoadTextUtil.loadText(subTree.myS1File);
     assertEquals("new", text1.toString());
 
-    refreshChanges();
-    checkFilesAreInList(new VirtualFile[]{subTree.mySourceDir, subTree.myS1File, subTree.myS2File}, changeListManager.getDefaultListName(),
-                        changeListManager);
+    fixture.refreshChanges();
+    checkFilesAreInList(new VirtualFile[]{subTree.mySourceDir, subTree.myS1File, subTree.myS2File}, fixture.getChangeListManager().getDefaultListName(),
+                        fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     subTree.mySourceDir = assertVF(subTree.myRootDir, "source");
@@ -172,32 +184,33 @@ public class SvnChangesCorrectlyRefreshedTest extends SvnTestCase {
     final CharSequence text = LoadTextUtil.loadText(subTree.myS1File);
     assertEquals(SubTree.ourS1Contents, text.toString());
 
-    changeListManager.ensureUpToDate();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.getChangeListManager().ensureUpToDate();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
   }
   
   @Test
   public void testAddDirEditFileAndAfterRevert() {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
 
-    refreshChanges();
+    fixture.refreshChanges();
     final List<VirtualFile> files = getAllFiles(subTree);
 
-    checkFilesAreInList(toVirtualFileArray(files), changeListManager.getDefaultListName(), changeListManager);
+    checkFilesAreInList(toVirtualFileArray(files), fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     assertVF(subTree.myRootDir, "source");
     assertVF(subTree.mySourceDir, "s1.txt");
     assertVF(subTree.myRootDir, "target");
 
-    changeListManager.ensureUpToDate();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.getChangeListManager().ensureUpToDate();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
 
     for (VirtualFile file : files) {
-      assertTrue(file.getPath(), changeListManager.isUnversioned(file));
+      assertTrue(fixture.getChangeListManager().isUnversioned(file), file.getPath());
     }
   }
 
@@ -210,17 +223,18 @@ public class SvnChangesCorrectlyRefreshedTest extends SvnTestCase {
 
   @Test
   public void testDeleteDirEditFileAndAfterRevert() throws Throwable {
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
-    checkin();
+    SvnFixture fixture = svnFixture.get();
+    final SubTree subTree = fixture.new SubTree(fixture.getWorkingCopyDir());
+    fixture.checkin();
 
-    deleteFileInCommand(subTree.myRootDir);
+    fixture.deleteFileInCommand(subTree.myRootDir);
 
-    refreshChanges();
+    fixture.refreshChanges();
     final List<VirtualFile> files = getAllFiles(subTree);
-    checkDeletedFilesAreInList(toVirtualFileArray(files), changeListManager.getDefaultListName(), changeListManager);
+    checkDeletedFilesAreInList(toVirtualFileArray(files), fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
 
-    final Collection<Change> changes = changeListManager.getDefaultChangeList().getChanges();
-    final RollbackWorker worker = new RollbackWorker(myProject);
+    final Collection<Change> changes = fixture.getChangeListManager().getDefaultChangeList().getChanges();
+    final RollbackWorker worker = new RollbackWorker(fixture.getProject());
     worker.doRollback(changes, false);
 
     // VirtualFile instances are invalid after deletion above - find them again after rollback
@@ -233,8 +247,8 @@ public class SvnChangesCorrectlyRefreshedTest extends SvnTestCase {
     assertVF(subTree.myTargetDir, "t10.txt");
     assertVF(subTree.myTargetDir, "t11.txt");
 
-    changeListManager.ensureUpToDate();
-    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, changeListManager.getDefaultListName(), changeListManager);
+    fixture.getChangeListManager().ensureUpToDate();
+    checkFilesAreInList(VirtualFile.EMPTY_ARRAY, fixture.getChangeListManager().getDefaultListName(), fixture.getChangeListManager());
   }
   
   @Nullable

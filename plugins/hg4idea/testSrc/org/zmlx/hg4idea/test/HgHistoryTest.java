@@ -4,8 +4,10 @@ import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.changes.ChangeListManagerImpl;
 import com.intellij.openapi.vcs.history.VcsFileRevision;
 import com.intellij.openapi.vcs.history.VcsHistorySession;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcsUtil.VcsUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgVcs;
 
 import java.io.File;
@@ -13,14 +15,29 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.AFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.BFILE;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.INITIAL_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.UPDATED_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.UPDATED_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.UPDATED_FILE_CONTENT;
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
 
 /**
  * HgHistoryTest tests retrieving file history and specific revisions.
  */
-public class HgHistoryTest extends HgSingleUserTest {
+@TestApplication
+public class HgHistoryTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
 
   /**
    * 1. Make two versions of a file (create, add, commit, modify, commit).
@@ -29,13 +46,14 @@ public class HgHistoryTest extends HgSingleUserTest {
    */
   @Test
   public void testCurrentAndPreviousRevisions() throws Exception {
+    HgFixture fixture = hgFixture.get();
     int versions = 0;
-    fillFile(myProjectDir, new String[]{ AFILE }, INITIAL_FILE_CONTENT);
-    addAll();
-    commitAll("initial content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{ AFILE }, INITIAL_FILE_CONTENT);
+    fixture.addAll();
+    fixture.commitAll("initial content");
     versions++;
-    fillFile(myProjectDir, new String[] { AFILE} , UPDATED_FILE_CONTENT);
-    commitAll("updated content");
+    fixture.fillFile(fixture.getProjectDir(), new String[] { AFILE} , UPDATED_FILE_CONTENT);
+    fixture.commitAll("updated content");
     versions++;
 
     final VcsHistorySession session = getHistorySession(AFILE);
@@ -59,19 +77,20 @@ public class HgHistoryTest extends HgSingleUserTest {
    */
   @Test
   public void renameShouldPreserveFileHistory() throws Exception {
+    HgFixture fixture = hgFixture.get();
     int versions = 0;
 
-    fillFile(myProjectDir, new String[]{ AFILE }, INITIAL_FILE_CONTENT);
-    addAll();
-    commitAll("initial content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{ AFILE }, INITIAL_FILE_CONTENT);
+    fixture.addAll();
+    fixture.commitAll("initial content");
     versions++;
 
-    runHgOnProjectRepo("rename", AFILE, BFILE);
-    commitAll("file renamed");
+    fixture.runHgOnProjectRepo("rename", AFILE, BFILE);
+    fixture.commitAll("file renamed");
     versions++;
 
-    fillFile(myProjectDir, new String[]{ BFILE }, UPDATED_FILE_CONTENT);
-    commitAll("updated content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{ BFILE }, UPDATED_FILE_CONTENT);
+    fixture.commitAll("updated content");
     versions++;
 
     final VcsHistorySession session = getHistorySession(BFILE);
@@ -86,21 +105,22 @@ public class HgHistoryTest extends HgSingleUserTest {
   
   @Test
   public void locallyRenamedFileShouldGetHistory() throws Exception {
+    HgFixture fixture = hgFixture.get();
     int versions = 0;
-    fillFile(myProjectDir, new String[]{ AFILE }, INITIAL_FILE_CONTENT);
-    addAll();
-    commitAll("initial content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{ AFILE }, INITIAL_FILE_CONTENT);
+    fixture.addAll();
+    fixture.commitAll("initial content");
     versions++;
-    fillFile(myProjectDir, new String[]{AFILE}, UPDATED_FILE_CONTENT);
-    commitAll("updated content");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{AFILE}, UPDATED_FILE_CONTENT);
+    fixture.commitAll("updated content");
     versions++;
 
     
-    runHgOnProjectRepo("rename", AFILE, BFILE);
+    fixture.runHgOnProjectRepo("rename", AFILE, BFILE);
     //don't commit 
 
-    refreshVfs();
-    ChangeListManagerImpl.getInstanceImpl(myProject).ensureUpToDate();
+    fixture.refreshVfs();
+    ChangeListManagerImpl.getInstanceImpl(fixture.getProject()).ensureUpToDate();
     
     final VcsHistorySession session = getHistorySession(BFILE);
     final List<VcsFileRevision> revisions = session.getRevisionList();
@@ -121,7 +141,8 @@ public class HgHistoryTest extends HgSingleUserTest {
   }
 
   private VcsHistorySession getHistorySession(String relativePath) throws VcsException {
-    return HgVcs.getInstance(myProject).getVcsHistoryProvider().createSessionFor(VcsUtil.getFilePath(new File(myProjectDir, relativePath), false));
+    HgFixture fixture = hgFixture.get();
+    return HgVcs.getInstance(fixture.getProject()).getVcsHistoryProvider().createSessionFor(VcsUtil.getFilePath(new File(fixture.getProjectDir(), relativePath), false));
   }
 
 }

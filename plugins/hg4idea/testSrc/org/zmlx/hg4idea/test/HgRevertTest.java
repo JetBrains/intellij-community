@@ -1,6 +1,8 @@
 package org.zmlx.hg4idea.test;
 
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 import org.zmlx.hg4idea.HgRevisionNumber;
 import org.zmlx.hg4idea.command.HgCatCommand;
 import org.zmlx.hg4idea.command.HgRevertCommand;
@@ -11,46 +13,52 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.zmlx.hg4idea.test.HgFixture.hgSingleUserFixture;
 
-public class HgRevertTest extends HgSingleUserTest {
+@TestApplication
+public class HgRevertTest {
+  private final TestFixture<HgFixture> hgFixture = hgSingleUserFixture();
+
   @Test
   public void testRevertToCurrentRevision() throws Exception {
-    fillFile(myProjectDir, new String[]{"file.txt"}, "initial contents");
-    runHgOnProjectRepo("add", ".");
-    runHgOnProjectRepo("commit", "-m", "initial contents");
+    HgFixture fixture = hgFixture.get();
+    fixture.fillFile(fixture.getProjectDir(), new String[]{"file.txt"}, "initial contents");
+    fixture.runHgOnProjectRepo("add", ".");
+    fixture.runHgOnProjectRepo("commit", "-m", "initial contents");
 
-    fillFile(myProjectDir, new String[]{"file.txt"}, "new contents");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{"file.txt"}, "new contents");
 
-    HgRevertCommand revertCommand = new HgRevertCommand(myProject);
-    revertCommand.execute(myRepo.getDir(), Collections.singleton(new File(myProjectDir, "file.txt").getPath()), null, false);
+    HgRevertCommand revertCommand = new HgRevertCommand(fixture.getProject());
+    revertCommand.execute(fixture.getRepo().getDir(), Collections.singleton(new File(fixture.getProjectDir(), "file.txt").getPath()), null, false);
 
-    HgCatCommand catCommand = new HgCatCommand(myProject);
-    HgCommandResult result = catCommand.execute(getHgFile("file.txt"), null, Charset.defaultCharset());
+    HgCatCommand catCommand = new HgCatCommand(fixture.getProject());
+    HgCommandResult result = catCommand.execute(fixture.getHgFile("file.txt"), null, Charset.defaultCharset());
     assertNotNull(result);
-    assertEquals("Wrong cat output: " + result.getRawOutput() + "with error:" + result.getRawError(), "initial contents",
-                 new String(result.getBytesOutput(), StandardCharsets.UTF_8));
+    assertEquals("initial contents",
+                 new String(result.getBytesOutput(), StandardCharsets.UTF_8), "Wrong cat output: " + result.getRawOutput() + "with error:" + result.getRawError());
   }
 
 
   @Test
   public void testRevertToGivenRevision() throws Exception {
-    fillFile(myProjectDir, new String[]{"file.txt"}, "initial contents");
-    runHgOnProjectRepo("add", ".");
-    runHgOnProjectRepo("commit", "-m", "initial contents");
+    HgFixture fixture = hgFixture.get();
+    fixture.fillFile(fixture.getProjectDir(), new String[]{"file.txt"}, "initial contents");
+    fixture.runHgOnProjectRepo("add", ".");
+    fixture.runHgOnProjectRepo("commit", "-m", "initial contents");
 
-    fillFile(myProjectDir, new String[]{"file.txt"}, "new contents");
-    runHgOnProjectRepo("commit", "-m", "new contents");
+    fixture.fillFile(fixture.getProjectDir(), new String[]{"file.txt"}, "new contents");
+    fixture.runHgOnProjectRepo("commit", "-m", "new contents");
 
-    HgRevertCommand revertCommand = new HgRevertCommand(myProject);
-    revertCommand.execute(myRepo.getDir(), Collections.singleton(new File(myProjectDir, "file.txt").getPath()),
+    HgRevertCommand revertCommand = new HgRevertCommand(fixture.getProject());
+    revertCommand.execute(fixture.getRepo().getDir(), Collections.singleton(new File(fixture.getProjectDir(), "file.txt").getPath()),
                           HgRevisionNumber.getLocalInstance("0"), false);
 
-    HgCatCommand catCommand = new HgCatCommand(myProject);
-    HgCommandResult result = catCommand.execute(getHgFile("file.txt"), HgRevisionNumber.getLocalInstance("0"), Charset.defaultCharset());
+    HgCatCommand catCommand = new HgCatCommand(fixture.getProject());
+    HgCommandResult result = catCommand.execute(fixture.getHgFile("file.txt"), HgRevisionNumber.getLocalInstance("0"), Charset.defaultCharset());
     assertNotNull(result);
-    assertEquals("Wrong cat output: " + result.getRawOutput() + "with error:" + result.getRawError(), "initial contents",
-                 new String(result.getBytesOutput(), StandardCharsets.UTF_8));
+    assertEquals("initial contents",
+                 new String(result.getBytesOutput(), StandardCharsets.UTF_8), "Wrong cat output: " + result.getRawOutput() + "with error:" + result.getRawError());
   }
 }

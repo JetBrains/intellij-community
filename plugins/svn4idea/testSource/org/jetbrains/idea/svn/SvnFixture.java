@@ -6,6 +6,7 @@ import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.TestDialog;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.util.SystemInfo;
@@ -14,6 +15,8 @@ import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vcs.VcsDirectoryMapping;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.VcsShowConfirmationOption;
+import com.intellij.openapi.vcs.annotate.AnnotationProvider;
+import com.intellij.openapi.vcs.annotate.FileAnnotation;
 import com.intellij.openapi.vcs.VcsTestUtil;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ChangeListManagerGate;
@@ -29,33 +32,31 @@ import com.intellij.openapi.vcs.update.ScopeInfo;
 import com.intellij.openapi.vcs.update.VcsUpdateProcess;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.ApplicationRule;
 import com.intellij.testFramework.RunAll;
+import com.intellij.testFramework.TeamCityLogger;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
 import com.intellij.testFramework.fixtures.TempDirTestFixture;
-import com.intellij.testFramework.vcs.AbstractJunitVcsTestCase;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.vcs.MockChangeListManagerGate;
 import com.intellij.testFramework.vcs.MockChangelistBuilder;
 import com.intellij.testFramework.vcs.TestClientRunner;
+import com.intellij.testFramework.vcs.VcsTestFixture;
 import com.intellij.util.Processor;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.io.ZipUtil;
 import com.intellij.util.system.CpuArch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.idea.svn.actions.CreateExternalAction;
 import org.jetbrains.idea.svn.api.Url;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.rules.ExternalResource;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
 
@@ -71,55 +72,188 @@ import static com.intellij.openapi.util.io.FileUtil.toSystemIndependentName;
 import static com.intellij.openapi.util.text.StringUtil.isEmptyOrSpaces;
 import static com.intellij.openapi.vfs.VfsUtilCore.virtualToIoFile;
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
-import static com.intellij.testFramework.UsefulTestCase.IS_UNDER_TEAMCITY;
-import static com.intellij.testFramework.UsefulTestCase.assertDoesntExist;
-import static com.intellij.testFramework.UsefulTestCase.assertEquals;
-import static com.intellij.testFramework.UsefulTestCase.assertExists;
-import static com.intellij.testFramework.UsefulTestCase.assertNotNull;
-import static com.intellij.testFramework.UsefulTestCase.assertTrue;
 import static com.intellij.util.ObjectUtils.notNull;
 import static com.intellij.util.containers.ContainerUtil.map2Array;
+import static com.intellij.testFramework.vcs.VcsTestFixture.runWithRetries;
+import static com.intellij.testFramework.vcs.VcsTestFixture.verify;
+import static com.intellij.testFramework.vcs.VcsTestFixture.verifySorted;
+import static com.intellij.testFramework.vcs.VcsTestFixturesKt.vcsClientTestFixture;
 import static com.intellij.util.lang.CompoundRuntimeException.throwIfNotEmpty;
 import static java.util.Collections.singletonMap;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.jetbrains.idea.svn.SvnUtil.parseUrl;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-  @ClassRule public static final ExternalResource ideaTempDirectoryRule = new ExternalResource() {
-    @Override
-    protected void before() throws Throwable {
-      ensureExists(new File(PathManager.getTempPath()));
-    }
-  };
-
+/**
+ * The state and the helpers of an svn test.
+ * Create it with {@link #svnFixture()}, and put {@code @TestApplication} on the test class.
+ * <p>
+ * The setup creates a repository and checks out its working copy in a temp directory.
+ * Then it creates the project with the working copy as its content root and maps the working copy to svn.
+ */
+@TestOnly
+public final class SvnFixture {
   private static final String ORIGINAL_TEMP_DIRECTORY = getTempDirectory();
+  private static final String TEST_DATA_DIR = "testData";
 
-  protected TempDirTestFixture myTempDirFixture;
-  protected Url myRepositoryUrl;
-  protected String myRepoUrl;
-  protected TestClientRunner myRunner;
-  protected String myWcRootName;
+  private final VcsTestFixture myVcsFixture;
+  private final String myWcRootName;
+  private final boolean myTraceClient;
 
-  private final String myTestDataDir;
+  private TempDirTestFixture myTempDirFixture;
+  private Url myRepositoryUrl;
+  private String myRepoUrl;
+  private TestClientRunner myRunner;
+
   private File myRepoRoot;
   private File myWcRoot;
   private ChangeListManagerGate myGate;
-  protected String myAnotherRepoUrl;
-  protected File myPluginRoot;
+  private String myAnotherRepoUrl;
+  private File myPluginRoot;
 
-  protected ProjectLevelVcsManagerImpl vcsManager;
-  protected ChangeListManagerImpl changeListManager;
-  protected VcsDirtyScopeManager dirtyScopeManager;
-  protected SvnVcs vcs;
+  private ProjectLevelVcsManagerImpl vcsManager;
+  private ChangeListManagerImpl changeListManager;
+  private VcsDirtyScopeManager dirtyScopeManager;
+  private SvnVcs vcs;
 
-  protected SvnTestCase() {
-    this("testData");
+  private SvnFixture(@NotNull VcsTestFixture vcsFixture, @NotNull String wcRootName, boolean traceClient) {
+    myVcsFixture = vcsFixture;
+    myWcRootName = wcRootName;
+    myTraceClient = traceClient;
   }
 
-  protected SvnTestCase(@NotNull String testDataDir) {
-    myTestDataDir = testDataDir;
-    myWcRootName = "wcroot";
+  /**
+   * Creates the fixture with the working copy in the {@code wcroot} directory. The svn client does not trace its commands.
+   */
+  public static @NotNull TestFixture<SvnFixture> svnFixture() {
+    return svnFixture("wcroot", false);
+  }
+
+  /**
+   * Creates the fixture with the working copy in the {@code wcRootName} directory of the temp directory of the test.
+   * When {@code traceClient} is true, the setup creates {@link #getRunner()} with the trace of the commands.
+   */
+  public static @NotNull TestFixture<SvnFixture> svnFixture(@NotNull String wcRootName, boolean traceClient) {
+    return vcsClientTestFixture("svn", vcsFixture -> new SvnFixture(vcsFixture, wcRootName, traceClient), SvnFixture::setUp, SvnFixture::tearDown);
+  }
+
+  public @NotNull String getTestName() {
+    return myVcsFixture.getTestName();
+  }
+
+  public Project getProject() {
+    return myVcsFixture.getProject();
+  }
+
+  public VirtualFile getWorkingCopyDir() {
+    return myVcsFixture.getWorkingCopyDir();
+  }
+
+  public File getClientBinaryPath() {
+    return myVcsFixture.getClientBinaryPath();
+  }
+
+  public void setTraceClient(boolean traceClient) {
+    myVcsFixture.setTraceClient(traceClient);
+  }
+
+  public TempDirTestFixture getTempDirFixture() {
+    return myTempDirFixture;
+  }
+
+  public Url getRepositoryUrl() {
+    return myRepositoryUrl;
+  }
+
+  public String getRepoUrl() {
+    return myRepoUrl;
+  }
+
+  public String getAnotherRepoUrl() {
+    return myAnotherRepoUrl;
+  }
+
+  public TestClientRunner getRunner() {
+    return myRunner;
+  }
+
+  public File getPluginRoot() {
+    return myPluginRoot;
+  }
+
+  public ProjectLevelVcsManagerImpl getVcsManager() {
+    return vcsManager;
+  }
+
+  public ChangeListManagerImpl getChangeListManager() {
+    return changeListManager;
+  }
+
+  public VcsDirtyScopeManager getDirtyScopeManager() {
+    return dirtyScopeManager;
+  }
+
+  public SvnVcs getVcs() {
+    return vcs;
+  }
+
+  public TestClientRunner createClientRunner() {
+    return myVcsFixture.createClientRunner();
+  }
+
+  public TestClientRunner createClientRunner(@Nullable Map<String, String> clientEnvironment) {
+    return myVcsFixture.createClientRunner(clientEnvironment);
+  }
+
+  public void setVcsMappings(VcsDirectoryMapping... mappings) {
+    myVcsFixture.setVcsMappings(mappings);
+  }
+
+  public void refreshVfs() {
+    myVcsFixture.refreshVfs();
+  }
+
+  public VirtualFile createFileInCommand(@NotNull String name, @Nullable String content) {
+    return myVcsFixture.createFileInCommand(name, content);
+  }
+
+  public VirtualFile createFileInCommand(@NotNull VirtualFile parent, @NotNull String name, @Nullable String content) {
+    return myVcsFixture.createFileInCommand(parent, name, content);
+  }
+
+  public VirtualFile createDirInCommand(VirtualFile parent, String name) {
+    return myVcsFixture.createDirInCommand(parent, name);
+  }
+
+  public void setStandardConfirmation(String vcsName, VcsConfiguration.StandardConfirmation op, VcsShowConfirmationOption.Value value) {
+    myVcsFixture.setStandardConfirmation(vcsName, op, value);
+  }
+
+  public void renameFileInCommand(VirtualFile file, String newName) {
+    myVcsFixture.renameFileInCommand(file, newName);
+  }
+
+  public void deleteFileInCommand(VirtualFile file) {
+    myVcsFixture.deleteFileInCommand(file);
+  }
+
+  public void editFileInCommand(VirtualFile file, String newContent) {
+    myVcsFixture.editFileInCommand(file, newContent);
+  }
+
+  public @NotNull VirtualFile copyFileInCommand(@NotNull VirtualFile file, String toName) {
+    return myVcsFixture.copyFileInCommand(file, toName);
+  }
+
+  public void moveFileInCommand(VirtualFile file, VirtualFile newParent) {
+    myVcsFixture.moveFileInCommand(file, newParent);
+  }
+
+  public FileAnnotation createTestAnnotation(@NotNull AnnotationProvider provider, VirtualFile file) throws VcsException {
+    return myVcsFixture.createTestAnnotation(provider, file);
   }
 
   @NotNull
@@ -127,23 +261,21 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     return getPluginHomePath("svn4idea");
   }
 
-  @BeforeClass
-  public static void assumeSupportedTeamCityAgentArch() {
-    if (IS_UNDER_TEAMCITY) {
-      assumeTrue(SystemInfo.OS_NAME + '/' + CpuArch.CURRENT + " is not supported", !SystemInfo.isMac && CpuArch.isIntel64());
+  private void setUp() throws Exception {
+    ensureExists(new File(PathManager.getTempPath()));
+    if (TeamCityLogger.isUnderTC) {
+      assumeTrue(!SystemInfo.isMac && CpuArch.isIntel64(), SystemInfo.OS_NAME + '/' + CpuArch.CURRENT + " is not supported");
     }
-  }
 
-  @Before
-  public void before() throws Exception {
     myTempDirFixture = IdeaTestFixtureFactory.getFixtureFactory().createTempDirTestFixture();
     myTempDirFixture.setUp();
     resetCanonicalTempPathCache(myTempDirFixture.getTempDirPath());
 
+    myVcsFixture.setTraceClient(myTraceClient);
     myPluginRoot = new File(getPluginHome());
-    myClientBinaryPath = getSvnClientDirectory();
+    myVcsFixture.setClientBinaryPath(getSvnClientDirectory());
     myRunner =
-      SystemInfo.isMac ? createClientRunner(singletonMap("DYLD_LIBRARY_PATH", myClientBinaryPath.getPath())) : createClientRunner();
+      SystemInfo.isMac ? createClientRunner(singletonMap("DYLD_LIBRARY_PATH", getClientBinaryPath().getPath())) : createClientRunner();
 
     myRepoRoot = virtualToIoFile(myTempDirFixture.findOrCreateDir("svnroot"));
     ZipUtil.extract(new File(myPluginRoot, getTestDataDir() + "/svn/newrepo.zip"), myRepoRoot, null);
@@ -154,13 +286,13 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
 
     verify(runSvn("co", myRepoUrl, myWcRoot.getPath()));
 
-    initProject(myWcRoot, this.getTestName());
-    activateVCS(SvnVcs.VCS_NAME);
+    myVcsFixture.initProject(myWcRoot, getTestName(), this::projectCreated);
+    myVcsFixture.activateVCS(SvnVcs.VCS_NAME);
 
-    vcsManager = (ProjectLevelVcsManagerImpl)ProjectLevelVcsManager.getInstance(myProject);
-    changeListManager = ChangeListManagerImpl.getInstanceImpl(myProject);
-    dirtyScopeManager = VcsDirtyScopeManager.getInstance(myProject);
-    vcs = SvnVcs.getInstance(myProject);
+    vcsManager = (ProjectLevelVcsManagerImpl)ProjectLevelVcsManager.getInstance(getProject());
+    changeListManager = ChangeListManagerImpl.getInstanceImpl(getProject());
+    dirtyScopeManager = VcsDirtyScopeManager.getInstance(getProject());
+    vcs = SvnVcs.getInstance(getProject());
     myGate = new MockChangeListManagerGate(changeListManager);
 
     VfsUtil.markDirtyAndRefresh(false, true, true, myRepoRoot);
@@ -173,52 +305,50 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     File svnBinDir = new File(myPluginRoot, getTestDataDir() + "/svn/bin");
     String executablePath =
       SystemInfo.isWindows ? "windows/svn.exe" : SystemInfo.isLinux ? "linux/svn" : SystemInfo.isMac ? "mac/svn" : null;
-    assertNotNull("No Subversion executable was found " + SystemInfo.OS_NAME, executablePath);
+    assertNotNull(executablePath, "No Subversion executable was found " + SystemInfo.OS_NAME);
 
     File svnExecutable = new File(svnBinDir, executablePath);
-    assertTrue(svnExecutable + " is not executable", svnExecutable.canExecute());
+    assertTrue(svnExecutable.canExecute(), svnExecutable + " is not executable");
 
     return svnExecutable.getParentFile();
   }
 
-  protected void refreshSvnMappingsSynchronously() throws TimeoutException {
+  public void refreshSvnMappingsSynchronously() throws TimeoutException {
     vcs.getSvnFileUrlMappingImpl().scheduleRefresh();
     vcs.getSvnFileUrlMappingImpl().waitForRefresh();
   }
 
-  protected void refreshChanges() {
+  public void refreshChanges() {
     dirtyScopeManager.markEverythingDirty();
     changeListManager.ensureUpToDate();
   }
 
-  protected void waitChangesAndAnnotations() {
+  public void waitChangesAndAnnotations() {
     changeListManager.ensureUpToDate();
     ((VcsAnnotationLocalChangesListenerImpl)vcsManager.getAnnotationLocalChangesListener()).calmDown();
   }
 
   @NotNull
-  protected Set<String> commit(@NotNull List<Change> changes, @NotNull String message) {
+  public Set<String> commit(@NotNull List<Change> changes, @NotNull String message) {
     Set<String> feedback = new HashSet<>();
     throwIfNotEmpty(vcs.getCheckinEnvironment().commit(changes, message, new CommitContext(), feedback));
     return feedback;
   }
 
-  protected void rollback(@NotNull List<Change> changes) {
+  public void rollback(@NotNull List<Change> changes) {
     List<VcsException> exceptions = new ArrayList<>();
     vcs.createRollbackEnvironment().rollbackChanges(changes, exceptions, RollbackProgressListener.EMPTY);
     throwIfNotEmpty(exceptions);
   }
 
-  @Override
-  protected void projectCreated() {
-    SvnApplicationSettings.getInstance().setCommandLinePath(myClientBinaryPath + File.separator + "svn");
+  private void projectCreated() {
+    SvnApplicationSettings.getInstance().setCommandLinePath(getClientBinaryPath() + File.separator + "svn");
   }
 
-  @After
-  public void after() throws Exception {
+  private void tearDown() throws Exception {
     RunAll.runAll(
       this::tearDownChangeListManager,
-      () -> runInEdtAndWait(this::tearDownProject),
+      () -> runInEdtAndWait(myVcsFixture::tearDownProject),
       this::tearDownTempDirectoryFixture,
       () -> resetCanonicalTempPathCache(ORIGINAL_TEMP_DIRECTORY)
     );
@@ -237,41 +367,41 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     }
   }
 
-  protected ProcessOutput runSvn(String... commandLine) throws IOException {
+  public ProcessOutput runSvn(String... commandLine) throws IOException {
     return myRunner.runClient("svn", null, myWcRoot, commandLine);
   }
 
-  protected void enableSilentOperation(final VcsConfiguration.StandardConfirmation op) {
+  public void enableSilentOperation(final VcsConfiguration.StandardConfirmation op) {
     setStandardConfirmation(SvnVcs.VCS_NAME, op, VcsShowConfirmationOption.Value.DO_ACTION_SILENTLY);
   }
 
-  protected void disableSilentOperation(final VcsConfiguration.StandardConfirmation op) {
+  public void disableSilentOperation(final VcsConfiguration.StandardConfirmation op) {
     setStandardConfirmation(SvnVcs.VCS_NAME, op, VcsShowConfirmationOption.Value.DO_NOTHING_SILENTLY);
   }
 
-  protected void checkin() throws IOException {
+  public void checkin() throws IOException {
     runInAndVerifyIgnoreOutput("ci", "-m", "test");
   }
 
-  protected void update() throws IOException {
+  public void update() throws IOException {
     runInAndVerifyIgnoreOutput("up");
   }
 
-  protected List<Change> getChangesInScope(final VcsDirtyScope dirtyScope) throws VcsException {
+  public List<Change> getChangesInScope(final VcsDirtyScope dirtyScope) throws VcsException {
     MockChangelistBuilder builder = new MockChangelistBuilder();
     vcs.getChangeProvider().getChanges(dirtyScope, builder, new EmptyProgressIndicator(), myGate);
     return builder.getChanges();
   }
 
-  protected void undoFileMove() {
+  public void undoFileMove() {
     undo("VcsTestUtil MoveFile");
   }
 
-  protected void undoFileRename() {
+  public void undoFileRename() {
     undo("VcsTestUtil RenameFile");
   }
 
-  protected void undo() {
+  public void undo() {
     undo(null);
   }
 
@@ -282,14 +412,13 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     runInEdtAndWait(() -> {
       final TestDialog oldTestDialog = TestDialogManager.setTestDialog(TestDialog.OK);
       try {
-        UndoManager undoManager = UndoManager.getInstance(myProject);
+        UndoManager undoManager = UndoManager.getInstance(getProject());
 
-        assertTrue("undo is not available", undoManager.isUndoAvailable(null));
+        assertTrue(undoManager.isUndoAvailable(null), "undo is not available");
 
         if (expectedCommandName != null) {
           String undoText = undoManager.getUndoActionNameAndDescription(null).first;
-          assumeTrue("Unexpected VFS command on undo stack, suspecting IDEA-182560. Test aborted. Undo on stack: " + undoText,
-                     undoText != null && undoText.contains(expectedCommandName));
+          assumeTrue(undoText != null && undoText.contains(expectedCommandName), "Unexpected VFS command on undo stack, suspecting IDEA-182560. Test aborted. Undo on stack: " + undoText);
         }
 
         undoManager.undo(null);
@@ -300,24 +429,24 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     });
   }
 
-  protected void prepareInnerCopy(final boolean anotherRepository) throws Exception {
+  public void prepareInnerCopy(final boolean anotherRepository) throws Exception {
     if (anotherRepository) {
       createAnotherRepo();
     }
 
     final String mainUrl = myRepoUrl + "/root/source";
     final String externalURL = (anotherRepository ? myAnotherRepoUrl : myRepoUrl) + "/root/target";
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
+    final SubTree subTree = new SubTree(getWorkingCopyDir());
     checkin();
 
     withDisabledChangeListManager(() -> {
       final File rootFile = virtualToIoFile(subTree.myRootDir);
       delete(rootFile);
-      delete(new File(myWorkingCopyDir.getPath() + File.separator + ".svn"));
-      assertDoesntExist(rootFile);
+      delete(new File(getWorkingCopyDir().getPath() + File.separator + ".svn"));
+      assertThat(rootFile).doesNotExist();
       refreshVfs();
 
-      File sourceDir = new File(myWorkingCopyDir.getPath(), "source");
+      File sourceDir = new File(getWorkingCopyDir().getPath(), "source");
       File innerDir = new File(sourceDir, "inner1/inner2/inner");
       runInAndVerifyIgnoreOutput("co", mainUrl, sourceDir.getPath());
       runInAndVerifyIgnoreOutput("co", externalURL, innerDir.getPath());
@@ -328,10 +457,10 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
   }
 
   public String getTestDataDir() {
-    return myTestDataDir;
+    return TEST_DATA_DIR;
   }
 
-  protected class SubTree {
+  public class SubTree {
     public final VirtualFile myBase;
     public VirtualFile myRootDir;
     public VirtualFile mySourceDir;
@@ -379,13 +508,13 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
 
     withDisabledChangeListManager(() -> {
       runWithRetries(() -> {
-        deleteRecursively(new File(myWorkingCopyDir.getPath() + File.separator + ".svn").toPath());
+        deleteRecursively(new File(getWorkingCopyDir().getPath() + File.separator + ".svn").toPath());
       });
       refreshVfs();
 
-      runInAndVerifyIgnoreOutput("co", mainUrl, myWorkingCopyDir.getPath());
+      runInAndVerifyIgnoreOutput("co", mainUrl, getWorkingCopyDir().getPath());
       enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-      new SubTree(myWorkingCopyDir);
+      new SubTree(getWorkingCopyDir());
       checkin();
       runInAndVerifyIgnoreOutput("copy", "-q", "-m", "coppy", mainUrl, branchUrl);
     });
@@ -404,17 +533,17 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
 
     final String mainUrl = myRepoUrl + "/root/source";
     final String externalURL = (anotherRepository ? myAnotherRepoUrl : myRepoUrl) + "/root/target";
-    final SubTree subTree = new SubTree(myWorkingCopyDir);
+    final SubTree subTree = new SubTree(getWorkingCopyDir());
     checkin();
 
     withDisabledChangeListManager(() -> {
       final File rootFile = virtualToIoFile(subTree.myRootDir);
       delete(rootFile);
-      delete(new File(myWorkingCopyDir.getPath() + File.separator + ".svn"));
-      assertDoesntExist(rootFile);
+      delete(new File(getWorkingCopyDir().getPath() + File.separator + ".svn"));
+      assertThat(rootFile).doesNotExist();
       refreshVfs();
 
-      final File sourceDir = new File(myWorkingCopyDir.getPath(), "source");
+      final File sourceDir = new File(getWorkingCopyDir().getPath(), "source");
       runInAndVerifyIgnoreOutput("co", mainUrl, sourceDir.getPath());
       CreateExternalAction.addToExternalProperty(vcs, sourceDir, "external", externalURL);
 
@@ -429,7 +558,7 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
       setVcsMappings(createDirectoryMapping(sourceDir));
 
       if (updateExternal) {
-        assertExists(new File(sourceDir, "external"));
+        assertThat(new File(sourceDir, "external")).exists();
       }
     });
   }
@@ -460,23 +589,23 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     delete(tmpWc);
   }
 
-  protected void imitUpdate() {
+  public void imitUpdate() {
     vcsManager.getOptions(VcsConfiguration.StandardOption.UPDATE).setValue(false);
     var actionInfo = ActionInfo.UPDATE;
     var scopeInfo = ScopeInfo.PROJECT;
-    var context = SimpleDataContext.getProjectContext(myProject);
+    var context = SimpleDataContext.getProjectContext(getProject());
 
-    var roots = VcsUpdateProcess.getRoots(myProject, actionInfo, scopeInfo, context, true);
-    var updateSpec = VcsUpdateProcess.createUpdateSpec(myProject, roots, actionInfo);
-    VcsUpdateProcess.runUpdateBlocking(myProject, roots, updateSpec, actionInfo, "1");
+    var roots = VcsUpdateProcess.getRoots(getProject(), actionInfo, scopeInfo, context, true);
+    var updateSpec = VcsUpdateProcess.createUpdateSpec(getProject(), roots, actionInfo);
+    VcsUpdateProcess.runUpdateBlocking(getProject(), roots, updateSpec, actionInfo, "1");
     waitChangesAndAnnotations();
   }
 
-  protected void runAndVerifyStatusSorted(final String... stdoutLines) throws IOException {
+  public void runAndVerifyStatusSorted(final String... stdoutLines) throws IOException {
     runStatusAcrossLocks(myWcRoot, true, map2Array(stdoutLines, String.class, it -> toSystemDependentName(it)));
   }
 
-  protected void runAndVerifyStatus(final String... stdoutLines) throws IOException {
+  public void runAndVerifyStatus(final String... stdoutLines) throws IOException {
     runStatusAcrossLocks(myWcRoot, false, map2Array(stdoutLines, String.class, it -> toSystemDependentName(it)));
   }
 
@@ -501,14 +630,14 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     }, primitiveVerifier);
   }
 
-  protected void runInAndVerifyIgnoreOutput(final String... inLines) throws IOException {
+  public void runInAndVerifyIgnoreOutput(final String... inLines) throws IOException {
     final Processor<ProcessOutput> verifier = createPrimitiveExitCodeVerifier();
     runAndVerifyAcrossLocks(myWcRoot, myRunner, inLines, verifier, verifier);
   }
 
   private static Processor<ProcessOutput> createPrimitiveExitCodeVerifier() {
     return output -> {
-      assertEquals(output.getStderr(), 0, output.getExitCode());
+      assertEquals(0, output.getExitCode(), output.getStderr());
       return false;
     };
   }
@@ -518,7 +647,7 @@ public abstract class SvnTestCase extends AbstractJunitVcsTestCase {
     runAndVerifyAcrossLocks(workingDir, runner, input, verifier, verifier);
   }
 
-  protected void runInAndVerifyIgnoreOutput(final File root, final String... inLines) throws IOException {
+  public void runInAndVerifyIgnoreOutput(final File root, final String... inLines) throws IOException {
     final Processor<ProcessOutput> verifier = createPrimitiveExitCodeVerifier();
     runAndVerifyAcrossLocks(root, myRunner, inLines, verifier, verifier);
   }

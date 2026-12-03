@@ -5,39 +5,42 @@ import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.idea.svn.conflict.ConflictAction;
 import org.jetbrains.idea.svn.conflict.ConflictOperation;
 import org.jetbrains.idea.svn.conflict.ConflictVersion;
 import org.jetbrains.idea.svn.conflict.TreeConflictDescription;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.function.BiConsumer;
 
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class SvnTreeConflictDataTest extends SvnTestCase {
+@TestApplication
+public class SvnTreeConflictDataTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture("wcRootConflictData", true);
+
   private VirtualFile myTheirs;
   private SvnClientRunnerImpl mySvnClientRunner;
 
-  @Override
-  @Before
+  @BeforeEach
   public void before() throws Exception {
-    myWcRootName = "wcRootConflictData";
-    myTraceClient = true;
-    super.before();
-    disableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    SvnFixture fixture = svnFixture.get();
+    fixture.disableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
 
-    myTheirs = myTempDirFixture.findOrCreateDir("theirs");
-    mySvnClientRunner = new SvnClientRunnerImpl(myRunner);
-    mySvnClientRunner.checkout(myRepoUrl, myTheirs);
+    myTheirs = fixture.getTempDirFixture().findOrCreateDir("theirs");
+    mySvnClientRunner = new SvnClientRunnerImpl(fixture.getRunner());
+    mySvnClientRunner.checkout(fixture.getRepoUrl(), myTheirs);
   }
 
   @Test
@@ -71,11 +74,12 @@ public class SvnTreeConflictDataTest extends SvnTestCase {
   }
 
   private String createConflict(@NotNull TreeConflictData.Data data, boolean createSubtree) throws Exception {
+    SvnFixture fixture = svnFixture.get();
     if (createSubtree) {
-      mySvnClientRunner.testSvnVersion(myWorkingCopyDir);
+      mySvnClientRunner.testSvnVersion(fixture.getWorkingCopyDir());
       createSubTree();
     }
-    runInEdtAndWait(() -> new ConflictCreator(vcs, myTheirs, myWorkingCopyDir, data, mySvnClientRunner).create());
+    runInEdtAndWait(() -> new ConflictCreator(fixture.getVcs(), myTheirs, fixture.getWorkingCopyDir(), data, mySvnClientRunner).create());
     return data.getConflictFile();
   }
 
@@ -435,16 +439,17 @@ public class SvnTreeConflictDataTest extends SvnTestCase {
   }
 
   private void createSubTree() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
 
-    new SubTree(myWorkingCopyDir);
-    mySvnClientRunner.checkin(myWorkingCopyDir);
+    fixture.new SubTree(fixture.getWorkingCopyDir());
+    mySvnClientRunner.checkin(fixture.getWorkingCopyDir());
     mySvnClientRunner.update(myTheirs);
-    mySvnClientRunner.update(myWorkingCopyDir);
+    mySvnClientRunner.update(fixture.getWorkingCopyDir());
 
-    disableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    disableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    fixture.disableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.disableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
   }
 
   private void assertConflict(@NotNull TreeConflictData.Data data,
@@ -455,21 +460,22 @@ public class SvnTreeConflictDataTest extends SvnTestCase {
   private void assertConflict(@NotNull TreeConflictData.Data data,
                               boolean createSubtree,
                               @NotNull BiConsumer<TreeConflictDescription, TreeConflictDescription> checker) throws Exception {
+    SvnFixture fixture = svnFixture.get();
     String conflictFile = createConflict(data, createSubtree);
 
-    refreshChanges();
+    fixture.refreshChanges();
 
     Change change;
     if (data == TreeConflictData.DirToDir.MINE_DELETE_THEIRS_EDIT ||
         data == TreeConflictData.DirToDir.MINE_MOVE_THEIRS_EDIT ||
         data == TreeConflictData.DirToDir.MINE_MOVE_THEIRS_ADD) {
-      change = changeListManager.getChange(VcsUtil.getFilePath(new File(myWorkingCopyDir.getPath(), conflictFile), true));
+      change = fixture.getChangeListManager().getChange(VcsUtil.getFilePath(new File(fixture.getWorkingCopyDir().getPath(), conflictFile), true));
     }
     else {
-      VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(new File(myWorkingCopyDir.getPath(), conflictFile).getAbsolutePath());
+      VirtualFile vf = StandardFileSystems.local().refreshAndFindFileByPath(new File(fixture.getWorkingCopyDir().getPath(), conflictFile).getAbsolutePath());
       assertNotNull(vf);
 
-      change = changeListManager.getChange(vf);
+      change = fixture.getChangeListManager().getChange(vf);
     }
 
     assertTrue(change instanceof ConflictedSvnChange);

@@ -10,28 +10,34 @@ import com.intellij.openapi.vcs.changes.ChangesUtil.getAfterPath
 import com.intellij.openapi.vcs.changes.ChangesUtil.getFilePath
 import com.intellij.openapi.vfs.VfsUtilCore.virtualToIoFile
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.directoryContent
+import org.jetbrains.idea.svn.SvnFixture.svnFixture
 import org.jetbrains.idea.svn.history.SvnChangeList
 import org.jetbrains.idea.svn.history.SvnRepositoryLocation
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.exists
 import kotlin.test.fail
 
-class SvnCommittedViewTest : SvnTestCase() {
+@TestApplication
+class SvnCommittedViewTest {
+  private val svnFixture = svnFixture()
+  private val fixture get() = svnFixture.get()
+
   @Test
   fun testAdd() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
 
-    val d1 = createDirInCommand(myWorkingCopyDir, "d1")
-    val f11 = createFileInCommand(d1, "f11.txt", "123\n456")
-    val f12 = createFileInCommand(d1, "f12.txt", "----")
-    checkin()
+    val d1 = fixture.createDirInCommand(fixture.workingCopyDir, "d1")
+    val f11 = fixture.createFileInCommand(d1, "f11.txt", "123\n456")
+    val f12 = fixture.createFileInCommand(d1, "f12.txt", "----")
+    fixture.checkin()
 
     assertRevisions(
       r(1,
@@ -44,21 +50,21 @@ class SvnCommittedViewTest : SvnTestCase() {
 
   @Test
   fun testDelete() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
 
-    val d1 = createDirInCommand(myWorkingCopyDir, "d1")
-    val f11 = createFileInCommand(d1, "f11.txt", "123\n456")
-    createFileInCommand(d1, "f12.txt", "----")
-    checkin()
+    val d1 = fixture.createDirInCommand(fixture.workingCopyDir, "d1")
+    val f11 = fixture.createFileInCommand(d1, "f11.txt", "123\n456")
+    fixture.createFileInCommand(d1, "f12.txt", "----")
+    fixture.checkin()
 
-    deleteFileInCommand(f11)
-    checkin()
+    fixture.deleteFileInCommand(f11)
+    fixture.checkin()
 
-    update()
+    fixture.update()
 
-    deleteFileInCommand(d1)
-    checkin()
+    fixture.deleteFileInCommand(d1)
+    fixture.checkin()
 
     assertRevisions(
       r(2, Data(f11, FileStatus.DELETED, null)),
@@ -68,20 +74,20 @@ class SvnCommittedViewTest : SvnTestCase() {
 
   @Test
   fun testReplaced() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
 
-    val d1 = createDirInCommand(myWorkingCopyDir, "d1")
-    createFileInCommand(d1, "f11.txt", "123\n456")
-    createFileInCommand(d1, "f12.txt", "----")
-    checkin()
+    val d1 = fixture.createDirInCommand(fixture.workingCopyDir, "d1")
+    fixture.createFileInCommand(d1, "f11.txt", "123\n456")
+    fixture.createFileInCommand(d1, "f12.txt", "----")
+    fixture.checkin()
 
     val dir = virtualToIoFile(d1)
     val d1Path = dir.absolutePath
-    runInAndVerifyIgnoreOutput("delete", d1Path)
+    fixture.runInAndVerifyIgnoreOutput("delete", d1Path)
     assertTrue(dir.mkdir())
-    runInAndVerifyIgnoreOutput("add", d1Path)
-    checkin()
+    fixture.runInAndVerifyIgnoreOutput("add", d1Path)
+    fixture.checkin()
 
     assertRevisions(
       r(2, Data(d1, FileStatus.MODIFIED, "- replaced"))
@@ -90,17 +96,17 @@ class SvnCommittedViewTest : SvnTestCase() {
 
   @Test
   fun testMoveDir() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
 
-    val d1 = createDirInCommand(myWorkingCopyDir, "d1")
-    val d2 = createDirInCommand(myWorkingCopyDir, "d2")
-    createFileInCommand(d1, "f11.txt", "123\n456")
-    createFileInCommand(d1, "f12.txt", "----")
-    checkin()
+    val d1 = fixture.createDirInCommand(fixture.workingCopyDir, "d1")
+    val d2 = fixture.createDirInCommand(fixture.workingCopyDir, "d2")
+    fixture.createFileInCommand(d1, "f11.txt", "123\n456")
+    fixture.createFileInCommand(d1, "f12.txt", "----")
+    fixture.checkin()
 
-    moveFileInCommand(d1, d2)
-    checkin()
+    fixture.moveFileInCommand(d1, d2)
+    fixture.checkin()
 
     assertRevisions(
       r(2, Data(d1, FileStatus.MODIFIED, "- moved from .." + File.separatorChar))
@@ -109,19 +115,19 @@ class SvnCommittedViewTest : SvnTestCase() {
 
   @Test
   fun testMoveDirChangeFile() {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD)
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE)
 
-    val d1 = createDirInCommand(myWorkingCopyDir, "d1")
-    val d2 = createDirInCommand(myWorkingCopyDir, "d2")
-    val f11 = createFileInCommand(d1, "f11.txt", "123\n456")
-    createFileInCommand(d1, "f12.txt", "----")
-    checkin()
+    val d1 = fixture.createDirInCommand(fixture.workingCopyDir, "d1")
+    val d2 = fixture.createDirInCommand(fixture.workingCopyDir, "d2")
+    val f11 = fixture.createFileInCommand(d1, "f11.txt", "123\n456")
+    fixture.createFileInCommand(d1, "f12.txt", "----")
+    fixture.checkin()
 
     val oldF11Path = virtualToIoFile(f11).absolutePath
-    moveFileInCommand(d1, d2)
-    editFileInCommand(f11, "new")
-    checkin()
+    fixture.moveFileInCommand(d1, d2)
+    fixture.editFileInCommand(f11, "new")
+    fixture.checkin()
 
     assertRevisions(
       r(2,
@@ -134,37 +140,37 @@ class SvnCommittedViewTest : SvnTestCase() {
   @Test
   fun testCopyDir() {
     val trunk = createSubtree()
-    runInAndVerifyIgnoreOutput("import", "-m", "test", trunk.toString(), "$myRepoUrl/trunk")
-    runInAndVerifyIgnoreOutput("copy", "-m", "test", "$myRepoUrl/trunk", "$myRepoUrl/branch")
+    fixture.runInAndVerifyIgnoreOutput("import", "-m", "test", trunk.toString(), "${fixture.repoUrl}/trunk")
+    fixture.runInAndVerifyIgnoreOutput("copy", "-m", "test", "${fixture.repoUrl}/trunk", "${fixture.repoUrl}/branch")
 
     assertRevisionsInPath(
       "branch",
-      r(2, Data(File(myWorkingCopyDir.path, "branch"), FileStatus.ADDED, "- copied from /trunk"))
+      r(2, Data(File(fixture.workingCopyDir.path, "branch"), FileStatus.ADDED, "- copied from /trunk"))
     )
   }
 
   @Test
   fun testCopyAndModify() {
     val trunk = createSubtree()
-    runInAndVerifyIgnoreOutput("import", "-m", "test", trunk.toString(), "$myRepoUrl/trunk")
+    fixture.runInAndVerifyIgnoreOutput("import", "-m", "test", trunk.toString(), "${fixture.repoUrl}/trunk")
 
-    update()
+    fixture.update()
 
-    runInAndVerifyIgnoreOutput("copy", myWorkingCopyDir.path + "/trunk", myWorkingCopyDir.path + "/branch")
-    runInAndVerifyIgnoreOutput("propset", "testprop", "testval", myWorkingCopyDir.path + "/branch/folder")
-    checkin()
+    fixture.runInAndVerifyIgnoreOutput("copy", fixture.workingCopyDir.path + "/trunk", fixture.workingCopyDir.path + "/branch")
+    fixture.runInAndVerifyIgnoreOutput("propset", "testprop", "testval", fixture.workingCopyDir.path + "/branch/folder")
+    fixture.checkin()
 
     assertRevisionsInPath(
       "branch",
       r(2,
-        Data(File(myWorkingCopyDir.path, "branch"), FileStatus.ADDED, "- copied from /trunk"),
-        Data(File(myWorkingCopyDir.path, "branch/folder"), FileStatus.MODIFIED, "- copied from /trunk/folder")
+        Data(File(fixture.workingCopyDir.path, "branch"), FileStatus.ADDED, "- copied from /trunk"),
+        Data(File(fixture.workingCopyDir.path, "branch/folder"), FileStatus.MODIFIED, "- copied from /trunk/folder")
       )
     )
   }
 
   private fun createSubtree(): Path {
-    val path = Paths.get(myTempDirFixture.tempDirPath)
+    val path = Paths.get(fixture.tempDirFixture.tempDirPath)
     directoryContent {
       dir("trunk") {
         dir("folder") {
@@ -189,9 +195,9 @@ class SvnCommittedViewTest : SvnTestCase() {
   private fun assertRevisions(vararg revisions: Pair<Long, List<Data>>) = assertRevisionsInPath("", *revisions)
 
   private fun assertRevisionsInPath(path: String, vararg revisions: Pair<Long, List<Data>>) {
-    val provider = vcs.committedChangesProvider
+    val provider = fixture.vcs.committedChangesProvider
     val changeLists = provider.getCommittedChanges(
-      provider.createDefaultSettings(), SvnRepositoryLocation(myRepositoryUrl.appendPath(path, false)), 0)
+      provider.createDefaultSettings(), SvnRepositoryLocation(fixture.repositoryUrl.appendPath(path, false)), 0)
 
     revisions.forEach { assertRevision(changeLists, it.first, it.second) }
   }
@@ -204,7 +210,7 @@ class SvnCommittedViewTest : SvnTestCase() {
     for (expected in expectedChanges) {
       val change = changes.find { expected.isFor(it) } ?: fail(toString(expected, changes))
 
-      assertEquals(expected.myOriginText, change.getOriginText(myProject))
+      assertEquals(expected.myOriginText, change.getOriginText(fixture.project))
       assertEquals(expected.myStatus, change.fileStatus)
     }
   }

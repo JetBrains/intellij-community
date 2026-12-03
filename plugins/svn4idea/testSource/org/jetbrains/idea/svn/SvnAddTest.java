@@ -4,62 +4,72 @@ package org.jetbrains.idea.svn;
 import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 import static com.intellij.openapi.command.WriteCommandAction.writeCommandAction;
-import static com.intellij.testFramework.UsefulTestCase.assertDoesntExist;
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.idea.svn.SvnFixture.svnFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class SvnAddTest extends SvnTestCase {
+@TestApplication
+public class SvnAddTest {
+  private final TestFixture<SvnFixture> svnFixture = svnFixture();
+
   @Test
   public void testCopy() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    final VirtualFile file = createFileInCommand("a.txt", "old content");
-    checkin();
-    copyFileInCommand(file, "b.txt");
-    runAndVerifyStatusSorted("A + b.txt");
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    final VirtualFile file = fixture.createFileInCommand("a.txt", "old content");
+    fixture.checkin();
+    fixture.copyFileInCommand(file, "b.txt");
+    fixture.runAndVerifyStatusSorted("A + b.txt");
   }
 
   // IDEADEV-16268
   @Test
   public void testDirAndFileInCommand() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    writeCommandAction(myProject).run(() -> {
-      VirtualFile dir = myWorkingCopyDir.createChildDirectory(this, "child");
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    writeCommandAction(fixture.getProject()).run(() -> {
+      VirtualFile dir = fixture.getWorkingCopyDir().createChildDirectory(this, "child");
       dir.createChildData(this, "a.txt");
     });
 
-    runAndVerifyStatusSorted("A child", "A child/a.txt");
+    fixture.runAndVerifyStatusSorted("A child", "A child/a.txt");
   }
 
   // IDEADEV-19308
   @Test
   public void testDirAfterFile() throws Exception {
-    disableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    final VirtualFile dir = createDirInCommand(myWorkingCopyDir, "dir");
-    final VirtualFile file = createFileInCommand(dir, "a.txt", "content");
+    SvnFixture fixture = svnFixture.get();
+    fixture.disableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    final VirtualFile dir = fixture.createDirInCommand(fixture.getWorkingCopyDir(), "dir");
+    final VirtualFile file = fixture.createFileInCommand(dir, "a.txt", "content");
 
-    runAndVerifyStatusSorted("? dir");
+    fixture.runAndVerifyStatusSorted("? dir");
 
     final List<VirtualFile> files = new ArrayList<>();
     files.add(file);
     files.add(dir);
-    final List<VcsException> errors = vcs.getCheckinEnvironment().scheduleUnversionedFilesForAddition(files);
+    final List<VcsException> errors = fixture.getVcs().getCheckinEnvironment().scheduleUnversionedFilesForAddition(files);
     assertEquals(0, errors.size());
   }
 
   @Test
   public void testUndoAdd() throws Exception {
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
-    enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
-    createFileInCommand("a.txt", "old content");
-    checkin();
-    undo();
-    runAndVerifyStatusSorted("D a.txt");
-    assertDoesntExist(new File(myWorkingCopyDir.getPath(), "a.txt"));
+    SvnFixture fixture = svnFixture.get();
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.ADD);
+    fixture.enableSilentOperation(VcsConfiguration.StandardConfirmation.REMOVE);
+    fixture.createFileInCommand("a.txt", "old content");
+    fixture.checkin();
+    fixture.undo();
+    fixture.runAndVerifyStatusSorted("D a.txt");
+    assertThat(new File(fixture.getWorkingCopyDir().getPath(), "a.txt")).doesNotExist();
   }
 }
