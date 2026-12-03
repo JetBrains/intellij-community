@@ -58,20 +58,26 @@ internal class EpBasedConfigurableGroup(private val project: Project?, delegate:
       listenToPoints(extendableConfigurableWrappers, configurablesWithEpDependencies, projectOrDefault, this)
 
       if (project != null) {
-        val appConnection = ApplicationManager.getApplication().messageBus.connect(this)
-        appConnection.subscribe(TechnologyFilter.TOPIC, TechnologyFilterListener { changedProject ->
-          if (changedProject === project) {
-            epListener.run()
-          }
-        })
+        listenToTechnologies(project, this)
       }
     }
     listeners.add(listener)
   }
 
+  /** Builds the tree again on a tech change of [project], until [parentDisposable] is disposed. */
+  private fun listenToTechnologies(project: Project, parentDisposable: Disposable) {
+    val appConnection = ApplicationManager.getApplication().messageBus.connect(parentDisposable)
+    appConnection.subscribe(TechnologyFilter.TOPIC, TechnologyFilterListener { changedProject ->
+      if (changedProject === project) {
+        epListener.run()
+      }
+    })
+  }
+
   /**
    * Listens to the extension points of the pages of [project] in the pages of several projects of the tree, see
    * [FrameProjectConfigurable], until [parentDisposable] is disposed. A change of such a point builds the tree again.
+   * A tech change of [project] builds the tree again too.
    *
    * The group itself looks at no page inside a page of several projects, also not at a page of its own project.
    * [parentDisposable] must go when [project] closes: a listener keeps its extension point, and the point keeps its project.
@@ -80,6 +86,7 @@ internal class EpBasedConfigurableGroup(private val project: Project?, delegate:
   fun listenToProject(project: Project, parentDisposable: Disposable) {
     if (project !== this.project) {
       Configurable.PROJECT_CONFIGURABLE.getPoint(project).addChangeListener(epListener, parentDisposable)
+      listenToTechnologies(project, parentDisposable)
     }
     val wrappers = ArrayList<ConfigurableWrapper>()
     val withEpDependencies = ArrayList<WithEpDependencies>()
