@@ -160,13 +160,18 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
   private fun paintGutter(g: Graphics, editorY: Int, lineHeight: Int, gutterWidth: Int) {
     g.useCopy { g2 ->
       g2.clipRect(0, editorY, gutterWidth, lineHeight)
-      editor.gutterComponentEx.print(g2)
+      if (!isClipEmpty(g2)) {
+        editor.gutterComponentEx.print(g2)
+      }
     }
   }
 
   private fun paintText(g: Graphics, editorY: Int, lineHeight: Int, gutterWidth: Int, textWidth: Int) {
     g.translate(gutterWidth, 0)
     g.clipRect(0, editorY, textWidth, lineHeight)
+    if (isClipEmpty(g)) {
+      return
+    }
     val textImage = dumbTextImage
     if (textImage != null && (editor as EditorImpl).isDumb) {
       // the image already contains the background image
@@ -198,6 +203,11 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
 
   private fun doPaintText(g: Graphics) {
     editor.contentComponent.print(g)
+  }
+
+  private fun isClipEmpty(g: Graphics): Boolean {
+    val clip = g.clipBounds
+    return clip != null && clip.isEmpty
   }
 
   private fun lineWidth(): Int {
