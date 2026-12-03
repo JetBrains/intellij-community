@@ -4,11 +4,20 @@ package com.intellij.internal.statistics
 import com.intellij.internal.statistic.eventLog.StatisticsEventLogProviderUtil
 import com.intellij.internal.statistic.eventLog.StatisticsEventLoggerProvider
 import com.intellij.internal.statistic.eventLog.StatisticsEventLoggerProvider.Companion.EP_NAME
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.LoadingOrder
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class LoggerProviderOverrideTest : BasePlatformTestCase() {
+@TestApplication
+class LoggerProviderOverrideTest {
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   companion object {
     private const val fusRecorderId = "FUS"
   }
@@ -18,19 +27,20 @@ class LoggerProviderOverrideTest : BasePlatformTestCase() {
     override fun isSendEnabled() = false
   }
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     installEP()
   }
 
   fun installEP() {
     val ep = ApplicationManager.getApplication().extensionArea.getExtensionPoint(EP_NAME)
-    ep.registerExtension(TestLoggerProvider(), LoadingOrder.FIRST, testRootDisposable)
+    ep.registerExtension(TestLoggerProvider(), LoadingOrder.FIRST, disposable)
   }
 
+  @Test
   fun testFUSLoggerProviderOverridden() {
     val provider = StatisticsEventLogProviderUtil.getEventLogProvidersExt(fusRecorderId).first()
-    assertInstanceOf(provider, TestLoggerProvider::class.java)
+    assertInstanceOf(TestLoggerProvider::class.java, provider)
   }
 
 }

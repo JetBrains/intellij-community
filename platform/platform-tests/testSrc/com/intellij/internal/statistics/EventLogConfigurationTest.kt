@@ -6,12 +6,17 @@ import com.intellij.internal.statistic.config.EventLogOptions.MACHINE_ID_SALT_RE
 import com.intellij.internal.statistic.eventLog.EventLogConfiguration
 import com.intellij.internal.statistic.eventLog.EventLogRecorderConfiguration
 import com.intellij.internal.statistic.eventLog.validator.storage.FusComponentProvider
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 import kotlin.test.assertNotEquals
 
-class EventLogConfigurationTest : BasePlatformTestCase() {
+@TestApplication
+class EventLogConfigurationTest {
 
   // Test that two different recorders can have same machine/device id if the alternative recorder id is provided
+  @Test
   fun testMachineIdDeviceIdAlternativeRecorder() {
     val configuration = EventLogConfiguration.getInstance().getOrCreate("ABC", null)
     val alternativeConfiguration = EventLogConfiguration.getInstance().getOrCreate("DEF", "ABC")
@@ -23,11 +28,13 @@ class EventLogConfigurationTest : BasePlatformTestCase() {
     assertEquals(configuration.machineId, alternativeConfiguration.machineId)
   }
 
+  @Test
   fun testMachineIdRegeneration() {
     doTestRegenerate({ it.machineId }, hashMapOf(MACHINE_ID_SALT to "newSalt",
                                                  MACHINE_ID_SALT_REVISION to "2"))
   }
 
+  @Test
   fun testNotRegenerateMachineIdForInitialValue() {
     doTestNotRegenerate({ it.machineId }, hashMapOf(MACHINE_ID_SALT to "",
                                                     MACHINE_ID_SALT_REVISION to "0"))

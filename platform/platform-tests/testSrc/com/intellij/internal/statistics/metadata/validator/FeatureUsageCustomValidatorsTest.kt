@@ -7,16 +7,21 @@ import com.intellij.featureStatistics.ProductivityFeaturesProvider
 import com.intellij.featureStatistics.ProductivityFeaturesTest
 import com.intellij.internal.statistic.collectors.fus.FacetTypeUsageCollector
 import com.intellij.internal.statistic.eventLog.FeatureUsageData
+import com.intellij.openapi.Disposable
+import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.fus.reporting.api.ValidationResultType
 import com.intellij.internal.statistic.eventLog.validator.rules.EventContext
 import com.intellij.internal.statistic.eventLog.validator.rules.impl.CustomValidationRule
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.registerExtension
-import junit.framework.TestCase
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class FeatureUsageCustomValidatorsTest : ProductivityFeaturesTest() {
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private fun doValidateEventId(validator: CustomValidationRule, eventId: String, eventData: FeatureUsageData) {
     val context = EventContext.create(eventId, eventData.build())
@@ -34,14 +39,14 @@ class FeatureUsageCustomValidatorsTest : ProductivityFeaturesTest() {
   }
 
   private fun doTest(expected: ValidationResultType, validator: CustomValidationRule, data: String, context: EventContext) {
-    TestCase.assertEquals(expected, validator.validate(data, context))
+    assertEquals(expected, validator.validate(data, context))
   }
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun registerTestProductivityFeatureProvider() {
     ApplicationManager.getApplication().registerExtension(
       ProductivityFeaturesProvider.EP_NAME, TestProductivityFeatureProvider(),
-      testRootDisposable
+      disposable
     )
   }
 

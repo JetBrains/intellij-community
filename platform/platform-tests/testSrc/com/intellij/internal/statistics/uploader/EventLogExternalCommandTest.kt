@@ -17,11 +17,14 @@ import com.intellij.internal.statistic.uploader.EventLogUploaderOptions.MACHINE_
 import com.intellij.internal.statistic.uploader.EventLogUploaderOptions.RECORDERS_OPTION
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 
-class EventLogExternalCommandTest : BasePlatformTestCase() {
+@TestApplication
+class EventLogExternalCommandTest {
 
   private fun createCommand(configs: List<EventLogSendConfig>,
                             classPath: String = "/test/path1:/test/path2",
@@ -30,6 +33,7 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     return EventLogExternalUploader.createExternalUploadCommand(appInfo, configs, classPath, tempDir)
   }
 
+  @Test
   fun test_create_command_one_recorder() {
     val command = createCommand(listOf(TestEventLogSendConfig(
       "ABC", "test-device-id", 10,
@@ -38,18 +42,19 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     )))
 
     val options = EventLogUploaderCliParser.parseOptions(command)
-    TestCase.assertEquals("ABC", options[RECORDERS_OPTION])
+    assertEquals("ABC", options[RECORDERS_OPTION])
 
-    TestCase.assertEquals("test-device-id", options[DEVICE_OPTION + "abc"])
-    TestCase.assertEquals("10", options[BUCKET_OPTION + "abc"])
-    TestCase.assertEquals("test-machine-id", options[MACHINE_ID_OPTION + "abc"])
-    TestCase.assertEquals("15", options[ID_REVISION_OPTION + "abc"])
-    TestCase.assertEquals(
+    assertEquals("test-device-id", options[DEVICE_OPTION + "abc"])
+    assertEquals("10", options[BUCKET_OPTION + "abc"])
+    assertEquals("test-machine-id", options[MACHINE_ID_OPTION + "abc"])
+    assertEquals("15", options[ID_REVISION_OPTION + "abc"])
+    assertEquals(
       "/path/to/log/file".replace("/", File.separator),
       options[LOGS_OPTION + "abc"]
     )
   }
 
+  @Test
   fun test_create_command_multiple_recorders() {
     val command = createCommand(
       listOf(
@@ -65,22 +70,22 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     )
 
     val options = EventLogUploaderCliParser.parseOptions(command)
-    TestCase.assertEquals("ABC;DEF", options[RECORDERS_OPTION])
+    assertEquals("ABC;DEF", options[RECORDERS_OPTION])
 
-    TestCase.assertEquals("test-device-id", options[DEVICE_OPTION + "abc"])
-    TestCase.assertEquals("10", options[BUCKET_OPTION + "abc"])
-    TestCase.assertEquals("test-machine-id", options[MACHINE_ID_OPTION + "abc"])
-    TestCase.assertEquals("15", options[ID_REVISION_OPTION + "abc"])
-    TestCase.assertEquals(
+    assertEquals("test-device-id", options[DEVICE_OPTION + "abc"])
+    assertEquals("10", options[BUCKET_OPTION + "abc"])
+    assertEquals("test-machine-id", options[MACHINE_ID_OPTION + "abc"])
+    assertEquals("15", options[ID_REVISION_OPTION + "abc"])
+    assertEquals(
       "/path/to/log/file".replace("/", File.separator),
       options[LOGS_OPTION + "abc"]
     )
 
-    TestCase.assertEquals("another-device-id", options[DEVICE_OPTION + "def"])
-    TestCase.assertEquals("65", options[BUCKET_OPTION + "def"])
-    TestCase.assertEquals("another-machine-id", options[MACHINE_ID_OPTION + "def"])
-    TestCase.assertEquals("98", options[ID_REVISION_OPTION + "def"])
-    TestCase.assertEquals(
+    assertEquals("another-device-id", options[DEVICE_OPTION + "def"])
+    assertEquals("65", options[BUCKET_OPTION + "def"])
+    assertEquals("another-machine-id", options[MACHINE_ID_OPTION + "def"])
+    assertEquals("98", options[ID_REVISION_OPTION + "def"])
+    assertEquals(
       "/another/path/to/log".replace("/", File.separator),
       options[LOGS_OPTION + "def"]
     )
@@ -99,17 +104,17 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
       val command = createCommand(configs.toList())
       val actualConfigs = EventLogExternalSendConfig.parseSendConfigurations(
         EventLogUploaderCliParser.parseOptions(command)) { error, recorder ->
-        TestCase.assertTrue("Failed parsing '$recorder': $error", false)
+        assertTrue(false, "Failed parsing '$recorder': $error")
       }
 
-      TestCase.assertEquals(configs.size, actualConfigs.size)
+      assertEquals(configs.size, actualConfigs.size)
       for (expected in configs) {
         val actual = actualConfigs.find { it.getRecorderId() == expected.getRecorderId() }
-        TestCase.assertEquals(expected.getDeviceId(), actual!!.getDeviceId())
-        TestCase.assertEquals(expected.getBucket(), actual.getBucket())
-        TestCase.assertEquals(expected.getMachineId(), actual.getMachineId())
+        assertEquals(expected.getDeviceId(), actual!!.getDeviceId())
+        assertEquals(expected.getBucket(), actual.getBucket())
+        assertEquals(expected.getMachineId(), actual.getMachineId())
 
-        TestCase.assertEquals(
+        assertEquals(
           expected.getFilesToSendProvider().getFilesToSend(),
           actual.getFilesToSendProvider().getFilesToSend()
         )
@@ -122,6 +127,7 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun test_send_command_parse_one_recorder() {
     doTestParse(
       TestEventLogSendConfig(
@@ -130,6 +136,7 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun test_send_command_parse_multiple_log_files() {
     doTestParse(
       TestEventLogSendConfig(
@@ -139,6 +146,7 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun test_send_command_parse_without_log_files() {
     doTestParse(
       TestEventLogSendConfig(
@@ -147,6 +155,7 @@ class EventLogExternalCommandTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun test_send_command_parse_multiple_recorders() {
     doTestParse(
       TestEventLogSendConfig(

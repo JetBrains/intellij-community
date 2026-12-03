@@ -23,14 +23,21 @@ import com.intellij.internal.statistic.eventLog.validator.storage.FusComponentPr
 import com.intellij.internal.statistics.StatisticsTestEventFactory.DEFAULT_SESSION_ID
 import com.intellij.internal.statistics.StatisticsTestEventFactory.newEvent
 import com.intellij.internal.statistics.StatisticsTestEventFactory.newStateEvent
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.testFramework.HeavyPlatformTestCase
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
@@ -43,7 +50,14 @@ import kotlin.test.assertTrue
  * [FusComponentProvider] forwards to [EventLogListenersManager]. The test subscribes there to capture them.
  */
 @Suppress("EventLogDescription")
-class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
+@TestApplication
+class FeatureUsageEventLoggerTest {
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @TempDir
+  lateinit var tempDir: Path
+
 
   @Test
   fun testSingleEvent() {
@@ -318,19 +332,19 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     val intValue = 43
     val testName = "testName"
     val versionsValue = listOf("1", "2")
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(disposable) {
       event.log(intValue, ObjectDescription.build(::TestObjDescription) {
         versions = versionsValue
         name = testName
       })
     }
-    UsefulTestCase.assertSize(1, events)
+    assertEquals(1, events.size)
     val eventData = events.first().event.data
-    UsefulTestCase.assertEquals(intValue, eventData["intField"])
+    assertEquals(intValue, eventData["intField"])
     val objEventData = eventData["obj"] as Map<*, *>
-    UsefulTestCase.assertEquals(testName, objEventData["name"])
+    assertEquals(testName, objEventData["name"])
     val versions = objEventData["versions"] as List<*>
-    UsefulTestCase.assertEquals(versionsValue, versions)
+    assertEquals(versionsValue, versions)
   }
 
   @Test
@@ -348,19 +362,19 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     val intValue = 43
     val testName = "testName"
     val versionsValue = listOf("1", "2")
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(disposable) {
       event.log(intEventField with intValue, objectEventField with ObjectDescription.build(::TestObjDescription) {
         versions = versionsValue
         name = testName
       })
     }
-    UsefulTestCase.assertSize(1, events)
+    assertEquals(1, events.size)
     val eventData = events.first().event.data
-    UsefulTestCase.assertEquals(intValue, eventData["intField"])
+    assertEquals(intValue, eventData["intField"])
     val objEventData = eventData["obj"] as Map<*, *>
-    UsefulTestCase.assertEquals(testName, objEventData["name"])
+    assertEquals(testName, objEventData["name"])
     val versions = objEventData["versions"] as List<*>
-    UsefulTestCase.assertEquals(versionsValue, versions)
+    assertEquals(versionsValue, versions)
   }
 
   @Test
@@ -374,7 +388,7 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     val objectListField: EventField<List<ObjectEventData>> = ObjectListEventField("objects", TestObjDescription())
     val event = group.registerVarargEvent("testEvent", objectListField)
 
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(disposable) {
       val objList = mutableListOf<ObjectEventData>()
       objList.add(ObjectDescription.build(::TestObjDescription) {
         name = "name1"
@@ -387,10 +401,10 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
 
       event.log(objectListField with objList)
     }
-    UsefulTestCase.assertSize(1, events)
+    assertEquals(1, events.size)
     val eventData = events.first().event.data
     val objectsEventData = eventData["objects"] as List<*>
-    UsefulTestCase.assertSize(2, objectsEventData)
+    assertEquals(2, objectsEventData.size)
   }
 
   @Test
@@ -420,7 +434,7 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     val event = group.registerEvent("testEvent", EventFields.Int("intField"),
                                     ObjectEventField("obj1", OuterObjDescription()))
 
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(disposable) {
       val objectValue = ObjectDescription.build(::OuterObjDescription) {
         name = "testName"
         obj1 = ObjectDescription.build(::InnerObjDescription) {
@@ -431,12 +445,12 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
       event.log(43, objectValue)
     }
 
-    UsefulTestCase.assertSize(1, events)
+    assertEquals(1, events.size)
     val eventData = events.first().event.data
-    UsefulTestCase.assertEquals(43, eventData["intField"])
+    assertEquals(43, eventData["intField"])
     val obj1EventData = eventData["obj1"] as Map<*, *>
     val obj2EventData = obj1EventData["obj2"] as Map<*, *>
-    UsefulTestCase.assertEquals("barValue", obj2EventData["bar"])
+    assertEquals("barValue", obj2EventData["bar"])
   }
 
   @Test
@@ -454,14 +468,14 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     val group = EventLogGroup("newGroup", 1)
     val event = group.registerEvent("testEvent", ObjectEventField("obj", TestObjDescription()))
 
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(disposable) {
       event.log(ObjectDescription.build(::TestObjDescription) {
         enumField = TestEnum.FOO
       })
     }
-    UsefulTestCase.assertSize(1, events)
+    assertEquals(1, events.size)
     val objEventData = events.first().event.data["obj"] as Map<*, *>
-    UsefulTestCase.assertEquals("foo", objEventData["enumField"])
+    assertEquals("foo", objEventData["enumField"])
   }
 
   enum class TestEnum { FOO, BAR }
@@ -520,7 +534,7 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
   private fun registerTestRecorder() {
     @Suppress("UNCHECKED_CAST")
     (StatisticsEventLoggerProvider.EP_NAME.point as ExtensionPointImpl<StatisticsEventLoggerProvider>)
-      .maskAll(listOf(TestStatisticsEventLoggerProvider(TEST_RECORDER, escapeChars = true)), testRootDisposable, true)
+      .maskAll(listOf(TestStatisticsEventLoggerProvider(TEST_RECORDER, escapeChars = true)), disposable, true)
     IntellijSensitiveDataValidator.clearInstances()
   }
 
@@ -550,7 +564,7 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     val listenersManager = service<EventLogListenersManager>()
     listenersManager.subscribe(listener, TEST_RECORDER)
 
-    val eventLogDir = tempDir.createDir()
+    val eventLogDir = Files.createTempDirectory(tempDir, "eventLog")
     val logger = StatisticsFileEventLogger(TEST_RECORDER, session, build, bucket, recorderVersion, client, eventLogDir)
     try {
       action(logger)
@@ -585,7 +599,7 @@ class FeatureUsageEventLoggerTest : HeavyPlatformTestCase() {
     assertEquals(expected.event.state, actual.event.state)
     assertEquals(expected.event.count, actual.event.count)
     for ((key, value) in expected.event.data) {
-      assertEquals("data[$key]", value, actual.event.data[key])
+      assertEquals(value, actual.event.data[key], "data[$key]")
     }
     // Injected by the dispatcher's preEventWrite.
     assertTrue { actual.event.data.containsKey("system_event_id") }

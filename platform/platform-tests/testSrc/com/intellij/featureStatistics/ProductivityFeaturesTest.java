@@ -6,11 +6,22 @@ import com.intellij.ide.util.TipAndTrickBean;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.ServiceContainerUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import org.jdom.Element;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class ProductivityFeaturesTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ProductivityFeaturesTest {
   private static final String XML_FILE = "TestProductivityFeatures.xml";
   private static final String XML_FEATURE_ID = "testXmlFeature";
   private static final String XML_GROUP_ID = "testXmlGroup";
@@ -21,38 +32,31 @@ public class ProductivityFeaturesTest extends LightPlatformTestCase {
   private FeatureUsageTracker myTracker;
   private Disposable myBeanDisposable;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp(@TestDisposable Disposable testRootDisposable) {
     myRegistry = ProductivityFeaturesRegistry.getInstance();
     ((ProductivityFeaturesRegistryImpl)myRegistry).prepareForTest();
     myTracker = FeatureUsageTracker.getInstance();
 
-    ServiceContainerUtil.registerExtension(ApplicationManager.getApplication(), ProductivityFeaturesProvider.EP_NAME, new TestProductivityFeatureProvider(), getTestRootDisposable());
+    ServiceContainerUtil.registerExtension(ApplicationManager.getApplication(), ProductivityFeaturesProvider.EP_NAME, new TestProductivityFeatureProvider(), testRootDisposable);
 
-    myBeanDisposable = Disposer.newDisposable(getTestRootDisposable(), "productivityFeatures bean");
+    myBeanDisposable = Disposer.newDisposable(testRootDisposable, "productivityFeatures bean");
     registerBean(XML_FILE, myBeanDisposable);
 
     TipAndTrickBean tip = new TipAndTrickBean();
     tip.fileName = "TestTip.html";
     tip.setPluginDescriptor(PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID));
-    ServiceContainerUtil.registerExtension(ApplicationManager.getApplication(), TipAndTrickBean.EP_NAME, tip, getTestRootDisposable());
+    ServiceContainerUtil.registerExtension(ApplicationManager.getApplication(), TipAndTrickBean.EP_NAME, tip, testRootDisposable);
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
+  @AfterEach
+  void tearDown() {
+    if (myRegistry != null) {
       ((ProductivityFeaturesRegistryImpl)myRegistry).prepareForTest();
-      myRegistry = null;
-      myTracker = null;
-      myBeanDisposable = null;
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+    myRegistry = null;
+    myTracker = null;
+    myBeanDisposable = null;
   }
 
   private static void registerBean(String file, Disposable parentDisposable) {
@@ -61,23 +65,26 @@ public class ProductivityFeaturesTest extends LightPlatformTestCase {
     ServiceContainerUtil.registerExtension(ApplicationManager.getApplication(), ProductivityFeaturesBean.EP_NAME, bean, parentDisposable);
   }
 
+  @Test
   public void testXmlFeatureLoadedFromBean() {
     FeatureDescriptor featureDescriptor = myRegistry.getFeatureDescriptor(XML_FEATURE_ID);
-    assertNotNull("all features: " + myRegistry.getFeatureIds(), featureDescriptor);
+    assertNotNull(featureDescriptor, "all features: " + myRegistry.getFeatureIds());
     assertEquals(XML_GROUP_ID, featureDescriptor.getGroupId());
     assertNull(featureDescriptor.getProvider());
     assertNotNull(myRegistry.getGroupDescriptor(XML_GROUP_ID));
     assertSame(featureDescriptor, myRegistry.findFeatureByAction(XML_ACTION_ID));
   }
 
-  public void testXmlFeatureLoadedFromBeanWithLeadingSlash() {
+  @Test
+  public void testXmlFeatureLoadedFromBeanWithLeadingSlash(@TestDisposable Disposable testRootDisposable) {
     Disposer.dispose(myBeanDisposable);
-    registerBean("/" + XML_FILE, getTestRootDisposable());
+    registerBean("/" + XML_FILE, testRootDisposable);
     ((ProductivityFeaturesRegistryImpl)myRegistry).prepareForTest();
 
     assertNotNull(myRegistry.getFeatureDescriptor(XML_FEATURE_ID));
   }
 
+  @Test
   public void testXmlFeatureRemovedWithBean() {
     assertNotNull(myRegistry.getFeatureDescriptor(XML_FEATURE_ID));
 
@@ -89,13 +96,15 @@ public class ProductivityFeaturesTest extends LightPlatformTestCase {
     assertNotNull(myRegistry.getFeatureDescriptor(PLATFORM_FEATURE_ID));
   }
 
+  @Test
   public void testPlatformFeaturesLoadedFromBean() {
     FeatureDescriptor featureDescriptor = myRegistry.getFeatureDescriptor(PLATFORM_FEATURE_ID);
-    assertNotNull("all features: " + myRegistry.getFeatureIds(), featureDescriptor);
+    assertNotNull(featureDescriptor, "all features: " + myRegistry.getFeatureIds());
     assertNull(featureDescriptor.getProvider());
     assertSame(featureDescriptor, myRegistry.findFeatureByAction(PLATFORM_FEATURE_ID));
   }
 
+  @Test
   public void testPrepareForTestReloadsFromExtensionPoints() {
     assertNotNull(myRegistry.getFeatureDescriptor(XML_FEATURE_ID));
 
@@ -108,33 +117,38 @@ public class ProductivityFeaturesTest extends LightPlatformTestCase {
     assertNull(myRegistry.findFeatureByAction(XML_ACTION_ID));
   }
 
+  @Test
   public void testAddFeature(){
     TestProductivityFeatureProvider provider = ProductivityFeaturesProvider.EP_NAME.findExtension(TestProductivityFeatureProvider.class);
 
     final FeatureDescriptor featureDescriptor = myRegistry.getFeatureDescriptor(TestProductivityFeatureProvider.tipId);
-    assertNotNull("App: "+ApplicationManager.getApplication()+"; provider: "+provider+
-                  "; registry: "+myRegistry+";\n all features: "+myRegistry.getFeatureIds(), featureDescriptor);
+    assertNotNull(featureDescriptor, "App: "+ApplicationManager.getApplication()+"; provider: "+provider+
+                  "; registry: "+myRegistry+";\n all features: "+myRegistry.getFeatureIds());
     assertEquals(TestProductivityFeatureProvider.groupId, featureDescriptor.getGroupId());
   }
 
+  @Test
   public void testAddGroup(){
     final GroupDescriptor groupDescriptor = myRegistry.getGroupDescriptor(TestProductivityFeatureProvider.groupId);
     assertNotNull(groupDescriptor);
     assertEquals("test", groupDescriptor.getDisplayName());
   }
 
+  @Test
   public void testTriggerFeatureUsed(){
     myTracker.triggerFeatureUsed(TestProductivityFeatureProvider.tipId);
     final FeatureDescriptor featureDescriptor = myRegistry.getFeatureDescriptor(TestProductivityFeatureProvider.tipId);
     assertEquals(1, featureDescriptor.getUsageCount());
   }
 
+  @Test
   public void testTriggerFeatureShow(){
     myTracker.triggerFeatureShown(TestProductivityFeatureProvider.tipId);
     final FeatureDescriptor featureDescriptor = myRegistry.getFeatureDescriptor(TestProductivityFeatureProvider.tipId);
     assertEquals(1, featureDescriptor.getShownCount());
   }
 
+  @Test
   public void testStatistics(){
     long current = System.currentTimeMillis();
     myTracker.triggerFeatureUsed(TestProductivityFeatureProvider.tipId);
@@ -142,6 +156,7 @@ public class ProductivityFeaturesTest extends LightPlatformTestCase {
     assertTrue(current <= featureDescriptor.getLastTimeUsed());
   }
 
+  @Test
   public void testStoredStatistics() {
     final FeatureDescriptor featureDescriptor = myRegistry.getFeatureDescriptor(TestProductivityFeatureProvider.tipId);
     Element featureStatistics = new Element("features");

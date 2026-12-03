@@ -6,12 +6,14 @@ import com.intellij.internal.statistic.eventLog.filters.LogEventBucketsFilter
 import com.intellij.internal.statistics.StatisticsTestEventFactory.newEvent
 import com.intellij.internal.statistics.TestEventLogUploadSettingsClient
 import com.intellij.internal.statistics.TestHttpServerProcessing
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class EventLogConfigFilterTest {
   private fun doTestNoFilter(filters: String) {
-    Assert.assertNull(toFilterInternal(filters))
+    assertNull(toFilterInternal(filters))
   }
 
   private fun toFilter(filters: String): LogEventBucketsFilter {
@@ -75,16 +77,16 @@ class EventLogConfigFilterTest {
     val filter = toFilter(filters = """
 {"releaseType": "RELEASE", "from":0, "to":256}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-10")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "-10")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "2")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "32")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "128")))
+    assertTrue(filter.accepts(newEvent(bucket = "0")))
+    assertTrue(filter.accepts(newEvent(bucket = "2")))
+    assertTrue(filter.accepts(newEvent(bucket = "32")))
+    assertTrue(filter.accepts(newEvent(bucket = "128")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "512")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "1024")))
+    assertFalse(filter.accepts(newEvent(bucket = "512")))
+    assertFalse(filter.accepts(newEvent(bucket = "1024")))
   }
 
   @Test
@@ -93,20 +95,20 @@ class EventLogConfigFilterTest {
 {"releaseType": "RELEASE", "from":0, "to":32}, 
 {"releaseType": "RELEASE", "from":64, "to":128}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-10")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "-10")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "2")))
+    assertTrue(filter.accepts(newEvent(bucket = "0")))
+    assertTrue(filter.accepts(newEvent(bucket = "2")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "32")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "50")))
+    assertFalse(filter.accepts(newEvent(bucket = "32")))
+    assertFalse(filter.accepts(newEvent(bucket = "50")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "64")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "100")))
+    assertTrue(filter.accepts(newEvent(bucket = "64")))
+    assertTrue(filter.accepts(newEvent(bucket = "100")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "512")))
+    assertFalse(filter.accepts(newEvent(bucket = "128")))
+    assertFalse(filter.accepts(newEvent(bucket = "512")))
   }
 
   @Test
@@ -115,20 +117,20 @@ class EventLogConfigFilterTest {
 {"releaseType": "RELEASE", "from":0, "to":32}, 
 {"releaseType": "EAP", "from":64, "to":128}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-10")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "-10")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "2")))
+    assertTrue(filter.accepts(newEvent(bucket = "0")))
+    assertTrue(filter.accepts(newEvent(bucket = "2")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "32")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "50")))
+    assertFalse(filter.accepts(newEvent(bucket = "32")))
+    assertFalse(filter.accepts(newEvent(bucket = "50")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "64")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "100")))
+    assertFalse(filter.accepts(newEvent(bucket = "64")))
+    assertFalse(filter.accepts(newEvent(bucket = "100")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "512")))
+    assertFalse(filter.accepts(newEvent(bucket = "128")))
+    assertFalse(filter.accepts(newEvent(bucket = "512")))
   }
 
   @Test
@@ -137,20 +139,20 @@ class EventLogConfigFilterTest {
 {"releaseType": "EAP", "from":0, "to":32}, 
 {"releaseType": "RELEASE", "from":64, "to":128}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-10")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "-10")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "2")))
+    assertFalse(filter.accepts(newEvent(bucket = "0")))
+    assertFalse(filter.accepts(newEvent(bucket = "2")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "32")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "50")))
+    assertFalse(filter.accepts(newEvent(bucket = "32")))
+    assertFalse(filter.accepts(newEvent(bucket = "50")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "64")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "100")))
+    assertTrue(filter.accepts(newEvent(bucket = "64")))
+    assertTrue(filter.accepts(newEvent(bucket = "100")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "512")))
+    assertFalse(filter.accepts(newEvent(bucket = "128")))
+    assertFalse(filter.accepts(newEvent(bucket = "512")))
   }
 
   @Test
@@ -160,20 +162,20 @@ class EventLogConfigFilterTest {
 {"releaseType": "EAP", "from":32, "to":64}, 
 {"releaseType": "RELEASE", "from":64, "to":128}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-10")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "-10")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "2")))
+    assertTrue(filter.accepts(newEvent(bucket = "0")))
+    assertTrue(filter.accepts(newEvent(bucket = "2")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "32")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "50")))
+    assertFalse(filter.accepts(newEvent(bucket = "32")))
+    assertFalse(filter.accepts(newEvent(bucket = "50")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "64")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "100")))
+    assertTrue(filter.accepts(newEvent(bucket = "64")))
+    assertTrue(filter.accepts(newEvent(bucket = "100")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "512")))
+    assertFalse(filter.accepts(newEvent(bucket = "128")))
+    assertFalse(filter.accepts(newEvent(bucket = "512")))
   }
 
   @Test
@@ -181,16 +183,16 @@ class EventLogConfigFilterTest {
     val filter = toFilter(filters = """
 {"releaseType": "RELEASE", "to":128}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-10")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "-10")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "2")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "32")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "64")))
+    assertTrue(filter.accepts(newEvent(bucket = "0")))
+    assertTrue(filter.accepts(newEvent(bucket = "2")))
+    assertTrue(filter.accepts(newEvent(bucket = "32")))
+    assertTrue(filter.accepts(newEvent(bucket = "64")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "256")))
+    assertFalse(filter.accepts(newEvent(bucket = "128")))
+    assertFalse(filter.accepts(newEvent(bucket = "256")))
   }
 
   @Test
@@ -198,13 +200,13 @@ class EventLogConfigFilterTest {
     val filter = toFilter(filters = """
 {"releaseType": "RELEASE", "from":64}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "-1")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "0")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "2")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "32")))
+    assertFalse(filter.accepts(newEvent(bucket = "-1")))
+    assertFalse(filter.accepts(newEvent(bucket = "0")))
+    assertFalse(filter.accepts(newEvent(bucket = "2")))
+    assertFalse(filter.accepts(newEvent(bucket = "32")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "256")))
+    assertTrue(filter.accepts(newEvent(bucket = "128")))
+    assertTrue(filter.accepts(newEvent(bucket = "256")))
   }
 
   @Test
@@ -215,17 +217,17 @@ class EventLogConfigFilterTest {
 {"releaseType": "RELEASE", "from":3, "to": 4}, 
 {"releaseType": "RELEASE", "from":4, "to": 5}
 """)
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "0")))
+    assertFalse(filter.accepts(newEvent(bucket = "0")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "1")))
+    assertTrue(filter.accepts(newEvent(bucket = "1")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "2")))
+    assertFalse(filter.accepts(newEvent(bucket = "2")))
 
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "3")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "4")))
-    Assert.assertTrue(filter.accepts(newEvent(bucket = "32")))
+    assertTrue(filter.accepts(newEvent(bucket = "3")))
+    assertTrue(filter.accepts(newEvent(bucket = "4")))
+    assertTrue(filter.accepts(newEvent(bucket = "32")))
 
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "128")))
-    Assert.assertFalse(filter.accepts(newEvent(bucket = "256")))
+    assertFalse(filter.accepts(newEvent(bucket = "128")))
+    assertFalse(filter.accepts(newEvent(bucket = "256")))
   }
 }

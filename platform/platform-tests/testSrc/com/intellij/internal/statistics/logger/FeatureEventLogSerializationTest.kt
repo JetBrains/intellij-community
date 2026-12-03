@@ -14,7 +14,7 @@ import com.intellij.internal.statistics.StatisticsTestEventValidator.assertLogEv
 import com.intellij.internal.statistics.StatisticsTestEventValidator.isValid
 import com.intellij.openapi.util.io.FileUtil
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper

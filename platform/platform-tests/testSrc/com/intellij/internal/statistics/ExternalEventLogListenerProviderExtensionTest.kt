@@ -3,21 +3,32 @@ package com.intellij.internal.statistics
 
 import com.intellij.internal.statistic.eventLog.ExternalEventLogListenerProviderExtension
 import com.intellij.internal.statistic.utils.StatisticsUploadAssistant
+import com.intellij.openapi.Disposable
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 private class TestEventLogListenerProvider : ExternalEventLogListenerProviderExtension {
   override fun forceLoggingAlwaysEnabled(): Boolean = true
 }
 
-class ExternalEventLogListenerProviderExtensionTest : BasePlatformTestCase() {
+@TestApplication
+class ExternalEventLogListenerProviderExtensionTest {
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @Test
   fun testForceCollectionWithoutRecord() {
     ExtensionTestUtil.maskExtensions(ExternalEventLogListenerProviderExtension.EP_NAME, listOf(TestEventLogListenerProvider()),
-                                     testRootDisposable)
+                                     disposable)
 
     assertTrue(!StatisticsUploadAssistant.isCollectAllowed() && StatisticsUploadAssistant.isCollectAllowedOrForced())
   }
 
+  @Test
   fun testNotForceCollectionWithoutRecord() {
     assertFalse(!StatisticsUploadAssistant.isCollectAllowed() && StatisticsUploadAssistant.isCollectAllowedOrForced())
   }

@@ -5,28 +5,26 @@ package com.intellij.internal.statistics
 
 import com.intellij.internal.statistic.beans.newMetric
 import com.intellij.internal.statistic.eventLog.FeatureUsageData
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-class MetricEventTest : BasePlatformTestCase() {
+@TestApplication
+class MetricEventTest {
 
   @Test
   fun `test create new metric with data`() {
     val newMetric = newMetric("metric.with.data", FeatureUsageData().addPlace("MainMenu"))
-    Assert.assertTrue(newMetric.eventId == "metric.with.data")
-    Assert.assertTrue(newMetric.data.build().size == 1)
-    Assert.assertTrue(newMetric.data.build()["place"] == "MainMenu")
+    assertTrue(newMetric.eventId == "metric.with.data")
+    assertTrue(newMetric.data.build().size == 1)
+    assertTrue(newMetric.data.build()["place"] == "MainMenu")
   }
 
   @Test
   fun `test create new metric with string value`() {
     val newMetric = newMetric("metric.with.value", "metric.value")
-    Assert.assertTrue(newMetric.eventId == "metric.with.value")
-    Assert.assertTrue(newMetric.data.build().size == 1)
-    Assert.assertTrue(newMetric.data.build()["value"] == "metric.value")
+    assertTrue(newMetric.eventId == "metric.with.value")
+    assertTrue(newMetric.data.build().size == 1)
+    assertTrue(newMetric.data.build()["value"] == "metric.value")
   }
 }

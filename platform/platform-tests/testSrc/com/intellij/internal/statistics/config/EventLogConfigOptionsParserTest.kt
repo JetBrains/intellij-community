@@ -3,9 +3,9 @@ package com.intellij.internal.statistics.config
 
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType
 import com.jetbrains.fus.reporting.model.config.v4.ConfigurationBucketRange
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-class EventLogConfigOptionsParserTest : EventLogConfigBaseParserTest() {
+class EventLogConfigOptionsParserTest {
   private val GROUP_THRESHOLD = "groupDataThreshold"
   private val GROUP_ALERT_THRESHOLD = "groupAlertThreshold"
   private val DATA_THRESHOLD = "dataThreshold"
@@ -31,7 +31,7 @@ class EventLogConfigOptionsParserTest : EventLogConfigBaseParserTest() {
   }]
 }"""
     val notExistingOptions = ALL_OPTIONS - expected.keys
-    doTest(config, existingConfig = buildConfig, existingOptions = expected, notExistingOptions = notExistingOptions)
+    doConfigParserTest(config, existingConfig = buildConfig, existingOptions = expected, notExistingOptions = notExistingOptions)
   }
 
   @Test

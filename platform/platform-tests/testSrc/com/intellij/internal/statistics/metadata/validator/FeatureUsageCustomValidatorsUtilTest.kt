@@ -7,9 +7,9 @@ import com.intellij.internal.statistic.utils.PluginType
 import com.intellij.internal.statistic.utils.findPluginTypeByValue
 import com.jetbrains.fus.reporting.api.IEventContext
 import com.jetbrains.fus.reporting.api.ValidationResultType
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 class FeatureUsageCustomValidatorsUtilTest {
   @Test

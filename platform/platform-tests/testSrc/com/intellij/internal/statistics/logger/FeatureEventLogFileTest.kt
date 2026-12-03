@@ -5,7 +5,7 @@ import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.EAP
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.RELEASE
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.UNKNOWN
 import com.intellij.internal.statistic.eventLog.EventLogFile
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Paths
 import kotlin.test.assertEquals

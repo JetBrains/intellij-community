@@ -2,7 +2,7 @@
 package com.intellij.internal.statistics.logger
 
 import com.intellij.internal.statistic.eventLog.StatisticsEventLoggerProvider
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class StatisticsEventLoggerProviderTest {

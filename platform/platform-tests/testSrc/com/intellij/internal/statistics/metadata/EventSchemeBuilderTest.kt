@@ -17,16 +17,30 @@ import com.intellij.internal.statistic.eventLog.validator.rules.beans.EventGroup
 import com.intellij.internal.statistic.eventLog.validator.rules.impl.CustomValidationRule
 import com.intellij.internal.statistic.eventLog.validator.rules.impl.CustomValidationRuleFactory
 import com.intellij.internal.statistic.service.fus.collectors.CounterUsagesCollector
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.Disposable
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.fus.reporting.api.IEventContext
 import com.jetbrains.fus.reporting.api.ValidationResultType
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @Suppress("EventLogDescription")
-class EventSchemeBuilderTest : BasePlatformTestCase() {
+@TestApplication
+class EventSchemeBuilderTest {
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @Test
   fun `test generate string field validated by regexp`() {
     doFieldTest(EventFields.StringValidatedByRegexpReference("count", "integer"), hashSetOf("{regexp#integer}"))
   }
 
+  @Test
   fun `test generate string field validated by regexp with default value`() {
     doFieldTest(
       EventFields.StringValidatedByRegexpReferenceWithDefault("model", "llm_model", defaultValue = "unknown"),
@@ -34,6 +48,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field validated by regexp with no default value`() {
     doFieldTest(
       EventFields.StringValidatedByRegexpReferenceWithDefault("model", "llm_model", defaultValue = null),
@@ -41,65 +56,76 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate llm model field with unknown default value`() {
     doFieldTest(EventFields.LLMModelField("model"), hashSetOf("{regexp#llm_model}", "{default_value:unknown}"))
   }
 
+  @Test
   fun `test generate llm model field with custom default value`() {
     doFieldTest(EventFields.LLMModelField("model", defaultValue = "other"), hashSetOf("{regexp#llm_model}", "{default_value:other}"))
   }
 
+  @Test
   fun `test generate llm model field with no default value`() {
     doFieldTest(EventFields.LLMModelField("model", defaultValue = null), hashSetOf("{regexp#llm_model}"))
   }
 
+  @Test
   fun `test generate string field validated by enum`() {
     doFieldTest(EventFields.StringValidatedByEnum("system", "os"), hashSetOf("{enum#os}"))
   }
 
+  @Test
   fun `test generate string field validated by custom rule`() {
     val customValidationRule = TestCustomValidationRule("custom_rule")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(EventFields.StringValidatedByCustomRule("class", TestCustomValidationRule::class.java), hashSetOf("{util#custom_rule}"))
   }
 
+  @Test
   fun `test generate string field validated by custom rule factory`() {
     val testCustomValidationRuleFactory = TestCustomValidationRuleFactory("custom_rule_factory")
-    CustomValidationRuleFactory.EP_NAME.point.registerExtension(testCustomValidationRuleFactory, testRootDisposable)
+    CustomValidationRuleFactory.EP_NAME.point.registerExtension(testCustomValidationRuleFactory, disposable)
     doFieldTest(EventFields.StringValidatedByCustomRule("class", TestCustomValidationRule::class.java), hashSetOf("{util#custom_rule_factory}"))
   }
 
+  @Test
   fun `test generate string field validated by custom rule with required true`() {
     val customValidationRule = TestCustomValidationRule("custom_rule")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(
       EventFields.StringValidatedByCustomRule("class", TestCustomValidationRule::class.java, required = true),
       hashSetOf("{util#custom_rule}", "{required:true}")
     )
   }
 
+  @Test
   fun `test generate string field validated by custom rule with default value`() {
     val customValidationRule = TestCustomValidationRule("custom_rule")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(
       EventFields.StringValidatedByCustomRule("class", TestCustomValidationRule::class.java, defaultValue = "fallback"),
       hashSetOf("{util#custom_rule}", "{default_value:fallback}")
     )
   }
 
+  @Test
   fun `test generate string field validated by custom rule with required and default value`() {
     val customValidationRule = TestCustomValidationRule("custom_rule")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(
       EventFields.StringValidatedByCustomRule("class", TestCustomValidationRule::class.java, required = true, defaultValue = "fallback"),
       hashSetOf("{util#custom_rule}", "{required:true}", "{default_value:fallback}")
     )
   }
 
+  @Test
   fun `test generate string field validated by list of possible values`() {
     doFieldTest(EventFields.String("class", listOf("foo", "bar")), hashSetOf("{enum:foo|bar}"))
   }
 
+  @Test
   fun `test generate string field with required true`() {
     doFieldTest(
       EventFields.String("status", listOf("open", "closed"), required = true),
@@ -107,6 +133,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with required false`() {
     doFieldTest(
       EventFields.String("status", listOf("open", "closed"), required = false),
@@ -114,6 +141,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with required unspecified`() {
     doFieldTest(
       EventFields.String("status", listOf("open", "closed"), required = null),
@@ -121,6 +149,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with default value`() {
     doFieldTest(
       EventFields.String("mode", listOf("auto", "manual"), defaultValue = "auto"),
@@ -128,6 +157,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with explicitly removed default value`() {
     doFieldTest(
       EventFields.String("mode", listOf("auto", "manual"), defaultValue = ""),
@@ -135,6 +165,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with no default value`() {
     doFieldTest(
       EventFields.String("mode", listOf("auto", "manual"), defaultValue = null),
@@ -142,6 +173,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with required and default value`() {
     doFieldTest(
       EventFields.String("type", listOf("A", "B", "C"), required = true, defaultValue = "A"),
@@ -149,6 +181,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string field with required false and empty default`() {
     doFieldTest(
       EventFields.String("type", listOf("A", "B", "C"), required = false, defaultValue = ""),
@@ -156,55 +189,64 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate enum field`() {
     doFieldTest(EventFields.Enum("enum", TestEnum::class.java), hashSetOf("{enum:FOO|BAR}"))
   }
 
+  @Test
   fun `test generate string list validated by custom rule`() {
     val customValidationRule = TestCustomValidationRule("index_id")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(EventFields.StringListValidatedByCustomRule("fields", TestCustomValidationRule::class.java), hashSetOf("{util#index_id}"))
   }
 
+  @Test
   fun `test generate string list validated by custom rule with required true`() {
     val customValidationRule = TestCustomValidationRule("index_id")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(
       EventFields.StringListValidatedByCustomRule("fields", TestCustomValidationRule::class.java, required = true),
       hashSetOf("{util#index_id}", "{required:true}")
     )
   }
 
+  @Test
   fun `test generate string list validated by custom rule with default value`() {
     val customValidationRule = TestCustomValidationRule("index_id")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(
       EventFields.StringListValidatedByCustomRule("fields", TestCustomValidationRule::class.java, defaultValue = "fallback"),
       hashSetOf("{util#index_id}", "{default_value:fallback}")
     )
   }
 
+  @Test
   fun `test generate string list validated by custom rule with required and default value`() {
     val customValidationRule = TestCustomValidationRule("index_id")
-    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, testRootDisposable)
+    CustomValidationRule.EP_NAME.point.registerExtension(customValidationRule, disposable)
     doFieldTest(
       EventFields.StringListValidatedByCustomRule("fields", TestCustomValidationRule::class.java, required = true, defaultValue = "fallback"),
       hashSetOf("{util#index_id}", "{required:true}", "{default_value:fallback}")
     )
   }
 
+  @Test
   fun `test generate string list validated by regexp`() {
     doFieldTest(EventFields.StringListValidatedByRegexp("fields", "index_id"), hashSetOf("{regexp#index_id}"))
   }
 
+  @Test
   fun `test generate string list validated by enum`() {
     doFieldTest(EventFields.StringListValidatedByEnum("fields", "index_id"), hashSetOf("{enum#index_id}"))
   }
 
+  @Test
   fun `test generate string list validated by list of possible values`() {
     doFieldTest(EventFields.StringList("fields", listOf("foo", "bar")), hashSetOf("{enum:foo|bar}"))
   }
 
+  @Test
   fun `test generate string list field with required true`() {
     doFieldTest(
       EventFields.StringList("fields", listOf("foo", "bar"), required = true),
@@ -212,6 +254,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string list field with default value`() {
     doFieldTest(
       EventFields.StringList("fields", listOf("foo", "bar"), defaultValue = "foo"),
@@ -219,6 +262,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string list field with required and default value`() {
     doFieldTest(
       EventFields.StringList("fields", listOf("foo", "bar"), required = true, defaultValue = "foo"),
@@ -226,30 +270,36 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test generate string validated by inline regexp`() {
     doFieldTest(EventFields.StringValidatedByInlineRegexp("id", "\\d+.\\d+"), hashSetOf("{regexp:\\d+.\\d+}"))
   }
 
+  @Test
   fun `test generate string list validated by inline regexp`() {
     doFieldTest(EventFields.StringListValidatedByInlineRegexp("fields", "\\d+.\\d+"), hashSetOf("{regexp:\\d+.\\d+}"))
   }
 
+  @Test
   fun `test generate plugin info with class name`() {
     val expectedValues = hashSetOf(FieldDescriptor("quickfix_name", hashSetOf("{util#class_name}"))) + pluginInfoFields
     doCompositeFieldTest(EventFields.Class("quickfix_name"), expectedValues)
   }
 
+  @Test
   fun `test generate plugin section`() {
     val descriptors = buildEventsScheme()
     assertTrue(descriptors.any { x -> x.plugin.id == "com.intellij" })
   }
 
+  @Test
   fun `test system collector is not included when filtering by specific plugin id`() {
     val descriptors = buildEventsScheme(recorder = "FUS", pluginId = "org.jetbrains.hexana")
-    assertFalse("System collector 'fus.event.log' should not be included when filtering by a specific plugin id",
-                descriptors.any { it.id == "fus.event.log" })
+    assertFalse(descriptors.any { it.id == "fus.event.log" },
+                "System collector 'fus.event.log' should not be included when filtering by a specific plugin id")
   }
 
+  @Test
   fun `test generate fileName`() {
     val group = buildGroupDescription()
     assertEquals("EventSchemeBuilderTest.kt", group.fileName)
@@ -258,6 +308,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
   /**
    * Tests the generation of registered descriptions for event log groups and their associated events and fields.
    */
+  @Test
   fun `test generate registered descriptions`() {
     val groupDescription = "Test group description5"
     val eventDescription = "Description of the test event"
@@ -280,6 +331,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
    * Test that the object array property ("parent.middle") of the event is present
    * in case there are object lists in the path to the field "parent.middle.child.count"
    */
+  @Test
   fun `test object arrays fields`() {
     val eventLogGroup = EventLogGroup("test.group.id", 1, "FUS")
     eventLogGroup.registerEvent(
@@ -290,11 +342,12 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     val groups = EventsSchemeBuilder.collectGroupsFromExtensions("count", listOf(collector), "FUS")
 
     val event = groups.first().schema.first().objectArrays
-    assertNotNull("Object arrays should be not null", event)
+    assertNotNull(event, "Object arrays should be not null")
     assertEquals(1, event!!.size)
     assertEquals("parent.middle", event.first())
   }
 
+  @Test
   fun `test group data is added to events`() {
     val testField = EventFields.String("test_field", listOf("test_value_1", "test_value_2"))
     val groupDataEntry = Pair<EventField<*>, FeatureUsageData.() -> Unit>(
@@ -324,15 +377,17 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
   private fun doFieldTest(eventField: EventField<*>, expectedValues: Set<String>) {
     val group = buildGroupDescription(eventField)
     val event = group.schema.first()
-    assertSameElements(event.fields.first().value, expectedValues)
+    assertThat(event.fields.first().value).containsExactlyInAnyOrderElementsOf(expectedValues)
   }
 
+  @Test
   fun `test jcp field is excluded from scheme`() {
     val group = buildGroupDescription(EventFields.Jcp)
     val event = group.schema.first()
-    assertEmpty("JCP payload field must not appear in the generated events scheme", event.fields)
+    assertThat(event.fields).describedAs("JCP payload field must not appear in the generated events scheme").isEmpty()
   }
 
+  @Test
   fun `test jcp field is excluded but other fields remain`() {
     val eventLogGroup = EventLogGroup("test.group.id", 1, "FUS")
     eventLogGroup.registerEvent("test_event", EventFields.Int("count"), EventFields.Jcp)
@@ -340,13 +395,13 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     val groups = EventsSchemeBuilder.collectGroupsFromExtensions("count", listOf(collector), "FUS")
 
     val event = groups.first().schema.first()
-    assertSameElements(event.fields.map { it.path }, listOf("count"))
+    assertThat(event.fields.map { it.path }).containsExactlyInAnyOrderElementsOf(listOf("count"))
   }
 
   private fun doCompositeFieldTest(eventField: EventField<*>, expectedValues: Set<FieldDescriptor>) {
     val group = buildGroupDescription(eventField)
     val event = group.schema.first()
-    assertSameElements(event.fields, expectedValues)
+    assertThat(event.fields).containsExactlyInAnyOrderElementsOf(expectedValues)
   }
 
   private fun buildGroupDescription(eventField: EventField<*>? = null): GroupDescriptor {
@@ -356,7 +411,7 @@ class EventSchemeBuilderTest : BasePlatformTestCase() {
     }
     val collector = EventsSchemeBuilder.FeatureUsageCollectorInfo(TestCounterCollector(eventLogGroup), PluginSchemeDescriptor("testPlugin"))
     val groups = EventsSchemeBuilder.collectGroupsFromExtensions("count", listOf(collector), "FUS")
-    assertSize(1, groups)
+    assertEquals(1, groups.size)
     return groups.first()
   }
 

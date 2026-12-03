@@ -6,9 +6,9 @@ import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.EAP
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.RELEASE
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.UNKNOWN
 import com.jetbrains.fus.reporting.model.config.v4.ConfigurationBucketRange
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-class EventLogConfigBucketsTest : EventLogConfigBaseParserTest() {
+class EventLogConfigBucketsTest {
 
   private fun doTestBuckets(buckets: String, vararg expected: ConfigurationBucketRange) {
     val config = """
@@ -38,7 +38,7 @@ class EventLogConfigBucketsTest : EventLogConfigBaseParserTest() {
       "metadata" to "https://metadata/endpoint/",
       "dictionary" to "https://dictionary/endpoint/"
     )
-    doTest(config, existingConfig = existingConfig, notExistingConfig = notExistingConfig, existingEndpoints = endpoints)
+    doConfigParserTest(config, existingConfig = existingConfig, notExistingConfig = notExistingConfig, existingEndpoints = endpoints)
   }
 
   @Test

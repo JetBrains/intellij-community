@@ -2,15 +2,16 @@
 package com.intellij.internal.statistics.metadata.validator
 
 import com.intellij.internal.statistic.eventLog.FeatureUsageData
-import com.jetbrains.fus.reporting.api.ValidationResultType
 import com.intellij.internal.statistic.eventLog.validator.rules.EventContext
 import com.intellij.internal.statistic.eventLog.validator.rules.impl.CustomValidationRule
 import com.intellij.internal.statistic.eventLog.validator.rules.impl.LocalFileCustomValidationRule
-import com.intellij.testFramework.LightPlatformTestCase
-import junit.framework.TestCase
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.jetbrains.fus.reporting.api.ValidationResultType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class LocalFileValidationRuleTest : LightPlatformTestCase() {
+@TestApplication
+class LocalFileValidationRuleTest {
 
   private fun doValidateEventId(validator: CustomValidationRule, eventId: String, eventData: FeatureUsageData) {
     val context = EventContext.create(eventId, eventData.build())
@@ -23,7 +24,7 @@ class LocalFileValidationRuleTest : LightPlatformTestCase() {
   }
 
   private fun doTest(expected: ValidationResultType, validator: CustomValidationRule, data: String, context: EventContext) {
-    TestCase.assertEquals(expected, validator.validate(data, context))
+    assertEquals(expected, validator.validate(data, context))
   }
 
   @Test

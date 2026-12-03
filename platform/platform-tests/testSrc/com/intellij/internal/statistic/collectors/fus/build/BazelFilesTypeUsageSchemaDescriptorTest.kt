@@ -2,17 +2,23 @@
 package com.intellij.internal.statistic.collectors.fus.build
 
 import com.intellij.mock.MockVirtualFile
-import com.intellij.testFramework.LightPlatform4TestCase
-import org.junit.Test
-
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * Run as a part of CLion Fast Tests
  */
-@RunWith(JUnit4::class)
-class BazelFilesTypeUsageSchemaDescriptorTest: LightPlatform4TestCase() {
+@TestApplication
+class BazelFilesTypeUsageSchemaDescriptorTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
   @Test
   fun testDotBazelFiles() {
     val descriptor = DotBazelFileTypeUsageSchemaDescriptor()

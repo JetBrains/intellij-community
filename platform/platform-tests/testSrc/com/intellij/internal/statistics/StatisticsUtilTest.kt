@@ -11,12 +11,10 @@ import com.intellij.internal.statistic.utils.StatisticsUtil.roundToHighestDigit
 import com.intellij.internal.statistic.utils.StatisticsUtil.roundToPowerOfTwo
 import com.intellij.internal.statistic.utils.StatisticsUtil.roundToSignificantDigits
 import com.intellij.internal.statistic.utils.StatisticsUtil.roundToUpperBoundInternalTest
-import com.intellij.testFramework.LightPlatformTestCase
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 import java.time.ZoneOffset
 import java.util.Calendar
 import java.util.Locale
@@ -24,8 +22,8 @@ import java.util.TimeZone
 import kotlin.test.assertEquals
 
 @Suppress("SameParameterValue")
-@RunWith(JUnit4::class)
-class StatisticsUtilTest : LightPlatformTestCase() {
+@TestApplication
+class StatisticsUtilTest {
   @Test
   fun `test round to power of two int`() {
     testRoundToPowerOfTwoInt(0, 0)
@@ -202,105 +200,105 @@ class StatisticsUtilTest : LightPlatformTestCase() {
   @Test
   fun `test current date in UTC`() {
     val dateInUTC = getCurrentHourInUTC()
-    TestCase.assertNotNull(dateInUTC)
-    TestCase.assertEquals(8, dateInUTC.length)
+    assertNotNull(dateInUTC)
+    assertEquals(8, dateInUTC.length)
   }
 
   @Test
   fun `test date in UTC from unix time`() {
-    TestCase.assertEquals("21021823", getCurrentHourInUTC(getCalendarByUnixTime(1613689500000)))
-    TestCase.assertEquals("20102023", getCurrentHourInUTC(getCalendarByUnixTime(1603238200000)))
-    TestCase.assertEquals("20101918", getCurrentHourInUTC(getCalendarByUnixTime(1603132200000)))
+    assertEquals("21021823", getCurrentHourInUTC(getCalendarByUnixTime(1613689500000)))
+    assertEquals("20102023", getCurrentHourInUTC(getCalendarByUnixTime(1603238200000)))
+    assertEquals("20101918", getCurrentHourInUTC(getCalendarByUnixTime(1603132200000)))
   }
 
   @Test
   fun `test custom date in UTC`() {
-    TestCase.assertEquals("20011710", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10)))
-    TestCase.assertEquals("19081210", getCurrentHourInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10)))
-    TestCase.assertEquals("21053010", getCurrentHourInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10)))
-    TestCase.assertEquals("18090410", getCurrentHourInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10)))
-    TestCase.assertEquals("00070110", getCurrentHourInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10)))
-    TestCase.assertEquals("99020910", getCurrentHourInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10)))
+    assertEquals("20011710", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10)))
+    assertEquals("19081210", getCurrentHourInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10)))
+    assertEquals("21053010", getCurrentHourInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10)))
+    assertEquals("18090410", getCurrentHourInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10)))
+    assertEquals("00070110", getCurrentHourInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10)))
+    assertEquals("99020910", getCurrentHourInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10)))
   }
 
   @Test
   fun `test custom date from CET in UTC`() {
     val cet = ZoneOffset.ofHours(1)
-    TestCase.assertEquals("20011709", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, cet)))
-    TestCase.assertEquals("19081209", getCurrentHourInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10, cet)))
-    TestCase.assertEquals("21053009", getCurrentHourInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10, cet)))
-    TestCase.assertEquals("18090409", getCurrentHourInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10, cet)))
-    TestCase.assertEquals("00070109", getCurrentHourInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10, cet)))
-    TestCase.assertEquals("99020909", getCurrentHourInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10, cet)))
+    assertEquals("20011709", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, cet)))
+    assertEquals("19081209", getCurrentHourInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10, cet)))
+    assertEquals("21053009", getCurrentHourInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10, cet)))
+    assertEquals("18090409", getCurrentHourInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10, cet)))
+    assertEquals("00070109", getCurrentHourInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10, cet)))
+    assertEquals("99020909", getCurrentHourInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10, cet)))
   }
 
   @Test
   fun `test custom date from different time zones in UTC`() {
-    TestCase.assertEquals("20011709", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(1))))
-    TestCase.assertEquals("20011711", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-1))))
-    TestCase.assertEquals("20011705", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(5))))
-    TestCase.assertEquals("20011718", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-8))))
+    assertEquals("20011709", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(1))))
+    assertEquals("20011711", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-1))))
+    assertEquals("20011705", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(5))))
+    assertEquals("20011718", getCurrentHourInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-8))))
   }
 
   @Test
   fun `test date out of range in UTC`() {
-    TestCase.assertEquals("99062910", getCurrentHourInUTC(getCalendarByDate(2100, Calendar.JUNE, 29, 10)))
-    TestCase.assertEquals("99062910", getCurrentHourInUTC(getCalendarByDate(2235, Calendar.JUNE, 29, 10)))
-    TestCase.assertEquals("00062910", getCurrentHourInUTC(getCalendarByDate(2000, Calendar.JUNE, 29, 10)))
-    TestCase.assertEquals("00062910", getCurrentHourInUTC(getCalendarByDate(1900, Calendar.JUNE, 29, 10)))
-    TestCase.assertEquals("00062910", getCurrentHourInUTC(getCalendarByDate(1999, Calendar.JUNE, 29, 10)))
+    assertEquals("99062910", getCurrentHourInUTC(getCalendarByDate(2100, Calendar.JUNE, 29, 10)))
+    assertEquals("99062910", getCurrentHourInUTC(getCalendarByDate(2235, Calendar.JUNE, 29, 10)))
+    assertEquals("00062910", getCurrentHourInUTC(getCalendarByDate(2000, Calendar.JUNE, 29, 10)))
+    assertEquals("00062910", getCurrentHourInUTC(getCalendarByDate(1900, Calendar.JUNE, 29, 10)))
+    assertEquals("00062910", getCurrentHourInUTC(getCalendarByDate(1999, Calendar.JUNE, 29, 10)))
   }
 
   @Test
   fun `test timestamp date in UTC`() {
     val dateInUTC = getTimestampDateInUTC(System.currentTimeMillis())
-    TestCase.assertNotNull(dateInUTC)
-    TestCase.assertEquals(6, dateInUTC.length)
+    assertNotNull(dateInUTC)
+    assertEquals(6, dateInUTC.length)
   }
 
   @Test
   fun `test timestamp in UTC from unix time`() {
-    TestCase.assertEquals("210218", getTimestampDateInUTC(1613689500000))
-    TestCase.assertEquals("201020", getTimestampDateInUTC(1603238200000))
-    TestCase.assertEquals("201019", getTimestampDateInUTC(1603132200000))
+    assertEquals("210218", getTimestampDateInUTC(1613689500000))
+    assertEquals("201020", getTimestampDateInUTC(1603238200000))
+    assertEquals("201019", getTimestampDateInUTC(1603132200000))
   }
 
   @Test
   fun `test custom timestamp in UTC`() {
-    TestCase.assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10).timeInMillis))
-    TestCase.assertEquals("190812", getTimestampDateInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10).timeInMillis))
-    TestCase.assertEquals("210530", getTimestampDateInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10).timeInMillis))
-    TestCase.assertEquals("180904", getTimestampDateInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10).timeInMillis))
-    TestCase.assertEquals("000701", getTimestampDateInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10).timeInMillis))
-    TestCase.assertEquals("990209", getTimestampDateInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10).timeInMillis))
+    assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10).timeInMillis))
+    assertEquals("190812", getTimestampDateInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10).timeInMillis))
+    assertEquals("210530", getTimestampDateInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10).timeInMillis))
+    assertEquals("180904", getTimestampDateInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10).timeInMillis))
+    assertEquals("000701", getTimestampDateInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10).timeInMillis))
+    assertEquals("990209", getTimestampDateInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10).timeInMillis))
   }
 
   @Test
   fun `test custom timestamp from CET in UTC`() {
     val cet = ZoneOffset.ofHours(1)
-    TestCase.assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, cet).timeInMillis))
-    TestCase.assertEquals("190812", getTimestampDateInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10, cet).timeInMillis))
-    TestCase.assertEquals("210530", getTimestampDateInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10, cet).timeInMillis))
-    TestCase.assertEquals("180904", getTimestampDateInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10, cet).timeInMillis))
-    TestCase.assertEquals("000701", getTimestampDateInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10, cet).timeInMillis))
-    TestCase.assertEquals("990209", getTimestampDateInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10, cet).timeInMillis))
+    assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, cet).timeInMillis))
+    assertEquals("190812", getTimestampDateInUTC(getCalendarByDate(2019, Calendar.AUGUST, 12, 10, cet).timeInMillis))
+    assertEquals("210530", getTimestampDateInUTC(getCalendarByDate(2021, Calendar.MAY, 30, 10, cet).timeInMillis))
+    assertEquals("180904", getTimestampDateInUTC(getCalendarByDate(2018, Calendar.SEPTEMBER, 4, 10, cet).timeInMillis))
+    assertEquals("000701", getTimestampDateInUTC(getCalendarByDate(2000, Calendar.JULY, 1, 10, cet).timeInMillis))
+    assertEquals("990209", getTimestampDateInUTC(getCalendarByDate(2099, Calendar.FEBRUARY, 9, 10, cet).timeInMillis))
   }
 
   @Test
   fun `test custom timestamp from different time zones in UTC`() {
-    TestCase.assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(1)).timeInMillis))
-    TestCase.assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-1)).timeInMillis))
-    TestCase.assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(5)).timeInMillis))
-    TestCase.assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-8)).timeInMillis))
+    assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(1)).timeInMillis))
+    assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-1)).timeInMillis))
+    assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(5)).timeInMillis))
+    assertEquals("200117", getTimestampDateInUTC(getCalendarByDate(2020, Calendar.JANUARY, 17, 10, ZoneOffset.ofHours(-8)).timeInMillis))
   }
 
   @Test
   fun `test timestamp out of range in UTC`() {
-    TestCase.assertEquals("990629", getTimestampDateInUTC(getCalendarByDate(2100, Calendar.JUNE, 29, 10).timeInMillis))
-    TestCase.assertEquals("990629", getTimestampDateInUTC(getCalendarByDate(2235, Calendar.JUNE, 29, 10).timeInMillis))
-    TestCase.assertEquals("000629", getTimestampDateInUTC(getCalendarByDate(2000, Calendar.JUNE, 29, 10).timeInMillis))
-    TestCase.assertEquals("000629", getTimestampDateInUTC(getCalendarByDate(1900, Calendar.JUNE, 29, 10).timeInMillis))
-    TestCase.assertEquals("000629", getTimestampDateInUTC(getCalendarByDate(1999, Calendar.JUNE, 29, 10).timeInMillis))
+    assertEquals("990629", getTimestampDateInUTC(getCalendarByDate(2100, Calendar.JUNE, 29, 10).timeInMillis))
+    assertEquals("990629", getTimestampDateInUTC(getCalendarByDate(2235, Calendar.JUNE, 29, 10).timeInMillis))
+    assertEquals("000629", getTimestampDateInUTC(getCalendarByDate(2000, Calendar.JUNE, 29, 10).timeInMillis))
+    assertEquals("000629", getTimestampDateInUTC(getCalendarByDate(1900, Calendar.JUNE, 29, 10).timeInMillis))
+    assertEquals("000629", getTimestampDateInUTC(getCalendarByDate(1999, Calendar.JUNE, 29, 10).timeInMillis))
   }
 
   @Test
@@ -334,17 +332,17 @@ class StatisticsUtilTest : LightPlatformTestCase() {
 
   private fun doTestHashing(salt: ByteArray, data: String, expected: String) {
     val actual = EventLogConfiguration.hashSha256(salt, data)
-    assertEquals("Hashing algorithm was changed for '$data'", expected, actual)
+    assertEquals(expected, actual, "Hashing algorithm was changed for '$data'")
   }
 
   private fun assertUsage(key: String, value: String, metric: MetricEvent, message: String? = null) {
-    assertEquals(message, key, metric.eventId)
-    assertEquals(message, value, metric.data.build()["value"])
+    assertEquals(key, metric.eventId, message)
+    assertEquals(value, metric.data.build()["value"], message)
   }
 
   private fun assertRoundedValue(raw: Int, expected: Long) {
     val rounded = StatisticsUtil.roundDuration(raw.toLong())
-    assertEquals("Failed rounding for '$raw'", expected, rounded)
+    assertEquals(expected, rounded, "Failed rounding for '$raw'")
   }
 
   @Test

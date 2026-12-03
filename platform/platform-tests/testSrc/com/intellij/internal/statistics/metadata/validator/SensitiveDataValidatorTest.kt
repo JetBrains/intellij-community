@@ -10,26 +10,29 @@ import com.intellij.internal.statistic.eventLog.validator.rules.impl.LocalEnumCu
 import com.intellij.internal.statistic.eventLog.validator.storage.FusComponentProvider
 import com.intellij.openapi.extensions.Extensions
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.fus.reporting.MetadataStorage
 import com.jetbrains.fus.reporting.api.IEventContext
 import com.jetbrains.fus.reporting.api.IGroupValidators
 import com.jetbrains.fus.reporting.api.RecorderDataValidationRule
 import com.jetbrains.fus.reporting.api.ValidationResultType
 import com.jetbrains.fus.reporting.api.emptyGroupValidators
-import junit.framework.TestCase
-import org.junit.Assert
-import org.junit.Test
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.Collections
 
 @Suppress("SameParameterValue", "EventLogDescription")
-class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
+@TestApplication
+class SensitiveDataValidatorTest {
 
   @Test
   fun test_empty_rule() {
     val validator = newValidatorByFile("test_empty_rule.json")
     val eventLogGroup = EventLogGroup("build.gradle.actions", 1)
 
-    assertEmpty(validator.getEventRules(eventLogGroup))
+    assertThat(validator.getEventRules(eventLogGroup)).isEmpty()
     assertTrue(validator.getEventDataRules(eventLogGroup).isEmpty())
 
     assertUndefinedRule(validator, eventLogGroup, "<any-string-accepted>")
@@ -65,6 +68,7 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     assertEventRejected(validator, elg, "NODE_REF_ABC")
   }
 
+  @Test
   fun test_simple_dictionary_rules() {
     val validator = newValidatorByFileWithDictionary(
       "test_simple_dictionary_rules.json",
@@ -192,7 +196,7 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     val validator = newValidatorByFile("test_simple_expression_rules.json")
     var elg = EventLogGroup("my.simple.expression", 1)
 
-    assertSize(1, validator.getEventRules(elg))
+    assertEquals(1, validator.getEventRules(elg).size)
 
     assertEventAccepted(validator, elg, "JUST_TEXT[_123456_]_xxx_CCC_zzzREF_AAA_yyy")
     assertEventRejected(validator, elg, "JUST_TEXT[_FOO_]_xxx_CCC_zzzREF_AAA_yyy")
@@ -225,7 +229,7 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     val validator = newValidatorByFile("test_regexp_rule-with-global-regexp.json")
     val elg = EventLogGroup("ui.fonts", 1)
 
-    assertSize(10, validator.getEventRules(elg))
+    assertEquals(10, validator.getEventRules(elg).size)
     assertTrue(validator.getEventDataRules(elg).isEmpty())
 
     assertEventAccepted(validator, elg, "Presentation.mode.font.size[24]")
@@ -270,13 +274,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
   fun test_validate_custom_rule_with_local_enum() {
     val rule = TestLocalEnumCustomValidationRule()
 
-    Assert.assertEquals(ValidationResultType.ACCEPTED, rule.validate("FIRST", EventContext.create("FIRST", emptyMap())))
-    Assert.assertEquals(ValidationResultType.ACCEPTED, rule.validate("SECOND", EventContext.create("FIRST", emptyMap())))
-    Assert.assertEquals(ValidationResultType.ACCEPTED, rule.validate("THIRD", EventContext.create("FIRST", emptyMap())))
+    assertEquals(ValidationResultType.ACCEPTED, rule.validate("FIRST", EventContext.create("FIRST", emptyMap())))
+    assertEquals(ValidationResultType.ACCEPTED, rule.validate("SECOND", EventContext.create("FIRST", emptyMap())))
+    assertEquals(ValidationResultType.ACCEPTED, rule.validate("THIRD", EventContext.create("FIRST", emptyMap())))
 
-    Assert.assertEquals(ValidationResultType.REJECTED, rule.validate("FORTH", EventContext.create("FIRST", emptyMap())))
-    Assert.assertEquals(ValidationResultType.REJECTED, rule.validate("", EventContext.create("FIRST", emptyMap())))
-    Assert.assertEquals(ValidationResultType.REJECTED, rule.validate("UNKNOWN", EventContext.create("FIRST", emptyMap())))
+    assertEquals(ValidationResultType.REJECTED, rule.validate("FORTH", EventContext.create("FIRST", emptyMap())))
+    assertEquals(ValidationResultType.REJECTED, rule.validate("", EventContext.create("FIRST", emptyMap())))
+    assertEquals(ValidationResultType.REJECTED, rule.validate("UNKNOWN", EventContext.create("FIRST", emptyMap())))
   }
 
   @Test
@@ -298,11 +302,12 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     assertEventRejected(validator, group, "h-")
   }
 
+  @Test
   fun test_validate_event_id_with_enum_and_existing_rule() {
     doTestWithRuleList("test_rules_list_event_id.json") { validator ->
       val elg = EventLogGroup("enum.and.existing.util.rule", 1)
 
-      assertSize(2, validator.getEventRules(elg))
+      assertEquals(2, validator.getEventRules(elg).size)
 
       assertEventAccepted(validator, elg, "AAA")
       assertEventAccepted(validator, elg, "BBB")
@@ -313,11 +318,12 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_id_with_enum_and_not_existing_rule() {
     doTestWithRuleList("test_rules_list_event_id.json") { validator ->
       val elg = EventLogGroup("enum.and.not.existing.util.rule", 1)
 
-      assertSize(2, validator.getEventRules(elg))
+      assertEquals(2, validator.getEventRules(elg).size)
 
       assertEventAccepted(validator, elg, "AAA")
       assertEventAccepted(validator, elg, "BBB")
@@ -328,11 +334,12 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_id_with_enum_and_third_party_rule() {
     doTestWithRuleList("test_rules_list_event_id.json") { validator ->
       val elg = EventLogGroup("enum.and.third.party.util.rule", 1)
 
-      assertSize(2, validator.getEventRules(elg))
+      assertEquals(2, validator.getEventRules(elg).size)
 
       assertEventAccepted(validator, elg, "AAA")
       assertEventAccepted(validator, elg, "BBB")
@@ -344,11 +351,12 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_id_with_existing_rule_and_enum() {
     doTestWithRuleList("test_rules_list_event_id.json") { validator ->
       val elg = EventLogGroup("existing.util.rule.and.enum", 1)
 
-      assertSize(4, validator.getEventRules(elg))
+      assertEquals(4, validator.getEventRules(elg).size)
 
       assertEventAccepted(validator, elg, "AAA")
       assertEventAccepted(validator, elg, "BBB")
@@ -359,11 +367,12 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_id_with_not_existing_rule_and_enum() {
     doTestWithRuleList("test_rules_list_event_id.json") { validator ->
       val elg = EventLogGroup("not.existing.util.rule.and.enum", 1)
 
-      assertSize(4, validator.getEventRules(elg))
+      assertEquals(4, validator.getEventRules(elg).size)
 
       assertEventAccepted(validator, elg, "AAA")
       assertEventAccepted(validator, elg, "BBB")
@@ -374,11 +383,12 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_id_with_third_party_rule_and_enum() {
     doTestWithRuleList("test_rules_list_event_id.json") { validator ->
       val elg = EventLogGroup("third.party.util.rule.and.enum", 1)
 
-      assertSize(4, validator.getEventRules(elg))
+      assertEquals(4, validator.getEventRules(elg).size)
 
       assertEventAccepted(validator, elg, "AAA")
       assertEventAccepted(validator, elg, "BBB")
@@ -390,12 +400,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_data_with_enum_and_existing_rule() {
     doTestWithRuleList("test_rules_list_event_data.json") { validator ->
       val elg = EventLogGroup("enum.and.existing.util.rule", 1)
 
       val dataRules = validator.getEventDataRules(elg)
-      assertSize(2, dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field"))
+      assertEquals(2, (dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field")).size)
 
       assertEventDataAccepted(validator, elg, "data_1", "AAA")
       assertEventDataAccepted(validator, elg, "data_1", "BBB")
@@ -406,12 +417,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_data_with_enum_and_not_existing_rule() {
     doTestWithRuleList("test_rules_list_event_data.json") { validator ->
       val elg = EventLogGroup("enum.and.not.existing.util.rule", 1)
 
       val dataRules = validator.getEventDataRules(elg)
-      assertSize(2, dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field"))
+      assertEquals(2, (dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field")).size)
 
       assertEventDataAccepted(validator, elg, "data_1", "AAA")
       assertEventDataAccepted(validator, elg, "data_1", "BBB")
@@ -422,12 +434,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_data_with_enum_and_third_party_rule() {
     doTestWithRuleList("test_rules_list_event_data.json") { validator ->
       val elg = EventLogGroup("enum.and.third.party.util.rule", 1)
 
       val dataRules = validator.getEventDataRules(elg)
-      assertSize(2, dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field"))
+      assertEquals(2, (dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field")).size)
 
       assertEventDataAccepted(validator, elg, "data_1", "AAA")
       assertEventDataAccepted(validator, elg, "data_1", "BBB")
@@ -439,12 +452,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_data_with_existing_rule_and_enum() {
     doTestWithRuleList("test_rules_list_event_data.json") { validator ->
       val elg = EventLogGroup("existing.util.rule.and.enum", 1)
 
       val dataRules = validator.getEventDataRules(elg)
-      assertSize(4, dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field"))
+      assertEquals(4, (dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field")).size)
 
       assertEventDataAccepted(validator, elg, "data_1", "AAA")
       assertEventDataAccepted(validator, elg, "data_1", "BBB")
@@ -455,12 +469,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_data_with_not_existing_rule_and_enum() {
     doTestWithRuleList("test_rules_list_event_data.json") { validator ->
       val elg = EventLogGroup("not.existing.util.rule.and.enum", 1)
 
       val dataRules = validator.getEventDataRules(elg)
-      assertSize(4, dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field"))
+      assertEquals(4, (dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field")).size)
 
       assertEventDataAccepted(validator, elg, "data_1", "AAA")
       assertEventDataAccepted(validator, elg, "data_1", "BBB")
@@ -471,12 +486,13 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     }
   }
 
+  @Test
   fun test_validate_event_data_with_third_party_rule_and_enum() {
     doTestWithRuleList("test_rules_list_event_data.json") { validator ->
       val elg = EventLogGroup("third.party.util.rule.and.enum", 1)
 
       val dataRules = validator.getEventDataRules(elg)
-      assertSize(4, dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field"))
+      assertEquals(4, (dataRules["data_1"] ?: error("Cannot find rules for 'data_1' field")).size)
 
       assertEventDataAccepted(validator, elg, "data_1", "AAA")
       assertEventDataAccepted(validator, elg, "data_1", "BBB")
@@ -497,10 +513,10 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
 
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
     val objData = validatedEventData["obj"] as List<*>
-    TestCase.assertEquals(2, objData.size)
+    assertEquals(2, objData.size)
     val elements = objData.map { it as Map<*, *> }
-    TestCase.assertEquals("AAA", elements[0]["name"])
-    TestCase.assertEquals(ValidationResultType.REJECTED.description, elements[1]["name"])
+    assertEquals("AAA", elements[0]["name"])
+    assertEquals(ValidationResultType.REJECTED.description, elements[1]["name"])
   }
 
   @Test
@@ -513,8 +529,8 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
     val objData = validatedEventData["obj"] as Map<*, *>
     val nestedObj = objData["nested_obj"] as Map<*, *>
-    TestCase.assertEquals(ValidationResultType.REJECTED.description, nestedObj["name"])
-    TestCase.assertEquals("1", nestedObj["count"])
+    assertEquals(ValidationResultType.REJECTED.description, nestedObj["name"])
+    assertEquals("1", nestedObj["count"])
   }
 
   @Test
@@ -526,9 +542,9 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
 
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
     val elements = validatedEventData["elements"] as List<*>
-    TestCase.assertEquals(2, elements.size)
-    TestCase.assertEquals(ValidationResultType.REJECTED.description, elements[0])
-    TestCase.assertEquals("AAA", elements[1])
+    assertEquals(2, elements.size)
+    assertEquals(ValidationResultType.REJECTED.description, elements[0])
+    assertEquals("AAA", elements[1])
   }
 
   @Test
@@ -540,8 +556,8 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
 
       val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
       val objData = validatedEventData["obj"] as Map<*, *>
-      TestCase.assertEquals(TestCustomActionId.FIRST.name, objData["id_1"])
-      TestCase.assertEquals(ValidationResultType.REJECTED.description, objData["id_2"])
+      assertEquals(TestCustomActionId.FIRST.name, objData["id_1"])
+      assertEquals(ValidationResultType.REJECTED.description, objData["id_2"])
     }
   }
 
@@ -552,7 +568,7 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     val data: HashMap<String, Any> = hashMapOf( "count" to 1)
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
 
-    TestCase.assertEquals(ValidationResultType.UNREACHABLE_METADATA.description, validatedEventData[ValidationResultType.UNREACHABLE_METADATA.description])
+    assertEquals(ValidationResultType.UNREACHABLE_METADATA.description, validatedEventData[ValidationResultType.UNREACHABLE_METADATA.description])
   }
 
   @Test
@@ -562,7 +578,7 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
     val data: HashMap<String, Any> = hashMapOf("count" to 1)
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
 
-    TestCase.assertEquals(ValidationResultType.UNDEFINED_RULE.description, validatedEventData[ValidationResultType.UNDEFINED_RULE.description])
+    assertEquals(ValidationResultType.UNDEFINED_RULE.description, validatedEventData[ValidationResultType.UNDEFINED_RULE.description])
   }
 
   internal fun createUnreachableValidator(): TestSensitiveDataValidator {
@@ -603,33 +619,33 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
   private fun assertEventAccepted(validator: TestSensitiveDataValidator, eventLogGroup: EventLogGroup, eventId: String) {
     val context = EventContext.create(eventId, Collections.emptyMap())
     val actual = validator.validateEvent(context, eventLogGroup.id)
-    TestCase.assertEquals("Validation failed for $eventId", ValidationResultType.ACCEPTED, actual)
+    assertEquals(ValidationResultType.ACCEPTED, actual, "Validation failed for $eventId")
   }
 
   private fun assertUndefinedRule(validator: TestSensitiveDataValidator, eventLogGroup: EventLogGroup, s: String) {
-    TestCase.assertEquals(ValidationResultType.UNDEFINED_RULE, validator.validateEvent(EventContext.create(s, Collections.emptyMap()),
+    assertEquals(ValidationResultType.UNDEFINED_RULE, validator.validateEvent(EventContext.create(s, Collections.emptyMap()),
                                                                                        eventLogGroup.id))
   }
 
   private fun assertIncorrectRule(validator: TestSensitiveDataValidator, eventLogGroup: EventLogGroup, s: String) {
-    TestCase.assertEquals(ValidationResultType.INCORRECT_RULE, validator.validateEvent(EventContext.create(s, Collections.emptyMap()),
+    assertEquals(ValidationResultType.INCORRECT_RULE, validator.validateEvent(EventContext.create(s, Collections.emptyMap()),
                                                                                        eventLogGroup.id))
   }
 
   private fun assertThirdPartyRule(validator: TestSensitiveDataValidator, eventLogGroup: EventLogGroup, s: String) {
-    TestCase.assertEquals(ValidationResultType.THIRD_PARTY, validator.validateEvent(EventContext.create(s, Collections.emptyMap()),
+    assertEquals(ValidationResultType.THIRD_PARTY, validator.validateEvent(EventContext.create(s, Collections.emptyMap()),
                                                                                     eventLogGroup.id))
   }
 
   private fun assertEventRejected(validator: TestSensitiveDataValidator, eventLogGroup: EventLogGroup, s: String) {
-    TestCase.assertEquals(ValidationResultType.REJECTED, validator.validateEvent(EventContext.create(s, Collections.emptyMap()), eventLogGroup.id))
+    assertEquals(ValidationResultType.REJECTED, validator.validateEvent(EventContext.create(s, Collections.emptyMap()), eventLogGroup.id))
   }
 
   private fun assertEventDataAccepted(validator: TestSensitiveDataValidator, eventLogGroup: EventLogGroup, key: String, dataValue: String) {
     val data = FeatureUsageData().addData(key, dataValue).build()
     val (preparedKey, preparedValue) = data.entries.iterator().next()
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, EventContext.create("test_event", data))
-    TestCase.assertEquals(preparedValue, validatedEventData[preparedKey])
+    assertEquals(preparedValue, validatedEventData[preparedKey])
   }
 
   private fun assertEventDataNotAccepted(validator: TestSensitiveDataValidator,
@@ -639,7 +655,7 @@ class SensitiveDataValidatorTest : BaseSensitiveDataValidatorTest() {
                                          dataValue: String) {
     val eventContext = EventContext.create("test_event", FeatureUsageData().addData(key, dataValue).build())
     val validatedEventData = validator.guaranteeCorrectEventData(eventLogGroup.id, eventContext)
-    TestCase.assertEquals(resultType.description, validatedEventData[key])
+    assertEquals(resultType.description, validatedEventData[key])
   }
 
   @Suppress("unused")

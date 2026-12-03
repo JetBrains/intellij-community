@@ -8,12 +8,11 @@ import com.intellij.internal.statistic.eventLog.FileDeletionCause
 import com.intellij.internal.statistic.eventLog.LogEventSerializer
 import com.intellij.internal.statistic.eventLog.StatisticsEventLoggerProvider.Companion.DEFAULT_MAX_FILE_SIZE_BYTES
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import com.jetbrains.fus.reporting.model.lion3.LogEventAction
 import com.jetbrains.fus.reporting.model.lion3.LogEventGroup
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -28,12 +27,11 @@ const val MAX_AGE = (7 * 24 * 60 * 60 * 1000).toLong()
 
 class EventLogFileWriterTest {
 
-  @Rule
-  @JvmField
-  val tempDir = TemporaryDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
   private fun doTestCleanupOldFiles(files: List<TestFile>, deleted: List<Boolean>, oldestAfterDelete: Long, secondQuick: Boolean) {
-    TestEventLogFileWriter(tempDir.createDir(), files).use { fileWriter ->
+    TestEventLogFileWriter(tempDir, files).use { fileWriter ->
       fileWriter.assertOldest(-1)
       fileWriter.cleanUpOldFiles()
       assertTrue { !fileWriter.quickCleanCheck }
@@ -212,7 +210,7 @@ class EventLogFileWriterTest {
       }
     }
 
-    val logPath = tempDir.createDir()
+    val logPath = tempDir
     val pathProvider = TestLogFilePathProvider()
     EventLogFileWriter(logPath, 100, pathProvider::getNextPath).use { fileWriter ->
       val message1 = StringUtil.repeat("a", 80)
@@ -236,7 +234,7 @@ class EventLogFileWriterTest {
 
   @Test
   fun `test deleted file metrics are reported`() {
-    val dir = tempDir.createDir()
+    val dir = tempDir
     val file = oldContentFile(dir, "events-eap.log", eventLine(1000L) + "\n" + eventLine(5000L) + "\n")
 
     TestEventLogFileWriter(dir, listOf(file)).use { fileWriter ->
@@ -253,7 +251,7 @@ class EventLogFileWriterTest {
 
   @Test
   fun `test deleted file skips blank lines when reading first event`() {
-    val dir = tempDir.createDir()
+    val dir = tempDir
     val file = oldContentFile(dir, "events-release.log", "\n" + eventLine(2000L) + "\n\n" + eventLine(9000L) + "\n\n")
 
     TestEventLogFileWriter(dir, listOf(file)).use { fileWriter ->
@@ -267,7 +265,7 @@ class EventLogFileWriterTest {
 
   @Test
   fun `test deleted file with unreadable content reports unknown first event`() {
-    val dir = tempDir.createDir()
+    val dir = tempDir
     val file = oldContentFile(dir, "events-eap.log", "not a serialized event\n")
 
     TestEventLogFileWriter(dir, listOf(file)).use { fileWriter ->

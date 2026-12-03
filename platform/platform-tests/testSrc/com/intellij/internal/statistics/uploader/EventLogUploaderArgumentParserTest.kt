@@ -2,16 +2,17 @@
 package com.intellij.internal.statistics.uploader
 
 import com.intellij.internal.statistic.uploader.EventLogUploaderCliParser
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class EventLogUploaderArgumentParserTest : UsefulTestCase() {
+class EventLogUploaderArgumentParserTest {
 
   private fun doTest(arguments: Array<String>, vararg expected: Pair<String, String?>) {
     val actual = EventLogUploaderCliParser.parseOptions(arguments)
-    TestCase.assertEquals(hashMapOf(*expected), actual)
+    assertEquals(hashMapOf(*expected), actual)
   }
 
+  @Test
   fun test_parsing_all_arguments() {
     doTest(
       arrayOf("--bucket", "123", "--recorder", "FUS", "--test", "--device", "12345", "--url", "http://some.url", "--internal"),
@@ -24,6 +25,7 @@ class EventLogUploaderArgumentParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_next_option_instead_of_value() {
     doTest(
       arrayOf("--bucket", "123", "--recorder", "FUS", "--test", "--device", "12345", "--url", "--internal"),
@@ -36,6 +38,7 @@ class EventLogUploaderArgumentParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_end_instead_of_value() {
     doTest(
       arrayOf("--bucket", "123", "--recorder", "FUS", "--test", "--device", "12345", "--url"),
@@ -47,6 +50,7 @@ class EventLogUploaderArgumentParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_two_values() {
     doTest(
       arrayOf("--bucket", "123", "--recorder", "FUS", "--test", "--device", "12345", "6789"),
@@ -57,6 +61,7 @@ class EventLogUploaderArgumentParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_first_value() {
     doTest(
       arrayOf("12345", "--bucket", "123", "--recorder", "FUS", "--test", "--device", "12345"),

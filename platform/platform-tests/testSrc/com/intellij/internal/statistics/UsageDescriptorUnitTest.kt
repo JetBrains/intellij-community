@@ -2,16 +2,18 @@
 package com.intellij.internal.statistics
 
 import com.intellij.internal.statistic.beans.MetricEvent
-import com.intellij.testFramework.HeavyPlatformTestCase
-import org.junit.Assert
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
 
-class UsageDescriptorUnitTest : HeavyPlatformTestCase() {
+@TestApplication
+class UsageDescriptorUnitTest {
 
   @Test
   fun `test compare usage descriptor`() {
-    Assert.assertEquals(MetricEvent("abcd"), MetricEvent("abcd"))
-    Assert.assertNotEquals(MetricEvent("abcd"), MetricEvent("efgh"))
-    Assert.assertNotEquals(MetricEvent("ijkl"), MetricEvent("efgh"))
+    assertEquals(MetricEvent("abcd"), MetricEvent("abcd"))
+    assertNotEquals(MetricEvent("abcd"), MetricEvent("efgh"))
+    assertNotEquals(MetricEvent("ijkl"), MetricEvent("efgh"))
   }
 }

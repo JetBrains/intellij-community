@@ -7,27 +7,32 @@ import com.intellij.featureStatistics.GroupDescriptor
 import com.intellij.featureStatistics.ProductivityFeaturesProvider
 import com.intellij.featureStatistics.ProductivityFeaturesTest
 import com.intellij.internal.statistic.eventLog.FeatureUsageData
+import com.intellij.openapi.Disposable
+import com.intellij.testFramework.junit5.TestDisposable
 import com.jetbrains.fus.reporting.api.ValidationResultType
 import com.intellij.internal.statistic.eventLog.validator.rules.EventContext
 import com.intellij.internal.statistic.eventLog.validator.rules.impl.CustomValidationRule
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.testFramework.registerExtension
-import junit.framework.TestCase
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class ProductivityValidatorTest : ProductivityFeaturesTest() {
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private fun doValidateEventData(validator: CustomValidationRule, name: String, eventData: FeatureUsageData) {
     val context = EventContext.create("event_id", eventData.build())
     val data = context.eventData[name] as String
-    TestCase.assertEquals(ValidationResultType.ACCEPTED, validator.validate(data, context))
+    assertEquals(ValidationResultType.ACCEPTED, validator.validate(data, context))
   }
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun registerTestProductivityFeatureProvider() {
     ApplicationManager.getApplication().registerExtension(
       ProductivityFeaturesProvider.EP_NAME, TestProductivityFeatureProvider(),
-      testRootDisposable
+      disposable
     )
   }
 

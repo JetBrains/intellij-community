@@ -1,7 +1,8 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.internal.ml
 
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertEquals
 
 class FeatureMappersTest {
@@ -61,9 +62,11 @@ class FeatureMappersTest {
     assertEquals(0.0, mapper1.asArrayValue(null))
   }
 
-  @Test(expected = InconsistentMetadataException::class)
+  @Test
   fun `categorical feature should declare categories`() {
-    categoricalWithOther.createMapper(null)
+    assertThrows<InconsistentMetadataException> {
+      categoricalWithOther.createMapper(null)
+    }
   }
 
   @Test
@@ -102,19 +105,25 @@ class FeatureMappersTest {
     assertEquals(10.0, mapper.asArrayValue("1E1"))
   }
 
-  @Test(expected = InconsistentMetadataException::class)
+  @Test
   fun `float feature without undefined should not create undefined mapper`() {
-    floatWithoutUndefined.createMapper(Feature.UNDEFINED)
+    assertThrows<InconsistentMetadataException> {
+      floatWithoutUndefined.createMapper(Feature.UNDEFINED)
+    }
   }
 
-  @Test(expected = InconsistentMetadataException::class)
+  @Test
   fun `categorical feature should notice unexpected other`() {
-    simpleCategoricalFeature.createMapper(CategoricalFeature.OTHER)
+    assertThrows<InconsistentMetadataException> {
+      simpleCategoricalFeature.createMapper(CategoricalFeature.OTHER)
+    }
   }
 
-  @Test(expected = InconsistentMetadataException::class)
+  @Test
   fun `categorical feature should notice unexpected undefined`() {
-    categoricalWithOther.createMapper(Feature.UNDEFINED)
+    assertThrows<InconsistentMetadataException> {
+      categoricalWithOther.createMapper(Feature.UNDEFINED)
+    }
   }
 
   @Test

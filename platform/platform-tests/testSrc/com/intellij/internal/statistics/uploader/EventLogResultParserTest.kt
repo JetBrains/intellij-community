@@ -13,26 +13,31 @@ import com.intellij.internal.statistic.uploader.events.ExternalUploadFinishedEve
 import com.intellij.internal.statistic.uploader.events.ExternalUploadSendEvent
 import com.intellij.internal.statistic.uploader.events.ExternalUploadStartedEvent
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.testFramework.UsefulTestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 import java.io.File
 
-class EventLogResultParserTest : UsefulTestCase() {
+class EventLogResultParserTest {
   private val OLD_VERSION_RECORDER = "FUS"
   private val OLD_VERSION = 0
 
   private val RECORDER = "ABC"
   private val VERSION = 1
 
+  @Test
   fun test_parse_start_event_old_version() {
     assertEquals(ExternalUploadStartedEvent(1583419425124, OLD_VERSION_RECORDER), deserialize("1583419425124 STARTED", OLD_VERSION))
     assertEquals(ExternalUploadStartedEvent(1583317425114, OLD_VERSION_RECORDER), deserialize("1583317425114 STARTED", OLD_VERSION))
   }
 
+  @Test
   fun test_parse_start_event() {
     assertEquals(ExternalUploadStartedEvent(1583419425124, RECORDER), deserialize("1583419425124 STARTED ABC", VERSION))
     assertEquals(ExternalUploadStartedEvent(1583317425114, RECORDER), deserialize("1583317425114 STARTED ABC", VERSION))
   }
 
+  @Test
   fun test_parse_send_event_old_version() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 2, 1, 10, emptyList(), emptyList(), OLD_VERSION_RECORDER),
@@ -56,6 +61,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 2, 1, 10, emptyList(), emptyList(), RECORDER),
@@ -79,6 +85,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_with_files_hashes_old_version() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 2, 1, 10, listOf("path_to_file1", "path_to_file2"), emptyList(), OLD_VERSION_RECORDER),
@@ -90,6 +97,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_with_files_hashes() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 2, 1, 10, listOf("path_to_file1", "path_to_file2"), emptyList(), RECORDER),
@@ -101,6 +109,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_with_errors_old_version() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 1, 1, 10, emptyList(), emptyList(), OLD_VERSION_RECORDER),
@@ -128,6 +137,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_with_errors() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 1, 1, 10, emptyList(), emptyList(), RECORDER),
@@ -155,6 +165,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_with_paths_and_errors_old_version() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 1, 3, 10, arrayListOf("path_to_file1"), arrayListOf(1, 5, 400), OLD_VERSION_RECORDER),
@@ -162,6 +173,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_with_paths_and_errors() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 1, 3, 10, arrayListOf("path_to_file1"), arrayListOf(1, 5, 400), RECORDER),
@@ -169,6 +181,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_finished_event_old_version() {
     assertEquals(
       ExternalUploadFinishedEvent(1583419435214, "no-arguments", OLD_VERSION_RECORDER),
@@ -192,6 +205,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_finished_event() {
     assertEquals(
       ExternalUploadFinishedEvent(1583419435214, "no-arguments", RECORDER),
@@ -215,6 +229,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_error_event_old_version() {
     assertEquals(
       ExternalSystemErrorEvent(1583419435214, "com.jetbrains.SomeException", OLD_VERSION_RECORDER),
@@ -222,6 +237,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_error_event() {
     assertEquals(
       ExternalSystemErrorEvent(1583419435214, "com.jetbrains.SomeException", RECORDER),
@@ -229,6 +245,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_finished_event_failed_old_version() {
     assertNull(deserialize("FINISHED", OLD_VERSION))
     assertNull(deserialize("FINISHED multi word message", OLD_VERSION))
@@ -236,6 +253,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     assertNull(deserialize("FINISHED message", OLD_VERSION))
   }
 
+  @Test
   fun test_parse_finished_event_failed() {
     assertNull(deserialize("FINISHED ABC", VERSION))
     assertNull(deserialize("FINISHED ABC multi word message", VERSION))
@@ -243,6 +261,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     assertNull(deserialize("FINISHED ABC message", VERSION))
   }
 
+  @Test
   fun test_parse_send_event_failed_old_version() {
     assertNull(deserialize("1583419435214 SEND", OLD_VERSION))
     assertNull(deserialize("1583419435214 SEND 2", OLD_VERSION))
@@ -253,6 +272,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     assertNull(deserialize("SEND 2 3 4", OLD_VERSION))
   }
 
+  @Test
   fun test_parse_send_event_failed() {
     assertNull(deserialize("1583419435214 SEND ABC", VERSION))
     assertNull(deserialize("1583419435214 SEND ABC 2", VERSION))
@@ -263,6 +283,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     assertNull(deserialize("SEND ABC 2 3 4", VERSION))
   }
 
+  @Test
   fun test_parse_send_event_if_files_hashes_incorrect_old_version() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 2, 1, 10, emptyList(), emptyList(), OLD_VERSION_RECORDER),
@@ -274,6 +295,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_send_event_if_files_hashes_incorrect() {
     assertEquals(
       ExternalUploadSendEvent(1583419435214, 2, 1, 10, emptyList(), emptyList(), RECORDER),
@@ -285,18 +307,21 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_error_event_failed_old_version() {
     assertNull(deserialize("1583419435214 ERROR", OLD_VERSION))
     assertNull(deserialize("ERROR com.jetbrains.SomeException", OLD_VERSION))
     assertNull(deserialize("1583419435214 ERROR com.jetbrains.SomeException more.messages", OLD_VERSION))
   }
 
+  @Test
   fun test_parse_error_event_failed() {
     assertNull(deserialize("1583419435214 ERROR ABC", VERSION))
     assertNull(deserialize("ERROR ABC com.jetbrains.SomeException", VERSION))
     assertNull(deserialize("1583419435214 ERROR ABC com.jetbrains.SomeException more.messages", VERSION))
   }
 
+  @Test
   fun test_parse_unknown_event_failed_old_version() {
     assertNull(deserialize("SEN", OLD_VERSION))
     assertNull(deserialize("STARTEDD", OLD_VERSION))
@@ -316,6 +341,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     assertNull(deserialize("1583419435214 UNKNOWN 1 23 4", OLD_VERSION))
   }
 
+  @Test
   fun test_parse_unknown_event_failed() {
     assertNull(deserialize("SEN", VERSION))
     assertNull(deserialize("STARTEDD", VERSION))
@@ -352,10 +378,12 @@ class EventLogResultParserTest : UsefulTestCase() {
     assertNull(deserialize("1583419435214 UNKNOWN ABC 1 23 4", VERSION))
   }
 
+  @Test
   fun test_serialize_start_event() {
     assertEquals("1583419435214 STARTED ABC", serialize(ExternalUploadStartedEvent(1583419435214, RECORDER)))
   }
 
+  @Test
   fun test_serialize_send_event() {
     assertEquals(
       "1583419435214 SEND ABC 1 2 3 [cGF0aF90b19maWxl] []",
@@ -367,6 +395,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_serialize_send_event_without_path() {
     assertEquals(
       "1583419435214 SEND ABC 0 2 3 [] []",
@@ -374,6 +403,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_serialize_send_event_without_path_but_with_errors() {
     assertEquals(
       "1583419435214 SEND ABC 0 3 3 [] [400,1,5]",
@@ -389,6 +419,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_serialize_send_event_with_errors() {
     assertEquals(
       "1583419435214 SEND ABC 1 2 3 [cGF0aF90b19maWxl] [50,400]",
@@ -400,6 +431,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_serialize_failed_event() {
     assertEquals(
       "1583419435214 FINISHED ABC error-on-send",
@@ -427,6 +459,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_serialize_error_event() {
     assertEquals(
       "1583419435214 ERROR ABC com.jetbrains.SomeException",
@@ -445,6 +478,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_serialize_file_deleted_event() {
     assertEquals(
       "1583419435214 FILE_DELETED ABC SEND_REJECTED 2048 5000 7 RELEASE",
@@ -456,6 +490,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_file_deleted_event() {
     assertEquals(
       ExternalUploadFileDeletedEvent(1583419435214, FileDeletionCause.SEND_REJECTED, 2048, 5000, 7, EventLogBuildType.RELEASE, RECORDER),
@@ -467,6 +502,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_file_deleted_event_failed() {
     assertNull(deserialize("1583419435214 FILE_DELETED ABC SEND_REJECTED", VERSION))
     assertNull(deserialize("1583419435214 FILE_DELETED ABC SEND_REJECTED 2048 5000 7", VERSION))
@@ -499,6 +535,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun test_parse_external_send_started_result_file_old_version() {
     doTestParseOldFile(
       "1583419435214 STARTED",
@@ -506,6 +543,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_started_result_file() {
     doTestParseFile(
       "1583419435214 STARTED ABC",
@@ -513,6 +551,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_succeed_result_file_old_version() {
     doTestParseOldFile(
       "1583419435214 STARTED\n1583419435234 SEND 1 2 3",
@@ -521,6 +560,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_succeed_result_file() {
     doTestParseFile(
       "1583419435214 STARTED ABC\n1583419435234 SEND ABC 1 2 3",
@@ -529,6 +569,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_failed_result_file_old_version() {
     doTestParseOldFile(
       "1583419435214 STARTED\n1583419435218 FINISHED error-on-send",
@@ -537,6 +578,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_failed_result_file() {
     doTestParseFile(
       "1583419435214 STARTED ABC\n1583419435218 FINISHED ABC error-on-send",
@@ -545,6 +587,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_ending_lineseparator_old_version() {
     doTestParseOldFile(
       "1583419435218 STARTED\n",
@@ -552,6 +595,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_ending_lineseparator() {
     doTestParseFile(
       "1583419435218 STARTED ACB\n",
@@ -559,6 +603,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_multiple_lineseparators_old_version() {
     doTestParseOldFile(
       "1583419435218 STARTED\n\n\n",
@@ -566,6 +611,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_multiple_lineseparators() {
     doTestParseFile(
       "1583419435218 STARTED ABC\n\n\n",
@@ -573,6 +619,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_multiple_events_including_invalid_old_version() {
     doTestParseOldFile(
       "1583419435218 STARTED\n1583419435219 UNKNOWN\n1583419435220 FINISHED error",
@@ -581,6 +628,7 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_multiple_events_including_invalid() {
     doTestParseFile(
       "1583419435218 STARTED ABC\n1583419435219 UNKNOWN ABC\n1583419435220 FINISHED ABC error",
@@ -589,46 +637,55 @@ class EventLogResultParserTest : UsefulTestCase() {
     )
   }
 
+  @Test
   fun test_parse_external_send_with_invalid_event_old_version() {
     doTestParseOldFile("UNKNOWN")
   }
 
+  @Test
   fun test_parse_external_send_with_invalid_event() {
     doTestParseFile("UNKNOWN")
   }
 
+  @Test
   fun test_parse_external_send_started_without_timestamp_old_version() {
     doTestParseOldFile(
       "STARTED"
     )
   }
 
+  @Test
   fun test_parse_external_send_started_without_timestamp() {
     doTestParseFile(
       "STARTED"
     )
   }
 
+  @Test
   fun test_parse_external_send_multiple_events_without_timestamp_old_version() {
     doTestParseOldFile(
       "STARTED\nSEND 1 2 3"
     )
   }
 
+  @Test
   fun test_parse_external_send_multiple_events_without_timestamp() {
     doTestParseFile(
       "STARTED\nSEND 1 2 3"
     )
   }
 
+  @Test
   fun test_parse_external_send_with_empty_file_old_version() {
     doTestParseOldFile("")
   }
 
+  @Test
   fun test_parse_external_send_with_empty_file() {
     doTestParseFile("")
   }
 
+  @Test
   fun test_parse_external_send_with_multiple_recorders() {
     doTestParseFile(
       "1583419435214 STARTED ALL\n1583419435218 FINISHED ABC error-on-send\n1583419436818 FINISHED DEF",

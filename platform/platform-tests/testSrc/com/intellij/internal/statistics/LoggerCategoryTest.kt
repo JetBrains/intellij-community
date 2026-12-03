@@ -3,11 +3,14 @@ package com.intellij.internal.statistics
 
 import com.intellij.openapi.diagnostic.JulLogger
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 import java.util.logging.Logger
 
-class LoggerCategoryTest : BasePlatformTestCase() {
+@TestApplication
+class LoggerCategoryTest {
 
+  @Test
   fun testFileLoggerCategory() {
     val julLogger = logger as JulLogger
     // Not the best way to get logger category, but I don't want to expose any properties for this test

@@ -1,16 +1,17 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.internal;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DumpTestEnvironmentTest {
   @Test
   public void testSecretParameters() {
-    Assert.assertTrue(isSecretParameter("bla-token"));
-    Assert.assertTrue(isSecretParameter("bla.secret.param"));
-    Assert.assertTrue(isSecretParameter("idea.pasSword"));
-    Assert.assertTrue(isSecretParameter("npm.auth.KEY"));
+    assertTrue(isSecretParameter("bla-token"));
+    assertTrue(isSecretParameter("bla.secret.param"));
+    assertTrue(isSecretParameter("idea.pasSword"));
+    assertTrue(isSecretParameter("npm.auth.KEY"));
   }
 
   private static boolean isSecretParameter(String name) {

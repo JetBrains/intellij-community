@@ -2,8 +2,8 @@
 package com.intellij.internal.statistics.utils
 
 import com.intellij.internal.statistic.eventLog.connection.StatisticsCachingSupplier
-import junit.framework.TestCase
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class StatisticsCachedConfigTest {
@@ -61,7 +61,7 @@ class StatisticsCachedConfigTest {
     catch (e: RuntimeException) {
       thrown = true
     }
-    TestCase.assertTrue(thrown)
+    assertTrue(thrown)
   }
 
 }

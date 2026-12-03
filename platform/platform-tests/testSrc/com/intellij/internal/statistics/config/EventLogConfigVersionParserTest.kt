@@ -5,9 +5,9 @@ import com.intellij.internal.statistic.config.eventLog.EventLogBuildType
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.EAP
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.RELEASE
 import com.jetbrains.fus.reporting.model.config.v4.ConfigurationBucketRange
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-class EventLogConfigVersionParserTest : EventLogConfigBaseParserTest() {
+class EventLogConfigVersionParserTest {
 
   private fun doTestNoVersion(versions: String) {
     val config = """
@@ -15,7 +15,7 @@ class EventLogConfigVersionParserTest : EventLogConfigBaseParserTest() {
   "productCode": "IU",
   "versions": [""" + versions + """]
 }"""
-    doTest(config, notExistingEndpoints = setOf("send", "metadata"))
+    doConfigParserTest(config, notExistingEndpoints = setOf("send", "metadata"))
   }
 
   private fun doTestVersion(versions: String, expected: Map<String, String>,
@@ -30,7 +30,7 @@ class EventLogConfigVersionParserTest : EventLogConfigBaseParserTest() {
   "productCode": "IU",
   "versions": [""" + versions + """]
 }"""
-    doTest(config, existingConfig = buildConfig, existingEndpoints = expected)
+    doConfigParserTest(config, existingConfig = buildConfig, existingEndpoints = expected)
   }
 
   //region Endpoints with invalid versions

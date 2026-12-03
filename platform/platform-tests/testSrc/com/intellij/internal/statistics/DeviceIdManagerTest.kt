@@ -2,7 +2,7 @@
 package com.intellij.internal.statistics
 
 import com.intellij.internal.statistic.DeviceIdManager
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.Month
 import java.util.Locale

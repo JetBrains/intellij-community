@@ -13,18 +13,21 @@ import com.intellij.internal.statistic.eventLog.events.scheme.FieldDescriptor
 import com.intellij.internal.statistic.eventLog.events.scheme.GroupDescriptor
 import com.intellij.internal.statistic.eventLog.events.scheme.PluginSchemeDescriptor
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import com.jetbrains.fus.reporting.model.lion3.LogEventAction
 import com.jetbrains.fus.reporting.model.lion3.LogEventGroup
 import com.jetbrains.fus.reporting.model.metadata.EventGroupRemoteDescriptors
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.io.StringWriter
 
-internal class SerializationHelperTest : BasePlatformTestCase() {
+@TestApplication
+internal class SerializationHelperTest {
   private fun getTestDataRoot() = PlatformTestUtil.getPlatformTestDataPath() + "fus/serialization/"
 
+  @Test
   fun testSerializationGroupRemoteRule() {
     val enums = mapOf("__event_id1" to setOf("loading.config.failed", "logs.send", "metadata.loaded"),
                       "__event_id2" to setOf("metadata.updated", "metadata.load.failed", "metadata.update.failed"))
@@ -51,6 +54,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText)
   }
 
+  @Test
   fun testDeserializationGroupRemoteRule() {
     val validationRule = File(getTestDataRoot() + "SerializationGroupRemoteRule.json").readText(Charsets.UTF_8)
 
@@ -60,6 +64,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(validationRule, serializationText)
   }
 
+  @Test
   fun testSerializationGroupDescriptor() {
     val filedDescriptor = FieldDescriptor("plugin", setOf("{util#class_name}", "{util#plugin}"))
     val eventSchemeDescriptor = EventDescriptor("testEvent", setOf(filedDescriptor, filedDescriptor))
@@ -71,6 +76,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText)
   }
 
+  @Test
   fun testDeserializationGroupDescriptor() {
     val groupDescriptor = File(getTestDataRoot() + "SerializationGroupDescriptor.json").readText(Charsets.UTF_8)
 
@@ -80,6 +86,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(groupDescriptor, serializationText)
   }
 
+  @Test
   fun testSerializationFeatureUsageData() {
     val data = FeatureUsageData("FUS")
     data.addData("durationMs", 1)
@@ -92,6 +99,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText)
   }
 
+  @Test
   fun testSerializationEventGroupRemoteDescriptors() {
     val eventGroupRemoteDescriptors = EventGroupRemoteDescriptors()
 
@@ -127,6 +135,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText.toString())
   }
 
+  @Test
   fun testDeserializationEventGroupRemoteDescriptors() {
     val eventGroupRemoteDescriptors = File(getTestDataRoot() + "SerializationEventGroupRemoteDescriptors.json").readText(Charsets.UTF_8)
 
@@ -136,6 +145,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(eventGroupRemoteDescriptors, serializationText)
   }
 
+  @Test
   fun testCustomSerializationLogEvent() {
     val logEvent = LogEvent("session", "build", "bucket", 1L, LogEventGroup("id", "version"),
                             "recorderVersion", LogEventAction("id", true, mutableMapOf("string" to "any"), 2))
@@ -145,6 +155,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(serializationText, realText)
   }
 
+  @Test
   fun testCustomDeserializationLogEvent() {
     val logEvent = File(getTestDataRoot() + "CustomSerializationLogEvent.json").readText(Charsets.UTF_8)
 
@@ -154,6 +165,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(logEvent, serializationText)
   }
 
+  @Test
   fun testSerializationLogEventRecordRequest() {
     val logEvent = LogEvent("session", "build", "bucket", 1L, LogEventGroup("id", "version"),
                             "recorderVersion", LogEventAction("id", true, mutableMapOf("string" to "any"), 2))
@@ -166,6 +178,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(serializationText, realText)
   }
 
+  @Test
   fun testDeserializationLogEventRecordRequest() {
     val logEventRecordRequest = File(getTestDataRoot() + "SerializationLogEventRecordRequest.json").readText(Charsets.UTF_8)
 
@@ -175,6 +188,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(logEventRecordRequest, serializationText)
   }
 
+  @Test
   fun testSerializationEventsSchemePrimitive() {
     val filedDescriptor = FieldDescriptor("plugin", setOf("{util#class_name}", "{util#plugin}"))
     val eventSchemeDescriptor = EventDescriptor("testEvent", setOf(filedDescriptor, filedDescriptor))
@@ -188,6 +202,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText)
   }
 
+  @Test
   fun testDeserializationEventsSchemePrimitive() {
     val eventsScheme = File(getTestDataRoot() + "SerializationEventsSchemePrimitive.json").readText(Charsets.UTF_8)
 
@@ -197,6 +212,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(eventsScheme, serializationText)
   }
 
+  @Test
   fun testSerializationEventsSchemeArray() {
     val filedDescriptor = FieldDescriptor("plugin", setOf("{util#class_name}", "{util#plugin}"), dataType = FieldDataType.ARRAY)
     val eventSchemeDescriptor = EventDescriptor("testEvent", setOf(filedDescriptor, filedDescriptor))
@@ -210,6 +226,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText)
   }
 
+  @Test
   fun testSerializationAnonymizedField() {
     val anonymizedField = FieldDescriptor("test_id", setOf("{regexp#hash}"), shouldBeAnonymized = true)
     val anonymizedArray = FieldDescriptor("test_id_array", setOf("{regexp#hash}"), shouldBeAnonymized = true, dataType = FieldDataType.ARRAY)
@@ -224,6 +241,7 @@ internal class SerializationHelperTest : BasePlatformTestCase() {
     Assertions.assertEquals(realText, serializationText)
   }
 
+  @Test
   fun testDeserializationEventsSchemeArray() {
     val eventsScheme = File(getTestDataRoot() + "SerializationEventsSchemeArray.json").readText(Charsets.UTF_8)
 

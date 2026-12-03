@@ -2,14 +2,17 @@
 package com.intellij.internal.statistics.metadata.validator
 
 import com.intellij.internal.statistic.eventLog.EventLogGroup
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
+@TestApplication
+class SensitiveDataValidatorCreationTest {
   private fun doTest(content: String, build: String, vararg expected: String) {
     val validator = newValidator(content, build)
     for (exp in expected) {
       val actual = validator.getEventRules(EventLogGroup(exp, 3))
-      TestCase.assertTrue(actual.isNotEmpty())
+      assertTrue(actual.isNotEmpty())
     }
   }
 
@@ -17,10 +20,11 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     val validator = newValidator(content, build)
     for (exp in expected) {
       val actual = validator.getEventRules(EventLogGroup(exp, 3))
-      TestCase.assertTrue(actual.isEmpty())
+      assertTrue(actual.isEmpty())
     }
   }
 
+  @Test
   fun `test creating simple validator`() {
     val content = """
 {
@@ -46,6 +50,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "183.1234.31", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build`() {
     val content = """
 {
@@ -67,6 +72,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "183.1234.31", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with version`() {
     val content = """
 {
@@ -92,6 +98,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
   /**
    * Sensitive data validator doesn't take into account group version
    */
+  @Test
   fun `test creating validator with version out of range`() {
     val content = """
 {
@@ -115,6 +122,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "183.1234.31", "test.group.id")
   }
 
+  @Test
   fun `test creating validator without build and version`() {
     val content = """
 {
@@ -133,6 +141,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "183.1234.31", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build equals to from`() {
     val content = """
 {
@@ -154,6 +163,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "183.1234", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build older than from`() {
     val content = """
 {
@@ -175,6 +185,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "183.2234", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with major build older than from`() {
     val content = """
 {
@@ -196,6 +207,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "191.12", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build before from`() {
     val content = """
 {
@@ -217,6 +229,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "183.12", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with major build before from`() {
     val content = """
 {
@@ -238,6 +251,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "183.12", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build equals to to`() {
     val content = """
 {
@@ -259,6 +273,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "192.1234", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build before to`() {
     val content = """
 {
@@ -280,6 +295,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "192.12", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with major build before to`() {
     val content = """
 {
@@ -301,6 +317,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "191.12", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build after to`() {
     val content = """
 {
@@ -322,6 +339,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "192.2421", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with major build after to`() {
     val content = """
 {
@@ -343,6 +361,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "202.124", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build between from and to`() {
     val content = """
 {
@@ -365,6 +384,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "191.12", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with major build between from and to`() {
     val content = """
 {
@@ -387,6 +407,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "201.42", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with multiple ranges`() {
     val content = """
 {
@@ -412,6 +433,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTest(content, "201.42", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build before range`() {
     val content = """
 {
@@ -434,6 +456,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "183.42", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with major build before range`() {
     val content = """
 {
@@ -456,6 +479,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "181.42", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build after range`() {
     val content = """
 {
@@ -478,6 +502,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "202.421", "test.group.id")
   }
 
+  @Test
   fun `test creating validator with build major after range`() {
     val content = """
 {
@@ -500,6 +525,7 @@ class SensitiveDataValidatorCreationTest : BaseSensitiveDataValidatorTest() {
     doTestNotContains(content, "203.41", "test.group.id")
   }
 
+  @Test
   fun `test creating validator when from and to are not set`() {
     val content = """
 {

@@ -1,19 +1,26 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.statistics;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.psi.statistics.StatisticsInfo;
 import com.intellij.psi.statistics.StatisticsManager;
 import com.intellij.psi.statistics.impl.StatisticsManagerImpl;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import org.jetbrains.annotations.NonNls;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class StatisticsManagerTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class StatisticsManagerTest {
   @NonNls private static final String TEST_CONTEXT = "testContext";
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    ((StatisticsManagerImpl)StatisticsManager.getInstance()).enableStatistics(getTestRootDisposable());
+  @BeforeEach
+  void setUp(@TestDisposable Disposable testRootDisposable) {
+    ((StatisticsManagerImpl)StatisticsManager.getInstance()).enableStatistics(testRootDisposable);
   }
 
   private static void incUseCount(String value, int times) {
@@ -26,6 +33,7 @@ public class StatisticsManagerTest extends LightPlatformTestCase {
     return StatisticsManager.getInstance().getUseCount(new StatisticsInfo(TEST_CONTEXT, value));
   }
 
+  @Test
   public void testIncUseCount() {
     incUseCount("b", 1);
     assertEquals(1, getUseCount("b"));
@@ -36,12 +44,14 @@ public class StatisticsManagerTest extends LightPlatformTestCase {
     assertEquals(1, getUseCount("c"));
   }
 
+  @Test
   public void testFlexibility() {
     incUseCount("b", 100);
     incUseCount("c", 4);
     assertTrue(getUseCount("c") > getUseCount("b"));
   }
 
+  @Test
   public void testReturn() {
     incUseCount("b", 100);
     incUseCount("c", 4);
@@ -51,6 +61,7 @@ public class StatisticsManagerTest extends LightPlatformTestCase {
     assertTrue(getUseCount("c") < getUseCount("b"));
   }
 
+  @Test
   public void testRecency() {
     int limit = StatisticsManager.RECENCY_OBLIVION_THRESHOLD;
     StatisticsManager m = StatisticsManager.getInstance();
@@ -64,10 +75,12 @@ public class StatisticsManagerTest extends LightPlatformTestCase {
     assertEquals(Integer.MAX_VALUE, m.getLastUseRecency(new StatisticsInfo("anotherContext", "value0")));
   }
 
+  @Test
   public void testBadHashValue() {
     StatisticsManager.getInstance().getUseCount(new StatisticsInfo("MVFOFVB", ""));
   }
 
+  @Test
   public void testClearStatistics() {
     incUseCount("b", 5);
     assertEquals(5, getUseCount("b"));

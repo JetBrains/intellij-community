@@ -6,19 +6,19 @@ import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.EAP
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.RELEASE
 import com.intellij.internal.statistic.config.eventLog.EventLogBuildType.UNKNOWN
 import com.jetbrains.fus.reporting.model.config.v4.ConfigurationBucketRange
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 private val BUILD_TYPES = setOf(RELEASE, EAP, UNKNOWN)
 private val ENDPOINTS = setOf("send", "metadata", "dictionary")
 
-class EventLogConfigParserTest : EventLogConfigBaseParserTest() {
+class EventLogConfigParserTest {
 
   private fun doTestVersions(versions: String,
                              existingConfig: Map<EventLogBuildType, List<ConfigurationBucketRange>> = emptyMap(),
                              notExistingConfig: Set<EventLogBuildType> = emptySet(),
                              existingEndpoints: Map<String, String> = emptyMap(),
                              notExistingEndpoints: Set<String> = emptySet()) {
-    doTest("""
+    doConfigParserTest("""
 {
   "productCode": "IU",
   "versions": [""" + versions + """]
@@ -393,7 +393,7 @@ class EventLogConfigParserTest : EventLogConfigBaseParserTest() {
     val configs = hashMapOf(
       RELEASE to arrayListOf(ConfigurationBucketRange(0, 256))
     )
-    doTest("""
+    doConfigParserTest("""
 {
   "productCode": "IU",
   "versions": [
@@ -426,7 +426,7 @@ class EventLogConfigParserTest : EventLogConfigBaseParserTest() {
     val configs = hashMapOf(
       RELEASE to arrayListOf(ConfigurationBucketRange(0, 256))
     )
-    doTest("""
+    doConfigParserTest("""
 {
   "productCode": "IU",
   "versions": [{
@@ -450,12 +450,12 @@ class EventLogConfigParserTest : EventLogConfigBaseParserTest() {
 
   @Test
   fun `test parse empty settings`() {
-    doTest("{}", emptyMap(), emptyMap())
+    doConfigParserTest("{}", emptyMap(), emptyMap())
   }
 
   @Test
   fun `test parse settings without versions`() {
-    doTest("""
+    doConfigParserTest("""
 {
   "productCode": "IU"
 }""", emptyMap(), emptyMap())
@@ -463,7 +463,7 @@ class EventLogConfigParserTest : EventLogConfigBaseParserTest() {
 
   @Test
   fun `test parse settings with empty versions`() {
-    doTest("""
+    doConfigParserTest("""
 {
   "productCode": "IU",
   "versions": []
@@ -472,7 +472,7 @@ class EventLogConfigParserTest : EventLogConfigBaseParserTest() {
 
   @Test
   fun `test parse settings with empty version object`() {
-    doTest("""
+    doConfigParserTest("""
 {
   "productCode": "IU",
   "versions": [{}]

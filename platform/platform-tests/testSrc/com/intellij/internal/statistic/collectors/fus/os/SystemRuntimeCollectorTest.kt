@@ -2,13 +2,14 @@
 package com.intellij.internal.statistic.collectors.fus.os
 
 import com.intellij.ReviseWhenPortedToJDK
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-class SystemRuntimeCollectorTest : BareTestFixtureTestCase() {
+@TestApplication
+class SystemRuntimeCollectorTest {
   @OptIn(LowLevelLocalMachineAccess::class)
   @Test
   fun smoke() {

@@ -7,27 +7,30 @@ import com.intellij.internal.statistic.eventLog.validator.storage.ValidationTest
 import com.intellij.internal.statistic.eventLog.validator.storage.persistence.EventLogMetadataSettingsPersistence
 import com.intellij.internal.statistic.eventLog.validator.storage.persistence.EventsSchemePathSettings
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Paths
 
-internal class ValidationTestGroupStorageTest : ValidationRulesBaseStorageTest() {
+@TestApplication
+internal class ValidationTestGroupStorageTest {
+  private val storageFixture = validationRulesStorageFixture()
 
   @Test
   fun testAddGroupValidationRules() {
-    val storageForTest = ValidationTestRulesPersistedStorage.getTestStorage(recorderId, true)!!
-    storageForTest.addTestGroup(GroupValidationTestRule(groupId, false))
+    val storageForTest = ValidationTestRulesPersistedStorage.getTestStorage(TEST_RECORDER_ID, true)!!
+    storageForTest.addTestGroup(GroupValidationTestRule(TEST_GROUP_ID, false))
 
-    val groupRules = storageForTest.getGroupRules(groupId)
+    val groupRules = storageForTest.getGroupRules(TEST_GROUP_ID)
     assertThat(groupRules).isNotNull
     assertThat(groupRules!!.getEventDataRules()).isEmpty()
   }
 
   @Test
   fun testAddGroupWithCustomRules() {
-    val storageForTest = ValidationTestRulesPersistedStorage.getTestStorage(recorderId, true)!!
+    val storageForTest = ValidationTestRulesPersistedStorage.getTestStorage(TEST_RECORDER_ID, true)!!
     storageForTest.addTestGroup(GroupValidationTestRule(
-      groupId,
+      TEST_GROUP_ID,
       true,
       "{\n" +
       "      \"event_id\" : [ \"{enum:RunSelectedBuild|RunTargetAction}\" ],\n" +
@@ -36,7 +39,7 @@ internal class ValidationTestGroupStorageTest : ValidationRulesBaseStorageTest()
       "      }\n" +
       "    }"
     ))
-    val groupRules = storageForTest.getGroupRules(groupId)
+    val groupRules = storageForTest.getGroupRules(TEST_GROUP_ID)
     assertThat(groupRules).isNotNull
     assertThat(groupRules!!.getEventDataRules()).isNotEmpty
   }
@@ -46,24 +49,25 @@ internal class ValidationTestGroupStorageTest : ValidationRulesBaseStorageTest()
     val fileName = "default_rules_storage_test.server.json"
     val file = Paths.get("${PlatformTestUtil.getPlatformTestDataPath()}fus/metadata/storage/$fileName")
     EventLogMetadataSettingsPersistence.getInstance().setPathSettings(
-      recorderId,
+      TEST_RECORDER_ID,
       EventsSchemePathSettings(file.toAbsolutePath().toString(), true)
     )
-    val storageForTest = ValidationTestRulesPersistedStorage.getTestStorage(recorderId, true)!!
+    val storageForTest = ValidationTestRulesPersistedStorage.getTestStorage(TEST_RECORDER_ID, true)!!
     storageForTest.update()
 
     assertThat(storageForTest.hasCustomPathMetadata()).isTrue
     assertThat(storageForTest.getGroupValidators("server.test.group")).isNotNull
   }
 
+  @Test
   fun testCleanup() {
-    val storageForTest1 = ValidationTestRulesPersistedStorage.getTestStorage(recorderId, true)!!
-    storageForTest1.addTestGroup(GroupValidationTestRule(groupId, false))
-    val storageForTest2 = ValidationTestRulesPersistedStorage.getTestStorage(secondRecorderId, true)!!
-    storageForTest2.addTestGroup(GroupValidationTestRule(groupId, false))
+    val storageForTest1 = ValidationTestRulesPersistedStorage.getTestStorage(TEST_RECORDER_ID, true)!!
+    storageForTest1.addTestGroup(GroupValidationTestRule(TEST_GROUP_ID, false))
+    val storageForTest2 = ValidationTestRulesPersistedStorage.getTestStorage(SECOND_TEST_RECORDER_ID, true)!!
+    storageForTest2.addTestGroup(GroupValidationTestRule(TEST_GROUP_ID, false))
 
-    ValidationTestRulesPersistedStorage.cleanupAll(listOf(recorderId, secondRecorderId))
-    assertThat(storageForTest1.getGroupRules(groupId)).isNull()
-    assertThat(storageForTest2.getGroupRules(groupId)).isNull()
+    ValidationTestRulesPersistedStorage.cleanupAll(listOf(TEST_RECORDER_ID, SECOND_TEST_RECORDER_ID))
+    assertThat(storageForTest1.getGroupRules(TEST_GROUP_ID)).isNull()
+    assertThat(storageForTest2.getGroupRules(TEST_GROUP_ID)).isNull()
   }
 }
