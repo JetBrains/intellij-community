@@ -21,13 +21,15 @@ import java.nio.file.Path
 
 /**
  * Backs one project's layer, stored in `.jetbrains/project.settings.json` and its locality siblings, and applied to the
- * project context. The service watches the files from its creation at the project open, also a file that is still
- * missing. The vault persists the writes through [writeData] after a debounce (ADR 0061), and a file is created on
- * its first write (ADR 0152). A project with no base path, such as the default project, has no files, so its saves
- * are dropped (ADR 0122).
+ * project context. It is the default [ProjectLayerProviderDelegate] of the project. The service watches the files from
+ * its creation at the project open, also a file that is still missing. While a [SupersedingProjectLayerProviderDelegate]
+ * is registered, a change of a file pushes nothing (ADR 00SB2Z). The vault persists the writes through [writeData]
+ * after a debounce (ADR 0061), and a file is created on its first write (ADR 0152). A project with no base path, such
+ * as the default project, has no files, so its saves are dropped (ADR 0122).
  */
 @Service(Service.Level.PROJECT)
-internal class ProjectLayerService(private val project: Project, scope: CoroutineScope) : BaseLayerService(scope) {
+internal class ProjectLayerService(private val project: Project, scope: CoroutineScope) :
+  BaseLayerService(scope), ProjectLayerProviderDelegate {
   private val projectContext = ProjectSettingsContext(project)
 
   override val providerClass: Class<out LayerProvider> = ProjectLayerProvider::class.java
@@ -36,7 +38,10 @@ internal class ProjectLayerService(private val project: Project, scope: Coroutin
     scope.launch {
       for (locality in localities) {
         val file = configFile(locality) ?: continue
-        watchConfigFile(this@ProjectLayerService, file) { refresh(projectContext, locality) }
+        watchConfigFile(this@ProjectLayerService, file) {
+          // The watcher can fire after the disposal of the project and before it stops, and a disposed container throws.
+          if (!project.isDisposed && !ProjectLayerProviderDelegate.isSuperseded(project)) refresh(projectContext, locality)
+        }
       }
     }
   }

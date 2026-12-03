@@ -41,7 +41,6 @@ a:com.intellij.platform.settings.v2.impl.providers.BaseLayerProvider
 - com.intellij.platform.settings.v2.LayerProvider
 - <init>():V
 - availableLocalities(com.intellij.platform.settings.v2.SettingsContext):java.util.Set
-- pf:collectFromProjects(java.util.List,kotlin.jvm.functions.Function2,kotlin.coroutines.Continuation):java.lang.Object
 - pa:service(com.intellij.platform.settings.v2.SettingsContext):com.intellij.platform.settings.v2.impl.providers.BaseLayerService
 - storageContext(com.intellij.platform.settings.v2.SettingsContext):com.intellij.platform.settings.v2.SettingsContext
 - writeData(com.intellij.platform.settings.v2.SettingsContext,com.intellij.platform.settings.v2.LayerLocality,java.util.Map,kotlin.coroutines.Continuation):java.lang.Object

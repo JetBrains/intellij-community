@@ -3,9 +3,6 @@ package com.intellij.platform.settings.v2.impl.providers
 
 // @spec ../../../../../../../../../spec/file-layers.spec.md
 
-import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.project.Project
-import com.intellij.platform.settings.v2.LayerData
 import com.intellij.platform.settings.v2.LayerLocality
 import com.intellij.platform.settings.v2.LayerProvider
 import com.intellij.platform.settings.v2.SaveResult
@@ -31,19 +28,4 @@ abstract class BaseLayerProvider : LayerProvider {
   // No service means the project of the storage context is closed, so there is nothing left to store into.
   override suspend fun writeData(storageContext: SettingsContext, locality: LayerLocality, slices: Map<SettingsContext, MapValue>): SaveResult =
     service(storageContext)?.writeData(storageContext, locality, slices) ?: SaveResult.DROPPED
-
-  /**
-   * Requests the layer data of every project in [projects] concurrently and flattens the results. It is for a provider
-   * whose data spans many per-project services. See [collectIsolatedInParallel] for the isolation of a failure. A
-   * failed project is logged as an error.
-   */
-  protected suspend fun collectFromProjects(
-    projects: List<Project>,
-    request: suspend (Project) -> List<LayerData>,
-  ): List<LayerData> =
-    collectIsolatedInParallel(projects, { project, e -> LOG.error("Failed to load settings for project '${project.name}'", e) }, request)
-
-  private companion object {
-    private val LOG = logger<BaseLayerProvider>()
-  }
 }

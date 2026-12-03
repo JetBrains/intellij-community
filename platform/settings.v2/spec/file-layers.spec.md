@@ -9,6 +9,7 @@ targets:
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/AppLayerService.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/ProjectLayerProvider.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/ProjectLayerService.kt
+  - ../shared/src/com/intellij/platform/settings/v2/impl/providers/ProjectLayerProviderDelegate.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/BaseLayerProvider.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/BaseLayerService.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/JsonConfigFile.kt
@@ -75,6 +76,12 @@ This table maps each layer and locality to its file. The requirements below defi
 - The project layer must store in `<basePath>/.jetbrains/project.settings.json` and its locality siblings. It takes
   writes at the project context only. See [ADR 0157](../adr/0157-the-project-layer-stores-its-files-in-the-jetbrains-directory-under-the-base-path.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsConfigFileCreationTest.kt
+- The project layer must take its layers from the project layer delegate of the project and give it each save. The
+  default delegate uses the project config files. A product mode can register a superseding delegate for a project,
+  and the project layer then reads, writes and watches no project config file. A project save that is pending when a
+  superseding delegate is registered must go to that delegate, so the config file does not get it. See
+  [ADR 00SB2Z](../adr/00SB2Z-every-product-mode-loads-its-own-project-scope-and-the-project-provider-decides-the-source.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/ProjectLayerDelegateTest.kt
 - A save of the project layer for a project with no base path must be dropped, with a warning that holds the
   dropped settings as JSON. See [ADR 0122](../adr/0122-a-save-to-a-storage-context-that-does-not-exist-is-dropped.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsNotOpenProjectTest.kt
