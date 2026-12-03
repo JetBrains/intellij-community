@@ -5,8 +5,12 @@ import com.intellij.driver.client.Remote
 import com.intellij.driver.model.OnDispatcher
 import org.jetbrains.annotations.ApiStatus
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.TimeSource
 
 private val suppressed = ThreadLocal.withInitial { false }
+private val pauseNanos = ThreadLocal.withInitial { 0L }
+private val insidePause = ThreadLocal.withInitial { false }
 
 /**
  * Runs [action] without the pause on the indicators.
@@ -36,6 +40,31 @@ fun <T> withoutPauseOnIndicators(action: () -> T): T {
  */
 @ApiStatus.Internal
 fun isPauseOnIndicatorsSuppressed(): Boolean = suppressed.get()
+
+/**
+ * Runs [pause] as a pause on the indicators and adds its time to the pause time of the current thread.
+ *
+ * A wait leaves this time out of its timeout, see [waitFor].
+ * A nested call runs [pause] and leaves the time to the outer call.
+ */
+@ApiStatus.Internal
+fun <T> countAsPauseOnIndicators(pause: () -> T): T {
+  if (insidePause.get()) return pause()
+  insidePause.set(true)
+  val start = TimeSource.Monotonic.markNow()
+  try {
+    return pause()
+  }
+  finally {
+    pauseNanos.set(pauseNanos.get() + start.elapsedNow().inWholeNanoseconds)
+    insidePause.set(false)
+  }
+}
+
+/**
+ * The total time the current thread has spent in [countAsPauseOnIndicators].
+ */
+internal fun pauseOnIndicatorsTime(): Duration = pauseNanos.get().nanoseconds
 
 /**
  * Waits until no opened project shows an indicator or is in dumb mode.

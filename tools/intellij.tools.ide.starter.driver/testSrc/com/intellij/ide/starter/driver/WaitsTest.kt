@@ -1,6 +1,7 @@
 package com.intellij.ide.starter.driver
 
 import com.intellij.driver.sdk.WaitForException
+import com.intellij.driver.sdk.countAsPauseOnIndicators
 import com.intellij.driver.sdk.waitAny
 import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitForOne
@@ -51,6 +52,30 @@ internal class WaitsTest {
 
     assertEquals(1, checks.get())
     assertEquals("Timeout(0s): connection starts. Actual: starting", failure.message)
+  }
+
+  @Test
+  fun `waitFor does not count the pause on the indicators against its timeout`() {
+    // a Driver call pauses on the indicators before it runs, as when the IDE reindexes during the wait
+    val reads = AtomicInteger()
+
+    val result = waitFor(timeout = 200.milliseconds, interval = 1.milliseconds,
+                         getter = {
+                           countAsPauseOnIndicators { Thread.sleep(500) }
+                           reads.incrementAndGet()
+                         },
+                         checker = { it == 2 })
+
+    assertEquals(2, result)
+  }
+
+  @Test
+  fun `waitFor counts the time of the getter outside the pause on the indicators`() {
+    assertThrows<WaitForException> {
+      waitFor(timeout = 200.milliseconds, interval = 1.milliseconds,
+              getter = { Thread.sleep(300) },
+              checker = { false })
+    }
   }
 
   @Test
