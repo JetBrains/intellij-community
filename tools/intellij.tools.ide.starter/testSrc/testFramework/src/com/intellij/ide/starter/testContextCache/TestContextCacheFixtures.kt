@@ -9,6 +9,7 @@ import com.intellij.ide.starter.models.VMOptions
 import com.intellij.ide.starter.path.GlobalPaths
 import com.intellij.ide.starter.path.IDEDataPaths
 import com.intellij.ide.starter.project.LocalProjectInfo
+import com.intellij.tools.ide.performanceTesting.commands.SdkObject
 import com.intellij.util.system.OS
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
@@ -54,6 +55,7 @@ fun createDummyTestContext(
   testHome: Path,
   projectHome: Path = testHome.resolve("project-home").createDirectories(),
   sharedSystemDir: Path? = null,
+  sdk: SdkObject? = null,
 ): IDETestContext {
   testHome.createDirectories()
   return IDETestContext(
@@ -65,6 +67,7 @@ fun createDummyTestContext(
         projectDir = testHome.resolve("project-under-test").createDirectories(),
         isReusable = true,
       ),
+      sdk = sdk,
     ).useRelease(),
     testName = testName,
     _resolvedProjectHome = projectHome,

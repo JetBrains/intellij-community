@@ -11,13 +11,24 @@ import com.intellij.ide.starter.path.IDEDataPaths
 import com.intellij.ide.starter.project.NoProject
 import com.intellij.ide.starter.testContextCache.utils.ProjectFilesRestorer
 import com.intellij.ide.starter.utils.createInMemoryDirectory
+import com.intellij.tools.ide.performanceTesting.commands.SdkObject
 import com.intellij.tools.ide.util.common.logOutput
 import com.intellij.util.io.copyRecursively
 import org.jetbrains.annotations.ApiStatus
+import org.w3c.dom.Document
+import org.w3c.dom.Element
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
 import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.createParentDirectories
 import kotlin.io.path.deleteRecursively
+import kotlin.io.path.inputStream
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.outputStream
 import kotlin.io.path.relativeTo
 
 /**
@@ -52,6 +63,9 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
    */
   private val projectFilesVfsRefreshPending = AtomicBoolean(false)
 
+  /** The current test context that [createCurrentTestContext] created last. */
+  private var lastCurrentTestContext: IDETestContext? = null
+
   /**
    * Creates a current test context over this entry, in the directory [contextDirName].
    *
@@ -59,8 +73,10 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
    * The returned context uses the test home of the test class, for example
    * `out/ide-tests/tests/IU-LOCAL/SearchEverywhereUiTest/config`. It gets a copy of `config`, `plugins`, and the VM
    * options of [testContext], and it shares the `system` directory of [testContext].
+   * The copy of `config` holds the SDK of the test case from the context before, see [keepTestCaseSdk].
    */
   fun createCurrentTestContext(contextDirName: String): IDETestContext {
+    lastCurrentTestContext?.let(::keepTestCaseSdk)
     val cachedContext = testContext
     val currentTestContext = when (cachedContext) {
       is IDERemDevTestContext -> {
@@ -73,7 +89,43 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
       else -> cachedContext.copyIntoCurrentTestContext(contextDirName)
     }
     currentTestContext.overrideOwnDirectories()
+    lastCurrentTestContext = currentTestContext
     return currentTestContext
+  }
+
+  /**
+   * Adds the SDK of the test case from the `config` of [previous] to the `config` of [testContext], if it has no such SDK.
+   *
+   * `%setupSDK` registers the SDK only in the `config` of its test. The project model in the shared `system` directory
+   * keeps the name of the SDK. Without the SDK in `config`, the IDE looks for the SDK and sets it up on the EDT.
+   */
+  private fun keepTestCaseSdk(previous: IDETestContext) {
+    val sdk = testContext.testCase.sdk ?: return
+    val source = previous.paths.configDir.resolve(JDK_TABLE_PATH)
+    if (!source.isRegularFile()) {
+      logKeptNoSdk(sdk, "${previous.paths.testHome} has no $JDK_TABLE_PATH")
+      return
+    }
+    val target = testContext.paths.configDir.resolve(JDK_TABLE_PATH)
+    val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+    val table = if (target.isRegularFile()) target.inputStream().use(builder::parse) else builder.newDocument()
+    if (table.jdks().any { it.isSdk(sdk) }) return
+    val jdk = source.inputStream().use(builder::parse).jdks().firstOrNull { it.isSdk(sdk) }
+    if (jdk == null) {
+      logKeptNoSdk(sdk, "$JDK_TABLE_PATH of ${previous.paths.testHome} has no SDK with the name ${sdk.sdkName} and the type ${sdk.sdkType}")
+      return
+    }
+    table.sdkTableComponent().appendChild(table.importNode(jdk, true))
+    target.createParentDirectories().outputStream().use {
+      TransformerFactory.newInstance().newTransformer().transform(DOMSource(table), StreamResult(it))
+    }
+    logOutput("Kept the SDK ${sdk.sdkName} of ${previous.paths.testHome} in the cached context at ${testContext.paths.testHome}")
+  }
+
+  /** Logs why the cached context did not get the SDK, so the IDE of the next test looks for the SDK by itself. */
+  private fun logKeptNoSdk(sdk: SdkObject, reason: String) {
+    logOutput("The cached context at ${testContext.paths.testHome} keeps no SDK ${sdk.sdkName}, because $reason. " +
+              "The IDE of the next test looks for the SDK by itself.")
   }
 
   /**
@@ -115,6 +167,22 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
   }
 
   internal fun consumeProjectFilesVfsRefresh(): Boolean = projectFilesVfsRefreshPending.getAndSet(false)
+}
+
+private const val JDK_TABLE_PATH = "options/jdk.table.xml"
+
+private fun Element.childValue(tagName: String): String? = (getElementsByTagName(tagName).item(0) as? Element)?.getAttribute("value")
+
+private fun Document.jdks(): List<Element> = getElementsByTagName("jdk").let { jdks -> (0 until jdks.length).map { jdks.item(it) as Element } }
+
+private fun Element.isSdk(sdk: SdkObject): Boolean = childValue("name") == sdk.sdkName && childValue("type") == sdk.sdkType
+
+/** The `ProjectJdkTable` component of the table, created if the table has none. */
+private fun Document.sdkTableComponent(): Element {
+  val components = getElementsByTagName("component")
+  (0 until components.length).map { components.item(it) as Element }.firstOrNull { it.getAttribute("name") == "ProjectJdkTable" }?.let { return it }
+  val application = documentElement ?: createElement("application").also { appendChild(it) }
+  return createElement("component").apply { setAttribute("name", "ProjectJdkTable") }.also { application.appendChild(it) }
 }
 
 /** Creates the current test context of one IDE of this cached context: the backend, the frontend, or the monolith. */
