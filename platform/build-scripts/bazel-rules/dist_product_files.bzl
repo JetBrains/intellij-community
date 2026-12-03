@@ -222,7 +222,7 @@ dist_product_files = rule(
         "replacements": attr.string_list(doc = "`ProductProperties.appInfoXmlReplacements` as `KEY=VALUE`, in their order."),
         "build_number": attr.label(
             allow_single_file = True,
-            default = Label("@community//:build.txt"),
+            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
             doc = "The file whose text is the build number of the distribution.",
         ),
         "opened_packages": attr.label(

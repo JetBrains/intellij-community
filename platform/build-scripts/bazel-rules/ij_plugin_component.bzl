@@ -521,7 +521,7 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
     attr_aspects = ["descriptor_module", "content_modules"],
     requires = [ij_plugin_mode_reach_aspect],
     attrs = {
-        "_build_number_file": attr.label(allow_single_file = True, default = Label("@community//:build.txt")),
+        "_build_number_file": attr.label(allow_single_file = True, default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file")),
         "_force_exact_build_compatibility": attr.label(
             default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"),
             providers = [BuildSettingInfo],

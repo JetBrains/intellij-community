@@ -697,8 +697,8 @@ list of the mode `dist_stamp_class` names, and the rules place no jar of such a 
         "retain_product_descriptor": attr.bool(doc = "`PluginLayout.retainProductDescriptorForBundledPlugin`."),
         "_build_number_file": attr.label(
             allow_single_file = True,
-            default = Label("@community//:build.txt"),
-            doc = "Exactly `ij_plugin._default_ide_build_number_file`: the build number is a declared file, never a path a tool computes.",
+            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
+            doc = "The `ide_build_number` flag as a file, else `build.txt`, as `ij_plugin` reads them. The build number is a declared file, never a path a tool computes.",
         ),
         "_writer": attr.label(
             doc = """The plugin descriptor writer.
@@ -803,7 +803,7 @@ _dist_plugin_classpath_descriptor = rule(
         "retain_product_descriptor": attr.bool(),
         "_build_number_file": attr.label(
             allow_single_file = True,
-            default = Label("@community//:build.txt"),
+            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
         ),
         "_writer": attr.label(
             default = Label("//platform/build-scripts/bazel-rules:plugin_descriptor_writer"),
