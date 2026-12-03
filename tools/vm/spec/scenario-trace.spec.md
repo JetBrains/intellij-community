@@ -558,7 +558,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 
 - The reason of the daemon's first `traceFailed` record comes first in `tracesError`, before a pack or pull
   failure. It never changes the verdict either.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_trace_failure_of_the_daemon_is_the_traces_error_of_an_iteration_without_traces`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/evidence.rs (`a_trace_failure_of_the_daemon_is_the_traces_error_of_an_iteration_without_traces`)
 
 - The Linux guest installs no video encoder. The recorder carries its own, so a Linux worker records video.
   [@test] ../crates/avl-vm/src/worker/docker/tests.rs

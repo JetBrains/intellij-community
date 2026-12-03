@@ -391,8 +391,8 @@ The rest of the scenario matrix is in
   the journal.
   [@test] ../crates/avl-wire/src/runtime/tests.rs (`every_way_the_descriptor_can_be_wrong_is_its_own_refusal`)
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs (`a_changed_fake_agent_changes_no_identity_and_only_its_pushed_digest`)
-  [@test] ../crates/avl-vm/src/daemon/run/tests.rs (`push_jars_uploads_only_missing_digests`)
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`an_iteration_names_the_digests_of_the_lane_inputs`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/push.rs (`push_jars_uploads_only_missing_digests`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/warm.rs (`an_iteration_names_the_digests_of_the_lane_inputs`)
 
 - One reader reads the suite documents and the lane documents from a directory or from a zip. The zip can be the
   resource jar that the controller pushes. Both sources give the same names and the same bytes. A source with no
@@ -491,15 +491,15 @@ The rest of the scenario matrix is in
   and nothing reads them now. A missing directory is no error, and a failed removal is a note. Then the start checks
   the free space of the guest, before the supervisor start. A guest below the floor refuses the start with
   `guest_disk_full`. The check deletes nothing.
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`a_full_start_boots_polls_and_records_its_state`)
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`a_full_guest_disk_refuses_the_start_before_the_supervisor_start`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/starts.rs (`a_full_start_boots_polls_and_records_its_state`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/starts.rs (`a_full_guest_disk_refuses_the_start_before_the_supervisor_start`)
   [@test] ../crates/avl-vm/src/daemon/space/tests.rs (`the_retired_roots_go_with_one_rm_and_a_failure_is_a_note`)
   [@test] ../crates/avl-vm/src/daemon/space/tests.rs (`below_the_floor_the_run_is_refused_with_the_command_that_finds_the_culprit`)
 
 - The run of the lane daemon starts in its state directory. Before the supervisor start, the daemon start makes that
   directory and the directory of the guest agent. Then it removes the state file of the previous daemon.
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`a_full_start_boots_polls_and_records_its_state`)
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`the_start_removes_the_state_file_of_the_previous_daemon_before_the_supervisor_start`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/starts.rs (`a_full_start_boots_polls_and_records_its_state`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/starts.rs (`the_start_removes_the_state_file_of_the_previous_daemon_before_the_supervisor_start`)
 
 - A run that rules out each of its classes is not a run that matched no class. The controller gives the
   reason of each class, and does not tell the person to look at the selector.
@@ -625,17 +625,17 @@ runtimes and the unpack root of the project. No field of the lane document holds
 
 - `vm.cmd run` refuses a live run without the run input of its Central login before any build or lease. The refusal
   names the command that pipes the login.
-  [@test] ../crates/avl-vm/src/daemon/command/tests.rs (`a_live_run_without_its_login_input_is_refused_before_any_build`)
+  [@test] ../crates/avl-vm/src/daemon/command/tests/lanes.rs (`a_live_run_without_its_login_input_is_refused_before_any_build`)
 
 - A run that holds the live lane builds the descriptor `ui_daemon_linux_guest_live`, which adds the CLIs of the live
   lane, in place of `ui_daemon_linux_guest`. A build of another lane fetches none of them, and no build needs an option
   of its own. The lane test of `ui-live` runs over `ui_daemon_live`, which adds them to `ui_daemon`.
-  [@test] ../crates/avl-vm/src/daemon/command/tests.rs (`a_live_run_builds_the_live_descriptor_and_another_run_the_one_of_the_lanes`)
+  [@test] ../crates/avl-vm/src/daemon/command/tests/lanes.rs (`a_live_run_builds_the_live_descriptor_and_another_run_the_one_of_the_lanes`)
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs (`each_guest_builds_its_own_daemon_target`)
   [@test] ../../../../plugins/air/tests/integration/vm-contract/daemon_runtime.rs (`only_the_descriptors_of_the_live_lane_carry_its_clis`)
 
 - `vm.cmd run` refuses a run of the live lane on a macOS guest with `lane_live_input`, before the build and the lease.
-  [@test] ../crates/avl-vm/src/daemon/command/tests.rs (`a_live_run_on_a_macos_guest_is_refused_before_the_build_and_the_lease`)
+  [@test] ../crates/avl-vm/src/daemon/command/tests/lanes.rs (`a_live_run_on_a_macos_guest_is_refused_before_the_build_and_the_lease`)
 
 - A runtime descriptor without the Central runtime or a live runtime is refused with `lane_live_input` before any
   Central step. The refusal names the missing runtimes and the descriptor of the live lane.
@@ -1031,7 +1031,7 @@ The daemon's half and the IDE's half of supervision are in
 - The boot poll accepts only a state file that names the pid of its run. The supervisor gives that pid. The poll
   continues while the run has no pid or the file names another pid. A boot period that ends on a file of another pid
   refuses with `daemon_state_file_foreign`. The refusal gives both pids.
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`the_boot_poll_reads_only_the_state_file_of_the_process_of_its_run`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/starts.rs (`the_boot_poll_reads_only_the_state_file_of_the_process_of_its_run`)
 
 - A daemon start that fails after the supervisor started its run cancels that run. A start that read the state
   file keeps the daemon record, so `daemon log` still works.
@@ -1446,7 +1446,7 @@ The daemon's half and the IDE's half of supervision are in
 
 - `daemon stop` of a worker that runs nothing sends no guest command. It forgets the daemon record and answers
   `stopped`, or `no daemon to stop` without a record.
-  [@test] ../crates/avl-vm/src/daemon/command/tests.rs (`a_daemon_stop_of_a_stopped_worker_forgets_the_record_and_sends_no_guest_command`)
+  [@test] ../crates/avl-vm/src/daemon/command/tests/daemon.rs (`a_daemon_stop_of_a_stopped_worker_forgets_the_record_and_sends_no_guest_command`)
 
 - A guest command line resolves the Tart executable itself. So `daemon stop` and `daemon log` reach the guest
   without the Tart gate.
@@ -1472,20 +1472,20 @@ The daemon's half and the IDE's half of supervision are in
   agent that it installed. A run of the lane daemon asks the guest which agent it holds now. Another digest restarts
   the daemon, and the start installs the agent of the checkout of the run. The restart keeps the lane IDE. A note of
   the run stream names both digests, and the decision says `restart`. A record without the digest decides nothing.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_lane_daemon_whose_guest_agent_was_reinstalled_restarts`)
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`the_run_asks_the_guest_for_its_agent_only_for_a_lane_daemon_with_a_recorded_agent`)
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`a_full_start_boots_polls_and_records_its_state`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`a_lane_daemon_whose_guest_agent_was_reinstalled_restarts`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`the_run_asks_the_guest_for_its_agent_only_for_a_lane_daemon_with_a_recorded_agent`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/starts.rs (`a_full_start_boots_polls_and_records_its_state`)
 
 - A run restarts a healthy lane daemon when the build made another guest agent than its start. The restart
   stops the lane IDE, so the new daemon makes a fresh context and writes its files. The reason is
   `the guest agent of the build changed`, and a note of the run stream names both digests. A restart for another
   launch digest also stops the lane IDE then.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_lane_daemon_whose_build_made_another_guest_agent_restarts_with_a_fresh_ide`)
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`the_run_reads_the_agent_of_the_build_only_for_a_lane_daemon_with_a_recorded_agent`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`a_lane_daemon_whose_build_made_another_guest_agent_restarts_with_a_fresh_ide`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`the_run_reads_the_agent_of_the_build_only_for_a_lane_daemon_with_a_recorded_agent`)
 
 - A lane daemon whose build made the agent of its start serves the run as it is. So does one whose built agent the
   run cannot read.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_lane_daemon_whose_build_made_the_agent_of_its_start_is_reused`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`a_lane_daemon_whose_build_made_the_agent_of_its_start_is_reused`)
 
 - A daemon restart for another launch digest keeps each live lane IDE of the same product. Its reason is
   `the launch of the daemon changed`. The decision about the IDE and the timing line say `keep`.
@@ -1508,8 +1508,8 @@ The daemon's half and the IDE's half of supervision are in
   with its digest. A change of only the context plugins leaves the IDE to the lane daemon. The timing line then says
   the action of its last decision about the IDE.
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs (`each_context_plugin_directory_has_its_own_digest_and_a_note`)
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_change_of_the_context_plugins_alone_leaves_the_ide_to_the_lane_daemon`)
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`the_ide_action_of_the_lane_daemon_is_its_last_decision_about_the_ide`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/warm.rs (`a_change_of_the_context_plugins_alone_leaves_the_ide_to_the_lane_daemon`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`the_ide_action_of_the_lane_daemon_is_its_last_decision_about_the_ide`)
 
 - Every other daemon start stops every lane IDE of the worker. A restart that remounts a VirtioFS share also stops
   them, because each IDE runs from the share.
@@ -1525,11 +1525,11 @@ The daemon's half and the IDE's half of supervision are in
 
 - A remount stops every lane IDE first. The daemon quits its IDE through `/ide/stop`, and `ide-gc --stop-all` cancels
   every other IDE run of the worker. No route of the daemon quiesces the shares.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_mount_digest_mismatch_stops_the_ides_and_remounts`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/warm.rs (`a_mount_digest_mismatch_stops_the_ides_and_remounts`)
 
 - A remount fails closed while a lane IDE runs. After the stop, a run that is not finished refuses
   `daemon_remount_ide_running`.
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_remount_refuses_while_a_lane_ide_still_runs`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/warm.rs (`a_remount_refuses_while_a_lane_ide_still_runs`)
 
 - A run without a receipt gives its lease back when its daemon start fails the health poll.
   [@test] ../crates/avl-vm/src/daemon/command/tests.rs
@@ -1551,7 +1551,7 @@ The daemon's half and the IDE's half of supervision are in
 - A recycle never touches a worker that another holder leased. `pool recycle <worker>` on such a worker is refused
   as `worker_leased`. That refusal names the command which releases the lease, and the recycle of the holder. The
   worker keeps its lease, its machine and its clone.
-  [@test] ../crates/avl-vm/src/worker/worker/tests.rs (`recycle_refuses_a_leased_worker_and_deletes_nothing`)
+  [@test] ../crates/avl-vm/src/worker/worker/tests/recycle.rs (`recycle_refuses_a_leased_worker_and_deletes_nothing`)
 
 - The holder recycles the worker of its lease with `--lease-file FILE pool recycle <worker>`, and the recycle gives
   the lease back. A guest that refuses does not stop it, because the recycle discards that guest. This is the
@@ -1594,7 +1594,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - The run slot holds the verb. It gets the state directory, the port, the launch digest, the runtime descriptor, the
   runfiles root, the IDE root and the home. The home is in the state directory.
-  [@test] ../crates/avl-vm/src/daemon/start/tests.rs (`the_daemon_runner_starts_the_lane_daemon_verb_of_the_installed_agent`)
+  [@test] ../crates/avl-vm/src/daemon/start/tests/launch.rs (`the_daemon_runner_starts_the_lane_daemon_verb_of_the_installed_agent`)
 
 - The controller has no `--runner` option any more. A command line that still names it is a usage refusal.
   [@test] ../crates/avl-vm/src/cli/tests.rs (`a_command_line_with_the_retired_runner_option_is_refused`)
@@ -1607,14 +1607,14 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   daemon of another launch, and a run starts the lane daemon in its place. The status of that daemon still decodes,
   and the slot probe never reads it as parked.
   [@test] ../crates/avl-vm/src/daemon/http/tests.rs (`a_leftover_jvm_daemon_is_another_daemon`)
-  [@test] ../crates/avl-vm/src/daemon/iterate/tests.rs (`a_leftover_jvm_daemon_is_retired_and_the_lane_daemon_started`)
+  [@test] ../crates/avl-vm/src/daemon/iterate/tests/warm.rs (`a_leftover_jvm_daemon_is_retired_and_the_lane_daemon_started`)
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`a_status_of_either_runner_decodes`)
   [@test] ../crates/avl-vm/src/daemon/slot/tests.rs (`only_an_answering_idle_daemon_reads_as_parked`)
 
 - A daemon record of an older controller can name the runner of its daemon and a runtime digest. The reader ignores
   both fields, and `daemon status` names no runner.
   [@test] ../crates/avl-vm/src/daemon/state/tests.rs (`a_state_reads_only_with_every_field`)
-  [@test] ../crates/avl-vm/src/daemon/command/tests.rs (`command_daemon_status_reports_the_daemons_own_account`)
+  [@test] ../crates/avl-vm/src/daemon/command/tests/daemon.rs (`command_daemon_status_reports_the_daemons_own_account`)
 
 - Protocol 6 has no route that quiesces the shares, and its status has no quiesce field and no metaspace field.
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`routes_are_matched_the_way_the_daemon_routes_them`)
@@ -1623,7 +1623,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 - The run request of the verb names the lane and the digests of the three lane inputs. A selection of no lane is
   refused before the request goes out.
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`the_run_request_names_the_lane_inputs_for_the_lane_daemon_only`)
-  [@test] ../crates/avl-vm/src/daemon/run/tests.rs (`the_lane_daemon_gets_the_lane_and_the_digests_of_the_lane_inputs`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/execution.rs (`the_lane_daemon_gets_the_lane_and_the_digests_of_the_lane_inputs`)
 
 - At its boot the verb empties its jar store and removes the state file of the previous daemon. It then publishes a
   state file with the mode 0600, which names the protocol, the port and the token.
@@ -1950,8 +1950,8 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - The `lane` field selects the documents of the lane, and the documents carry no JUnit tag. So `--filter` of the
   controller takes no tag kind, and the verb refuses a tag filter.
-  [@test] ../crates/avl-vm/src/daemon/run/tests.rs (`the_lane_daemon_gets_the_class_filters_of_a_suite`)
-  [@test] ../crates/avl-vm/src/daemon/run/tests.rs (`a_filter_is_typed_and_spelled_back_as_written`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/execution.rs (`the_lane_daemon_gets_the_class_filters_of_a_suite`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/parse.rs (`a_filter_is_typed_and_spelled_back_as_written`)
   [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`the_junit5_filters_narrow_the_documents_by_their_class`)
 
 - The controller sends the lane daemon every suite of the lane that the catalog names: each suite document, by test
@@ -2050,7 +2050,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   pushes the zips by digest, and the run request names them in `sessionLogs`. The zips then leave the host.
   [@test] ../crates/avl-wire/src/session_log/tests.rs (`a_log_packs_its_events_and_siblings_and_unpacks_to_the_same_tree`)
   [@test] ../crates/avl-vm/src/daemon/session_logs/tests.rs (`each_named_log_is_one_zip_of_the_push_and_leaves_the_host_after_it`)
-  [@test] ../crates/avl-vm/src/daemon/run/tests.rs (`the_lane_daemon_gets_the_recorded_sessions`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/execution.rs (`the_lane_daemon_gets_the_recorded_sessions`)
 
 - The lane daemon unpacks each log into `<context>/air-real-session-logs/<label>/` before the first suite. The zip
   then leaves the jar store, and the copies leave the context at the end of the run. `lane-run` reads the variable on
@@ -2238,7 +2238,7 @@ The proof of the decisions is a lane run on a worker, because each one needs a r
 - Each decision about the IDE is a `decision` record of the run stream, and its line goes into the run log. The
   controller publishes the record as its own `decision` record.
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`a_decision_record_of_the_lane_daemon_decodes_and_keeps_its_bytes`)
-  [@test] ../crates/avl-vm/src/daemon/run/tests.rs (`a_decision_of_the_lane_daemon_is_published_as_a_decision`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/execution.rs (`a_decision_of_the_lane_daemon_is_published_as_a_decision`)
 
 - An IDE is ready when the lifecycle says `READY`, the robot is the input-events robot, and the ping echoes its
   nonce.
