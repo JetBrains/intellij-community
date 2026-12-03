@@ -27,23 +27,23 @@ internal class PythonBrowseStartDirTest {
   fun `the chooser opens in the project directory`(@TempDir tempDir: Path) {
     val projectDir = tempDir.resolve("project").createDirectories()
 
-    assertThat(fileSystem.findBrowseStartDir(projectDir)?.toNioPath()).isEqualTo(projectDir)
+    assertThat(fileSystem.findBrowseStartDir(projectDir)).isEqualTo(projectDir)
   }
 
   @Test
   fun `the chooser opens in the home directory without a project directory`() {
-    assertThat(fileSystem.findBrowseStartDir(null)?.toNioPath()).isEqualTo(home)
+    assertThat(fileSystem.findBrowseStartDir(null)).isEqualTo(home)
   }
 
   @Test
   fun `the chooser opens in the home directory when the project directory is missing`(@TempDir tempDir: Path) {
-    assertThat(fileSystem.findBrowseStartDir(tempDir.resolve("missing"))?.toNioPath()).isEqualTo(home)
+    assertThat(fileSystem.findBrowseStartDir(tempDir.resolve("missing"))).isEqualTo(home)
   }
 
   @Test
   fun `the chooser opens in the home directory when the path is a file`(@TempDir tempDir: Path) {
     val file = tempDir.resolve("python").createFile()
 
-    assertThat(fileSystem.findBrowseStartDir(file)?.toNioPath()).isEqualTo(home)
+    assertThat(fileSystem.findBrowseStartDir(file)).isEqualTo(home)
   }
 }

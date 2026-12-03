@@ -8,9 +8,9 @@ import com.intellij.execution.target.getTargetType
 import com.intellij.execution.target.joinTargetPaths
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.fileChooser.NioFileChooserBuilder
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.projectRoots.Sdk
@@ -23,7 +23,6 @@ import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
@@ -209,22 +208,21 @@ data class EelFileSystem(
     parentComponent: JComponent,
     initialDir: Path?,
   ) {
-    val [startDir, descriptor] = runWithModalProgressBlocking(
+    val [startDir, roots] = runWithModalProgressBlocking(
       owner = ModalTaskOwner.component(parentComponent),
       title = message("sdk.create.custom.browse.roots.progress")
     ) {
       withContext(Dispatchers.IO) {
-        val startDir = findBrowseStartDir(initialDir)
-        val descriptor = PythonSdkType.getInstance().homeChooserDescriptor.withTitle(browseTitle).withEelRoots()
-        startDir to descriptor
+        findBrowseStartDir(initialDir) to eelApi.fs.getRoots().map { it.asNioPath() }
       }
     }
 
-    FileChooser.chooseFile(descriptor, null, parentComponent, startDir) { file ->
-      val path = file?.toNioPath()
-      path?.toString()?.let {
-        fieldAccessor.setText(comboBox, it)
-      }
+    val path = NioFileChooserBuilder(PythonSdkType.getInstance().homeChooserDescriptor)
+      .withTitle(browseTitle)
+      .withPathRoots(roots)
+      .chooseFile(null, startDir, parentComponent)
+    if (path != null) {
+      fieldAccessor.setText(comboBox, path.toString())
     }
   }
 
@@ -233,11 +231,9 @@ data class EelFileSystem(
    * else the home directory of the user. A directory of another eel is not used.
    */
   @RequiresBackgroundThread
-  internal fun findBrowseStartDir(initialDir: Path?): VirtualFile? {
-    val vfs = LocalFileSystem.getInstance()
+  internal fun findBrowseStartDir(initialDir: Path?): Path {
     val dirOnThisEel = initialDir?.takeIf { it.getEelDescriptor().equalsMayBeUsingMachine(eelApi.descriptor) }
-    return dirOnThisEel?.let { vfs.refreshAndFindFileByNioFile(it) }?.takeIf { it.isDirectory }
-           ?: vfs.findFileByNioFile(eelApi.userInfo.home.asNioPath())
+    return dirOnThisEel?.takeIf { it.isDirectory() } ?: eelApi.userInfo.home.asNioPath()
   }
 
   override suspend fun setupSdk(
