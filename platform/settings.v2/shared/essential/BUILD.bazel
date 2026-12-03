@@ -41,6 +41,7 @@ jvm_library(
         "//libraries/jetbrains/annotations",
         "//libraries/kotlinx/coroutines/core",
         "//libraries/kotlinx/serialization/core",
+        "//platform/projectModel-api:projectModel",
     ],
 )
 ### auto-generated section `build intellij.platform.settings.v2.shared.essential` end

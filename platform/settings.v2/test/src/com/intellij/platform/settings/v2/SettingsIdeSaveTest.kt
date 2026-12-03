@@ -40,7 +40,7 @@ class SettingsIdeSaveTest {
 
     /**
      * Holds the class name of `ProjectSettingsLoadActivity` in
-     * `backend/baseline/src/com/intellij/platform/settings/v2/impl/ProjectSettingsLoadActivity.kt`. The class is
+     * `shared/essential/src/com/intellij/platform/settings/v2/impl/ProjectSettingsLoadActivity.kt`. The class is
      * internal to a module that the test module cannot see.
      */
     private const val PROJECT_SETTINGS_LOAD_ACTIVITY = "com.intellij.platform.settings.v2.impl.ProjectSettingsLoadActivity"

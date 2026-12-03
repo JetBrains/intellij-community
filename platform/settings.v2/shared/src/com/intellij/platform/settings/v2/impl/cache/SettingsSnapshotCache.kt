@@ -26,8 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Returns whether the automatic startup and close wiring of the snapshot cache is active. It is off in the unit-test
  * mode, where the shared system directory would leak state across `@TestApplication` runs. A test drives [SettingsSnapshotCache] against a temp file directly instead. Both guards use it: the
- * application guard in [SettingsVaultImpl] and the project guard in `ProjectSettingsCacheService` of the backend
- * module.
+ * application guard in [SettingsVaultImpl] and the project guard in `ProjectSettingsCacheService` of
+ * `intellij.platform.settings.v2.shared.essential`.
  */
 fun isSnapshotCacheEnabled(): Boolean = !ApplicationManager.getApplication().isUnitTestMode
 

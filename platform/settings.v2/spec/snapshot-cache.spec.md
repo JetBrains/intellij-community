@@ -11,9 +11,9 @@ targets:
   - ../shared/src/com/intellij/platform/settings/v2/impl/SettingsAppLifecycleListener.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/ShutdownSaver.kt
   - ../shared/essential/src/com/intellij/platform/settings/v2/impl/ModalShutdownSaver.kt
-  - ../backend/baseline/src/com/intellij/platform/settings/v2/impl/ProjectSettingsCacheService.kt
-  - ../backend/baseline/src/com/intellij/platform/settings/v2/impl/ProjectSettingsLoadActivity.kt
-  - ../backend/baseline/src/com/intellij/platform/settings/v2/impl/SettingsProjectListener.kt
+  - ../shared/essential/src/com/intellij/platform/settings/v2/impl/ProjectSettingsCacheService.kt
+  - ../shared/essential/src/com/intellij/platform/settings/v2/impl/ProjectSettingsLoadActivity.kt
+  - ../shared/essential/src/com/intellij/platform/settings/v2/impl/SettingsProjectListener.kt
 ---
 
 # Snapshot Cache
@@ -41,6 +41,8 @@ and replaces them. So the cache only makes the start faster, and a bad cache nev
 
 - There must be one application cache and one cache per project.
   See [ADR 0083](../adr/0083-the-binary-snapshot-cache-is-a-pure-accelerator.md).
+- The project cache must load, save and flush in every product mode that opens a project. See
+  [ADR 00SB2Z](../adr/00SB2Z-every-product-mode-loads-its-own-project-scope-and-the-project-provider-decides-the-source.md).
 - A layer whose context names a project must go to that project's cache. Every other layer goes to the application
   cache.
 - The application cache must live in the system directory. A project cache lives in the project data directory,
@@ -74,4 +76,6 @@ and replaces them. So the cache only makes the start faster, and a bad cache nev
 
 ## Open Questions / Risks
 
-- A remote-dev frontend has no real load of its mirrored layers, so a cache there would serve stale values for long.
+- A remote-dev frontend caches the layers of its project contexts too, and its project layer is empty. If a frontend
+  holds mirrored project layers of the backend, can its cache serve stale values for long? See
+  [IJPL-263816](https://youtrack.jetbrains.com/issue/IJPL-263816).

@@ -10,7 +10,7 @@ targets:
   - ../shared/src/com/intellij/platform/settings/v2/impl/SettingsVaultImpl.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/SettingsVaultInitializer.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/providers/BaseLayerService.kt
-  - ../backend/baseline/src/com/intellij/platform/settings/v2/impl/ProjectSettingsLoadActivity.kt
+  - ../shared/essential/src/com/intellij/platform/settings/v2/impl/ProjectSettingsLoadActivity.kt
 ---
 
 # Layer Loading
@@ -50,6 +50,9 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   starts at that use.
 - The vault must reload the application scope when it starts, and a project scope when the project opens. The
   reload must run also when the load of the snapshot cache fails.
+- Every product mode that opens a project must reload its project scope: the monolith, a backend, a frontend and
+  each light mode. See
+  [ADR 00SB2Z](../adr/00SB2Z-every-product-mode-loads-its-own-project-scope-and-the-project-provider-decides-the-source.md).
 - `reload(scope)` must ask every provider for its data of the scope. See
   [ADR 0116](../adr/0116-the-vault-drives-loading-with-no-timeout-and-a-provider-returns-its-layers.md). It asks a
   provider as soon as it holds the mutex of the widest kind of the provider, so a reload that no other reload blocks

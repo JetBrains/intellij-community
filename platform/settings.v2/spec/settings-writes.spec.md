@@ -12,8 +12,8 @@ targets:
   - ../shared/src/com/intellij/platform/settings/v2/impl/SettingsAppLifecycleListener.kt
   - ../shared/src/com/intellij/platform/settings/v2/impl/ShutdownSaver.kt
   - ../shared/essential/src/com/intellij/platform/settings/v2/impl/ModalShutdownSaver.kt
-  - ../backend/baseline/src/com/intellij/platform/settings/v2/impl/SettingsProjectListener.kt
-  - ../backend/baseline/src/com/intellij/platform/settings/v2/impl/ProjectSettingsCacheService.kt
+  - ../shared/essential/src/com/intellij/platform/settings/v2/impl/SettingsProjectListener.kt
+  - ../shared/essential/src/com/intellij/platform/settings/v2/impl/ProjectSettingsCacheService.kt
 ---
 
 # Settings Writes

@@ -23,8 +23,8 @@ private val LOG = logger<SettingsAppLifecycleListener>()
  * listener logs an error, and then it saves. The vault logs a store that fails to save, and the platform logs an
  * exception that leaves the listener. So the close continues.
  *
- * `SettingsProjectListener` of the backend baseline module handles a project close. Both flush a project that is
- * still open at the shutdown, which is idempotent.
+ * `SettingsProjectListener` of `intellij.platform.settings.v2.shared.essential` handles a project close. Both flush a
+ * project that is still open at the shutdown, which is idempotent.
  *
  * Registered as an application listener in `intellij.platform.settings.v2.shared.xml`.
  */

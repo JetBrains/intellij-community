@@ -30,11 +30,9 @@ jvm_library(
         "//platform/ide-core",
         "//platform/settings.v2/shared",
         "@lib//:kotlin-stdlib",
-        "//platform/projectModel-api:projectModel",
         "//platform/core-api:core",
         "//platform/util",
         "//platform/settings.v2",
-        "//platform/progress/shared:ide-progress",
         "//platform/platform-impl:ide-impl",
     ],
 )
