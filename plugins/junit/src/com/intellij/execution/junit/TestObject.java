@@ -23,6 +23,7 @@ import com.intellij.execution.testframework.TestSearchScope;
 import com.intellij.execution.util.JavaParametersUtil;
 import com.intellij.execution.util.ProgramParametersUtil;
 import com.intellij.ide.JavaUiBundle;
+import com.intellij.ide.plugins.cl.PluginAwareClassLoader;
 import com.intellij.jarRepository.JarRepositoryManager;
 import com.intellij.java.JavaBundle;
 import com.intellij.junit4.JUnit4IdeaTestRunner;
@@ -319,7 +320,18 @@ public abstract class TestObject extends JavaTestFrameworkRunnableState<JUnitCon
       }
     }
 
-    // fallback to idea test runner jar location, production-like classloaders
+    // production-like classloaders: the IDE does not load the runtime modules of JUnit 5 and 6, so it takes the JAR of a content module
+    if (TestObject.class.getClassLoader() instanceof PluginAwareClassLoader pluginClassLoader) {
+      Path pluginPath = pluginClassLoader.getPluginDescriptor().getPluginPath();
+      if (pluginPath != null) {
+        Path moduleJar = pluginPath.resolve("lib/modules/" + junitCurrentModuleName + ".jar");
+        if (Files.isRegularFile(moduleJar)) {
+          return moduleJar.toFile();
+        }
+      }
+    }
+
+    // fallback to idea test runner jar location, flat classloaders with JARs
     String junitCurrentIdeaTestRunnerClassName = "com.intellij.junit" + version + ".JUnit" + version + "IdeaTestRunner";
     Class<?> junitCurrentIdeaTestRunnerClass;
     try {
