@@ -3,6 +3,7 @@
 
 package com.intellij.openapi.editor.impl.view
 
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.EditorModelFixture
@@ -84,6 +85,25 @@ internal class EditorSizeManagerTest {
   }
 
   @Test
+  fun `a layout replaces the estimated width of a new line after the layouts replaced all estimated widths`(): Unit = fixture.runTest {
+    initNarrowLastLineText()
+    assertEquals(ESTIMATED_WIDTH, preferredWidth())
+    layOutAllLines()
+    assertEquals(EXACT_WIDTH, preferredWidth())
+
+    val newLastLine = "i".repeat(NARROW_LETTERS + 2)
+    WriteCommandAction.runWriteCommandAction(project) {
+      editor.document.insertString(editor.document.textLength, "\n" + newLastLine)
+    }
+    assertEquals(newLastLine.length * TEST_CHAR_WIDTH, preferredWidth())
+
+    layOutAllLines()
+
+    assertEquals(newLastLine.length * TEST_CHAR_WIDTH / 2, preferredWidth())
+    (editor as EditorImpl).validateState()
+  }
+
+  @Test
   fun `a scan of all lines measures a laid out line after the lines with a cached width`(): Unit = fixture.runTest {
     assertWidthAfterMeasurementOfFirstLineAndLayoutOfLastLine(firstLineLetters = NARROW_LETTERS, lastLineLetters = NARROW_LETTERS + 1)
   }
@@ -162,6 +182,13 @@ internal class EditorSizeManagerTest {
   private fun EditorModelFixture.layOutLastLine() {
     val document = editor.document
     editor.offsetToXY(document.getLineStartOffset(document.lineCount - 1) + 1)
+  }
+
+  private fun EditorModelFixture.layOutAllLines() {
+    val document = editor.document
+    for (line in 0 until document.lineCount) {
+      editor.offsetToXY(document.getLineStartOffset(line) + 1)
+    }
   }
 
   private fun EditorModelFixture.preferredWidth(): Int {
