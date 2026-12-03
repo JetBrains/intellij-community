@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlin-test" type="repository">
-        <properties maven-id="org.jetbrains.kotlin:kotlin-test:2.5.0-RC">
+        <properties maven-id="org.jetbrains.kotlin:kotlin-test:2.5.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.5.0-RC/kotlin-test-2.5.0-RC.jar">
-              <sha256sum>0f4fe743667a3900781ffdb4c1f97a2009984436ac1617952b00dae2469a52f2</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.5.0/kotlin-test-2.5.0.jar">
+              <sha256sum>6d174b485a4077f5f913fbd4d2ec5ac4db24dfc59cf9c79f4f063736c31bb569</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -20,11 +20,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.5.0-RC/kotlin-test-2.5.0-RC.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.5.0/kotlin-test-2.5.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.5.0-RC/kotlin-test-2.5.0-RC-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.5.0/kotlin-test-2.5.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

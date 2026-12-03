@@ -126,7 +126,7 @@ backend_config_repo(name = "ij_backend_config")
 # Parsed by `BazelProjectStructureTest` (to assert alignment with `.idea/kotlinc.xml`) and by
 # `com.intellij.monorepo.devkit.bazel.ComposeCompilerPluginProjectPathMacroContributor` (to resolve the
 # `KOTLIN_COMPOSE_COMPILER_PLUGIN` path macro). If you rename this variable, update both regexes too.
-_KOTLIN_VERSION = "2.5.0-RC"
+_KOTLIN_VERSION = "2.5.0"
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(
@@ -293,7 +293,7 @@ http_file(
 http_file(
     name = "jvm-abi-gen-embeddable_http",
     downloaded_file_path = "jvm-abi-gen-embeddable-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "ee488dea5b3fe19165e3e2d50ae8959032afc8871bf70b4c822a11e9047fdf53",
+    sha256 = "80677c21001e710c8e5cee12b0b32d1d6520b537dc5014f8a86350eb6b1af6a0",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/jvm-abi-gen-embeddable/%s/jvm-abi-gen-embeddable-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
@@ -307,7 +307,7 @@ http_file(
 http_file(
     name = "kotlin-build-tools-impl_http",
     downloaded_file_path = "kotlin-build-tools-impl-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "62d83d646f0fd6c268c5f05c56ff5e50a17c3d19751711516951f4faeef1b077",
+    sha256 = "8cc03d8c0021b0794f5b8f4d383081bb9f9a8b0b9b7cdd5de9430a822de4317e",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-build-tools-impl/%s/kotlin-build-tools-impl-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
@@ -321,21 +321,21 @@ http_file(
 http_file(
     name = "kotlin-annotation-processing-embeddable_http",
     downloaded_file_path = "kotlin-annotation-processing-embeddable-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "a721eddef921565748a7ebcd1c2759f6af76a036f9d97fa4efa592659079fd56",
+    sha256 = "fccf95e531a595c656222ebea9ad35219551c28efbdcdf92bf2eaf3a544f1b55",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-annotation-processing-embeddable/%s/kotlin-annotation-processing-embeddable-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-compiler-embeddable_http",
     downloaded_file_path = "kotlin-compiler-embeddable-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "86c16fa65ce4e474d2b7b1100c3a26bac1d17c089a66178717190383c3ab2eb2",
+    sha256 = "16f389272d6bfd2a02dde9b2f5b99048de8a55ffa03877accb45ec46fba15b81",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-compiler-embeddable/%s/kotlin-compiler-embeddable-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-daemon-client_http",
     downloaded_file_path = "kotlin-daemon-client-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "e5e211326efc2cf3adbff3d1ba914c588b8430671756a520feb0aca374cebfb5",
+    sha256 = "08e9ecbf0a46fd02a8e6936d63ec07dead9603c516fbf3658a207e8626666e47",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-daemon-client/%s/kotlin-daemon-client-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
@@ -345,70 +345,70 @@ _KRPC_PLUGIN_VERSION = _KOTLIN_VERSION + "-0.10.4"
 http_file(
     name = "kotlinx-rpc-compiler-plugin-cli_http",
     downloaded_file_path = "kotlinx-rpc-compiler-plugin-cli-%s.jar" % _KRPC_PLUGIN_VERSION,
-    sha256 = "c73da4a1d5eb53c7942cd1a8f48dec51202db2a3f2b0a1285666bf15fd069e87",
+    sha256 = "9940d8a792f16ecd56a494ecc3f6a94dace65033e6054bf0aa1ff542de3a562f",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-rpc-compiler-plugin-cli/%s/kotlinx-rpc-compiler-plugin-cli-%s.jar" % (_KRPC_PLUGIN_VERSION, _KRPC_PLUGIN_VERSION),
 )
 
 http_file(
     name = "kotlinx-rpc-compiler-plugin-k2_http",
     downloaded_file_path = "kotlinx-rpc-compiler-plugin-k2-%s.jar" % _KRPC_PLUGIN_VERSION,
-    sha256 = "6efe55db183e15c79748caae57bbd689db8df84d646ac5d7249453d5bf86d324",
+    sha256 = "3165ac2cff6b9575fffc58ba8d7510430e7ff13b26b0daad3974b2b574225c90",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-rpc-compiler-plugin-k2/%s/kotlinx-rpc-compiler-plugin-k2-%s.jar" % (_KRPC_PLUGIN_VERSION, _KRPC_PLUGIN_VERSION),
 )
 
 http_file(
     name = "kotlinx-rpc-compiler-plugin-common_http",
     downloaded_file_path = "kotlinx-rpc-compiler-plugin-common-%s.jar" % _KRPC_PLUGIN_VERSION,
-    sha256 = "a328d2a4345bc53d9d5f6fe99466dc31a4322ba6fd719c85afccf26d1e7d215b",
+    sha256 = "69e1fc30c6510dcebb0fc47f52a715e061371ea1cd5657e995b7b349d0cdcff6",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-rpc-compiler-plugin-common/%s/kotlinx-rpc-compiler-plugin-common-%s.jar" % (_KRPC_PLUGIN_VERSION, _KRPC_PLUGIN_VERSION),
 )
 
 http_file(
     name = "kotlinx-rpc-compiler-plugin-backend_http",
     downloaded_file_path = "kotlinx-rpc-compiler-plugin-backend-%s.jar" % _KRPC_PLUGIN_VERSION,
-    sha256 = "b90141888f71c8de6cf2dab613bd83b7a1f4182c1e3a5ce3a720b3de9c703e99",
+    sha256 = "0719252f350bec36598ec29212dcd50c6cf2bdee202c9b971464f100829293db",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-rpc-compiler-plugin-backend/%s/kotlinx-rpc-compiler-plugin-backend-%s.jar" % (_KRPC_PLUGIN_VERSION, _KRPC_PLUGIN_VERSION),
 )
 
 http_file(
     name = "kotlin-compose-compiler-plugin-embeddable_http",
     downloaded_file_path = "kotlin-compose-compiler-plugin-embeddable-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "15ce2cae3878833441f757492608c307428c18898b9e56585ef490c032ea7c78",
+    sha256 = "d9d75b3beb706a2b4c2e896e8669d2e30f7229c920c133b7a8ff558dab181129",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-compose-compiler-plugin-embeddable/%s/kotlin-compose-compiler-plugin-embeddable-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-metadata-jvm_http",
     downloaded_file_path = "kotlin-metadata-jvm-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "4dc75555debede1127d91efb134122528f27afdce2a151e63607b16b89a24646",
+    sha256 = "b0facf48ad2049a2f15af56a65be3f33ba7f1a3574ce5401e54a46ab22f99eb2",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-metadata-jvm/%s/kotlin-metadata-jvm-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-reflect_http",
     downloaded_file_path = "kotlin-reflect-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "a3c2c6a8e452e8794ed7c8f1b3543acd4550c10b3880f59aa8200a326e6f1e00",
+    sha256 = "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-reflect/%s/kotlin-reflect-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-script-runtime_http",
     downloaded_file_path = "kotlin-script-runtime-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "5b5c7faf2d5ae6194a0b3646a944ef1e10e8b4ef015d6663eb73844fce23c1e9",
+    sha256 = "a990932c6a7e24c06da8138f1641366f3ccf6b767c79a703c893e4d198789e21",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-script-runtime/%s/kotlin-script-runtime-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-serialization-compiler-plugin-embeddable_http",
     downloaded_file_path = "kotlin-serialization-compiler-plugin-embeddable-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "d1e42267da8741697fc7a7a6c33eca673f8e8fb5b5f31eccc525446b8bf44d75",
+    sha256 = "93b865bf4a2f4c33693a50eed3e5bdcae62adfdde6c7e39aa40624ce23340695",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-serialization-compiler-plugin-embeddable/%s/kotlin-serialization-compiler-plugin-embeddable-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-stdlib_http",
     downloaded_file_path = "kotlin-stdlib-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "aa94e6f417847322aa58d9fbec93278b74010f3cf593cf2038bd865e1ef42c3f",
+    sha256 = "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib/%s/kotlin-stdlib-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
@@ -422,14 +422,14 @@ http_file(
 http_file(
     name = "kotlin-stdlib-jdk7_http",
     downloaded_file_path = "kotlin-stdlib-jdk7-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "1f390d38ae05e5cfa4da91d5c80000e391ab21a20cb6217650658dfa25093e67",
+    sha256 = "4095127543765c779f2b73cfc1db3c03c3aa82c6dd300f4b49b5079edd6a6c69",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib-jdk7/%s/kotlin-stdlib-jdk7-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-stdlib-jdk8_http",
     downloaded_file_path = "kotlin-stdlib-jdk8-%s.jar" % _KOTLIN_VERSION,
-    sha256 = "94dc6b35bb79e6b791a1a13782e03cf37dd4d462be5ec0c904bf099ec043f80e",
+    sha256 = "5888f9397d15cae80fb7b94cc7486c434a76b73beae7629b383b1cd0d1f1a30d",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib-jdk8/%s/kotlin-stdlib-jdk8-%s.jar" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
@@ -840,14 +840,14 @@ WASMJS_TEST_HARNESS_JARS = {
 http_file(
     name = "kotlin-stdlib-wasm-js_http",
     downloaded_file_path = "kotlin-stdlib-wasm-js-%s.klib" % _KOTLIN_VERSION,
-    sha256 = "ee0a7a0acb5aa29085974f4166b7b12048e4e50e413404514e45586442f092d3",
+    sha256 = "ed392cf500089b9b8ea4cd81fb61bb01b0ef191250b56c79d6945d6e05bb922a",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib-wasm-js/%s/kotlin-stdlib-wasm-js-%s.klib" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 
 http_file(
     name = "kotlin-test-wasm-js_http",
     downloaded_file_path = "kotlin-test-wasm-js-%s.klib" % _KOTLIN_VERSION,
-    sha256 = "44b503b70b68228d42e23bea6641ce899610d0d3955195964aae15dfbc8ad01a",
+    sha256 = "931339fbc4236d998426abdb23f45e602c3ed0e26a867f6f0b872bf7d7439d5c",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test-wasm-js/%s/kotlin-test-wasm-js-%s.klib" % (_KOTLIN_VERSION, _KOTLIN_VERSION),
 )
 

@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlin-reflect" type="repository">
-        <properties maven-id="org.jetbrains.kotlin:kotlin-reflect:2.5.0-RC">
+        <properties maven-id="org.jetbrains.kotlin:kotlin-reflect:2.5.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-reflect/2.5.0-RC/kotlin-reflect-2.5.0-RC.jar">
-              <sha256sum>a3c2c6a8e452e8794ed7c8f1b3543acd4550c10b3880f59aa8200a326e6f1e00</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-reflect/2.5.0/kotlin-reflect-2.5.0.jar">
+              <sha256sum>ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -20,11 +20,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-reflect/2.5.0-RC/kotlin-reflect-2.5.0-RC.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-reflect/2.5.0/kotlin-reflect-2.5.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-reflect/2.5.0-RC/kotlin-reflect-2.5.0-RC-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-reflect/2.5.0/kotlin-reflect-2.5.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

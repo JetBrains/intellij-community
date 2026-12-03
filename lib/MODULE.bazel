@@ -4019,17 +4019,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-RC_http",
-    downloaded_file_path = "kotlin-compiler-embeddable-2.5.0-RC.jar",
-    sha256 = "86c16fa65ce4e474d2b7b1100c3a26bac1d17c089a66178717190383c3ab2eb2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.5.0-RC/kotlin-compiler-embeddable-2.5.0-RC.jar",
+    name = "org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0_http",
+    downloaded_file_path = "kotlin-compiler-embeddable-2.5.0.jar",
+    sha256 = "16f389272d6bfd2a02dde9b2f5b99048de8a55ffa03877accb45ec46fba15b81",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.5.0/kotlin-compiler-embeddable-2.5.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-RC-sources_http",
-    downloaded_file_path = "kotlin-compiler-embeddable-2.5.0-RC-sources.jar",
-    sha256 = "1bc50765780fe9d11e0d4efb81c573eb90108f1c8dc2d89a8f8646ace7e62fa9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.5.0-RC/kotlin-compiler-embeddable-2.5.0-RC-sources.jar",
+    name = "org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-sources_http",
+    downloaded_file_path = "kotlin-compiler-embeddable-2.5.0-sources.jar",
+    sha256 = "167b2405282d11d4d10b2f5f4af6f9e29228330ffa8e551cd483b55c4d892b2a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.5.0/kotlin-compiler-embeddable-2.5.0-sources.jar",
 )
 
 http_file(
@@ -4047,17 +4047,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-stdlib-2_5_0-RC_http",
-    downloaded_file_path = "kotlin-stdlib-2.5.0-RC.jar",
-    sha256 = "aa94e6f417847322aa58d9fbec93278b74010f3cf593cf2038bd865e1ef42c3f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib/2.5.0-RC/kotlin-stdlib-2.5.0-RC.jar",
+    name = "org_jetbrains_kotlin-kotlin-stdlib-2_5_0_http",
+    downloaded_file_path = "kotlin-stdlib-2.5.0.jar",
+    sha256 = "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib/2.5.0/kotlin-stdlib-2.5.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-stdlib-2_5_0-RC-sources_http",
-    downloaded_file_path = "kotlin-stdlib-2.5.0-RC-sources.jar",
+    name = "org_jetbrains_kotlin-kotlin-stdlib-2_5_0-sources_http",
+    downloaded_file_path = "kotlin-stdlib-2.5.0-sources.jar",
     sha256 = "8e6c2a82c7f257186b72a5272d8ecd288008cdb97e86e51592b7b2bc0648464a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib/2.5.0-RC/kotlin-stdlib-2.5.0-RC-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-stdlib/2.5.0/kotlin-stdlib-2.5.0-sources.jar",
 )
 
 http_file(
@@ -8954,45 +8954,45 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-RC_http",
-    downloaded_file_path = "kotlin-metadata-jvm-2.5.0-RC.jar",
-    sha256 = "4dc75555debede1127d91efb134122528f27afdce2a151e63607b16b89a24646",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-metadata-jvm/2.5.0-RC/kotlin-metadata-jvm-2.5.0-RC.jar",
+    name = "org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0_http",
+    downloaded_file_path = "kotlin-metadata-jvm-2.5.0.jar",
+    sha256 = "b0facf48ad2049a2f15af56a65be3f33ba7f1a3574ce5401e54a46ab22f99eb2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-metadata-jvm/2.5.0/kotlin-metadata-jvm-2.5.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-RC-sources_http",
-    downloaded_file_path = "kotlin-metadata-jvm-2.5.0-RC-sources.jar",
+    name = "org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-sources_http",
+    downloaded_file_path = "kotlin-metadata-jvm-2.5.0-sources.jar",
     sha256 = "b96e38112dda3bc3ca4dffc1a53ef8b36f011ddcffa38ff6b37f4b530136471d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-metadata-jvm/2.5.0-RC/kotlin-metadata-jvm-2.5.0-RC-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-metadata-jvm/2.5.0/kotlin-metadata-jvm-2.5.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-reflect-2_5_0-RC_http",
-    downloaded_file_path = "kotlin-reflect-2.5.0-RC.jar",
-    sha256 = "a3c2c6a8e452e8794ed7c8f1b3543acd4550c10b3880f59aa8200a326e6f1e00",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-reflect/2.5.0-RC/kotlin-reflect-2.5.0-RC.jar",
+    name = "org_jetbrains_kotlin-kotlin-reflect-2_5_0_http",
+    downloaded_file_path = "kotlin-reflect-2.5.0.jar",
+    sha256 = "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-reflect/2.5.0/kotlin-reflect-2.5.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-reflect-2_5_0-RC-sources_http",
-    downloaded_file_path = "kotlin-reflect-2.5.0-RC-sources.jar",
+    name = "org_jetbrains_kotlin-kotlin-reflect-2_5_0-sources_http",
+    downloaded_file_path = "kotlin-reflect-2.5.0-sources.jar",
     sha256 = "fbf9f58f745dbb5254f0d92160734a7c22de535e7e55f65514ed4c40c6871c24",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-reflect/2.5.0-RC/kotlin-reflect-2.5.0-RC-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-reflect/2.5.0/kotlin-reflect-2.5.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-test-junit-2_5_0-RC_http",
-    downloaded_file_path = "kotlin-test-junit-2.5.0-RC.jar",
-    sha256 = "f4d7d9f2f3e79f9116f01bf895cd121da930227c092e03b8438eafaf8326c741",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test-junit/2.5.0-RC/kotlin-test-junit-2.5.0-RC.jar",
+    name = "org_jetbrains_kotlin-kotlin-test-junit-2_5_0_http",
+    downloaded_file_path = "kotlin-test-junit-2.5.0.jar",
+    sha256 = "a9615fe1546055b04be80691b49aa54e865c24deb99dd0e0b8731a82006774cc",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test-junit/2.5.0/kotlin-test-junit-2.5.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-test-junit-2_5_0-RC-sources_http",
-    downloaded_file_path = "kotlin-test-junit-2.5.0-RC-sources.jar",
+    name = "org_jetbrains_kotlin-kotlin-test-junit-2_5_0-sources_http",
+    downloaded_file_path = "kotlin-test-junit-2.5.0-sources.jar",
     sha256 = "3fd39bbf3f8283cf7b7759e02abdd752ddde9964352f645467b779257bccef20",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test-junit/2.5.0-RC/kotlin-test-junit-2.5.0-RC-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test-junit/2.5.0/kotlin-test-junit-2.5.0-sources.jar",
 )
 
 http_file(
@@ -9010,17 +9010,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-test-2_5_0-RC_http",
-    downloaded_file_path = "kotlin-test-2.5.0-RC.jar",
-    sha256 = "0f4fe743667a3900781ffdb4c1f97a2009984436ac1617952b00dae2469a52f2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test/2.5.0-RC/kotlin-test-2.5.0-RC.jar",
+    name = "org_jetbrains_kotlin-kotlin-test-2_5_0_http",
+    downloaded_file_path = "kotlin-test-2.5.0.jar",
+    sha256 = "6d174b485a4077f5f913fbd4d2ec5ac4db24dfc59cf9c79f4f063736c31bb569",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test/2.5.0/kotlin-test-2.5.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-test-2_5_0-RC-sources_http",
-    downloaded_file_path = "kotlin-test-2.5.0-RC-sources.jar",
+    name = "org_jetbrains_kotlin-kotlin-test-2_5_0-sources_http",
+    downloaded_file_path = "kotlin-test-2.5.0-sources.jar",
     sha256 = "5f07a22abe6b6eb8f6edcf99b670380df6b9d97c800beccd1ad57c8da27abfe8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test/2.5.0-RC/kotlin-test-2.5.0-RC-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlin/kotlin-test/2.5.0/kotlin-test-2.5.0-sources.jar",
 )
 
 http_file(

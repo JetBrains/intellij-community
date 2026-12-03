@@ -5147,17 +5147,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-compiler-embeddable-2.5.0-RC.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-RC_http//file",
-    out = "org.jetbrains.kotlin/kotlin-compiler-embeddable-2.5.0-RC.jar",
+    name = "org.jetbrains.kotlin/kotlin-compiler-embeddable-2.5.0.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0_http//file",
+    out = "org.jetbrains.kotlin/kotlin-compiler-embeddable-2.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlin-compiler-embeddable",
-    jar = "@org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-RC_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-RC-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-compiler-embeddable-2_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -5184,17 +5184,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-stdlib-2.5.0-RC.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-stdlib-2_5_0-RC_http//file",
-    out = "org.jetbrains.kotlin/kotlin-stdlib-2.5.0-RC.jar",
+    name = "org.jetbrains.kotlin/kotlin-stdlib-2.5.0.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-stdlib-2_5_0_http//file",
+    out = "org.jetbrains.kotlin/kotlin-stdlib-2.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "kotlin-stdlib",
-    jar = "@org_jetbrains_kotlin-kotlin-stdlib-2_5_0-RC_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-stdlib-2_5_0-RC-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-stdlib-2_5_0_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-stdlib-2_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -11085,47 +11085,47 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-metadata-jvm-2.5.0-RC.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-RC_http//file",
-    out = "org.jetbrains.kotlin/kotlin-metadata-jvm-2.5.0-RC.jar",
+    name = "org.jetbrains.kotlin/kotlin-metadata-jvm-2.5.0.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0_http//file",
+    out = "org.jetbrains.kotlin/kotlin-metadata-jvm-2.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlin-metadata-kotlin-metadata",
-    jar = "@org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-RC_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-RC-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-metadata-jvm-2_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-reflect-2.5.0-RC.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-reflect-2_5_0-RC_http//file",
-    out = "org.jetbrains.kotlin/kotlin-reflect-2.5.0-RC.jar",
+    name = "org.jetbrains.kotlin/kotlin-reflect-2.5.0.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-reflect-2_5_0_http//file",
+    out = "org.jetbrains.kotlin/kotlin-reflect-2.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlin-reflect-kotlin-reflect",
-    jar = "@org_jetbrains_kotlin-kotlin-reflect-2_5_0-RC_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-reflect-2_5_0-RC-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-reflect-2_5_0_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-reflect-2_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-test-junit-2.5.0-RC.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-test-junit-2_5_0-RC_http//file",
-    out = "org.jetbrains.kotlin/kotlin-test-junit-2.5.0-RC.jar",
+    name = "org.jetbrains.kotlin/kotlin-test-junit-2.5.0.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-test-junit-2_5_0_http//file",
+    out = "org.jetbrains.kotlin/kotlin-test-junit-2.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlin-test-junit-kotlin-test-junit",
-    jar = "@org_jetbrains_kotlin-kotlin-test-junit-2_5_0-RC_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-test-junit-2_5_0-RC-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-test-junit-2_5_0_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-test-junit-2_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -11145,17 +11145,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-test-2.5.0-RC.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-test-2_5_0-RC_http//file",
-    out = "org.jetbrains.kotlin/kotlin-test-2.5.0-RC.jar",
+    name = "org.jetbrains.kotlin/kotlin-test-2.5.0.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-test-2_5_0_http//file",
+    out = "org.jetbrains.kotlin/kotlin-test-2.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlin_test-kotlin-test",
-    jar = "@org_jetbrains_kotlin-kotlin-test-2_5_0-RC_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-test-2_5_0-RC-sources_http//file",
+    jar = "@org_jetbrains_kotlin-kotlin-test-2_5_0_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-test-2_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
