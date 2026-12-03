@@ -284,6 +284,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   private @NotNull List<FoldRegion> myActiveFoldRegions = Collections.emptyList();
   int myTextAnnotationGuttersSize;
   int myTextAnnotationExtraSize;
+  private int myExtraGutterWidth;
   private record TextAnnotationGutterProviderInfo(@NotNull TextAnnotationGutterProvider provider, int size){}
   private final List<TextAnnotationGutterProviderInfo> myTextAnnotationGutterProviders = ContainerUtil.createLockFreeCopyOnWriteList();
   private boolean myGapAfterAnnotations;
@@ -1161,7 +1162,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   }
 
   private void calcAnnotationExtraSize() {
-    myTextAnnotationExtraSize = 0;
+    myTextAnnotationExtraSize = myExtraGutterWidth;
     if (!myEditor.isInDistractionFreeMode() || isMirrored()) return;
 
     int marginFromSettings = AdvancedSettings.getInt(DISTRACTION_FREE_MARGIN);
@@ -2122,6 +2123,18 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   @Override
   public int getLineNumberAreaOffset() {
     return myLayout.getLineNumberAreaOffset();
+  }
+
+  @Override
+  public void setExtraGutterWidth(int width) {
+    if (myExtraGutterWidth == width) return;
+    myExtraGutterWidth = width;
+    updateSize();
+  }
+
+  @Override
+  public int getExtraGutterWidth() {
+    return myExtraGutterWidth;
   }
 
   @Override

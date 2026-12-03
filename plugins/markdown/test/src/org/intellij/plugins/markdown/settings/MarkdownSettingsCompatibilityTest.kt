@@ -5,12 +5,14 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.application
+import com.intellij.util.xmlb.XmlSerializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
@@ -154,6 +156,13 @@ class MarkdownSettingsCompatibilityTest {
     settings.loadState(MarkdownSettingsState().apply { fontSize = 21 })
     assertEquals(21, retainedState.fontSize)
     assertSame(retainedState, preview.state)
+  }
+
+  @Test
+  fun `a saved font size stays and a missing font size is 15`() {
+    fun load(xml: String) = XmlSerializer.deserialize(JDOMUtil.load(xml), MarkdownSettingsState::class.java)
+    assertEquals(13, load("""<component><option name="fontSize" value="13" /></component>""").fontSize)
+    assertEquals(15, load("<component />").fontSize)
   }
 
   @Test

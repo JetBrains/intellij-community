@@ -153,6 +153,19 @@ public abstract class EditorGutterComponentEx extends JComponent implements Edit
     return 0;
   }
 
+  /**
+   * Adds a blank area of the given width, in pixels, between the gutter and the text.
+   * The distraction-free mode uses the same area for its own margin and replaces this width while it is on. Zero removes the area.
+   */
+  @ApiStatus.Internal
+  public void setExtraGutterWidth(int width) { }
+
+  /** The width that {@link #setExtraGutterWidth} set, in pixels */
+  @ApiStatus.Internal
+  public int getExtraGutterWidth() {
+    return 0;
+  }
+
   public @NotNull LineNumberConverter getPrimaryLineNumberConverter() {
     return LineNumberConverter.DEFAULT;
   }

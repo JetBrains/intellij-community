@@ -41,6 +41,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.JBSplitter
+import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StartupUiUtil
 import com.intellij.util.ui.UIUtil
@@ -360,6 +361,35 @@ class MarkdownEditorWithPreviewLivePreviewTest {
   }
 
   @Test
+  fun testLivePreviewLayoutCentersTheTextColumn(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val editorWithPreview = createEditor()
+      val editor = editorWithPreview.editor as EditorEx
+      val gutter = editor.gutterComponentEx
+
+      editorWithPreview.setLivePreviewLayout()
+      editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
+      val textWidth = (65 * editor.colorsScheme.editorFontSize2D).roundToInt()
+
+      editor.layOutScrollPane(textWidth / 2)
+      assertEquals(0, gutter.extraGutterWidth, "A narrow editor must show the text across its full width")
+      assertEquals(0, editor.extraViewportRightInset(), "A narrow editor must show the text across its full width")
+
+      editor.layOutScrollPane(textWidth + 400)
+      val right = editor.extraViewportRightInset()
+      assertTrue(right > 0, "A wide editor must reserve the width on the right of the text column")
+      assertEquals(right, gutter.preferredSize.width, "The gutter must be as wide as the right margin")
+      val visibleWidth = editor.scrollingModel.visibleArea.width
+      assertTrue(visibleWidth - textWidth in 0..1, "The visible area must be 65 font sizes wide ($visibleWidth and $textWidth)")
+
+      editorWithPreview.setLayout(Layout.SHOW_EDITOR)
+      editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
+      assertEquals(0, gutter.extraGutterWidth, "Editor Only must remove the extra gutter width")
+      assertEquals(0, editor.extraViewportRightInset(), "Editor Only must remove the extra viewport inset")
+    }
+  }
+
+  @Test
   fun testLivePreviewLayoutHidesAndRestoresGuides(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val editorWithPreview = createEditor()
@@ -653,6 +683,17 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       editor.settings.isUseCustomSoftWrapIndent == enabled
     }
   }
+
+  /** Lays out the scroll pane at [width] until the extra gutter width that the layout causes is laid out too. */
+  private fun EditorEx.layOutScrollPane(width: Int) {
+    scrollPane.setSize(width, 500)
+    repeat(4) {
+      scrollPane.doLayout()
+      PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+    }
+  }
+
+  private fun EditorEx.extraViewportRightInset(): Int = (scrollPane as JBScrollPane).extraViewportRightInset
 
   private fun waitFor(message: () -> String, condition: () -> Boolean) {
     PlatformTestUtil.waitWithEventsDispatching(message, condition, TIMEOUT_SECONDS)

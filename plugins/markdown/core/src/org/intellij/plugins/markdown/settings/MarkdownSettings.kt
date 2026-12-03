@@ -200,8 +200,7 @@ class MarkdownSettings private constructor(private val legacyProject: Project?):
   companion object {
     private const val PROJECT_SETTINGS_MIGRATED = "markdown.settings.migrated.v1"
 
-    internal val defaultFontSize
-      get() = (AppEditorFontOptions.getInstance().state.FONT_SIZE + 0.5).toInt()
+    internal const val DEFAULT_PREVIEW_FONT_SIZE: Int = 15
 
     internal val defaultFontFamily
       get() = AppEditorFontOptions.getInstance().state.FONT_FAMILY

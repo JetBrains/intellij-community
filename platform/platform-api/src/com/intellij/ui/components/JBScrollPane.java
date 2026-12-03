@@ -113,6 +113,7 @@ public class JBScrollPane extends JScrollPane {
   private int myViewportBorderWidth = -1;
   private volatile boolean myBackgroundRequested; // avoid cyclic references
   private boolean myIsOverlappingScrollBar = false;
+  private int myExtraViewportRightInset;
 
   /**
    * Used for painting the border over all components
@@ -182,6 +183,24 @@ public class JBScrollPane extends JScrollPane {
 
   private static boolean isOverlappingScrollBar(JScrollPane scrollPane) {
     return (scrollPane instanceof JBScrollPane) && ((JBScrollPane)scrollPane).isOverlappingScrollBar();
+  }
+
+  /**
+   * Adds a blank area of the given width, in pixels, on the right of the viewport.
+   * The viewport gets narrower, and the vertical scroll bar stays at the right side of the scroll pane. Zero removes the area.
+   */
+  @ApiStatus.Internal
+  public void setExtraViewportRightInset(int width) {
+    if (myExtraViewportRightInset == width) return;
+    myExtraViewportRightInset = width;
+    revalidate();
+    repaint();
+  }
+
+  /** The width that {@link #setExtraViewportRightInset} set, in pixels */
+  @ApiStatus.Internal
+  public int getExtraViewportRightInset() {
+    return myExtraViewportRightInset;
   }
 
   /**
@@ -728,6 +747,12 @@ public class JBScrollPane extends JScrollPane {
       Insets insets = border == null ? null : border.getBorderInsets(parent);
       JBInsets.removeFrom(viewportBounds, insets);
       if (insets == null) insets = EMPTY_INSETS;
+      int extraRightInset = pane instanceof JBScrollPane jbPane ? jbPane.getExtraViewportRightInset() : 0;
+      if (extraRightInset > 0) {
+        viewportBounds.width -= extraRightInset;
+        insets = (Insets)insets.clone();
+        insets.right += extraRightInset;
+      }
       // At this point:
       // colHeadBounds is correct except for its width and x
       // rowHeadBounds is correct except for its height and y

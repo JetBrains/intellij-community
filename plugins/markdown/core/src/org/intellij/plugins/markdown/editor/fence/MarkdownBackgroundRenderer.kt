@@ -12,6 +12,7 @@ import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.markup.CustomHighlighterOrder
 import com.intellij.openapi.editor.markup.CustomHighlighterRenderer
 import com.intellij.openapi.editor.markup.RangeHighlighter
+import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.paint.PaintUtil
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.DocumentUtil
@@ -183,7 +184,8 @@ private fun getRightVisibleEdge(editor: Editor): Int {
   val visibleArea = editor.scrollingModel.visibleArea
   val scrollPane = (editor as? EditorEx)?.scrollPane
   val scrollbarWidth = if (scrollPane != null && editor.verticalScrollbarOrientation != EditorEx.VERTICAL_SCROLLBAR_LEFT) scrollPane.verticalScrollBar.width else 0
-  return visibleArea.x + visibleArea.width - scrollbarWidth - JBUIScale.scale(RIGHT_GAP)
+  val extraRightInset = (scrollPane as? JBScrollPane)?.extraViewportRightInset ?: 0
+  return visibleArea.x + visibleArea.width - maxOf(0, scrollbarWidth + JBUIScale.scale(RIGHT_GAP) - extraRightInset)
 }
 
 /** The space between the background and the vertical scrollbar, in unscaled pixels. */

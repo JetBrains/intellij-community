@@ -32,6 +32,6 @@ class MarkdownSettingsState: BaseState() {
   var useCustomStylesheetText: Boolean by property(false)
   var customStylesheetText: String? by string()
 
-  var fontSize: Int by property(MarkdownSettings.defaultFontSize)
+  var fontSize: Int by property(MarkdownSettings.DEFAULT_PREVIEW_FONT_SIZE)
   var fontFamily: String? by string(MarkdownSettings.defaultFontFamily)
 }

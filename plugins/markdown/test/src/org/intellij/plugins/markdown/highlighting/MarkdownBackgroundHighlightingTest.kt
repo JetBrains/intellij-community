@@ -23,6 +23,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.ui.components.JBScrollPane
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.MarkdownTestingUtil.paintEditor
@@ -343,6 +344,18 @@ class MarkdownBackgroundHighlightingTest {
       assertEquals(Color.RED, getPixel(image, right, top.y + editor.lineHeight / 2))
       assertOutsideTheFill(editor, getPixel(image, right, top.y))
       assertTrue(right < editor.scrollingModel.visibleArea.let { it.x + it.width } - 1, "The background must end before the right edge")
+    }
+  }
+
+  @Test
+  fun `test a quote background reaches the right edge when the extra viewport inset holds the scrollbar gap`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val editor = configureEditor("> quote", MarkdownHighlighterColors.BLOCK_QUOTE)
+      ((editor as EditorEx).scrollPane as JBScrollPane).extraViewportRightInset = 200
+      val image = paintEditor(editor)
+      val visibleArea = editor.scrollingModel.visibleArea
+
+      assertEquals(visibleArea.x + visibleArea.width - 1, getRightEdge(editor, image))
     }
   }
 

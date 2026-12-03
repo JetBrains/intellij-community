@@ -48,6 +48,7 @@ internal class MinimapScrollPaneLayout(private val minimap: Component) : JBScrol
     vsbOnLeft: Boolean,
   ): Rectangle {
     val vsb = scrollPane.verticalScrollBar
+    val extraRightInset = (scrollPane as? JBScrollPane)?.extraViewportRightInset ?: 0
     if (vsb != null && vsb.isVisible && vsb.width > 0) {
       return if (vsbOnLeft) {
         val x = vsb.x + vsb.width
@@ -55,7 +56,7 @@ internal class MinimapScrollPaneLayout(private val minimap: Component) : JBScrol
         Rectangle(x, viewportBounds.y, width, viewportBounds.height)
       }
       else {
-        val x = viewportBounds.x + viewportBounds.width
+        val x = viewportBounds.x + viewportBounds.width + extraRightInset
         val width = (vsb.x - x).coerceIn(0, minimapWidth)
         Rectangle(x, viewportBounds.y, width, viewportBounds.height)
       }
@@ -66,7 +67,7 @@ internal class MinimapScrollPaneLayout(private val minimap: Component) : JBScrol
       Rectangle(viewportBounds.x - width, viewportBounds.y, width, viewportBounds.height)
     }
     else {
-      val x = viewportBounds.x + viewportBounds.width
+      val x = viewportBounds.x + viewportBounds.width + extraRightInset
       val width = minimapWidth.coerceAtMost((scrollPane.width - x).coerceAtLeast(0))
       Rectangle(x, viewportBounds.y, width, viewportBounds.height)
     }

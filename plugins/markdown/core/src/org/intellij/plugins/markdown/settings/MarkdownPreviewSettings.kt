@@ -20,7 +20,7 @@ class MarkdownPreviewSettings: SimplePersistentStateComponent<MarkdownPreviewSet
   class State internal constructor(private val delegateToApplication: Boolean): BaseState() {
     constructor(): this(false)
 
-    private var storedFontSize = MarkdownSettings.defaultFontSize
+    private var storedFontSize = MarkdownSettings.DEFAULT_PREVIEW_FONT_SIZE
 
     var fontSize: Int
       get() = if (delegateToApplication) MarkdownSettings.getInstance().fontSize else storedFontSize
