@@ -1,15 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.json.networknt.wrapper
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.TestModeFlags
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.jetbrains.jsonSchema.remote.JsonFileResolver
 import com.jetbrains.jsonSchema.remote.http.CachedFile
@@ -27,47 +29,49 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
 
-class RemoteSchemaIdentityTest : BasePlatformTestCase() {
-  private object IsolatedProjectDescriptor : LightProjectDescriptor()
-
-  override fun getProjectDescriptor(): LightProjectDescriptor = IsolatedProjectDescriptor
-
+@TestApplication
+class RemoteSchemaIdentityTest {
   private lateinit var scope: CoroutineScope
   private lateinit var cache: JsonSchemaFileCache
   private lateinit var recordingCache: UrlRecordingCache
 
-  override fun runInDispatchThread(): Boolean = false
+  @TestDisposable
+  lateinit var disposable: Disposable
 
-  override fun setUp() {
-    super.setUp()
+  private val project get() = projectFixture.get()
+
+  @BeforeEach
+  fun setUp() {
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     clearCache()
-    TestModeFlags.set(JsonFileResolver.REMOTE_ENABLED_IN_TESTS, true, testRootDisposable)
+    TestModeFlags.set(JsonFileResolver.REMOTE_ENABLED_IN_TESTS, true, disposable)
     val application = ApplicationManager.getApplication()
     cache = application.service<SchemaContentCache>() as JsonSchemaFileCache
     cache.clearMemoryForTest()
     recordingCache = UrlRecordingCache(cache)
-    application.replaceService(SchemaContentCache::class.java, recordingCache, testRootDisposable)
-    project.replaceService(JsonSchemaRemoteContentService::class.java, JsonSchemaRemoteContentService(project, scope), testRootDisposable)
+    application.replaceService(SchemaContentCache::class.java, recordingCache, disposable)
+    project.replaceService(JsonSchemaRemoteContentService::class.java, JsonSchemaRemoteContentService(project, scope), disposable)
   }
 
-  override fun tearDown() {
-    try {
-      scope.cancel()
-      clearCache()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+  @AfterEach
+  fun tearDown() {
+    scope.cancel()
+    clearCache()
   }
 
-  fun `test cached root retrieved as YAML is compiled as YAML`() = runBlocking {
+  @Test
+  fun `test cached root retrieved as YAML is compiled as YAML`(): Unit = runBlocking {
     val requested = SchemaUrl.parse("https://example.com/request/root")
     cache.write(requested, DownloadResult.Success(SchemaContent("type: string".toByteArray()), null, null,
                                                   "https://example.com/schemas/root.yaml"))
@@ -78,7 +82,8 @@ class RemoteSchemaIdentityTest : BasePlatformTestCase() {
     assertNotNull(NetworkntSchemaService.getInstance(project).getNetworkntSchema(rootFile, VERSION))
   }
 
-  fun `test relative child ref resolves against the retrieval url`() = runBlocking {
+  @Test
+  fun `test relative child ref resolves against the retrieval url`(): Unit = runBlocking {
     val requested = SchemaUrl.parse("https://example.com/request/root.json")
     val childUrl = SchemaUrl.parse("https://example.com/schemas/child.json")
     val wrongChildUrl = SchemaUrl.parse("https://example.com/request/child.json")
@@ -92,9 +97,9 @@ class RemoteSchemaIdentityTest : BasePlatformTestCase() {
 
     val initializationFailure = runCatching { runReadActionBlocking { schema.initializeValidators() } }.exceptionOrNull()
 
-    assertTrue("the child must be requested relative to the retrieval URL", recordingCache.requestedUrls.contains(childUrl))
-    assertFalse("the child must not be requested relative to the request URL", recordingCache.requestedUrls.contains(wrongChildUrl))
-    assertNull("the referenced child must be available", initializationFailure)
+    assertTrue(recordingCache.requestedUrls.contains(childUrl), "the child must be requested relative to the retrieval URL")
+    assertFalse(recordingCache.requestedUrls.contains(wrongChildUrl), "the child must not be requested relative to the request URL")
+    assertNull(initializationFailure, "the referenced child must be available")
   }
 
   private class UrlRecordingCache(private val delegate: SchemaContentCache) : SchemaContentCache {
@@ -137,11 +142,12 @@ class RemoteSchemaIdentityTest : BasePlatformTestCase() {
   /** Returns the file that [JsonSchemaFileCache.write] adopted for [url]. */
   private fun cachedFile(url: SchemaUrl): VirtualFile {
     val file = (cache.lookupFile(url) as? CachedFile.Available)?.file
-    assertNotNull("expected an adopted file for ${url.value}", file)
+    assertNotNull(file, "expected an adopted file for ${url.value}")
     return file!!
   }
 
   private companion object {
     val VERSION = SpecificationVersion.DRAFT_7
+    val projectFixture = projectFixture(openAfterCreation = true)
   }
 }

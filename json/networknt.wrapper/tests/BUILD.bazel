@@ -50,10 +50,11 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-jupiter",
         "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
         "//libraries/assertj-core",
         "//libraries/lucene.common",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
-        "//libraries/junit4",
     ],
 )
 ### auto-generated section `build intellij.json.networknt.wrapper.tests` end

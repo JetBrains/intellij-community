@@ -3,8 +3,11 @@ package com.intellij.json.networknt.wrapper
 
 import com.intellij.json.JsonFileType
 import com.intellij.json.psi.JsonFile
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiElement
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.jsonSchema.extension.JsonLikePsiWalker
 import com.jetbrains.jsonSchema.impl.JsonValidationError
 import com.jetbrains.jsonSchema.impl.JsonValidationError.FixableIssueKind
@@ -18,13 +21,20 @@ import com.networknt.schema.resource.ResourceLoader
 import com.networknt.schema.resource.SchemaLoader
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Test
 
 /**
  * Integration tests for [NetworkntErrorMapper].
  *
  * Each test: schema + instance → networknt validate → ErrorMapper.mapErrors → assert FixableIssueKind + IssueData.
  */
-class NetworkntErrorMapperTest : BasePlatformTestCase() {
+@TestApplication
+class NetworkntErrorMapperTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
 
   private fun validateAndMap(
     @Language("JSON") schema: String,
@@ -36,12 +46,14 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
 
   private fun mapErrors(instance: String, errors: List<Error>, schema: Schema? = null): Map<PsiElement, JsonValidationError> {
     val psiFile = myFixture.configureByText(JsonFileType.INSTANCE, instance) as JsonFile
-    val rootElement = psiFile.topLevelValue!!
-    val walker = JsonLikePsiWalker.getWalker(rootElement)!!
-    val locationIndex = PsiLocationIndex.build(walker, rootElement)
+    return runReadActionBlocking {
+      val rootElement = psiFile.topLevelValue!!
+      val walker = JsonLikePsiWalker.getWalker(rootElement)!!
+      val locationIndex = PsiLocationIndex.build(walker, rootElement)
 
-    val mapper = NetworkntErrorMapper(locationIndex)
-    return if (schema == null) mapper.mapErrors(errors) else mapper.mapErrors(errors, schema)
+      val mapper = NetworkntErrorMapper(locationIndex)
+      if (schema == null) mapper.mapErrors(errors) else mapper.mapErrors(errors, schema)
+    }
   }
 
   private fun validateUnresolved(
@@ -87,53 +99,68 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     }
   """.trimIndent()
 
+  @Test
   fun `test nested unresolved ref suppresses alternative repo errors`() {
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}]}"""
     val mapped = validateUnresolved(repositorySchema(), instance)
     assertThat(mapped).isEmpty()
   }
 
+  @Test
   fun `test nested unresolved ref in oneOf suppresses alternative repo errors`() {
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}]}"""
     val mapped = validateUnresolved(repositorySchema("oneOf"), instance)
     assertThat(mapped).isEmpty()
   }
 
+  @Test
   fun `test unresolved ref preserves a real error in the same branch`() {
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": 123, "language": "python"}]}]}"""
     val mapped = validateUnresolved(repositorySchema(), instance)
-    assertThat(mapped.entries.filter { it.key.text == "123" }.map { it.value.fixableIssueKind })
-      .containsExactly(FixableIssueKind.ProhibitedType)
-    assertThat(mapped.keys.map { it.text }).containsExactly("123")
+    runReadActionBlocking {
+      assertThat(mapped.entries.filter { it.key.text == "123" }.map { it.value.fixableIssueKind })
+        .containsExactly(FixableIssueKind.ProhibitedType)
+      assertThat(mapped.keys.map { it.text }).containsExactly("123")
+    }
   }
 
+  @Test
   fun `test unresolved ref preserves errors outside the composition`() {
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}], "outside": 42}"""
     val mapped = validateUnresolved(repositorySchema(), instance)
-    assertThat(mapped.keys.map { it.text }).containsExactly("42")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedType)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("42")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedType)
+    }
   }
 
+  @Test
   fun `test unresolved ref does not suppress another array item in either order`() {
     val local = """{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}"""
     val broken = """{"repo": "wrong", "hooks": []}"""
     for (items in listOf("$local, $broken", "$broken, $local")) {
       val mapped = validateUnresolved(repositorySchema(), """{"repos": [$items]}""")
-      assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
-      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+        assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+      }
     }
   }
 
+  @Test
   fun `test unresolved ref does not suppress another nested array item`() {
     val schema = """{"items": {"items": ${repositorySchema()}}}"""
     val local = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}]}"""
     val broken = """{"repos": [{"repo": "wrong", "hooks": []}]}"""
     for (items in listOf("[$local], [$broken]", "[$broken], [$local]")) {
       val mapped = validateUnresolved(schema, """[$items]""")
-      assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+      }
     }
   }
 
+  @Test
   fun `test root unresolved ref does not hide a sibling enum error`() {
     for (branch in listOf(
       $$"""{"$ref": "urn:test:missing"}""",
@@ -141,11 +168,14 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       $$"""{"if": {"const": {}}, "then": {}, "else": {"$ref": "urn:test:missing"}}""",
     )) {
       val mapped = validateUnresolved(repositorySchema(localBranch = branch), """{"repos": [{"repo": "wrong"}]}""")
-      assertThat(mapped.entries.filter { it.key.text == "\"wrong\"" }.map { it.value.fixableIssueKind })
-        .containsExactly(FixableIssueKind.NonEnumValue)
+      runReadActionBlocking {
+        assertThat(mapped.entries.filter { it.key.text == "\"wrong\"" }.map { it.value.fixableIssueKind })
+          .containsExactly(FixableIssueKind.NonEnumValue)
+      }
     }
   }
 
+  @Test
   fun `test root unresolved ref blocks suppression from a nested ref in the same branch`() {
     val branch = $$"""{"allOf": [{"$ref": "urn:test:missing"}, {"$ref": "#/definitions/local"}]}"""
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}]}"""
@@ -153,6 +183,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(mapped.values.map { it.fixableIssueKind }).contains(FixableIssueKind.NonEnumValue)
   }
 
+  @Test
   fun `test nested ref under a conditional does not suppress sibling errors`() {
     val branch = $$"""{"if": {"const": {}}, "then": {}, "else": {"$ref": "#/definitions/local"}}"""
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}]}"""
@@ -160,6 +191,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(mapped.values.map { it.fixableIssueKind }).contains(FixableIssueKind.NonEnumValue)
   }
 
+  @Test
   fun `test unresolved ref does not hide two proven oneOf matches`() {
     val schema = $$"""
       {"oneOf": [
@@ -176,6 +208,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .containsExactly("Validates to more than one variant")
   }
 
+  @Test
   fun `test unresolved ref does not hide a nested oneOf multiple match`() {
     val schema = $$"""
       {"anyOf": [
@@ -184,10 +217,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       ]}
     """.trimIndent()
     val mapped = validateUnresolved(schema, """{"language": "python", "other": 1}""")
-    assertThat(mapped.keys.map { it.text }).contains("1")
-    assertThat(mapped.values.map { it.message.toString() }).contains("Validates to more than one variant")
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).contains("1")
+      assertThat(mapped.values.map { it.message.toString() }).contains("Validates to more than one variant")
+    }
   }
 
+  @Test
   fun `test escaped and keyword-like property names keep composition instances separate`() {
     for (property in listOf("a/b~c", "anyOf", "properties", "items")) {
       val schema = """{"properties": {"$property": ${repositorySchema()}}}"""
@@ -195,10 +231,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
         {"repo": "local", "hooks": [{"id": "check", "language": "python"}]},
         {"repo": "wrong", "hooks": []}
       ]}}""")
-      assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+      }
     }
   }
 
+  @Test
   fun `test unresolved ref does not suppress a sibling composition`() {
     val schema = """{"allOf": [
       ${repositorySchema()},
@@ -206,10 +245,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     ]}"""
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}], "outside": "wrong"}"""
     val mapped = validateUnresolved(schema, instance)
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test unresolved ref without evaluation context keeps sibling diagnostics`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"enum": ["local"]},
@@ -225,10 +267,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(unresolved.filter { it.evaluationPath != null }).hasSize(1)
     assertThat(mapErrors(instance, errors.filter { it.evaluationPath != null }, compiled)).isEmpty()
     val mapped = mapErrors(instance, errors, compiled)
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test unresolved ref follows property and array applicators`() {
     val ref = $$"""{"$ref": "urn:test:missing"}"""
     val schemas = listOf(
@@ -251,6 +296,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test unresolved ref follows draft seven tuple applicators`() {
     val ref = $$"""{"$ref": "urn:test:missing"}"""
     for ((valuesSchema, values) in listOf(
@@ -269,6 +315,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test unresolved ref does not bypass propertyNames validation`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"language": {"$ref": "urn:test:missing"}},
@@ -276,10 +323,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       {"properties": {"repo": {"enum": ["meta"]}}}
     ]}"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "language": "python"}""")
-    assertThat(mapped.entries.filter { it.key.text == "\"local\"" }.map { it.value.fixableIssueKind })
-      .containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.entries.filter { it.key.text == "\"local\"" }.map { it.value.fixableIssueKind })
+        .containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test unresolved ref does not bypass contains validation`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"language": {"$ref": "urn:test:missing"},
@@ -287,36 +337,48 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       {"properties": {"repo": {"enum": ["meta"]}}}
     ]}"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "language": "python", "values": [1]}""")
-    assertThat(mapped.entries.filter { it.key.text == "\"local\"" }.map { it.value.fixableIssueKind })
-      .containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.entries.filter { it.key.text == "\"local\"" }.map { it.value.fixableIssueKind })
+        .containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test nested ref without a matching discriminator keeps sibling diagnostics`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"side": {"$ref": "urn:test:missing"}}},
       {"properties": {"repo": {"enum": ["meta"]}}, "required": ["repo"]}
     ]}"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test mapper without schema context keeps alternative diagnostics`() {
     val instance = """{"repos": [{"repo": "local", "hooks": [{"id": "check", "language": "python"}]}]}"""
     val mapped = validateAndMap(repositorySchema(), instance)
-    assertThat(mapped.keys.map { it.text }).contains("\"local\"")
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).contains("\"local\"")
+    }
   }
 
+  @Test
   fun `test matched const preserves real errors and rejects a pattern alternative`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"const": "local"}, "side": {"$ref": "urn:test:missing"}, "id": {"type": "string"}}},
       {"properties": {"repo": {"pattern": "^https://"}, "uri": {"type": "string"}}}
     ]}"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1, "id": 123, "uri": 42}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("123")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedType)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("123")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedType)
+    }
   }
 
+  @Test
   fun `test matched selector keeps siblings without a selector rejection`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"enum": ["local"]}, "side": {"$ref": "urn:test:missing"}}},
@@ -324,10 +386,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       {"properties": {"other": {"type": "integer"}}}
     ]}"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1, "uri": 42, "other": "wrong"}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedType)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"wrong\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedType)
+    }
   }
 
+  @Test
   fun `test two matching sources retain their real errors`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"enum": ["local"]}, "first": {"$ref": "urn:test:missing"}, "id": {"type": "string"}}},
@@ -336,20 +401,26 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     ]}"""
     val instance = """{"repo": "local", "first": 1, "second": 2, "id": 123, "other": "wrong", "uri": 42}"""
     val mapped = validateUnresolved(schema, instance)
-    assertThat(mapped.keys.map { it.text }).containsExactlyInAnyOrder("123", "\"wrong\"")
-    assertThat(mapped.values.map { it.fixableIssueKind })
-      .containsExactly(FixableIssueKind.ProhibitedType, FixableIssueKind.ProhibitedType)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactlyInAnyOrder("123", "\"wrong\"")
+      assertThat(mapped.values.map { it.fixableIssueKind })
+        .containsExactly(FixableIssueKind.ProhibitedType, FixableIssueKind.ProhibitedType)
+    }
   }
 
+  @Test
   fun `test failed direct selector blocks a source`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"enum": ["local"]}, "kind": {"const": "expected"}, "side": {"$ref": "urn:test:missing"}}},
       {"properties": {"repo": {"enum": ["meta"]}}}
     ]}"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "kind": "wrong", "side": 1}""")
-    assertThat(mapped.keys.map { it.text }).contains("\"local\"", "\"wrong\"")
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).contains("\"local\"", "\"wrong\"")
+    }
   }
 
+  @Test
   fun `test unsupported selector contexts keep alternative diagnostics`() {
     for (context in listOf(
       """"allOf": [{"properties": {"repo": {"const": "other"}}}]""",
@@ -362,10 +433,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
         {"properties": {"repo": {"enum": ["meta"]}}}
       ]}"""
       val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1}""")
-      assertThat(mapped.keys.map { it.text }).describedAs(context).contains("\"local\"")
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).describedAs(context).contains("\"local\"")
+      }
     }
   }
 
+  @Test
   fun `test selector in an unexecuted context does not select a source`() {
     for (selector in listOf(
       """"then": {"properties": {"repo": {"const": "local"}}}""",
@@ -377,10 +451,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
         {"properties": {"repo": {"enum": ["meta"]}}}
       ]}"""
       val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1}""")
-      assertThat(mapped.keys.map { it.text }).describedAs(selector).containsExactly("\"local\"")
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).describedAs(selector).containsExactly("\"local\"")
+      }
     }
   }
 
+  @Test
   fun `test selector match is case and type sensitive`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"const": "local"}, "side": {"$ref": "urn:test:missing"}}},
@@ -388,10 +465,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     ]}"""
     for (repo in listOf("\"LOCAL\"", "1", "true")) {
       val mapped = validateUnresolved(schema, """{"repo": $repo, "side": 1}""")
-      assertThat(mapped.keys.map { it.text }).describedAs(repo).containsExactly(repo)
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).describedAs(repo).containsExactly(repo)
+      }
     }
   }
 
+  @Test
   fun `test escaped and keyword-like selector names use their property role`() {
     for (property in listOf("a/b~c", "anyOf", "items", "0")) {
       val schema = $$"""{"anyOf": [
@@ -403,6 +483,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test cached reference selection does not load schemas during mapping`() {
     var loads = 0
     val local = $$"""{"properties": {"repo": {"const": "local"}, "side": {"$ref": "urn:test:missing"}}}"""
@@ -424,6 +505,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(loads).isEqualTo(loadsBeforeMapping)
   }
 
+  @Test
   fun `test inner selection does not satisfy an outer composition`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"value": {"anyOf": [
@@ -433,10 +515,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       {"properties": {"value": {"properties": {"repo": {"enum": ["outer"]}}}}}
     ]}"""
     val mapped = validateUnresolved(schema, """{"value": {"repo": "local", "side": 1}}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.single().message.toString()).contains("outer").doesNotContain("meta")
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.single().message.toString()).contains("outer").doesNotContain("meta")
+    }
   }
 
+  @Test
   fun `test matched selector preserves parent unevaluatedProperties errors`() {
     val schema = $$"""{
       "properties": {"repo": true, "side": true},
@@ -447,10 +532,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       "unevaluatedProperties": false
     }"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1, "extra": true}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"extra\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedProperty)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"extra\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.ProhibitedProperty)
+    }
   }
 
+  @Test
   fun `test ignored draft seven ref sibling is not a selector source`() {
     @Suppress("JsonSchemaRefReference")
     val schema = $$"""{
@@ -461,10 +549,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       ]
     }"""
     val mapped = validateUnresolved(schema, """{"repo": "local"}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test oneOf multiple matches survive beside an indeterminate array item`() {
     val schema = $$"""{"items": {"oneOf": [
       {"properties": {"repo": {"const": "local"}, "side": {"$ref": "urn:test:missing"}}},
@@ -475,11 +566,14 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     val multi = """{"repo": "multi"}"""
     for (items in listOf("$local, $multi", "$multi, $local")) {
       val mapped = validateUnresolved(schema, """[$items]""")
-      assertThat(mapped.keys.map { it.text }).doesNotContain("\"local\"", local)
-      assertThat(mapped.values.map { it.message.toString() }).contains("Validates to more than one variant")
+      runReadActionBlocking {
+        assertThat(mapped.keys.map { it.text }).doesNotContain("\"local\"", local)
+        assertThat(mapped.values.map { it.message.toString() }).contains("Validates to more than one variant")
+      }
     }
   }
 
+  @Test
   fun `test ignored draft four const is not a selector source`() {
     @Suppress("JsonSchemaRefReference")
     val schema = $$"""{
@@ -490,10 +584,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       ]
     }"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test draft four enum remains a selector source`() {
     @Suppress("JsonSchemaRefReference")
     val schema = $$"""{
@@ -506,6 +603,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(validateUnresolved(schema, """{"repo": "local", "side": 1}""")).isEmpty()
   }
 
+  @Test
   fun `test cached reference uses target dialect for const selection`() {
     val local = $$"""{
       "$schema": "http://json-schema.org/draft-04/schema#",
@@ -526,10 +624,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     val errors = compiled.validate(instance, InputFormat.JSON)
     assertThat(errors.map { it.keyword }).contains($$"$ref")
     val mapped = mapErrors(instance, errors, compiled)
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test selector with its own dialect stays conservative`() {
     val schema = $$"""{
       "anyOf": [
@@ -539,10 +640,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       ]
     }"""
     val mapped = validateUnresolved(schema, """{"repo": "local", "side": 1}""")
-    assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
-    assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    runReadActionBlocking {
+      assertThat(mapped.keys.map { it.text }).containsExactly("\"local\"")
+      assertThat(mapped.values.map { it.fixableIssueKind }).containsExactly(FixableIssueKind.NonEnumValue)
+    }
   }
 
+  @Test
   fun `test raw error cap keeps conservative composition diagnostics`() {
     val cap = NetworkntErrorMapper.getRawErrorCap()
     val hooks = (0..cap).joinToString(",") { """{"id": "check", "language": "python"}""" }
@@ -553,9 +657,11 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     val conservativeMessages = mapErrors(instance, errors).values.map { it.message.toString() }
     assertThat(conservativeMessages).contains("Does not match any of the allowed schemas")
     val mapped = mapErrors(instance, errors, compiled)
-    assertThat(mapped.values.map { it.message.toString() }).contains("Does not match any of the allowed schemas")
-    assertThat(mapped.entries.filter { it.key.text == "42" }.map { it.value.fixableIssueKind })
-      .containsExactly(FixableIssueKind.ProhibitedType)
+    runReadActionBlocking {
+      assertThat(mapped.values.map { it.message.toString() }).contains("Does not match any of the allowed schemas")
+      assertThat(mapped.entries.filter { it.key.text == "42" }.map { it.value.fixableIssueKind })
+        .containsExactly(FixableIssueKind.ProhibitedType)
+    }
   }
 
   private fun assertRepoRejectionKeepsAlternative(@Language("JSON") schema: String, keyword: String) {
@@ -570,10 +676,13 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       it.keyword == "enum" && it.evaluationPath.toString() == "/anyOf/1/properties/repo/enum"
     }).hasSize(1)
     val mapped = mapErrors(instance, errors, compiled)
-    assertThat(mapped.entries.filter { it.key.text == "42" }.map { it.value.fixableIssueKind })
-      .containsExactly(FixableIssueKind.ProhibitedType)
+    runReadActionBlocking {
+      assertThat(mapped.entries.filter { it.key.text == "42" }.map { it.value.fixableIssueKind })
+        .containsExactly(FixableIssueKind.ProhibitedType)
+    }
   }
 
+  @Test
   fun `test matching enum rejected by pattern keeps alternative diagnostics`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"enum": ["local", "local-v2"], "pattern": "^local-v2$"},
@@ -583,6 +692,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertRepoRejectionKeepsAlternative(schema, "pattern")
   }
 
+  @Test
   fun `test matching const rejected by minLength keeps alternative diagnostics`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"const": "local", "minLength": 10}, "side": {"$ref": "urn:test:missing"}}},
@@ -591,6 +701,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertRepoRejectionKeepsAlternative(schema, "minLength")
   }
 
+  @Test
   fun `test matching selector rejected by propertyNames keeps alternative diagnostics`() {
     val schema = $$"""{"anyOf": [
       {"properties": {"repo": {"enum": ["local"]}, "side": {"$ref": "urn:test:missing"}},
@@ -615,15 +726,18 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertRepoRejectionKeepsAlternative(schema, keyword)
   }
 
+  @Test
   fun `test modern ref sibling not rejection keeps alternative diagnostics`() {
     assertModernRefSiblingKeepsAlternative(""""properties": {"repo": {"not": {"const": "local"}}}""", "not")
   }
 
+  @Test
   fun `test modern ref sibling additionalProperties rejection keeps alternative diagnostics`() {
     assertModernRefSiblingKeepsAlternative(""""properties": {"side": {}, "uri": {}}, "additionalProperties": false""",
                                           "additionalProperties")
   }
 
+  @Test
   fun `test draft seven ignored ref sibling does not block a source`() {
     val schema = $$"""{
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -663,20 +777,24 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test minContains terminal alias does not block alternative suppression`() {
     assertContainsAlternativeSuppressed("""{"enum": ["meta-hook"]}""", """"minContains": 1""", "minContains")
   }
 
+  @Test
   fun `test maxContains terminal alias does not block alternative suppression`() {
     assertContainsAlternativeSuppressed("""{"type": "object"}""", """"minContains": 0, "maxContains": 0""", "maxContains")
   }
 
+  @Test
   fun `test valid instance produces no errors`() {
     val schema = """{"type": "object", "properties": {"name": {"type": "string"}}}"""
     val mapped = validateAndMap(schema, """{"name": "Alice"}""")
     assertThat(mapped).isEmpty()
   }
 
+  @Test
   fun `test type mismatch produces ProhibitedType`() {
     val schema = """{"type": "object", "properties": {"value": {"type": "string"}}}"""
     val mapped = validateAndMap(schema, """{"value": 123}""")
@@ -687,6 +805,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.issueData).isInstanceOf(JsonValidationError.TypeMismatchIssueData::class.java)
   }
 
+  @Test
   fun `test required property produces MissingProperty`() {
     val schema = """{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}"""
     val mapped = validateAndMap(schema, """{}""")
@@ -697,6 +816,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.issueData).isInstanceOf(JsonValidationError.MissingMultiplePropsIssueData::class.java)
   }
 
+  @Test
   fun `test additional property produces ProhibitedProperty`() {
     val schema = """{"type": "object", "properties": {"name": {"type": "string"}}, "additionalProperties": false}"""
     val mapped = validateAndMap(schema, """{"name": "Alice", "extra": 1}""")
@@ -707,6 +827,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.issueData).isInstanceOf(JsonValidationError.ProhibitedPropertyIssueData::class.java)
   }
 
+  @Test
   fun `test enum violation produces NonEnumValue`() {
     val schema = """{"type": "object", "properties": {"status": {"enum": ["active", "inactive"]}}}"""
     val mapped = validateAndMap(schema, """{"status": "unknown"}""")
@@ -716,6 +837,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.fixableIssueKind).isEqualTo(FixableIssueKind.NonEnumValue)
   }
 
+  @Test
   fun `test const violation`() {
     val schema = """{"type": "object", "properties": {"version": {"const": "1.0"}}}"""
     val mapped = validateAndMap(schema, """{"version": "2.0"}""")
@@ -725,6 +847,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.fixableIssueKind).isEqualTo(FixableIssueKind.NonEnumValue)
   }
 
+  @Test
   fun `test pattern violation`() {
     val schema = """{"type": "object", "properties": {"code": {"type": "string", "pattern": "^\\d+$"}}}"""
     val mapped = validateAndMap(schema, """{"code": "abc"}""")
@@ -735,6 +858,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).contains("\\d+")
   }
 
+  @Test
   fun `test minimum violation`() {
     val schema = """{"type": "object", "properties": {"age": {"type": "integer", "minimum": 18}}}"""
     val mapped = validateAndMap(schema, """{"age": 5}""")
@@ -745,6 +869,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).contains("18")
   }
 
+  @Test
   fun `test maxLength violation`() {
     val schema = """{"type": "object", "properties": {"name": {"type": "string", "maxLength": 3}}}"""
     val mapped = validateAndMap(schema, """{"name": "abcdef"}""")
@@ -755,6 +880,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).contains("3")
   }
 
+  @Test
   fun `test minItems violation`() {
     val schema = """{"type": "object", "properties": {"items": {"type": "array", "minItems": 2}}}"""
     val mapped = validateAndMap(schema, """{"items": [1]}""")
@@ -765,6 +891,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).contains("2")
   }
 
+  @Test
   fun `test uniqueItems violation produces DuplicateArrayItem`() {
     val schema = """{"type": "object", "properties": {"tags": {"type": "array", "uniqueItems": true}}}"""
     val mapped = validateAndMap(schema, """{"tags": ["a", "b", "a"]}""")
@@ -775,6 +902,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.issueData).isInstanceOf(JsonValidationError.DuplicateArrayItemIssueData::class.java)
   }
 
+  @Test
   fun `test not violation`() {
     val schema = """{"type": "object", "properties": {"value": {"not": {"type": "string"}}}}"""
     val mapped = validateAndMap(schema, """{"value": "hello"}""")
@@ -784,6 +912,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.fixableIssueKind).isEqualTo(FixableIssueKind.None)
   }
 
+  @Test
   fun `test multiple errors in one instance`() {
     val schema = """
       {
@@ -802,6 +931,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(mapped.size).isGreaterThanOrEqualTo(1)
   }
 
+  @Test
   fun `test union type mismatch`() {
     val schema = """{"type": "object", "properties": {"value": {"type": ["string", "number"]}}}"""
     val mapped = validateAndMap(schema, """{"value": true}""")
@@ -811,6 +941,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.fixableIssueKind).isEqualTo(FixableIssueKind.ProhibitedType)
   }
 
+  @Test
   fun `test missing union type value`() {
     val schema = """{"type": "object", "properties": {"value": {"type": ["string", "number"]}}, "required": ["value"] }"""
     val mapped = validateAndMap(schema, """{}""")
@@ -819,6 +950,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(mapped.size).isGreaterThanOrEqualTo(1)
   }
 
+  @Test
   fun `test top-level type mismatch`() {
     val schema = """{"type": "object"}"""
     val mapped = validateAndMap(schema, """[1, 2, 3]""")
@@ -828,6 +960,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.fixableIssueKind).isEqualTo(FixableIssueKind.ProhibitedType)
   }
 
+  @Test
   fun `test minProperties violation`() {
     val schema = """{"type": "object", "minProperties": 2}"""
     val mapped = validateAndMap(schema, """{"a": 1}""")
@@ -838,6 +971,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).contains("2")
   }
 
+  @Test
   fun `test oneOf no-match produces an error`() {
     // Child type errors from individual branches map successfully via the child-error path.
     // The important invariant is that we always get at least one error, never null.
@@ -849,6 +983,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).isNotBlank
   }
 
+  @Test
   fun `test anyOf no-match produces an error`() {
     val schema = """{"anyOf": [{"type": "string"}, {"type": "integer", "minimum": 10}]}"""
     val mapped = validateAndMap(schema, """false""")
@@ -858,6 +993,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).isNotBlank
   }
 
+  @Test
   fun `test oneOf multi-match produces to-more-than-one error`() {
     // Schema: value may match branch 1 (minimum: 1) or branch 2 (maximum: 100) — 50 satisfies both
     val schema = """{"oneOf": [{"type": "integer", "minimum": 1}, {"type": "integer", "maximum": 100}]}"""
@@ -869,6 +1005,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).isNotBlank
   }
 
+  @Test
   fun `test allOf required groups are merged into a single error`() {
     // Two allOf branches each declare a single required property. networknt emits two
     // separate required errors with different evaluationPaths — we must surface both.
@@ -883,6 +1020,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(missingNames).isEqualTo(setOf("a", "b"))
   }
 
+  @Test
   fun `test oneOf does not mix anyOf branch types`() {
     // Sibling compositions at the same instance node. Both fail for a boolean.
     // The oneOf-derived error must only reference string/number, NOT array/object from anyOf.
@@ -902,12 +1040,14 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(expected).doesNotContain("array", "object")
   }
 
+  @Test
   fun `test extractCompositionRoot returns null when no oneOf or anyOf segment present`() {
     assertThat(extractCompositionRoot("/properties/foo/type")).isNull()
     assertThat(extractCompositionRoot("")).isNull()
     assertThat(extractCompositionRoot(null)).isNull()
   }
 
+  @Test
   fun `test extractCompositionRoot returns path up to oneOf or anyOf segment`() {
     assertThat(extractCompositionRoot("/properties/script/oneOf/0/type"))
       .isEqualTo("/properties/script/oneOf")
@@ -917,6 +1057,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isEqualTo("/anyOf")
   }
 
+  @Test
   fun `test extractBranchIndex returns integer segment after composition root`() {
     assertThat(extractBranchIndex("/properties/script/oneOf/0/type", "/properties/script/oneOf"))
       .isEqualTo(0)
@@ -927,6 +1068,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(extractBranchIndex(null, "/properties/script/oneOf")).isNull()
   }
 
+  @Test
   fun `test oneOf branch type error suppressed when other branch matches value type`() {
     // Value at /script is an array [{}].
     // Branch 0 wants string → emits type error at /script (expected string, actual array).
@@ -968,6 +1110,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isFalse()
   }
 
+  @Test
   fun `test oneOf both branches type-incompatible keeps errors for Variant-3 merge`() {
     // Value is a number. Both branches want string/array. Neither branch is type-compatible.
     // Both branch errors must survive so that the existing Variant-3 merge logic (or the
@@ -997,6 +1140,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(message).contains("array")
   }
 
+  @Test
   fun `test oneOf branches collapsing to one type still print 'Required one of'`() {
     // Both oneOf branches expect 'object'; instance is an array. After distinct() the
     // expected-type set is a singleton {object}, but the message must STILL use the
@@ -1026,6 +1170,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(message).contains("Actual: array")
   }
 
+  @Test
   fun `test grpc-style oneOf with ref and explicit object branch against array`() {
     // Reproduces the schema produced by GrpcJsonSchemaBuilder for a message-typed proto field.
     // The first branch is a ${'$'}ref to an InnerRequest definition (which has type: object);
@@ -1062,6 +1207,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(message).contains("Actual: array")
   }
 
+  @Test
   fun `test grpc-style nested map-of-map with ref leaf binds type error to deepest property value`() {
     // Reproduces GrpcRequestBodySchemaTest.test validate map field value type:
     //   map<string, MainMessage>     mapField       → additionalProperties: {$ref: MainMessage}
@@ -1134,6 +1280,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(message).contains("integer")
   }
 
+  @Test
   fun `test nested anyOf enum branches roll up into a single union`() {
     // Outer anyOf[0] is itself an anyOf of two enum leaves; outer anyOf[1] is a single enum.
     // Expected: one NonEnumValue warning at /prop with the union of all branch enums
@@ -1171,6 +1318,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .hasSize(1)
   }
 
+  @Test
   fun `test anyOf branch type errors merge into Variant-3 even without composition error`() {
     // Nested: outer oneOf(string | array), inner anyOf(string | array-of-strings) on items.
     // Value is {script: [{}]}. Inner anyOf sees object at /script/0 vs string/array → both
@@ -1216,6 +1364,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isEqualTo(0)
   }
 
+  @Test
   fun `test nested oneOf prefers value-scoped branch error over sibling structural required`() {
     // Schema has a top-level oneOf with two branches:
     //   branch 0: matches when "type" matches /(good)|(ok)/
@@ -1269,6 +1418,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isNotEmpty
   }
 
+  @Test
   fun `test oneOf prefers value-scoped branch error over sibling enum at composition root`() {
     // Mirrors YamlByJsonSchemaHighlightingTest#testWithWaySelection / the JSON-side counterpart.
     // Schema at prop has oneOf of:
@@ -1310,6 +1460,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isNotEmpty
   }
 
+  @Test
   fun `test oneOf prefers value-scoped branch error over sibling additionalProperties at composition root`() {
     // Mirrors swagger 2.0 responseValue = oneOf:[response, jsonReference] where the user typo'd
     // a property value:
@@ -1348,6 +1499,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isNotEmpty
   }
 
+  @Test
   fun `test additionalProperties on a different property than the deeper failure is NOT suppressed`() {
     // Guard: only the rejected property that COINCIDES with a sibling-branch deeper failure should
     // be suppressed. An unrelated extra property must remain reported.
@@ -1377,6 +1529,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isNotEmpty
   }
 
+  @Test
   fun `test suppressed PSI targets drop their networknt errors`() {
     // Adapters that opt out of value-level validation (e.g. JS reference/call expressions)
     // must not contribute errors to the final map. Mark a known PSI target as suppressed and
@@ -1390,28 +1543,31 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     val instance = """{"mode": "wrong", "name": 42}"""
 
     val psiFile = myFixture.configureByText(JsonFileType.INSTANCE, instance) as JsonFile
-    val rootElement = psiFile.topLevelValue!!
-    val walker = JsonLikePsiWalker.getWalker(rootElement)!!
-    val locationIndex = PsiLocationIndex.build(walker, rootElement)
+    runReadActionBlocking {
+      val rootElement = psiFile.topLevelValue!!
+      val walker = JsonLikePsiWalker.getWalker(rootElement)!!
+      val locationIndex = PsiLocationIndex.build(walker, rootElement)
 
-    val validator = NetworkntSchemaValidator(SpecificationVersion.DRAFT_2020_12)
-    val errors = validator.validate(schema, instance)
+      val validator = NetworkntSchemaValidator(SpecificationVersion.DRAFT_2020_12)
+      val errors = validator.validate(schema, instance)
 
-    val baselineMapper = NetworkntErrorMapper(locationIndex)
-    val baseline = baselineMapper.mapErrors(errors)
-    assertThat(baseline.values.map { it.fixableIssueKind })
-      .contains(FixableIssueKind.NonEnumValue, FixableIssueKind.ProhibitedType)
+      val baselineMapper = NetworkntErrorMapper(locationIndex)
+      val baseline = baselineMapper.mapErrors(errors)
+      assertThat(baseline.values.map { it.fixableIssueKind })
+        .contains(FixableIssueKind.NonEnumValue, FixableIssueKind.ProhibitedType)
 
-    // Locate the PSI of "wrong" (the value of `mode`) and mark it suppressed.
-    val modeValue = (rootElement as com.intellij.json.psi.JsonObject).findProperty("mode")?.value!!
-    locationIndex.markSuppressedForTest(modeValue)
+      // Locate the PSI of "wrong" (the value of `mode`) and mark it suppressed.
+      val modeValue = (rootElement as com.intellij.json.psi.JsonObject).findProperty("mode")?.value!!
+      locationIndex.markSuppressedForTest(modeValue)
 
-    val mapped = NetworkntErrorMapper(locationIndex).mapErrors(errors)
-    assertThat(mapped.keys).doesNotContain(modeValue)
-    // The unrelated `name: 42` type error must still come through.
-    assertThat(mapped.values.map { it.fixableIssueKind }).contains(FixableIssueKind.ProhibitedType)
+      val mapped = NetworkntErrorMapper(locationIndex).mapErrors(errors)
+      assertThat(mapped.keys).doesNotContain(modeValue)
+      // The unrelated `name: 42` type error must still come through.
+      assertThat(mapped.values.map { it.fixableIssueKind }).contains(FixableIssueKind.ProhibitedType)
+    }
   }
 
+  @Test
   fun `test oneOf composition error is suppressed when the only branch error was unevaluatedProperties`() {
     @Language("JSON") val schema = """
       {
@@ -1440,6 +1596,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isNotEmpty
   }
 
+  @Test
   fun `test redundant unevaluatedItems error is suppressed when item has a specific nested error`() {
     @Language("JSON") val schema = $$"""
       {
@@ -1461,6 +1618,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(mapped.values.single().fixableIssueKind).isEqualTo(FixableIssueKind.ProhibitedType)
   }
 
+  @Test
   fun `test genuine unevaluatedItems error is retained`() {
     @Language("JSON") val schema = $$"""
       {
@@ -1478,6 +1636,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(mapped.values.single().fixableIssueKind).isEqualTo(FixableIssueKind.None)
   }
 
+  @Test
   fun `test redundant unevaluated property error is suppressed when property has a specific nested error`() {
     @Language("JSON") val schema = $$"""
       {
@@ -1502,6 +1661,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isEqualTo(FixableIssueKind.ProhibitedType)
   }
 
+  @Test
   fun `test redundant unevaluated property error is suppressed when nested error is also unevaluatedProperties`() {
     @Language("JSON") val schema = $$"""
       {
@@ -1527,6 +1687,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
     assertThat(error.message).contains("unknown")
   }
 
+  @Test
   fun `test genuine unevaluated property error is retained`() {
     @Language("JSON") val schema = $$"""
       {
@@ -1545,6 +1706,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isEqualTo(FixableIssueKind.ProhibitedProperty)
   }
 
+  @Test
   fun `test property outside pattern is not treated as nested schema error`() {
     @Language("JSON") val schema = $$"""
       {
@@ -1569,6 +1731,7 @@ class NetworkntErrorMapperTest : BasePlatformTestCase() {
       .isEqualTo(FixableIssueKind.ProhibitedProperty)
   }
 
+  @Test
   fun `test genuine unevaluated property is retained next to nested specific error`() {
     @Language("JSON") val schema = $$"""
       {
