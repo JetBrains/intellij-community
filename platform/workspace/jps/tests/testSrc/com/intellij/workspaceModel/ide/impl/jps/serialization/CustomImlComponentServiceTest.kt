@@ -18,9 +18,12 @@ import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.runInLoadComponentStateMode
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
@@ -177,6 +180,92 @@ class CustomImlComponentServiceTest {
     }
   }
 
+  @Test
+  fun `keeps component value of a non-persistent module across project reopen`() {
+    registerContributor(FirstTestModuleService.COMPONENT_NAME, disposable)
+
+    val projectPath = tempDir.newPath("transient-module-project")
+    Files.createDirectories(projectPath)
+
+    val state = FirstTestModuleService.State("transient-value", true)
+
+    openProjectWithComponentState(projectPath) { project ->
+      val module = newTransientModule(project)
+      assertFalse(module.canStoreSettings())
+      val componentService = project.service<CustomImlComponentService>()
+      runBlocking {
+        componentService.setComponentValue(module, FirstTestModuleService.COMPONENT_NAME, state)
+      }
+      assertEquals(state, componentService.getComponentValue<FirstTestModuleService.State>(module, FirstTestModuleService.COMPONENT_NAME))
+      saveProject(project, force = true)
+    }
+
+    openProjectWithComponentState(projectPath) { project ->
+      assertEquals(0, ModuleManager.getInstance(project).modules.size)
+      val module = newTransientModule(project)
+      assertEquals(state, project.service<CustomImlComponentService>()
+        .getComponentValue<FirstTestModuleService.State>(module, FirstTestModuleService.COMPONENT_NAME))
+    }
+  }
+
+  @Test
+  fun `prefers the iml value and drops the fallback when the module becomes persistent`() {
+    registerContributor(FirstTestModuleService.COMPONENT_NAME, disposable)
+
+    val projectPath = tempDir.newPath("transient-to-persistent-project")
+    Files.createDirectories(projectPath)
+
+    val transientState = FirstTestModuleService.State("transient-value", true)
+    val persistentState = FirstTestModuleService.State("persistent-value", false)
+    val workspaceFile = projectPath.resolve(".idea").resolve("workspace.xml")
+
+    openProjectWithComponentState(projectPath) { project ->
+      val module = newTransientModule(project)
+      runBlocking {
+        project.service<CustomImlComponentService>().setComponentValue(module, FirstTestModuleService.COMPONENT_NAME, transientState)
+      }
+      saveProject(project, force = true)
+    }
+    assertTrue(fileText(workspaceFile).contains("transient-value"))
+
+    openProjectWithComponentState(projectPath) { project ->
+      val module = runWriteAction {
+        ModuleManager.getInstance(project).newModule(projectPath.resolve("$TRANSIENT_MODULE_NAME.iml"), EmptyModuleType.EMPTY_MODULE)
+      }
+      assertTrue(module.canStoreSettings())
+      runBlocking {
+        project.service<CustomImlComponentService>().setComponentValue(module, FirstTestModuleService.COMPONENT_NAME, persistentState)
+      }
+      saveProject(project, force = true)
+    }
+    assertFalse(fileText(workspaceFile).contains("transient-value"))
+
+    openProjectWithComponentState(projectPath) { project ->
+      val module = ModuleManager.getInstance(project).modules.single()
+      assertEquals(persistentState, project.service<CustomImlComponentService>()
+        .getComponentValue<FirstTestModuleService.State>(module, FirstTestModuleService.COMPONENT_NAME))
+    }
+  }
+
+  private fun openProjectWithComponentState(projectPath: Path, action: (Project) -> Unit) {
+    openProject(projectPath) { project, _ ->
+      project.runInLoadComponentStateMode {
+        action(project)
+      }
+    }
+  }
+
+  private fun newTransientModule(project: Project): Module {
+    return runWriteAction {
+      ModuleManager.getInstance(project).newNonPersistentModule(TRANSIENT_MODULE_NAME, EmptyModuleType.EMPTY_MODULE)
+    }
+  }
+
+  /** The store deletes the file when every component state is empty, so a missing file reads as empty. */
+  private fun fileText(file: Path): String {
+    return if (Files.exists(file)) Files.readString(file) else ""
+  }
+
   private fun registerContributor(componentName: String, disposable: Disposable) {
     BaseIdeSerializationContext.CUSTOM_IML_COMPONENT_NAME_CONTRIBUTOR_EP.point
       .registerExtension(TestCustomImlComponentNameContributor(componentName), disposable)
@@ -204,14 +293,16 @@ class CustomImlComponentServiceTest {
     }
   }
 
-  private fun saveProject(project: Project) {
+  /** [force] saves also a component under the save threshold, like the save on exit. */
+  private fun saveProject(project: Project, force: Boolean = false) {
     runBlocking {
-      project.stateStore.save()
+      project.stateStore.save(forceSavingAllSettings = force)
     }
   }
 
   private companion object {
     const val MODULE_FILE_NAME = "custom-module.iml"
+    const val TRANSIENT_MODULE_NAME = "transient-module"
     const val FIRST_MODULE_FILE_NAME = "first-module.iml"
     const val SECOND_MODULE_FILE_NAME = "second-module.iml"
   }

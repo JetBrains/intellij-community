@@ -35,11 +35,26 @@ internal class CustomImlComponentServiceImpl(
 
   override fun <T> getComponentValue(module: Module, componentName: String, componentClass: Class<T>): T? {
     val moduleEntity = legacyBridge.findModuleEntity(module) ?: return null
-    val entity = moduleEntity.customImlComponent ?: return null
-    val component = entity.components[componentName] ?: return null
-    // A corrupt or outdated stored value must not break every reader.
+    val component = moduleEntity.customImlComponent?.components?.get(componentName)
+    if (component != null) {
+      return deserializeComponent(module, componentName, componentClass) { JDOMUtil.load(component) }
+    }
+    if (module.canStoreSettings()) {
+      return null
+    }
+    val componentTag = TransientModuleImlComponentsStorage.getInstance(project).getComponent(module.name, componentName) ?: return null
+    return deserializeComponent(module, componentName, componentClass) { componentTag }
+  }
+
+  /** A corrupt or outdated stored value must not break every reader. */
+  private fun <T> deserializeComponent(
+    module: Module,
+    componentName: String,
+    componentClass: Class<T>,
+    componentTag: () -> Element,
+  ): T? {
     return try {
-      JDOMUtil.load(component).deserialize(componentClass)
+      componentTag().deserialize(componentClass)
     }
     catch (e: Exception) {
       rethrowControlFlowException(e)
@@ -51,29 +66,44 @@ internal class CustomImlComponentServiceImpl(
   }
 
   override suspend fun <T> setComponentValue(module: Module, componentName: String, component: T) {
-    val moduleEntity = legacyBridge.findModuleEntity(module)
-    if (moduleEntity != null) {
-      project.workspaceModel.update("Update component: $componentName",
-                                    prepareUpdater(moduleEntity, componentName, component))
-    }
+    val moduleEntity = legacyBridge.findModuleEntity(module) ?: return
+    val componentTag = serializeComponent(componentName, component)
+    updateTransientStorage(module, componentName, componentTag)
+    project.workspaceModel.update("Update component: $componentName",
+                                  prepareUpdater(moduleEntity, componentTag))
   }
 
   override fun <T> setComponentValueBlocking(module: Module, componentName: String, component: T) {
-    val moduleEntity = legacyBridge.findModuleEntity(module)
-    if (moduleEntity != null) {
-      project.workspaceModel.updateProjectModel("Update component: $componentName",
-                                                prepareUpdater(moduleEntity, componentName, component))
-    }
+    val moduleEntity = legacyBridge.findModuleEntity(module) ?: return
+    val componentTag = serializeComponent(componentName, component)
+    updateTransientStorage(module, componentName, componentTag)
+    project.workspaceModel.updateProjectModel("Update component: $componentName",
+                                              prepareUpdater(moduleEntity, componentTag))
   }
 
-  private fun <T> prepareUpdater(
-    moduleEntity: ModuleEntity,
-    componentName: String,
-    component: T,
-  ): (MutableEntityStorage) -> Unit {
+  private fun <T> serializeComponent(componentName: String, component: T): Element {
     val componentTag = Element(COMPONENT_ELEMENT)
     componentTag.setAttribute(Constants.NAME, componentName)
     serializeObjectInto(component as Any, componentTag, jdomSerializer.getDefaultSerializationFilter())
+    return componentTag
+  }
+
+  /** The workspace model drops a module that cannot store settings, so its components persist here. */
+  private fun updateTransientStorage(module: Module, componentName: String, componentTag: Element) {
+    val storage = TransientModuleImlComponentsStorage.getInstance(project)
+    if (module.canStoreSettings()) {
+      storage.removeModule(module.name)
+    }
+    else {
+      storage.setComponent(module.name, componentName, componentTag)
+    }
+  }
+
+  private fun prepareUpdater(
+    moduleEntity: ModuleEntity,
+    componentTag: Element,
+  ): (MutableEntityStorage) -> Unit {
+    val componentName = componentTag.getAttributeValue(Constants.NAME)
     val rawContent = JDOMUtil.write(componentTag)
     val entity = moduleEntity.customImlComponent
     val newComponent = mapOf(componentName to rawContent)
