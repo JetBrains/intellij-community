@@ -176,10 +176,12 @@ public class SSBasedInspectionTest {
     final SSBasedInspection inspection = (SSBasedInspection)tools.getTool().getTool();
     final PsiFile file = myFixture.getFile();
     Benchmark.newBenchmark("Chained method call inspection performance",
-                           () -> ProgressManager.getInstance().runProcess(()->InspectionEngine.inspectEx(
-                                            Collections.singletonList(new LocalInspectionToolWrapper(inspection)), file,
-                                            file.getTextRange(),
-                                            file.getTextRange(), true, false, true, PairProcessor.alwaysTrue()), new DaemonProgressIndicator()))
+                           () -> ProgressManager.getInstance().runProcess(
+                             () -> ReadAction.computeBlocking(() -> InspectionEngine.inspectEx(
+                               Collections.singletonList(new LocalInspectionToolWrapper(inspection)), file,
+                               file.getTextRange(),
+                               file.getTextRange(), true, false, true, PairProcessor.alwaysTrue())),
+                             new DaemonProgressIndicator()))
       .runAsStressTest()
       .start();
   }
