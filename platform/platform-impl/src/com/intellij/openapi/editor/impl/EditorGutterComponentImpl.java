@@ -1871,8 +1871,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
         }
       }
       case EXPANDED_BOTTOM -> {
-        y += width;
-        if (y - height <= clip.y + clip.height && y >= clip.y) {
+        double bottomY = y + width;
+        if (bottomY - height <= clip.y + clip.height && bottomY >= clip.y) {
           drawDirectedBox(g, centerX, centerY, width, -height, -baseHeight, active, visualLine);
         }
       }
@@ -1888,9 +1888,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
                                boolean active,
                                int visualLine) {
     double sw = getStrokeWidth();
-    Rectangle2D rect = RectanglePainter2D.align(g,
-                                                EnumSet.of(LinePainter2D.Align.CENTER_X, LinePainter2D.Align.CENTER_Y),
-                                                centerX, centerY, width, width, StrokeType.CENTERED, sw);
+    Rectangle2D rect = alignSquare(g, centerX, centerY, width, sw);
 
     double x1 = rect.getX();
     double x2 = x1 + rect.getWidth() - 1;
@@ -1932,9 +1930,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
                                          boolean active,
                                          int visualLine) {
     double sw = getStrokeWidth();
-    Rectangle2D rect = RectanglePainter2D.align(g,
-                                                EnumSet.of(LinePainter2D.Align.CENTER_X, LinePainter2D.Align.CENTER_Y),
-                                                centerX, centerY, width, width, StrokeType.CENTERED, sw);
+    Rectangle2D rect = alignSquare(g, centerX, centerY, width, sw);
     if (myNewUI) {
       Icon icon = scaleIcon(AllIcons.Gutter.Unfold);
       icon.paintIcon(this, g, getFoldingAreaOffset(), getFoldingIconY(visualLine, icon));
@@ -1950,6 +1946,15 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     if (plus) {
       drawLine(g, true, centerX, centerY, width, sw);
     }
+  }
+
+  private static Rectangle2D alignSquare(Graphics2D g,
+                                         double centerX,
+                                         double centerY,
+                                         double size,
+                                         double strokeWidth) {
+    return RectanglePainter2D.align(g, EnumSet.of(LinePainter2D.Align.CENTER_X, LinePainter2D.Align.CENTER_Y),
+                                    centerX, centerY, size, size, StrokeType.CENTERED, strokeWidth);
   }
 
   private int getFoldingIconY(int visualLine, @NotNull Icon icon) {
@@ -2283,7 +2288,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
         Object hoverIcon = getClientProperty("line.number.hover.icon");
         if (hoverIcon instanceof Icon && getClientProperty("active.line.number") != null) {
           Object hoverTooltip = getClientProperty("line.number.hover.tooltip");
-          if (hoverTooltip instanceof String tooltipContent) {
+          if (hoverTooltip instanceof @NlsContexts.Tooltip String tooltipContent) {
             toolTip = tooltipContent;
           }
         }
