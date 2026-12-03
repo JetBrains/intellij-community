@@ -628,7 +628,7 @@ internal class BazelBuildFileGenerator(
         }
 
         val testTargetsBazel = BuildFile()
-        testTargetsBazel.generateTestTargets(module, list, starterTestTargets.get(module.module.name))
+        testTargetsBazel.generateTestTargets(module, starterTestTargets.get(module.module.name))
 
         targetsPerModule.add(moduleBuildTargets)
 
@@ -811,7 +811,7 @@ internal class BazelBuildFileGenerator(
   )
 
   /** Writes `jps_test`, or `starter_test` with the attributes of [starterTest] for a row of `build/starter-bazel-tests.json`. */
-  private fun BuildFile.generateTestTargets(moduleDescriptor: ModuleDescriptor, moduleList: ModuleList, starterTest: StarterTestTarget?) {
+  private fun BuildFile.generateTestTargets(moduleDescriptor: ModuleDescriptor, starterTest: StarterTestTarget?) {
     if (moduleDescriptor.testSources.isEmpty()) {
       check(starterTest == null) { "${moduleDescriptor.module.name} has a row in $STARTER_BAZEL_TESTS_RELATIVE_PATH and no test sources" }
       return
@@ -819,10 +819,6 @@ internal class BazelBuildFileGenerator(
 
     val macro = if (starterTest == null) "jps_test" else STARTER_TEST_MACRO
     load(if (starterTest == null) "@community//build:tests-options.bzl" else STARTER_TEST_BZL, macro)
-
-    val mainModuleLabel = getTestClasspathModule(moduleDescriptor, moduleList)?.let { mainModule ->
-      getBazelDependencyLabel(mainModule, moduleDescriptor)
-    }
 
     val testLibTargetName = "${moduleDescriptor.targetName}$TEST_LIB_NAME_SUFFIX"
 
@@ -838,7 +834,7 @@ internal class BazelBuildFileGenerator(
         }
         option("product", starterTest.product)
       }
-      option("runtime_deps", listOfNotNull(":$testLibTargetName", mainModuleLabel))
+      option("runtime_deps", listOf(":$testLibTargetName"))
     }
   }
 
@@ -1382,18 +1378,6 @@ internal class BazelBuildFileGenerator(
       .let { if (parentDirDirName != null) it.removePrefix("$parentDirDirName.") else it }
       .replace('.', '-')
   }
-}
-
-private fun getTestClasspathModule(module: ModuleDescriptor, moduleList: ModuleList): ModuleDescriptor? {
-  val moduleName = module.module.name
-
-  val mainModuleName = when {
-    moduleName.startsWith("kotlin.jvm-debugger.") -> "intellij.idea.community.main"
-    moduleName.startsWith("intellij.kotlin.jvm.debugger.") -> "intellij.idea.community.main"
-    else -> null
-  }
-
-  return mainModuleName?.let { moduleList.getModuleDescriptor(it) }
 }
 
 private fun computeSources(
