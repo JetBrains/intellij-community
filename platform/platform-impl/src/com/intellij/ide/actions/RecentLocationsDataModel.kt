@@ -152,17 +152,13 @@ internal class RecentLocationsDataModel(
 
     for (item in items) {
       val ideDocumentHistory = IdeDocumentHistory.getInstance(item.project)
-      for (it in if (isChanged) {
-        ideDocumentHistory.changePlaces
-      }
-      else {
-        ideDocumentHistory.backPlaces.filter { ideDocumentHistory.isSame(it, item.info) }
-      }) {
+      val places = if (isChanged) ideDocumentHistory.changePlaces else ideDocumentHistory.backPlaces
+      for (place in places.filter { ideDocumentHistory.isSame(it, item.info) }) {
         if (isChanged) {
-          ideDocumentHistory.removeChangePlace(it)
+          ideDocumentHistory.removeChangePlace(place)
         }
         else {
-          ideDocumentHistory.removeBackPlace(it)
+          ideDocumentHistory.removeBackPlace(place)
         }
       }
     }

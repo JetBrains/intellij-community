@@ -89,6 +89,24 @@ internal class RecentLocationsDataModelTest {
   }
 
   @Test
+  fun `removing an edited item keeps the other edited places of its project`() {
+    val placeOfProject1 = placeInfo(timeStamp = 10)
+    val removedPlaceOfProject2 = placeInfo(timeStamp = 20)
+    val keptPlaceOfProject2 = placeInfo(timeStamp = 30)
+    val historyOfProject1 = replaceHistory(project1, changePlaces = mutableListOf(placeOfProject1))
+    val historyOfProject2 = replaceHistory(project2, changePlaces = mutableListOf(removedPlaceOfProject2, keptPlaceOfProject2))
+
+    val model = RecentLocationsDataModel(listOf(project1, project2), null, null)
+    val removedItem = model.getPlaces(true).single { it.info === removedPlaceOfProject2 }
+
+    model.removeItems(true, listOf(removedItem))
+
+    assertThat(historyOfProject1.changePlaces).containsExactly(placeOfProject1)
+    assertThat(historyOfProject2.changePlaces).containsExactly(keptPlaceOfProject2)
+    assertThat(model.getPlaces(true).map { it.info }).containsExactly(keptPlaceOfProject2, placeOfProject1)
+  }
+
+  @Test
   fun `the same place of two projects gives an item for each project`() {
     val file = LightVirtualFile("shared.txt")
     val placeOfProject1 = placeInfo(timeStamp = 10, file)
