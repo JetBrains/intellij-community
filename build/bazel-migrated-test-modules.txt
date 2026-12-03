@@ -131,6 +131,7 @@ intellij.ide.starter.extended.uiAgent.tests
 intellij.ide.startup.importSettings.tests
 intellij.idea.community.build.tasks.tests
 intellij.idea.community.main.tests
+intellij.idea.ultimate.build.tests.smoke
 intellij.java.compiler.heavy.tests
 intellij.java.completion.tests
 intellij.idea.tools.launch.tests
