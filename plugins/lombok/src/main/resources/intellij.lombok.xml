@@ -73,8 +73,8 @@
     <modcompletion.completionItemProvider language="Lombok.Config"
                             implementationClass="de.plushnikov.intellij.plugin.language.LombokConfigCompletionItemProvider"/>
 
-    <completion.contributor language="JAVA"
-                            implementationClass="de.plushnikov.intellij.plugin.extension.LombokBuilderCompletionContributor" />
+    <modcompletion.completionItemProvider language="JAVA"
+                            implementationClass="de.plushnikov.intellij.plugin.extension.LombokBuilderCompletionItemProvider"/>
     <modcompletion.completionItemProvider language="JAVA"
                             implementationClass="de.plushnikov.intellij.plugin.completion.LombokExtensionMethodCompletionItemProvider"/>
 

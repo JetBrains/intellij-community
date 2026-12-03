@@ -2,19 +2,29 @@
 package de.plushnikov.intellij.plugin.completion;
 
 import com.intellij.codeInsight.completion.CompletionType;
+import com.intellij.codeInsight.lookup.Lookup;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
+import com.intellij.codeInsight.lookup.impl.LookupImpl;
+import com.intellij.codeInsight.template.impl.TemplateManagerImpl;
+import com.intellij.codeInsight.template.impl.TemplateState;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import de.plushnikov.intellij.plugin.LombokTestUtil;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static de.plushnikov.intellij.plugin.LombokFixturesKt.lombokCodeInsightFixture;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -31,6 +41,11 @@ public class LombokBuilderCompletionContributorTest {
   private static final String LOOKUP_TEXT = "Complete 'Builder.build()'"; // LombokBundle.complete.all.builder.methods.lombok.completion
 
   private String expectedChain; // set per-test
+
+  @BeforeEach
+  public void useInteractiveModCommandExecutor(@TestDisposable Disposable disposable) {
+    TemplateManagerImpl.setTemplateTesting(disposable);
+  }
 
   // Basic @Builder on class
   @Test
@@ -250,7 +265,33 @@ public class LombokBuilderCompletionContributorTest {
     doCompletionAndApply();
   }
 
+  @Test
+  public void testBuilderWithAllMethodsAlreadyCalled() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    String src = """
+      import lombok.Builder;
+
+      @Builder
+      public class BuilderWithAllMethodsAlreadyCalled {
+        private String name;
+        private Integer age;
+        private Boolean active;
+
+        static void main(String[] args) {
+          BuilderWithAllMethodsAlreadyCalled.builder().name("ready").age(1).active(true).<caret>;
+        }
+      }
+      """;
+    expectedChain = ".builder().name(\"ready\").age(1).active(true).build();";
+    myFixture.configureByText("BuilderWithAllMethodsAlreadyCalled.java", src);
+    doCompletionAndApply(false);
+  }
+
   private void doCompletionAndApply() {
+    doCompletionAndApply(true);
+  }
+
+  private void doCompletionAndApply(boolean expectTemplate) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     // Invoke completion
     myFixture.complete(CompletionType.BASIC);
@@ -259,30 +300,37 @@ public class LombokBuilderCompletionContributorTest {
     LookupElement[] elements = myFixture.getLookupElements();
     assertNotNull(elements, "No completion suggestions were produced");
 
-    LookupElement toChoose = ContainerUtil.find(elements, le -> {
+    LookupElement toChoose = ReadAction.computeBlocking(() -> ContainerUtil.find(elements, le -> {
       LookupElementPresentation p = new LookupElementPresentation();
       le.renderElement(p);
       return LOOKUP_TEXT.equals(p.getItemText());
-    });
+    }));
 
     assertNotNull(toChoose, "Expected lookup item not found by presentable text: " + LOOKUP_TEXT);
 
     // Select the specific lookup item and apply it
-    myFixture.getLookup().setCurrentItem(toChoose);
-    myFixture.type('\n');
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ((LookupImpl)myFixture.getLookup()).finishLookup(Lookup.NORMAL_SELECT_CHAR, toChoose);
 
-    // Finish the live template by tabbing through all variables
-    com.intellij.codeInsight.template.impl.TemplateState state = com.intellij.codeInsight.template.impl.TemplateManagerImpl.getTemplateState(myFixture.getEditor());
-    int guard = 0;
-    while (state != null && !state.isFinished() && guard < 20) {
-      state.nextTab();
-      state = com.intellij.codeInsight.template.impl.TemplateManagerImpl.getTemplateState(myFixture.getEditor());
-      guard++;
-    }
+      // Finish the live template by tabbing through all variables
+      int guard = 0;
+      TemplateState state = TemplateManagerImpl.getTemplateState(myFixture.getEditor());
+      if (expectTemplate) {
+        assertNotNull(state, "Expected the builder template to start: " + myFixture.getEditor().getDocument().getText());
+      }
+      else {
+        assertNull(state, "The builder template should not start when no methods remain");
+      }
+      while (state != null && !state.isFinished() && guard < 20) {
+        myFixture.type('\t');
+        state = TemplateManagerImpl.getTemplateState(myFixture.getEditor());
+        guard++;
+      }
 
-    // Assert that the resulting code contains the expected builder chain
-    String actual = myFixture.getEditor().getDocument().getText();
-    assertTrue(actual.contains(expectedChain),
-      "Result does not contain expected builder chain: " + expectedChain + "\nActual: " + actual);
+      // Assert that the resulting code contains the expected builder chain
+      String actual = myFixture.getEditor().getDocument().getText();
+      assertTrue(actual.contains(expectedChain),
+        "Result does not contain expected builder chain: " + expectedChain + "\nActual: " + actual);
+    });
   }
 }
