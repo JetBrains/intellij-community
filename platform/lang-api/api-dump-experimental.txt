@@ -379,6 +379,15 @@
 - f:getOffset():I
 - f:getPriority():I
 - f:getVerticalPriority():I
+com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory
+- *:getProviderInfo(com.intellij.lang.Language,java.lang.String,com.intellij.openapi.project.Project):com.intellij.codeInsight.hints.declarative.InlayProviderInfo
+- *:getProvidersForLanguage(com.intellij.lang.Language,com.intellij.openapi.project.Project):java.util.List
+f:com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory$Companion
+- *f:getProviderInfo(com.intellij.lang.Language,java.lang.String,com.intellij.openapi.project.Project):com.intellij.codeInsight.hints.declarative.InlayProviderInfo
+- *f:getProvidersForLanguage(com.intellij.lang.Language,com.intellij.openapi.project.Project):java.util.List
+f:com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory$DefaultImpls
+- *s:getProviderInfo(com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory,com.intellij.lang.Language,java.lang.String,com.intellij.openapi.project.Project):com.intellij.codeInsight.hints.declarative.InlayProviderInfo
+- *s:getProvidersForLanguage(com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory,com.intellij.lang.Language,com.intellij.openapi.project.Project):java.util.List
 f:com.intellij.codeInsight.hints.declarative.InlayProviderOption
 - *f:getShowInTree():Z
 - *f:setShowInTree(Z):V

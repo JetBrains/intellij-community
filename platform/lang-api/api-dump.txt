@@ -313,11 +313,13 @@ f:com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBean
 - f:isEnabledByDefault():Z
 f:com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBean$Companion
 - f:getEP():com.intellij.openapi.extensions.ExtensionPointName
+- f:getTECHNOLOGY_AWARE_EP():com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
 com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory
 - sf:Companion:com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory$Companion
 - a:getProviderInfo(com.intellij.lang.Language,java.lang.String):com.intellij.codeInsight.hints.declarative.InlayProviderInfo
 - a:getProvidersForLanguage(com.intellij.lang.Language):java.util.List
 - a:getSupportedLanguages():java.util.Set
+f:com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory$DefaultImpls
 com.intellij.codeInsight.hints.declarative.InlayPosition
 f:com.intellij.codeInsight.hints.declarative.InlayProviderInfo
 - f:getProviderId():java.lang.String

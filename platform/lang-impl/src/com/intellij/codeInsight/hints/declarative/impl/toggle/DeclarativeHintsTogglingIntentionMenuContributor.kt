@@ -37,7 +37,7 @@ internal class DeclarativeHintsTogglingIntentionMenuContributor : IntentionMenuC
     val settings = DeclarativeInlayHintsSettings.getInstance()
     for (providersWithOption in context.providersWithOptions) {
       val providerId = providersWithOption.providerId
-      val providerInfo = InlayHintsProviderFactory.getProviderInfo(hostFile.language, providerId) ?: continue
+      val providerInfo = InlayHintsProviderFactory.getProviderInfo(hostFile.language, providerId, hostFile.project) ?: continue
       val optionId = providersWithOption.optionId
       val optionInfo = providerInfo.options.find { it.id == optionId } ?: continue
       val optionEnabled = settings.isOptionEnabled(optionId, providerId) ?: optionInfo.isEnabledByDefault

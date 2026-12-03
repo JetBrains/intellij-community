@@ -43,7 +43,7 @@ class DeclarativeInlayHintsPassFactory : TextEditorHighlightingPassFactory, Text
     }
 
     fun getSuitableToFileProviders(file: PsiFile): List<InlayProviderInfo> =
-      InlayHintsProviderFactory.getProvidersForLanguage(file.language)
+      InlayHintsProviderFactory.getProvidersForLanguage(file.language, file.project)
 
     private val PSI_MODIFICATION_STAMP: Key<Long> = Key<Long>("declarative.inlays.psi.modification.stamp")
 

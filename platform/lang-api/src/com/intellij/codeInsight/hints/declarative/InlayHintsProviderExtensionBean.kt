@@ -8,15 +8,22 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.CustomLoadingExtensionPointBean
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.RequiredElement
+import com.intellij.openapi.extensions.TechnologyAware
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
 import com.intellij.util.KeyedLazyInstance
 import com.intellij.util.xmlb.annotations.Attribute
 import com.intellij.util.xmlb.annotations.Property
 import com.intellij.util.xmlb.annotations.XCollection
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 
+@TechnologyAware
 class InlayHintsProviderExtensionBean : CustomLoadingExtensionPointBean<InlayHintsProvider>(), KeyedLazyInstance<InlayHintsProvider> {
   companion object {
     val EP: ExtensionPointName<InlayHintsProviderExtensionBean> = ExtensionPointName("com.intellij.codeInsight.declarativeInlayProvider")
+
+    @ApiStatus.Experimental
+    val TECHNOLOGY_AWARE_EP: TechnologyAwareExtensionPointName<InlayHintsProviderExtensionBean> = TechnologyAwareExtensionPointName(EP)
 
     private val LOG = logger<InlayHintsProviderExtensionBean>()
   }

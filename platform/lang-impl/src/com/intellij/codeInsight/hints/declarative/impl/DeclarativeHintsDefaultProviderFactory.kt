@@ -9,15 +9,26 @@ import com.intellij.lang.Language
 import com.intellij.lang.MetaLanguage
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
 class DeclarativeHintsDefaultProviderFactory : InlayHintsProviderFactory {
   companion object {
     private val logger: Logger = logger<DeclarativeHintsDefaultProviderFactory>()
+
   }
+
   override fun getProvidersForLanguage(language: Language): List<InlayProviderInfo> {
-    val beans = InlayHintsProviderExtensionBean.EP.extensionList.filter {
+    return getProvidersForLanguage(language, InlayHintsProviderExtensionBean.EP.extensionList)
+  }
+
+  override fun getProvidersForLanguage(language: Language, project: Project): List<InlayProviderInfo> {
+    return getProvidersForLanguage(language, InlayHintsProviderExtensionBean.TECHNOLOGY_AWARE_EP.extensionList(project))
+  }
+
+  private fun getProvidersForLanguage(language: Language, extensions: List<InlayHintsProviderExtensionBean>): List<InlayProviderInfo> {
+    val beans = extensions.filter {
       val beanLanguage = Language.findLanguageByID(it.language) ?: return@filter false
       if (language.isKindOf(beanLanguage)) {
         return@filter true
@@ -51,5 +62,9 @@ class DeclarativeHintsDefaultProviderFactory : InlayHintsProviderFactory {
 
   override fun getProviderInfo(language: Language, providerId: String): InlayProviderInfo? {
     return getProvidersForLanguage(language).find { it.providerId == providerId }
+  }
+
+  override fun getProviderInfo(language: Language, providerId: String, project: Project): InlayProviderInfo? {
+    return getProvidersForLanguage(language, project).find { it.providerId == providerId }
   }
 }

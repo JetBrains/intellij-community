@@ -25,7 +25,7 @@ class DeclarativeInlayActionService {
     val project = e.editor.project ?: return
     val psiFile = EditorContextManager.getPsiFileForEditor(e.editor, project) ?: return
     val providerId = hintData.providerId
-    val providerInfo = InlayHintsProviderFactory.getProviderInfo(psiFile.language, providerId) ?: return
+    val providerInfo = InlayHintsProviderFactory.getProviderInfo(psiFile.language, providerId, project) ?: return
     val providerName = providerInfo.providerName
 
     val inlayMenu: AnAction = ActionManager.getInstance().getAction("InlayMenu")
