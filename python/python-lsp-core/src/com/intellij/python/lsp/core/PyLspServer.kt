@@ -10,12 +10,14 @@ import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.Lsp4jServer
 import com.intellij.platform.lsp.api.LspServerNotificationsHandler
+import org.eclipse.lsp4j.DocumentSymbol
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.ReferenceParams
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentPositionParams
+import org.eclipse.lsp4j.TypeHierarchyItem
 import org.eclipse.lsp4j.VersionedTextDocumentIdentifier
 import org.eclipse.lsp4j.jsonrpc.services.JsonNotification
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
@@ -36,6 +38,12 @@ interface PyLspServer : Lsp4jServer {
   /** The answer is null when no declaration at the position has a qualified name. */
   @JsonRequest("intellij/qualifiedName")
   fun qualifiedName(params: TextDocumentPositionParams): CompletableFuture<String?>
+
+  /** The answer has one group for each supertype that declares members. */
+  @JsonRequest("intellij/inheritedMembers")
+  fun inheritedMembers(params: TextDocumentPositionParams): CompletableFuture<List<InheritedMembersGroup>?>
+
+  data class InheritedMembersGroup(val supertype: TypeHierarchyItem, val members: List<DocumentSymbol>)
 
   /**
    * The answer has one entry for each position, in the same order. A position must be on the name of a declaration. When
