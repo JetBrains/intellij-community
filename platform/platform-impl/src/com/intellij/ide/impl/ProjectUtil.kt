@@ -216,7 +216,7 @@ object ProjectUtil {
 
   private suspend fun doOpenOrImportAsync(file: Path, options: OpenProjectTask): Project? {
     if (!options.forceOpenInNewFrame) {
-      findAndFocusExistingProjectForPath(file)?.let {
+      findAndFocusExistingProjectAsync(file)?.let {
         LOG.info("Reusing already opened project $file")
         return it
       }
@@ -273,6 +273,7 @@ object ProjectUtil {
             val childPath = child.toString()
             if (childPath.endsWith(ProjectFileType.DOT_DEFAULT_EXTENSION)) {
               LOG.info("Opening a project with IPR lookup at child path $childPath")
+              findAndFocusExistingProjectAsync(child)?.let { return it }
               val newOptions = options.copy(
                 projectRootDir = file,
                 isNewProject = false,
@@ -459,6 +460,18 @@ object ProjectUtil {
   fun findAndFocusExistingProjectForPath(file: Path): Project? {
     val project = findProject(file) ?: return null
     focusProjectWindow(project = project)
+    ApplicationManager.getApplication().messageBus.syncPublisher(AlreadyOpenProjectListener.TOPIC).openRequested(project)
+    return project
+  }
+
+  /**
+   * Brings the window of the open project of [file] to the front, and tells each [AlreadyOpenProjectListener].
+   * The search and the listeners run in the coroutine context of the caller. The window comes to the front on the EDT.
+   */
+  @Internal
+  suspend fun findAndFocusExistingProjectAsync(file: Path): Project? {
+    val project = findProject(file) ?: return null
+    withContext(Dispatchers.EDT) { focusProjectWindow(project = project) }
     ApplicationManager.getApplication().messageBus.syncPublisher(AlreadyOpenProjectListener.TOPIC).openRequested(project)
     return project
   }
@@ -798,7 +811,7 @@ object ProjectUtil {
     if (existingFile != null) {
       for (p in projectManager.openProjects) {
         if (isSameProject(existingFile, p)) {
-          focusProjectWindow(project = p, stealFocusIfAppInactive = false)
+          withContext(Dispatchers.EDT) { focusProjectWindow(project = p, stealFocusIfAppInactive = false) }
           return p
         }
       }
