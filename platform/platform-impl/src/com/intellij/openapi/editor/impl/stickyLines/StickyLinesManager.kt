@@ -91,9 +91,9 @@ internal class StickyLinesManager(
         // small visual jump is better than stickied line for good
         resetLines()
       } else if (event.oldRectangle == null || isLineChanged()) {
-        recalculateAndRepaintLines()
+        recalculateAndUpdateLines()
       } else if (isYChanged(event) || isSizeChanged(event)) {
-        repaintLines()
+        updateLines()
       }
     }
   }
@@ -111,10 +111,23 @@ internal class StickyLinesManager(
       activeVisualArea = editor.scrollingModel.visibleArea
       isLineChanged() // activeVisualLine updated as a side effect
     }
-    if (activeVisualLine != -1 && activeLineHeight != -1 && !isPoint(activeVisualArea)) {
-      visualStickyLines.recalculate(activeVisualArea)
+    if (recalculateLines()) {
       repaintLines()
     }
+  }
+
+  private fun recalculateAndUpdateLines() {
+    if (recalculateLines()) {
+      updateLines()
+    }
+  }
+
+  private fun recalculateLines(): Boolean {
+    if (activeVisualLine == -1 || activeLineHeight == -1 || isPoint(activeVisualArea)) {
+      return false
+    }
+    visualStickyLines.recalculate(activeVisualArea)
+    return true
   }
 
   private fun resetLines() {
@@ -126,6 +139,10 @@ internal class StickyLinesManager(
 
   private fun repaintLines() {
     stickyPanel.repaintLines()
+  }
+
+  private fun updateLines() {
+    stickyPanel.updateLines()
   }
 
   private fun isAreaChanged(event: VisibleAreaEvent): Boolean {

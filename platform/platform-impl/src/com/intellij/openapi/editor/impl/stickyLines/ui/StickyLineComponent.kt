@@ -55,12 +55,17 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
     addMouseWheelListener(mouseListener)
   }
 
+  /**
+   * Binds the component to a sticky line and resets the hover.
+   * Repaints the component when it shows another editor line or loses the hover.
+   */
   fun setLine(
     primaryVisualLine: Int,
     scopeVisualLine: Int,
     offsetOnClick: Int,
     debugText: String?,
   ) {
+    val isLookChanged = this.primaryVisualLine != primaryVisualLine || isHovered
     this.primaryVisualLine = primaryVisualLine
     this.scopeVisualLine = scopeVisualLine
     this.offsetOnClick = offsetOnClick
@@ -69,6 +74,9 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
     this.isHovered = false
     this.mouseListener.isPopup = false
     this.mouseListener.isGutterHovered = false
+    if (isLookChanged) {
+      repaint()
+    }
   }
 
   fun resetLine() {

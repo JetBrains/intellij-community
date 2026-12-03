@@ -40,9 +40,24 @@ internal class StickyLinesPanel(
     }
   }
 
+  /**
+   * Shows the sticky lines of the visible area and repaints the whole panel.
+   */
   fun repaintLines() {
     if (isPanelEnabled()) {
-      repaintLinesImpl()
+      updateLinesImpl()
+      repaint()
+    }
+  }
+
+  /**
+   * Shows the sticky lines of the visible area.
+   * Repaints only the components that show another editor line or lose the hover.
+   * Call it only when the editor repaints the area under the panel anyway, as a scroll does.
+   */
+  fun updateLines() {
+    if (isPanelEnabled()) {
+      updateLinesImpl()
     }
   }
 
@@ -56,7 +71,7 @@ internal class StickyLinesPanel(
 
   // ------------------------------------------- Impl -------------------------------------------
 
-  private fun repaintLinesImpl() {
+  private fun updateLinesImpl() {
     val panelWidth: Int = stickyLinesPanelWidth()
     val lineHeight: Int = editor.lineHeight
     var index = 0
@@ -83,7 +98,6 @@ internal class StickyLinesPanel(
       layeredPane.setSize(panelWidth, panelHeight)
       revalidate()
     }
-    repaint()
   }
 
   // ------------------------------------------- Utils -------------------------------------------
