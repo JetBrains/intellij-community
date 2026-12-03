@@ -17,10 +17,13 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.components.service
+import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectBundle
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.utils.coroutines.waitCoroutinesBlocking
@@ -326,6 +329,31 @@ class JdkUpdateTest {
     doEventsWhile(2)
 
     val ourActions = listOurActions()
+    val ourNotifications = listOurNotifications()
+    Assertions.assertEquals(setOf(update), listOurActions().toSet())
+    Assertions.assertEquals(1, ourNotifications.size, "$ourNotifications")
+    Assertions.assertEquals(1, ourNotifications.filter { it.type == NotificationType.ERROR }.size, "$ourNotifications")
+    Assertions.assertEquals(update.oldItem.versionString, update.jdk.versionString)
+    Assertions.assertTrue(!update.isTerminated())
+  }
+
+  @Test fun `test jdk update failed after a slow download`() {
+    val slowDownload = object : JdkInstallerListener {
+      override fun onJdkDownloadStarted(request: JdkInstallRequest, project: Project?) {
+        if (request.item.url.endsWith("-404.zip")) {
+          Thread.sleep(6000)
+        }
+      }
+    }
+    ExtensionTestUtil.addExtensions(ExtensionPointName<JdkInstallerListener>("com.intellij.jdkDownloader.jdkInstallerListener"),
+                                    listOf(slowDownload), testRootDisposable)
+
+    val update = newNotification("old-sdk-slow", newVersion = mockZipNewBroken)!!
+    Assertions.assertEquals(setOf(update), listOurActions().toSet())
+
+    update.fireAction()
+    doEventsWhile(2)
+
     val ourNotifications = listOurNotifications()
     Assertions.assertEquals(setOf(update), listOurActions().toSet())
     Assertions.assertEquals(1, ourNotifications.size, "$ourNotifications")
