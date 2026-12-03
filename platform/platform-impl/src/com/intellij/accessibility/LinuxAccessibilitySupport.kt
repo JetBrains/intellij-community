@@ -2,6 +2,7 @@
 package com.intellij.accessibility
 
 import com.intellij.diagnostic.VMOptions
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.GeneralSettings
 import com.intellij.ide.isSupportScreenReadersOverridden
 import com.intellij.openapi.application.ApplicationBundle
@@ -20,6 +21,9 @@ import com.intellij.util.ui.accessibility.ScreenReader.ATK_WRAPPER
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import java.awt.GraphicsEnvironment
+import java.awt.event.KeyEvent
+import java.lang.reflect.Method
 
 private val LOG = logger<LinuxAccessibilitySupport>()
 
@@ -67,6 +71,57 @@ object LinuxAccessibilitySupport {
 
   @Volatile
   private var magnifierDetected = false
+
+  @Volatile
+  private var keyEventReportFailed = false
+
+  /**
+   * Whether the Java ATK Wrapper is an assistive technology of this JVM.
+   *
+   * [atkWrapperEnabledInConfig] has the same answer only after [detectAndConfigureLinuxAtkWrapper],
+   * which runs at a start that imports the config and not at a usual start.
+   */
+  private val atkWrapperEnabled: Boolean by lazy { SystemInfoRt.isLinux && isAtkWrapperEnabled() }
+
+  /**
+   * The method `AtkWrapper.reportKeyEvent`, or `null` if the loaded Java ATK Wrapper does not have it.
+   * AWT does not load an assistive technology in a headless environment, so the value is `null` there.
+   */
+  private val atkWrapperKeyEventReporter: Method? by lazy {
+    if (GraphicsEnvironment.isHeadless()) {
+      return@lazy null
+    }
+
+    try {
+      Class.forName(ATK_WRAPPER, false, ClassLoader.getSystemClassLoader()).getMethod("reportKeyEvent", KeyEvent::class.java)
+    }
+    catch (e: ReflectiveOperationException) {
+      LOG.info("The Java ATK Wrapper cannot get a key event before the IDE handles it: $e")
+      null
+    }
+  }
+
+  /**
+   * Reports a key event to the Java ATK Wrapper before the IDE handles the event.
+   *
+   * The wrapper gets key events from an AWT event listener. AWT does not call that listener for a key press that the IDE consumed.
+   * The screen reader then does not know the key that caused a change.
+   * For example, Orca does not speak the first character that Backspace removes.
+   */
+  fun reportKeyEvent(e: KeyEvent) {
+    if (keyEventReportFailed || !(atkWrapperActivatedInCurrentSession || atkWrapperEnabled)) {
+      return
+    }
+
+    try {
+      atkWrapperKeyEventReporter?.invoke(null, e)
+    }
+    catch (t: Throwable) {
+      rethrowControlFlowException(t)
+      keyEventReportFailed = true
+      LOG.warn("Failed to report a key event to the Java ATK Wrapper. The IDE reports no more key events in this session.", t)
+    }
+  }
 
   fun detectAndConfigureLinuxAtkWrapper() {
     screenReaderDetected = isLinuxScreenReaderEnabled() || System.getProperty(FORCE_SCREEN_READER_DETECTION_PROPERTY).toBoolean()
