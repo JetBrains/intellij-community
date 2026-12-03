@@ -165,7 +165,9 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     addPluginXml(root, """
           <id>com.intellij</id>
           <extensionPoints>
-              <extensionPoint name="completion.contributor"/>
+              <extensionPoint name="completion.contributor" beanClass="com.intellij.codeInsight.completion.CompletionContributorEP" dynamic="true">
+                  <with attribute="implementationClass" implements="com.intellij.codeInsight.completion.CompletionContributor"/>
+              </extensionPoint>
               <extensionPoint name="myService" beanClass="foo.MyServiceDescriptor"/>
           </extensionPoints>
       """

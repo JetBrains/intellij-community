@@ -111,6 +111,9 @@ public final class ExtensionPointIndex extends PluginXmlIndexBase<String, Intege
     return result.get();
   }
 
+  /**
+   * When several of the {@code files} declare the same extension point, the first file in the iteration order wins.
+   */
   public static Map<String, Supplier<ExtensionPoint>> getExtensionPoints(Project project, Set<VirtualFile> files, String epPrefix) {
     Map<String, Supplier<ExtensionPoint>> result = new HashMap<>();
 
@@ -124,7 +127,7 @@ public final class ExtensionPointIndex extends PluginXmlIndexBase<String, Intege
         final String qualifiedName = entry.getKey();
         if (!StringUtil.startsWith(qualifiedName, epPrefix)) continue;
 
-        result.put(qualifiedName, () -> {
+        result.putIfAbsent(qualifiedName, () -> {
           return getExtensionPointDom(psiManager, domManager, file, entry.getValue());
         });
       }

@@ -32,6 +32,7 @@ import org.jetbrains.idea.devkit.inspections.ProductionXIncludeEdge;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -56,7 +57,7 @@ public final class ExtensionsDomExtender extends DomExtender<Extensions> {
     Set<VirtualFile> files = switch (currentFile) {
       case VirtualFileWithId ignored -> getVisibleFiles(project, currentFile);
       // injected code, consider it the context of all project files:
-      case VirtualFileWindow ignored -> new HashSet<>(PluginIdModuleIndex.getFiles(project, ""));
+      case VirtualFileWindow ignored -> new LinkedHashSet<>(PluginIdModuleIndex.getFiles(project, ""));
       default -> null;
     };
     if (files == null) return;
@@ -79,24 +80,33 @@ public final class ExtensionsDomExtender extends DomExtender<Extensions> {
   }
 
   private static Set<VirtualFile> getVisibleFiles(Project project, @NotNull VirtualFile file) {
-    Set<VirtualFile> result = new HashSet<>();
-    collectFiles(project, file, result, new HashSet<>());
+    Set<VirtualFile> result = new LinkedHashSet<>();
+    collectFiles(project, file, result, new HashSet<>(), new HashSet<>());
     result.addAll(PluginIdModuleIndex.getFiles(project, ""));
     return result;
   }
 
-  private static void collectFiles(Project project, @NotNull VirtualFile file, Set<VirtualFile> result, Set<String> processedDeps) {
+  /**
+   * Adds {@code file} and the descriptors of its dependencies to {@code result} in the registration order of the runtime.
+   * The core plugin comes first, and a dependency comes before its dependents.
+   */
+  private static void collectFiles(Project project,
+                                   @NotNull VirtualFile file,
+                                   Set<VirtualFile> result,
+                                   Set<VirtualFile> visited,
+                                   Set<String> processedDeps) {
     ProgressManager.checkCanceled();
-    if (!result.add(file)) {
+    if (!visited.add(file)) {
       return;
     }
 
     for (String id : getDependencies(project, file)) {
       if (!processedDeps.add(id)) continue;
       for (VirtualFile dep : PluginIdModuleIndex.getFiles(project, id)) {
-        collectFiles(project, dep, result, processedDeps);
+        collectFiles(project, dep, result, visited, processedDeps);
       }
     }
+    result.add(file);
   }
 
   static Collection<String> getDependencies(IdeaPlugin ideaPlugin) {
@@ -109,8 +119,11 @@ public final class ExtensionsDomExtender extends DomExtender<Extensions> {
     return getDependencies(project, currentFile);
   }
 
+  /**
+   * Returns the plugin ids that {@code currentFile} can see. The implicit core plugin comes first.
+   */
   private static Collection<String> getDependencies(Project project, @NotNull VirtualFile currentFile) {
-    Set<String> result = new HashSet<>();
+    Set<String> result = new LinkedHashSet<>();
     result.add(PluginManagerCore.CORE_PLUGIN_ID);
 
     result.addAll(PluginIdDependenciesIndex.getPluginAndDependsIds(project, singleton(currentFile)));
