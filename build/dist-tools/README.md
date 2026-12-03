@@ -161,7 +161,8 @@ root. A plan author who needs a new shape changes the contract, the record and t
   clippy warning. `cargo clippy --all-targets` shows the same findings in the edit loop. A site-local exception is
   `#[expect(lint, reason = "...")]`.
 - A module `<module>.rs` ends with `#[cfg(test)] mod tests;`, and its tests are in `<module>/tests.rs`. The tests of
-  `lib.rs` or `main.rs` are in `src/tests.rs`. The tests that run a binary as a process are in `tests/cli.rs`.
+  `lib.rs` or `main.rs` are in `src/tests.rs`. The tests that run a binary as a process are in `tests/cli.rs`. A test
+  file has at most 1000 lines, and a larger one splits by topic, see the tests section of the Rust code style skill.
 - A fixture of one crate, such as the jar writers and the frozen digests of `jarpack`, is a submodule of `src/tests.rs`
   in `src/tests/<fixture>.rs`. A `src/test_support.rs` holds the fakes of the types of one crate, such as its
   manifests, its requests or its source bindings. The helpers that the tests of several crates share are in

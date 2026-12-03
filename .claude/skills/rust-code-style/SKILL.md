@@ -121,7 +121,19 @@ pub(crate) fn is_versioned_module_info(name: &str) -> bool {
 ## 8. Tests
 
 - `<module>.rs` ends with `#[cfg(test)] mod tests;`, and the tests live in `<module>/tests.rs`. The tests of
-  `lib.rs` or `main.rs` live in `src/tests.rs`. There is no `mod.rs`: `mod_module_files` is on.
+  `lib.rs` or `main.rs` live in `src/tests.rs`. There is no `mod.rs`: `mod_module_files` is on. This is the default
+  resolution of rustc, as in the standard library, so no module needs `#[path]`. Do not use a `#[path]` sibling such as
+  `<module>_test.rs`: rustc reads it as a `mod.rs`, so it cannot split into topic files.
+- A test file has at most 1000 lines. This applies to `tests.rs`, to each file in `tests/`, and to each support file.
+- The tests of `<module>/<sub>.rs` live in `<module>/<sub>/tests.rs`, not in `<module>/tests.rs`. Only a test that goes
+  through several submodules stays in the parent.
+- A large test file splits by topic into `<module>/tests/<topic>.rs`. Then `<module>/tests.rs` holds the shared helpers
+  and the `mod <topic>;` lines.
+- The harness of one module lives in `<module>/tests/support.rs`, and a long harness in
+  `<module>/tests/support/<part>.rs`. A harness that uses only the public API, or that another crate needs, lives in
+  the testkit crate.
+- An integration test with topics is a directory: `tests/<name>/main.rs` is its root, and its topics are
+  `tests/<name>/<topic>.rs`. Cargo and `rust_tool_crate` find this form, and the target name stays the same.
 - The process-level tests of a binary live in `tests/cli.rs`. The run-time `CARGO_BIN_EXE_<name>` gives the binary.
   Under Bazel the path is relative, so make it absolute before the test changes the directory.
 - Shared test helpers live in a dev-only testkit crate. Shipped code never depends on it.
