@@ -13,6 +13,9 @@ import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.impl.source.tree.LeafPsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.QualifiedName
+import com.intellij.psi.util.parentOfTypes
+import com.intellij.ui.IconManager
+import com.intellij.ui.PlatformIcons
 import com.intellij.util.IncorrectOperationException
 import com.jetbrains.python.PyPsiElementFactory
 import com.jetbrains.python.PythonFileType
@@ -126,8 +129,11 @@ import com.jetbrains.python.pyi.PyiFileType
 import com.jetbrains.python.pyi.PyiLanguageDialect
 import org.jetbrains.annotations.ApiStatus
 import java.util.function.Function
+import javax.swing.Icon
 
 private typealias F = Function<in ASTNode, out PsiElement>
+
+private fun platformIcon(icon: PlatformIcons): Icon = IconManager.getInstance().getPlatformIcon(icon)
 
 /** The base of the AST-only elements. It routes a [PyAstElementVisitor] to the element's own `visit` method. */
 private abstract class PyAstBaseElementImpl(node: ASTNode) : ASTWrapperPsiElement(node), PyAstElement {
@@ -151,6 +157,7 @@ class PyAstPsiElementFactory : PyPsiElementFactory() {
       override fun getName(): String? = super<PyAstFunction>.getName()
       override fun setName(name: String): PsiElement = throw IncorrectOperationException()
       override val modifier: PyAstFunction.Modifier? = null
+      override fun getIcon(flags: Int): Icon = platformIcon(if (containingClass != null) PlatformIcons.Method else PlatformIcons.Function)
 
       @Volatile
       private var _isGenerator: Boolean? = null
@@ -168,6 +175,7 @@ class PyAstPsiElementFactory : PyPsiElementFactory() {
     object : PyAstBaseElementImpl(node), PyAstClass {
       override fun getName(): String? = super<PyAstClass>.getName()
       override fun setName(name: String): PsiElement = throw IncorrectOperationException()
+      override fun getIcon(flags: Int): Icon = platformIcon(PlatformIcons.Class)
     }
   }
   override val parameterListConstructor: F = F { object : PyAstBaseElementImpl(it), PyAstParameterList {} }
@@ -177,6 +185,7 @@ class PyAstPsiElementFactory : PyPsiElementFactory() {
       override fun getTextOffset(): Int = super<PyAstNamedParameter>.getTextOffset()
       override fun getName(): String? = super<PyAstNamedParameter>.getName()
       override fun setName(name: String): PsiElement = throw IncorrectOperationException()
+      override fun getIcon(flags: Int): Icon = platformIcon(PlatformIcons.Parameter)
     }
   }
   override val tupleParameterConstructor: F = F { object : PyAstBaseElementImpl(it), PyAstTupleParameter {} }
@@ -237,6 +246,12 @@ class PyAstPsiElementFactory : PyPsiElementFactory() {
     object : PyAstBaseElementImpl(node), PyAstTargetExpression {
       override fun getTextOffset(): Int = super<PyAstTargetExpression>.getTextOffset()
       override fun getName(): String? = super<PyAstTargetExpression>.getName()
+
+      /** As in the stub-based PSI, an attribute of an instance or of a class body is a field. */
+      override fun getIcon(flags: Int): Icon {
+        val field = isQualified || parentOfTypes(PyAstClass::class, PyAstFunction::class) is PyAstClass
+        return platformIcon(if (field) PlatformIcons.Field else PlatformIcons.Variable)
+      }
       override fun asQualifiedName(): QualifiedName? = PyPsiUtilsCore.asQualifiedName(this)
     }
   }
