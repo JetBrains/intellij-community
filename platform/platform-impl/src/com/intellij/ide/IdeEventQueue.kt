@@ -2,6 +2,7 @@
 @file:Suppress("JAVA_MODULE_DOES_NOT_EXPORT_PACKAGE")
 package com.intellij.ide
 
+import com.intellij.accessibility.LinuxAccessibilitySupport
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.ClientId.Companion.currentOrNull
 import com.intellij.codeWithMe.ClientId.Companion.withExplicitClientId
@@ -531,6 +532,8 @@ class IdeEventQueue private constructor() : EventQueue() {
     eventCount++
     keyboardBusy = e is KeyEvent || keyboardEventPosted.get() > keyboardEventDispatched.get()
     if (e is KeyEvent) {
+      // A popup or an action can consume the event, so the assistive technology gets it first.
+      LinuxAccessibilitySupport.reportKeyEvent(e)
       if (e.getID() == KeyEvent.KEY_RELEASED && e.keyCode == KeyEvent.VK_SHIFT) {
         mouseEventDispatcher.resetHorScrollingTracker()
       }
