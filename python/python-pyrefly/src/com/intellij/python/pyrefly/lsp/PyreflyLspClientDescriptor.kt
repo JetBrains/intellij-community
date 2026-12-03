@@ -8,12 +8,15 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.ControlFlowException
+import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.Lsp4jServer
 import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled
 import com.intellij.python.lsp.core.PyLspServer
+import com.intellij.python.lsp.core.PyLspServerCallbacks
 import com.intellij.python.lsp.core.PyLspToolCustomization
 import com.intellij.python.lsp.core.PyLspToolDescriptor
 import com.intellij.python.lsp.core.PyLspToolSettings
@@ -55,6 +58,8 @@ class PyreflyLspClientDescriptor(
     get() = if (runsBundledPyrefly) BundledPyreflyConfiguration.getInstance(project) else project.service<PyreflyConfiguration>()
 
   override val lsp4jServerClass: Class<out Lsp4jServer> = PyLspServer::class.java
+
+  override fun createLsp4jClient(handler: LspServerNotificationsHandler): Lsp4jClient = PyLspServerCallbacks(handler, project)
 
   override val lspCustomization: PyLspToolCustomization = object : PyLspToolCustomization(toolConfig, pyTool, project, ::isActive) {
     override val foldingRangeCustomizer: LspFoldingRangeCustomizer = LspFoldingRangeDisabled
