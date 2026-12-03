@@ -114,7 +114,9 @@ public abstract class ProjectViewPaneSupport {
 
       @Override
       public void fileClosed(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
-        updateByFile(file, true);
+        if (file.isValid()) {
+          updateByFile(file, true);
+        }
       }
     });
   }

@@ -173,6 +173,7 @@ public final class ScratchFileServiceImpl extends ScratchFileService implements 
       public void fileClosed(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
         if (Boolean.TRUE.equals(file.getUserData(FileEditorManagerImpl.CLOSING_TO_REOPEN))) return;
         if (ApplicationManager.getApplication().isUnitTestMode()) return;
+        if (!file.isValid()) return;
         if (!isToBeDeletedOnClose(file)) return;
         Project project = source.getProject();
         ApplicationManager.getApplication().invokeLater(() -> {

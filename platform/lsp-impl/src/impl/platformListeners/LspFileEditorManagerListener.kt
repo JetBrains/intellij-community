@@ -26,8 +26,10 @@ internal class LspFileEditorManagerListener : FileEditorManagerListener {
     val project = fileEditorManager.project.takeIf { !it.isDefault } ?: return
     if (fileEditorManager.isFileOpen(file)) return // the file might be still open in some other editor
     LspInlayApplier.getInstance(project).onFileClosed(file)
-    val document = FileDocumentManager.getInstance().getCachedDocument(file) ?: return
-    if (FileDocumentManager.getInstance().isDocumentUnsaved(document)) return
+    if (file.isValid) {
+      val document = FileDocumentManager.getInstance().getCachedDocument(file) ?: return
+      if (FileDocumentManager.getInstance().isDocumentUnsaved(document)) return
+    }
     val clientsToSendDidClose = LspClientManagerImpl.getInstanceImpl(project).getClientsWithThisFileOpen(file)
     if (clientsToSendDidClose.isNotEmpty()) {
       WriteAction.run<RuntimeException> { clientsToSendDidClose.forEach { it.documentSyncManager.close(file) } }

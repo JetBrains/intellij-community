@@ -364,7 +364,9 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
   fun getSelectedProvider(file: VirtualFile): FileEditorProvider? = getEntry(file)?.selectedProvider
 
   @Synchronized
-  private fun getEntry(file: VirtualFile): HistoryEntry? = entries.lastOrNull { it.file == file  }
+  private fun getEntry(file: VirtualFile): HistoryEntry? = entries.lastOrNull {
+    it.file == file || (!file.isValid && it.filePointer.url == file.url)
+  }
 
   /**
    * If total number of files in history more than `UISettings.RECENT_FILES_LIMIT`
