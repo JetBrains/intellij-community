@@ -1,11 +1,9 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
-### auto-generated section `build intellij.platform.workspace.storage.testEntities` start
+### auto-generated section `build intellij.platform.workspace.storage.entities.testFramework` start
 jvm_library(
-    name = "testEntities_test_lib",
-    testonly = True,
+    name = "workspace-storage-entities-testFramework",
     srcs = glob(
         [
             "testSrc/**/*.kt",
@@ -16,7 +14,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.platform.workspace.storage.testEntities",
+    module_name = "intellij.platform.workspace.storage.entities.testFramework",
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
@@ -27,19 +25,12 @@ jvm_library(
         "//libraries/kotlin/reflect",
     ],
 )
-### auto-generated section `build intellij.platform.workspace.storage.testEntities` end
+### auto-generated section `build intellij.platform.workspace.storage.entities.testFramework` end
 
-### auto-generated section `iml intellij.platform.workspace.storage.testEntities` start
+### auto-generated section `iml intellij.platform.workspace.storage.entities.testFramework` start
 jps_module(
-    name = "intellij.platform.workspace.storage.testEntities",
+    name = "intellij.platform.workspace.storage.entities.testFramework",
     resources = False,
-    target = "testEntities_test_lib",
+    target = "workspace-storage-entities-testFramework",
 )
-### auto-generated section `iml intellij.platform.workspace.storage.testEntities` end
-
-### auto-generated section `test intellij.platform.workspace.storage.testEntities` start
-jps_test(
-    name = "testEntities_test",
-    runtime_deps = [":testEntities_test_lib"],
-)
-### auto-generated section `test intellij.platform.workspace.storage.testEntities` end
+### auto-generated section `iml intellij.platform.workspace.storage.entities.testFramework` end

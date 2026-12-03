@@ -1462,7 +1462,6 @@ private val COMMUNITY_AGGREGATOR_JPS_MODULES_ALLOWLIST = setOf(
   "intellij.gradle.tests",
   "intellij.platform.jewel.markdown.testing",
   "intellij.platform.remoteServers.targetsIntegrationTests",
-  "intellij.platform.workspace.storage.testEntities",
   "intellij.python.test.env.common",
   "intellij.python.test.env.conda",
   "intellij.python.test.env.core",

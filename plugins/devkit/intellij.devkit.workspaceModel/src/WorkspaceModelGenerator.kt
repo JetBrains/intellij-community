@@ -127,11 +127,11 @@ class WorkspaceModelGenerator(private val project: Project, private val coroutin
     const val RIDER_MODULES_PREFIX: String = "intellij.rider"
 
     val modulesWithAbstractTypes: Set<String> = setOf(
-      "intellij.platform.workspace.storage.testEntities",
+      "intellij.platform.workspace.storage.entities.testFramework",
       "intellij.android.projectSystem.gradle"
     )
 
-    const val WORKSPACE_TESTS_MODULE: String = "intellij.platform.workspace.storage.testEntities"
+    const val WORKSPACE_TESTS_MODULE: String = "intellij.platform.workspace.storage.entities.testFramework"
 
     fun getInstance(project: Project): WorkspaceModelGenerator = project.service()
 

@@ -179,7 +179,7 @@
     <orderEntry type="module" module-name="intellij.libraries.jetcheck" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jediterm.core" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="jetbrains.kotlinx.lincheck.jvm" level="project" />
-    <orderEntry type="module" module-name="intellij.platform.workspace.storage.testEntities" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.workspace.storage.entities.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.eel.impl.base" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
     <orderEntry type="module" module-name="intellij.webp.tests" scope="TEST" />

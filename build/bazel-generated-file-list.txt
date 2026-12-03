@@ -1264,7 +1264,7 @@ platform/workspace/jps/tests intellij.platform.workspace.jps.tests
 platform/workspace/jps/tests/exploratory intellij.platform.workspace.jps.tests.exploratory
 platform/workspace/jps/tests/testFramework intellij.platform.workspace.jps.testFramework
 platform/workspace/storage intellij.platform.workspace.storage
-platform/workspace/storage/testEntities intellij.platform.workspace.storage.testEntities
+platform/workspace/storage/testEntities intellij.platform.workspace.storage.entities.testFramework
 platform/workspace/storage/tests intellij.platform.workspace.storage.tests
 platform/workspace/storage/tests/exploratory intellij.platform.workspace.storage.tests.exploratory
 platform/workspace/storage/tests/testFramework intellij.platform.workspace.storage.testFramework

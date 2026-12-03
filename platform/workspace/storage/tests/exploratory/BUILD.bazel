@@ -40,7 +40,7 @@ jvm_library(
         # do not sort,
         "//platform/core-api:core",
         "//platform/testFramework",
-        "//platform/workspace/storage/testEntities:testEntities_test_lib",
+        "//platform/workspace/storage/testEntities:workspace-storage-entities-testFramework",
         "//libraries/guava",
         "//libraries/kotlin/reflect",
         "//libraries/fastutil",

@@ -208,7 +208,7 @@ jvm_library(
         "//libraries/jetcheck",
         "//libraries/jediterm-core",
         "@lib//:jetbrains-kotlinx-lincheck-jvm",
-        "//platform/workspace/storage/testEntities:testEntities_test_lib",
+        "//platform/workspace/storage/testEntities:workspace-storage-entities-testFramework",
         "//platform/eel-impl-base",
         "//libraries/junit6-params",
         "//plugins/webp/tests:tests_test_lib",
