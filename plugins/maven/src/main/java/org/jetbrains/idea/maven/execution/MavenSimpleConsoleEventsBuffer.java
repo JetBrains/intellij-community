@@ -99,7 +99,7 @@ public class MavenSimpleConsoleEventsBuffer {
       return ((ProcessOutputType)outputType).getBaseOutputType();
     }
 
-    public void append(@NotNull String text, @NotNull Key<Object> outputType) {
+    public synchronized void append(@NotNull String text, @NotNull Key<Object> outputType) {
       boolean lastChunk = text.charAt(text.length() - 1) == '\n';
       if (myIsProcessingSpyNow) {
         myIsProcessingSpyNow = !lastChunk;

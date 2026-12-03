@@ -1,15 +1,21 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.idea.maven.execution;
 
+import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.execution.process.ProcessOutputTypes;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
+import com.intellij.util.WaitFor;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MavenSimpleConsoleTest {
 
@@ -224,6 +230,40 @@ public class MavenSimpleConsoleTest {
       buffer.addText(item.first, item.second);
     }
     assertEquals(expected, actual);
+  }
+
+  @Test
+  public void testProcessOutputDuringDebuggerDetach() throws Exception {
+    var flushStarted = new CompletableFuture<Void>();
+    var nextStdout = Pair.create("b\n", ProcessOutputType.STDOUT);
+    var stdoutThread = Thread.currentThread();
+    var output = new CopyOnWriteArrayList<Pair<String, Key<Object>>>();
+    var buffer = new MavenSimpleConsoleEventsBuffer.Builder((text, type) -> {
+      if (text.equals("a") && flushStarted.complete(null)) {
+        var stdoutWait = new WaitFor(10_000) {
+          @Override
+          protected boolean condition() {
+            if (output.contains(nextStdout)) return true;
+            if (stdoutThread.getState() != Thread.State.BLOCKED) return false;
+            var stack = stdoutThread.getStackTrace();
+            return stack.length > 0 &&
+                   stack[0].getClassName().equals(MavenSimpleConsoleEventsBuffer.class.getName() + "$TypedBuffer") &&
+                   stack[0].getMethodName().equals("append");
+          }
+        };
+        assertTrue(stdoutWait.isConditionRealized(), "The stdout writer did not reach the buffer");
+      }
+      output.add(Pair.create(text, type));
+    }).build();
+
+    buffer.addText("a", ProcessOutputType.STDOUT);
+    var detach = CompletableFuture.runAsync(() -> buffer.addText("detached\n", ProcessOutputType.SYSTEM));
+    flushStarted.get(30, TimeUnit.SECONDS);
+    buffer.addText(nextStdout.first, nextStdout.second);
+    detach.get(30, TimeUnit.SECONDS);
+    assertEquals(List.of(Pair.create("a", ProcessOutputType.STDOUT),
+                         Pair.create("detached\n", ProcessOutputType.SYSTEM),
+                         nextStdout), output);
   }
 
   private static void doTest(boolean showSpyOutput, String[] text, String expected) {
