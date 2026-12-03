@@ -1,6 +1,7 @@
 """The launch files of a product, rendered by the tool `product-files` from the launch model of the product."""
 
-load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS", "IDE_BUILD_DATE_ATTR", "ide_build_date_in_seconds")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 
@@ -212,7 +213,15 @@ def _dist_product_files_impl(ctx):
     for replacement in ctx.attr.replacements:
         args.add("--replacement=" + replacement)
     args.add("--build-number=" + ctx.file.build_number.path)
-    args.add("--build-date-seconds=" + DIST_PINNED_BUILD_DATE_IN_SECONDS)
+
+    # Without the flags of an installer build, the arguments are the ones of a build before the flags existed.
+    args.add("--build-date-seconds=" + (ide_build_date_in_seconds(ctx.attr._build_date) or DIST_PINNED_BUILD_DATE_IN_SECONDS))
+    git_revision = ctx.attr._git_revision[BuildSettingInfo].value
+    if git_revision:
+        args.add("--git-revision=" + git_revision)
+    plugin_repository_url = ctx.attr._built_in_plugin_repository_url[BuildSettingInfo].value
+    if plugin_repository_url:
+        args.add("--built-in-plugin-repository-url=" + plugin_repository_url)
     args.add("--opened-packages=" + ctx.file.opened_packages.path)
     args.add("--idea-properties=" + ctx.file.idea_properties.path)
     args.add("--common-vmoptions=" + ctx.file.common_vm_options.path)
@@ -253,7 +262,8 @@ dist_product_files = rule(
     output. The component that places them maps each one to its path in the distribution. `product_info_destination`
     and `build_txt_destination` state the paths of `product-info.json` and `build.txt`. The action reads the launch
     model, the application info sources, `build.txt`, `OpenedPackages.txt`, one `idea.properties`, `common.vmoptions`
-    and the templates and icons of the home, and nothing else. So it does not read the project model. The launch model states no fact of the
+    and the templates and icons of the home, and nothing else. So it does not read the project model. An installer build
+    also passes the build date, the git revision and the plugin repository of its TeamCity build as flags. The launch model states no fact of the
     application info and no build number. The action derives them from the declared sources. So an edit of the version,
     the suffix, the release date or the EAP flag changes no generated file. An edit of a common vmoptions line changes
     only `common.vmoptions`.
@@ -297,6 +307,15 @@ dist_product_files = rule(
         "opened_packages": attr.label(
             allow_single_file = True,
             default = Label("//platform/platform-impl:resources/META-INF/OpenedPackages.txt"),
+        ),
+        "_build_date": IDE_BUILD_DATE_ATTR,
+        "_git_revision": attr.label(
+            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_git_revision"),
+            providers = [BuildSettingInfo],
+        ),
+        "_built_in_plugin_repository_url": attr.label(
+            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_built_in_plugin_repository_url"),
+            providers = [BuildSettingInfo],
         ),
         "idea_properties": attr.label(allow_single_file = True, mandatory = True, doc = "The base `idea.properties` that the model names."),
         "common_vm_options": attr.label(

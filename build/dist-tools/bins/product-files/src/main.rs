@@ -76,6 +76,10 @@ struct Options {
     home_icons: Vec<(String, PathBuf)>,
     /// The icon of each home path of an EAP build.
     home_eap_icons: Vec<(String, PathBuf)>,
+    /// The short hash of the source commit, for the `source.git.revision` custom property of `product-info.json`.
+    git_revision: Option<String>,
+    /// The comma-separated URLs of the plugin repository of the build, for a line of the vmoptions file.
+    built_in_plugin_repository_url: Option<String>,
 }
 
 /// Reads each `<name>=<path>` value of `option`.
@@ -101,8 +105,9 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 }
 
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
-/// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template` and `--mac-bundle-out` is required, and the
-/// first missing one fails in this order. A request can state `--replacement` and `--mac-bundle-template` more than once.
+/// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision` and
+/// `--built-in-plugin-repository-url` is required, and the first missing one fails in this order. A request can state
+/// `--replacement` and `--mac-bundle-template` more than once.
 /// A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
@@ -146,9 +151,20 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let templates = parse_icons("--template", options.take_all("--template")?)?;
     let home_icons = parse_icons("--home-icon", options.take_all("--home-icon")?)?;
     let home_eap_icons = parse_icons("--home-eap-icon", options.take_all("--home-eap-icon")?)?;
+    let git_revision = match options.take("--git-revision")? {
+        Some(value) if value.is_empty() => anyhow::bail!("--git-revision must not be empty"),
+        value => value,
+    };
+    let built_in_plugin_repository_url = options.take("--built-in-plugin-repository-url")?;
     options.finish()?;
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
         anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
+    }
+    if let Some(urls) = &built_in_plugin_repository_url {
+        // `customPluginRepositoryOptions` refuses an insecure artifact server.
+        if urls.split(',').any(|url| url.is_empty() || url.starts_with("http:")) {
+            anyhow::bail!("--built-in-plugin-repository-url must be comma-separated URLs that do not start with http: {urls:?}");
+        }
     }
     if mac_bundle_out.is_some() == mac_bundle_template.is_empty() {
         anyhow::bail!("--mac-bundle-out and --mac-bundle-template go together");
@@ -185,6 +201,8 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         templates,
         home_icons,
         home_eap_icons,
+        git_revision,
+        built_in_plugin_repository_url,
     })
 }
 
@@ -249,6 +267,8 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         build_number: &build_number,
         build_date: &build_date,
         core_class_path: core_class_path.as_deref(),
+        git_revision: options.git_revision.as_deref(),
+        built_in_plugin_repository_url: options.built_in_plugin_repository_url.as_deref(),
     };
     let files = render::render_launch_files(&product, target, &opened_packages, &idea_properties, &common_vm_options)
         .with_context(|| options.model.display().to_string())?;

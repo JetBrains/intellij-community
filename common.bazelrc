@@ -257,6 +257,9 @@ build --flag_alias=ide_build_number=@community//platform/build-scripts/bazel-rul
 build --flag_alias=ide_stability_level=@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_stability_level
 build --flag_alias=ij_plugin_version=@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_version
 build --flag_alias=ij_plugin_force_exact_build_compatibility=@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility
+build --flag_alias=ide_build_date_in_seconds=@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_date_in_seconds
+build --flag_alias=ide_git_revision=@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_git_revision
+build --flag_alias=ide_built_in_plugin_repository_url=@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_built_in_plugin_repository_url
 
 # A workaround for https://github.com/bazelbuild/rules_kotlin/issues/1352
 common --repo_env=ANDROID_HOME=

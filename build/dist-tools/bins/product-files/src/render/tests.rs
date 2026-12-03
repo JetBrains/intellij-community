@@ -312,6 +312,8 @@ fn launch_boot_class_path_follows_the_production_order() {
             build_number: "263.SNAPSHOT",
             build_date: "202601010000",
             core_class_path: core,
+            git_revision: None,
+            built_in_plugin_repository_url: None,
         }
     }
     let mut model = test_model(IDEA.model);

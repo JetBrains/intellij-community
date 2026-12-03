@@ -1,0 +1,3 @@
+load("//platform/build-scripts/bazel-rules:dist_product_files_test.bzl", "dist_product_files_test_suite")
+
+dist_product_files_test_suite(name = "dist_product_files_tests")

@@ -5,8 +5,7 @@ use appinfo::{ApplicationInfo, linux_frame_class};
 use serde::Serialize;
 
 use crate::model::{
-    BUILD_DATE_TOKEN, BUILD_NUMBER_TOKEN, CustomCommand, IdeaProperties, JvmArguments, JvmArgumentsRef, LaunchModel, LaunchProperty,
-    VmOptions,
+    BUILD_DATE_TOKEN, BUILD_NUMBER_TOKEN, CustomCommand, IdeaProperties, JvmArguments, JvmArgumentsRef, LaunchModel, VmOptions,
 };
 
 // OS names are `OsFamily.osName`, and architecture names are `JvmArchitecture.dirName`.
@@ -61,7 +60,17 @@ pub(crate) struct Product<'a> {
     pub build_date: &'a str,
     /// The `lib/` jars of the core classpath. A classic-loader launch needs them, and a modular-loader launch reads none.
     pub core_class_path: Option<&'a [String]>,
+    /// The short hash of the source commit. `generateGitRevisionProperty` writes it as the first custom property.
+    pub git_revision: Option<&'a str>,
+    /// The URLs of the plugin repository of the build, as the value of [`BUILT_IN_PLUGIN_REPOSITORY_PROPERTY`].
+    pub built_in_plugin_repository_url: Option<&'a str>,
 }
+
+/// `CustomPropertyNames.GIT_REVISION`.
+const GIT_REVISION_PROPERTY: &str = "source.git.revision";
+
+/// `CUSTOM_BUILT_IN_PLUGIN_REPOSITORY_PROPERTY`, which `customPluginRepositoryOptions` of `VmOptionsGenerator.kt` writes.
+const BUILT_IN_PLUGIN_REPOSITORY_PROPERTY: &str = "intellij.plugins.custom.built.in.repository.url";
 
 /// `CORE_CLASSPATH_LEADING_JARS` of `classpath.kt`: the jars that start the boot class path of a launch, in this order.
 const LEADING_JARS: [&str; 4] = ["platform-loader.jar", "util-8.jar", "util.jar", "product-backend.jar"];
@@ -79,11 +88,25 @@ pub(crate) fn render_launch_files(
 ) -> anyhow::Result<LaunchFiles> {
     let model = product.model;
     let is_eap = product.application_info.is_eap;
-    let vm_options = render_vm_options(&model.vm_options, target, common_vm_options_file, is_eap, model.language_server)?;
+    // `customPluginRepositoryOptions` of the product context. The frontend context has its own repository, which the
+    // distribution does not state, so the frontend vmoptions file gets no line.
+    let plugin_repository_vm_options: Vec<String> = product
+        .built_in_plugin_repository_url
+        .map(|url| format!("-D{BUILT_IN_PLUGIN_REPOSITORY_PROPERTY}={url}"))
+        .into_iter()
+        .collect();
+    let vm_options = render_vm_options(
+        &model.vm_options,
+        &plugin_repository_vm_options,
+        target,
+        common_vm_options_file,
+        is_eap,
+        model.language_server,
+    )?;
     // The production writer reads the EAP flag of the frontend context. The plan generator checks that it is the flag
     // of the product. The generator also refuses a frontend that is a language server, so the headless rule is off.
     let frontend_vm_options = match &model.frontend_vm_options {
-        Some(parts) => Some(render_vm_options(parts, target, common_vm_options_file, is_eap, false)?),
+        Some(parts) => Some(render_vm_options(parts, &[], target, common_vm_options_file, is_eap, false)?),
         None => None,
     };
     let product_info = render_product_info(product, target, &opened_packages(opened_packages_file, target.os)?)?;
@@ -101,10 +124,12 @@ pub(crate) fn render_launch_files(
     })
 }
 
-/// `generateVmOptions` of `VmOptionsGenerator.kt` for one OS: the memory lines, the common lines, the product lines and
-/// the OS lines of `parts`, then the EAP line and the headless rule. Each line ends with the separator of the OS.
+/// `generateVmOptions` of `VmOptionsGenerator.kt` for one OS: the memory lines, the common lines, the product lines of
+/// `parts` and `plugin_repository`, the OS lines of `parts`, then the EAP line and the headless rule. Each line ends with
+/// the separator of the OS.
 fn render_vm_options(
     parts: &VmOptions,
+    plugin_repository: &[String],
     target: Platform,
     common_vm_options_file: &str,
     is_eap: bool,
@@ -114,6 +139,7 @@ fn render_vm_options(
     let mut lines = parts.memory.clone();
     lines.extend(common_vm_options(common_vm_options_file));
     lines.extend(parts.product.iter().cloned());
+    lines.extend(plugin_repository.iter().cloned());
     if let Some(os_vm_options) = parts.os.get(target.os) {
         lines.extend(os_vm_options.iter().cloned());
     }
@@ -330,8 +356,8 @@ struct ProductInfo<'a> {
     major_version_release_date: &'a str,
     min_required_java_version: i32,
     launch: [Launch<'a>; 1],
-    #[serde(skip_serializing_if = "<[_]>::is_empty")]
-    custom_properties: &'a [LaunchProperty],
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    custom_properties: Vec<CustomProperty<'a>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     flavors: Vec<Flavor<'a>>,
 }
@@ -373,6 +399,13 @@ struct Command<'a> {
     env_var_base_name: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     data_directory_name: Option<&'a str>,
+}
+
+/// `CustomProperty` of `ProductInfoData.kt`.
+#[derive(Serialize)]
+struct CustomProperty<'a> {
+    key: &'a str,
+    value: &'a str,
 }
 
 #[derive(Serialize)]
@@ -445,7 +478,18 @@ fn render_product_info(product: &Product<'_>, target: Platform, opened_packages:
         major_version_release_date: &application_info.major_release_date,
         min_required_java_version: model.min_required_java_version,
         launch: [launch],
-        custom_properties: &model.custom_properties,
+        custom_properties: product
+            .git_revision
+            .map(|revision| CustomProperty {
+                key: GIT_REVISION_PROPERTY,
+                value: revision,
+            })
+            .into_iter()
+            .chain(model.custom_properties.iter().map(|property| CustomProperty {
+                key: &property.key,
+                value: &property.value,
+            }))
+            .collect(),
         flavors: model.flavors.iter().map(|id| Flavor { id }).collect(),
     };
     Ok(serde_json::to_string_pretty(&info)?)

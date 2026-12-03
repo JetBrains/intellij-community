@@ -104,6 +104,8 @@ impl Fixture {
                 .boot_class_path_jar_names
                 .is_none()
                 .then_some(core_class_path.as_slice()),
+            git_revision: None,
+            built_in_plugin_repository_url: None,
         };
         render_launch_files(&product, parse_platform(platform)?, opened, idea_properties, common)
     }
@@ -178,6 +180,70 @@ fn the_tool_writes_the_four_files() {
         result.errors,
         "ERROR: \"solaris_x64\" is not a host platform such as darwin_aarch64\n"
     );
+}
+
+/// An installer build passes the git revision and the plugin repository of its TeamCity build. `product-info.json` states
+/// the revision as the first custom property, and the vmoptions file states the repository after the product lines.
+#[test]
+fn the_tool_writes_the_values_of_an_installer_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, content: &str| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, content).unwrap();
+        path.display().to_string()
+    };
+    let out = |name: &str| dir.path().join(name).display().to_string();
+    let mut model: Value = serde_json::from_str(&read_text(testdata("model.json"))).unwrap();
+    model["customProperties"] = serde_json::json!([{"key": "product.property", "value": "1"}]);
+    let model = write("model.json", &model.to_string());
+    let urls = "https://example.com/1:id/IU-plugins/plugins.xml,https://example.com/1:id/IU-plugins/auto-uploading/plugins.xml";
+    let mut args = vec![
+        format!("--model={model}"),
+        "--platform=linux_x64".to_owned(),
+        format!("--opened-packages={}", write("opened.txt", "")),
+        format!("--idea-properties={}", write("idea.properties", "a=@@settings_dir@@\n")),
+        format!("--common-vmoptions={}", write("common.vmoptions", "-XX:+Common\n")),
+        format!("--build-txt-out={}", out("build.txt")),
+        format!("--idea-properties-out={}", out("out.properties")),
+        format!("--vmoptions-out={}", out("out.vmoptions")),
+        format!("--product-info-out={}", out("product-info.json")),
+        format!("--core-classpath-jar-names={}", testdata(CORE_CLASS_PATH_FILE).display()),
+        "--git-revision=897abcac7e67d".to_owned(),
+        format!("--built-in-plugin-repository-url={urls}"),
+    ];
+    args.extend(IDEA.inputs());
+    let result = run_tool(&args);
+    assert_eq!((result.code, result.errors.as_str()), (0, ""));
+    assert_eq!(
+        std::fs::read_to_string(out("out.vmoptions")).unwrap(),
+        format!("-Xmx2048m\n-XX:+Common\n{EAP_LINE}\n-Dintellij.plugins.custom.built.in.repository.url={urls}\n-Dx=linux\n")
+    );
+    let info: Value = serde_json::from_str(&std::fs::read_to_string(out("product-info.json")).unwrap()).unwrap();
+    assert_eq!(
+        info["customProperties"],
+        serde_json::json!([{"key": "source.git.revision", "value": "897abcac7e67d"}, {"key": "product.property", "value": "1"}])
+    );
+
+    for (option, message) in [
+        (
+            "--built-in-plugin-repository-url=http://example.com/plugins.xml",
+            "ERROR: --built-in-plugin-repository-url must be comma-separated URLs that do not start with http: \"http://example.com/plugins.xml\"\n",
+        ),
+        (
+            "--built-in-plugin-repository-url=https://example.com/plugins.xml,",
+            "ERROR: --built-in-plugin-repository-url must be comma-separated URLs that do not start with http: \"https://example.com/plugins.xml,\"\n",
+        ),
+        ("--git-revision=", "ERROR: --git-revision must not be empty\n"),
+    ] {
+        let mut refused = args.clone();
+        let index = refused
+            .iter()
+            .position(|arg| arg.starts_with(option.split('=').next().unwrap()))
+            .unwrap();
+        refused[index] = option.to_owned();
+        let result = run_tool(&refused);
+        assert_eq!((result.code, result.errors.as_str()), (2, message), "{option}");
+    }
 }
 
 /// A model with `frontendVmOptions` needs `--frontend-vmoptions-out`, and a model without it refuses the option.
@@ -784,6 +850,8 @@ fn render_home(model: &LaunchModel, platform: &str, templates: &HashMap<String, 
         build_number: &build_number,
         build_date: &build_date,
         core_class_path: Some(core_class_path.as_slice()),
+        git_revision: None,
+        built_in_plugin_repository_url: None,
     };
     let target = parse_platform(platform)?;
     let opened = opened_packages("--add-opens=java.base/java.lang=ALL-UNNAMED\n", target.os)?;
