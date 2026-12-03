@@ -186,5 +186,4 @@ fn failed_case(name: &str, failure: String) -> Case {
 }
 
 #[cfg(test)]
-#[path = "unused_test.rs"]
-mod test;
+mod tests;

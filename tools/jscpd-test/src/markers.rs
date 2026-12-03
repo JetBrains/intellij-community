@@ -53,5 +53,4 @@ pub(crate) fn check(text: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "markers_test.rs"]
-mod test;
+mod tests;

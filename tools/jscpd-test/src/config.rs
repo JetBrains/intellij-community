@@ -211,5 +211,4 @@ pub(crate) fn normalize(path: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
-#[path = "config_test.rs"]
-mod test;
+mod tests;

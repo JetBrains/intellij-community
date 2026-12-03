@@ -58,5 +58,4 @@ fn place(side: &Side, roots: &[impl AsRef<Path>]) -> String {
 }
 
 #[cfg(test)]
-#[path = "clones_test.rs"]
-mod test;
+mod tests;

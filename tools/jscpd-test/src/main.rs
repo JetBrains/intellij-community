@@ -285,5 +285,4 @@ fn xml_text(text: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "main_test.rs"]
-mod test;
+mod tests;
