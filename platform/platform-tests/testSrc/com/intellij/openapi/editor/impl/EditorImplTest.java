@@ -46,6 +46,7 @@ import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junitpioneer.jupiter.Issue;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -63,8 +64,12 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.font.TextHitInfo;
 import java.text.AttributedString;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.stream.IntStream;
+
+import static com.intellij.testFramework.assertions.Assertions.assertThat;
 
 public class EditorImplTest extends AbstractEditorTest {
   public void testPositionCalculationForZeroWidthChars() {
@@ -1208,6 +1213,39 @@ public class EditorImplTest extends AbstractEditorTest {
     assertFalse(outer.isExpanded());
     assertFalse(first.isExpanded());
     assertFalse(second.isExpanded());
+  }
+
+  // RIDER-145483: a chooser over choosers doubles the width cost with each pinned gutter
+  public void testWidthOfManyPinnedGuttersIsComputedFast() {
+    // With nested choosers, 40 gutters compute a plain width more than 2^40 times. With own layouts, a few thousand times.
+    // The limit is far from both, so the speed of the agent does not change the result.
+    var gutterCount = 40;
+    var timeLimit = Duration.ofMinutes(1);
+    var editorFactory = EditorFactory.getInstance();
+    var editors = new ArrayList<Editor>();
+    var gutters = new ArrayList<EditorGutterComponentEx>();
+    try {
+      for (var i = 0; i < gutterCount; i++) {
+        var editor = editorFactory.createEditor(editorFactory.createDocument("text"));
+        editors.add(editor);
+        gutters.add(((EditorEx)editor).getGutterComponentEx());
+      }
+      for (var gutter : gutters) {
+        gutter.pinLayoutsTogetherOnMaximalWidth(gutters);
+      }
+
+      var start = System.nanoTime();
+      for (var gutter : gutters) {
+        gutter.getPreferredSize();
+        // The check after each gutter fails the test soon after the limit. A check after the loop would wait for years.
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(timeLimit);
+      }
+    }
+    finally {
+      for (var editor : editors) {
+        editorFactory.releaseEditor(editor);
+      }
+    }
   }
 
   private void altClickFoldingAnchor(@NotNull FoldRegion region) {
