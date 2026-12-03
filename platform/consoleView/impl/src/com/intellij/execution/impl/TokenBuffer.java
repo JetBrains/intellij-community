@@ -33,6 +33,7 @@ public final class TokenBuffer {
   private final Deque<TokenInfo> tokens = new ArrayDeque<>(10); // each call to print() is stored here
   private int size; // total lengths of all tokens except CR_TOKEN
   private int startIndex; // index of text start in the first TokeInfo. This TokenInfo can become sliced after total size overflows maxCapacity
+  private int documentLinesAboveCR; // number of document lines above the last one that CR_TOKEN also removes
 
   @ApiStatus.Internal
   public TokenBuffer(int maxCapacity) {
@@ -95,6 +96,22 @@ public final class TokenBuffer {
     removeLastLine();
   }
 
+  /**
+   * Removes the last line and the line above it, together with the line break between them.
+   * It's the same as {@code \r ESC[1A ESC[K} in a terminal.
+   */
+  @ApiStatus.Internal
+  public void removeLineAbove() {
+    removeLastLine();
+    removeLastLineBreak();
+    removeLastLine();
+  }
+
+  @ApiStatus.Internal
+  public int getDocumentLinesAboveCR() {
+    return documentLinesAboveCR;
+  }
+
   private void removeLastLine() {
     // when \r happens, need to delete the last line
     while (!tokens.isEmpty() && tokens.peekLast() != CR_TOKEN) {
@@ -138,6 +155,26 @@ public final class TokenBuffer {
     //assert tokens.toList().stream().mapToInt(TokenInfo::length).sum() == size;
   }
 
+  // the last token is CR_TOKEN or ends with '\n' after removeLastLine()
+  private void removeLastLineBreak() {
+    TokenInfo last = tokens.getLast();
+    if (last == CR_TOKEN) {
+      documentLinesAboveCR++;
+      return;
+    }
+    tokens.removeLast();
+    String text = last.getText();
+    if (text.length() > 1) {
+      tokens.addLast(new TokenInfo(
+        last.contentType,
+        text.substring(0, text.length() - 1),
+        last.getHyperlinkInfo(),
+        last.getTextId())
+      );
+    }
+    size--;
+  }
+
   @ApiStatus.Internal
   public int length() {
     return size - startIndex;
@@ -155,6 +192,7 @@ public final class TokenBuffer {
     tokens.clear();
     startIndex = 0;
     size = 0;
+    documentLinesAboveCR = 0;
   }
 
   private static @NotNull @Unmodifiable CharSequence getRawText(@NotNull List<? extends TokenInfo> tokens) {

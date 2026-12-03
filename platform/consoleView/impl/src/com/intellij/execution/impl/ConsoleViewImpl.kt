@@ -659,6 +659,18 @@ open class ConsoleViewImpl protected constructor(
     }
   }
 
+  @ApiStatus.Internal
+  fun removeLinesAbove(count: Int) {
+    synchronized(LOCK) {
+      repeat(count) {
+        myDeferredBuffer.removeLineAbove()
+      }
+      if (editor != null) {
+        addFlushRequest(DEFAULT_FLUSH_DELAY, FLUSH)
+      }
+    }
+  }
+
   // send text which was typed in the console to the running process
   private fun sendUserInput(typedText: CharSequence) {
     ThreadingAssertions.assertEventDispatchThread()
@@ -725,9 +737,11 @@ open class ConsoleViewImpl protected constructor(
     myCancelStickToEnd = false // Cancel only needs to last for one update. Next time, isStickingToEnd() will be false.
 
     var deferredTokens: List<TokenBuffer.TokenInfo>
+    var linesAboveCR: Int
     val document: Document = editor.document
     synchronized(LOCK) {
       if (myOutputPaused) return
+      linesAboveCR = myDeferredBuffer.documentLinesAboveCR
       deferredTokens = myDeferredBuffer.drain()
       if (deferredTokens.isEmpty()) return
       cancelHeavyAlarm()
@@ -740,12 +754,12 @@ open class ConsoleViewImpl protected constructor(
     }
     val addedText: CharSequence
     try {
-      // the text can contain one "\r" at the start meaning we should delete the last line
+      // the text can contain one "\r" at the start meaning we should delete the last line and the lines above it
       val startsWithCR = deferredTokens[0] == TokenBuffer.CR_TOKEN
       if (startsWithCR) {
         // remove last line if any
         if (document.lineCount != 0) {
-          val lineStartOffset = document.getLineStartOffset(document.lineCount - 1)
+          val lineStartOffset = document.getLineStartOffset(max(0, document.lineCount - 1 - linesAboveCR))
           document.deleteString(lineStartOffset, document.textLength)
         }
       }
