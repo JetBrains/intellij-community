@@ -28,6 +28,6 @@ class J {
     }
 
     fun returnNotNullCollection(): Collection<String> {
-        return emptyList<String>()
+        return emptyList()
     }
 }

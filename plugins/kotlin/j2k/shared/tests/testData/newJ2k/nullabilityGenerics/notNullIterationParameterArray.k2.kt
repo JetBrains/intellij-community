@@ -14,7 +14,7 @@ class C {
     }
 
     fun local() {
-        val stringsLocal = arrayOf<String>("Hello", "World")
+        val stringsLocal = arrayOf("Hello", "World")
         for (s in stringsLocal) {
             println(s.length)
         }

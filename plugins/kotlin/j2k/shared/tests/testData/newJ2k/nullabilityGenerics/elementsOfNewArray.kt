@@ -6,7 +6,7 @@ internal class ArrayFactory {
     }
 
     fun first(): String {
-        val names = arrayOf<String>("a", "b")
+        val names = arrayOf("a", "b")
         return names[0]
     }
 }

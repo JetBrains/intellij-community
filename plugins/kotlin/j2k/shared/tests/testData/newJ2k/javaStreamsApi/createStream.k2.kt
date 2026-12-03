@@ -12,7 +12,7 @@ internal class Test {
             .map<Int?> { x: Int? -> x!! + 1 }
             .collect(Collectors.toList())
 
-        val array = arrayOf<Int>(1, 2, 3)
+        val array = arrayOf(1, 2, 3)
         val streamOfArray = Arrays.stream<Int>(array)
             .map<Int?> { x: Int? -> x!! + 1 }
             .collect(Collectors.toList())

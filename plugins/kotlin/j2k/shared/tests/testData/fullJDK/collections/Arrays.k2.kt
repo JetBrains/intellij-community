@@ -2,7 +2,7 @@ import java.util.Arrays
 
 class J {
     fun foo(a: Array<Any?>) {
-        a.copyOf<Any?>(5)
+        a.copyOf(5)
         Arrays.copyOf<Any?, Any?>(a, 5, Array<Any>::class.java) // not applicable
         // Don't convert copyOfRange, because Kotlin's copyOfRange can throw IndexOutOfBoundsException
         Arrays.copyOfRange<Any?>(a, 5, 6)

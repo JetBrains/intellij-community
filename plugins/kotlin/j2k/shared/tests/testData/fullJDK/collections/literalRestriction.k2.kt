@@ -5,7 +5,7 @@ import java.util.Set
 class Collections {
     fun test() {
         val field = "A"
-        val arr = arrayOf<String>("A")
+        val arr = arrayOf("A")
         val x1 = Arrays.asList<String>(field)
         val x2 = Arrays.asList<String>(*arr)
         val y1 = List.of<String>(field)

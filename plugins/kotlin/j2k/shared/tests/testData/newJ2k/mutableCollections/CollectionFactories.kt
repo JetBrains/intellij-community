@@ -1,13 +1,13 @@
 internal class A {
     fun readOnly() {
-        val list = listOf<String>("a")
-        val set = setOf<String>("a")
+        val list = listOf("a")
+        val set = setOf("a")
         val empty = emptyList<String?>()
-        val asList = listOf<String>("a", "b")
+        val asList = listOf("a", "b")
     }
 
     fun changed() {
-        val list = mutableListOf<String>("a", "b")
+        val list = mutableListOf("a", "b")
         list.set(0, "c")
     }
 

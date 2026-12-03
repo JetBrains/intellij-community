@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.j2k.postProcessings.MergePropertyWithConstructorPara
 import org.jetbrains.kotlin.j2k.postProcessings.OptimizeImportsProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitLambdaParameterTypesProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitPropertyTypeProcessing
+import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitTypeArgumentsProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveRedundantEmptyLinesProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveRedundantSamConstructorsProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.argumentTypeMismatchProcessing
@@ -165,6 +166,11 @@ private val processings: List<NamedPostProcessingGroup> = listOf(
             RemoveRedundantEmptyLinesProcessing(),
             FormatCodeProcessing()
         )
+    ),
+
+    NamedPostProcessingGroup(
+        KotlinJ2kBundle.message("processing.step.removing.redundant.type.arguments"),
+        listOf(RemoveExplicitTypeArgumentsProcessing())
     ),
 
     NamedPostProcessingGroup(
