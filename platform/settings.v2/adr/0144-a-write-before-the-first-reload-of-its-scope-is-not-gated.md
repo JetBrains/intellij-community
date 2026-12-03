@@ -4,7 +4,8 @@ Date: 2026-10-06
 
 ## Status
 
-Accepted ([IJPL-228928](https://youtrack.jetbrains.com/issue/IJPL-228928)). Amends
+Superseded by [ADR 00RW6Y](./00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md)
+([IJPL-228928](https://youtrack.jetbrains.com/issue/IJPL-228928)). Amends
 [ADR 0031](./0031-a-startup-snapshot-speeds-up-reads-and-is-never-a-write-target.md).
 
 ## Context
