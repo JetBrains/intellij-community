@@ -173,6 +173,13 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   private val unfinishedReloads = CopyOnWriteArrayList<UnfinishedReload>()
 
   /**
+   * Holds the identities of the scope contexts that passed their first reload (ADR 00RW6Y). A scope passes it also
+   * when the reload fails or is cancelled. Only a context of a kind with [SettingsContextKind.awaitsFirstReload] goes
+   * in. [swapInReloadProgress] adds a scope, so the add is part of a readiness change. [isDirty] reads it with no lock.
+   */
+  private val firstReloadedScopes = ConcurrentHashMap.newKeySet<String>()
+
+  /**
    * Holds one reload mutex per context kind (ADR 0162). Every reload takes all of them, whatever its scope, from
    * [SettingsContextKind.APPLICATION] down to [SettingsContextKind.FILE]. So the asks and the installs of one kind keep
    * the order of the reloads. A slow reload cannot install last and overwrite a newer one with the stale data of its
@@ -182,7 +189,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /**
    * Holds a counter that grows on every readiness change: a reload that [unfinishedReloads] gets or drops, and a
-   * change of the [pending kinds][UnfinishedReload.pendingKinds] of a reload. So [awaitReady] can suspend until a
+   * change of the [pending kinds][UnfinishedReload.pendingKinds] of a reload. A scope that goes into
+   * [firstReloadedScopes] goes in with such a change. So [awaitReady] can suspend until a
    * context stops being dirty. Each value is new, so a `StateFlow` collector always gets it. The counter grows after
    * the change, so a new check sees the updated state.
    */
@@ -246,10 +254,19 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   }
 
   override fun isDirty(context: SettingsContext): Boolean =
-    unfinishedReloads.any { it.keepsDirty(context) }
+    !hasFirstReloadedChain(context) || unfinishedReloads.any { it.keepsDirty(context) }
+
+  /**
+   * Returns whether each context of the chain of [context] with [SettingsContextKind.awaitsFirstReload] is in
+   * [firstReloadedScopes] (ADR 00RW6Y). The chain is [context] and its ancestors.
+   */
+  private fun hasFirstReloadedChain(context: SettingsContext): Boolean =
+    generateSequence(context.realContext) { it.parentContext }
+      .filter { it.kind.awaitsFirstReload }
+      .all { it.identity in firstReloadedScopes }
 
   override suspend fun awaitReady(context: SettingsContext) {
-    // Re-checks on the current value and on every [loadingGeneration] bump; returns once no reload keeps [context] dirty.
+    // Re-checks on the current value and on every [loadingGeneration] bump; returns once [context] is not dirty.
     loadingGeneration.first { !isDirty(context) }
   }
 
@@ -349,6 +366,12 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * held push of the same store (ADR 0160). Call under [vaultWriteMutex]. After the hold, bump [loadingGeneration] and
    * call [notifyListeners], so the queued notifications of the contexts that get ready deliver (ADR 0161).
    *
+   * When the new pending kinds do not hold the kind of the scope of [reload], the scope passes its first reload
+   * (ADR 00RW6Y). It goes into [firstReloadedScopes] first. The first such call of [reload] is the one that drops the
+   * kind of the scope from its pending kinds. Then the old pending kinds still keep every context under the scope
+   * dirty, so the scope gets ready only with the new pending kinds, together with its held pushes. A later call finds
+   * the scope in the set already.
+   *
    * @param pendingKinds the new [pending kinds][UnfinishedReload.pendingKinds] of [reload]
    */
   private fun swapInReloadProgress(
@@ -357,12 +380,15 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     pendingKinds: Set<SettingsContextKind>,
     settingsChangeEvents: SettingsChangeEvents,
   ) {
+    val scopeContext = reload.scopeContext.realContext
+    if (scopeContext.kind.awaitsFirstReload && scopeContext.kind !in pendingKinds) firstReloadedScopes.add(scopeContext.identity)
     var modelWithPushes = currentModel
     val iterator = heldPushes.iterator()
     while (iterator.hasNext()) {
       val layerData = iterator.next()
       val storageContext = storageContextOf(layerData)
-      val staysDirty = unfinishedReloads.any { it.keepsDirty(storageContext, if (it === reload) pendingKinds else it.pendingKinds) }
+      val staysDirty = !hasFirstReloadedChain(storageContext) ||
+                       unfinishedReloads.any { it.keepsDirty(storageContext, if (it === reload) pendingKinds else it.pendingKinds) }
       if (staysDirty) continue
       iterator.remove()
       modelWithPushes = processPush(modelWithPushes, layerData, settingsChangeEvents)

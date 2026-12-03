@@ -55,13 +55,15 @@ interface SettingsVault {
   /**
    * Returns whether the resolved value of [context] may still be stale. It is stale while a running or a queued
    * reload of [context] or of an ancestor has not installed the bucket of the kind of [context] or of a wider kind
-   * (ADR 0160). See [SettingsContext.isDirty].
+   * (ADR 0160). It is stale also while a context of its chain whose kind
+   * [awaits the first reload][SettingsContextKind.awaitsFirstReload] has not passed it (ADR 00RW6Y). See
+   * [SettingsContext.isDirty].
    */
   fun isDirty(context: SettingsContext): Boolean
 
   /**
-   * Suspends until [context] is no longer [dirty][isDirty], so every covering reload has installed the buckets that
-   * [context] reads. See [SettingsContext.awaitReady].
+   * Suspends until [context] is no longer [dirty][isDirty]. Then each scope of its chain has passed its first reload,
+   * and every covering reload has installed the buckets that [context] reads. See [SettingsContext.awaitReady].
    */
   suspend fun awaitReady(context: SettingsContext)
 

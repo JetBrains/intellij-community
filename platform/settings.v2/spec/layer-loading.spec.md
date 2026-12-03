@@ -134,6 +134,17 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
 - A context must be dirty while a reload runs for it or for an ancestor, until that reload installs the bucket of
   the kind of the context and the buckets of every wider kind. A reloading descendant does not count. See [ADR 0160](../adr/0160-a-reload-installs-the-layers-kind-by-kind.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKindByKindReloadTest.kt
+- A context must be dirty until each context of its chain whose kind loads on its own has passed its first reload.
+  The application and a project load on their own. A file does not. See
+  [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
+- A reload must count its own scope as passed when it installs the bucket of the kind of the scope. The scope is the
+  widened scope of [ADR 0115](../adr/0115-a-write-waits-only-for-a-reload-of-its-own-context-or-an-ancestor.md). A
+  project scope must not wait for the file bucket.
+- A failed or a cancelled reload must count its scope as passed at its end.
+- A scope must get ready by its first reload in the same step as by the install of its bucket. The held pushes and
+  the queued notifications keep their order.
+- A context of a project that no reload covered must not be ready. This includes the default project. Its
+  `awaitReady()` does not return.
 - `isReady()` must be the opposite of `isDirty()`. `awaitReady()` must suspend until the context is ready.
   See [ADR 0064](../adr/0064-readiness-is-exposed-per-context.md).
 - `readWhenReady(key)` must wait for readiness, then read.
@@ -149,7 +160,8 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReadinessGateTest.kt
 - A plain read must never wait for readiness.
   See [ADR 0063](../adr/0063-a-write-waits-for-its-scope-to-be-ready-and-a-read-never-waits.md).
-- A reload of one project must not make the contexts of another project dirty.
+- A reload of one project must not make the contexts of another project dirty. The first reload of one project must
+  not hold the contexts of another project.
 
 ## Error Handling
 
@@ -160,8 +172,10 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
 
 ## Open Questions / Risks
 
-- A write before the first reload of the application or a project is not gated. It can save a layer that was
-  never loaded over the real file. See [ADR 0144](../adr/0144-a-write-before-the-first-reload-of-its-scope-is-not-gated.md).
+- A scope whose first reload never comes blocks every write, held push and queued notification under it. A product
+  mode that runs no reload of a scope never gets its contexts ready. See
+  [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md), which
+  supersedes [ADR 0144](../adr/0144-a-write-before-the-first-reload-of-its-scope-is-not-gated.md).
 - A provider that never answers blocks the reload, every write under its scope at a kind of its range, and the
   same kinds of every later reload. See [ADR 0162](../adr/0162-reloads-take-one-mutex-per-context-kind-from-the-application-down.md). The case
   is rare, but it is a real problem that needs a fix later. [ADR 0116](../adr/0116-the-vault-drives-loading-with-no-timeout-and-a-provider-returns-its-layers.md)
