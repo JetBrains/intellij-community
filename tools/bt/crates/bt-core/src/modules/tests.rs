@@ -352,11 +352,16 @@ fn module_root(fake: &FakeRuntime, targets: &[(&str, Option<&str>)]) -> ModuleEn
 
 /// The test target of `module` among `targets` for a class with the JUnit tags `tags`.
 fn chosen(targets: &[(&str, Option<&str>)], module: &str, tags: &[&str]) -> Result<Option<String>, Refusal> {
+    chosen_for(targets, module, None, tags)
+}
+
+/// [`chosen`] for the class of the FQN `class`.
+fn chosen_for(targets: &[(&str, Option<&str>)], module: &str, class: Option<&str>, tags: &[&str]) -> Result<Option<String>, Refusal> {
     let fake = FakeRuntime::new([]);
     let entry = module_root(&fake, targets);
     let root = ModuleRoot::read(&fake, &entry)?;
     let tags: Vec<String> = tags.iter().map(|tag| (*tag).to_owned()).collect();
-    module_test_target(&root, module, &|| Ok(tags.clone())).map(|name| name.map(str::to_owned))
+    module_test_target(&root, module, class, &|| Ok(tags.clone())).map(|name| name.map(str::to_owned))
 }
 
 /// The value of a target whose `env` is a constant of the `BUILD.bazel`, not a literal dict.
@@ -428,6 +433,44 @@ fn a_class_whose_tag_only_the_main_target_names_is_refused() {
     );
 }
 
+const SMOKE: (&str, Option<&str>) = ("m_test", Some("exclude-classname=com.m.PatronusTest"));
+const PATRONUS: (&str, Option<&str>) = ("m-patronus_test", Some("include-classname=com.m.PatronusTest"));
+
+/// A class that a target names by `include-classname` runs there, also when the main target excludes it by
+/// `exclude-classname`. Another class, or a run without a class, runs in the main target.
+#[test]
+fn a_class_runs_in_the_target_that_includes_its_name() {
+    let pick_for = |targets: &[(&str, Option<&str>)], class: Option<&str>| {
+        chosen_for(targets, "intellij.m", class, &[]).unwrap_or_else(|failure| panic!("{failure:?}"))
+    };
+    assert_eq!(
+        pick_for(&[SMOKE, PATRONUS], Some("com.m.PatronusTest")).as_deref(),
+        Some("m-patronus_test")
+    );
+    assert_eq!(pick_for(&[SMOKE, PATRONUS], Some("com.m.OtherTest")).as_deref(), Some("m_test"));
+    assert_eq!(pick_for(&[SMOKE, PATRONUS], None).as_deref(), Some("m_test"));
+    assert_eq!(
+        pick_for(&[MAIN, BUDGET], Some("com.m.BudgetTest")).as_deref(),
+        Some("m-budget_test")
+    );
+    assert_eq!(pick_for(&[MAIN, BUDGET], Some("com.m.BudgetTests")).as_deref(), Some("m_test"));
+}
+
+/// A run of a class in the main target that excludes its name finds no test, so it is refused.
+#[test]
+fn a_class_whose_name_only_the_main_target_excludes_is_refused() {
+    let failure = refusal(chosen_for(&[SMOKE, BUDGET], "intellij.m", Some("com.m.PatronusTest"), &[]));
+    assert_eq!(
+        (failure.exit, failure.message.as_str()),
+        (
+            INFRA,
+            "the test target m_test of module intellij.m in plugins/m/BUILD.bazel excludes the class com.m.PatronusTest \
+             with exclude-classname=com.m.PatronusTest. No test target of the module includes it. Add a jps_test with \
+             include-classname=com.m.PatronusTest in JB_TEST_JUNIT5_FILTERS"
+        )
+    );
+}
+
 /// The text of the `BUILD.bazel` is read only for a root whose test target pins the filters, and the tags of the class
 /// only for a root whose target names a tag.
 #[test]
@@ -437,12 +480,12 @@ fn the_build_file_and_the_class_are_read_only_when_a_target_needs_them() {
     fake.forbid_file_system();
     let root = ModuleRoot::read(&fake, &entry).unwrap_or_else(|failure| panic!("{failure:?}"));
     let untouched = || -> Result<Vec<String>, Refusal> { panic!("the tags of the class are read") };
-    assert_eq!(module_test_target(&root, "intellij.m", &untouched), Ok(Some("m_test")));
+    assert_eq!(module_test_target(&root, "intellij.m", None, &untouched), Ok(Some("m_test")));
     assert!(fake.reads().is_empty(), "{:?}", fake.reads());
 
     let fake = FakeRuntime::new([]);
     let entry = module_root(&fake, &[("m_test", None), BUDGET]);
     let root = ModuleRoot::read(&fake, &entry).unwrap_or_else(|failure| panic!("{failure:?}"));
-    assert_eq!(module_test_target(&root, "intellij.m", &untouched), Ok(Some("m_test")));
+    assert_eq!(module_test_target(&root, "intellij.m", None, &untouched), Ok(Some("m_test")));
     assert_eq!(fake.reads(), [format!("read {REPO_ROOT}/plugins/m/BUILD.bazel")]);
 }

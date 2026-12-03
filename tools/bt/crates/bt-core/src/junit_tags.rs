@@ -44,12 +44,28 @@ impl Junit5Filters {
         self.values_of("exclude-tag")
     }
 
+    /// Whether an `include-classname` pattern matches the FQN of a class.
+    pub fn includes_class(&self, fqn: &str) -> bool {
+        self.values_of("include-classname").any(|pattern| class_name_matches(pattern, fqn))
+    }
+
+    /// The first `exclude-classname` pattern that matches the FQN of a class.
+    pub fn excluding_class_pattern(&self, fqn: &str) -> Option<&str> {
+        self.values_of("exclude-classname").find(|pattern| class_name_matches(pattern, fqn))
+    }
+
     fn values_of<'s>(&'s self, option: &'s str) -> impl Iterator<Item = &'s str> {
         self.entries
             .iter()
             .filter(move |(name, _)| name == option)
             .map(|(_, value)| value.as_str())
     }
+}
+
+/// Whether a class name pattern of [`JUNIT5_FILTERS`] matches the whole FQN, as `ClassNameFilter` of JUnit matches it.
+/// A pattern that is no valid regular expression matches nothing.
+fn class_name_matches(pattern: &str, fqn: &str) -> bool {
+    regex::Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|compiled| compiled.is_match(fqn))
 }
 
 /// The tags of the JUnit `@Tag` annotations of the class declared at the 1-based `line` of a Kotlin or a Java source.

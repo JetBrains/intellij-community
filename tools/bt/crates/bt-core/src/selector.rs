@@ -656,7 +656,7 @@ fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &Resolution
         };
         let layout = Layout::detect(runtime);
         let root = ModuleRoot::read(runtime, entry)?;
-        let label = match module_test_target(&root, &owner.name, &|| class_tags(runtime, hit))? {
+        let label = match module_test_target(&root, &owner.name, Some(&fqn), &|| class_tags(runtime, hit))? {
             Some(name) => {
                 let label = layout.label(&entry.root, name);
                 check_migrated(runtime, inputs.areas(), &owner.name, &entry.root, &label, &fqn).map(|()| label)

@@ -264,15 +264,21 @@ pub const fn no_class_tags() -> Result<Vec<String>, Refusal> {
 ///
 /// A target whose [`JUNIT5_FILTERS`] holds only `exclude-` options runs the whole test library less those classes. It is
 /// the main target of the module, as a target without the variable is. A target with another option runs a named
-/// subset of its test library. The choice, in this order:
+/// subset of its test library. `class` is the FQN of the class of the run, if any. The choice, in this order:
 ///
-/// 1. A subset target whose `include-tag` names a tag of the class ([`ClassTags`]). The class runs only there.
-/// 2. The main target.
-/// 3. A subset target, because for some modules it is the only target.
+/// 1. A subset target whose `include-classname` matches the class. The class runs only there.
+/// 2. A subset target whose `include-tag` names a tag of the class ([`ClassTags`]). The class runs only there.
+/// 3. The main target.
+/// 4. A subset target, because for some modules it is the only target.
 ///
-/// Two targets that are left are refused with exit 6. A main target that excludes a tag of the class is refused with
-/// exit 6 too, because the run of the class there finds no test.
-pub fn module_test_target<'e>(root: &ModuleRoot<'e>, module: &str, class_tags: ClassTags<'_>) -> Result<Option<&'e str>, Refusal> {
+/// Two targets that are left are refused with exit 6. A main target that excludes the class by a tag or by an
+/// `exclude-classname` is refused with exit 6 too, because the run of the class there finds no test.
+pub fn module_test_target<'e>(
+    root: &ModuleRoot<'e>,
+    module: &str,
+    class: Option<&str>,
+    class_tags: ClassTags<'_>,
+) -> Result<Option<&'e str>, Refusal> {
     let entry = root.entry;
     let targets = entry.targets();
     let named = |name: &str| targets.iter().find(|target| target.name.as_deref() == Some(name));
@@ -300,12 +306,19 @@ pub fn module_test_target<'e>(root: &ModuleRoot<'e>, module: &str, class_tags: C
     });
     let tags = if names_a_tag { class_tags()? } else { Vec::new() };
     let has_tag = |tag: &str| tags.iter().any(|known| known == tag);
+    let includes_class = |filters: &Junit5Filters| class.is_some_and(|fqn| filters.includes_class(fqn));
+    let named: Vec<&(&BazelTarget, Scope)> = running
+        .iter()
+        .filter(|(_, scope)| matches!(scope, Scope::Subset(filters) if includes_class(filters)))
+        .collect();
     let tagged: Vec<&(&BazelTarget, Scope)> = running
         .iter()
         .filter(|(_, scope)| matches!(scope, Scope::Subset(filters) if filters.included_tags().any(has_tag)))
         .collect();
     let main: Vec<&(&BazelTarget, Scope)> = running.iter().filter(|(_, scope)| matches!(scope, Scope::Whole(_))).collect();
-    let chosen = if !tagged.is_empty() {
+    let chosen = if !named.is_empty() {
+        named
+    } else if !tagged.is_empty() {
         tagged
     } else if !main.is_empty() {
         main
@@ -323,6 +336,17 @@ pub fn module_test_target<'e>(root: &ModuleRoot<'e>, module: &str, class_tags: C
                     "the class carries the JUnit tag {tag}, and the test target {} of module {module} in {build_file} \
                      excludes it with exclude-tag={tag}. No test target of the module includes it. Add a jps_test with \
                      include-tag={tag} in {JUNIT5_FILTERS}",
+                    only.name.as_deref().unwrap_or_default()
+                )));
+            }
+            if let Scope::Whole(filters) = scope
+                && let Some(fqn) = class
+                && let Some(pattern) = filters.excluding_class_pattern(fqn)
+            {
+                return Err(fail_infra(format!(
+                    "the test target {} of module {module} in {build_file} excludes the class {fqn} with \
+                     exclude-classname={pattern}. No test target of the module includes it. Add a jps_test with \
+                     include-classname={fqn} in {JUNIT5_FILTERS}",
                     only.name.as_deref().unwrap_or_default()
                 )));
             }
@@ -430,7 +454,7 @@ pub fn resolve_module(
     let layout = Layout::detect(runtime);
     let root = ModuleRoot::read(runtime, entry)?;
     let class_tags = || class.map_or_else(no_class_tags, |fqn| class_tags_by_fqn(runtime, inputs, fqn));
-    let Some(name) = module_test_target(&root, module, &class_tags)? else {
+    let Some(name) = module_test_target(&root, module, class, &class_tags)? else {
         let reason = format!("{build_file} declares no jps_test that runs the module");
         let Some(only) = only_main_test_target(&root) else {
             return Err(without_target(reason, ""));
