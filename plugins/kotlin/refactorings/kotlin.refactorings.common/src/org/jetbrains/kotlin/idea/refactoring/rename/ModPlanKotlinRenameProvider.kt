@@ -389,17 +389,18 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
         if (!callable.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return null
         // As the legacy rename of a function, which drops the modifier only if it was needed.
         if (callable is KtNamedFunction && KotlinRenameRefactoringSupport.getInstance().overridesNothing(callable)) return null
-        val namesOfRenamed = renamed.entries.associate { [element, name] -> element.unwrapped to name }
+        val unquotedNewName = newName.unquoteKotlinIdentifier()
+        val namesOfRenamed = renamed.entries.associate { [element, name] -> element.unwrapped to name.unquoteKotlinIdentifier() }
         // True keeps the modifier. An unknown symbol keeps it too: the code stays as it is.
         val overrides = analyze(callable) {
             val symbol = callable.symbol as? KaCallableSymbol ?: return@analyze true
             // `class B(override val x: Int) : A()`: the parameter overrides as its property.
             val callableSymbol = (symbol as? KaValueParameterSymbol)?.primaryConstructorProperty ?: symbol
             // `A.foo` and `B.foo` are both renamed to bar: B.bar still overrides A.bar.
-            if (callableSymbol.directlyOverriddenSymbols.any { namesOfRenamed[it.psi?.unwrapped] == newName }) return@analyze true
+            if (callableSymbol.directlyOverriddenSymbols.any { namesOfRenamed[it.psi?.unwrapped] == unquotedNewName }) return@analyze true
             val owner = callable.containingClassOrObject?.symbol as? KaClassSymbol ?: return@analyze true
             // `A` already has `open fun bar()` that keeps its name: B.bar overrides it. Only a member of a supertype counts.
-            owner.memberScope.callables(Name.identifier(newName.unquoteKotlinIdentifier())).any { member ->
+            owner.memberScope.callables(Name.identifier(unquotedNewName)).any { member ->
                 val psi = member.psi?.unwrapped
                 psi != null && psi.getStrictParentOfType<KtNamedDeclaration>() != callable.containingClassOrObject && psi !in namesOfRenamed
             }
