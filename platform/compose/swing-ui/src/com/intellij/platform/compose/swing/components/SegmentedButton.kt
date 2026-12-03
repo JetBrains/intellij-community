@@ -57,9 +57,9 @@ public fun <T> SegmentedButton(
   items: List<T>,
   selectedItem: T?,
   onSelectedItemChange: (T?) -> Unit,
+  renderer: (T) -> @NlsContexts.Button String,
   modifier: SwingModifier = SwingModifier,
   style: SwingStyle<SwingComponentStyleScope> = SwingStyle,
-  renderer: (T) -> @NlsContexts.Button String,
   maxButtonsCount: Int = IdeaSegmentedButton.DEFAULT_MAX_BUTTONS_COUNT,
 ) {
   if (screenReaderActive() || items.size > maxButtonsCount) {

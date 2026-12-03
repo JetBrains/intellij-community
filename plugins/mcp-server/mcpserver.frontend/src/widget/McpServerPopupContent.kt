@@ -34,6 +34,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
+import org.jetbrains.compose.swing.annotations.SwingComponentLibraryApi
 import org.jetbrains.compose.swing.components.Label
 import org.jetbrains.compose.swing.components.button.Button
 import org.jetbrains.compose.swing.components.button.CheckBox
@@ -120,7 +121,7 @@ internal fun McpServerPopupContent(model: McpServerPopupModel, modifier: SwingMo
         connectionCount = model.activeConnectionCount,
         onShowConnectionsClick = model::showInServiceView,
       )
-      if (isEnabled) EnabledMcpSettings(SwingModifier.fillMaxWidth().popupPadding(), model)
+      if (isEnabled) EnabledMcpSettings(SwingModifier.fillMaxWidth(), model)
       else DisabledDescription(SwingModifier.fillMaxWidth().popupPadding(), model)
     }
     FooterRow(
@@ -162,16 +163,16 @@ private fun ConsentContent(modifier: SwingModifier, helpLink: String, onConfirm:
 private fun ColumnScope.EnabledMcpSettings(modifier: SwingModifier, model: McpServerPopupModel) {
   var isBraveMode by remember(model) { mutableStateOf(model.braveMode) }
   val clients by produceState(emptyList(), model) { value = model.detectClients() }
-  Column(SwingModifier.fillMaxWidth()) {
+  Column(modifier) {
 
     PopupDivider()
 
     if (clients.isNotEmpty()) {
-      DetectedClientList(modifier, clients, model)
+      DetectedClientList(SwingModifier.fillMaxWidth().popupPadding(), clients, model)
       PopupDivider()
     }
     Row(
-      modifier = modifier,
+      modifier = SwingModifier.fillMaxWidth().popupPadding(),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(JBUI.scale(spacing.horizontalSmallGap)),
     ) {
@@ -286,6 +287,7 @@ private fun CopyConfigLink(model: McpServerPopupModel) {
 }
 
 /** A [DropDownLink] that lists what the server configuration can be copied as, and passes the chosen copy to [onCopy]. */
+@OptIn(SwingComponentLibraryApi::class)
 @Composable
 private fun CopyConfigDropDownLink(
   model: McpServerPopupModel,
@@ -293,24 +295,26 @@ private fun CopyConfigDropDownLink(
   modifier: SwingModifier = SwingModifier,
   style: SwingStyle<ContainerStyleScope> = SwingStyle,
 ) {
+  val currentModel = rememberUpdatedState(model)
   val currentOnCopy = rememberUpdatedState(onCopy)
   SwingNode(
     factory = {
       DropDownLink(McpServerBundle.message("copy.mcp.server.configuration")) {
         val entries = buildList {
-          add(CopyEntry(McpServerBundle.message("copy.config.sse"), model::copySseConfig,
+          val model = currentModel.value
+          add(CopyEntry(McpServerBundle.message("copy.config.sse"), McpServerPopupModel::copySseConfig,
                         McpServerBundle.message("mcp.server.popup.copy.config.menu.json")))
-          add(CopyEntry(McpServerBundle.message("copy.config.stdio"), model::copyStdioConfig))
-          add(CopyEntry(McpServerBundle.message("copy.config.stream"), model::copyStreamConfig))
+          add(CopyEntry(McpServerBundle.message("copy.config.stdio"), McpServerPopupModel::copyStdioConfig))
+          add(CopyEntry(McpServerBundle.message("copy.config.stream"), McpServerPopupModel::copyStreamConfig))
           val urlsHeading = McpServerBundle.message("mcp.server.popup.copy.config.menu.url")
-          model.sseUrl?.let { add(CopyEntry(it, model::copySseUrl, urlsHeading)) }
-          model.streamUrl?.let { add(CopyEntry(it, model::copyStreamUrl, if (model.sseUrl == null) urlsHeading else null)) }
+          model.sseUrl?.let { add(CopyEntry(it, McpServerPopupModel::copySseUrl, urlsHeading)) }
+          model.streamUrl?.let { add(CopyEntry(it, McpServerPopupModel::copyStreamUrl, if (model.sseUrl == null) urlsHeading else null)) }
         }
         JBPopupFactory.getInstance().createListPopup(object : BaseListPopupStep<CopyEntry>(null, entries) {
           override fun getTextFor(value: CopyEntry): String = value.text
           override fun getSeparatorAbove(value: CopyEntry): ListSeparator? = value.heading?.let { ListSeparator(it) }
           override fun onChosen(selectedValue: CopyEntry, finalChoice: Boolean): PopupStep<*>? = doFinalStep {
-            currentOnCopy.value(selectedValue.copy)
+            currentOnCopy.value { selectedValue.copy(currentModel.value) }
           }
         })
       }
@@ -319,7 +323,7 @@ private fun CopyConfigDropDownLink(
   )
 }
 
-private class CopyEntry(val text: @NlsSafe String, val copy: () -> Boolean, val heading: @Nls String? = null)
+private class CopyEntry(val text: @NlsSafe String, val copy: (McpServerPopupModel) -> Boolean, val heading: @Nls String? = null)
 
 @Composable
 private fun DetectedClientList(modifier: SwingModifier, clients: List<DetectedClientInfo>, model: McpServerPopupModel) {
@@ -438,7 +442,7 @@ private fun ColumnScope.PopupDivider(modifier: SwingModifier = SwingModifier) {
 @Composable
 @Preview(width = 450)
 @Suppress("unused")
-fun McpPanelPreview() {
+private fun McpPanelPreview() {
   var previewResetKey by remember { mutableStateOf(0) }
   var previewConfigurationSucceeds by remember { mutableStateOf(true) }
 

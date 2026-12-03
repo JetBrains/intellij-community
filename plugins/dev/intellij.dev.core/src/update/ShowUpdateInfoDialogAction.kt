@@ -74,7 +74,8 @@ import org.jetbrains.compose.swing.foundation.layout.RowScope
 import org.jetbrains.compose.swing.foundation.layout.fillMaxWidth
 import org.jetbrains.compose.swing.foundation.layout.widthIn
 import org.jetbrains.compose.swing.modifier.SwingModifier
-import org.jetbrains.compose.swing.node.SwingNode
+import org.jetbrains.compose.swing.node.MovableComponent
+import org.jetbrains.compose.swing.node.movableComponentOf
 import org.jetbrains.compose.swing.style.ContainerStyleScope
 import org.jetbrains.compose.swing.style.SwingStyle
 import org.jetbrains.compose.swing.style.accessibleName
@@ -165,6 +166,8 @@ internal class ShowUpdateInfoDialogAction : DumbAwareAction() {
     private val fileCombo = TextFieldWithBrowseButton(fileField.field).apply {
       addBrowseFolderListener(project, FileChooserDescriptorFactory.singleFile().withTitle("Patch File").withDescription("Patch file"))
     }
+    private val textAreaComponent = movableComponentOf(textArea)
+    private val fileComboComponent = movableComponentOf(fileCombo)
 
     private val okAction = object : AbstractAction(CommonBundle.getOkButtonText()) {
 
@@ -187,8 +190,8 @@ internal class ShowUpdateInfoDialogAction : DumbAwareAction() {
       UpdateInfoTabs(
         selectedTab = selectedTab,
         onSelectedTabChange = { selectedTab = it },
-        textArea = textArea,
-        fileCombo = fileCombo,
+        textArea = textAreaComponent,
+        fileCombo = fileComboComponent,
         forceUpdate = forceUpdate,
         onForceUpdateChange = { forceUpdate = it },
         quickMock = quickMock,
@@ -272,8 +275,8 @@ internal class ShowUpdateInfoDialogAction : DumbAwareAction() {
 private fun UpdateInfoTabs(
   selectedTab: Int,
   onSelectedTabChange: (Int) -> Unit,
-  textArea: JBTextArea,
-  fileCombo: TextFieldWithBrowseButton,
+  textArea: MovableComponent,
+  fileCombo: MovableComponent,
   forceUpdate: Boolean,
   onForceUpdateChange: (Boolean) -> Unit,
   quickMock: QuickMockState,
@@ -319,8 +322,8 @@ private fun TabbedPaneScope.Tab(title: String, content: @Composable ColumnScope.
 
 @Composable
 private fun ColumnScope.GeneralTab(
-  textArea: JBTextArea,
-  fileCombo: TextFieldWithBrowseButton,
+  textArea: MovableComponent,
+  fileCombo: MovableComponent,
   forceUpdate: Boolean,
   onForceUpdateChange: (Boolean) -> Unit,
 ) {
@@ -350,21 +353,21 @@ private fun ColumnScope.GeneralTab(
 /** Shows [textArea], which the dialog owns and reads when the user clicks OK. */
 @Composable
 private fun ChannelTextArea(
-  textArea: JBTextArea,
+  textArea: MovableComponent,
   modifier: SwingModifier = SwingModifier,
   style: SwingStyle<ContainerStyleScope> = SwingStyle,
 ) {
-  SwingNode(factory = { textArea }, modifier = modifier.styleable(style))
+  textArea(modifier.styleable(style))
 }
 
 /** Shows [field], which the dialog owns and reads when the user clicks OK. */
 @Composable
 private fun PatchFileField(
-  field: TextFieldWithBrowseButton,
+  field: MovableComponent,
   modifier: SwingModifier = SwingModifier,
   style: SwingStyle<ContainerStyleScope> = SwingStyle,
 ) {
-  SwingNode(factory = { field }, modifier = modifier.styleable(style))
+  field(modifier.styleable(style))
 }
 
 /** The state of the Quick Mock tab. [execute] reads it when the user clicks OK. */
@@ -949,14 +952,16 @@ private fun ShowUpdateInfoDialogPreview() {
   var selectedTab by remember { mutableIntStateOf(0) }
   val textArea = remember { JBTextArea(10, 80).apply { lineWrap = true; wrapStyleWord = true } }
   val fileCombo = remember { TextFieldWithBrowseButton() }
+  val textAreaComponent = remember(textArea) { movableComponentOf(textArea) }
+  val fileComboComponent = remember(fileCombo) { movableComponentOf(fileCombo) }
   var forceUpdate by remember { mutableStateOf(false) }
   val quickMock = remember { QuickMockState() }
 
   UpdateInfoTabs(
     selectedTab = selectedTab,
     onSelectedTabChange = { selectedTab = it },
-    textArea = textArea,
-    fileCombo = fileCombo,
+    textArea = textAreaComponent,
+    fileCombo = fileComboComponent,
     forceUpdate = forceUpdate,
     onForceUpdateChange = { forceUpdate = it },
     quickMock = quickMock,

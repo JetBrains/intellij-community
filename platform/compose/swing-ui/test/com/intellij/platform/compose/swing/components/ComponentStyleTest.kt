@@ -60,7 +60,10 @@ class ComponentStyleTest {
         titledSeparator = { TitledSeparator("Title", SwingModifier.testTag(it), style = { if (tip != null) toolTip(tip) }) },
         searchTextField = { SearchTextField("", {}, SwingModifier.testTag(it), style = { if (tip != null) toolTip(tip) }) },
         segmentedButton = {
-          SegmentedButton(listOf("p", "q"), "p", {}, SwingModifier.testTag(it), style = { if (tip != null) toolTip(tip) }, renderer = { item -> item })
+          SegmentedButton(
+            items = listOf("p", "q"), selectedItem = "p", onSelectedItemChange = {},
+            modifier = SwingModifier.testTag(it), style = { if (tip != null) toolTip(tip) }, renderer = { item -> item },
+          )
         },
         formPanel = { FormPanel(SwingModifier.testTag(it), style = { if (tip != null) toolTip(tip) }) { FormRow("Row:") {} } },
       )
@@ -169,7 +172,9 @@ private fun OneOfEach(
   comment: @Composable (String) -> Unit = { Comment("Comment", SwingModifier.testTag(it)) },
   titledSeparator: @Composable (String) -> Unit = { TitledSeparator("Title", SwingModifier.testTag(it)) },
   searchTextField: @Composable (String) -> Unit = { SearchTextField("", {}, SwingModifier.testTag(it)) },
-  segmentedButton: @Composable (String) -> Unit = { SegmentedButton(listOf("p", "q"), "p", {}, SwingModifier.testTag(it), renderer = { item -> item }) },
+  segmentedButton: @Composable (String) -> Unit = {
+    SegmentedButton(items = listOf("p", "q"), selectedItem = "p", onSelectedItemChange = {}, modifier = SwingModifier.testTag(it), renderer = { item -> item })
+  },
   formPanel: @Composable (String) -> Unit = { FormPanel(SwingModifier.testTag(it)) { FormRow("Row:") {} } },
 ) {
   actionLink("actionLink")

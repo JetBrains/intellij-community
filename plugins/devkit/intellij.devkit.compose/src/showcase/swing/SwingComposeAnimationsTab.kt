@@ -86,6 +86,7 @@ import org.jetbrains.compose.swing.animation.slideInVertically
 import org.jetbrains.compose.swing.animation.slideOutHorizontally
 import org.jetbrains.compose.swing.animation.slideOutVertically
 import org.jetbrains.compose.swing.animation.togetherWith
+import org.jetbrains.compose.swing.annotations.SwingComponentLibraryApi
 import org.jetbrains.compose.swing.components.Label
 import org.jetbrains.compose.swing.components.ProgressBar
 import org.jetbrains.compose.swing.components.Separator
@@ -116,8 +117,10 @@ import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.interaction.onFocus
 import org.jetbrains.compose.swing.modifier.interaction.onPointerEvent
 import org.jetbrains.compose.swing.modifier.keyboard.onKeyStroke
-import org.jetbrains.compose.swing.components.modifier.listener.actionListener
+import org.jetbrains.compose.swing.modifier.listener.itemListener
 import org.jetbrains.compose.swing.node.SwingNode
+import org.jetbrains.compose.swing.node.declare
+import org.jetbrains.compose.swing.node.rememberMirrorState
 import org.jetbrains.compose.swing.style.ContainerStyleScope
 import org.jetbrains.compose.swing.style.SwingStyle
 import org.jetbrains.compose.swing.style.accessibleName
@@ -808,6 +811,7 @@ private fun ColumnScope.AnimatedElementsPage(settings: AnimationSettings) {
 }
 
 /** The platform [OnOffButton], selected while [checked]. */
+@OptIn(SwingComponentLibraryApi::class)
 @Composable
 private fun SwingOnOffButton(
   checked: Boolean,
@@ -815,10 +819,11 @@ private fun SwingOnOffButton(
   modifier: SwingModifier = SwingModifier,
   style: SwingStyle<ContainerStyleScope> = SwingStyle,
 ) {
+  val mirror = rememberMirrorState(checked)
   SwingNode(
     factory = { OnOffButton() },
-    modifier = modifier.actionListener<OnOffButton> { onCheckedChange(isSelected) }.styleable(style),
-    update = { set(checked) { isSelected = it } },
+    modifier = modifier.itemListener<OnOffButton> { mirror.report(isSelected, onCheckedChange) }.styleable(style),
+    update = { declare(checked, mirror, { isSelected }, { isSelected = it }) },
   )
 }
 
@@ -874,7 +879,7 @@ private fun NewChip(settings: AnimationSettings) {
 }
 
 /**
- * A row with the [control] and the [text] after it. A click on the control or on the text calls [onClick]. [onPressedChange] reports
+ * A row with the [content] and the [text] after it. A click on the content or on the text calls [onClick]. [onPressedChange] reports
  * when the mouse button goes down and up on the row.
  */
 @Composable
@@ -882,7 +887,7 @@ private fun ClickableControl(
   text: String,
   onClick: () -> Unit,
   onPressedChange: (Boolean) -> Unit = {},
-  control: @Composable RowScope.() -> Unit,
+  content: @Composable RowScope.() -> Unit,
 ) {
   // The row gets the mouse events of a child that does not listen to the mouse, such as the text. A Swing control handles its own clicks.
   Row(
@@ -892,7 +897,7 @@ private fun ClickableControl(
     horizontalArrangement = Arrangement.spacedBy(spacing.horizontalSmallGap.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    control()
+    content()
     Label(text)
   }
 }
