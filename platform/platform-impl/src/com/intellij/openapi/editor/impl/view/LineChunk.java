@@ -28,14 +28,19 @@ class LineChunk {
   private final int endOffset;
 
   /**
+   * The class of the chunk text, or null before the first layout. The text of a chunk never changes, so the class stays.
+   */
+  private @Nullable TextClass textClass;
+
+  /**
    * The largest ascent of the fonts of the font families in this chunk, see {@link TextFonts#ascent()}, or -1 before the first layout.
    */
-  private int fontFamiliesAscent = -1;
+  private short fontFamiliesAscent = -1;
 
   /**
    * The largest descent of the fonts of the font families in this chunk, see {@link TextFonts#descent()}, or -1 before the first layout.
    */
-  private int fontFamiliesDescent = -1;
+  private short fontFamiliesDescent = -1;
 
   LineChunk(int startOffset, int endOffset) {
     this(startOffset, endOffset, null);
@@ -134,11 +139,21 @@ class LineChunk {
     Font specialCharacterFont = fontResolver.specialCharacterFont();
     TabFragment tabFragment = viewSnapshot.tabFragment();
     char[] chars = CharArrayUtil.fromSequence(document.chars(), start, end);
+    TextClass textClass = this.textClass;
+    if (textClass == null) {
+      textClass = TextClass.of(chars);
+      this.textClass = textClass;
+    }
+    boolean printableAsciiText = level == 0 && switch (textClass) {
+      case PRINTABLE_ASCII, PRINTABLE_ASCII_WITH_TABS -> true;
+      case OTHER -> false;
+    };
     @FontStyle int currentFontType = Font.PLAIN;
     Color currentColor = null;
     TextFonts currentFonts = fontResolver.editorFonts();
     FontFamilies lastFontFamilies = null;
     TextFonts lastFonts = currentFonts;
+    TextFonts.PrintableAsciiLayout currentAsciiLayout = printableAsciiText ? currentFonts.printableAsciiLayout(currentFontType) : null;
     int maxAscent = 0;
     int maxDescent = 0;
     int currentStart = start;
@@ -156,12 +171,14 @@ class LineChunk {
       if (fontType != currentFontType || !color.equals(currentColor) || lastFonts != currentFonts) {
         int tokenStart = it.getStartOffset();
         if (tokenStart > currentStart) {
-          LineFragmentBuilder.addFragments(
+          addFragments(
             newFragments,
             chars,
             currentStart - start,
             tokenStart - start,
             level,
+            textClass,
+            currentAsciiLayout,
             specialCharacterFont,
             tabFragment,
             ffi,
@@ -172,18 +189,21 @@ class LineChunk {
         currentColor = color;
         currentFontType = fontType;
         currentFonts = lastFonts;
+        currentAsciiLayout = printableAsciiText ? currentFonts.printableAsciiLayout(currentFontType) : null;
         ffi.setFontStyle(currentFontType);
         ffi.setFontLookup(currentFonts);
       }
       it.advance();
     }
     if (end > currentStart) {
-      LineFragmentBuilder.addFragments(
+      addFragments(
         newFragments,
         chars,
         currentStart - start,
         end - start,
         level,
+        textClass,
+        currentAsciiLayout,
         specialCharacterFont,
         tabFragment,
         ffi,
@@ -193,8 +213,8 @@ class LineChunk {
     LineFragment[] laidOut = newFragments.toArray(new LineFragment[0]);
     assert laidOut.length > 0;
     fragments = laidOut;
-    fontFamiliesAscent = maxAscent;
-    fontFamiliesDescent = maxDescent;
+    fontFamiliesAscent = toMetric(maxAscent);
+    fontFamiliesDescent = toMetric(maxDescent);
     view.getSizeManager().textLayoutPerformed(line, start, end);
     return laidOut;
   }
@@ -247,6 +267,65 @@ class LineChunk {
       offset = fragmentEnd;
     }
     return new SyntheticLineChunk(start, end, subFragments);
+  }
+
+  /**
+   * Returns the font metric in pixels as a short. A metric above {@link Short#MAX_VALUE} becomes that value.
+   */
+  private static short toMetric(int pixels) {
+    return (short)Math.min(pixels, Short.MAX_VALUE);
+  }
+
+  /**
+   * Adds the fragments of the chunk chars from {@code start} to {@code end}, which have one style.
+   * With {@code asciiLayout}, the chunk text is printable ASCII, maybe with tabs, and the chars get the font and the widths of the layout.
+   * Otherwise, {@code ffi} finds the fonts of the chars.
+   */
+  private static void addFragments(
+    List<LineFragment> fragments,
+    char[] chars,
+    int start,
+    int end,
+    byte level,
+    TextClass textClass,
+    TextFonts.@Nullable PrintableAsciiLayout asciiLayout,
+    @Nullable Font specialCharacterFont,
+    TabFragment tabFragment,
+    FontFallbackIterator ffi,
+    EditorViewSnapshot viewSnapshot
+  ) {
+    if (asciiLayout != null) {
+      boolean hasTabs = switch (textClass) {
+        case PRINTABLE_ASCII_WITH_TABS -> true;
+        case PRINTABLE_ASCII, OTHER -> false;
+      };
+      LineFragmentBuilder.addPrintableAsciiFragments(fragments, chars, start, end, hasTabs, tabFragment, asciiLayout, viewSnapshot);
+    }
+    else {
+      LineFragmentBuilder.addFragments(fragments, chars, start, end, level, specialCharacterFont, tabFragment, ffi, viewSnapshot);
+    }
+  }
+
+  /**
+   * The class of the text of a chunk. The layout of a chunk with printable ASCII text, maybe with tabs, needs no font fallback.
+   */
+  private enum TextClass {
+    PRINTABLE_ASCII,
+    PRINTABLE_ASCII_WITH_TABS,
+    OTHER;
+
+    static @NotNull TextClass of(char @NotNull [] chars) {
+      boolean hasTabs = false;
+      for (char c : chars) {
+        if (c == '\t') {
+          hasTabs = true;
+        }
+        else if (!TextFonts.isPrintableAscii(c)) {
+          return OTHER;
+        }
+      }
+      return hasTabs ? PRINTABLE_ASCII_WITH_TABS : PRINTABLE_ASCII;
+    }
   }
 
   /**

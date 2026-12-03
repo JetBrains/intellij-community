@@ -59,6 +59,9 @@ internal class TextFonts private constructor(
   /** The common editor font of the printable ASCII chars in each style, for [fontRenderContext]. See [printableAsciiFont]. */
   private val editorPrintableAsciiFonts = arrayOfNulls<CommonFont>(STYLE_COUNT)
 
+  /** The layout of the printable ASCII chars in each style. See [printableAsciiLayout]. */
+  private val printableAsciiLayouts = arrayOfNulls<CachedAsciiLayout>(STYLE_COUNT)
+
   @Volatile private var maxPrintableAsciiWidth = -1f
 
   private val ascent: Int = families.maxOfOrNull { family -> family.fonts.maxOf { fontAscent(it) } } ?: 0
@@ -125,6 +128,27 @@ internal class TextFonts private constructor(
     val font = commonEditorAsciiFont(validStyle)
     editorPrintableAsciiFonts[validStyle] = CommonFont(font)
     return font
+  }
+
+  /**
+   * Returns the common font of the printable ASCII chars in [style] and the width of each of these chars in it, for [fontRenderContext].
+   * Returns `null` when the chars have no common font, see [printableAsciiFont], or when the font has letter spacing.
+   */
+  fun printableAsciiLayout(@FontStyle style: Int): PrintableAsciiLayout? {
+    val validStyle = validStyle(style)
+    val cached = printableAsciiLayouts[validStyle]
+    if (cached != null) {
+      return cached.layout
+    }
+    val font = printableAsciiFont(validStyle, fontRenderContext)
+    val layout = if (font == null || font.letterSpacingPixels != 0f) {
+      null
+    }
+    else {
+      PrintableAsciiLayout(font, FloatArray(PRINTABLE_ASCII_COUNT) { font.charWidth2D(FIRST_PRINTABLE_ASCII + it) })
+    }
+    printableAsciiLayouts[validStyle] = CachedAsciiLayout(layout)
+    return layout
   }
 
   /**
@@ -371,6 +395,24 @@ internal class TextFonts private constructor(
    * The common font of a set of chars, or `null` when the chars have no common font.
    */
   private class CommonFont(val font: FontInfo?)
+
+  /**
+   * The layout of the printable ASCII chars in one style, or `null` when [printableAsciiLayout] gives none.
+   */
+  private class CachedAsciiLayout(val layout: PrintableAsciiLayout?)
+
+  /**
+   * The common font of the printable ASCII chars in one style, and the width of each of these chars in it.
+   * [printableAsciiLayout] gives it. The font has no letter spacing.
+   */
+  class PrintableAsciiLayout(val font: FontInfo, private val widths: FloatArray) {
+    /**
+     * Returns the width of the printable ASCII char [c] in [font], see [FontInfo.charWidth2D].
+     */
+    fun width(c: Char): Float {
+      return widths[c.code - FIRST_PRINTABLE_ASCII]
+    }
+  }
 
   private class WidthCaches {
     /**

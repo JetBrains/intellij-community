@@ -84,6 +84,25 @@ public final class SimpleGlyphFragment extends GlyphFragment {
     myCharSpacing = charSpacing;
   }
 
+  /**
+   * Creates a fragment of the printable ASCII chars from {@code start} to {@code end} in the font of {@code layout}.
+   * The widths come from {@code layout}, whose font has no letter spacing.
+   * The fragment keeps {@code lineChars}, so the caller must not change them later.
+   */
+  SimpleGlyphFragment(char @NotNull [] lineChars, int start, int end, @NotNull TextFonts.PrintableAsciiLayout layout) {
+    super(end - start, false, null);
+    myText = lineChars;
+    myTextStart = start;
+    myFont = layout.getFont().getFont();
+    myLetterSpacing = 0;
+    myCharSpacing = null;
+    float x = 0;
+    for (int i = 0, length = end - start; i < length; i++) {
+      x += layout.width(lineChars[start + i]);
+      myCharPositions[i] = x;
+    }
+  }
+
   @Override
   public @NotNull Consumer<Graphics2D> draw(float x, float y, int startColumn, int endColumn) {
     return g -> {

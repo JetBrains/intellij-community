@@ -94,6 +94,33 @@ internal class TextFontsTest {
   }
 
   @Test
+  fun `the printable ASCII layout has the printable ASCII font and the width of each printable ASCII char in it`() {
+    val fonts = TextFonts(preferences, context, null)
+    // the second pass reads the cached layouts
+    repeat(2) {
+      for (style in STYLES) {
+        val font = fonts.printableAsciiFont(style, context)!!
+        val layout = fonts.printableAsciiLayout(style)!!
+        assertThat(layout.font).describedAs("style %d", style).isSameAs(font)
+        for (code in PRINTABLE_ASCII) {
+          assertThat(layout.width(code.toChar())).describedAs("U+%04X in style %d", code, style).isEqualTo(font.charWidth2D(code))
+        }
+      }
+    }
+  }
+
+  @Test
+  fun `a font with letter spacing has no printable ASCII layout`() {
+    val spacedPreferences = FontPreferencesImpl().apply {
+      register(Font.MONOSPACED, 13)
+      letterSpacing = 0.1f
+    }.snapshot
+    val fonts = TextFonts(spacedPreferences, context, null)
+    assertThat(fonts.printableAsciiFont(Font.PLAIN, context)!!.letterSpacingPixels).isNotZero()
+    assertThat(fonts.printableAsciiLayout(Font.PLAIN)).isNull()
+  }
+
+  @Test
   fun `another render context has no printable ASCII font`() {
     val fonts = TextFonts(preferences, context, null)
     val otherContext = FontRenderContext(AffineTransform.getScaleInstance(2.0, 2.0), true, true)

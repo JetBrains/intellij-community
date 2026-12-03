@@ -56,6 +56,56 @@ final class LineFragmentBuilder {
     assert !fragments.isEmpty();
   }
 
+  /**
+   * Adds the fragments of the printable ASCII text from {@code start} to {@code end} to {@code fragments}, in a left-to-right run.
+   * With {@code hasTabs}, the text can also have tabs, and each tab gets {@code tabFragment}.
+   * The text between the tabs gets the font and the widths of {@code layout}.
+   * The caller checked the chars, so the method reads them only to find the tabs and to measure the text.
+   */
+  static void addPrintableAsciiFragments(
+    @NotNull List<LineFragment> fragments,
+    char[] text,
+    int start,
+    int end,
+    boolean hasTabs,
+    @NotNull TabFragment tabFragment,
+    @NotNull TextFonts.PrintableAsciiLayout layout,
+    @NotNull EditorViewSnapshot viewSnapshot
+  ) {
+    assert start < end;
+    int last = start;
+    if (hasTabs) {
+      for (int i = start; i < end; i++) {
+        if (text[i] == '\t') {
+          addPrintableAsciiGlyphFragments(fragments, text, last, i, layout, viewSnapshot);
+          fragments.add(tabFragment);
+          last = i + 1;
+        }
+      }
+    }
+    addPrintableAsciiGlyphFragments(fragments, text, last, end, layout, viewSnapshot);
+  }
+
+  private static void addPrintableAsciiGlyphFragments(
+    List<LineFragment> fragments,
+    char[] text,
+    int start,
+    int end,
+    TextFonts.PrintableAsciiLayout layout,
+    EditorViewSnapshot viewSnapshot
+  ) {
+    if (start >= end) {
+      return;
+    }
+    FontInfo fontInfo = layout.getFont();
+    if (viewSnapshot.gridSpec() != null || fontInfo.getFont().hasLayoutAttributes()) {
+      createGlyphFragments(fragments, text, start, end, false, fontInfo, true, viewSnapshot);
+    }
+    else {
+      fragments.add(new SimpleGlyphFragment(text, start, end, layout));
+    }
+  }
+
   private static void addFragmentsNoTabs(
     List<LineFragment> fragments,
     char[] text,
