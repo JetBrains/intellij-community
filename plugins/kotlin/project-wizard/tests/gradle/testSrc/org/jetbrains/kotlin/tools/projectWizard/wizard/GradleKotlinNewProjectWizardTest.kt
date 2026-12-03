@@ -406,7 +406,7 @@ class GradleKotlinNewProjectWizardTest : GradleKotlinNewProjectWizardTestCase() 
 
     @Test
     fun testSdkFilterForUnsupportedVersion() {
-        assertFalse(JavaSdkVersion.JDK_27.isLessOrEqualToMaxJvmTarget())
+        assertFalse(JavaSdkVersion.JDK_29.isLessOrEqualToMaxJvmTarget())
     }
 
     @Test

@@ -8,8 +8,9 @@ package org.jetbrains.kotlin.idea.maven.configuration
  * The source is compatibility/kotlin_gradle_compatibility.json of the module intellij.kotlin.projectWizard.core
  */
 internal val DEFAULT_KOTLIN_MAX_JVM_TARGET_DATA = KotlinMaxJvmTargetData(
-    newestKotlinVersion = "2.4.21",
+    newestKotlinVersion = "2.5.0",
     ranges = listOf(
+        KotlinMaxJvmTargetRange(fromVersion = "2.5.0", toVersion = "2.5.30", maxJvmTarget = 28),
         KotlinMaxJvmTargetRange(fromVersion = "2.4.0", toVersion = "2.4.30", maxJvmTarget = 26),
         KotlinMaxJvmTargetRange(fromVersion = "2.3.0", toVersion = "2.3.30", maxJvmTarget = 25),
         KotlinMaxJvmTargetRange(fromVersion = "2.2.0", toVersion = "2.2.30", maxJvmTarget = 24),

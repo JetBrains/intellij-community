@@ -20,7 +20,7 @@ object Versions {
         return Version.fromString(version)
     }
 
-    val KOTLIN: Version by lazy { loadVersion("2.4.21") { kotlinPluginVersion } }
+    val KOTLIN: Version by lazy { loadVersion("2.5.0") { kotlinPluginVersion } }
     val KOTLIN_FOR_COMPOSE: Version by lazy { loadVersion("1.7.20") { kotlinForComposeVersion } }
     val COMPOSE_COMPILER_EXTENSION: Version by lazy { loadVersion("1.3.2") { composeCompilerExtension } }
     val GRADLE = Version.fromString("8.1.1")
