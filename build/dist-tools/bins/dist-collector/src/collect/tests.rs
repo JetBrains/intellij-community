@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use filemeta::EntryType;
 use testkit::{REFERENCE_CONTENT_HASHES, WorkingDirectory, read_bytes, reference_bytes, write_file};
 
 use crate::collect::{explicit_files, platform_jars};
@@ -208,6 +209,39 @@ fn explicit_files_accept_the_executable_list_of_an_unpacked_archive() {
     // The record can mark a file that the list does not name: production gives the bit by its own patterns.
     write_archive_records(true);
     explicit_files("files.json", "linux").unwrap();
+}
+
+/// A link of an unpacked archive stays a link with the target of the archive, as the build scripts extract it. A
+/// Windows distribution gets the file, because a Windows archive keeps no link.
+#[test]
+fn explicit_files_keep_the_links_of_an_unpacked_archive() {
+    let _directory = WorkingDirectory::enter();
+    write_archive_records(false);
+    write_file(
+        "external/jbr/list.json",
+        r#"{"executables":["bin/java"],"links":{"release":"./bin/release.txt"}}"#,
+    );
+    let files = explicit_files("files.json", "linux").unwrap();
+    let link = files.iter().find(|file| file.relative_path == "jbr/release").unwrap();
+    let metadata = link.metadata.as_ref().expect("a link takes its metadata from the list");
+    assert_eq!(metadata.entry_type, EntryType::Symlink);
+    assert_eq!(metadata.symlink_target, "./bin/release.txt");
+    assert_eq!(metadata.hash, filemeta::hash_symlink_target("./bin/release.txt"));
+    assert!(
+        files
+            .iter()
+            .find(|file| file.relative_path == "jbr/bin/java")
+            .unwrap()
+            .metadata
+            .is_none()
+    );
+    let windows = explicit_files("files.json", "windows").unwrap();
+    assert!(windows.iter().all(|file| file.metadata.is_none()));
+    // A link has no mode of its own, so an executable pattern that names it does not count.
+    write_archive_records(true);
+    let files = explicit_files("files.json", "linux").unwrap();
+    let link = files.iter().find(|file| file.relative_path == "jbr/release").unwrap();
+    assert!(!link.executable && link.metadata.is_some());
 }
 
 /// A runtime bump cannot lose the executable bit of a program: the collector refuses a file that the executable list

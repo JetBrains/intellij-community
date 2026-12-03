@@ -38,7 +38,7 @@ pub(crate) struct Placement {
 ///
 /// An entry below a tree must have its source at the same relative path in the tree. Every other file must be a placed
 /// file with the same source and the same executable flag, and without an exact mode. A link must be below a tree,
-/// because a runfiles tree holds no declared link. A directory entry outside a tree must hold a placed file, because a
+/// because a runfiles tree holds no declared link, or at a placed file: the link of an unpacked archive. A directory entry outside a tree must hold a placed file, because a
 /// runfiles tree has no empty directory.
 pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Placement) -> Result<()> {
     let executables: HashSet<&str> = placement.executables.iter().map(String::as_str).collect();
@@ -97,8 +97,16 @@ pub(crate) fn check_placement(manifests: &[&ComponentManifest], placement: &Plac
                     }
                 }
                 ComponentEntry::Directory { .. } => directories.push(path),
+                // A link of an unpacked archive: the placement names the file that the link resolves to, and the home
+                // writes the link of the manifest.
+                ComponentEntry::Symlink { .. } if placement.files.contains_key(path) => {
+                    placed_files.insert(path);
+                    if executables.contains(path) {
+                        problems.push(format!("'{path}' is a link, and the placement marks it executable"));
+                    }
+                }
                 ComponentEntry::Symlink { .. } => {
-                    problems.push(format!("'{path}' is a link outside a placed directory"));
+                    problems.push(format!("'{path}' is a link outside a placed directory and no placed file"));
                 }
             }
         }

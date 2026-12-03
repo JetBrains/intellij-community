@@ -155,6 +155,23 @@ def _executable_files(repository_ctx):
         fail("cannot list the executable files of %s: %s" % (repository_ctx.attr.url, result.stderr))
     return sorted([line.removeprefix("./") for line in result.stdout.splitlines() if line])
 
+def _archive_links(repository_ctx):
+    """The links of the extracted archive, each path with its target, or `None` on a Windows host.
+
+    Bazel extracts a link of an archive as a link, but an action reads the file that it names, and the repo contents
+    cache can restore the repository without the link. So the list keeps the links of the archive, as the executable
+    list keeps the modes. `readlink` prints the target as the archive states it.
+    """
+    if repository_ctx.os.name.startswith("windows"):
+        return None
+    result = repository_ctx.execute(["find", ".", "-type", "l", "-exec", "readlink", "{}", ";", "-print"])
+    if result.return_code != 0:
+        fail("cannot list the links of %s: %s" % (repository_ctx.attr.url, result.stderr))
+    lines = result.stdout.splitlines()
+    if len(lines) % 2 != 0:
+        fail("cannot list the links of %s: a link path or target holds a line end" % repository_ctx.attr.url)
+    return {lines[index + 1].removeprefix("./"): lines[index] for index in range(0, len(lines), 2)}
+
 def _extracted_download_repo_impl(repository_ctx):
     urls = [repository_ctx.attr.url]
     result = repository_ctx.download_and_extract(
@@ -168,7 +185,8 @@ def _extracted_download_repo_impl(repository_ctx):
     executables = None
     if repository_ctx.attr.executable_list:
         executables = _executable_files(repository_ctx)
-        repository_ctx.file(EXECUTABLE_LIST_NAME, json.encode({"executables": executables}) + "\n", executable = False)
+        links = _archive_links(repository_ctx)
+        repository_ctx.file(EXECUTABLE_LIST_NAME, json.encode({"executables": executables, "links": links}) + "\n", executable = False)
         exported.append(EXECUTABLE_LIST_NAME)
     repository_ctx.file(
         "BUILD",
@@ -198,8 +216,9 @@ extracted_download_repo = repository_rule(
     archive carries, such as `.DS_Store`.
 
     With `executable_list`, the repository also exports its executable list, `executables.json`, apart from
-    `files`. The list names each file that the archive gives an executable mode bit, as `{"executables": [<path>, ...]}`.
-    On a Windows host the value is `null`, and the repository is not reproducible.
+    `files`. The list names each file that the archive gives an executable mode bit, and each link of the archive with its
+    target, as `{"executables": [<path>, ...], "links": {<path>: <target>, ...}}`. On a Windows host both values are
+    `null`, and the repository is not reproducible.
     """,
     implementation = _extracted_download_repo_impl,
     environ = [DEFAULT_CANONICAL_ID_ENV],

@@ -232,3 +232,36 @@ fn a_file_placed_by_its_source_passes() {
         "{message:#}"
     );
 }
+
+#[test]
+fn a_link_of_an_unpacked_archive_is_a_placed_file() {
+    let runtime = with_entries(
+        test_manifest("platform_assets"),
+        vec![
+            sourced_entry("jbr/legal/java.base/LICENSE", "external/jbr/legal/java.base/LICENSE"),
+            link_entry("jbr/legal/java.desktop/LICENSE", "../java.base/LICENSE"),
+        ],
+    );
+    let placed = placement(
+        &[
+            ("jbr/legal/java.base/LICENSE", "external/jbr/legal/java.base/LICENSE"),
+            ("jbr/legal/java.desktop/LICENSE", "external/jbr/legal/java.desktop/LICENSE"),
+        ],
+        &[],
+        &[],
+    );
+    check_placement(&[&runtime], &placed).unwrap();
+    let executable = placement(
+        &[
+            ("jbr/legal/java.base/LICENSE", "external/jbr/legal/java.base/LICENSE"),
+            ("jbr/legal/java.desktop/LICENSE", "external/jbr/legal/java.desktop/LICENSE"),
+        ],
+        &[],
+        &["jbr/legal/java.desktop/LICENSE"],
+    );
+    let message = format!("{:#}", check_placement(&[&runtime], &executable).unwrap_err());
+    assert!(
+        message.contains("'jbr/legal/java.desktop/LICENSE' is a link, and the placement marks it executable"),
+        "{message}"
+    );
+}

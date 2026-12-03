@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use anyhow::{Context, bail};
+use filemeta::EntryType;
 use serde::Deserialize;
 
 use crate::inventory::{Classpath, JarRecord, SourcedFile};
@@ -35,12 +36,15 @@ fn read_records(file: &str) -> anyhow::Result<Vec<Record>> {
     planfile::json::read(Path::new(file))
 }
 
-/// The executable list of an extracted repository: the paths in the archive with an executable mode bit. The list is
-/// `null` when a Windows host extracted the archive, because its file system has no executable bit.
+/// The executable list of an extracted repository: the paths in the archive with an executable mode bit, and the links
+/// of the archive with their targets. Both are `null` when a Windows host extracted the archive, because its file system
+/// has no executable bit and the extraction keeps no link.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExecutableList {
     executables: Option<HashSet<String>>,
+    #[serde(default)]
+    links: Option<HashMap<String, String>>,
 }
 
 /// The packed jars and the native trees of `intellij_packed_jars_component`, each at `lib/<relativePath>`.
@@ -90,9 +94,12 @@ pub(crate) fn platform_jars(file: &str) -> anyhow::Result<Vec<JarRecord>> {
 /// collector refuses such a file when the list names its path and the record states no executable bit. The check skips
 /// the target OS `windows`, which gives a file no executable bit, and a `null` list. The mode of the source on disk
 /// does not count: Bazel can write a source of an external repository with the mode `0555`.
+///
+/// A path that the list names as a link becomes a link with the target of the archive, as the build scripts extract
+/// the archive. A Windows distribution gets the file, because a Windows archive keeps no link.
 pub(crate) fn explicit_files(file: &str, os: &str) -> anyhow::Result<Vec<SourcedFile>> {
     let records = read_records(file)?;
-    let mut lists: HashMap<String, Option<HashSet<String>>> = HashMap::new();
+    let mut lists: HashMap<String, ExecutableList> = HashMap::new();
     let mut files = Vec::with_capacity(records.len());
     for (index, record) in records.into_iter().enumerate() {
         let number = index + 1;
@@ -106,15 +113,22 @@ pub(crate) fn explicit_files(file: &str, os: &str) -> anyhow::Result<Vec<Sourced
             bail!("{file}: record {number} states tree or coreClassPath, which only a packed jar record can");
         }
         distpath::validate_path(&record.relative_path).with_context(|| format!("{file}: record {number}"))?;
+        let mut link_target = None;
         match (&record.executable_list, &record.archive_path) {
             (None, None) => {}
             (Some(list), Some(archive_path)) if !list.trim().is_empty() && !archive_path.trim().is_empty() => {
-                let executables = match lists.entry(list.clone()) {
+                let archive = match lists.entry(list.clone()) {
                     Entry::Occupied(entry) => entry.into_mut(),
-                    Entry::Vacant(entry) => entry.insert(planfile::json::read::<ExecutableList>(Path::new(list))?.executables),
+                    Entry::Vacant(entry) => entry.insert(planfile::json::read::<ExecutableList>(Path::new(list))?),
                 };
-                let archive_executable = executables.as_ref().is_some_and(|executables| executables.contains(archive_path));
-                if os != "windows" && archive_executable && !executable {
+                if os != "windows" {
+                    link_target = archive.links.as_ref().and_then(|links| links.get(archive_path)).cloned();
+                }
+                let archive_executable = archive
+                    .executables
+                    .as_ref()
+                    .is_some_and(|executables| executables.contains(archive_path));
+                if os != "windows" && archive_executable && !executable && link_target.is_none() {
                     bail!(
                         "'{}' has an executable mode bit in its archive, as {list} states, but the record states no \
                          executable bit. unpacked_archive_executables must name '{}'",
@@ -124,6 +138,20 @@ pub(crate) fn explicit_files(file: &str, os: &str) -> anyhow::Result<Vec<Sourced
                 }
             }
             _ => bail!("{file}: record {number} requires both executableList and archivePath, or neither"),
+        }
+        if let Some(target) = link_target {
+            // A link has no mode of its own: an executable pattern that names it does not count.
+            files.push(SourcedFile {
+                metadata: Some(filemeta::Entry {
+                    relative_path: record.relative_path.clone(),
+                    entry_type: EntryType::Symlink,
+                    hash: filemeta::hash_symlink_target(&target),
+                    symlink_target: target,
+                    ..filemeta::Entry::default()
+                }),
+                ..SourcedFile::new(record.source, record.relative_path)
+            });
+            continue;
         }
         files.push(SourcedFile {
             executable,
