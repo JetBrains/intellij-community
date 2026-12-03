@@ -6,12 +6,14 @@ import com.intellij.ui.JreHiDpiUtil
 import com.intellij.ui.scale.JBUIScale
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.awt.Component
 import java.awt.Image
 import java.awt.MediaTracker
 import java.awt.image.BufferedImage
 import java.awt.image.ImageObserver
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import javax.swing.ImageIcon
@@ -49,18 +51,60 @@ internal class JBImageToolkitTest {
 
   @Test
   fun `PNG keeps its native dimensions`() {
-    val bytes = ByteArrayOutputStream().apply {
-      ImageIO.write(BufferedImage(17, 13, BufferedImage.TYPE_INT_ARGB), "png", this)
-    }.toByteArray()
+    val bytes = pngBytes()
     forEachScale {
       val icon = ImageIcon(JBImageToolkit.createImage(bytes))
 
       assertThat(icon.imageLoadStatus).isEqualTo(MediaTracker.COMPLETE)
       assertThat(icon.iconWidth).isEqualTo(17)
       assertThat(icon.iconHeight).isEqualTo(13)
-      assertThat(icon.image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isSameAs(Image.UndefinedProperty)
+      assertReportsNoScale(icon.image)
     }
   }
+
+  @Test
+  fun `PNG reports no scale before its properties are set`() {
+    val image = JBImageToolkit.createImage(pngBytes())
+    val tracker = MediaTracker(object : Component() {})
+    tracker.addImage(image, 0)
+    val gate = CountDownLatch(1)
+    val held = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    try {
+      // The oldest observer holds the decoder until the tracker and the holding observer are registered after it.
+      JBImageToolkit.prepareImage(image, -1, -1) { _, _, _, _, _, _ ->
+        gate.await(10, TimeUnit.SECONDS)
+        false
+      }
+      tracker.checkID(0, true)
+      // The newest observer is notified of ALLBITS after the tracker and holds the decoder before the image gets its properties.
+      JBImageToolkit.prepareImage(image, -1, -1) { _, flags, _, _, _, _ ->
+        if (flags and ImageObserver.ALLBITS != 0) {
+          held.countDown()
+          release.await(10, TimeUnit.SECONDS)
+        }
+        flags and (ImageObserver.ALLBITS or ImageObserver.ERROR or ImageObserver.ABORT) == 0
+      }
+      gate.countDown()
+
+      assertThat(tracker.waitForID(0, 10_000)).isTrue()
+      assertThat(tracker.statusID(0, false)).isEqualTo(MediaTracker.COMPLETE)
+      assertThat(held.await(10, TimeUnit.SECONDS)).isTrue()
+      assertReportsNoScale(image)
+    }
+    finally {
+      gate.countDown()
+      release.countDown()
+    }
+  }
+
+  private fun assertReportsNoScale(image: Image) {
+    assertThat(image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isSameAs(Image.UndefinedProperty)
+  }
+
+  private fun pngBytes(): ByteArray = ByteArrayOutputStream().apply {
+    ImageIO.write(BufferedImage(17, 13, BufferedImage.TYPE_INT_ARGB), "png", this)
+  }.toByteArray()
 
   private val svgBytes = """
     <svg xmlns="http://www.w3.org/2000/svg" width="17" height="13">
