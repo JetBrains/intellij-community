@@ -4,8 +4,9 @@ package com.intellij.ide
 import com.intellij.ide.projectView.ProjectViewSettings
 import com.intellij.ide.projectView.ViewSettings
 import com.intellij.ide.util.treeView.NodeOptions
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class ProjectViewSettingsTest {
 
@@ -16,11 +17,11 @@ class ProjectViewSettingsTest {
   }
 
   private fun assertDefaultNodeOptions(options: NodeOptions) {
-    Assert.assertFalse(options.isFlattenPackages)
-    Assert.assertFalse(options.isAbbreviatePackageNames)
-    Assert.assertFalse(options.isHideEmptyMiddlePackages)
-    Assert.assertFalse(options.isCompactDirectories)
-    Assert.assertFalse(options.isShowLibraryContents)
+    assertFalse(options.isFlattenPackages)
+    assertFalse(options.isAbbreviatePackageNames)
+    assertFalse(options.isHideEmptyMiddlePackages)
+    assertFalse(options.isCompactDirectories)
+    assertFalse(options.isShowLibraryContents)
   }
 
 
@@ -32,12 +33,12 @@ class ProjectViewSettingsTest {
 
   private fun assertDefaultViewSettings(settings: ViewSettings) {
     assertDefaultNodeOptions(settings)
-    Assert.assertTrue(settings.isFoldersAlwaysOnTop)
-    Assert.assertFalse(settings.isShowMembers)
-    Assert.assertFalse(settings.isStructureView)
-    Assert.assertTrue(settings.isShowModules)
-    Assert.assertFalse(settings.isFlattenModules)
-    Assert.assertTrue(settings.isShowURL)
+    assertTrue(settings.isFoldersAlwaysOnTop)
+    assertFalse(settings.isShowMembers)
+    assertFalse(settings.isStructureView)
+    assertTrue(settings.isShowModules)
+    assertFalse(settings.isFlattenModules)
+    assertTrue(settings.isShowURL)
   }
 
 
@@ -49,8 +50,8 @@ class ProjectViewSettingsTest {
 
   private fun assertDefaultProjectViewSettings(settings: ProjectViewSettings) {
     assertDefaultViewSettings(settings)
-    Assert.assertTrue(settings.isShowExcludedFiles)
-    Assert.assertFalse(settings.isShowVisibilityIcons)
-    Assert.assertTrue(settings.isUseFileNestingRules)
+    assertTrue(settings.isShowExcludedFiles)
+    assertFalse(settings.isShowVisibilityIcons)
+    assertTrue(settings.isUseFileNestingRules)
   }
 }

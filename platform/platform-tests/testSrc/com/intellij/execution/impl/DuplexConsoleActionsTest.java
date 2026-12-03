@@ -27,88 +27,102 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
-public class DuplexConsoleActionsTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+public class DuplexConsoleActionsTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private Disposable myDisposable;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     myDisposable = Disposer.newDisposable();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      Disposer.dispose(myDisposable);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
+  @AfterEach
+  void tearDown() {
+    if (myDisposable != null) {
+      EdtTestUtil.runInEdtAndWait(() -> Disposer.dispose(myDisposable));
       myDisposable = null;
-      super.tearDown();
     }
   }
 
+  @Test
   public void testMergeSameConsoles() {
-    final ConsoleViewImpl console1 = ConsoleViewImplTest.createConsole(false, getProject());
-    final ConsoleViewImpl console2 = ConsoleViewImplTest.createConsole(false, getProject());
-    final DuplexConsoleView<ConsoleViewImpl, ConsoleViewImpl> duplexConsoleView = new DuplexConsoleView<>(console1, console2);
-    Disposer.register(myDisposable, duplexConsoleView);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final ConsoleViewImpl console1 = ConsoleViewImplTest.createConsole(false, projectFixture.get());
+      final ConsoleViewImpl console2 = ConsoleViewImplTest.createConsole(false, projectFixture.get());
+      final DuplexConsoleView<ConsoleViewImpl, ConsoleViewImpl> duplexConsoleView = new DuplexConsoleView<>(console1, console2);
+      Disposer.register(myDisposable, duplexConsoleView);
 
-    final AnAction[] actions1 = console1.createConsoleActions();
-    final AnAction[] actions2 = console2.createConsoleActions();
-    final AnAction[] mergedActions = duplexConsoleView.createConsoleActions();
-    assertEquals(actions1.length, actions2.length);
-    assertEquals(actions1.length, mergedActions.length - 1);
-    assertHasActions(mergedActions, "Up", "Down", "Soft-Wrap", "Scroll", "Clear", "Print");
+      final AnAction[] actions1 = console1.createConsoleActions();
+      final AnAction[] actions2 = console2.createConsoleActions();
+      final AnAction[] mergedActions = duplexConsoleView.createConsoleActions();
+      assertEquals(actions1.length, actions2.length);
+      assertEquals(actions1.length, mergedActions.length - 1);
+      assertHasActions(mergedActions, "Up", "Down", "Soft-Wrap", "Scroll", "Clear", "Print");
+    });
   }
 
+  @Test
   public void testMergeReversedConsoles() {
-    final ConsoleViewImpl console1 = ConsoleViewImplTest.createConsole(false, getProject());
-    final ConsoleViewImpl console2 = createConsoleWithReversedActions();
-    final DuplexConsoleView<ConsoleViewImpl, ConsoleViewImpl> duplexConsoleView = new DuplexConsoleView<>(console1, console2);
-    Disposer.register(myDisposable, duplexConsoleView);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final ConsoleViewImpl console1 = ConsoleViewImplTest.createConsole(false, projectFixture.get());
+      final ConsoleViewImpl console2 = createConsoleWithReversedActions();
+      final DuplexConsoleView<ConsoleViewImpl, ConsoleViewImpl> duplexConsoleView = new DuplexConsoleView<>(console1, console2);
+      Disposer.register(myDisposable, duplexConsoleView);
 
-    final AnAction[] actions1 = console1.createConsoleActions();
-    final AnAction[] actions2 = console2.createConsoleActions();
-    final AnAction[] mergedActions = duplexConsoleView.createConsoleActions();
-    assertEquals(actions1.length, actions2.length);
-    assertEquals(actions1.length, mergedActions.length - 1);
-    assertHasActions(mergedActions, "Up", "Down", "Soft-Wrap", "Scroll", "Clear", "Print");
+      final AnAction[] actions1 = console1.createConsoleActions();
+      final AnAction[] actions2 = console2.createConsoleActions();
+      final AnAction[] mergedActions = duplexConsoleView.createConsoleActions();
+      assertEquals(actions1.length, actions2.length);
+      assertEquals(actions1.length, mergedActions.length - 1);
+      assertHasActions(mergedActions, "Up", "Down", "Soft-Wrap", "Scroll", "Clear", "Print");
+    });
   }
   
+  @Test
   public void testMergedClear() {
-    final ConsoleViewImpl console1 = ConsoleViewImplTest.createConsole(false, getProject());
-    final ConsoleViewImpl console2 = ConsoleViewImplTest.createConsole(false, getProject());
-    final DuplexConsoleView<ConsoleViewImpl, ConsoleViewImpl> duplexConsoleView = new DuplexConsoleView<>(console1, console2);
-    Disposer.register(myDisposable, duplexConsoleView);
-    final AnAction clearAction = findAction(duplexConsoleView.createConsoleActions(), "Clear");
-    assertNotNull(clearAction);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final ConsoleViewImpl console1 = ConsoleViewImplTest.createConsole(false, projectFixture.get());
+      final ConsoleViewImpl console2 = ConsoleViewImplTest.createConsole(false, projectFixture.get());
+      final DuplexConsoleView<ConsoleViewImpl, ConsoleViewImpl> duplexConsoleView = new DuplexConsoleView<>(console1, console2);
+      Disposer.register(myDisposable, duplexConsoleView);
+      final AnAction clearAction = findAction(duplexConsoleView.createConsoleActions(), "Clear");
+      assertNotNull(clearAction);
     
-    console1.print("FooBar", ConsoleViewContentType.NORMAL_OUTPUT);
-    console2.print("BazFoo", ConsoleViewContentType.NORMAL_OUTPUT);
-    console1.flushDeferredText();
-    console2.flushDeferredText();
+      console1.print("FooBar", ConsoleViewContentType.NORMAL_OUTPUT);
+      console2.print("BazFoo", ConsoleViewContentType.NORMAL_OUTPUT);
+      console1.flushDeferredText();
+      console2.flushDeferredText();
     
-    clearAction.actionPerformed(AnActionEvent.createFromAnAction(clearAction, null, ActionPlaces.EDITOR_TOOLBAR, DataContext.EMPTY_CONTEXT));
-    console1.waitAllRequests();
-    console2.waitAllRequests();
+      clearAction.actionPerformed(AnActionEvent.createFromAnAction(clearAction, null, ActionPlaces.EDITOR_TOOLBAR, DataContext.EMPTY_CONTEXT));
+      console1.waitAllRequests();
+      console2.waitAllRequests();
 
-    assertEquals(0, console1.getContentSize());
-    assertEquals(0, console2.getContentSize());
+      assertEquals(0, console1.getContentSize());
+      assertEquals(0, console2.getContentSize());
+    });
   }
 
   private static void assertHasActions(AnAction[] mergedActions, String... actionNames) {
     for (String name : actionNames) {
-      assertNotNull(name + " in " + Arrays.toString(mergedActions), findAction(mergedActions, name));
+      assertNotNull(findAction(mergedActions, name), name + " in " + Arrays.toString(mergedActions));
     }
   }
   
@@ -119,7 +133,7 @@ public class DuplexConsoleActionsTest extends LightPlatformTestCase {
 
   @NotNull
   private ConsoleViewImpl createConsoleWithReversedActions() {
-    Project project = getProject();
+    Project project = projectFixture.get();
     ConsoleViewImpl console = new ConsoleViewImpl(project,
                                                   GlobalSearchScope.allScope(project),
                                                   false,

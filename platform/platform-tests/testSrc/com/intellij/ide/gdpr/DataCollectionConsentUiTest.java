@@ -5,11 +5,20 @@ import com.intellij.ide.IdeBundle;
 import com.intellij.ide.gdpr.ui.consents.AiDataCollectionExternalSettings;
 import com.intellij.ide.gdpr.ui.consents.ConsentForcedState;
 import com.intellij.ide.gdpr.ui.consents.ConsentUi;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.Disposable;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.ui.LicensingFacade;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-public class DataCollectionConsentUiTest extends BasePlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class DataCollectionConsentUiTest {
   private static final String CONSENT_ID_USAGE_STATS = "rsch.send.usage.stat";
   private static final String CONSENT_ID_TRACE_DATA_COM_COLLECTION = "ai.trace.data.collection.and.use.com.policy";
 
@@ -27,6 +36,7 @@ public class DataCollectionConsentUiTest extends BasePlatformTestCase {
     LicensingFacade.setInstance(licensingFacade);
   }
 
+  @Test
   public void testAgreementParsing() {
     setupLicensingFacade('Y');
     assertEquals(DataCollectionAgreement.YES, DataCollectionAgreement.getInstance());
@@ -47,6 +57,7 @@ public class DataCollectionConsentUiTest extends BasePlatformTestCase {
     assertNull(DataCollectionAgreement.getInstance());
   }
 
+  @Test
   public void testUsageStatisticsConsentForcedStateDependsOnAgreement() {
     Consent fus = new Consent(CONSENT_ID_USAGE_STATS, Version.fromString("1.1"), "Send anonymous usage statistics", "text", false, false, "en");
     ConsentUi ui = ConsentSettingsUi.getConsentUi(fus);
@@ -60,18 +71,19 @@ public class DataCollectionConsentUiTest extends BasePlatformTestCase {
     setupLicensingFacade('Y');
     var state = ui.getForcedState();
     assertNotNull(state);
-    assertInstanceOf(state, ConsentForcedState.AlwaysEnabled.class);
+    assertInstanceOf(ConsentForcedState.AlwaysEnabled.class, state);
     assertEquals("Data collection has been enabled by your organization administrator.", state.getDescription());
   }
 
-  public void testTraceDataCollectionConsentForcedStateDependsOnAgreement() {
+  @Test
+  public void testTraceDataCollectionConsentForcedStateDependsOnAgreement(@TestDisposable Disposable disposable) {
     Consent trace = new Consent(CONSENT_ID_TRACE_DATA_COM_COLLECTION, Version.fromString("1.0"), "Send detailed code-related data", "text", false,
                         false, "en");
     ConsentUi ui = ConsentSettingsUi.getConsentUi(trace);
 
     AiDataCollectionExternalSettings mockSettings = Mockito.mock(AiDataCollectionExternalSettings.class);
     Mockito.doReturn(false).when(mockSettings).isForciblyDisabled();
-    AiDataCollectionExternalSettings.overrideForTest(mockSettings, getTestRootDisposable());
+    AiDataCollectionExternalSettings.overrideForTest(mockSettings, disposable);
 
     setupLicensingFacade('X');
     assertNull(ui.getForcedState());
@@ -79,16 +91,17 @@ public class DataCollectionConsentUiTest extends BasePlatformTestCase {
     setupLicensingFacade('N');
     var state = ui.getForcedState();
     assertNotNull(state);
-    assertInstanceOf(state, ConsentForcedState.ExternallyDisabled.class);
+    assertInstanceOf(ConsentForcedState.ExternallyDisabled.class, state);
     assertEquals("Data collection has been disabled by your organization administrator.", state.getDescription());
 
     setupLicensingFacade('Y');
     state = ui.getForcedState();
     assertNotNull(state);
-    assertInstanceOf(state, ConsentForcedState.AlwaysEnabled.class);
+    assertInstanceOf(ConsentForcedState.AlwaysEnabled.class, state);
     assertEquals("Data collection has been enabled by your organization administrator.", state.getDescription());
   }
 
+  @Test
   public void testTraceConsentForcedDisabledWhenAiaPluginAbsent() {
     Consent trace = new Consent(CONSENT_ID_TRACE_DATA_COM_COLLECTION, Version.fromString("1.0"), "Send detailed code-related data", "text", false,
                                 false, "en");
@@ -97,13 +110,14 @@ public class DataCollectionConsentUiTest extends BasePlatformTestCase {
     for (char agreementChar : new char[]{'X', 'N', 'Y'}) {
       setupLicensingFacade(agreementChar);
       var state = ui.getForcedState();
-      assertNotNull("TRACE consent must be force-disabled when AIA plugin is absent (agreement='" + agreementChar + "')", state);
-      assertInstanceOf(state, ConsentForcedState.ExternallyDisabled.class);
+      assertNotNull(state, "TRACE consent must be force-disabled when AIA plugin is absent (agreement='" + agreementChar + "')");
+      assertInstanceOf(ConsentForcedState.ExternallyDisabled.class, state);
       assertEquals(IdeBundle.message("gdpr.consent.trace.requires.ai.assistant"), state.getDescription());
     }
   }
 
-  public void testTraceConsentForcedDisabledWhenAiaForciblyDisabled() {
+  @Test
+  public void testTraceConsentForcedDisabledWhenAiaForciblyDisabled(@TestDisposable Disposable disposable) {
     Consent trace = new Consent(CONSENT_ID_TRACE_DATA_COM_COLLECTION, Version.fromString("1.0"), "Send detailed code-related data", "text", false,
                                 false, "en");
     ConsentUi ui = ConsentSettingsUi.getConsentUi(trace);
@@ -111,12 +125,12 @@ public class DataCollectionConsentUiTest extends BasePlatformTestCase {
     AiDataCollectionExternalSettings mockSettings = Mockito.mock(AiDataCollectionExternalSettings.class);
     Mockito.doReturn(true).when(mockSettings).isForciblyDisabled();
     Mockito.doReturn("Disabled by organization").when(mockSettings).getForciblyDisabledDescription();
-    AiDataCollectionExternalSettings.overrideForTest(mockSettings, getTestRootDisposable());
+    AiDataCollectionExternalSettings.overrideForTest(mockSettings, disposable);
 
     setupLicensingFacade('X');
     var state = ui.getForcedState();
     assertNotNull(state);
-    assertInstanceOf(state, ConsentForcedState.ExternallyDisabled.class);
+    assertInstanceOf(ConsentForcedState.ExternallyDisabled.class, state);
     assertEquals("Disabled by organization", state.getDescription());
   }
 }

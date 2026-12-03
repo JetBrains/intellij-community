@@ -5,10 +5,16 @@ import com.intellij.configurationStore.XmlSerializer;
 import com.intellij.openapi.extensions.DefaultPluginDescriptor;
 import com.intellij.openapi.options.ConfigurableEP;
 import com.intellij.openapi.util.JDOMUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jdom.Element;
+import org.junit.jupiter.api.Test;
 
-public class ConfigurableExtensionTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+public class ConfigurableExtensionTest {
+  @Test
   public void testDeserialize() throws Exception {
     final Element element = JDOMUtil.load(
       """

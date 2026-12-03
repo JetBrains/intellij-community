@@ -11,11 +11,12 @@ import com.intellij.openapi.options.ex.ConfigurableFilter;
 import com.intellij.openapi.options.ex.ConfigurableWrapper;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.registry.Registry;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jdom.Element;
 import org.jdom.JDOMException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,7 +26,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class ConfigurableExtensionPointUtilTest {
+  @Test
   public void testSimpleTree() throws Exception {
     matchStructures(
       List.of(
@@ -45,6 +51,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testComplexTree() throws Exception {
     matchStructures(
       List.of(
@@ -103,6 +110,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testChildFiltering() throws Exception {
     matchStructures(
       List.of(
@@ -196,6 +204,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testSimple() throws Exception {
     assertEquals(List.of(
                    node("other",
@@ -210,6 +219,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
                    wrapConfigurable("D", "parentId:C")));
   }
 
+  @Test
   public void testSimpleSort() throws Exception {
     assertEquals(List.of(
                    node("other",
@@ -256,6 +266,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
                    wrapConfigurable("u5", "parentId:unsorted")));
   }
 
+  @Test
   public void testComplex() throws Exception {
     assertEquals(List.of(
                    node("other",
@@ -311,6 +322,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
                    wrapConfigurable("2nd.3rd", "parentId:2nd")));
   }
 
+  @Test
   public void testGroupWarning() throws Exception {
     assertEquals(List.of(
                    node("1",
@@ -337,6 +349,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
                    wrapConfigurable("33", "groupId:3")));
   }
 
+  @Test
   public void testCyclicWarning() throws Exception {
     assertEquals(List.of(
                    node("other",
@@ -377,6 +390,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
     ), optimize);
   }
 
+  @Test
   public void testRootGroup() throws Exception {
     assertEquals(node("configurable.group.root",
                       node("root.upper"),
@@ -416,6 +430,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
     ), optimize);
   }
 
+  @Test
   public void testRootCustom() throws Exception {
     assertEquals(node("configurable.group.root",
                       node("configurable.group.cycle1",
@@ -434,6 +449,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
                  getRootCustom(false));
   }
 
+  @Test
   public void testRootCustomOptimized() throws Exception {
     assertEquals(node("configurable.group.root",
                       node("custom.configurable"),
@@ -450,6 +466,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
     ), optimize);
   }
 
+  @Test
   public void testRootSimple() throws Exception {
     assertEquals(node("configurable.group.root",
                       node("configurable.group.editor",
@@ -459,6 +476,7 @@ public class ConfigurableExtensionPointUtilTest extends LightPlatformTestCase {
                  getRootSimple(false));
   }
 
+  @Test
   public void testRootSimpleOptimizedSorting() throws Exception {
     // ensure that configurables sorted according their groups
     assertEquals(node("configurable.group.root",

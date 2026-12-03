@@ -5,9 +5,12 @@
 package com.intellij.ide.search;
 
 import com.intellij.ide.ui.search.PorterStemmerUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class PorterStemmerTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class PorterStemmerTest {
+  @Test
   public void test() {
     assertEquals("name", PorterStemmerUtil.stem("names"));
     assertEquals("j2ee", PorterStemmerUtil.stem("j2ee"));

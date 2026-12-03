@@ -6,27 +6,29 @@ import com.intellij.execution.process.ProcessInfo;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.util.ThreeState;
 import com.intellij.util.containers.ContainerUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static com.intellij.testFramework.UsefulTestCase.assertEmpty;
-import static com.intellij.testFramework.UsefulTestCase.assertNotEmpty;
-import static com.intellij.testFramework.UsefulTestCase.assertOrderedEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-public class ProcessListUtilTest extends TestCase {
+public class ProcessListUtilTest {
+  @Test
   public void testWorksOnAllPlatforms() {
-    assertNotEmpty(Arrays.asList(OSProcessUtil.getProcessList()));
+    assertThat(Arrays.asList(OSProcessUtil.getProcessList())).isNotEmpty();
 
     if (SystemInfo.isWindows) {
-      assertNotEmpty(Arrays.asList(ProcessListUtil.getProcessListUsingWindowsTaskList()));
-      assertNotEmpty(Arrays.asList(ProcessListUtil.getProcessListUsingWindowsWMIC()));
+      assertThat(Arrays.asList(ProcessListUtil.getProcessListUsingWindowsTaskList())).isNotEmpty();
+      assertThat(Arrays.asList(ProcessListUtil.getProcessListUsingWindowsWMIC())).isNotEmpty();
     }
   }
 
+  @Test
   public void testMac_Basic() {
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(
       """
@@ -51,13 +53,14 @@ public class ProcessListUtilTest extends TestCase {
             3  user3
         10000  user4"""
     );
-    assertOrderedEquals(infos,
+    assertThat(infos).containsExactly(
                         new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user1", ThreeState.UNSURE),
                         new ProcessInfo(2, "./dir/dir/file", "file", "", "./dir/dir/file", 1, "user2", ThreeState.UNSURE),
                         new ProcessInfo(3, "./dir/dir/file param param", "file", "param param", "./dir/dir/file", 2, "user3", ThreeState.UNSURE),
                         new ProcessInfo(10000, "./dir/dir/file param2 param2", "file", "param2 param2", "./dir/dir/file", 3, "user4", ThreeState.UNSURE));
   }
 
+  @Test
   public void testMac_DoNotIncludeProcessedMissingOnTheSecondPSRun() {
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(
       """
@@ -79,9 +82,10 @@ public class ProcessListUtilTest extends TestCase {
             5 user
         """
     );
-    assertOrderedEquals(infos, new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE));
+    assertThat(infos).containsExactly(new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE));
   }
 
+  @Test
   public void testMac_DoNotIncludeProcessedChangedOnTheSecondPSRun() {
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(
       """
@@ -109,9 +113,10 @@ public class ProcessListUtilTest extends TestCase {
             4 user
         """
     );
-    assertOrderedEquals(infos, new ProcessInfo(1, "/dir/file param", "file", "param", "/dir/file", 0, "user", ThreeState.UNSURE));
+    assertThat(infos).containsExactly(new ProcessInfo(1, "/dir/file param", "file", "param", "/dir/file", 0, "user", ThreeState.UNSURE));
   }
 
+  @Test
   public void testMac_DoNotIncludeProcessedWithMissingUsers() {
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(
       """
@@ -137,12 +142,12 @@ public class ProcessListUtilTest extends TestCase {
             3 user3
         """
     );
-    assertOrderedEquals(
-      infos,
+    assertThat(infos).containsExactly(
       new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user1", ThreeState.UNSURE),
       new ProcessInfo(3, "/dir/file", "file", "", "/dir/file", 2, "user3", ThreeState.UNSURE));
   }
 
+  @Test
   public void testMac_DoNotIncludeZombies() {
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(
       """
@@ -167,9 +172,10 @@ public class ProcessListUtilTest extends TestCase {
             3  user
         """
     );
-    assertOrderedEquals(infos, new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE));
+    assertThat(infos).containsExactly(new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE));
   }
 
+  @Test
   public void testMac_VariousFormsPidStatUser() {
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(
       """
@@ -191,11 +197,12 @@ public class ProcessListUtilTest extends TestCase {
           101  user_name
         """
     );
-    assertOrderedEquals(infos,
+    assertThat(infos).containsExactly(
                         new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE),
                         new ProcessInfo(101, "/dir/file", "file", "", "/dir/file", 1, "user_name", ThreeState.UNSURE));
   }
 
+  @Test
   public void testMac_WrongFormat() {
     assertNull(ProcessListUtil.parseMacOutput(
       """
@@ -252,7 +259,7 @@ public class ProcessListUtilTest extends TestCase {
         """
     ));
 
-    assertEmpty(ProcessListUtil.parseMacOutput(
+    assertThat(ProcessListUtil.parseMacOutput(
       """
            PID PPID STAT COMM
 
@@ -268,8 +275,8 @@ public class ProcessListUtilTest extends TestCase {
 
              1 user
         """
-    ));
-    assertEmpty(ProcessListUtil.parseMacOutput(
+    )).isEmpty();
+    assertThat(ProcessListUtil.parseMacOutput(
       """
            PID PPID S COMMAND
 
@@ -285,9 +292,10 @@ public class ProcessListUtilTest extends TestCase {
 
              1 user
         """
-    ));
+    )).isEmpty();
   }
 
+  @Test
   public void testWindows_WMIC() {
     List<ProcessInfo> infos = ProcessListUtil.parseWMICOutput(
       """
@@ -306,7 +314,7 @@ public class ProcessListUtilTest extends TestCase {
         3164L, "user3"
       ),
       null);
-    assertOrderedEquals(infos,
+    assertThat(infos).containsExactly(
                         new ProcessInfo(304, "smss.exe", "smss.exe", "", null, 0, "user1", ThreeState.UNSURE),
                         new ProcessInfo(3052, "sihost.exe", "sihost.exe", "", null, 304, "user2", ThreeState.UNSURE),
                         new ProcessInfo(3068, "taskhostw.exe {222A245B-E637-4AE9-A93F-A59CA119A75E}", "taskhostw.exe", "{222A245B-E637-4AE9-A93F-A59CA119A75E}", null, 0, "user1", ThreeState.UNSURE),
@@ -315,6 +323,7 @@ public class ProcessListUtilTest extends TestCase {
                         new ProcessInfo(3348, "\\??\\C:\\WINDOWS\\system32\\conhost.exe 0x4", "conhost.exe", "0x4", "\\??\\C:\\WINDOWS\\system32\\conhost.exe", 0, null, ThreeState.UNSURE));
   }
 
+  @Test
   public void testOnWindows_WMIC_DoNotIncludeSystemIdleProcess() {
     List<ProcessInfo> infos = ProcessListUtil.parseWMICOutput(
       """
@@ -324,19 +333,20 @@ public class ProcessListUtilTest extends TestCase {
         smss.exe                                                                                       0                                   304       \s
         """,
       Collections.emptyMap(), null);
-    assertOrderedEquals(infos,
+    assertThat(infos).containsExactly(
                         new ProcessInfo(4, "System", "System", "", null, 0),
                         new ProcessInfo(304, "smss.exe", "smss.exe", "", null, 0));
   }
 
+  @Test
   public void testWindows_WMIC_WrongFormat() {
     assertNull(ProcessListUtil.parseWMICOutput(
       "", Collections.emptyMap(), null));
     assertNull(ProcessListUtil.parseWMICOutput(
       "wrong format", Collections.emptyMap(), null));
-    assertEmpty(ProcessListUtil.parseWMICOutput(
+    assertThat(ProcessListUtil.parseWMICOutput(
       "Caption                   CommandLine                   ExecutablePath                         ParentProcessId                         ProcessId  \n",
-      Collections.emptyMap(), null));
+      Collections.emptyMap(), null)).isEmpty();
     assertNull(ProcessListUtil.parseWMICOutput(
       "smss.exe                                                                         304        \n", Collections.emptyMap(), null));
 
@@ -350,13 +360,14 @@ public class ProcessListUtilTest extends TestCase {
         Caption                   CommandLine               ExecutablePath                             XXX \s
         smss.exe                                                                                       304       \s
         """, Collections.emptyMap(), null));
-    assertEmpty(ProcessListUtil.parseWMICOutput(
+    assertThat(ProcessListUtil.parseWMICOutput(
       """
         Caption                   CommandLine               ExecutablePath                         ParentProcessId                         ProcessId \s
                                                                                                                  \s
-        """, Collections.emptyMap(), null));
+        """, Collections.emptyMap(), null)).isEmpty();
   }
 
+  @Test
   public void testWindows_TaskList() {
     List<ProcessInfo> infos = ProcessListUtil.parseListTasksOutput(
       """
@@ -368,7 +379,7 @@ public class ProcessListUtilTest extends TestCase {
         "conhost.exe","3348","Console","1","1,172 K","Unknown","VM-WINDOWS\\Anton Makeev","0:00:00","N/A"
         """,
       "VM-WINDOWS\\Anton Makeev");
-    assertOrderedEquals(infos,
+    assertThat(infos).containsExactly(
                         new ProcessInfo(304, "smss.exe", "smss.exe", "", null, -1, null, ThreeState.NO),
                         new ProcessInfo(3052, "sihost.exe", "sihost.exe", "",  null, -1, "VM-WINDOWS\\Anton Makeev", ThreeState.YES),
                         new ProcessInfo(3068, "taskhostw.exe", "taskhostw.exe", "",  null, -1, "VM-WINDOWS\\Anton Makeev", ThreeState.YES),
@@ -377,13 +388,15 @@ public class ProcessListUtilTest extends TestCase {
                         new ProcessInfo(3348, "conhost.exe", "conhost.exe", "",  null, -1, "VM-WINDOWS\\Anton Makeev", ThreeState.YES));
   }
 
+  @Test
   public void testWindows_TaskList_WrongFormat() {
-    assertEmpty(ProcessListUtil.parseListTasksOutput("", null));
+    assertThat(ProcessListUtil.parseListTasksOutput("", null)).isEmpty();
     assertNull(ProcessListUtil.parseListTasksOutput("wrong format", null));
     assertNull(ProcessListUtil.parseListTasksOutput("\"\"", null));
-    assertEmpty(ProcessListUtil.parseListTasksOutput("\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n", null));
+    assertThat(ProcessListUtil.parseListTasksOutput("\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n", null)).isEmpty();
   }
 
+  @Test
   public void testWinProcessListHelperOutputParsing() {
     List<ProcessInfo> infos = ProcessListUtil.parseWinProcessListHelperOutput(
       """
@@ -410,8 +423,7 @@ public class ProcessListUtilTest extends TestCase {
         26284L, "user1"
       ),
       null);
-    assertOrderedEquals(
-      infos,
+    assertThat(infos).containsExactly(
       new ProcessInfo(19608, "\"C:\\Users\\grahams\\AppData\\Local\\SourceTree\\app-3.1.3\\SourceTree.exe\"", "SourceTree.exe", "", null, 0, "user1", ThreeState.UNSURE),
       new ProcessInfo(12300, "\\??\\C:\\Windows\\system32\\conhost.exe 0x4", "conhost.exe", "0x4", null, 0, "user2", ThreeState.UNSURE),
       new ProcessInfo(26284,
@@ -437,6 +449,7 @@ public class ProcessListUtilTest extends TestCase {
                                                                Collections.emptyMap(), null));
   }
 
+  @Test
   public void testMacOwnership() {
     String commandOnly = """
       PID  PPID STAT COMM
@@ -451,15 +464,16 @@ public class ProcessListUtilTest extends TestCase {
 
             1 user""";
     List<ProcessInfo> infos = ProcessListUtil.parseMacOutput(commandOnly, full, users, null);
-    assertOrderedEquals(infos, new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE));
+    assertThat(infos).containsExactly(new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.UNSURE));
 
     infos = ProcessListUtil.parseMacOutput(commandOnly, full, users, "user");
-    assertOrderedEquals(infos, new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.YES));
+    assertThat(infos).containsExactly(new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.YES));
 
     infos = ProcessListUtil.parseMacOutput(commandOnly, full, users, "user2");
-    assertOrderedEquals(infos, new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.NO));
+    assertThat(infos).containsExactly(new ProcessInfo(1, "/dir/file", "file", "", "/dir/file", 0, "user", ThreeState.NO));
   }
 
+  @Test
   public void testWMICOwnership() {
     String output = """
       Caption                   CommandLine                                            ExecutablePath                                ParentProcessId                          ProcessId \s
@@ -485,6 +499,7 @@ public class ProcessListUtilTest extends TestCase {
     assertEquals(ThreeState.NO, ContainerUtil.find(infos, it -> it.getPid() == 3348).isOwnedByCurrentUser());
   }
 
+  @Test
   public void testWinProcessListHelperOwnership() {
     String output = """
       pid:19608

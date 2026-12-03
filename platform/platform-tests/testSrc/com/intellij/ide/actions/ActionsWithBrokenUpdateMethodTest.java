@@ -11,42 +11,55 @@ import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.impl.ActionManagerImpl;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 
-public class ActionsWithBrokenUpdateMethodTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@TestApplication
+public class ActionsWithBrokenUpdateMethodTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @Test
   public void testActionsUpdateMethods() {
-    ActionManagerImpl actionManager = (ActionManagerImpl)ActionManager.getInstance();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ActionManagerImpl actionManager = (ActionManagerImpl)ActionManager.getInstance();
 
-    AnActionEvent event1 = new AnActionEvent(null, DataContext.EMPTY_CONTEXT,
-                                             ActionPlaces.UNKNOWN, new Presentation(), actionManager, 0);
-    AnActionEvent event2 = new AnActionEvent(null, SimpleDataContext.getProjectContext(getProject()),
-                                             ActionPlaces.UNKNOWN, new Presentation(), actionManager, 0);
-    Utils.initUpdateSession(event1);
-    Utils.initUpdateSession(event2);
+      AnActionEvent event1 = new AnActionEvent(null, DataContext.EMPTY_CONTEXT,
+                                               ActionPlaces.UNKNOWN, new Presentation(), actionManager, 0);
+      AnActionEvent event2 = new AnActionEvent(null, SimpleDataContext.getProjectContext(projectFixture.get()),
+                                               ActionPlaces.UNKNOWN, new Presentation(), actionManager, 0);
+      Utils.initUpdateSession(event1);
+      Utils.initUpdateSession(event2);
 
-    ArrayList<String> failed = new ArrayList<>();
-    for (Iterator<AnAction> iterator = actionManager.actions(false).iterator(); iterator.hasNext(); ) {
-      AnAction action = iterator.next();
-      // check invalid getRequiredData usages
-      try {
-        action.update(event1);
-        action.update(event2);
+      ArrayList<String> failed = new ArrayList<>();
+      for (Iterator<AnAction> iterator = actionManager.actions(false).iterator(); iterator.hasNext(); ) {
+        AnAction action = iterator.next();
+        // check invalid getRequiredData usages
+        try {
+          action.update(event1);
+          action.update(event2);
 
-        if (action instanceof ActionGroup group) {
-          group.getChildren(null);
-          group.getChildren(event1);
-          group.getChildren(event2);
+          if (action instanceof ActionGroup group) {
+            group.getChildren(null);
+            group.getChildren(event1);
+            group.getChildren(event2);
+          }
+        }
+        catch (Throwable e) {
+          e.printStackTrace();
+          failed.add(String.format("%s (%s): %s", actionManager.getId(action), action.getClass().getName(), e.getMessage()));
         }
       }
-      catch (Throwable e) {
-        e.printStackTrace();
-        failed.add(String.format("%s (%s): %s", actionManager.getId(action), action.getClass().getName(), e.getMessage()));
-      }
-    }
 
-    assertEmpty("The following actions threw an error with empty DataContext: ", failed);
+      assertThat(failed).as("The following actions threw an error with empty DataContext: ").isEmpty();
+    });
   }
 }

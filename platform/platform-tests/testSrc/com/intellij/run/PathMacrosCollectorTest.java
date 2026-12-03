@@ -4,23 +4,40 @@ package com.intellij.run;
 import com.intellij.application.options.PathMacrosCollector;
 import com.intellij.application.options.PathMacrosImpl;
 import com.intellij.mock.MockApplication;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.PathMacroFilter;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.openapi.util.Disposer;
 import org.jdom.Attribute;
 import org.jdom.Element;
 import org.jdom.Text;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
-public class PathMacrosCollectorTest extends UsefulTestCase {
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-    MockApplication.setUp(getTestRootDisposable());
+public class PathMacrosCollectorTest {
+  private Disposable myDisposable;
+
+  @BeforeEach
+  void setUp() {
+    myDisposable = Disposer.newDisposable();
+    MockApplication.setUp(myDisposable);
   }
 
+  @AfterEach
+  void tearDown() {
+    if (myDisposable != null) {
+      Disposer.dispose(myDisposable);
+    }
+  }
+
+  @Test
   public void testCollectMacros() {
     Element root = new Element("root");
     root.addContent(new Text("$MACro1$ some text $macro2$ other text $MACRo3$"));
@@ -35,9 +52,10 @@ public class PathMacrosCollectorTest extends UsefulTestCase {
     root.addContent(new Text("file://$root$/some/path/just$file$name.txt"));
 
     final Set<String> macros = PathMacrosCollector.Companion.getMacroNames(root, null, () -> new PathMacrosImpl(false));
-    UsefulTestCase.assertSameElements(macros, "MACro1", "macro4", "mac_ro6", "macr.o7", "mac-ro8", "root");
+    assertThat(macros).containsExactlyInAnyOrder("MACro1", "macro4", "mac_ro6", "macr.o7", "mac-ro8", "root");
   }
 
+  @Test
   public void testWithRecursiveFilter() {
     Element root = new Element("root");
     final Element configuration = new Element("configuration");
@@ -51,9 +69,10 @@ public class PathMacrosCollectorTest extends UsefulTestCase {
                                                                       return "value".equals(attribute.getName());
                                                                     }
                                                                   }, () -> new PathMacrosImpl(false));
-    UsefulTestCase.assertSameElements(macros, "macro5", "MACRO", "root");
+    assertThat(macros).containsExactlyInAnyOrder("macro5", "MACRO", "root");
   }
 
+  @Test
   public void testWithFilter() {
     Element root = new Element("root");
     final Element testTag = new Element("test");

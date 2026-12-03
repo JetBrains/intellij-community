@@ -3,15 +3,20 @@ package com.intellij.ide.minimap
 
 import com.intellij.ide.minimap.model.MinimapLineProjection
 import com.intellij.ide.minimap.model.MinimapSourceSoftWrap
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * Pure-logic tests for [MinimapLineProjection] - the logical<->projected line mapping used by the minimap to
  * hide folded lines and expand soft-wrapped ones; this guards the arithmetic in the feature against accidental
  * breakage from unrelated changes.
  */
-class MinimapLineProjectionTest : TestCase() {
+class MinimapLineProjectionTest {
 
+  @Test
   fun testIdentityMapsEveryLineOneToOne() {
     val projection = MinimapLineProjection.identity(4)
 
@@ -25,6 +30,7 @@ class MinimapLineProjectionTest : TestCase() {
     }
   }
 
+  @Test
   fun testCollapsedRegionHidesInteriorLines() {
     // Lines 1..3 collapsed: the header line 1 stays visible, lines 2 and 3 are hidden.
     val projection = MinimapLineProjection.create(
@@ -67,6 +73,7 @@ class MinimapLineProjectionTest : TestCase() {
     assertEquals(2, region.hiddenLineCount)
   }
 
+  @Test
   fun testSoftWrapExpandsLineToMultipleProjectedLines() {
     // Line 1 spans 3 projected lines (e.g. wrapped across 3 visual rows).
     val projection = MinimapLineProjection.create(
@@ -94,6 +101,7 @@ class MinimapLineProjectionTest : TestCase() {
     assertEquals(0, projection.projectedLineSlotIndex(4))
   }
 
+  @Test
   fun testOverlappingCollapsedRegionsAreIgnored() {
     // The second region overlaps the first and must be dropped, so only lines 2..4 are hidden.
     val projection = MinimapLineProjection.create(
@@ -109,6 +117,7 @@ class MinimapLineProjectionTest : TestCase() {
     assertEquals(7, projection.projectedLineCount)
   }
 
+  @Test
   fun testSourceSoftWrapsLookup() {
     val wraps = listOf(MinimapSourceSoftWrap(startOffset = 10, indentColumns = 2))
     val projection = MinimapLineProjection.create(
@@ -122,6 +131,7 @@ class MinimapLineProjectionTest : TestCase() {
     assertNull(projection.sourceSoftWraps(0)) // no entry for this line
   }
 
+  @Test
   fun testOutOfRangeQueriesAreSafe() {
     val projection = MinimapLineProjection.identity(3)
 
@@ -138,6 +148,7 @@ class MinimapLineProjectionTest : TestCase() {
     assertEquals(0, projection.logicalLineProjectedSpan(3))
   }
 
+  @Test
   fun testEmptyAndNegativeLineCounts() {
     for (projection in listOf(MinimapLineProjection.identity(0), MinimapLineProjection.create(-5, emptyList(), emptyMap()))) {
       assertEquals(0, projection.logicalLineCount)

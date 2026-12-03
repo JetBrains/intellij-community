@@ -17,28 +17,38 @@ package com.intellij.execution.filters;
 
 import com.intellij.execution.impl.InlayProvider;
 import com.intellij.mock.MockDumbService;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class CompositeFilterTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+
+@TestApplication
+public class CompositeFilterTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private CompositeFilter myCompositeFilter;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myCompositeFilter = new CompositeFilter(new MockDumbService(getProject()));
+  @BeforeEach
+  void setUp() {
+    myCompositeFilter = new CompositeFilter(new MockDumbService(projectFixture.get()));
     myCompositeFilter.setForceUseAllFilters(false);
   }
 
+  @Test
   public void testApplyNextFilter() {
-    Assert.assertNull(applyFilter());
+    Assertions.assertNull(applyFilter());
 
     myCompositeFilter.addFilter(returnNullFilter());
-    Assert.assertNull(applyFilter());
+    Assertions.assertNull(applyFilter());
 
     myCompositeFilter.addFilter(returnContinuingResultFilter());
     notNullResultOfSize(applyFilter(), 1);
@@ -61,24 +71,27 @@ public class CompositeFilterTest extends LightPlatformTestCase {
 
   }
 
+  @Test
   public void testApplyBadFilter() {
     myCompositeFilter.addFilter(throwSOEFilter());
     try {
-      Assert.assertNull(applyFilter());
-      Assert.fail("Exception expected");
+      Assertions.assertNull(applyFilter());
+      Assertions.fail("Exception expected");
     }
     catch (Exception e) {
-      Assert.assertTrue(e.getMessage().contains("Error while applying com.intellij.execution.filters.CompositeFilterTest$"));
+      Assertions.assertTrue(e.getMessage().contains("Error while applying com.intellij.execution.filters.CompositeFilterTest$"));
     }
   }
 
+  @Test
   public void testLoneResultKeepsItsClass() {
     InlayResult inlayResult = new InlayResult();
     myCompositeFilter.addFilter((_, _) -> inlayResult);
 
-    Assert.assertSame(inlayResult, applyFilter());
+    Assertions.assertSame(inlayResult, applyFilter());
   }
 
+  @Test
   public void testMergedResultKeepsItemClass() {
     InlayResult inlayResult = new InlayResult();
     inlayResult.setNextAction(Filter.NextAction.CONTINUE_FILTERING);
@@ -87,21 +100,21 @@ public class CompositeFilterTest extends LightPlatformTestCase {
 
     Filter.Result result = applyFilter();
     notNullResultOfSize(result, 2);
-    Assert.assertNotSame(inlayResult, result);
-    Assert.assertSame(inlayResult, result.getResultItems().getFirst());
+    Assertions.assertNotSame(inlayResult, result);
+    Assertions.assertSame(inlayResult, result.getResultItems().getFirst());
   }
 
   private Filter.Result applyFilter() {
-    return myCompositeFilter.applyFilter("foo\n", 10);
+    return ReadAction.computeBlocking(() -> myCompositeFilter.applyFilter("foo\n", 10));
   }
 
   private static void notNullResultOfSize(Filter.Result object, int expected) {
-    Assert.assertNotNull(object);
+    Assertions.assertNotNull(object);
     List<Filter.ResultItem> resultItems = object.getResultItems();
-    Assert.assertEquals(expected, resultItems.size());
+    Assertions.assertEquals(expected, resultItems.size());
 
     for (Filter.ResultItem resultItem : resultItems) {
-      Assert.assertNotNull(resultItem);
+      Assertions.assertNotNull(resultItem);
     }
   }
 

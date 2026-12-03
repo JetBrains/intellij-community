@@ -18,9 +18,11 @@ import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.execution.ui.ObservableConsoleView
 import com.intellij.ide.DataManager
 import com.intellij.ide.ui.UISettings
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.editor.CaretState
 import com.intellij.openapi.editor.Editor
@@ -43,11 +45,15 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.serviceContainer.AlreadyDisposedException
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.ExtensionTestUtil.maskExtensions
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.awaitPendingNavigationAndEditorOpenIfEnabled
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.EditorTestFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerExtension
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.Alarm
@@ -56,6 +62,18 @@ import com.intellij.util.LineSeparator
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.Dispatchers
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.event.InputMethodEvent
 import java.awt.font.TextHitInfo
 import java.io.ByteArrayOutputStream
@@ -65,33 +83,40 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
+import kotlin.time.Duration.Companion.minutes
 import com.intellij.openapi.util.Pair as OpenApiPair
 
 @Suppress("SuspiciousPackagePrivateAccess")
-class ConsoleViewImplTest : LightPlatformTestCase() {
+@TestApplication
+class ConsoleViewImplTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private val project: Project
+    get() = projectFixture.get()
+
   private lateinit var console: ConsoleViewImpl
 
   private val consoleEditor: EditorEx
     get() = console.editor!! as EditorEx
 
-  public override fun setUp() {
-    super.setUp()
-    console = createConsole()
+  @BeforeEach
+  fun setUp() {
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      console = createConsole()
+    }
   }
 
-  public override fun tearDown() {
-    try {
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    if (::console.isInitialized) {
       Disposer.dispose(console)
     }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
   }
 
-  fun testClearBeforeEditorCreation() {
+  @Test
+  fun testClearBeforeEditorCreation(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val view = ConsoleViewImpl(project, true)
     Disposer.register(console, view)
     view.print("old", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -104,7 +129,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("new", view.text)
   }
 
-  fun testTypeText() {
+  @Test
+  fun testTypeText(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Initial", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
     console.clear()
@@ -114,7 +140,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals(2, console.contentSize)
   }
 
-  fun testTypeBeforeSelectionMustNotLeadToInvalidOffset() {
+  @Test
+  fun testTypeBeforeSelectionMustNotLeadToInvalidOffset(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Initial", ConsoleViewContentType.USER_INPUT)
     console.flushDeferredText()
     console.clear()
@@ -133,7 +160,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals(1, console.contentSize)
   }
 
-  fun testConsolePrintsSomethingAfterDoubleClear() {
+  @Test
+  fun testConsolePrintsSomethingAfterDoubleClear(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, testRootDisposable)
     val latch = CountDownLatch(1)
     alarm.addRequest({
@@ -150,7 +178,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("Test", console.text)
   }
 
-  fun testConsolePrintsSomethingAfterClearPrintScroll() {
+  @Test
+  fun testConsolePrintsSomethingAfterClearPrintScroll(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val alarm = Alarm(testRootDisposable)
     repeat(1000/*000*/) {
       val latch = CountDownLatch(1)
@@ -170,7 +199,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testClearAndPrintWhileAnotherClearExecution() {
+  @Test
+  fun testClearAndPrintWhileAnotherClearExecution(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     ThreadingAssertions.assertEventDispatchThread()
     repeat(100) { i ->
       // To speed up test execution, set -Dconsole.flush.delay.ms=5 to reduce ConsoleViewImpl.DEFAULT_FLUSH_DELAY
@@ -189,12 +219,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         UIUtil.dispatchAllInvocationEvents()
         TimeoutUtil.sleep(1)
       }
-      assertEquals("iteration $i", "Test", console.text)
+      assertEquals("Test", console.text, "iteration $i")
       future.get()
     }
   }
 
-  fun testTypeInEmptyConsole() {
+  @Test
+  fun testTypeInEmptyConsole(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.clear()
     console.waitAllRequests()
     EditorActionManager.getInstance()
@@ -204,7 +235,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals(1, console.contentSize)
   }
 
-  fun testTypingAfterMultipleCR() {
+  @Test
+  fun testTypingAfterMultipleCR(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val typedAction = TypedAction.getInstance()
 
     val dataContext = consoleEditor.dataContext
@@ -218,7 +250,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("System output\n12", consoleEditor.document.text)
   }
 
-  fun testCRLF() {
+  @Test
+  fun testCRLF(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.clear()
     console.print("Hello\r", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("\nWorld", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -226,13 +259,15 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("Hello\nWorld", console.text)
   }
 
-  fun testCRTypeCR() {
+  @Test
+  fun testCRTypeCR(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("\rHi\rMr\rSmith", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
     assertEquals("Smith", console.text)
   }
 
-  fun testCRTypeTearCR() {
+  @Test
+  fun testCRTypeTearCR(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Hi", ConsoleViewContentType.NORMAL_OUTPUT)
 
     console.print("\rMr\rSmith", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -240,7 +275,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("Smith", console.text)
   }
 
-  fun testCRTypeFlushCR() {
+  @Test
+  fun testCRTypeFlushCR(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Hi", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
     assertEquals("Hi", console.text)
@@ -249,7 +285,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("Smith", console.text)
   }
 
-  fun testContentSizeWhenCRReplacesDeferredLine() {
+  @Test
+  fun testContentSizeWhenCRReplacesDeferredLine(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Hello\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
     console.print("Progress 1", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -270,7 +307,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testLineRangeOnCallbackEmit() {
+  @Test
+  fun testLineRangeOnCallbackEmit(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val listener = RecordingRangeListener()
     console.addChangeListener(listener, testRootDisposable)
 
@@ -292,7 +330,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     ))
   }
 
-  fun testCaretAfterMultilineOutput() {
+  @Test
+  fun testCaretAfterMultilineOutput(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     assertCaretAt(0, 0)
     console.print("Hi", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
@@ -312,7 +351,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     return createConsole(false, project)
   }
 
-  fun testDoNotRemoveEverythingWhenOneCharIsPrintedAfterLargeText() {
+  @Test
+  fun testDoNotRemoveEverythingWhenOneCharIsPrintedAfterLargeText(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     withCycleConsoleNoFolding(1) { console: ConsoleViewImpl ->
       console.print(StringUtil.repeat("a", 5000), ConsoleViewContentType.NORMAL_OUTPUT)
       console.print("\n", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -322,7 +362,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
   }
 
   @PerformanceUnitTest
-  fun testPerformance() {
+  @Test
+  fun testPerformance(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     withCycleConsoleNoFolding(100) { console: ConsoleViewImpl ->
       Benchmark.newBenchmark("console print") {
         console.clear()
@@ -331,14 +372,18 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
           console.print("yyy\n", ConsoleViewContentType.SYSTEM_OUTPUT)
           UIUtil.dispatchAllInvocationEvents()
         }
-        LightPlatformCodeInsightTestCase.type('\n', consoleEditor, project)
+        CommandProcessor.getInstance().executeCommand(project, { EditorTestUtil.executeAction(consoleEditor, IdeActions.ACTION_EDITOR_ENTER, true) },
+                                                      "", null, consoleEditor.document)
+        awaitPendingNavigationAndEditorOpenIfEnabled(project)
         console.waitAllRequests()
-      }.start()
+      }.runAsStressTest()
+        .start("${ConsoleViewImplTest::class.java.name}.testPerformance - console print")
     }
   }
 
   @PerformanceUnitTest
-  fun testLargeConsolePerformance() {
+  @Test
+  fun testLargeConsolePerformance(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     withCycleConsoleNoFolding(UISettings.getInstance().consoleCycleBufferSizeKb) { console: ConsoleViewImpl ->
       Benchmark.newBenchmark("console print") {
         console.clear()
@@ -347,12 +392,14 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         }
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
         console.waitAllRequests()
-      }.start()
+      }.runAsStressTest()
+        .start("${ConsoleViewImplTest::class.java.name}.testLargeConsolePerformance - console print")
     }
   }
 
   @PerformanceUnitTest
-  fun testPerformanceOfMergeableTokens() {
+  @Test
+  fun testPerformanceOfMergeableTokens(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     withCycleConsoleNoFolding(1000) { console: ConsoleViewImpl ->
       Benchmark.newBenchmark("console print with mergeable tokens") {
         console.clear()
@@ -362,9 +409,10 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         UIUtil.dispatchAllInvocationEvents()
         console.waitAllRequests()
         val model = DocumentMarkupModel.forDocument(console.editor!!.document, project, true)
-        val highlighter = assertOneElement(model.allHighlighters.filter{it.isValid})
+        val highlighter = assertThat(model.allHighlighters.filter{it.isValid}).singleElement().actual()
         assertEquals(TextRange(0, console.editor!!.document.textLength), highlighter.textRange)
-      }.start()
+      }.runAsStressTest()
+        .start("${ConsoleViewImplTest::class.java.name}.testPerformanceOfMergeableTokens - console print with mergeable tokens")
     }
   }
 
@@ -380,7 +428,7 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
 
     val point = ConsoleFolding.EP_NAME.point
     (point as ExtensionPointImpl<ConsoleFolding>).maskAll(mutableListOf(), console, false)
-    assertEmpty(point.extensions)
+    assertThat(point.extensions).isEmpty()
 
     try {
       runnable.consume(console)
@@ -392,7 +440,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testBigOutputDoesntMemoryOverflow() {
+  @Test
+  fun testBigOutputDoesntMemoryOverflow(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     withCycleConsoleNoFolding(100) { console: ConsoleViewImpl ->
       repeat(10000000) { i ->
         console.print("---- $i----", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -400,7 +449,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testCanPrintUserInputFromBackground() {
+  @Test
+  fun testCanPrintUserInputFromBackground(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val future = JobScheduler.getScheduler().submit { console.print("input", ConsoleViewContentType.USER_INPUT) }
 
     while (!future.isDone) {
@@ -409,7 +459,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     future.get()
   }
 
-  fun testUserInputIsSentToProcessAfterNewLinePressed() {
+  @Test
+  fun testUserInputIsSentToProcessAfterNewLinePressed(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val testProcess = AnsiEscapeDecoderTest.createTestProcess()
     val outputStream = testProcess.outputStream as ByteArrayOutputStream
 
@@ -430,7 +481,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testUserTypingIsSentToProcessAfterNewLinePressed() {
+  @Test
+  fun testUserTypingIsSentToProcessAfterNewLinePressed(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val testProcess = AnsiEscapeDecoderTest.createTestProcess()
     val outputStream = testProcess.outputStream as ByteArrayOutputStream
 
@@ -457,7 +509,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
   }
 
 
-  fun testCompleteLinesWhenMessagesArePrintedConcurrently() {
+  @Test
+  fun testCompleteLinesWhenMessagesArePrintedConcurrently(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     assertCompleteLines("stdout ", 20000, 2, "stderr ", 20000, 3, 10)
     assertCompleteLines("stdout ", 20000, 5, "stderr ", 20000, 7, 10)
     assertCompleteLines("info: ", 20000, 11, "error: ", 20000, 13, 10)
@@ -530,7 +583,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testBackspaceDoesDeleteTheLastTypedChar() {
+  @Test
+  fun testBackspaceDoesDeleteTheLastTypedChar(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("xxxx", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("a", ConsoleViewContentType.USER_INPUT)
     console.print("b", ConsoleViewContentType.USER_INPUT)
@@ -556,7 +610,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
                                                   "", null, consoleEditor.document)
   }
 
-  fun testCRPrintCR() {
+  @Test
+  fun testCRPrintCR(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     repeat(25) { i ->
       console.print("\r" + i, ConsoleViewContentType.NORMAL_OUTPUT)
       Thread.sleep(100)
@@ -566,7 +621,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("24", console.text)
   }
 
-  fun testInputFilter() {
+  @Test
+  fun testInputFilter(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     Disposer.dispose(console) // have to re-init extensions
     val registered = mutableListOf<Pair<String?, ConsoleViewContentType?>?>()
     val crazyProvider = ConsoleInputFilterProvider { _: Project? ->
@@ -599,7 +655,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals(expectedRegisteredTokens, registered)
   }
 
-  fun testAddedAndRemovedInputFilter() {
+  @Test
+  fun testAddedAndRemovedInputFilter(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     var passThroughFilterCalls = 0
     val registered = mutableListOf<Pair<String, ConsoleViewContentType>>()
     val passThroughFilter = InputFilter { _, _ ->
@@ -631,7 +688,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals(listOf(Pair("chunk", ConsoleViewContentType.USER_INPUT)), registered)
   }
 
-  fun testConsoleDependentInputFilter() {
+  @Test
+  fun testConsoleDependentInputFilter(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     Disposer.dispose(console) // have to re-init extensions
     val filterProvider: ConsoleDependentInputFilterProvider = object : ConsoleDependentInputFilterProvider() {
       override fun getDefaultFilters(
@@ -658,7 +716,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals("!Foo!!Bar!!Baz!", console.text)
   }
 
-  fun testFailedConsoleInitializationDoesNotLeak() {
+  @Test
+  fun testFailedConsoleInitializationDoesNotLeak(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     var failedConsole: ConsoleView? = null
     val filterProvider = object : ConsoleDependentInputFilterProvider() {
       override fun getDefaultFilters(consoleView: ConsoleView, project: Project, scope: GlobalSearchScope): List<InputFilter> {
@@ -677,7 +736,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testCustomFiltersPrecedence() {
+  @Test
+  fun testCustomFiltersPrecedence(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val predefinedHyperlink = HyperlinkInfo { _: Project? -> }
     val predefinedFilter = Filter { _: String?, _: Int -> Filter.Result(0, 1, predefinedHyperlink) }
     val customHyperlink = HyperlinkInfo { _: Project? -> }
@@ -704,7 +764,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertEquals(customHyperlink, hyperlinks.getHyperlinkAt(10))
   }
 
-  fun testSeveralUpdatesDoNotProduceDuplicateHyperlinks() {
+  @Test
+  fun testSeveralUpdatesDoNotProduceDuplicateHyperlinks(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val customHyperlink = HyperlinkInfo { _: Project? -> }
     val customFilter = Filter { _: String?, _: Int ->
       TimeUnit.MILLISECONDS.sleep(100)
@@ -723,6 +784,7 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
   }
 
 
+  @Test
   fun testExpirableTokenProvider() {
     val tokenProvider = ExpirableTokenProvider()
     val token1 = tokenProvider.createExpirable()
@@ -736,7 +798,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertFalse(token2.isExpired())
   }
 
-  fun testNotHighlightedWhenExpired() {
+  @Test
+  fun testNotHighlightedWhenExpired(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val customHyperlink = HyperlinkInfo { _: Project? -> }
     val customFilter = Filter { _: String?, _: Int ->
       TimeUnit.MILLISECONDS.sleep(500)
@@ -756,7 +819,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     // ^-- highlighted when no expiration
   }
 
-  fun testBackspaceDeletesPreviousOutput() {
+  @Test
+  fun testBackspaceDeletesPreviousOutput(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     assertPrintedText(arrayOf("Test", "\b"), "Tes")
     assertPrintedText(arrayOf("Test", "\b", "\b"), "Te")
     assertPrintedText(arrayOf("Hello", "\b\b\b\b", "allo"), "Hallo")
@@ -793,7 +857,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
   }
 
   @PerformanceUnitTest
-  fun testBackspacePerformance() {
+  @Test
+  fun testBackspacePerformance(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val nCopies = 10000
     val `in` = StringUtil.repeat("\na\nb\bc", nCopies)
     Benchmark.newBenchmark("print newlines with backspace") {
@@ -807,10 +872,12 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         console.waitAllRequests()
         assertEquals(printCount.toLong() * nCopies * "\na\nc".length, console.contentSize.toLong())
       }
-    }.start()
+    }.runAsStressTest()
+      .start("${ConsoleViewImplTest::class.java.name}.testBackspacePerformance - print newlines with backspace")
   }
 
-  fun testBackspaceChangesHighlightingRanges1() {
+  @Test
+  fun testBackspaceChangesHighlightingRanges1(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Starting\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("Hello", ConsoleViewContentType.ERROR_OUTPUT)
     console.print("\b\b\b\bDone", ConsoleViewContentType.SYSTEM_OUTPUT)
@@ -825,7 +892,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     )
   }
 
-  fun testBackspaceChangesHighlightingRanges2() {
+  @Test
+  fun testBackspaceChangesHighlightingRanges2(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Ready\n\bSet\b\b\b\b\bSteady\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("\b\b\bGo", ConsoleViewContentType.ERROR_OUTPUT)
     console.print("token1", ConsoleViewContentType.SYSTEM_OUTPUT)
@@ -846,7 +914,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     )
   }
 
-  fun testBackspaceChangesHighlightingRanges3() {
+  @Test
+  fun testBackspaceChangesHighlightingRanges3(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.print("Test1\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("Test2", ConsoleViewContentType.SYSTEM_OUTPUT)
     console.print("\b\b\b\b\b\b", ConsoleViewContentType.ERROR_OUTPUT)
@@ -858,7 +927,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     )
   }
 
-  fun testSimpleFoldGrows() {
+  @Test
+  fun testSimpleFoldGrows(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", false) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -869,12 +939,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.flushDeferredText()
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(1 to 3, region.lines)
   }
 
-  fun testTwoRegions() {
+  @Test
+  fun testTwoRegions(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", false) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -885,52 +956,55 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.flushDeferredText()
 
     val regions = consoleEditor.foldingModel.allFoldRegions
-    assertSize(2, regions)
+    assertThat(regions).hasSize(2)
   }
 
-  fun testEndedFoldKeptAsIs() {
+  @Test
+  fun testEndedFoldKeptAsIs(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", false) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("1 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(1)
 
     console.print("2 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(1 to 1, region.lines)
   }
 
-  fun testFoldsAttachingAtTheBeginning() {
+  @Test
+  fun testFoldsAttachingAtTheBeginning(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", true) {})
 
     console.print("0 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("1 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(0 to 1, region.lines)
   }
 
-  fun testSubsequentFoldsAreCombined() {
+  @Test
+  fun testSubsequentFoldsAreCombined(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", true) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("1 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(1)
 
     console.print("2 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("3 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(0 to 2, region.lines)
 
@@ -938,23 +1012,24 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("5 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertSize(2, consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(2)
   }
 
-  fun testSubsequentNonAttachedFoldsAreCombined() {
+  @Test
+  fun testSubsequentNonAttachedFoldsAreCombined(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", false) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("1 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(1)
 
     console.print("2 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("3 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(1 to 2, region.lines)
 
@@ -962,20 +1037,21 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("5 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertSize(2, consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(2)
   }
 
-  fun testSubsequentExpandedFoldsAreCombined() {
+  @Test
+  fun testSubsequentExpandedFoldsAreCombined(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", true) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("1 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(1)
 
     consoleEditor.foldingModel.runBatchFoldingOperation {
-      val firstRegion = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+      val firstRegion = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
       firstRegion.setExpanded(true)
     }
 
@@ -983,7 +1059,7 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("3 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(0 to 2, region.lines)
 
@@ -992,12 +1068,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.flushDeferredText()
 
     val regions = consoleEditor.foldingModel.allFoldRegions
-    assertSize(2, regions)
+    assertThat(regions).hasSize(2)
     assertTrue(regions[0].isExpanded())
     assertFalse(regions[1].isExpanded())
   }
 
-  fun testClearPrintConsoleSizeConsistency() {
+  @Test
+  fun testClearPrintConsoleSizeConsistency(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     withCycleConsoleNoFolding(1000) { consoleView: ConsoleViewImpl ->
       val text = "long text"
       consoleView.print(text, ConsoleViewContentType.SYSTEM_OUTPUT)
@@ -1011,17 +1088,18 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testSubsequentExpandedNonAttachedFoldsAreCombined() {
+  @Test
+  fun testSubsequentExpandedNonAttachedFoldsAreCombined(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("FOO", false) {})
 
     console.print("0 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("1 FOO a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(1)
 
     consoleEditor.foldingModel.runBatchFoldingOperation {
-      val firstRegion = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+      val firstRegion = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
       firstRegion.setExpanded(true)
     }
 
@@ -1029,7 +1107,7 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("3 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (FOO)", region.placeholderText)
     assertEquals(1 to 2, region.lines)
 
@@ -1038,12 +1116,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.flushDeferredText()
 
     val regions = consoleEditor.foldingModel.allFoldRegions
-    assertSize(2, regions)
+    assertThat(regions).hasSize(2)
     assertTrue(regions[0].isExpanded())
     assertFalse(regions[1].isExpanded())
   }
 
-  fun testSimpleNestedFolds() {
+  @Test
+  fun testSimpleNestedFolds(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("OUTER", false, nestingPriority = 20) {})
     registerFoldingExtension(object : FakeConsoleFolding("INNER", false, nestingPriority = 10) {})
 
@@ -1052,7 +1131,7 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("2 OUTER INNER a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    assertSize(2, consoleEditor.foldingModel.allFoldRegions)
+    assertThat(consoleEditor.foldingModel.allFoldRegions).hasSize(2)
 
     console.print("3 OUTER INNER a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.print("4 OUTER a\n", ConsoleViewContentType.NORMAL_OUTPUT)
@@ -1069,7 +1148,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         .toSet())
   }
 
-  fun testBreakingNestedFolds() {
+  @Test
+  fun testBreakingNestedFolds(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("OUTER", false, nestingPriority = 20) {})
     registerFoldingExtension(object : FakeConsoleFolding("INNER", false, nestingPriority = 10) {})
 
@@ -1095,7 +1175,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         .toSet())
   }
 
-  fun testConflictingSingleLineIdenticalFolds() {
+  @Test
+  fun testConflictingSingleLineIdenticalFolds(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("OUTER", false, nestingPriority = 20) {})
     registerFoldingExtension(object : FakeConsoleFolding("INNER", false, nestingPriority = 10) {})
 
@@ -1104,12 +1185,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("2 a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (OUTER)", region.placeholderText)
     assertEquals(1 to 1, region.lines)
   }
 
-  fun testConflictingSingleLineFoldsReversedExtensionsOrder() {
+  @Test
+  fun testConflictingSingleLineFoldsReversedExtensionsOrder(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("INNER", false, nestingPriority = 10) {})
     registerFoldingExtension(object : FakeConsoleFolding("OUTER", false, nestingPriority = 20) {})
 
@@ -1118,12 +1200,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     console.print("2 a\n", ConsoleViewContentType.NORMAL_OUTPUT)
     console.flushDeferredText()
 
-    val region = assertOneElement(consoleEditor.foldingModel.allFoldRegions)
+    val region = assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual()
     assertEquals("folded (OUTER)", region.placeholderText)
     assertEquals(1 to 1, region.lines)
   }
 
-  fun testConflictingStartOfNestingFolds1() {
+  @Test
+  fun testConflictingStartOfNestingFolds1(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("OUTER", attachedToThePreviousLine = false, nestingPriority = 20) {})
     registerFoldingExtension(object : FakeConsoleFolding("INNER", attachedToThePreviousLine = true, nestingPriority = 10) {})
 
@@ -1145,7 +1228,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
         .toSet())
   }
 
-  fun testConflictingStartOfNestingFolds2() {
+  @Test
+  fun testConflictingStartOfNestingFolds2(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     registerFoldingExtension(object : FakeConsoleFolding("OUTER", attachedToThePreviousLine = true, nestingPriority = 20) {})
     registerFoldingExtension(object : FakeConsoleFolding("INNER", attachedToThePreviousLine = false, nestingPriority = 10) {})
 
@@ -1218,7 +1302,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     val myContentType: ConsoleViewContentType
   )
 
-  fun testTypingMustLeadToMergedUserInputTokensAtTheDocumentEnd() {
+  @Test
+  fun testTypingMustLeadToMergedUserInputTokensAtTheDocumentEnd(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.type(consoleEditor, "/")
     console.flushDeferredText()
     assertEquals("/", console.text)
@@ -1234,7 +1319,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     )
   }
 
-  fun testComputeTextToSendWithSnapshotHighlighters() {
+  @Test
+  fun testComputeTextToSendWithSnapshotHighlighters(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     Disposer.dispose(console)
     RangeMarkersImpl.usePMarkerImplementationIn<RuntimeException> {
       console = createConsole() // otherwise the console might be created with old tree RangeMarkers and now will try to create more snapshot-based RangeMarkers and fail
@@ -1250,7 +1336,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testEnterDuringTypingMustSeparateUserInputTokens() {
+  @Test
+  fun testEnterDuringTypingMustSeparateUserInputTokens(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     console.type(consoleEditor, "2")
     console.flushDeferredText()
     assertEquals("2", console.text)
@@ -1272,7 +1359,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     )
   }
 
-  fun testInputMethodComposedTextIsShownAsInlayUntilCommit() {
+  @Test
+  fun testInputMethodComposedTextIsShownAsInlayUntilCommit(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val initialText = "foo"
     console.type(consoleEditor, initialText)
     console.flushDeferredText()
@@ -1292,7 +1380,8 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
     assertNoComposedText()
   }
 
-  fun testInputMethodComposingKeepsSelectionUntilCommit() {
+  @Test
+  fun testInputMethodComposingKeepsSelectionUntilCommit(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val initialText = "foo"
     console.type(consoleEditor, initialText)
     console.flushDeferredText()
@@ -1335,13 +1424,13 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
 
   /** Checks that [expected] is the only composed text on screen and that it is shown at the caret. */
   private fun assertComposedText(expected: String) {
-    val inlay = assertOneElement(inputMethodInlays())
+    val inlay = assertThat(inputMethodInlays()).singleElement().actual()
     assertEquals(consoleEditor.caretModel.offset, inlay.offset)
-    assertEquals(expected, assertInstanceOf(inlay.renderer, InputMethodInlayRenderer::class.java).text)
+    assertEquals(expected, assertInstanceOf(InputMethodInlayRenderer::class.java, inlay.renderer).text)
   }
 
   private fun assertNoComposedText() {
-    assertEmpty(inputMethodInlays())
+    assertThat(inputMethodInlays()).isEmpty()
   }
 
   private fun assertText(expected: String) {
@@ -1353,6 +1442,10 @@ class ConsoleViewImplTest : LightPlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
+    private val TEST_TIMEOUT = 2.minutes
+
     @JvmStatic
     fun createConsole(usePredefinedMessageFilter: Boolean, project: Project): ConsoleViewImpl {
       val console = ConsoleViewImpl(project,

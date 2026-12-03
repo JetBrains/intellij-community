@@ -8,6 +8,7 @@ import com.intellij.ide.fileTemplates.FileTemplatesScheme;
 import com.intellij.ide.fileTemplates.InternalTemplateBean;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.idea.TestFor;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.DefaultLogger;
 import com.intellij.openapi.extensions.DefaultPluginDescriptor;
@@ -18,10 +19,17 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.io.NioFiles;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.io.PathKt;
 import org.jdom.Element;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,74 +39,92 @@ import java.util.Arrays;
 import java.util.List;
 
 import static com.intellij.testFramework.TestLoggerKt.assertErrorLogged;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Dmitry Avdeev
  */
-public class LightFileTemplatesTest extends LightPlatformTestCase {
+@TestApplication
+public class LightFileTemplatesTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private static final String TEST_TEMPLATE_TXT = "testTemplate.txt";
   private static final String HI_THERE = "hi there";
 
+  @Test
   public void testSchemas() {
-    assertEquals(FileTemplatesScheme.DEFAULT, myTemplateManager.getCurrentScheme());
+    assertEquals(FileTemplatesScheme.DEFAULT, templateManager().getCurrentScheme());
 
-    FileTemplate template = myTemplateManager.getTemplate(TEST_TEMPLATE_TXT);
+    FileTemplate template = templateManager().getTemplate(TEST_TEMPLATE_TXT);
     assertEquals(HI_THERE, template.getText());
     String newText = "good bye";
     template.setText(newText);
-    assertEquals(newText, myTemplateManager.getTemplate(TEST_TEMPLATE_TXT).getText());
+    assertEquals(newText, templateManager().getTemplate(TEST_TEMPLATE_TXT).getText());
 
-    myTemplateManager.setCurrentScheme(myTemplateManager.getProjectScheme());
-    assertEquals(HI_THERE, myTemplateManager.getTemplate(TEST_TEMPLATE_TXT).getText());
+    templateManager().setCurrentScheme(templateManager().getProjectScheme());
+    assertEquals(HI_THERE, templateManager().getTemplate(TEST_TEMPLATE_TXT).getText());
 
-    myTemplateManager.setCurrentScheme(FileTemplatesScheme.DEFAULT);
-    assertEquals(newText, myTemplateManager.getTemplate(TEST_TEMPLATE_TXT).getText());
+    templateManager().setCurrentScheme(FileTemplatesScheme.DEFAULT);
+    assertEquals(newText, templateManager().getTemplate(TEST_TEMPLATE_TXT).getText());
   }
 
+  @Test
   public void testDefaultProject() {
     Project defaultProject = ProjectManager.getInstance().getDefaultProject();
     assertNull(FileTemplateManager.getInstance(defaultProject).getProjectScheme());
   }
 
+  @Test
   public void testConfigurable() {
-    AllFileTemplatesConfigurable configurable = new AllFileTemplatesConfigurable(getProject());
-    try {
-      configurable.createComponent();
-      configurable.reset();
-    }
-    finally {
-      configurable.disposeUIResources();
-    }
+    EdtTestUtil.runInEdtAndWait(() -> {
+      AllFileTemplatesConfigurable configurable = new AllFileTemplatesConfigurable(projectFixture.get());
+      try {
+        configurable.createComponent();
+        configurable.reset();
+      }
+      finally {
+        configurable.disposeUIResources();
+      }
+    });
   }
 
+  @Test
   public void testSaveFileAsTemplate() {
-    AllFileTemplatesConfigurable configurable = new AllFileTemplatesConfigurable(getProject());
-    try {
-      configurable.createComponent();
-      configurable.reset();
-      FileTemplate template = configurable.createTemplate("foo", "bar", "hey", false);
-      assertTrue(configurable.isModified());
-      List<FileTemplate> templates = configurable.getTabs()[0].getTemplates();
-      assertTrue(templates.contains(template));
-      configurable.changeScheme(myTemplateManager.getProjectScheme());
-      assertTrue(configurable.isModified());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      AllFileTemplatesConfigurable configurable = new AllFileTemplatesConfigurable(projectFixture.get());
+      try {
+        configurable.createComponent();
+        configurable.reset();
+        FileTemplate template = configurable.createTemplate("foo", "bar", "hey", false);
+        assertTrue(configurable.isModified());
+        List<FileTemplate> templates = configurable.getTabs()[0].getTemplates();
+        assertTrue(templates.contains(template));
+        configurable.changeScheme(templateManager().getProjectScheme());
+        assertTrue(configurable.isModified());
 //      assertEquals(templates.length, configurable.getTabs()[0].getTemplates().length);
 //      assertTrue(ArrayUtil.contains(template, configurable.getTabs()[0].getTemplates()));
-    }
-    finally {
-      configurable.disposeUIResources();
-    }
+      }
+      finally {
+        configurable.disposeUIResources();
+      }
+    });
   }
 
-  public void testPreserveCustomTemplates() throws Exception {
-    myTemplateManager.addTemplate("foo", "txt");
-    myTemplateManager.setTemplates(FileTemplateManager.DEFAULT_TEMPLATES_CATEGORY, Arrays.asList(myTemplateManager.getAllTemplates()));
-    assertNotNull(myTemplateManager.getTemplate("foo.txt"));
+  @Test
+  public void testPreserveCustomTemplates(TestInfo testInfo, @TestDisposable Disposable disposable) throws Exception {
+    templateManager().addTemplate("foo", "txt");
+    templateManager().setTemplates(FileTemplateManager.DEFAULT_TEMPLATES_CATEGORY, Arrays.asList(templateManager().getAllTemplates()));
+    assertNotNull(templateManager().getTemplate("foo.txt"));
 
-    Path tempDir = Files.createTempDirectory(getClass().getSimpleName() + '_' + getTestName(true) + '_');
+    Path tempDir = Files.createTempDirectory(getClass().getSimpleName() + '_' + PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true) + '_');
     try {
-      Project project = PlatformTestUtil.loadAndOpenProject(tempDir, getTestRootDisposable());
+      Project project = PlatformTestUtil.loadAndOpenProject(tempDir, disposable);
       assertNotNull(project);
       assertNotNull(FileTemplateManager.getInstance(project).getTemplate("foo.txt"));
     }
@@ -107,10 +133,11 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
     }
   }
 
-  public void testSurviveOnProjectReopen() throws Exception {
+  @Test
+  public void testSurviveOnProjectReopen(@TestDisposable Disposable disposable) throws Exception {
     Path foo = Files.createTempDirectory("surviveOnProjectReopen");
-    Project project = PlatformTestUtil.loadAndOpenProject(foo, getTestRootDisposable());
-    Disposer.register(getTestRootDisposable(), () -> PathKt.delete(foo));
+    Project project = PlatformTestUtil.loadAndOpenProject(foo, disposable);
+    Disposer.register(disposable, () -> PathKt.delete(foo));
     String newText = "good bye";
     try {
       FileTemplateManager manager = FileTemplateManager.getInstance(project);
@@ -126,7 +153,7 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
       PlatformTestUtil.forceCloseProjectWithoutSaving(project);
     }
 
-    Project reloaded = PlatformTestUtil.loadAndOpenProject(foo, getTestRootDisposable());
+    Project reloaded = PlatformTestUtil.loadAndOpenProject(foo, disposable);
     FileTemplateManager manager = FileTemplateManager.getInstance(reloaded);
     assertThat(manager.getCurrentScheme()).isEqualTo(manager.getProjectScheme());
     //manager.setCurrentScheme(FileTemplatesScheme.DEFAULT);
@@ -134,10 +161,11 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
     assertThat(manager.getTemplate(TEST_TEMPLATE_TXT).getText()).isEqualTo(newText);
   }
 
-  public void testAddRemoveShared() throws Exception {
-    Path tempDir = Files.createTempDirectory(getClass().getSimpleName() + '_' + getTestName(true) + '_');
+  @Test
+  public void testAddRemoveShared(TestInfo testInfo, @TestDisposable Disposable disposable) throws Exception {
+    Path tempDir = Files.createTempDirectory(getClass().getSimpleName() + '_' + PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true) + '_');
     try {
-      Project project = PlatformTestUtil.loadAndOpenProject(tempDir, getTestRootDisposable());
+      Project project = PlatformTestUtil.loadAndOpenProject(tempDir, disposable);
       assertThat(project).isNotNull();
       FileTemplateManager manager = FileTemplateManager.getInstance(project);
       manager.setCurrentScheme(manager.getProjectScheme());
@@ -176,26 +204,28 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testRemoveTemplate() {
-    FileTemplate[] before = myTemplateManager.getAllTemplates();
+    FileTemplate[] before = templateManager().getAllTemplates();
     try {
-      FileTemplate template = myTemplateManager.getTemplate(TEST_TEMPLATE_TXT);
-      myTemplateManager.removeTemplate(template);
-      assertNull(myTemplateManager.getTemplate(TEST_TEMPLATE_TXT));
-      myTemplateManager.setCurrentScheme(myTemplateManager.getProjectScheme());
-      assertNotNull(myTemplateManager.getTemplate(TEST_TEMPLATE_TXT));
-      myTemplateManager.setCurrentScheme(FileTemplatesScheme.DEFAULT);
-      assertNull(myTemplateManager.getTemplate(TEST_TEMPLATE_TXT));
+      FileTemplate template = templateManager().getTemplate(TEST_TEMPLATE_TXT);
+      templateManager().removeTemplate(template);
+      assertNull(templateManager().getTemplate(TEST_TEMPLATE_TXT));
+      templateManager().setCurrentScheme(templateManager().getProjectScheme());
+      assertNotNull(templateManager().getTemplate(TEST_TEMPLATE_TXT));
+      templateManager().setCurrentScheme(FileTemplatesScheme.DEFAULT);
+      assertNull(templateManager().getTemplate(TEST_TEMPLATE_TXT));
     }
     finally {
-      myTemplateManager.setTemplates(FileTemplateManager.DEFAULT_TEMPLATES_CATEGORY, Arrays.asList(before));
-      myTemplateManager.setCurrentScheme(myTemplateManager.getProjectScheme());
-      myTemplateManager.setTemplates(FileTemplateManager.DEFAULT_TEMPLATES_CATEGORY, Arrays.asList(before));
+      templateManager().setTemplates(FileTemplateManager.DEFAULT_TEMPLATES_CATEGORY, Arrays.asList(before));
+      templateManager().setCurrentScheme(templateManager().getProjectScheme());
+      templateManager().setTemplates(FileTemplateManager.DEFAULT_TEMPLATES_CATEGORY, Arrays.asList(before));
     }
   }
 
+  @Test
   public void testSaveReformatCode() {
-    FileTemplate template = myTemplateManager.getTemplate(TEST_TEMPLATE_TXT);
+    FileTemplate template = templateManager().getTemplate(TEST_TEMPLATE_TXT);
     assertTrue(template.isReformatCode());
     template.setReformatCode(false);
 
@@ -207,9 +237,10 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
       .writeElement(element));
   }
 
+  @Test
   public void testDoNotSaveDefaults() {
-    assertFalse(((FileTemplateBase)myTemplateManager.getTemplate(TEST_TEMPLATE_TXT)).isLiveTemplateEnabledByDefault());
-    FileTemplateBase template = (FileTemplateBase)myTemplateManager.getTemplate("templateWithLiveTemplate.txt");
+    assertFalse(((FileTemplateBase)templateManager().getTemplate(TEST_TEMPLATE_TXT)).isLiveTemplateEnabledByDefault());
+    FileTemplateBase template = (FileTemplateBase)templateManager().getTemplate("templateWithLiveTemplate.txt");
     assertTrue(template.isLiveTemplateEnabledByDefault());
     FileTemplateSettings settings = ApplicationManager.getApplication().getService(ExportableFileTemplateSettings.class);
     assertEquals(0, settings.getState().getContentSize());
@@ -220,23 +251,24 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
     assertEquals(0, settings.getState().getContentSize());
   }
 
-  public void testInternalTemplatePlugin() {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+  @Test
+  public void testInternalTemplatePlugin(@TestDisposable Disposable disposable) {
+    DefaultLogger.disableStderrDumping(disposable);
     ExtensionPoint<InternalTemplateBean> point = InternalTemplateBean.EP_NAME.getPoint();
     InternalTemplateBean bean = new InternalTemplateBean();
     bean.name = "Unknown";
-    point.registerExtension(bean, new DefaultPluginDescriptor("testInternalTemplatePlugin"), getTestRootDisposable());
-    Throwable e = assertErrorLogged(Throwable.class, () -> myTemplateManager.getInternalTemplates());
+    point.registerExtension(bean, new DefaultPluginDescriptor("testInternalTemplatePlugin"), disposable);
+    Throwable e = assertErrorLogged(Throwable.class, () -> templateManager().getInternalTemplates());
     assertThat(e.getMessage()).isEqualTo("Template not found: Unknown [Plugin: testInternalTemplatePlugin]");
     assertThat(((PluginException)e).getPluginId().getIdString()).isEqualTo("testInternalTemplatePlugin");
   }
 
   public void _testMultiFile() {
-    FileTemplate template = myTemplateManager.addTemplate("foo", "txt");
+    FileTemplate template = templateManager().addTemplate("foo", "txt");
     CustomFileTemplate child =
-      (CustomFileTemplate)myTemplateManager.addTemplate("foo.txt" + FileTemplateBase.TEMPLATE_CHILDREN_SUFFIX + "1", "txt");
+      (CustomFileTemplate)templateManager().addTemplate("foo.txt" + FileTemplateBase.TEMPLATE_CHILDREN_SUFFIX + "1", "txt");
     template.setChildren(new FileTemplate[]{child});
-    myTemplateManager.saveAllTemplates();
+    templateManager().saveAllTemplates();
     FTManager ftManager = ProjectManager.getInstance().getDefaultProject().getService(FileTemplateSettings.class).getDefaultTemplatesManager();
     ftManager.getTemplates().clear();
     ftManager.loadCustomizedContent();
@@ -247,8 +279,9 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
     assertNotNull(t);
   }
 
+  @Test
   public void testMultiFileSettings() {
-    FileTemplate template = myTemplateManager.getTemplate(TEST_TEMPLATE_TXT);
+    FileTemplate template = templateManager().getTemplate(TEST_TEMPLATE_TXT);
     CustomFileTemplate child = new CustomFileTemplate("child", "txt");
     child.setFileName("child");
     template.setChildren(new FileTemplate[]{child});
@@ -263,8 +296,9 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
   }
 
   @TestFor(issues = "IJPL-155675")
-  public void testLoadWithChildren() throws IOException {
-    Path tempDir = Files.createTempDirectory(getClass().getSimpleName() + '_' + getTestName(true) + '_');
+  @Test
+  public void testLoadWithChildren(TestInfo testInfo) throws IOException {
+    Path tempDir = Files.createTempDirectory(getClass().getSimpleName() + '_' + PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true) + '_');
     final String templateName = "My Text Template";
     try {
       CustomFileTemplate template = new CustomFileTemplate(templateName, "txt");
@@ -280,34 +314,26 @@ public class LightFileTemplatesTest extends LightPlatformTestCase {
       ftManager.loadCustomizedContent();
       FileTemplateBase loadedTemplate = ftManager.getTemplate(template.getFileName());
       assertNotNull(loadedTemplate);
-      assertEquals("Should have exactly one child", 1, loadedTemplate.getChildren().length);
+      assertEquals(1, loadedTemplate.getChildren().length, "Should have exactly one child");
     }
     finally {
       NioFiles.deleteRecursively(tempDir);
     }
   }
 
-  private FileTemplateManagerImpl myTemplateManager;
+  private static FileTemplateManagerImpl templateManager() {
+    return FileTemplateManagerImpl.getInstanceImpl(projectFixture.get());
+  }
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myTemplateManager = FileTemplateManagerImpl.getInstanceImpl(getProject());
-    FileTemplate template = myTemplateManager.getTemplate(TEST_TEMPLATE_TXT);
+  @BeforeEach
+  void setUp() {
+    FileTemplate template = templateManager().getTemplate(TEST_TEMPLATE_TXT);
     ((BundledFileTemplate)template).revertToDefaults();
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      myTemplateManager.setCurrentScheme(FileTemplatesScheme.DEFAULT);
-      PropertiesComponent.getInstance().unsetValue("FileTemplates.SelectedTemplate");
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    templateManager().setCurrentScheme(FileTemplatesScheme.DEFAULT);
+    PropertiesComponent.getInstance().unsetValue("FileTemplates.SelectedTemplate");
   }
 }

@@ -8,6 +8,7 @@ import com.intellij.execution.filters.HyperlinkInfo
 import com.intellij.execution.process.ConsoleHighlighter
 import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
@@ -24,19 +25,29 @@ import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Expirable
 import com.intellij.openapi.util.TextRange
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.JBColor
 import com.intellij.util.text.allOccurrencesOf
-import junit.framework.TestCase.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import org.junit.Assume
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.awt.Font
 import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
@@ -44,10 +55,16 @@ import java.util.concurrent.TimeoutException
 import kotlin.test.assertFalse
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(Parameterized::class)
-class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boolean) : BasePlatformTestCase() {
+@TestApplication
+@ParameterizedClass(name = "trackDocumentChangesManually: {0}")
+@MethodSource("trackDocumentChangesManuallyValues")
+class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boolean) {
+
+  private val project: Project
+    get() = projectFixture.get()
 
   private lateinit var editor: Editor
 
@@ -57,17 +74,27 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   private val document: Document
     get() = editor.document
 
-  @Before
+  @BeforeEach
   fun init() {
-    editor = EditorFactory.getInstance().createEditor(DocumentImpl("", true), project)
-    Disposer.register(testRootDisposable) {
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      editor = EditorFactory.getInstance().createEditor(DocumentImpl("", true), project)
+    }
+  }
+
+  @AfterEach
+  fun releaseEditor(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    if (::editor.isInitialized) {
       EditorFactory.getInstance().releaseEditor(editor)
     }
   }
 
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
+    private val TEST_TIMEOUT = 1.minutes
+
     @JvmStatic
-    @Parameterized.Parameters(name = "trackDocumentChangesManually: {0}")
     fun trackDocumentChangesManuallyValues(): List<Boolean> = listOf(true, false)
   }
 
@@ -87,7 +114,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test custom hyperlinks survive clearing`() {
+  fun `test custom hyperlinks survive clearing`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val customLinkText = "custom-link"
     val standardLinkText = "standard-link"
     document.setText("""
@@ -109,13 +136,13 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     hyperlinkSupport.clearHyperlinks(0, document.textLength)
 
-    assertEmpty(collectAllHyperlinks())
+    assertThat(collectAllHyperlinks()).isEmpty()
     assertAllInvalid(hyperlinks)
     assertValid(customHyperlink)
   }
 
   @Test
-  fun `test custom highlightings survive clearing`() {
+  fun `test custom highlightings survive clearing`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val customHighlightingText = "custom-highlighting"
     val standardHighlightingText = "standard-highlighting"
     document.setText("""
@@ -137,13 +164,13 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     hyperlinkSupport.clearHyperlinks(0, document.textLength)
 
-    assertEmpty(collectAllHighlightings())
+    assertThat(collectAllHighlightings()).isEmpty()
     assertAllInvalid(highlightings)
     assertValid(customHighlighting)
   }
 
   @Test
-  fun `test custom inlays survive clearing`() {
+  fun `test custom inlays survive clearing`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val customInlayText = "custom-inlay"
     val standardInlayText = "standard-inlay"
     document.setText("""
@@ -162,13 +189,13 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     hyperlinkSupport.clearHyperlinks(0, document.textLength)
 
-    assertEmpty(collectAllInlays())
+    assertThat(collectAllInlays()).isEmpty()
     assertAllInlaysInvalid(inlays)
     assertValid(customInlay)
   }
 
   @Test
-  fun `test hyperlinks and inlays`() {
+  fun `test hyperlinks and inlays`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val hyperlinkText = "my-hyperlink"
     val inlayText = "my-inlay"
     document.setText("""
@@ -188,13 +215,13 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     hyperlinkSupport.clearHyperlinks(0, document.textLength)
 
-    assertEmpty(collectAllInlays())
+    assertThat(collectAllInlays()).isEmpty()
     assertAllInvalid(hyperlinks)
     assertAllInlaysInvalid(inlays)
   }
 
   @Test
-  fun `test hyperlinks, inlays and highlightings`() {
+  fun `test hyperlinks, inlays and highlightings`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val hyperlinkText = "my-hyperlink"
     val inlayText = "my-inlay"
     val highlightingText = "my-highlighting"
@@ -218,14 +245,14 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     hyperlinkSupport.clearHyperlinks(0, document.textLength)
 
-    assertEmpty(collectAllInlays())
+    assertThat(collectAllInlays()).isEmpty()
     assertAllInvalid(hyperlinks)
     assertAllInlaysInvalid(inlays)
     assertAllInvalid(highlightings)
   }
 
   @Test
-  fun `test clearing adjacent links separated by space`() {
+  fun `test clearing adjacent links separated by space`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val fooLinkText = "foo"
     val barLinkText = "bar"
     document.setText("$fooLinkText $barLinkText")
@@ -243,11 +270,11 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
     assertEquals(listOf(expectedBarLinkRange), collectAllHyperlinks().map { it.textRange })
 
     hyperlinkSupport.clearHyperlinks(expectedBarLinkRange.startOffset, expectedBarLinkRange.startOffset)
-    assertEmpty(collectAllHyperlinks())
+    assertThat(collectAllHyperlinks()).isEmpty()
   }
 
   @Test
-  fun `test clearing adjacent links`() {
+  fun `test clearing adjacent links`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val fooLinkText = "foo"
     val barLinkText = "bar"
     document.setText("$fooLinkText$barLinkText")
@@ -263,11 +290,11 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     // TODO make endOffset exclusive for hyperlinks/highlightings to avoid removing adjacent links, like it's happening here:
     hyperlinkSupport.clearHyperlinks(expectedFooLinkRange.startOffset, expectedFooLinkRange.endOffset)
-    assertEmpty(collectAllHyperlinks())
+    assertThat(collectAllHyperlinks()).isEmpty()
   }
 
   @Test
-  fun `test inclusive endOffset`() {
+  fun `test inclusive endOffset`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val fooLinkText = "foo"
     document.setText(fooLinkText)
 
@@ -275,22 +302,22 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
     hyperlinkSupport.highlightHyperlinksLater(MyHyperlinkFilter(fooLinkText), 0, 0, eternal())
     assertEquals(listOf(expectedFooRange), collectAllHyperlinks().map { it.textRange })
     hyperlinkSupport.clearHyperlinks(expectedFooRange.endOffset, expectedFooRange.endOffset)
-    assertEmpty(collectAllHyperlinks())
+    assertThat(collectAllHyperlinks()).isEmpty()
 
     hyperlinkSupport.highlightHyperlinksLater(MyHighlightingFilter(fooLinkText), 0, 0, eternal())
     assertEquals(listOf(expectedFooRange), collectAllHighlightings().map { it.textRange })
     hyperlinkSupport.clearHyperlinks(expectedFooRange.endOffset, expectedFooRange.endOffset)
-    assertEmpty(collectAllHighlightings())
+    assertThat(collectAllHighlightings()).isEmpty()
 
     hyperlinkSupport.highlightHyperlinksLater(MyInlayFilter(fooLinkText), 0, 0, eternal())
     assertEquals(listOf(expectedFooRange).map { it.endOffset }, collectAllInlays().map { it.offset })
     hyperlinkSupport.clearHyperlinks(expectedFooRange.endOffset, expectedFooRange.endOffset)
-    assertEmpty(collectAllInlays())
+    assertThat(collectAllInlays()).isEmpty()
   }
 
   // TODO ban empty hyperlinks and update the test
   @Test
-  fun `test empty link`() {
+  fun `test empty link`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val fooLinkText = "foo"
     document.setText(fooLinkText)
 
@@ -300,12 +327,12 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
     }, 0, 0, eternal())
     assertEquals(listOf(expectedFooRange), collectAllHyperlinks().map { it.textRange })
     hyperlinkSupport.clearHyperlinks(expectedFooRange.endOffset, expectedFooRange.endOffset)
-    assertEmpty(collectAllHyperlinks())
+    assertThat(collectAllHyperlinks()).isEmpty()
   }
 
   // TODO ban empty highlightings and update the test
   @Test
-  fun `test empty highlighting`() {
+  fun `test empty highlighting`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val fooLinkText = "foo"
     document.setText(fooLinkText)
 
@@ -315,11 +342,11 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
     }, 0, 0, eternal())
     assertEquals(listOf(expectedFooRange), collectAllHighlightings().map { it.textRange })
     hyperlinkSupport.clearHyperlinks(expectedFooRange.endOffset, expectedFooRange.endOffset)
-    assertEmpty(collectAllHighlightings())
+    assertThat(collectAllHighlightings()).isEmpty()
   }
 
   @Test
-  fun `test basic hyperlink highlighting`() {
+  fun `test basic hyperlink highlighting`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val linkText = "foo"
     val text = (1..5).joinToString("\n") { "-".repeat(it) + linkText }
     document.setText(text)
@@ -328,8 +355,8 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test hyperlinks with removing trailing text`() {
-    Assume.assumeTrue(trackDocumentChangesManually)
+  fun `test hyperlinks with removing trailing text`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    assumeTrue(trackDocumentChangesManually)
     val linkText = "foo"
     val patternLines = (1..5).map { "-".repeat(it) + linkText }
     val text = (1..10).flatMap { patternLines }.joinToString("\n")
@@ -343,8 +370,8 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test hyperlinks with deleting from document top`() {
-    Assume.assumeTrue(trackDocumentChangesManually)
+  fun `test hyperlinks with deleting from document top`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    assumeTrue(trackDocumentChangesManually)
     val fooLinkText = "foo"
     val barLinkText = "bar"
     val fooLines = (1..10).flatMap {
@@ -374,8 +401,8 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test hyperlinks with deleting from document top and replacing bottom`() {
-    Assume.assumeTrue(trackDocumentChangesManually)
+  fun `test hyperlinks with deleting from document top and replacing bottom`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    assumeTrue(trackDocumentChangesManually)
     val fooLinkText = "foo"
     val barLinkText = "bar"
     val fooLines = (1..10).flatMap {
@@ -407,9 +434,8 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test overlapping hyperlinks`() {
-    setRegistryPropertyForTest("execution.filters.with.hyperlinks.allow.overlapping", "true")
-
+  @RegistryKey(key = "execution.filters.with.hyperlinks.allow.overlapping", value = "true")
+  fun `test overlapping hyperlinks`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val linkText = "foo bar baz"
     document.setText(linkText)
     val filter = CompositeFilter(project).also {
@@ -430,9 +456,8 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test overlapping hyperlinks partial overlap`() {
-    setRegistryPropertyForTest("execution.filters.with.hyperlinks.allow.overlapping", "true")
-
+  @RegistryKey(key = "execution.filters.with.hyperlinks.allow.overlapping", value = "true")
+  fun `test overlapping hyperlinks partial overlap`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val linkText = "foo bar baz"
     document.setText(linkText)
     // Partially overlapping hyperlinks: "foo bar" and "bar baz"
@@ -458,7 +483,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test invisible links`() {
+  fun `test invisible links`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val invisibleLinkText = "hidden-foo"
     val visibleLinkText = "normal-bar"
     document.setText("""
@@ -495,7 +520,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test copied hyperlink keeps the target, the effects, and the visibility`() {
+  fun `test copied hyperlink keeps the target, the effects, and the visibility`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val linkText = "hidden-foo"
     document.setText(linkText)
     val hyperlinkInfo = MyInvisibleHyperlinkFilter.InvisibleHyperlinkInfo(linkText)
@@ -518,7 +543,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test copy of a plain highlighter adds no hyperlink`() {
+  fun `test copy of a plain highlighter adds no hyperlink`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     document.setText("foo")
     val source = addHighlighter()
     val target = addHighlighter()
@@ -527,7 +552,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
 
     assertNull(EditorHyperlinkSupport.getHyperlinkInfo(target))
     assertFalse(EditorHyperlinkSupport.isInvisibleLink(target))
-    assertEmpty(collectAllHyperlinks())
+    assertThat(collectAllHyperlinks()).isEmpty()
   }
 
   private fun addHighlighter(): RangeHighlighter {
@@ -535,7 +560,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test overlapping visible and invisible links same range`() {
+  fun `test overlapping visible and invisible links same range`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     document.setText("foo bar baz")
     val filter = CompositeFilter(project).also {
       it.addFilter(MyHyperlinkFilter("bar"))              // visible
@@ -553,7 +578,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test first link wins among links with equal text ranges`() {
+  fun `test first link wins among links with equal text ranges`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     // IJPL-245850: when two hyperlinks have equal text ranges, the first one encountered
     // must win (historical EditorHyperlinkSupport behavior, broken by IJPL-244733).
     val linkText = "foo"
@@ -575,7 +600,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test overlapping visible link preferred when larger than invisible link`() {
+  fun `test overlapping visible link preferred when larger than invisible link`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     document.setText("foo bar baz")
     val filter = CompositeFilter(project).also {
       it.addFilter(MyInvisibleHyperlinkFilter("bar"))      // invisible, smaller
@@ -593,7 +618,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test overlapping links size preference when same visibility`() {
+  fun `test overlapping links size preference when same visibility`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     document.setText("foo bar baz")
     val filter = CompositeFilter(project).also {
       it.addFilter(MyInvisibleHyperlinkFilter("foo bar baz"))  // invisible, larger
@@ -610,9 +635,9 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
     assertEquals("bar", (link as MyInvisibleHyperlinkFilter.InvisibleHyperlinkInfo).linkText)
   }
 
-  @Test
   @Suppress("DEPRECATION")
-  fun `test directly created instance shares state with the cached one`() {
+  @Test
+  fun `test directly created instance shares state with the cached one`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     val linkText = "foo"
     document.setText(linkText)
     // A plugin can call the public constructor instead of `get`. Both must act as one instance.
@@ -628,7 +653,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test EditorHyperlinkSupport#get completes on a background thread while a write action is running`() {
+  fun `test EditorHyperlinkSupport#get completes on a background thread while a write action is running`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     // The test ensures the EditorHyperlinkSupport constructor doesn't acquire a read action.
     val created = runWriteAction {
       val future = ApplicationManager.getApplication().executeOnPooledThread(Callable {
@@ -645,7 +670,7 @@ class EditorHyperlinkSupportTest(private val trackDocumentChangesManually: Boole
   }
 
   @Test
-  fun `test EditorHyperlinkSupport#get succeeds for an editor with a cancelled coroutine scope`() {
+  fun `test EditorHyperlinkSupport#get succeeds for an editor with a cancelled coroutine scope`(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
     // The project close cancels the editor scope before the editor is released.
     // A console can still flush its text and install the hyperlink support in between.
     val editor = EditorFactory.getInstance().createEditor(DocumentImpl("", true), project)

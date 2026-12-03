@@ -4,17 +4,15 @@ package com.intellij.execution.configurations;
 import com.intellij.execution.GeneralCommandLineTest;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.ApplicationRule;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
-import org.junit.ClassRule;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
+@TestApplication
 public class PtyCommandLineTest extends GeneralCommandLineTest {
-  public static final @ClassRule ApplicationRule appRule = new ApplicationRule();
-
   @Override
   protected @NotNull String filterExpectedOutput(@NotNull String output) {
     if (SystemInfo.isWindows) {
@@ -48,6 +46,6 @@ public class PtyCommandLineTest extends GeneralCommandLineTest {
     return sb.toString();
   }
 
-  @Ignore @Test @Override
+  @Disabled @Test @Override
   public void redirectInput() { }
 }

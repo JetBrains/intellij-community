@@ -7,17 +7,17 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.containers.JBIterable;
 import com.intellij.util.execution.ParametersListUtil;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static java.util.Arrays.asList;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ParametersListTest {
   @Test
@@ -247,7 +247,7 @@ public class ParametersListTest {
     assertEquals("-Dp1st -Dp8=8 -DpX -Dsimple.prop -Dsimple -Dfoo -Dbar=$bar -Dp27=27 -Dsimple", params.getParametersString());
   }
 
-  @Before
+  @BeforeEach
   public void initMacros() {
     System.setProperty("ParameterListTest.prop", "my.system.value");
     ParametersList.setTestMacros(JBIterable.of("foo", "bar", "baz", "qux").toReverseMap(o -> "env." + o));
@@ -284,7 +284,7 @@ public class ParametersListTest {
     assertEquals("pref${ix.foo.${base}.bar.suf}fix", params.getPropertyValue("foo.bar.flux"));
   }
 
-  @After
+  @AfterEach
   public void clearMacros() {
     ParametersList.setTestMacros(null);
     System.clearProperty("ParameterListTest.prop");

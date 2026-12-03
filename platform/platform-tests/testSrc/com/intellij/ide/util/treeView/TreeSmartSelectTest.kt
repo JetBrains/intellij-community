@@ -2,12 +2,12 @@
 package com.intellij.ide.util.treeView
 
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.tree.TreeSmartSelectProvider
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.tree.TreeUtil
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreePath
@@ -15,7 +15,8 @@ import javax.swing.tree.TreePath
 /**
  * @author Konstantin Bulenkov
  */
-class TreeSmartSelectTest : BareTestFixtureTestCase() {
+@TestApplication
+class TreeSmartSelectTest {
   private var myProvider = TreeSmartSelectProvider()
   internal var myRoot = node("/")
   internal var myModel = DefaultTreeModel(myRoot)

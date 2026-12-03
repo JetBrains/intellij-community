@@ -2,16 +2,16 @@
 package com.intellij.platform.diagnostic.telemetry.otExporters;
 
 import com.intellij.platform.diagnostic.telemetry.exporters.meters.CsvMetricsExporter;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class CsvMetricsExporterTest {
   @Test
   public void plotterHtmlIsAccessibleFromCsvMetricsExporterClass() {
     assertNotNull(
-      "Resource [" + CsvMetricsExporter.HTML_PLOTTER_NAME + "] must be accessible with CsvMetricsExporter.class.getResource()",
-      CsvMetricsExporter.class.getClassLoader().getResource(CsvMetricsExporter.HTML_PLOTTER_NAME)
+      CsvMetricsExporter.class.getClassLoader().getResource(CsvMetricsExporter.HTML_PLOTTER_NAME),
+      "Resource [" + CsvMetricsExporter.HTML_PLOTTER_NAME + "] must be accessible with CsvMetricsExporter.class.getResource()"
     );
   }
 }

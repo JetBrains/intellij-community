@@ -2,7 +2,7 @@
 package com.intellij.ide.actions;
 
 import com.intellij.execution.util.ExecUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 

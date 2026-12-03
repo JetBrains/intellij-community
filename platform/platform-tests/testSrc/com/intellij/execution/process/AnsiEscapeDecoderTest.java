@@ -4,13 +4,14 @@ package com.intellij.execution.process;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.Consumer;
 import com.intellij.util.concurrency.Semaphore;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -23,16 +24,19 @@ import java.util.List;
 /**
  * important: ansi decoder returns indexed colors set using 30-37, 40-47, 90-97 and 100-107 codes using 38;5;color_number/48;5;color_number
  */
-public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
+@TestApplication
+public class AnsiEscapeDecoderTest {
 
   private static final String STDOUT_KEY = ProcessOutputTypes.STDOUT.toString();
   private static final String STDERR_KEY = ProcessOutputTypes.STDERR.toString();
 
+  @Test
   public void testTextWithoutColors() {
     check(new ColoredText("", ProcessOutputTypes.STDOUT));
     check(new ColoredText("simple text", ProcessOutputTypes.STDOUT).addExpected("simple text", STDOUT_KEY));
   }
 
+  @Test
   public void testSequentialSgr() {
     check(new ColoredText("This is \u001B[1;3mItalic Bold", ProcessOutputTypes.STDOUT)
             .addExpected("This is ", STDOUT_KEY)
@@ -40,6 +44,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testSequentialSgrOneByOne() {
     check(new ColoredText("This is \u001B[1m\u001B[3mItalic Bold", ProcessOutputTypes.STDOUT)
             .addExpected("This is ", STDOUT_KEY)
@@ -47,6 +52,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testSingleColoredChunk() {
     check(new ColoredText("Chrome 35.0.1916 (Linux): Executed 0 of 1\u001B[32m SUCCESS\u001B[39m (0 secs / 0 secs)\n",
                           ProcessOutputTypes.STDOUT)
@@ -55,6 +61,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
             .addExpected(" (0 secs / 0 secs)\n", STDOUT_KEY));
   }
 
+  @Test
   public void testCompoundEscSeq() {
     check(new ColoredText("E\u001B[41m\u001B[37mE\u001B[0mE", ProcessOutputTypes.STDOUT)
             .addExpected("E", STDOUT_KEY)
@@ -62,6 +69,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
             .addExpected("E", STDOUT_KEY));
   }
 
+  @Test
   public void testOtherEscSeq() {
     check(new ColoredText("Plain\u001B[32mGreen\u001B[39mNormal\u001B[1A\u001B[2K\u001B[31mRed\u001B[39m", ProcessOutputTypes.STDOUT)
             .addExpected("Plain", STDOUT_KEY)
@@ -70,6 +78,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
             .addExpected("Red", "38;5;1m"));
   }
 
+  @Test
   public void testPrivateSequence() {
     check(new ColoredText("\u001B[0m\u001B[32mgreen\u001B[0m\u001B[0K\u001B[?25l\n", ProcessOutputTypes.STDOUT)
             .addExpected("green", "38;5;2m")
@@ -77,6 +86,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testMalformedSequence1() {
     check(false, Collections.singletonList(new ColoredText("\u001B[32mGreen\u001B[\1World\n", ProcessOutputTypes.STDOUT)
                                              .addExpected("Green", "38;5;2m")
@@ -84,18 +94,21 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
     ));
   }
 
+  @Test
   public void testMalformedSequence2() {
     check(false, Collections.singletonList(new ColoredText("\u001B\n", ProcessOutputTypes.STDOUT)
                                              .addExpected("\u001B\n", ProcessOutputTypes.STDOUT.toString())
     ));
   }
 
+  @Test
   public void testMalformedSequence3() {
     check(false, Collections.singletonList(new ColoredText("\u001B[\n", ProcessOutputTypes.STDOUT)
                                              .addExpected("\u001B[\n", ProcessOutputTypes.STDOUT.toString())
     ));
   }
 
+  @Test
   public void testMalformedSequence4() {
     check(false, List.of(new ColoredText("\u001B\nHello,", ProcessOutputTypes.STDOUT)
                            .addExpected("\u001B\nHello,", STDOUT_KEY),
@@ -103,22 +116,26 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
                            .addExpected("World", "38;5;1m")));
   }
 
+  @Test
   public void testMalformedSequence5() {
     check(false, List.of(new ColoredText("\u001BHello,", ProcessOutputTypes.STDOUT)
       .addExpected("\u001BHello,", STDOUT_KEY)));
   }
 
+  @Test
   public void testMalformedSequence6() {
     check(false, List.of(new ColoredText("\u001B[Hello,", ProcessOutputTypes.STDOUT)
       .addExpected("ello,", STDOUT_KEY)));
   }
 
+  @Test
   public void testMalformedSequence7() {
     check(false, List.of(new ColoredText("something[\u001B]asdf[\u001B[]", ProcessOutputTypes.STDOUT)
       .addExpected("something[", STDOUT_KEY)
       .addExpected("\u001B]asdf[", STDOUT_KEY)));
   }
 
+  @Test
   public void testIncompleteEscapeSequence1() {
     check(true, List.of(new ColoredText("\u001B", ProcessOutputTypes.STDOUT),
                         new ColoredText("[33m Hello\u001B[3", ProcessOutputTypes.STDOUT)
@@ -127,6 +144,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
                           .addExpected(", Work!", "38;5;4m")));
   }
 
+  @Test
   public void testIncompleteEscapeSequence2() {
 
     check(true, List.of(new ColoredText("\u001B[1m\u001B[33m<" +
@@ -153,6 +171,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
                           .addExpected(">", "1;38;5;3m")));
   }
 
+  @Test
   public void testIncompleteEscapeSequence3() {
     check(false, List.of(new ColoredText("\u001B[1m\u001B[31m red" +
                                          "\u001B[0m normal" +
@@ -165,6 +184,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
                            .addExpected("\n", STDOUT_KEY)));
   }
 
+  @Test
   public void testStderr() {
     check(true, List.of(new ColoredText("\u001B[33m Hello,", ProcessOutputTypes.STDOUT)
                           .addExpected(" Hello,", "38;5;3m"),
@@ -176,6 +196,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
                           .addExpected("Unchanged stdout background", "38;5;3m")));
   }
 
+  @Test
   public void testReset() {
     check(true, List.of(new ColoredText("Hello \u001B[33m Colored \u001B[0m Normal", ProcessOutputTypes.STDOUT)
       .addExpected("Hello ", STDOUT_KEY)
@@ -195,11 +216,13 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
       .addExpected(" Normal", STDOUT_KEY)));
   }
 
+  @Test
   public void testDECKPAM() {
     check(false, List.of(new ColoredText("\u001B=Hello", ProcessOutputTypes.STDOUT)
       .addExpected("Hello", STDOUT_KEY)));
   }
 
+  @Test
   public void testDECKPNM() {
     check(false, List.of(new ColoredText("\u001B>Hello", ProcessOutputTypes.STDOUT)
       .addExpected("Hello", STDOUT_KEY)));
@@ -225,7 +248,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
     for (ColoredText text : texts) {
       expectedColoredChunks.addAll(text.myExpectedColoredChunks);
     }
-    Assert.assertEquals(expectedColoredChunks, actualColoredChunks);
+    Assertions.assertEquals(expectedColoredChunks, actualColoredChunks);
 
     if (testCharByCharProcessing) {
       // test stdout char by char
@@ -245,7 +268,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
           }
         }
       }
-      Assert.assertEquals(expectedColoredChunks, actualColoredChunks);
+      Assertions.assertEquals(expectedColoredChunks, actualColoredChunks);
     }
   }
 
@@ -289,6 +312,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
   }
 
   @PerformanceUnitTest
+  @Test
   public void testPerformance() {
     Process testProcess = createTestProcess();
 
@@ -301,7 +325,7 @@ public class AnsiEscapeDecoderTest extends LightPlatformTestCase {
           handler.notifyTextAvailable(i + "Plain\u001B[32mGreen\u001B[39mNormal\u001B[1A\u001B[2K\u001B[31mRed\u001B[39m\n",
                                       ProcessOutputTypes.SYSTEM);
         }
-      }).start();
+      }).runAsStressTest().start();
     });
   }
 

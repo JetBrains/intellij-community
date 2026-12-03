@@ -3,9 +3,14 @@ package com.intellij.remotesdk;
 
 import com.intellij.remote.RemoteFile;
 import com.intellij.remote.RemoteSdkProperties;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class RemoteFileTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class RemoteFileTest {
+  @Test
   public void testExtractPathFromFullRemotePath() {
     assertEquals("/home/user", RemoteSdkProperties.getInterpreterPathFromFullPath("ssh://user@server:8080/home/user"));
     assertEquals("C:\\Windows", RemoteSdkProperties.getInterpreterPathFromFullPath("ssh://user@server:8080C:\\Windows"));
@@ -13,6 +18,7 @@ public class RemoteFileTest extends TestCase {
     assertEquals("/home/a/b", RemoteSdkProperties.getInterpreterPathFromFullPath("ssh://a/b@server:8080/home/a/b"));
   }
 
+  @Test
   public void testIsWindowsPath() {
     assertTrue(RemoteFile.isWindowsPath("ssh://user@server:8080C:\\Windows"));
     assertTrue(RemoteFile.isWindowsPath("ssh://user@server:8080X:"));

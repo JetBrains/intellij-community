@@ -2,24 +2,34 @@
 package com.intellij.execution.filters;
 
 import com.intellij.ide.browsers.OpenUrlHyperlinkInfo;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PerformanceUnitTest;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class UrlFilterTest extends BasePlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+@TestApplication
+public class UrlFilterTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
   private UrlFilter myFilter;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myFilter = new UrlFilter(getProject());
+  @BeforeEach
+  void setUp() {
+    myFilter = new UrlFilter(projectFixture.get());
   }
 
+  @Test
   public void testRfcSamples() {
     //https://datatracker.ietf.org/doc/html/rfc8089#appendix-F
     assertFileHyperlink("file:///path/to/file", 0, 20, "/path/to/file", -1, -1);
@@ -32,6 +42,7 @@ public class UrlFilterTest extends BasePlatformTestCase {
     assertFileHyperlink("file:////host.example.com/path/to/file", 0, 38, "//host.example.com/path/to/file", -1, -1);
   }
 
+  @Test
   public void testSingleFileHyperlink() {
     assertFileHyperlink(" at file:///home/file.txt", 4, 25, "/home/file.txt", -1, -1);
     assertFileHyperlink("file:///home/file.txt", 0, 21, "/home/file.txt", -1, -1);
@@ -44,11 +55,13 @@ public class UrlFilterTest extends BasePlatformTestCase {
                         4, 52, "//wsl$/Ubuntu-20.04/projects/report.txt", 4, -1);
   }
 
+  @Test
   public void testMinimalFileProtocol() {
     assertFileHyperlink("Click file:/path/to/file.diff:2:4 to see the difference", 6, 33, "/path/to/file.diff", 2, 4);
     assertFileHyperlink("file:/path/to/file.txt", 0, 22, "/path/to/file.txt", -1, -1);
   }
 
+  @Test
   public void testWindowsPathsWithBackslashes() {
     assertFileHyperlink("file:///D:\\Projects\\file.txt", 0, 28, "D:\\Projects\\file.txt", -1, -1);
     assertFileHyperlink("Click file:/C:\\Users\\user\\file.js:12:40", 6, 39, "C:\\Users\\user\\file.js", 12, 40);
@@ -64,6 +77,7 @@ public class UrlFilterTest extends BasePlatformTestCase {
     assertFileHyperlink("file:///D:\\temp\\build\\", 0, 22, "D:\\temp\\build\\", -1, -1);
   }
 
+  @Test
   public void testSpecialCharactersInPaths() {
     //We do not filter bad Windows paths to avoid regex complexity
     assertFileHyperlink("file:/C:\\bad*name\\file.txt", 0, 26, "C:\\bad*name\\file.txt", -1, -1);
@@ -73,24 +87,28 @@ public class UrlFilterTest extends BasePlatformTestCase {
   }
 
   @SuppressWarnings("NonAsciiCharacters")
+  @Test
   public void testInternationalCharactersInPaths() {
     assertFileHyperlink("file:///home/користувач/файл.txt", 0, 32, "/home/користувач/файл.txt", -1, -1);
     assertFileHyperlink("file:/C:\\書類\\プロジェクト\\コード.java:20", 0, 30, "C:\\書類\\プロジェクト\\コード.java", 20, -1);
     assertFileHyperlink("file:///home/用户/文件.txt", 0, 22, "/home/用户/文件.txt", -1, -1);
   }
 
+  @Test
   public void testNoFileHyperlink() {
     assertBrowserHyperlink("file://path/to/file.txt", 0, 23);
     assertBrowserHyperlink("file://C:\\path\\to\\file.txt", 0, 26);
     assertBrowserHyperlink("file://192.168.1.50/path/to/file.txt", 0, 36);
   }
 
+  @Test
   public void testSingleBrowserHyperlink() {
     assertBrowserHyperlink("http://test.com", 0, 15);
     assertBrowserHyperlink(" at http://test.com", 4, 19);
     assertBrowserHyperlink("http://test.com?q=text&", 0, 23);
   }
 
+  @Test
   public void testMultipleHyperlinks() {
     assertHyperlinks(applyFilter("file:///home/file1.txt -> file:///home/file2.txt"), List.of(
       new FileLinkInfo(0, 22, "/home/file1.txt", -1, -1),
@@ -98,6 +116,7 @@ public class UrlFilterTest extends BasePlatformTestCase {
     ));
   }
 
+  @Test
   public void testMinimalRepresentationFileLinks() {
     assertBrowserHyperlink("file:sample.txt", 0, 0);
     assertFileHyperlink("file:sample.txt", 0, 0, "", -1, -1);
@@ -106,6 +125,7 @@ public class UrlFilterTest extends BasePlatformTestCase {
   }
 
   @PerformanceUnitTest
+  @Test
   public void testPerformanceSimple() {
     List<LinkInfo> expected = List.of(new FileLinkInfo(7, 30, "/home/file.txt", 3, -1),
                                       new FileLinkInfo(34, 62, "/home/result.txt", 3, 30));
@@ -114,9 +134,10 @@ public class UrlFilterTest extends BasePlatformTestCase {
         Filter.Result result = applyFilter("before file:///home/file.txt:3 -> file:///home/result.txt:3:30 after");
         assertHyperlinks(result, expected);
       }
-    }).start();
+    }).runAsStressTest().start();
   }
 
+  @Test
   public void testUrlEncodedFileLinks() {
     assertFileHyperlink("e file:///home/path%20with%20space/file.kt:3 Expecting an expression", 2, 44,
                         "/home/path with space/file.kt", 3, -1);
@@ -126,6 +147,7 @@ public class UrlFilterTest extends BasePlatformTestCase {
                         6, 90, "//wsl$/Ubuntu-20.04/path-test-gradle 6/src/main/kotlin/base/Starter.kt", 4, 10);
   }
 
+  @Test
   public void testUrlAndFileInOneString() {
     assertHyperlinks(applyFilter(
                        "w: file:///Users/kmp-app-march/shared/build.gradle.kts:9:13: 'kotlinOptions(KotlinJvmOptions.() -> Unit): Unit' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln\n\n"),
@@ -135,6 +157,7 @@ public class UrlFilterTest extends BasePlatformTestCase {
                      ));
   }
 
+  @Test
   public void testFileUrlsWithBrackets() {
     assertFileHyperlink("file:/path/to/file[test].txt", 0, 18, "/path/to/file", -1, -1);
     assertFileHyperlink("file:/path/to/[file].txt", 0, 14, "/path/to/", -1, -1);
@@ -177,11 +200,11 @@ public class UrlFilterTest extends BasePlatformTestCase {
     assertEquals(expectedLinkInfo.myHighlightStartOffset, actualItem.getHighlightStartOffset());
     assertEquals(expectedLinkInfo.myHighlightEndOffset, actualItem.getHighlightEndOffset());
     if (expectedLinkInfo instanceof FileLinkInfo) {
-      assertInstanceOf(actualItem.getHyperlinkInfo(), UrlFilter.FileUrlHyperlinkInfo.class);
+      assertInstanceOf(UrlFilter.FileUrlHyperlinkInfo.class, actualItem.getHyperlinkInfo());
       assertFileLink((FileLinkInfo)expectedLinkInfo, (UrlFilter.FileUrlHyperlinkInfo)actualItem.getHyperlinkInfo());
     }
     else {
-      assertInstanceOf(actualItem.getHyperlinkInfo(), OpenUrlHyperlinkInfo.class);
+      assertInstanceOf(OpenUrlHyperlinkInfo.class, actualItem.getHyperlinkInfo());
     }
   }
 

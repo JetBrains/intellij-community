@@ -4,35 +4,47 @@ package com.intellij.ide.environment
 import com.intellij.ide.environment.impl.EnvironmentKeyStubGenerator
 import com.intellij.ide.environment.impl.EnvironmentUtil
 import com.intellij.ide.environment.impl.HeadlessEnvironmentService
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.readText
 import com.intellij.openapi.vfs.writeText
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.testFramework.rethrowLoggedErrorsIn
 import com.intellij.util.io.write
-import junit.framework.TestCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.util.function.Supplier
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.readText
+import kotlin.test.fail
 
-class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
+@TestApplication
+class HeadlessEnvironmentServiceTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private val project: Project
+    get() = projectFixture.get()
+
   private val configurationFilePath: Path
     get() = Path.of(project.basePath!! + "/environmentKeys.json")
 
   private suspend fun getExistingKey(key: EnvironmentKey): String {
     val value1 = service<EnvironmentService>().getEnvironmentValue(key)
     val value2 = service<EnvironmentService>().getEnvironmentValue(key, undefined)
-    TestCase.assertEquals(value1!!, value2)
+    assertEquals(value1!!, value2)
     return value1
   }
 
@@ -51,14 +63,15 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
     EnvironmentUtil.setPathTemporarily(configurationFilePath, testRootDisposable)
     val file = VfsUtil.findFile(configurationFilePath, true)!!
     val text = file.readText().replace("\"\"", "\"a-value\"")
-    runWriteAction {
+    edtWriteAction {
       file.writeText(text)
     }
     val value = getExistingKey(dummyKey)
     assertEquals("a-value", value)
   }
 
-  fun testCheckGeneratedJson() = runTestWithMaskedServices {
+  @Test
+  fun testCheckGeneratedJson(): Unit = runTestWithMaskedServices {
     try {
       EnvironmentKeyStubGenerator().performGeneration(listOf("--file=$configurationFilePath"))
 
@@ -88,7 +101,8 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
     }
   }
 
-  fun testCheckGeneratedJsonWithoutDescriptions() = runTestWithMaskedServices {
+  @Test
+  fun testCheckGeneratedJsonWithoutDescriptions(): Unit = runTestWithMaskedServices {
     try {
       EnvironmentKeyStubGenerator().performGeneration(listOf("--file=$configurationFilePath", "--no-descriptions"))
 
@@ -112,7 +126,7 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
   }
 
   private fun runTestWithFile(text: String, action: suspend () -> Unit) = runTestWithMaskedServices {
-    runWriteAction {
+    edtWriteAction {
       configurationFilePath.write(text)
     }
     EnvironmentUtil.setPathTemporarily(configurationFilePath, testRootDisposable)
@@ -124,7 +138,8 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
     }
   }
 
-  fun testCheckExistingKey() = runTestWithFile(
+  @Test
+  fun testCheckExistingKey(): Unit = runTestWithFile(
     """[
   {
     "description": [
@@ -139,6 +154,7 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
     assertEquals("secret-value", dummyKeyValue)
   }
 
+  @Test
   fun testAbsentKey(): Unit = rethrowLoggedErrorsIn {
     runTestWithFile(
       """[
@@ -152,7 +168,7 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
     }
   ]""") {
       try {
-        TestCase.assertEquals(undefined, service<EnvironmentService>().getEnvironmentValue(dummyKey, undefined))
+        assertEquals(undefined, service<EnvironmentService>().getEnvironmentValue(dummyKey, undefined))
         service<EnvironmentService>().getEnvironmentValue(dummyKey)
         fail("should throw")
       }
@@ -162,7 +178,8 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
     }
   }
 
-  fun testUnknownKey() = runTestWithFile("""[
+  @Test
+  fun testUnknownKey(): Unit = runTestWithFile("""[
   {
     "description": [
       "My dummy test key",
@@ -183,6 +200,8 @@ class HeadlessEnvironmentServiceTest : LightPlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = projectFixture()
+
     private const val undefined = "__undefined__"
   }
 }

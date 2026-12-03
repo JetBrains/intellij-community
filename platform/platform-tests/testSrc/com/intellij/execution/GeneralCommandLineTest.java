@@ -16,14 +16,15 @@ import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.util.CurrentJavaVersion;
 import org.assertj.core.api.Assertions;
 import org.intellij.lang.annotations.MagicConstant;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,10 +38,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @SuppressWarnings("SystemGetProperty")
 public class GeneralCommandLineTest {
@@ -121,7 +122,12 @@ public class GeneralCommandLineTest {
     "\\\\dos\\path\\{1,2}{a,b}",
   };
 
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @TempDir Path tempDir;
+
+  @BeforeEach
+  void setUpTempDir() throws IOException {
+    tempDir = tempDir.toRealPath();
+  }
 
   protected GeneralCommandLine createCommandLine(String... command) {
     return new GeneralCommandLine(command);
@@ -132,7 +138,8 @@ public class GeneralCommandLineTest {
     return output;
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void printCommandLine() {
     var commandLine = createCommandLine();
     commandLine.setExePath("e x e path");
@@ -151,7 +158,8 @@ public class GeneralCommandLineTest {
                  commandLine.getCommandLineString());
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void unicodePath() throws Exception {
     // on Unix, JRE uses "sun.jnu.encoding" for paths and "file.encoding" for forking; they should be the same for the test to pass
     // on Windows, Unicode-aware functions are used both for paths and child process creation
@@ -171,7 +179,8 @@ public class GeneralCommandLineTest {
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void unicodeClassPath() throws Exception {
     // in addition to the above ...
     // ... on Unix, JRE decodes arguments using "sun.jnu.encoding"
@@ -180,18 +189,20 @@ public class GeneralCommandLineTest {
     assumeTrue(uni != null);
     assumeTrue(SystemInfo.isWindows || Objects.equals(System.getProperty("sun.jnu.encoding"), System.getProperty("file.encoding")));
 
-    var dir = tempDir.newDirectoryPath("spaces 'and quotes' and " + uni);
+    var dir = Files.createDirectory(tempDir.resolve("spaces 'and quotes' and " + uni));
     var output = execHelper(makeHelperCommand(dir, CommandTestHelper.ARG, "test"));
     assertEquals("test\n", StringUtil.convertLineSeparators(output));
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToJavaApp() throws Exception {
     var output = execHelper(makeHelperCommand(null, CommandTestHelper.ARG, ARGUMENTS));
     checkParamPassing(output, ARGUMENTS);
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToJavaAppThroughWinShell() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -203,7 +214,8 @@ public class GeneralCommandLineTest {
     checkParamPassing(output, ARGUMENTS);
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToJavaAppThroughNestedWinShell() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -218,7 +230,8 @@ public class GeneralCommandLineTest {
     checkParamPassing(output, ARGUMENTS);
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToJavaAppThroughCmdScriptAndWinShell() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -235,7 +248,8 @@ public class GeneralCommandLineTest {
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToJavaAppThroughCmdScriptAndNestedWinShell() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -255,7 +269,8 @@ public class GeneralCommandLineTest {
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToEchoThroughWinShell() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -263,25 +278,27 @@ public class GeneralCommandLineTest {
       if (argument.trim().isEmpty()) continue;  // causes "ECHO is on"
       var commandLine = createCommandLine(CommandLineUtil.getWinShellName(), "/D", "/C", "echo", argument);
       var output = execAndGetOutput(commandLine);
-      assertEquals(commandLine.getPreparedCommandLine(), filterExpectedOutput(argument) + "\n", output);
+      assertEquals(filterExpectedOutput(argument) + "\n", output, commandLine.getPreparedCommandLine());
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void passingArgumentsToCygwinPrintf() throws Exception {
     IoTestUtil.assumeWindows();
 
     var cygwinPrintf = FileUtil.findFirstThatExist("C:\\cygwin\\bin\\printf.exe", "C:\\cygwin64\\bin\\printf.exe").toPath();
-    assumeTrue("Cygwin not found", cygwinPrintf != null);
+    assumeTrue(cygwinPrintf != null, "Cygwin not found");
 
     for (var argument : ARGUMENTS) {
       var commandLine = createCommandLine(cygwinPrintf.toString(), "[%s]\\\\n", argument);
       var output = execAndGetOutput(commandLine);
-      assertEquals(commandLine.getPreparedCommandLine(), filterExpectedOutput("[" + argument + "]") + "\n", output);
+      assertEquals(filterExpectedOutput("[" + argument + "]") + "\n", output, commandLine.getPreparedCommandLine());
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void unicodeParameters() throws Exception {
     // on Unix, JRE uses "sun.jnu.encoding" for paths and "file.encoding" for forking; they should be the same for the test to pass
     // on Windows, JRE receives arguments in ANSI variant and decodes using "sun.jnu.encoding"
@@ -294,7 +311,8 @@ public class GeneralCommandLineTest {
     checkParamPassing(output, args);
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void winShellCommand() {
     IoTestUtil.assumeWindows();
 
@@ -303,7 +321,8 @@ public class GeneralCommandLineTest {
     assertEquals(string, echo);
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void winShellScriptQuoting() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -314,7 +333,7 @@ public class GeneralCommandLineTest {
         for (var argument : ARGUMENTS) {
           var commandLine = createCommandLine(script.toString(), GeneralCommandLine.inescapableQuote(argument));
           var output = execAndGetOutput(commandLine);
-          assertEquals(commandLine.getPreparedCommandLine(), filterExpectedOutput(StringUtil.wrapWithDoubleQuote(argument)), output.trim());
+          assertEquals(filterExpectedOutput(StringUtil.wrapWithDoubleQuote(argument)), output.trim(), commandLine.getPreparedCommandLine());
         }
       }
       finally {
@@ -323,7 +342,8 @@ public class GeneralCommandLineTest {
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void winShellQuotingWithExtraSwitch() throws Exception {
     IoTestUtil.assumeWindows();
 
@@ -332,10 +352,11 @@ public class GeneralCommandLineTest {
     assertEquals(param, output.trim());
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void redirectInput() throws Exception {
     var content = "Line 1\nLine 2\n";
-    var input = Files.writeString(tempDir.newFile("input").toPath(), content);
+    var input = Files.writeString(newFile("input", null), content);
     var command = SystemInfo.isWindows ? "@echo off\nfindstr \"^\"\n" : "#!/bin/sh\ncat\n";
     var script = ExecUtil.createTempExecutableScript("print-stdin", ".cmd", command).toPath();
     try {
@@ -347,7 +368,8 @@ public class GeneralCommandLineTest {
     }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void hackyEnvMap() throws Exception {
     //noinspection ConstantConditions
     createCommandLine().getEnvironment().putAll(null);
@@ -378,7 +400,8 @@ public class GeneralCommandLineTest {
     catch (IllegalEnvVarException ignored) { }
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void environmentPassing() throws Exception {
     var testEnv = new HashMap<String, String>();
     testEnv.put("VALUE_1", "some value");
@@ -389,7 +412,8 @@ public class GeneralCommandLineTest {
     checkEnvPassing(command, testEnv, false);
   }
 
-  @Test(timeout = 60000)
+  @Test
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void unicodeEnvironment() throws Exception {
     // on Unix, JRE uses "file.encoding" ("sun.jnu.encoding" in 18+) to encode and decode environment; on Windows, JRE uses wide characters
     var uni = SystemInfo.isWindows ? IoTestUtil.getUnicodeName() :
@@ -405,7 +429,7 @@ public class GeneralCommandLineTest {
 
   @Test
   public void deleteTempFile() throws Exception {
-    var temp = Files.writeString(tempDir.newFile("temp").toPath(), "something");
+    var temp = Files.writeString(newFile("temp", null), "something");
     Assertions.assertThat(temp).exists();
     var cmd = SystemInfo.isWindows ? new GeneralCommandLine("cmd", "/c", "ver") : new GeneralCommandLine("uname");
     OSProcessHandler.deleteFileOnTermination(cmd, temp.toFile());
@@ -415,7 +439,7 @@ public class GeneralCommandLineTest {
 
   @Test
   public void deleteTempFileWhenProcessCreationFails() throws Exception {
-    var temp = Files.writeString(tempDir.newFile("temp").toPath(), "something");
+    var temp = Files.writeString(newFile("temp", null), "something");
     Assertions.assertThat(temp).exists();
     var cmd = new GeneralCommandLine("there_should_not_be_such_command");
     OSProcessHandler.deleteFileOnTermination(cmd, temp.toFile());
@@ -431,10 +455,20 @@ public class GeneralCommandLineTest {
   public void shortCommandLookup() throws Exception {
     var mark = String.valueOf(new Random().nextInt());
     var command = SystemInfo.isWindows ? "@echo " + mark + '\n' : "#!/bin/sh\necho " + mark + '\n';
-    var script = tempDir.newFile("test_dir/script.cmd", command.getBytes(StandardCharsets.UTF_8)).toPath();
+    var script = newFile("test_dir/script.cmd", command.getBytes(StandardCharsets.UTF_8));
     NioFiles.setExecutable(script);
     var output = execAndGetOutput(createCommandLine(script.getFileName().toString()).withEnvironment(Map.of("PATH", script.getParent().toString())));
     assertEquals(mark + '\n', StringUtil.convertLineSeparators(output));
+  }
+
+  private Path newFile(String relativePath, byte @Nullable [] content) throws IOException {
+    var file = tempDir.resolve(relativePath);
+    Files.createDirectories(file.getParent());
+    Files.createFile(file);
+    if (content != null) {
+      Files.write(file, content);
+    }
+    return file;
   }
 
   private String execAndGetOutput(GeneralCommandLine commandLine) throws ExecutionException {
@@ -483,7 +517,7 @@ public class GeneralCommandLineTest {
     }
     commandLine.addParameter(className);
 
-    var out = tempDir.newFile("test_output").toPath();
+    var out = newFile("test_output", null);
     commandLine.addParameters(mode, CommandTestHelper.OUT, out.toString());
     commandLine.addParameters(args);
 

@@ -15,10 +15,13 @@
  */
 package com.intellij.execution.process;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class ProcessInfoTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+public class ProcessInfoTest {
+
+  @Test
   public void testExecutableName() {
     assertEquals("foo", new ProcessInfo(1, "", "foo", "").getExecutableDisplayName());
     assertEquals("foo", new ProcessInfo(1, "", "foo.exe", "").getExecutableDisplayName());

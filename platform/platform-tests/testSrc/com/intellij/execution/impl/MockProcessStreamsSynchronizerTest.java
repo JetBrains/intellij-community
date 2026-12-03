@@ -3,25 +3,31 @@ package com.intellij.execution.impl;
 
 import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.openapi.Disposable;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.testFramework.PerformanceUnitTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
+@TestApplication
+public class MockProcessStreamsSynchronizerTest {
+  private static final Logger LOG = Logger.getInstance(MockProcessStreamsSynchronizerTest.class);
 
   private static final long AWAIT_SAME_STREAM_TEXT_MILLIS = TimeUnit.NANOSECONDS.toMillis(ProcessStreamsSynchronizer.AWAIT_SAME_STREAM_TEXT_NANO);
 
   private MockProcessStreamsSynchronizer mySynchronizer;
 
-  public void testBasic() {
-    mySynchronizer = new MockProcessStreamsSynchronizer(getTestRootDisposable());
+  @Test
+  public void testBasic(@TestDisposable Disposable disposable) {
+    mySynchronizer = new MockProcessStreamsSynchronizer(disposable);
     mySynchronizer.doWhenStreamsSynchronized("Hello stdout 1\n", ProcessOutputType.STDOUT, 0);
     mySynchronizer.doWhenStreamsSynchronized("Hello stdout 2\n", ProcessOutputType.STDOUT, 1);
     mySynchronizer.doWhenStreamsSynchronized("Hello stderr 1\n", ProcessOutputType.STDERR, 2);
@@ -32,8 +38,9 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
     assertNoPendingChunks();
   }
 
-  public void testSimpleRun() {
-    mySynchronizer = new MockProcessStreamsSynchronizer(getTestRootDisposable());
+  @Test
+  public void testSimpleRun(@TestDisposable Disposable disposable) {
+    mySynchronizer = new MockProcessStreamsSynchronizer(disposable);
     mySynchronizer.doWhenStreamsSynchronized("java HelloWorld\n", ProcessOutputType.SYSTEM, 10);
 
     mySynchronizer.doWhenStreamsSynchronized("info:", ProcessOutputType.STDOUT, 10);
@@ -67,10 +74,11 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
     assertNoPendingChunks();
   }
 
-  public void testNewlineArrivedLater() {
-    mySynchronizer = new MockProcessStreamsSynchronizer(getTestRootDisposable());
+  @Test
+  public void testNewlineArrivedLater(@TestDisposable Disposable disposable) {
+    mySynchronizer = new MockProcessStreamsSynchronizer(disposable);
     long startTime = 10;
-    Assert.assertTrue(AWAIT_SAME_STREAM_TEXT_MILLIS >= 3);
+    Assertions.assertTrue(AWAIT_SAME_STREAM_TEXT_MILLIS >= 3);
     mySynchronizer.doWhenStreamsSynchronized("info:", ProcessOutputType.STDOUT, startTime);
     mySynchronizer.doWhenStreamsSynchronized("error\n", ProcessOutputType.STDERR, startTime + 1);
     mySynchronizer.doWhenStreamsSynchronized("rest of info\n", ProcessOutputType.STDOUT, startTime + 2);
@@ -82,10 +90,11 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
     assertNoPendingChunks();
   }
 
-  public void testNewlineArrivedAfterFirstScheduledProcessing() {
-    mySynchronizer = new MockProcessStreamsSynchronizer(getTestRootDisposable());
+  @Test
+  public void testNewlineArrivedAfterFirstScheduledProcessing(@TestDisposable Disposable disposable) {
+    mySynchronizer = new MockProcessStreamsSynchronizer(disposable);
     long startTime = 10;
-    Assert.assertTrue(AWAIT_SAME_STREAM_TEXT_MILLIS >= 3);
+    Assertions.assertTrue(AWAIT_SAME_STREAM_TEXT_MILLIS >= 3);
     mySynchronizer.doWhenStreamsSynchronized("info:", ProcessOutputType.STDOUT, startTime);
     mySynchronizer.doWhenStreamsSynchronized("error\n", ProcessOutputType.STDERR, startTime + AWAIT_SAME_STREAM_TEXT_MILLIS);
     assertFlushedChunks(new FlushedChunk("info:", ProcessOutputType.STDOUT, startTime));
@@ -97,9 +106,10 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
   }
 
   @PerformanceUnitTest
-  public void testPerformanceSingleStream() {
+  @Test
+  public void testPerformanceSingleStream(@TestDisposable Disposable disposable) {
     Benchmark.newBenchmark("single stream", () -> {
-      mySynchronizer = new MockProcessStreamsSynchronizer(getTestRootDisposable());
+      mySynchronizer = new MockProcessStreamsSynchronizer(disposable);
       long nowTimeMillis = 10;
       for (int i = 0; i < 10_000_000; i++) {
         mySynchronizer.doWhenStreamsSynchronized("Std", ProcessOutputType.STDOUT, nowTimeMillis);
@@ -118,13 +128,14 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
         assertNoPendingChunks();
         nowTimeMillis += 8;
       }
-    }).start();
+    }).runAsStressTest().start();
   }
 
   @PerformanceUnitTest
-  public void testPerformanceTwoStreams() {
+  @Test
+  public void testPerformanceTwoStreams(@TestDisposable Disposable disposable) {
     Benchmark.newBenchmark("two streams", () -> {
-      mySynchronizer = new MockProcessStreamsSynchronizer(getTestRootDisposable());
+      mySynchronizer = new MockProcessStreamsSynchronizer(disposable);
       long nowTimeMillis = 10;
       for (int i = 0; i < 10_000_000; i++) {
         mySynchronizer.doWhenStreamsSynchronized("Std", ProcessOutputType.STDOUT, nowTimeMillis);
@@ -143,15 +154,15 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
         assertNoPendingChunks();
         nowTimeMillis += 8 + 2 * AWAIT_SAME_STREAM_TEXT_MILLIS;
       }
-    }).start();
+    }).runAsStressTest().start();
   }
 
   private void assertFlushedChunks(FlushedChunk @NotNull ... expectedFlushedChunks) {
-    Assert.assertEquals(List.of(expectedFlushedChunks), mySynchronizer.getFlushedChunksAndClear());
+    Assertions.assertEquals(List.of(expectedFlushedChunks), mySynchronizer.getFlushedChunksAndClear());
   }
 
   private void assertNoPendingChunks() {
-    Assert.assertEquals(0, mySynchronizer.myFlushedChunkCount - mySynchronizer.myRequestedChunkCount);
+    Assertions.assertEquals(0, mySynchronizer.myFlushedChunkCount - mySynchronizer.myRequestedChunkCount);
   }
 
   private static class MockProcessStreamsSynchronizer extends ProcessStreamsSynchronizer {
@@ -187,7 +198,7 @@ public class MockProcessStreamsSynchronizerTest extends LightPlatformTestCase {
 
     @Override
     protected void scheduleProcessPendingChunks(long delayNano) {
-      Assert.assertEquals(-1, myNextScheduledProcessingTimeNano);
+      Assertions.assertEquals(-1, myNextScheduledProcessingTimeNano);
       myNextScheduledProcessingTimeNano = myNowTimeNano + delayNano;
     }
 

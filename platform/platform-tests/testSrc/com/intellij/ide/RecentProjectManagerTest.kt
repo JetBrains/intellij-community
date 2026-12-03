@@ -2,39 +2,32 @@
 package com.intellij.ide
 
 import com.intellij.configurationStore.deserializeInto
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.wm.ex.ProjectFrameTypeBean
 import com.intellij.openapi.wm.ex.ProjectFrameTypeService
 import com.intellij.platform.util.coroutines.childScope
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
-import junit.framework.TestCase.assertFalse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.intellij.lang.annotations.Language
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.Color
 import javax.swing.UIManager
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@TestApplication
 class RecentProjectManagerTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun `hidden project startup eligibility follows project frame policy`() {
@@ -45,7 +38,7 @@ class RecentProjectManagerTest {
         it.id = policyFrameType
         it.reopenWhenHidden = true
       }),
-      disposableRule.disposable,
+      disposable,
     )
 
     val settings = GeneralSettings.getInstance()
@@ -105,7 +98,7 @@ class RecentProjectManagerTest {
         it.id = policyFrameType
         it.reopenWhenHidden = true
       }),
-      disposableRule.disposable,
+      disposable,
     )
 
     val settings = GeneralSettings.getInstance()

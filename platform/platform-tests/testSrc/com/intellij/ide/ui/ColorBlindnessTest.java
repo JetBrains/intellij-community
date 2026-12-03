@@ -1,26 +1,32 @@
 package com.intellij.ide.ui;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.awt.image.ImageFilter;
 import java.awt.image.RGBImageFilter;
 
-public final class ColorBlindnessTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public final class ColorBlindnessTest {
+  @Test
   public void testProtanopiaDaltonization() {
     testZeroFilter(DaltonizationFilter.forProtanopia(0.0));
     compareFilters(DaltonizationFilter.forProtanopia(1.0), DaltonizationFilter.protanopia);
   }
 
+  @Test
   public void testDeuteranopiaDaltonization() {
     testZeroFilter(DaltonizationFilter.forDeuteranopia(0.0));
     compareFilters(DaltonizationFilter.forDeuteranopia(1.0), DaltonizationFilter.deuteranopia);
   }
 
+  @Test
   public void testTritanopiaDaltonization() {
     testZeroFilter(DaltonizationFilter.forTritanopia(0.0));
     compareFilters(DaltonizationFilter.forTritanopia(1.0), DaltonizationFilter.tritanopia);
   }
 
+  @Test
   public void testAchromatopsiaSimulation() {
     testZeroFilter(SimulationFilter.forAchromatopsia(0.0));
     compareFilters(SimulationFilter.forAchromatopsia(1.0), SimulationFilter.achromatopsia);

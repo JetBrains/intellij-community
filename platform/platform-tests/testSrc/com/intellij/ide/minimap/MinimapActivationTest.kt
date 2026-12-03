@@ -3,14 +3,30 @@ package com.intellij.ide.minimap
 
 import com.intellij.ide.minimap.settings.MinimapSettings
 import com.intellij.ide.minimap.settings.MinimapSettingsState
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.EditorKind
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.ui.ComponentUtil
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import java.awt.event.MouseWheelListener
@@ -22,25 +38,33 @@ import javax.swing.JScrollPane
  * [MinimapService] must actually attach a `MinimapPanel` to the editor (and must not when any precondition fails).
  * This catches the "minimap silently never appears" regression that the render/pure-logic tests cannot see.
  */
-class MinimapActivationTest : BasePlatformTestCase() {
+@TestApplication
+class MinimapActivationTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
+  private val project: Project
+    get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private var originalState: MinimapSettingsState? = null
 
-  override fun setUp() {
-    super.setUp()
+  private val editors = mutableListOf<EditorImpl>()
+
+  @BeforeEach
+  fun setUp() {
     originalState = MinimapSettings.getInstance().state.copy()
     setSettings(enabled = true)
   }
 
-  override fun tearDown() {
-    try {
-      originalState?.let { MinimapSettings.getInstance().setState(it) }
+  @AfterEach
+  fun tearDown() {
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      editors.forEach { EditorFactory.getInstance().releaseEditor(it) }
     }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+    originalState?.let { MinimapSettings.getInstance().setState(it) }
   }
 
   private fun setSettings(enabled: Boolean) {
@@ -54,7 +78,7 @@ class MinimapActivationTest : BasePlatformTestCase() {
     val document = FileDocumentManager.getInstance().getDocument(virtualFile)!!
     val editor = EditorFactory.getInstance()
       .createEditor(document, project, virtualFile, false, EditorKind.MAIN_EDITOR) as EditorImpl
-    Disposer.register(testRootDisposable) { EditorFactory.getInstance().releaseEditor(editor) }
+    editors.add(editor)
     return editor
   }
 
@@ -65,15 +89,17 @@ class MinimapActivationTest : BasePlatformTestCase() {
     return editor
   }
 
-  fun testInstalledWhenAvailableEnabledAndSupported() {
+  @Test
+  fun testInstalledWhenAvailableEnabledAndSupported(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = openAndUpdate("a.txt", "alpha\nbeta\ngamma\n")
     assertTrue(MinimapService.getInstance().isMinimapInstalled(editor))
   }
 
-  fun testEditorFactoryInstallsMinimapAsynchronously() {
+  @Test
+  fun testEditorFactoryInstallsMinimapAsynchronously(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = openMainEditor("a.txt", "alpha\nbeta\ngamma\n")
     val service = MinimapService.getInstance()
-    assertFalse("The editor callback must defer minimap initialization.", service.isMinimapInstalled(editor))
+    assertFalse(service.isMinimapInstalled(editor), "The editor callback must defer minimap initialization.")
 
     PlatformTestUtil.waitWithEventsDispatching(
       "The editor callback did not install the minimap.",
@@ -82,7 +108,8 @@ class MinimapActivationTest : BasePlatformTestCase() {
     )
   }
 
-  fun testBuildsInitialSnapshot() {
+  @Test
+  fun testBuildsInitialSnapshot(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = openAndUpdate("a.txt", (0 until 100).joinToString("\n") { "line $it" })
     val minimap = (editor.component as JPanel).components.filterIsInstance<MinimapPanel>().single()
 
@@ -93,13 +120,15 @@ class MinimapActivationTest : BasePlatformTestCase() {
     )
   }
 
-  fun testNotInstalledWhenDisabled() {
+  @Test
+  fun testNotInstalledWhenDisabled(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     setSettings(enabled = false)
     val editor = openAndUpdate("a.txt", "alpha\nbeta\n")
     assertFalse(MinimapService.getInstance().isMinimapInstalled(editor))
   }
 
-  fun testWheelEventIsForwardedToEditorScrollPane() {
+  @Test
+  fun testWheelEventIsForwardedToEditorScrollPane(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val editor = openAndUpdate("a.txt", (0 until 100).joinToString("\n") { "line $it" })
     val minimap = (editor.component as JPanel).components.filterIsInstance<MinimapPanel>().single()
     val scrollPane = ComponentUtil.getParentOfType(JScrollPane::class.java, editor.contentComponent)!!
@@ -126,7 +155,7 @@ class MinimapActivationTest : BasePlatformTestCase() {
     )
     minimap.mouseWheelListeners.single().mouseWheelMoved(event)
 
-    assertNotNull("the editor scroll pane must receive the wheel event", forwardedEvent)
+    assertNotNull(forwardedEvent, "the editor scroll pane must receive the wheel event")
     assertSame(scrollPane, forwardedEvent!!.source)
     assertEquals(event.preciseWheelRotation, forwardedEvent!!.preciseWheelRotation, 0.0)
     assertEquals(event.scrollAmount, forwardedEvent!!.scrollAmount)
@@ -150,6 +179,6 @@ class MinimapActivationTest : BasePlatformTestCase() {
     )
     minimap.mouseWheelListeners.single().mouseWheelMoved(zeroDeltaEvent)
 
-    assertNotNull("the editor scroll pane must receive a zero-delta wheel event", forwardedEvent)
+    assertNotNull(forwardedEvent, "the editor scroll pane must receive a zero-delta wheel event")
   }
 }

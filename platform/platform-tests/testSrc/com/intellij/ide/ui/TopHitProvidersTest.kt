@@ -7,26 +7,23 @@ import com.intellij.ide.ui.OptionsSearchTopHitProvider.ProjectLevelProvider
 import com.intellij.ide.ui.search.BooleanOptionDescription
 import com.intellij.ide.ui.search.NotABooleanOptionDescription
 import com.intellij.ide.ui.search.OptionDescription
-import com.intellij.testFramework.EdtRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RunsInEdt
+import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.ExperimentalUI
-import org.junit.Rule
-import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.Test
 
-@RunsInEdt
+@TestApplication
 class TopHitProvidersTest {
-  @Rule
-  @JvmField
-  val projectRule = ProjectRule()
-
-  @Rule
-  @JvmField
-  val edtRule = EdtRule()
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
   @Test
-  fun uiSettings() {
+  fun uiSettings(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val errors = ArrayList<String>()
     checkProviders(errors, SearchTopHitProvider.EP_NAME.extensionList.asSequence().flatMap {
       if (it is ProjectLevelProvider) {
@@ -35,7 +32,7 @@ class TopHitProvidersTest {
       }
       (it as? ApplicationLevelProvider)?.options?.asSequence() ?: emptySequence()
     })
-    checkProviders(errors, OptionsTopHitProvider.PROJECT_LEVEL_EP.extensionList.asSequence().flatMap { it.getOptions(projectRule.project) })
+    checkProviders(errors, OptionsTopHitProvider.PROJECT_LEVEL_EP.extensionList.asSequence().flatMap { it.getOptions(projectFixture.get()) })
     assertThat(errors).isEmpty()
   }
 
