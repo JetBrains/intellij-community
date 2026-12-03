@@ -128,6 +128,70 @@ def _mac_app_args(ctx, args, inputs, outputs):
     inputs.extend(template)
     outputs.extend(mac_files)
 
+# The templates of the scripts of `bin` and of `Install-Linux-tar.txt`, each with its key: the path below
+# `platform/build-scripts/resources`. The tool renders the files of one OS from the templates of that OS.
+_SCRIPT_TEMPLATES = [
+    "linux/Install-Linux-tar.txt",
+    "linux/scripts/executable-template.sh",
+    "linux/scripts/format.sh",
+    "linux/scripts/inspect.sh",
+    "linux/scripts/ltedit.sh",
+    "mac/scripts/format.sh",
+    "mac/scripts/inspect.sh",
+    "mac/scripts/ltedit.sh",
+    "win/scripts/executable-template.bat",
+    "win/scripts/format.bat",
+    "win/scripts/inspect.bat",
+    "win/scripts/ltedit.bat",
+]
+
+# The directory of the outputs of the home files below the directory of the rule, with one subdirectory per OS token.
+HOME_FILES_DIRECTORY = "home"
+
+def home_file_output(name, os, path):
+    """The output of the home file `path` of the OS token `os`, for the `home_files` of the `dist_product_files` target `name`."""
+    return "%s/%s/%s/%s" % (name, HOME_FILES_DIRECTORY, os, path)
+
+def _home_args(ctx, args, inputs, outputs):
+    """Adds the home files of the target OS to the action, and writes the declared files of the other OSes empty.
+
+    A distribution of another OS places none of these files, so no build reads the empty files.
+    """
+    if not ctx.outputs.home_files:
+        if ctx.attr.templates or ctx.attr.home_icons:
+            fail("%s: templates and home_icons need home_files" % ctx.label)
+        return
+    os = ctx.attr.platform.partition("_")[0]
+    marker = "/%s/%s/%s/" % (ctx.label.name, HOME_FILES_DIRECTORY, os)
+    directory = None
+    for file in ctx.outputs.home_files:
+        if marker not in file.path:
+            ctx.actions.write(file, "")
+            continue
+        root, _, relative = file.path.partition(marker)
+        directory = root + marker[:-1]
+        args.add("--home-file=" + relative)
+        outputs.append(file)
+    if directory == None:
+        return
+    args.add("--home-files-out=" + directory)
+    for target, key in (ctx.attr.templates | ctx.attr._script_templates).items():
+        files = target[DefaultInfo].files.to_list()
+        if len(files) != 1:
+            fail("%s: the template %s must be one file" % (ctx.label, target.label), attr = "templates")
+        args.add("--template=%s=%s" % (key, files[0].path))
+        inputs.append(files[0])
+    for target, roles in ctx.attr.home_icons.items():
+        files = target[DefaultInfo].files.to_list()
+        if len(files) != 1:
+            fail("%s: the icon %s must be one file" % (ctx.label, target.label), attr = "home_icons")
+        inputs.append(files[0])
+        for entry in roles.split(","):
+            role, _, path = entry.partition(":")
+            if role not in ("release", "eap") or not path:
+                fail("%s: '%s' is not <release|eap>:<path>" % (ctx.label, entry), attr = "home_icons")
+            args.add("--home-%s=%s=%s" % ("icon" if role == "release" else "eap-icon", path, files[0].path))
+
 def _dist_product_files_impl(ctx):
     outputs = [ctx.outputs.build_txt, ctx.outputs.idea_properties_out, ctx.outputs.vmoptions, ctx.outputs.product_info]
     args = ctx.actions.args()
@@ -169,6 +233,7 @@ def _dist_product_files_impl(ctx):
         args.add("--core-classpath-jar-names=" + core_classpath.path)
         inputs.append(core_classpath)
     _mac_app_args(ctx, args, inputs, outputs)
+    _home_args(ctx, args, inputs, outputs)
     ctx.actions.run(
         executable = ctx.executable.tool,
         tools = dist_tool_inputs(ctx.attr.tool),
@@ -187,14 +252,18 @@ dist_product_files = rule(
     The outputs have fixed names, because the vmoptions file names depend on the OS and a `select` cannot name an
     output. The component that places them maps each one to its path in the distribution. `product_info_destination`
     and `build_txt_destination` state the paths of `product-info.json` and `build.txt`. The action reads the launch
-    model, the application info sources, `build.txt`, `OpenedPackages.txt`, one `idea.properties` and
-    `common.vmoptions`, and nothing else. So it does not read the project model. The launch model states no fact of the
+    model, the application info sources, `build.txt`, `OpenedPackages.txt`, one `idea.properties`, `common.vmoptions`
+    and the templates and icons of the home, and nothing else. So it does not read the project model. The launch model states no fact of the
     application info and no build number. The action derives them from the declared sources. So an edit of the version,
     the suffix, the release date or the EAP flag changes no generated file. An edit of a common vmoptions line changes
     only `common.vmoptions`.
 
     A classic-loader launch also reads the core classpath of the platform payload, as a file that the rule writes at
     analysis. The tool renders the `bootClassPathJarNames` of the launch from it, as production does.
+
+    The rule also writes the home files of the build scripts: the scripts of `bin`, `Install-Linux-tar.txt`, the template
+    files of the launch model and the icons of the home. `home_files` declares them for each OS token, and the action
+    writes those of the target OS. It takes the release or the EAP variant of each icon by the EAP flag.
 
     A product with a macOS app also gets `Info.plist`, the `InfoPlist.strings` files of `MAC_APP_FILES` and the icons of
     the app. On macOS the action reads the template and writes them. The year of the copyright line is the year of the
@@ -253,6 +322,22 @@ dist_product_files = rule(
         "mac_app_template": attr.label(
             allow_files = True,
             doc = "The macOS app template, `//platform/build-scripts:mac_app_template`. Set it on macOS for a product with `mac_app_files`.",
+        ),
+        "home_files": attr.output_list(
+            doc = "The text files and the icons of the home that the tool writes, each at `home_file_output` of its OS token " +
+                  "and its home path. The action writes those of the target OS, and the rule writes the others empty.",
+        ),
+        "templates": attr.label_keyed_string_dict(
+            allow_files = True,
+            doc = "The template files of the launch model, each with its `template` key.",
+        ),
+        "home_icons": attr.label_keyed_string_dict(
+            allow_files = True,
+            doc = "The icons of the home of the target OS, each with its roles, as `<release|eap>:<home path>,...`.",
+        ),
+        "_script_templates": attr.label_keyed_string_dict(
+            allow_files = True,
+            default = {"//platform/build-scripts:resources/" + key: key for key in _SCRIPT_TEMPLATES},
         ),
         "platform_payload": attr.label(
             providers = [DistPlatformPayloadInfo],

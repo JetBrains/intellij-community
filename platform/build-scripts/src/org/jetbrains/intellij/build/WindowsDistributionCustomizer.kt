@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build
 
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
+import org.jetbrains.intellij.build.impl.copyDeclaredDistFiles
 import org.jetbrains.intellij.build.impl.support.bundleRepairUtility
 import java.nio.file.Path
 
@@ -107,6 +110,15 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
    */
   var useBigNsisInstaller: Boolean = false
 
+  /**
+   * The text files of the distribution that templates of the checkout render, see [DistTemplateFile]. A split
+   * distribution renders them too.
+   */
+  var templateFiles: PersistentList<DistTemplateFile> = persistentListOf()
+
+  /** The copies of the native launcher under another name, see [DistLauncherCopy]. A split distribution places them too. */
+  var launcherCopies: PersistentList<DistLauncherCopy> = persistentListOf()
+
   // Method override handlers (stored as lambdas)
   private var copyAdditionalFilesHandler: ((Path, JvmArchitecture, BuildContext) -> Unit)? = null
   private var fullNameHandler: ((ApplicationInfoProperties) -> String)? = null
@@ -186,6 +198,8 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
       @Suppress("DEPRECATION")
       installerImagesPath = builder.installerImagesPath?.let { projectHome.resolve(it) }
       includeBatchLaunchers = builder.includeBatchLaunchers
+      templateFiles = builder.templateFiles
+      launcherCopies = builder.launcherCopies
       buildZipArchiveWithBundledJre = builder.buildZipArchiveWithBundledJre
       buildZipArchiveWithoutBundledJre = builder.buildZipArchiveWithoutBundledJre
       zipArchiveWithBundledJreSuffix = builder.zipArchiveWithBundledJreSuffix
@@ -233,6 +247,18 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
 }
 
 abstract class WindowsDistributionCustomizer {
+  /**
+   * The text files of the distribution that templates of the checkout render, see [DistTemplateFile].
+   * [copyAdditionalFiles] renders them, and a split distribution renders them from the same declarations.
+   */
+  var templateFiles: List<DistTemplateFile> = emptyList()
+
+  /**
+   * The copies of the native launcher under another name, see [DistLauncherCopy]. [copyAdditionalFiles] copies them, and a
+   * split distribution places them from the same declarations.
+   */
+  var launcherCopies: List<DistLauncherCopy> = emptyList()
+
   /**
    * Path to a 256x256 .ico file for Windows distribution.
    */
@@ -327,6 +353,7 @@ abstract class WindowsDistributionCustomizer {
    */
   open fun copyAdditionalFiles(targetDir: Path, arch: JvmArchitecture, context: BuildContext) {
     bundleRepairUtility(OsFamily.WINDOWS, arch, targetDir, context)
+    copyDeclaredDistFiles(templateFiles, launcherCopies, targetDir, OsFamily.WINDOWS, arch, context)
   }
 
   /**

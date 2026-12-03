@@ -307,6 +307,25 @@ fun findApplicationInfoInSources(project: JpsProject, productProperties: Product
   }
 }
 
+/**
+ * The SVG icon of the product in the sources, the file that `layoutShared` of `BuildTasksImpl.kt` copies to
+ * `bin/<base>.svg`, for an EAP build when [isEap] is set. `null` when the application info names no icon, or when no
+ * file has the name: `findBrandingResource` then fails the build of the product.
+ *
+ * The application info names the icon as `svgRelativePath` does. The file is in the sources of the application info
+ * module, else in a [ProductProperties.brandingResourcePaths] directory, as `findBrandingResource` looks for it.
+ */
+@Internal
+fun findProductSvgIconInSources(project: JpsProject, productProperties: ProductProperties, isEap: Boolean): Path? {
+  val appInfoXml = Files.readString(findApplicationInfoInSources(project, productProperties))
+  val root = readXmlAsModel((productProperties.appInfoXmlReplacements?.let { BuildUtils.replaceAll(appInfoXml, it) } ?: appInfoXml).encodeToByteArray())
+  val svgPath = root.getChild("icon")?.getAttributeValue("svg")?.takeIf { it.isNotEmpty() }
+  val relativePath = (if (isEap) root.getChild("icon-eap")?.getAttributeValue("svg") ?: svgPath else svgPath)?.removePrefix("/") ?: return null
+  val module = checkNotNull(project.findModuleByName(productProperties.applicationInfoModule))
+  val candidates = module.sourceRoots.asSequence().map { it.path } + productProperties.brandingResourcePaths.asSequence()
+  return candidates.map { it.resolve(relativePath) }.firstOrNull { Files.exists(it) }
+}
+
 @VisibleForTesting
 @JvmOverloads
 fun formatMajorReleaseDate(majorReleaseDateRaw: String?, buildDateInSeconds: Long = (System.currentTimeMillis() / 1000)): String {

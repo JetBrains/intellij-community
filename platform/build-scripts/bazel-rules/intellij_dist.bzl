@@ -406,8 +406,8 @@ def _packed_jars_component_impl(ctx):
     if ctx.attr.plugin_classpath_prefix and not ctx.attr.platform_payload:
         fail("%s: plugin_classpath_prefix needs platform_payload" % ctx.label)
     if ctx.attr.platform_payload:
-        if ctx.attr.files or ctx.attr.executable_files or ctx.attr.unpacked_archives or ctx.attr.unpacked_archive_executable_lists:
-            fail("%s: files, executable_files and unpacked_archives cannot be combined with platform_payload" % ctx.label)
+        if ctx.attr.files or ctx.attr.executable_files or ctx.attr.unpacked_archives or ctx.attr.unpacked_archive_executable_lists or ctx.attr.directory_files:
+            fail("%s: files, executable_files, directory_files and unpacked_archives cannot be combined with platform_payload" % ctx.label)
         jars = ctx.attr.platform_payload[DistPlatformPayloadInfo].packed_jars.to_list()
         records = ctx.attr.platform_payload[DistPlatformPayloadInfo].packed_metadata.to_list()
         trees = [record.native_tree for record in records if record.native_tree]
@@ -440,6 +440,8 @@ def _packed_jars_component_impl(ctx):
 
     if not ctx.attr.files and not ctx.attr.executable_files and not ctx.attr.unpacked_archives:
         fail("%s: either platform_payload or nonempty files, executable_files or unpacked_archives is required" % ctx.label)
+    if ctx.attr.directory_files and not ctx.attr.files:
+        fail("%s: directory_files needs files" % ctx.label)
     if ctx.attr.unpacked_archive_executables and not ctx.attr.unpacked_archives:
         fail("%s: unpacked_archive_executables needs unpacked_archives" % ctx.label)
     files = []
@@ -462,6 +464,17 @@ def _packed_jars_component_impl(ctx):
                 "relativePath": relative_path,
                 "executable": executable,
             })
+    for directory, target in ctx.attr.directory_files.items():
+        # A file whose name the analysis of its target decides, such as the build marker of a build number.
+        for output in target[DefaultInfo].files.to_list():
+            if output.is_directory:
+                fail("%s: %s provides the directory %s; directory_files take ordinary files" % (ctx.label, target.label, output.path))
+            relative_path = directory + "/" + output.basename
+            if relative_path in destinations:
+                fail("%s: duplicate destination: %s" % (ctx.label, relative_path))
+            destinations[relative_path] = output
+            files.append(output)
+            records.append({"source": output.path, "relativePath": relative_path, "executable": False})
     executable_lists = _place_unpacked_archives(ctx, files, records, destinations, executables)
     metadata = ctx.actions.declare_file(ctx.label.name + ".files.json")
     ctx.actions.write(metadata, json.encode(records))
@@ -499,6 +512,11 @@ intellij_packed_jars_component = rule(
         ),
         "files": attr.string_keyed_label_dict(allow_files = True, doc = "Maps each distribution path to its source label. The composer copies the file as is."),
         "executable_files": attr.string_keyed_label_dict(allow_files = True, doc = "Maps each distribution path to its source label. The composer copies the file with the executable bit."),
+        "directory_files": attr.string_keyed_label_dict(
+            allow_files = True,
+            doc = "Maps a distribution directory to a label. Each file of the label goes to `<directory>/<its base name>`, " +
+                  "and a label can give no file. The composer copies each file as is. Only with `files`.",
+        ),
         "unpacked_archives": attr.label_keyed_string_dict(
             allow_files = True,
             doc = "Maps the `:files` filegroup of a `extracted_download_repo` to a distribution directory. " +

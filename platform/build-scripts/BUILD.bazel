@@ -2,6 +2,45 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
+# The templates of the scripts of `bin` and of the Linux readme, which the product files action of a split distribution
+# renders (`dist_product_files`). The tests of the tool render them too.
+exports_files(
+    [
+        "resources/linux/Install-Linux-tar.txt",
+        "resources/linux/scripts/executable-template.sh",
+        "resources/linux/scripts/format.sh",
+        "resources/linux/scripts/inspect.sh",
+        "resources/linux/scripts/ltedit.sh",
+        "resources/mac/scripts/format.sh",
+        "resources/mac/scripts/inspect.sh",
+        "resources/mac/scripts/ltedit.sh",
+        "resources/win/scripts/executable-template.bat",
+        "resources/win/scripts/format.bat",
+        "resources/win/scripts/inspect.bat",
+        "resources/win/scripts/ltedit.bat",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "script_templates",
+    srcs = [
+        "resources/linux/Install-Linux-tar.txt",
+        "resources/linux/scripts/executable-template.sh",
+        "resources/linux/scripts/format.sh",
+        "resources/linux/scripts/inspect.sh",
+        "resources/linux/scripts/ltedit.sh",
+        "resources/mac/scripts/format.sh",
+        "resources/mac/scripts/inspect.sh",
+        "resources/mac/scripts/ltedit.sh",
+        "resources/win/scripts/executable-template.bat",
+        "resources/win/scripts/format.bat",
+        "resources/win/scripts/inspect.bat",
+        "resources/win/scripts/ltedit.bat",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 exports_files(
     [
         "tools/mac/scripts/makedmg.sh",

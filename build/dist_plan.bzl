@@ -21,6 +21,10 @@ _PLATFORM_ASSETS = {
         struct(source = "//bin:mac/libmacscreenmenu64.dylib", path = "bin/libmacscreenmenu64.dylib", executable = False),
         struct(source = "//bin:mac/libnst64.dylib", path = "bin/libnst64.dylib", executable = False),
         struct(source = "//bin:mac/printenv", path = "bin/printenv", executable = True),
+        struct(source = "//:license/javahelp_license.txt", path = "license/javahelp_license.txt", executable = False),
+        struct(source = "//:license/javolution_license.txt", path = "license/javolution_license.txt", executable = False),
+        struct(source = "//:license/saxon-conditions.html", path = "license/saxon-conditions.html", executable = False),
+        struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "darwin_x64": [
         struct(source = "@restarter_extracted//:macOS-X86_64/restarter", path = "bin/restarter", executable = True),
@@ -28,14 +32,26 @@ _PLATFORM_ASSETS = {
         struct(source = "//bin:mac/libmacscreenmenu64.dylib", path = "bin/libmacscreenmenu64.dylib", executable = False),
         struct(source = "//bin:mac/libnst64.dylib", path = "bin/libnst64.dylib", executable = False),
         struct(source = "//bin:mac/printenv", path = "bin/printenv", executable = True),
+        struct(source = "//:license/javahelp_license.txt", path = "license/javahelp_license.txt", executable = False),
+        struct(source = "//:license/javolution_license.txt", path = "license/javolution_license.txt", executable = False),
+        struct(source = "//:license/saxon-conditions.html", path = "license/saxon-conditions.html", executable = False),
+        struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "linux_aarch64": [
         struct(source = "@restarter_extracted//:Linux-AArch64/restarter", path = "bin/restarter", executable = True),
         struct(source = "//bin:linux/aarch64/fsnotifier", path = "bin/fsnotifier", executable = True),
+        struct(source = "//:license/javahelp_license.txt", path = "license/javahelp_license.txt", executable = False),
+        struct(source = "//:license/javolution_license.txt", path = "license/javolution_license.txt", executable = False),
+        struct(source = "//:license/saxon-conditions.html", path = "license/saxon-conditions.html", executable = False),
+        struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "linux_x64": [
         struct(source = "@restarter_extracted//:Linux-X86_64/restarter", path = "bin/restarter", executable = True),
         struct(source = "//bin:linux/amd64/fsnotifier", path = "bin/fsnotifier", executable = True),
+        struct(source = "//:license/javahelp_license.txt", path = "license/javahelp_license.txt", executable = False),
+        struct(source = "//:license/javolution_license.txt", path = "license/javolution_license.txt", executable = False),
+        struct(source = "//:license/saxon-conditions.html", path = "license/saxon-conditions.html", executable = False),
+        struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "windows_aarch64": [
         struct(source = "@restarter_extracted//:Windows-AArch64/restarter.exe", path = "bin/restarter.exe", executable = True),
@@ -48,6 +64,10 @@ _PLATFORM_ASSETS = {
         struct(source = "//bin:win/aarch64/wslhash", path = "bin/wslhash", executable = False),
         struct(source = "//bin:win/aarch64/wslproxy", path = "bin/wslproxy", executable = False),
         struct(source = "//bin:win/defender-exclusions.ps1", path = "bin/defender-exclusions.ps1", executable = False),
+        struct(source = "//:license/javahelp_license.txt", path = "license/javahelp_license.txt", executable = False),
+        struct(source = "//:license/javolution_license.txt", path = "license/javolution_license.txt", executable = False),
+        struct(source = "//:license/saxon-conditions.html", path = "license/saxon-conditions.html", executable = False),
+        struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "windows_x64": [
         struct(source = "@restarter_extracted//:Windows-X86_64/restarter.exe", path = "bin/restarter.exe", executable = True),
@@ -60,27 +80,71 @@ _PLATFORM_ASSETS = {
         struct(source = "//bin:win/amd64/wslhash", path = "bin/wslhash", executable = False),
         struct(source = "//bin:win/amd64/wslproxy", path = "bin/wslproxy", executable = False),
         struct(source = "//bin:win/defender-exclusions.ps1", path = "bin/defender-exclusions.ps1", executable = False),
+        struct(source = "//:license/javahelp_license.txt", path = "license/javahelp_license.txt", executable = False),
+        struct(source = "//:license/javolution_license.txt", path = "license/javolution_license.txt", executable = False),
+        struct(source = "//:license/saxon-conditions.html", path = "license/saxon-conditions.html", executable = False),
+        struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
 }
 
-_LAUNCH = struct(
-    idea_properties = "//bin:idea.properties",
-    mac_bundle = struct(icons = {
-        "idea.icns": struct(release = "//build:idea-community-images/mac/product.icns", eap = "//build:idea-community-images/mac/product_EAP.icns"),
-    }),
-    main_class = "com.intellij.idea.Main",
-    launcher = struct(base_file_name = "idea", language_server = False, windows_gui = True, windows_console = True),
-    env_var_base_name = "IDEA",
-)
-
-_PLAN_AndroidStudio = struct(
-    platform_assets = _PLATFORM_ASSETS,
-    launch = _LAUNCH,
-)
-
 DIST_PLANS = {
-    "AndroidStudio": _PLAN_AndroidStudio,
-    "Idea": _PLAN_AndroidStudio,
+    "AndroidStudio": struct(
+        platform_assets = _PLATFORM_ASSETS,
+        launch = struct(
+            idea_properties = "//bin:idea.properties",
+            mac_bundle = struct(icons = {
+                "idea.icns": struct(release = "//build:idea-community-images/mac/product.icns", eap = "//build:idea-community-images/mac/product_EAP.icns"),
+            }),
+            home_files = {
+                "darwin": {"bin/format.sh": True, "bin/inspect.sh": True, "bin/ltedit.sh": True},
+                "linux": {"Install-Linux-tar.txt": False, "bin/format.sh": True, "bin/idea.sh": True, "bin/inspect.sh": True, "bin/ltedit.sh": True},
+                "windows": {"bin/format.bat": False, "bin/idea.bat": False, "bin/inspect.bat": False, "bin/ltedit.bat": False},
+            },
+            icons = {
+                "linux": {
+                    "bin/idea.png": struct(release = "//build:idea-community-images/linux/product_128.png", eap = "//build:idea-community-images/linux/product_128_EAP.png"),
+                },
+                "windows": {
+                    "bin/idea.ico": struct(release = "//build:idea-community-images/win/product.ico", eap = "//build:idea-community-images/win/product_EAP.ico"),
+                },
+            },
+            product_code = "AI",
+            main_class = "com.intellij.idea.Main",
+            launcher = struct(base_file_name = "idea", language_server = False, windows_gui = True, windows_console = True),
+            env_var_base_name = "IDEA",
+        ),
+    ),
+    "Idea": struct(
+        platform_assets = _PLATFORM_ASSETS,
+        launch = struct(
+            idea_properties = "//bin:idea.properties",
+            mac_bundle = struct(icons = {
+                "idea.icns": struct(release = "//build:idea-community-images/mac/product.icns", eap = "//build:idea-community-images/mac/product_EAP.icns"),
+            }),
+            home_files = {
+                "darwin": {"bin/format.sh": True, "bin/inspect.sh": True, "bin/ltedit.sh": True},
+                "linux": {"Install-Linux-tar.txt": False, "bin/format.sh": True, "bin/idea.sh": True, "bin/inspect.sh": True, "bin/ltedit.sh": True},
+                "windows": {"bin/format.bat": False, "bin/idea.bat": False, "bin/inspect.bat": False, "bin/ltedit.bat": False},
+            },
+            icons = {
+                "darwin": {
+                    "bin/idea.svg": struct(release = "//community-resources:resources/idea-ce.svg", eap = "//community-resources:resources/idea-ce-eap.svg"),
+                },
+                "linux": {
+                    "bin/idea.png": struct(release = "//build:idea-community-images/linux/product_128.png", eap = "//build:idea-community-images/linux/product_128_EAP.png"),
+                    "bin/idea.svg": struct(release = "//community-resources:resources/idea-ce.svg", eap = "//community-resources:resources/idea-ce-eap.svg"),
+                },
+                "windows": {
+                    "bin/idea.ico": struct(release = "//build:idea-community-images/win/product.ico", eap = "//build:idea-community-images/win/product_EAP.ico"),
+                    "bin/idea.svg": struct(release = "//community-resources:resources/idea-ce.svg", eap = "//community-resources:resources/idea-ce-eap.svg"),
+                },
+            },
+            product_code = "IC",
+            main_class = "com.intellij.idea.Main",
+            launcher = struct(base_file_name = "idea", language_server = False, windows_gui = True, windows_console = True),
+            env_var_base_name = "IDEA",
+        ),
+    ),
 }
 
 # The case-safe name of each product whose name differs from its key. The launch model of a product, which its

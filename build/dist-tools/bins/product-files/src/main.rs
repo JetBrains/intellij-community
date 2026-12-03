@@ -12,10 +12,12 @@
 //! of the build scripts write, byte for byte. `DistProductLaunchModelTest` checks that for every split product and
 //! every host platform.
 
+mod home_files;
 mod mac;
 mod model;
 mod render;
 
+use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -64,6 +66,16 @@ struct Options {
     mac_bundle_icons: Vec<(String, PathBuf)>,
     /// The icon of each `Contents/Resources/<name>` of an EAP build, keyed by the name.
     mac_bundle_eap_icons: Vec<(String, PathBuf)>,
+    /// The directory that gets the scripts, the readme, the template files and the icons of the home, at their home paths.
+    home_files_out: Option<PathBuf>,
+    /// The home paths that the rule declares below `home_files_out`. The rendered files and the icons must be these.
+    home_files: Vec<String>,
+    /// Each template by its key, see [`home_files::render_home_files`].
+    templates: Vec<(String, PathBuf)>,
+    /// The icon of each home path of a release build.
+    home_icons: Vec<(String, PathBuf)>,
+    /// The icon of each home path of an EAP build.
+    home_eap_icons: Vec<(String, PathBuf)>,
 }
 
 /// Reads each `<name>=<path>` value of `option`.
@@ -126,7 +138,18 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     };
     let mac_bundle_icons = parse_icons("--mac-bundle-icon", options.take_all("--mac-bundle-icon")?)?;
     let mac_bundle_eap_icons = parse_icons("--mac-bundle-eap-icon", options.take_all("--mac-bundle-eap-icon")?)?;
+    let home_files_out = match options.take("--home-files-out")? {
+        Some(value) if value.is_empty() => anyhow::bail!("--home-files-out must not be empty"),
+        value => value.map(PathBuf::from),
+    };
+    let home_files = options.take_all("--home-file")?;
+    let templates = parse_icons("--template", options.take_all("--template")?)?;
+    let home_icons = parse_icons("--home-icon", options.take_all("--home-icon")?)?;
+    let home_eap_icons = parse_icons("--home-eap-icon", options.take_all("--home-eap-icon")?)?;
     options.finish()?;
+    if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
+        anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
+    }
     if mac_bundle_out.is_some() == mac_bundle_template.is_empty() {
         anyhow::bail!("--mac-bundle-out and --mac-bundle-template go together");
     }
@@ -157,6 +180,11 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         mac_bundle_out,
         mac_bundle_icons,
         mac_bundle_eap_icons,
+        home_files_out,
+        home_files,
+        templates,
+        home_icons,
+        home_eap_icons,
     })
 }
 
@@ -285,6 +313,60 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
     for (path, source) in &mac_icons {
         let bytes = std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
         std::fs::write(path, bytes).with_context(|| format!("cannot write {}", path.display()))?;
+    }
+    if let Some(directory) = &options.home_files_out {
+        let opened_packages = render::opened_packages(&opened_packages, target.os)?;
+        let facts = home_files::HomeFacts {
+            product: &product,
+            target,
+            vm_options: &files.vm_options,
+            opened_packages: &opened_packages,
+        };
+        write_home_files(options, &facts, directory).with_context(|| options.model.display().to_string())?;
+    }
+    Ok(())
+}
+
+/// Renders the scripts, the readme and the template files of the home, picks each icon by the EAP flag, checks that they
+/// are the declared home files, and writes them below `directory`.
+fn write_home_files(options: &Options, facts: &home_files::HomeFacts<'_>, directory: &Path) -> anyhow::Result<()> {
+    let templates = options
+        .templates
+        .iter()
+        .map(|(key, path)| Ok((key.clone(), read_text(path)?)))
+        .collect::<anyhow::Result<HashMap<_, _>>>()?;
+    let rendered = home_files::render_home_files(facts, &templates)?;
+    let is_eap = facts.product.application_info.is_eap;
+    let icons = if is_eap { &options.home_eap_icons } else { &options.home_icons };
+    let svg = format!("bin/{}.svg", facts.product.model.base_file_name);
+    // `product-info.json` names the icon by the application info. A product whose icon file is missing gets no icon.
+    if icons.iter().any(|(path, _)| *path == svg) && facts.product.application_info.svg_icon.is_none() {
+        anyhow::bail!("{svg} is an icon of the home, but the application info names no SVG icon");
+    }
+    let found: BTreeSet<&str> = rendered
+        .keys()
+        .map(String::as_str)
+        .chain(icons.iter().map(|(path, _)| path.as_str()))
+        .collect();
+    let declared: BTreeSet<&str> = options.home_files.iter().map(String::as_str).collect();
+    if found != declared {
+        anyhow::bail!("the home files are {found:?}, but the rule declares {declared:?}");
+    }
+    let write = |path: &str, bytes: &[u8]| -> anyhow::Result<()> {
+        let target = directory.join(path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+        }
+        std::fs::write(&target, bytes).with_context(|| format!("cannot write {}", target.display()))
+    };
+    for (path, file) in &rendered {
+        write(path, file.text.as_bytes())?;
+    }
+    for (path, source) in icons {
+        write(
+            path,
+            &std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?,
+        )?;
     }
     Ok(())
 }

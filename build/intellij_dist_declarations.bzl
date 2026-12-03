@@ -11,9 +11,10 @@ tables name the community products and the community tables in `community`, see 
 
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "dist_platform_jar")
 load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_platform_payload")
-load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_product_files", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
+load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_product_files", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "ide_build_marker")
 load(":download_rules.bzl", "EXECUTABLE_LIST_NAME")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":intellij_dev.bzl", "dist_build_test", "export_vm_options", "intellij_dev_java_launcher_binary", "intellij_dist_config")
@@ -268,6 +269,9 @@ def _launcher_files(launcher, platform):
 
     Every platform also gets the launcher license at `license/launcher-third-party-libraries.html`. The OS builders patch
     the launcher, and this component places the archive bytes as they are.
+
+    `launcher.copies` maps the OS token to the launcher copies of the customizers (`DistLauncherCopy`), each with the
+    destination of its license copy. `copyDeclaredDistFiles` copies them the same way.
     """
     parts = platform_parts(platform)
     directory = _LAUNCHER_REPOSITORY + _LAUNCHER_ARCHIVE_OS[parts.os] + "-" + _LAUNCHER_ARCHIVE_ARCH[parts.arch] + "/"
@@ -282,12 +286,18 @@ def _launcher_files(launcher, platform):
         launchers.append((directory + "xplat-launcher", "bin/" + base))
         if parts.os == "darwin" and not launcher.language_server:
             launchers.append((directory + "xplat-launcher", "MacOS/" + base))
-    files = [struct(source = source, path = path, executable = True) for source, path in launchers]
-    files.append(struct(
-        source = _LAUNCHER_REPOSITORY + "license/xplat-launcher-third-party-licenses.html",
-        path = "license/launcher-third-party-libraries.html",
-        executable = False,
-    ))
+    license = _LAUNCHER_REPOSITORY + "license/xplat-launcher-third-party-licenses.html"
+
+    # `copyDeclaredDistFiles`: a copy of the launcher under another name, such as `bin/remote-dev-server`, with a copy of
+    # the license. Windows copies the console launcher and adds `.exe`.
+    for path, license_path in getattr(launcher, "copies", {}).get(parts.os, {}).items():
+        if parts.os == "windows":
+            launchers.append((directory + "xplat-launcher-win-con.exe", path + ".exe"))
+        else:
+            launchers.append((directory + "xplat-launcher", path))
+        launchers.append((license, license_path))
+    files = [struct(source = source, path = path, executable = source != license) for source, path in launchers]
+    files.append(struct(source = license, path = "license/launcher-third-party-libraries.html", executable = False))
     return files
 
 # The directory of the bundled runtime in a distribution home. On macOS the runtime is a bundle with `Contents/Home`.
@@ -622,6 +632,25 @@ def _platform_set(tables, product, name, target_platform, visibility):
         def on_mac(platform, value, other):
             return value if mac_bundle and platform_parts(platform).os == "darwin" else other
 
+        # The scripts, the readme, the template files and the icons of the home, which the action renders for the OS of the
+        # platform. A set for an explicit target platform declares the files of its OS. A set of the host platforms
+        # declares the files of every OS, and the rule writes those of the other OSes empty.
+        home_files = getattr(plan.launch, "home_files", {})
+        home_icons = getattr(plan.launch, "icons", {})
+
+        def home_paths(os):
+            return dict(home_files.get(os, {})) | {path: False for path in home_icons.get(os, {})}
+
+        home_oses = [platform_parts(target_platform).os] if target_platform else _OS_TOKENS
+        home_outputs = [home_file_output(files, os, path) for os in home_oses for path in home_paths(os)]
+
+        def home_icon_roles(platform):
+            roles = {}
+            for path, labels in home_icons.get(platform_parts(platform).os, {}).items():
+                for role, label in [("release", labels.release), ("eap", labels.eap)]:
+                    roles[label] = roles[label] + "," + role + ":" + path if label in roles else role + ":" + path
+            return roles
+
         application_info = tables.application_infos[product]
         dist_product_files(
             name = files,
@@ -641,6 +670,9 @@ def _platform_set(tables, product, name, target_platform, visibility):
             mac_app_files = mac_app_files.values(),
             mac_app_template = per_platform(lambda platform: on_mac(platform, Label("//platform/build-scripts:mac_app_template"), None)),
             mac_app_icons = per_platform(lambda platform: on_mac(platform, mac_app_icon_roles(mac_bundle.icons) if mac_bundle else {}, {})),
+            home_files = home_outputs,
+            templates = {label: key for key, label in getattr(plan.launch, "templates", {}).items()},
+            home_icons = per_platform(home_icon_roles) if home_outputs else {},
         )
 
         def placed(platform):
@@ -656,7 +688,25 @@ def _platform_set(tables, product, name, target_platform, visibility):
             if on_mac(platform, True, False):
                 for path, output in mac_app_files.items():
                     result[path] = ":" + output
+            os = platform_parts(platform).os
+            for path, executable in home_paths(os).items():
+                if not executable:
+                    result[path] = ":" + home_file_output(files, os, path)
             return result
+
+        def placed_executables(platform):
+            os = platform_parts(platform).os
+            return {path: ":" + home_file_output(files, os, path) for path, executable in home_paths(os).items() if executable}
+
+        # `lib/build-marker-<product code>-<build number>` of a Linux distribution, with the `ide_build_number` flag only.
+        # The plan generator loads this package before it writes the product code, so a plan without it gets no marker.
+        build_marker = files + "_build_marker"
+        product_code = getattr(plan.launch, "product_code", None)
+        if product_code:
+            ide_build_marker(name = build_marker, product_code = product_code, tags = ["manual"])
+
+        def directory_files(platform):
+            return {"lib": ":" + build_marker} if product_code and platform_parts(platform).os == "linux" else {}
 
         intellij_packed_jars_component(
             name = name + "_" + _component_suffix(_PLATFORM_RESOURCES_COMPONENT),
@@ -667,6 +717,8 @@ def _platform_set(tables, product, name, target_platform, visibility):
             platform_prefix = product,
             target_platform = target_platform,
             files = per_platform(placed),
+            executable_files = per_platform(placed_executables),
+            directory_files = per_platform(directory_files),
             main_class = plan.launch.main_class,
         )
 

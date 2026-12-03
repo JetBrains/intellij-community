@@ -119,6 +119,7 @@ fn jvm_arguments_follow_the_system_conventions() {
         },
         &strings(&["--add-opens=x"]),
         false,
+        false,
     );
     let expected = strings(&[
         r"-Xbootclasspath/a:%IDE_HOME%\lib\nio-fs.jar",
@@ -144,6 +145,7 @@ fn jvm_arguments_follow_the_system_conventions() {
         },
         &[],
         true,
+        false,
     );
     assert!(
         !qodana[0].starts_with("-Xbootclasspath"),

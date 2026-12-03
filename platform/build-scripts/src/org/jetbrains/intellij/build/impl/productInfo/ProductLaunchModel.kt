@@ -8,14 +8,19 @@ import kotlinx.serialization.json.Json
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ApplicationInfoProperties
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
+import org.jetbrains.intellij.build.DistTemplateFile
+import org.jetbrains.intellij.build.DistTemplateValue
+import org.jetbrains.intellij.build.LinuxDistributionCustomizer
 import org.jetbrains.intellij.build.MacDistributionCustomizer
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLATFORM_LOADER_JAR
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.WindowsDistributionCustomizer
 import org.jetbrains.intellij.build.dependencies.DependenciesProperties
 import org.jetbrains.intellij.build.impl.PlatformJarNames.PLATFORM_CORE_NIO_FS
 import org.jetbrains.intellij.build.impl.SnapshotBuildNumber
+import org.jetbrains.intellij.build.impl.copyDeclaredDistFiles
 import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.impl.hasIcnsForFrontendMacApp
 import org.jetbrains.intellij.build.impl.ideaPropertiesSettingsDir
@@ -37,6 +42,8 @@ import org.jetbrains.intellij.build.productLayout.SKIKO_NATIVE_DIR
 import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.TreeMap
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
 
 /**
@@ -94,7 +101,32 @@ data class ProductLaunchModel(
    * without a [MacDistributionCustomizer] and a language server have no app.
    */
   @JvmField val macBundle: ProductMacBundle? = null,
+  /** `ProductProperties.inspectCommandName`: the command of the inspection script of `bin`. */
+  @JvmField val inspectCommandName: String = DEFAULT_INSPECT_COMMAND_NAME,
+  /** `WindowsDistributionCustomizer.includeBatchLaunchers`: whether the Windows `bin` has the batch scripts. */
+  @JvmField val windowsBatchLaunchers: Boolean = true,
+  /** The template files that the distribution customizers declare for the product, see [DistTemplateFile]. */
+  @JvmField val templateFiles: List<ProductTemplateFile> = emptyList(),
 )
+
+/**
+ * One [DistTemplateFile] of the product. [template] is the path of the template relative to the root of its repository:
+ * the community root for a community file, else the project root. [os] names each [OsFamily.osName] that the file serves.
+ */
+@ApiStatus.Internal
+@Serializable
+data class ProductTemplateFile(
+  @JvmField val os: List<String>,
+  @JvmField val template: String,
+  @JvmField val path: String,
+  @JvmField val marker: String,
+  @JvmField val values: Map<String, DistTemplateValue>,
+  @JvmField val lineSeparator: String,
+  @JvmField val executable: Boolean = false,
+)
+
+/** The default of [ProductProperties.inspectCommandName]. */
+private const val DEFAULT_INSPECT_COMMAND_NAME = "inspect"
 
 /**
  * The [MacDistributionCustomizer] facts that `Info.plist` of the macOS app states.
@@ -313,6 +345,8 @@ fun computeProductLaunchModel(
   pluginRepositoryVmOptions: List<String> = emptyList(),
   frontendPluginRepositoryVmOptions: List<String> = emptyList(),
   macCustomizer: MacDistributionCustomizer? = null,
+  templateFiles: List<ProductTemplateFile> = emptyList(),
+  windowsBatchLaunchers: Boolean = true,
 ): ProductLaunchModel {
   val properties = product.properties
   val applicationInfo = product.applicationInfo
@@ -424,7 +458,44 @@ fun computeProductLaunchModel(
     ),
     // `MacDistributionBuilder.layoutMacCli` writes no `Info.plist` for a language server.
     macBundle = macCustomizer?.takeUnless { product.isLanguageServer }?.let(::productMacBundle),
+    inspectCommandName = properties.inspectCommandName,
+    windowsBatchLaunchers = windowsBatchLaunchers,
+    templateFiles = templateFiles,
   )
+}
+
+/**
+ * The [ProductTemplateFile] entries of the template files that [customizers] declare, keyed by OS, for a product that
+ * bundles [bundledPluginModules]. One template of several OSes is one entry. [communityRoot] is the root of the community
+ * repository, and its parent is the project root.
+ */
+@ApiStatus.Internal
+fun productTemplateFiles(
+  customizers: Map<OsFamily, List<DistTemplateFile>>,
+  bundledPluginModules: Collection<String>,
+  communityRoot: Path,
+): List<ProductTemplateFile> {
+  val result = LinkedHashMap<ProductTemplateFile, MutableList<String>>()
+  for ((os, files) in customizers) {
+    for (file in files) {
+      if (file.bundledModule != null && file.bundledModule !in bundledPluginModules) {
+        continue
+      }
+      val template = file.template.toAbsolutePath().normalize()
+      val root = if (template.startsWith(communityRoot)) communityRoot else communityRoot.parent
+      val entry = ProductTemplateFile(
+        os = emptyList(),
+        template = root.relativize(template).invariantSeparatorsPathString,
+        path = file.relativePath,
+        marker = file.marker,
+        values = file.values,
+        lineSeparator = file.lineSeparator,
+        executable = file.executable,
+      )
+      result.computeIfAbsent(entry) { ArrayList() }.add(os.osName)
+    }
+  }
+  return result.map { (entry, os) -> entry.copy(os = os) }
 }
 
 /** The facts of `Info.plist` that [customizer] states. */
@@ -499,6 +570,8 @@ fun computeDevProductLaunchModel(
   outputProvider: ModuleOutputProvider,
   buildDateInSeconds: Long,
   macCustomizer: MacDistributionCustomizer?,
+  linuxCustomizer: LinuxDistributionCustomizer? = null,
+  windowsCustomizer: WindowsDistributionCustomizer? = null,
 ): ProductLaunchModel {
   val project = outputProvider.findRequiredModule(properties.applicationInfoModule).project
   val buildNumber = SnapshotBuildNumber.VALUE
@@ -521,8 +594,18 @@ fun computeDevProductLaunchModel(
   val languageLevel = checkNotNull(JpsJavaExtensionService.getInstance().getProjectExtension(project)?.languageLevel) {
     "Cannot find the project language level"
   }
+  val product = inputs(properties, generateRuntimeModuleRepository = false)
+  val templateFiles = productTemplateFiles(
+    customizers = mapOf(
+      OsFamily.MACOS to macCustomizer?.templateFiles.orEmpty(),
+      OsFamily.LINUX to linuxCustomizer?.templateFiles.orEmpty(),
+      OsFamily.WINDOWS to windowsCustomizer?.templateFiles.orEmpty(),
+    ),
+    bundledPluginModules = product.bundledPluginModules,
+    communityRoot = COMMUNITY_ROOT.communityRoot.toAbsolutePath().normalize(),
+  )
   return computeProductLaunchModel(
-    product = inputs(properties, generateRuntimeModuleRepository = false),
+    product = product,
     embeddedFrontend = properties.embeddedFrontendProperties?.invoke()?.let { inputs(it, generateRuntimeModuleRepository = true) },
     minRequiredJavaVersion = languageLevel.feature(),
     bundledRuntimeBuild = DependenciesProperties(COMMUNITY_ROOT).property("runtimeBuild"),
@@ -530,6 +613,8 @@ fun computeDevProductLaunchModel(
     // product with no icon path and no images directory has none. The ultimate half creates `AndroidStudioProperties`
     // with the ultimate root, where its images directory does not exist.
     macCustomizer = macCustomizer?.takeIf { hasMacAppIcons(it, properties) },
+    templateFiles = templateFiles,
+    windowsBatchLaunchers = windowsCustomizer?.includeBatchLaunchers ?: true,
   )
 }
 
@@ -614,6 +699,42 @@ fun vmOptionsFileName(os: OsFamily, baseFileName: String, languageServer: Boolea
     OsFamily.WINDOWS -> "${add64IfNeeded(baseFileName, languageServer)}.exe.vmoptions"
     OsFamily.OHOS -> "${add64IfNeeded(baseFileName, languageServer)}.vmoptions"
   }
+}
+
+/** The scripts of `bin` that start the launcher with a command, before [ProductLaunchModel.inspectCommandName] renames one. */
+private val COMMAND_SCRIPT_NAMES = listOf("format", "inspect", "ltedit")
+
+/**
+ * The text files of the home of [os] that the tool renders from templates, each with its executable bit: the scripts of
+ * `bin`, the readme of the Linux archive and the [ProductLaunchModel.templateFiles] of the OS. The OS builders write the
+ * same files: `generateScripts` and `generateReadme` of `LinuxDistributionBuilder`, `generateScripts` of
+ * `MacDistributionBuilder` and `WindowsDistributionBuilder`, and [copyDeclaredDistFiles].
+ */
+@ApiStatus.Internal
+fun ProductLaunchModel.homeFiles(os: OsFamily): Map<String, Boolean> {
+  val result = TreeMap<String, Boolean>()
+  val scripts = COMMAND_SCRIPT_NAMES.map { if (it == DEFAULT_INSPECT_COMMAND_NAME) inspectCommandName else it }
+  when (os) {
+    OsFamily.LINUX -> {
+      scripts.associateTo(result) { "bin/$it.sh" to true }
+      result.put("bin/$baseFileName.sh", true)
+      if (!languageServer) {
+        result.put("Install-Linux-tar.txt", false)
+      }
+    }
+    OsFamily.MACOS -> scripts.associateTo(result) { "bin/$it.sh" to true }
+    OsFamily.WINDOWS -> if (windowsBatchLaunchers) {
+      scripts.associateTo(result) { "bin/$it.bat" to false }
+      result.put("bin/$baseFileName.bat", false)
+    }
+    OsFamily.OHOS -> {}
+  }
+  for (file in templateFiles) {
+    if (os.osName in file.os) {
+      check(result.put(file.path, file.executable) == null) { "Two files of the home of ${os.osName} go to ${file.path}" }
+    }
+  }
+  return result
 }
 
 /** `BuildContext.add64IfNeeded`. */

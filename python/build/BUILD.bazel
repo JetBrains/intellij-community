@@ -4,6 +4,18 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
+# The files of the home of a split distribution that the product files action renders or copies: the icons and the
+# templates (`dist_product_files`). The plan generator names each file.
+exports_files(
+    [
+        "images/linux/product_128.png",
+        "images/linux/product_128_EAP.png",
+        "images/win/product.ico",
+        "images/win/product_EAP.ico",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # The macOS app icons that the `platform_resources` component of a split dev distribution places in
 # `Contents/Resources`. The plan generator names each file. The export precedes every rule that names the files.
 exports_files(

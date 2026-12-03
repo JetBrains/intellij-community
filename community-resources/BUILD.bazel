@@ -1,6 +1,16 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+# The files of the home of a split distribution that the product files action renders or copies: the icons and the
+# templates (`dist_product_files`). The plan generator names each file.
+exports_files(
+    [
+        "resources/idea-ce-eap.svg",
+        "resources/idea-ce.svg",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 ### auto-generated section `build intellij.idea.community.customization` start
 jvm_library(
     name = "customization",

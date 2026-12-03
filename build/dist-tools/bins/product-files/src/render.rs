@@ -137,7 +137,7 @@ fn render_vm_options(
 /// The data directory name of the product: the base name, then the major version and the main part of the minor version.
 ///
 /// It equals `ProductProperties.getSystemSelector`. The plan generator checks that for every product.
-fn data_directory_name(product: &Product<'_>) -> String {
+pub(crate) fn data_directory_name(product: &Product<'_>) -> String {
     let application_info = product.application_info;
     format!(
         "{}{}.{}",
@@ -229,15 +229,17 @@ pub(crate) fn opened_packages(text: &str, os: &str) -> anyhow::Result<Vec<String
     Ok(result)
 }
 
-/// `renderAdditionalJvmArguments` of `ProductLaunchRenderer.kt`, for a launcher that is not a script and a
-/// distribution that is not portable.
+/// `renderAdditionalJvmArguments` of `ProductLaunchRenderer.kt`, for a distribution that is not portable. A script
+/// (`is_script`) puts each argument that holds a path macro in quotes.
 pub(crate) fn additional_jvm_arguments(
     jvm: &JvmArguments,
     names: &LaunchNames<'_>,
     target: Platform,
     opened_packages: &[String],
     qodana: bool,
+    is_script: bool,
 ) -> Vec<String> {
+    let quote = |argument: String| if is_script { format!("\"{argument}\"") } else { argument };
     let mut result = Vec::new();
     let macro_name = match target.os {
         OS_WINDOWS => "%IDE_HOME%",
@@ -247,7 +249,10 @@ pub(crate) fn additional_jvm_arguments(
 
     if !qodana && jvm.multi_routing_file_system {
         let separator = if target.os == OS_WINDOWS { "\\" } else { "/" };
-        result.push(format!("-Xbootclasspath/a:{}", [macro_name, "lib", NIO_FS_JAR].join(separator)));
+        result.push(quote(format!(
+            "-Xbootclasspath/a:{}",
+            [macro_name, "lib", NIO_FS_JAR].join(separator)
+        )));
     }
     if let Some(class_loader) = &jvm.class_loader {
         result.push(format!("-Djava.system.class.loader={class_loader}"));
@@ -256,21 +261,24 @@ pub(crate) fn additional_jvm_arguments(
     result.push(format!("-Didea.vendor.name={}", names.vendor_name));
     result.push(format!("-Didea.paths.selector={}", names.data_directory_name));
     if let Some(jna_native_dir) = &jvm.jna_native_dir {
-        result.push(format!("-Djna.boot.library.path={macro_name}/{jna_native_dir}/{}", target.arch));
+        result.push(quote(format!(
+            "-Djna.boot.library.path={macro_name}/{jna_native_dir}/{}",
+            target.arch
+        )));
         result.push("-Djna.nosys=true".to_owned());
         result.push("-Djna.noclasspath=true".to_owned());
     }
     if let Some(pty4j_native_dir) = &jvm.pty4j_native_dir {
-        result.push(format!("-Dpty4j.preferred.native.folder={macro_name}/{pty4j_native_dir}"));
+        result.push(quote(format!("-Dpty4j.preferred.native.folder={macro_name}/{pty4j_native_dir}")));
     }
     result.push("-Dio.netty.allocator.type=pooled".to_owned());
     if let Some(skiko_native_dir) = &jvm.skiko_native_dir {
-        result.push(format!("-Dskiko.library.path={macro_name}/{skiko_native_dir}"));
+        result.push(quote(format!("-Dskiko.library.path={macro_name}/{skiko_native_dir}")));
     }
     if jvm.runtime_module_repository {
-        result.push(format!(
+        result.push(quote(format!(
             "-Dintellij.platform.runtime.repository.path={macro_name}/modules/module-descriptors.dat"
-        ));
+        )));
     }
     if let Some(root_module) = &jvm.root_module {
         result.push(format!("-Dintellij.platform.root.module={root_module}"));
@@ -403,7 +411,7 @@ fn render_product_info(product: &Product<'_>, target: Platform, opened_packages:
         ),
     };
     let boot_class_path_jar_names = launch_boot_class_path(product)?;
-    let launch_jvm_arguments = additional_jvm_arguments(&model.launch.jvm_arguments, &names, target, opened_packages, false);
+    let launch_jvm_arguments = additional_jvm_arguments(&model.launch.jvm_arguments, &names, target, opened_packages, false, false);
     let launch = Launch {
         os: target.os,
         arch: target.arch,
@@ -515,7 +523,7 @@ fn render_custom_command<'a>(
         }
     };
     if let Some(jvm) = jvm {
-        arguments.extend(additional_jvm_arguments(jvm, names, target, opened_packages, command.qodana));
+        arguments.extend(additional_jvm_arguments(jvm, names, target, opened_packages, command.qodana, false));
     }
     if target.os == OS_MAC {
         arguments.extend(command.mac_jvm_arguments.iter().cloned());

@@ -14,7 +14,7 @@
 //! application info, so the parser refuses the old fields `dataDirectoryName`, `pathsSelector`, `vendorName` and
 //! `settingsDir`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -44,6 +44,53 @@ pub(crate) struct LaunchModel {
     pub idea_properties: IdeaProperties,
     /// The facts of `Info.plist` of the macOS app. A product without a macOS app and a language server state none.
     pub mac_bundle: Option<MacBundle>,
+    /// `ProductProperties.inspectCommandName`: the command of the inspection script of `bin`.
+    #[serde(default = "default_inspect_command_name")]
+    pub inspect_command_name: String,
+    /// Whether the Windows `bin` has the batch scripts, `WindowsDistributionCustomizer.includeBatchLaunchers`.
+    #[serde(default = "default_true")]
+    pub windows_batch_launchers: bool,
+    /// The template files that the distribution customizers declare, `ProductTemplateFile`.
+    #[serde(default)]
+    pub template_files: Vec<TemplateFile>,
+}
+
+fn default_inspect_command_name() -> String {
+    "inspect".to_owned()
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// One `ProductTemplateFile`: a text file of the home of the OSes of `os` that a template renders.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct TemplateFile {
+    /// The `OsFamily.osName` of each OS that the file serves.
+    pub os: Vec<String>,
+    /// The path of the template relative to the root of its repository. The caller passes the text by this key.
+    pub template: String,
+    pub path: String,
+    pub marker: String,
+    /// Each placeholder name and the fact that replaces it.
+    pub values: BTreeMap<String, TemplateValue>,
+    pub line_separator: String,
+    #[serde(default)]
+    pub executable: bool,
+}
+
+/// `DistTemplateValue`: a fact of the product that a template file states.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub(crate) enum TemplateValue {
+    FullProductName,
+    BaseFileName,
+    LauncherScriptName,
+    SystemSelector,
+    ProductCode,
+    EnvVarBaseName,
+    DefaultXmx,
 }
 
 /// `ProductMacBundle`: the `MacDistributionCustomizer` facts that `Info.plist` states.

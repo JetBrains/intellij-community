@@ -7,6 +7,18 @@ load("@rules_kotlin//kotlin:core.bzl", "kt_plugin_cfg")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//build:source_tree.bzl", "source_tree_files")
 
+# The license texts that every distribution copies into `license/` (`BuildTasksImpl.layoutShared`). The
+# `platform_assets` component of a split distribution places each file. The plan generator names each file.
+exports_files(
+    [
+        "license/javahelp_license.txt",
+        "license/javolution_license.txt",
+        "license/saxon-conditions.html",
+        "license/yourkit-license-redist.txt",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 BAZEL_TARGETS_JSON = current_bazel_targets_json()
 
 buildifier(

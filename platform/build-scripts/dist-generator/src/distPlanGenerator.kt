@@ -17,7 +17,9 @@ import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.ContentModuleFilter
+import org.jetbrains.intellij.build.DistLauncherCopy
 import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.LinuxDistributionCustomizer
 import org.jetbrains.intellij.build.MacDistributionCustomizer
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
@@ -25,12 +27,14 @@ import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.PRESIGNED_NATIVE_LIBS
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.SignNativeFileMode
+import org.jetbrains.intellij.build.WindowsDistributionCustomizer
 import org.jetbrains.intellij.build.buildSpan
 import org.jetbrains.intellij.build.classPath.bundledPluginsWithIdeaClassloader
 import org.jetbrains.intellij.build.classPath.platformLibraryJarDestination
 import org.jetbrains.intellij.build.classPath.splitDistributionCoreClassPathJarNames
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dist.isNativeTreeAsset
+import org.jetbrains.intellij.build.findProductSvgIconInSources
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.intellij.build.impl.DevPlatformPatchOwner
 import org.jetbrains.intellij.build.impl.LibraryPackMode
@@ -43,21 +47,24 @@ import org.jetbrains.intellij.build.impl.createProductModeContentModuleFilter
 import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.impl.getLibNameBySourceFile
 import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
+import org.jetbrains.intellij.build.impl.locateIcoFileForWindowsLauncher
+import org.jetbrains.intellij.build.impl.locateIconForLinuxLauncher
 import org.jetbrains.intellij.build.impl.nativeBinFiles
 import org.jetbrains.intellij.build.impl.productInfo.ProductLaunchModel
 import org.jetbrains.intellij.build.impl.productInfo.computeDevProductLaunchModel
 import org.jetbrains.intellij.build.impl.productInfo.devMacAppIcons
 import org.jetbrains.intellij.build.impl.productInfo.encodeProductLaunchModel
 import org.jetbrains.intellij.build.impl.productInfo.frontendVmOptionsFileName
+import org.jetbrains.intellij.build.impl.productInfo.homeFiles
 import org.jetbrains.intellij.build.isTestModule
 import org.jetbrains.intellij.build.mapConcurrent
+import org.jetbrains.intellij.build.productLayout.COMPOSE_PLUGIN_MODULE
 import org.jetbrains.intellij.build.productLayout.JNA_NATIVE_DIR
 import org.jetbrains.intellij.build.productLayout.JNA_PLUGIN_MODULE
 import org.jetbrains.intellij.build.productLayout.PTY4J_NATIVE_DIR
 import org.jetbrains.intellij.build.productLayout.PTY4J_PLUGIN_MODULE
-import org.jetbrains.intellij.build.productLayout.SKIKO_NATIVE_DIR
-import org.jetbrains.intellij.build.productLayout.COMPOSE_PLUGIN_MODULE
 import org.jetbrains.intellij.build.productLayout.ProductContentBuildResult
+import org.jetbrains.intellij.build.productLayout.SKIKO_NATIVE_DIR
 import org.jetbrains.intellij.build.productLayout.TestPluginSpec
 import org.jetbrains.intellij.build.productLayout.buildProductContentXml
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
@@ -801,6 +808,20 @@ private data class ProductComponentPlan(
   @JvmField val windowsGuiLauncher: Boolean,
   /** `WindowsDistributionCustomizer.includeConsoleLauncher`, or false for a product without a Windows customizer. */
   @JvmField val windowsConsoleLauncher: Boolean,
+  /**
+   * The copies of the native launcher that the distribution customizers declare ([DistLauncherCopy]) for the product: the
+   * destination of each copy and of its license, keyed by the OS token of `platform_parts`. An OS without a copy has no key.
+   */
+  @JvmField val launcherCopies: Map<String, Map<String, String>> = emptyMap(),
+  /**
+   * The text files of the home that the product files action renders, with their executable bits, keyed by the OS
+   * token of `platform_parts`, see [homeFiles]. An OS without a file has no key.
+   */
+  @JvmField val homeFiles: Map<String, Map<String, Boolean>> = emptyMap(),
+  /** The label of each template of [ProductLaunchModel.templateFiles], keyed by the `template` of the model. */
+  @JvmField val templateLabels: Map<String, String> = emptyMap(),
+  /** The release and the EAP icon of each icon of the home, keyed by the OS token and the home path, see [homeIconLabels]. */
+  @JvmField val homeIcons: Map<String, Map<String, MacAppIconLabels>> = emptyMap(),
   /** The application info sources that the `platform_resources` component reads beside [launchModel]. */
   @JvmField val applicationInfoSources: ApplicationInfoSources,
   /** The `lib/` jar order of the platform. `null` for a product without the [runtimeModuleRepository] component. */
@@ -1874,9 +1895,28 @@ private fun collectComponentPlan(
     )
   }
   val macCustomizer = properties.createMacCustomizer(index.projectRoot)
-  val launchModel = computeDevProductLaunchModel(properties, outputProvider, PINNED_BUILD_DATE_IN_SECONDS, macCustomizer)
-  val macAppIcons = if (launchModel.macBundle == null) null else macAppIconLabels(checkNotNull(macCustomizer), properties, index)
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
+  val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
+  val launchModel = computeDevProductLaunchModel(
+    properties = properties,
+    outputProvider = outputProvider,
+    buildDateInSeconds = PINNED_BUILD_DATE_IN_SECONDS,
+    macCustomizer = macCustomizer,
+    linuxCustomizer = linuxCustomizer,
+    windowsCustomizer = windowsCustomizer,
+  )
+  val macAppIcons = if (launchModel.macBundle == null) null else macAppIconLabels(checkNotNull(macCustomizer), properties, index)
+  val bundledModules = getBundledPluginModules(properties, outputProvider).toSet()
+  fun copies(declared: List<DistLauncherCopy>?): Map<String, String> {
+    return declared.orEmpty()
+      .filter { it.bundledModule == null || it.bundledModule in bundledModules }
+      .associateTo(TreeMap()) { it.relativePath to it.licenseRelativePath }
+  }
+  val launcherCopies = mapOf(
+    "darwin" to copies(macCustomizer?.launcherCopies),
+    "linux" to copies(linuxCustomizer?.launcherCopies),
+    "windows" to copies(windowsCustomizer?.launcherCopies),
+  ).filterValues { it.isNotEmpty() }
   return ProductComponentPlan(
     platformPrefix = product.name,
     productMode = properties.productMode.id,
@@ -1892,6 +1932,20 @@ private fun collectComponentPlan(
     ideaProperties = index.planLabel(half.baseIdeaProperties(product.name, languageServerBase = launchModel.ideaProperties.languageServerBase)),
     windowsGuiLauncher = windowsCustomizer?.includeGuiLauncher == true,
     windowsConsoleLauncher = windowsCustomizer?.includeConsoleLauncher == true,
+    launcherCopies = launcherCopies,
+    homeFiles = PLAN_OS_TOKENS.associate { (token, os) -> token to launchModel.homeFiles(os) }.filterValues { it.isNotEmpty() },
+    templateLabels = launchModel.templateFiles.associateTo(TreeMap()) { file ->
+      file.template to checkoutFileLabel(templateFile(file.template, index), index)
+    },
+    homeIcons = homeIconLabels(
+      project = jpsProject,
+      properties = properties,
+      baseFileName = launchModel.baseFileName,
+      languageServer = launchModel.languageServer,
+      linuxCustomizer = linuxCustomizer,
+      windowsCustomizer = windowsCustomizer,
+      index = index,
+    ),
     applicationInfoSources = applicationInfoSources(
       index = index,
       project = jpsProject,
@@ -2225,6 +2279,55 @@ private val EXPORTS_FILES_LIST = Regex("""exports_files\(\s*\[([^\]]*)]""")
  * source file is a target of other packages only when its package exports it. So the function fails when the file does
  * not exist, or when no `exports_files` list of the build file names the package-relative path of [file].
  */
+/** The OS tokens of `platform_parts` with their OS, in the order of the plan. */
+private val PLAN_OS_TOKENS = listOf("darwin" to OsFamily.MACOS, "linux" to OsFamily.LINUX, "windows" to OsFamily.WINDOWS)
+
+/** The checkout file of the `template` key of a `ProductTemplateFile`: a path below the community root, else the project root. */
+private fun templateFile(key: String, index: DistBazelIndex): Path {
+  val community = index.communityRoot.resolve(key)
+  return if (Files.isRegularFile(community)) community else index.projectRoot.resolve(key)
+}
+
+/**
+ * The icons of the home of each OS that the product files action copies, with the release and the EAP variant of each:
+ * `bin/<base>.svg` on every OS (`layoutShared` of `BuildTasksImpl.kt`), `bin/<base>.png` on Linux and `bin/<base>.ico`
+ * on Windows (`copyFilesForOsDistribution` of the OS builders). A product without the icon file has no entry. A
+ * language server gets no Windows icon.
+ */
+private fun homeIconLabels(
+  project: JpsProject,
+  properties: ProductProperties,
+  baseFileName: String,
+  languageServer: Boolean,
+  linuxCustomizer: LinuxDistributionCustomizer?,
+  windowsCustomizer: WindowsDistributionCustomizer?,
+  index: DistBazelIndex,
+): Map<String, Map<String, MacAppIconLabels>> {
+  fun labels(path: (Boolean) -> Path?): MacAppIconLabels? {
+    val release = path(false)?.takeIf { Files.isRegularFile(it) } ?: return null
+    val eap = path(true)?.takeIf { Files.isRegularFile(it) } ?: release
+    return MacAppIconLabels(release = checkoutFileLabel(release, index), eap = checkoutFileLabel(eap, index))
+  }
+
+  val svg = labels { isEap -> findProductSvgIconInSources(project, properties, isEap) }
+  val png = linuxCustomizer?.let { customizer -> labels { isEap -> locateIconForLinuxLauncher(customizer, properties, isEap) } }
+  val ico = windowsCustomizer?.takeUnless { languageServer }?.let { customizer -> labels { isEap -> locateIcoFileForWindowsLauncher(customizer, properties, isEap) } }
+  val result = TreeMap<String, Map<String, MacAppIconLabels>>()
+  for ((token, os) in PLAN_OS_TOKENS) {
+    val icons = TreeMap<String, MacAppIconLabels>()
+    svg?.let { icons.put("bin/$baseFileName.svg", it) }
+    when (os) {
+      OsFamily.LINUX -> png?.let { icons.put("bin/$baseFileName.png", it) }
+      OsFamily.WINDOWS -> ico?.let { icons.put("bin/$baseFileName.ico", it) }
+      else -> {}
+    }
+    if (icons.isNotEmpty()) {
+      result.put(token, icons)
+    }
+  }
+  return result
+}
+
 internal fun checkoutFileLabel(file: Path, index: DistBazelIndex): String {
   val path = file.toAbsolutePath().normalize()
   require(Files.isRegularFile(path)) { "The checkout file $path does not exist" }
@@ -2314,6 +2417,7 @@ internal fun collectPlatformAssets(layout: PlatformLayout, properties: ProductPr
   }
   val communityRoot = index.communityRoot
   val binDir = communityRoot.resolve("bin")
+  val licenses = licenseFiles(properties, index)
   for (os in OsFamily.ALL) {
     for (arch in JvmArchitecture.entries) {
       val hostPlatform = hostPlatformName(os, arch)
@@ -2331,11 +2435,29 @@ internal fun collectPlatformAssets(layout: PlatformLayout, properties: ProductPr
       for (file in properties.additionalOsSpecificFiles(os, arch)) {
         platformFiles.add(PlatformAssetFile(source = index.planLabel(file.label), path = file.relativePath, executable = file.executable))
       }
+      platformFiles.addAll(licenses)
       val duplicates = platformFiles.groupBy { it.path }.filterValues { it.size > 1 }.keys
       check(duplicates.isEmpty()) { "Two platform dist files on $hostPlatform share a destination: $duplicates" }
     }
   }
   return PlatformAssets(files = files)
+}
+
+/**
+ * The license texts that `BuildTasksImpl.layoutShared` copies into `license/` of every distribution: the files of
+ * `community/license`, then the files of each [ProductProperties.additionalDirectoriesWithLicenses] directory. A later
+ * file of one path replaces an earlier one, as the copy does. Each file is a checkout file that its package exports.
+ */
+private fun licenseFiles(properties: ProductProperties, index: DistBazelIndex): List<PlatformAssetFile> {
+  val files = TreeMap<String, PlatformAssetFile>()
+  for (directory in listOf(index.communityRoot.resolve("license")) + properties.additionalDirectoriesWithLicenses) {
+    val sources = Files.walk(directory).use { stream -> stream.filter { Files.isRegularFile(it) }.sorted().toList() }
+    for (file in sources) {
+      val path = "license/${directory.relativize(file).invariantSeparatorsPathString}"
+      files.put(path, PlatformAssetFile(source = checkoutFileLabel(file, index), path = path, executable = false))
+    }
+  }
+  return files.values.toList()
 }
 
 /** A module's own `jvm_library` target: the jar target minus `.jar`. A test module has the test jar target only. */
@@ -3463,12 +3585,52 @@ private fun planFieldBodies(product: ProductComponentPlan): List<PlanFieldBody> 
       }
       append("    }),\n")
     }
+    // The text files of the home that the product files action renders, with their executable bits, and the labels of
+    // the template files of the model. The rule passes the templates of the scripts itself.
+    if (product.homeFiles.isNotEmpty()) {
+      append("    home_files = {\n")
+      for ((os, files) in product.homeFiles) {
+        append("        \"").append(os).append("\": {")
+        files.entries.joinTo(this, separator = ", ") { (path, executable) -> "\"$path\": ${starlarkBoolean(executable)}" }
+        append("},\n")
+      }
+      append("    },\n")
+    }
+    if (product.templateLabels.isNotEmpty()) {
+      append("    templates = {")
+      product.templateLabels.entries.joinTo(this, separator = ", ") { (key, label) -> "\"$key\": \"$label\"" }
+      append("},\n")
+    }
+    // The release and the EAP variant of each icon of the home. The product files action picks one by the EAP flag.
+    if (product.homeIcons.isNotEmpty()) {
+      append("    icons = {\n")
+      for ((os, icons) in product.homeIcons) {
+        append("        \"").append(os).append("\": {\n")
+        for ((path, labels) in icons) {
+          append("            \"").append(path).append("\": struct(release = \"").append(labels.release)
+            .append("\", eap = \"").append(labels.eap).append("\"),\n")
+        }
+        append("        },\n")
+      }
+      append("    },\n")
+    }
+    // The product code names the build marker of a Linux distribution, `lib/build-marker-<product code>-<build number>`.
+    append("    product_code = \"").append(model.productCode).append("\",\n")
     append("    main_class = \"").append(model.launch.mainClass).append("\",\n")
     // The facts the native launcher files derive from, see `_launcher_files` in `intellij_dist_declarations.bzl`.
     append("    launcher = struct(base_file_name = \"").append(model.baseFileName)
       .append("\", language_server = ").append(starlarkBoolean(model.languageServer))
       .append(", windows_gui = ").append(starlarkBoolean(product.windowsGuiLauncher))
-      .append(", windows_console = ").append(starlarkBoolean(product.windowsConsoleLauncher)).append("),\n")
+      .append(", windows_console = ").append(starlarkBoolean(product.windowsConsoleLauncher))
+    // The copies of the launcher, such as `bin/remote-dev-server`, with the destination of the copy of the license.
+    if (product.launcherCopies.isNotEmpty()) {
+      append(", copies = {")
+      product.launcherCopies.entries.joinTo(this, separator = ", ") { (os, copies) ->
+        "\"$os\": {" + copies.entries.joinToString(", ") { (path, license) -> "\"$path\": \"$license\"" } + "}"
+      }
+      append("}")
+    }
+    append("),\n")
     // The base of the environment variables that the native launcher reads, such as `IDEA_VM_OPTIONS`.
     // A custom command can state its own base, so a launch target that starts the command sets the variable of it.
     append("    env_var_base_name = \"").append(model.envVarBaseName).append("\",\n")

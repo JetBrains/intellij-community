@@ -4,6 +4,16 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+# The files of the home of a split distribution that the product files action renders or copies: the icons and the
+# templates (`dist_product_files`). The plan generator names each file.
+exports_files(
+    [
+        "resources/pycharm-ce-eap.svg",
+        "resources/pycharm-ce.svg",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 jps_test(
     name = "python-community-tests_test",
     tags = ["community-aggregator"],

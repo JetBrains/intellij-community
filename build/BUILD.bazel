@@ -358,6 +358,18 @@ intellij_dev_launch_assembles_test(
 # buildifier: disable=load-on-top
 load("//build:dev_server_run_configurations.bzl", "dev_server_run_configurations")
 
+# The files of the home of a split distribution that the product files action renders or copies: the icons and the
+# templates (`dist_product_files`). The plan generator names each file.
+exports_files(
+    [
+        "idea-community-images/linux/product_128.png",
+        "idea-community-images/linux/product_128_EAP.png",
+        "idea-community-images/win/product.ico",
+        "idea-community-images/win/product_EAP.ico",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # Dev-build targets for running IDEs locally via `bazel run //build:<target>`.
 dev_server_run_configurations()
 

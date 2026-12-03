@@ -133,7 +133,14 @@ fun renderSplitPlatformResources(
     // A dev build context has an empty macOS customizer, so the customizer comes from the product, as a release build
     // context creates it.
     val macCustomizer = context.productProperties.createMacCustomizer(context.paths.projectHome)
-    val model = computeDevProductLaunchModel(context.productProperties, context.outputProvider, buildDateInSeconds, macCustomizer)
+    val model = computeDevProductLaunchModel(
+      properties = context.productProperties,
+      outputProvider = context.outputProvider,
+      buildDateInSeconds = buildDateInSeconds,
+      macCustomizer = macCustomizer,
+      linuxCustomizer = context.productProperties.createLinuxCustomizer(context.paths.projectHome),
+      windowsCustomizer = context.productProperties.createWindowsCustomizer(context.paths.projectHome),
+    )
     val macBundleFiles = if (model.macBundle == null || macCustomizer == null) {
       emptyMap()
     }

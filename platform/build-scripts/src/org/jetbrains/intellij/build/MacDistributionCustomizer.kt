@@ -6,6 +6,7 @@ import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.impl.commonExecutableFilePatterns
 import org.jetbrains.intellij.build.impl.support.RepairUtilityBuilder
+import org.jetbrains.intellij.build.impl.copyDeclaredDistFiles
 import org.jetbrains.intellij.build.impl.support.bundleRepairUtility
 import java.nio.file.Path
 import java.util.UUID
@@ -147,6 +148,15 @@ class MacCustomizerBuilder @PublishedApi internal constructor(private val projec
    */
   var extraExecutables: PersistentList<String> = persistentListOf()
 
+  /**
+   * The text files of the distribution that templates of the checkout render, see [DistTemplateFile]. A split
+   * distribution renders them too.
+   */
+  var templateFiles: PersistentList<DistTemplateFile> = persistentListOf()
+
+  /** The copies of the native launcher under another name, see [DistLauncherCopy]. A split distribution places them too. */
+  var launcherCopies: PersistentList<DistLauncherCopy> = persistentListOf()
+
   // Method override handlers (stored as lambdas)
   private var copyAdditionalFilesHandler: ((Path, JvmArchitecture, BuildContext) -> Unit)? = null
   private var rootDirectoryNameHandler: ((ApplicationInfoProperties, String) -> String)? = null
@@ -248,6 +258,8 @@ class MacCustomizerBuilder @PublishedApi internal constructor(private val projec
       @Suppress("DEPRECATION")
       builder.dmgImagePathForEAP?.let { dmgImagePathForEAP = projectHome.resolve(it) }
       minOSXVersion = builder.minOSXVersion
+      templateFiles = builder.templateFiles
+      launcherCopies = builder.launcherCopies
       dmgImageFormat = builder.dmgImageFormat
       additionalDocTypes = builder.additionalDocTypes
       fileAssociations = builder.fileAssociations
@@ -290,6 +302,18 @@ class MacCustomizerBuilder @PublishedApi internal constructor(private val projec
 }
 
 open class MacDistributionCustomizer {
+  /**
+   * The text files of the distribution that templates of the checkout render, see [DistTemplateFile].
+   * [copyAdditionalFiles] renders them, and a split distribution renders them from the same declarations.
+   */
+  var templateFiles: List<DistTemplateFile> = emptyList()
+
+  /**
+   * The copies of the native launcher under another name, see [DistLauncherCopy]. [copyAdditionalFiles] copies them, and a
+   * split distribution places them from the same declarations.
+   */
+  var launcherCopies: List<DistLauncherCopy> = emptyList()
+
   companion object {
     /**
      * Pass 'true' to this system property to produce additional .dmg and .sit archives for macOS without a runtime.
@@ -433,6 +457,7 @@ open class MacDistributionCustomizer {
    */
   open fun copyAdditionalFiles(context: BuildContext, targetDir: Path, arch: JvmArchitecture) {
     bundleRepairUtility(os = OsFamily.MACOS, arch = arch, distributionDir = targetDir, context = context)
+    copyDeclaredDistFiles(templateFiles, launcherCopies, targetDir, OsFamily.MACOS, arch, context, macCustomizer = this)
   }
 
   open fun generateExecutableFilesPatterns(includeRuntime: Boolean, arch: JvmArchitecture, context: BuildContext): Sequence<String> {
