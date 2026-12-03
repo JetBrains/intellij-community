@@ -292,6 +292,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   private String myLastGutterToolTip;
   private @Nullable LineNumberConverter myLineNumberConverter;
   private @Nullable LineNumberConverter myAdditionalLineNumberConverter;
+  private final LineNumberLayoutCache myLineNumberLayouts = new LineNumberLayoutCache();
   private boolean myShowDefaultGutterPopup = true;
   private boolean myCanCloseAnnotations = true;
   private @Nullable ActionGroup myCustomGutterPopupGroup;
@@ -482,6 +483,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   }
 
   public void reinitSettings(boolean updateGutterSize) {
+    myLineNumberLayouts.clear();
     updateFoldingOutlineVisibility();
     updateSize(false, updateGutterSize);
     repaint();
@@ -965,7 +967,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
             if (iconOnTheLine == null && (hoverIcon == null || hoverIconBetweenLines)) {
               int textOffset = isMirrored() ?
                                offset - getLineNumberAreaWidth() - 1 :
-                               offset - FontLayoutService.getInstance().stringWidth(g.getFontMetrics(), lineToDisplay);
+                               offset - myLineNumberLayouts.width(g, lineToDisplay);
 
               g.drawString(lineToDisplay, textOffset, yShifted + myEditor.getAscent());
             }

@@ -259,6 +259,8 @@ com.intellij.openapi.editor.impl.IndentsModelCaretListener
 com.intellij.openapi.editor.impl.IndentsModelImpl
 com.intellij.openapi.editor.impl.IntervalTreeImpl$IntervalTreeGuide
 com.intellij.openapi.editor.impl.IntervalTreeImpl$WeakReferencedGetter
+com.intellij.openapi.editor.impl.LineNumberLayoutCache
+com.intellij.openapi.editor.impl.LineNumberLayoutCache$widths$1
 com.intellij.openapi.editor.impl.MarkerTreeWithPartialSums$Node
 com.intellij.openapi.editor.impl.ScrollingModelImpl$DefaultEditorSupplier
 com.intellij.openapi.editor.impl.ScrollingModelImpl$MyChangeListener
