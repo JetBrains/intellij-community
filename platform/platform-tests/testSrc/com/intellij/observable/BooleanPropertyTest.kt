@@ -2,8 +2,8 @@
 package com.intellij.observable
 
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread

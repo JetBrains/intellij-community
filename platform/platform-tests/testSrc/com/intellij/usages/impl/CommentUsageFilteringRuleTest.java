@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.usages.impl;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usages.Usage;
 import com.intellij.usages.UsageInfo2UsageAdapter;
@@ -8,10 +10,24 @@ import com.intellij.usages.UsageTarget;
 import com.intellij.usages.impl.rules.CommentUsageFilteringRule;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.lang.annotations.Language;
+import org.junit.jupiter.api.Test;
 
-public class CommentUsageFilteringRuleTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class CommentUsageFilteringRuleTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  @Test
   public void testFiltersOutUsagesInJavadoc() {
     @Language("JAVA")
     String text = """
@@ -27,13 +43,15 @@ public class CommentUsageFilteringRuleTest extends BasePlatformTestCase {
       }
       """;
 
-    PsiFile file = myFixture.addFileToProject("X.java", text);
+    PsiFile file = codeInsightFixture.get().addFileToProject("X.java", text);
 
-    Usage codeUsage = createUsageAt(file, file.getText().indexOf("foo();"));
-    Usage javadocUsage = createUsageAt(file, file.getText().indexOf("#foo") + 1);
+    ReadAction.runBlocking(() -> {
+      Usage codeUsage = createUsageAt(file, file.getText().indexOf("foo();"));
+      Usage javadocUsage = createUsageAt(file, file.getText().indexOf("#foo") + 1);
 
-    assertTrue(CommentUsageFilteringRule.INSTANCE.isVisible(codeUsage, UsageTarget.EMPTY_ARRAY));
-    assertFalse(CommentUsageFilteringRule.INSTANCE.isVisible(javadocUsage, UsageTarget.EMPTY_ARRAY));
+      assertTrue(CommentUsageFilteringRule.INSTANCE.isVisible(codeUsage, UsageTarget.EMPTY_ARRAY));
+      assertFalse(CommentUsageFilteringRule.INSTANCE.isVisible(javadocUsage, UsageTarget.EMPTY_ARRAY));
+    });
   }
 
   private static Usage createUsageAt(PsiFile file, int offset) {

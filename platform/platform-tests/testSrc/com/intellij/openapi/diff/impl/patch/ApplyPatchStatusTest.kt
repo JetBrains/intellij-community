@@ -2,7 +2,7 @@
 package com.intellij.openapi.diff.impl.patch
 
 import com.intellij.openapi.diff.impl.patch.ApplyPatchStatus.PARTIAL
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.math.max
 import kotlin.test.assertEquals
 

@@ -2,40 +2,49 @@
 package com.intellij.usages.impl;
 
 import com.intellij.module.ModuleGroupTestsKt;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.builders.EmptyModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
 import com.intellij.testFramework.fixtures.TestFixtureBuilder;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usages.UsageView;
 import com.intellij.usages.UsageViewSettings;
 import com.intellij.util.xmlb.XmlSerializerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 
-public class UsageViewTreeTest extends UsefulTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class UsageViewTreeTest {
   private TestFixtureBuilder<IdeaProjectTestFixture> myFixtureBuilder;
   private CodeInsightTestFixture myFixture;
   private UsageView usageView;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp(@TestDisposable Disposable testDisposable) throws Exception {
     myFixtureBuilder = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder("moduleGroups");
     myFixture = IdeaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(myFixtureBuilder.getFixture());
     myFixture.setUp();
-    disposeOnTearDown(() -> {
+    Disposer.register(testDisposable, () -> {
       try {
         if (usageView != null) {
           waitForUsages(usageView);
@@ -49,17 +58,18 @@ public class UsageViewTreeTest extends UsefulTestCase {
     UsageViewSettings oldSettingsState = new UsageViewSettings();
     UsageViewSettings settings = UsageViewSettings.getInstance();
     XmlSerializerUtil.copyBean(settings.getState(), oldSettingsState);
-    disposeOnTearDown(() -> settings.loadState(oldSettingsState));
+    Disposer.register(testDisposable, () -> settings.loadState(oldSettingsState));
 
     settings.setGroupByFileStructure(false);
     settings.setGroupByUsageType(false);
     settings.setGroupByPackage(false);
   }
 
+  @Test
   public void testSimpleModule() throws Exception {
     addModule("main");
     PsiFile file = myFixture.addFileToProject("main/A.txt", "hello");
-    assertUsageViewStructureEquals(new UsageInfo(file), """
+    assertUsageViewStructureEquals(ReadAction.computeBlocking(() -> new UsageInfo(file)), """
       <root> (1)
        Non-code usages (1)
         main (1)
@@ -68,12 +78,13 @@ public class UsageViewTreeTest extends UsefulTestCase {
       """);
   }
 
+  @Test
   public void testModuleWithQualifiedName() throws Exception {
     addModule("xxx.main");
     PsiFile file = myFixture.addFileToProject("xxx.main/A.txt", "hello");
     UsageViewSettings.getInstance().setFlattenModules(false);
     ModuleGroupTestsKt.runWithQualifiedModuleNamesEnabled(() -> {
-      assertUsageViewStructureEquals(new UsageInfo(file), """
+      assertUsageViewStructureEquals(ReadAction.computeBlocking(() -> new UsageInfo(file)), """
         <root> (1)
          Non-code usages (1)
           xxx (1)
@@ -85,6 +96,7 @@ public class UsageViewTreeTest extends UsefulTestCase {
     });
   }
 
+  @Test
   public void testGroupByDirectoryStructureMustMaintainNestedDirectories() throws Exception {
     addModule("xxx.main");
     UsageViewSettings.getInstance().setGroupByPackage(true);
@@ -103,12 +115,12 @@ public class UsageViewTreeTest extends UsefulTestCase {
                        B.txt (1)
                         1hello
                    """
-      , myFixture.getUsageViewTreeTextRepresentation(Arrays.asList(new UsageInfo(file), new UsageInfo(file2))));
+      , EdtTestUtil.runInEdtAndGet(() -> myFixture.getUsageViewTreeTextRepresentation(Arrays.asList(new UsageInfo(file), new UsageInfo(file2)))));
   }
 
 
   private void assertUsageViewStructureEquals(@NotNull UsageInfo usage, String expected) {
-    assertEquals(expected, myFixture.getUsageViewTreeTextRepresentation(Collections.singleton(usage)));
+    assertEquals(expected, EdtTestUtil.runInEdtAndGet(() -> myFixture.getUsageViewTreeTextRepresentation(Collections.singleton(usage))));
   }
 
   private void addModule(String name) throws Exception {

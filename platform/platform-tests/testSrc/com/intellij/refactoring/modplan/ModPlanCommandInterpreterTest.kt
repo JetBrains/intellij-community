@@ -8,23 +8,41 @@ import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.modcommand.ModEditOptions
 import com.intellij.modcommand.ModNavigate
 import com.intellij.model.SymbolPointer
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.testFramework.TestModeFlags
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 
-class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanCommandInterpreterTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   private val flag = ModPlanOption.bool("flag", false) { "Flag" }
   private var firstStepRuns = 0
   private val collectedFlags = ArrayList<Boolean>()
 
-  override fun setUp() {
-    super.setUp()
-    TestModeFlags.set(ModPlanCommandInterpreter.ASKS_IN_TESTS, true, testRootDisposable)
+  @BeforeEach
+  fun setUp() {
+    TestModeFlags.set(ModPlanCommandInterpreter.ASKS_IN_TESTS, true, disposable)
   }
 
-  private fun requestOf(target: PsiElement): ModPlanRequest = inBackground { ModPlanRequest(project, listOf(SymbolPointer.of(target)), ModPlanOptionValues.EMPTY) }
+  private fun requestOf(target: PsiElement): ModPlanRequest = inBackground { ModPlanRequest(myFixture.project, listOf(SymbolPointer.of(target)), ModPlanOptionValues.EMPTY) }
 
   /** The chain asks [flag], and its last step records the answer. */
   private fun command(
@@ -41,6 +59,7 @@ class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test the command of a plan with a navigation ends with the navigation`() {
     val file = myFixture.addFileToProject("a.txt", "a")
     val created = FutureVirtualFile(file.virtualFile.parent, "n.txt", null)
@@ -60,6 +79,7 @@ class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
     assertEquals(ModNavigate(created, -1, -1, -1), result.unpack().last())
   }
 
+  @Test
   fun `test the answer of a question goes on with the chain`() {
     val command = command(requestOf(myFixture.addFileToProject("a.txt", "a"))) as ModEditOptions<*>
 
@@ -69,19 +89,23 @@ class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
     assertEquals(1, firstStepRuns)
   }
 
-  fun `test a change of PSI at a question runs the chain again with the answer`() {
+  @Test
+  fun `test a change of PSI at a question runs the chain again with the answer`(): Unit = timeoutRunBlocking {
     val file = myFixture.addFileToProject("a.txt", "a")
     val command = command(requestOf(file)) as ModEditOptions<*>
-    WriteCommandAction.runWriteCommandAction(project) { file.viewProvider.document!!.insertString(0, "b") }
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
+    WriteCommandAction.runWriteCommandAction(myFixture.project) { file.viewProvider.document!!.insertString(0, "b") }
+    withContext(Dispatchers.EDT) {
+      PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
 
-    inBackground { command.applyOptions(mapOf("flag" to true)) }
+      inBackground { command.applyOptions(mapOf("flag" to true)) }
 
-    assertEquals(listOf(true), collectedFlags)
-    assertEquals(2, firstStepRuns)
+      assertEquals(listOf(true), collectedFlags)
+      assertEquals(2, firstStepRuns)
+    }
   }
 
-  fun `test batch execution takes the value that the storage remembers`() {
+  @Test
+  fun `test batch execution takes the value that the storage remembers`(): Unit = timeoutRunBlocking {
     val file = myFixture.addFileToProject("a.txt", "a")
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues.with(flag, true)
@@ -90,12 +114,15 @@ class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
     }
     val command = command(requestOf(file), storage)
 
-    ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, file), command)
+    withContext(Dispatchers.EDT) {
+      ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, file), command)
 
-    assertEquals(listOf(true), collectedFlags)
+      assertEquals(listOf(true), collectedFlags)
+    }
   }
 
-  fun `test a run without the remembered values takes the values of the request`() {
+  @Test
+  fun `test a run without the remembered values takes the values of the request`(): Unit = timeoutRunBlocking {
     val file = myFixture.addFileToProject("a.txt", "a")
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues.with(flag, true)
@@ -104,14 +131,17 @@ class ModPlanCommandInterpreterTest : BasePlatformTestCase() {
     }
     val command = command(requestOf(file), storage, loadsRememberedValues = false)
 
-    ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, file), command)
+    withContext(Dispatchers.EDT) {
+      ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, file), command)
 
-    assertEquals(listOf(false), collectedFlags)
+      assertEquals(listOf(false), collectedFlags)
+    }
   }
 
+  @Test
   fun `test an answered question is not asked`() {
     val file = myFixture.addFileToProject("a.txt", "a")
-    val request = inBackground { ModPlanRequest(project, listOf(SymbolPointer.of(file)), ModPlanOptionValues.EMPTY.with(flag, true)) }
+    val request = inBackground { ModPlanRequest(myFixture.project, listOf(SymbolPointer.of(file)), ModPlanOptionValues.EMPTY.with(flag, true)) }
 
     assertEquals(ModCommand.nop(), command(request))
     assertEquals(listOf(true), collectedFlags)

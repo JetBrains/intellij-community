@@ -2,6 +2,8 @@
 package com.intellij.refactoring.modplan
 
 import com.intellij.model.SymbolPointer
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -34,12 +36,29 @@ import com.intellij.refactoring.rename.RenamePsiElementProcessorBase
 import com.intellij.refactoring.rename.RenamePsiFileProcessor
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.ProcessingContext
 import com.intellij.util.containers.MultiMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanBridgeRenameProviderTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   /** A subclass of the processor of the files: it is another processor, which is not registered on the ModPlan engine. */
   private class SubclassFileProcessor : RenamePsiFileProcessor()
 
@@ -89,12 +108,12 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
         implementationClass = FileNameReferenceContributor::class.java.name
         pluginDescriptor = DefaultPluginDescriptor("intellij.platform.tests.modPlanBridgeRename")
       },
-      testRootDisposable,
+      disposable,
     )
   }
 
   private fun installExtraUsages(extraUsagesOf: (PsiElement) -> List<UsageInfo>) {
-    ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, listOf(ExtraUsagesFileProvider(extraUsagesOf)), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, listOf(ExtraUsagesFileProvider(extraUsagesOf)), disposable)
   }
 
   private fun requestOf(
@@ -102,7 +121,7 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     newName: String = "b.txt",
     options: ModPlanOptionValues = ModPlanOptionValues.EMPTY,
   ): ModPlanRequest = runReadActionBlocking {
-    ModPlanRenameRefactoring.request(project, target, newName, true, options)
+    ModPlanRenameRefactoring.request(myFixture.project, target, newName, true, options)
   }
 
   private fun plan(target: PsiElement, newName: String = "b.txt", options: ModPlanOptionValues = ModPlanOptionValues.EMPTY): ModPlan {
@@ -128,26 +147,31 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
 
   private fun textOf(file: PsiFile): String = FileDocumentManager.getInstance().getDocument(file.virtualFile)!!.text
 
-  fun testFileOfNoReferenceIsRenamedByTheFileProcessor() {
+  @Test
+  fun testFileOfNoReferenceIsRenamedByTheFileProcessor(): Unit = timeoutRunBlocking {
     val file = myFixture.configureByText("a.txt", "a")
 
     val acceptedPlan = inBackground { ModPlanRenameRefactoring.getInstance().plan(requestOf(file)) } as ModPlan.AcceptedPlan
 
-    assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(acceptedPlan.execution, true, acceptedPlan.writeEvents))
-    assertEquals("b.txt", file.name)
+    withContext(Dispatchers.EDT) {
+      assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(acceptedPlan.execution, true, acceptedPlan.writeEvents))
+      assertEquals("b.txt", file.name)
+    }
   }
 
+  @Test
   fun testSubclassOfARegisteredProcessorIsNotSupported() {
     val file = myFixture.configureByText("a.txt", "a")
-    ExtensionTestUtil.maskExtensions(RenamePsiElementProcessorBase.EP_NAME, listOf(SubclassFileProcessor()), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(RenamePsiElementProcessorBase.EP_NAME, listOf(SubclassFileProcessor()), disposable)
 
     assertFalse(inBackground { ModPlanRenameRefactoring.getInstance().isSupported(requestOf(file)) })
   }
 
+  @Test
   fun testFileThatTheLegacyRenameGivesToAnotherProcessorIsNotOwnedByTheFileProvider() {
     val file = myFixture.configureByText("a.txt", "a")
     ExtensionTestUtil.maskExtensions(RenamePsiElementProcessorBase.EP_NAME, listOf(SubclassFileProcessor(), RenamePsiFileProcessor()),
-                                     testRootDisposable)
+                                     disposable)
     val fileProvider = ModPlanRenameProvider.EP_NAME.findExtensionOrFail(RenamePsiFileProcessor.ModPlanRenamePsiFileProvider::class.java)
 
     val subject = runReadActionBlocking { SymbolPointer.of(file) }
@@ -156,20 +180,24 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     assertFalse(inBackground { ModPlanRenameRefactoring.getInstance().isSupported(requestOf(file)) })
   }
 
-  fun testReferencesInAnotherFileGetTheNewNameAndTwoReferencesInOneElementAreBothWritten() {
+  @Test
+  fun testReferencesInAnotherFileGetTheNewNameAndTwoReferencesInOneElementAreBothWritten(): Unit = timeoutRunBlocking {
     registerFileNameReferences()
     val target = myFixture.addFileToProject("target.txt", "t")
     val one = myFixture.addFileToProject("one.xml", """<root files="target.txt"/>""")
     val two = myFixture.addFileToProject("two.xml", """<root files="target.txt other.txt target.txt"/>""")
 
-    apply(plan(target, newName = "renamed.txt") as ModPlan.AcceptedPlan)
+    withContext(Dispatchers.EDT) {
+      apply(plan(target, newName = "renamed.txt") as ModPlan.AcceptedPlan)
 
-    assertEquals("renamed.txt", target.name)
-    assertEquals("""<root files="renamed.txt"/>""", textOf(one))
-    assertEquals("""<root files="renamed.txt other.txt renamed.txt"/>""", textOf(two))
+      assertEquals("renamed.txt", target.name)
+      assertEquals("""<root files="renamed.txt"/>""", textOf(one))
+      assertEquals("""<root files="renamed.txt other.txt renamed.txt"/>""", textOf(two))
+    }
   }
 
-  fun testTextOccurrenceIsReplacedOnlyWithTheOption() {
+  @Test
+  fun testTextOccurrenceIsReplacedOnlyWithTheOption(): Unit = timeoutRunBlocking {
     val target = myFixture.addFileToProject("target.txt", "t")
     val notes = myFixture.addFileToProject("notes.txt", "see target.txt here")
 
@@ -177,12 +205,15 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     val withOption = plan(target, newName = "renamed.txt",
                           options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, true)) as ModPlan.AcceptedPlan
 
-    assertDoesntContain(withoutOption.execution.affectedFiles, notes.virtualFile)
-    apply(withOption)
-    assertEquals("see renamed.txt here", textOf(notes))
+    assertThat(withoutOption.execution.affectedFiles).doesNotContain(notes.virtualFile)
+    withContext(Dispatchers.EDT) {
+      apply(withOption)
+      assertEquals("see renamed.txt here", textOf(notes))
+    }
   }
 
-  fun testExcludedTextOccurrenceIsKept() {
+  @Test
+  fun testExcludedTextOccurrenceIsKept(): Unit = timeoutRunBlocking {
     val target = myFixture.addFileToProject("target.txt", "t")
     val kept = myFixture.addFileToProject("kept.txt", "see target.txt here")
     val changed = myFixture.addFileToProject("changed.txt", "see target.txt here")
@@ -191,11 +222,14 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
 
     val withoutKept = inBackground { planWithout(ready.usages.filter { it.virtualFile == kept.virtualFile }) } as ModPlan.AcceptedPlan
 
-    apply(withoutKept)
-    assertEquals("see target.txt here", textOf(kept))
-    assertEquals("see renamed.txt here", textOf(changed))
+    withContext(Dispatchers.EDT) {
+      apply(withoutKept)
+      assertEquals("see target.txt here", textOf(kept))
+      assertEquals("see renamed.txt here", textOf(changed))
+    }
   }
 
+  @Test
   fun testReferenceThatTheLegacyRenameBindsIsNotSupported() {
     registerFileNameReferences()
     val target = myFixture.addFileToProject("target.txt", "t")
@@ -208,6 +242,7 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     assertEquals(target.virtualFile, refused.location?.virtualFile)
   }
 
+  @Test
   fun testUnresolvableCollisionIsABrokenConflictWithItsDescriptionAndNoPlaceOrEdit() {
     val target = myFixture.addFileToProject("target.txt", "t")
     val other = myFixture.addFileToProject("other.txt", "o")
@@ -222,10 +257,11 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     val conflict = ready.conflicts.conflicts.single()
     assertEquals(ModPlanConflictKind.BROKEN, conflict.kind)
     assertEquals(listOf("collision in other.txt"), conflict.messages)
-    assertEmpty(ready.usages)
-    assertDoesntContain(ready.execution.affectedFiles, other.virtualFile)
+    assertThat(ready.usages).isEmpty()
+    assertThat(ready.execution.affectedFiles).doesNotContain(other.virtualFile)
   }
 
+  @Test
   fun testRenameUsageThatCannotBeWrittenOnCopiesIsABrokenConflict() {
     val target = myFixture.addFileToProject("target.txt", "t")
     val other = myFixture.addFileToProject("other.txt", "o")
@@ -240,9 +276,10 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     val conflict = ready.conflicts.conflicts.single()
     assertEquals(ModPlanConflictKind.BROKEN, conflict.kind)
     assertEquals(listOf(RefactoringBundle.message("rename.usage.unmodifiable")), conflict.messages)
-    assertDoesntContain(ready.execution.affectedFiles, other.virtualFile)
+    assertThat(ready.execution.affectedFiles).doesNotContain(other.virtualFile)
   }
 
+  @Test
   fun testUsageAtARenamedElementHasNoPlace() {
     val target = myFixture.addFileToProject("target.txt", "t")
     val other = myFixture.addFileToProject("other.txt", "o")
@@ -258,9 +295,10 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     assertEquals(listOf(other.virtualFile), ready.usages.map { it.virtualFile })
   }
 
+  @Test
   fun testElementWhoseMetadataWritesItsNameIsNotSupported() {
     HeadlessRenameSupportedLanguage.EP_NAME.point.registerExtension(HeadlessRenameSupportedLanguage().apply { language = "DTD" },
-                                                                    testRootDisposable)
+                                                                    disposable)
     val dtd = myFixture.addFileToProject("a.dtd", "<!ELEMENT foo EMPTY>")
     val declaration = runReadActionBlocking { PsiTreeUtil.findChildOfType(dtd, XmlElementDecl::class.java)!! }
 
@@ -271,6 +309,7 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
     assertEquals(dtd.virtualFile, refused.location?.virtualFile)
   }
 
+  @Test
   fun testNameConflictOfTheTargetIsInItsAnalysisAndNotInTheAnalysisOfAnotherSubject() {
     val target = myFixture.addFileToProject("target.txt", "t")
     val other = myFixture.addFileToProject("other.txt", "o")
@@ -286,9 +325,10 @@ class ModPlanBridgeRenameProviderTest : BasePlatformTestCase() {
 
     assertEquals(listOf("name conflict of target.txt"),
                  (analysisOfTarget as ModPlanAnalysisResult.Found).conflicts.conflicts.flatMap { it.messages })
-    assertEmpty((analysisOfOther as ModPlanAnalysisResult.Found).conflicts.conflicts)
+    assertThat((analysisOfOther as ModPlanAnalysisResult.Found).conflicts.conflicts).isEmpty()
   }
 
+  @Test
   fun testUsageThatTheProviderDidNotFindIsNotSupported() {
     val target = myFixture.addFileToProject("target.txt", "t")
     val fileProvider = ModPlanRenameProvider.EP_NAME.findExtensionOrFail(RenamePsiFileProcessor.ModPlanRenamePsiFileProvider::class.java)

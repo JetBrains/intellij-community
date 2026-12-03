@@ -4,22 +4,26 @@ package com.intellij.openapi.diff.impl.patch;
 
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vcs.history.VcsRevisionNumber;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataFile;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.junit5.RegistryKey;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.LineSeparator;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 import java.io.IOException;
@@ -33,112 +37,150 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @TestDataPath("$CONTENT_ROOT/testData/diff/patch/")
-public class PatchBuilderTest extends LightPlatformTestCase {
+@TestApplication
+public class PatchBuilderTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true);
+  }
+
+  @Test
   public void testAddFile() throws Exception {
     doTest();
   }
 
+  @Test
   public void testAddFileForNullProject() throws Exception {
     doTest(null, false);
   }
 
+  @Test
   public void testAddFileNoNewline() throws Exception {
     doTest();
   }
 
+  @Test
   public void testAddLine() throws Exception {
     doTest();
   }
 
+  @Test
   public void testAddLineToEmptyFile() throws Exception {
     doTest();
   }
 
+  @Test
   public void testAddLineToEmptyFileNoNewline() throws Exception {
     doTest();
   }
 
+  @Test
   public void testAddNewlineAtEOF() throws Exception {
     doTest();
   }
 
+  @Test
   public void testDeleteWholeFile() throws Exception {
     doTest();
   }
 
+  @Test
   public void testDeleteWholeFileNoNewline() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyWithCRLF() throws Exception {
-    doTest(getProject(), true, LineSeparator.CRLF.getSeparatorString());
+    doTest(projectFixture.get(), true, LineSeparator.CRLF.getSeparatorString());
   }
 
+  @Test
   public void testModifyLine() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyLineNoNewline() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyLineNoNewlineContext() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyNewline1() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyNewline2() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyNewline3() throws Exception {
     doTest();
   }
 
+  @Test
   public void testModifyNewline4() throws Exception {
     doTest();
   }
 
+  @Test
   public void testMultipleFiles() throws Exception {
-    doTest(getProject(), true);
+    doTest(projectFixture.get(), true);
   }
 
+  @Test
   public void testOverlappingContext() throws Exception {
     doTest();
   }
 
+  @Test
   public void testRemoveFile() throws Exception {
     doTest();
   }
 
+  @Test
   public void testRemoveFileNoNewline() throws Exception {
     doTest();
   }
 
+  @Test
   public void testRemoveNewlineAtEOF() throws Exception {
     doTest();
   }
 
+  @Test
   public void testSingleLine() throws Exception {
     doTest();
   }
 
+  @Test
   public void testUnchangedFile() throws Exception {
-    doTest(getProject(), true);
+    doTest(projectFixture.get(), true);
   }
 
+  @Test
+  @RegistryKey(key = "patch.context.line.count", value = "5")
   public void testContextLineCount() throws Exception {
-    Registry.get("patch.context.line.count").setValue(5);
-    doTest(getProject(), true, null);
-    Registry.get("patch.context.line.count").resetToDefault();
+    doTest(projectFixture.get(), true, null);
   }
 
   private void doTest() throws IOException, VcsException {
-    doTest(getProject(), true);
+    doTest(projectFixture.get(), true);
   }
 
   private void doTest(@Nullable Project project, boolean relativePaths) throws IOException, VcsException {
@@ -146,7 +188,7 @@ public class PatchBuilderTest extends LightPlatformTestCase {
   }
 
   private void doTest(@Nullable Project project, boolean relativePaths, @Nullable String forceLSeparator) throws IOException, VcsException {
-    Path testDataPath = Paths.get(getTestDir(getTestName(true)));
+    Path testDataPath = Paths.get(getTestDir(testName));
     assertTrue(Files.isDirectory(testDataPath));
     Path beforePath = testDataPath.resolve("before");
     Path afterPath = testDataPath.resolve("after");

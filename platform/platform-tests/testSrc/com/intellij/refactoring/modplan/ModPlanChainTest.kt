@@ -3,14 +3,22 @@ package com.intellij.refactoring.modplan
 
 import com.intellij.model.SymbolPointer
 import com.intellij.testFramework.ModPlanTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Test
 
-class ModPlanChainTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanChainTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
   private val flag = ModPlanOption.bool("flag", false) { "Flag" }
 
   private fun requestOf(): ModPlanRequest {
     val file = myFixture.addFileToProject("a.txt", "a")
-    return inBackground { ModPlanRequest(project, listOf(SymbolPointer.of(file)), ModPlanOptionValues.EMPTY) }
+    return inBackground { ModPlanRequest(myFixture.project, listOf(SymbolPointer.of(file)), ModPlanOptionValues.EMPTY) }
   }
 
   /** @return the exception of the run of [chain] in a background read action; null if the run ends */
@@ -19,24 +27,27 @@ class ModPlanChainTest : BasePlatformTestCase() {
     return inBackground { runCatching { ModPlanCommandInterpreter.interpretHeadless(request, chain) }.exceptionOrNull() }
   }
 
+  @Test
   fun `test a builder builds one chain`() {
     val failure = failureOf { chainBuilder ->
       chainBuilder.passValue(1)
       chainBuilder.passValue(2)
     }
 
-    assertInstanceOf(failure, IllegalStateException::class.java)
+    assertInstanceOf(IllegalStateException::class.java, failure)
   }
 
+  @Test
   fun `test a builder that asked builds no other chain`() {
     val failure = failureOf { chainBuilder ->
       chainBuilder.ask(ModPlanQuestion.Form.of(listOf(flag), null)) { it.passValue(1) }
       chainBuilder.passValue(2)
     }
 
-    assertInstanceOf(failure, IllegalStateException::class.java)
+    assertInstanceOf(IllegalStateException::class.java, failure)
   }
 
+  @Test
   fun `test the function after an answer gets a builder of its own`() {
     val request = requestOf()
 
@@ -50,6 +61,7 @@ class ModPlanChainTest : BasePlatformTestCase() {
     assertEquals(2, result)
   }
 
+  @Test
   fun `test a final step runs only when the caller runs it, after the questions that come later`() {
     val request = requestOf()
     val logEntries = ArrayList<String>()

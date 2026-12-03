@@ -13,10 +13,28 @@ import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.modcommand.ModEditOptions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.Project
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 
-class ModPlanQuestionTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanQuestionTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
   private enum class Mode { FIRST, SECOND }
 
   private val flag = ModPlanOption.bool("flag", false) { "Flag" }
@@ -60,6 +78,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues = currentValues
   }
 
+  @Test
   fun `test a form of one option is answered by an explicit value of its option`() {
     val answers = ModPlanOptionValues.EMPTY.with(flag, false)
 
@@ -67,6 +86,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertFalse(ModPlanQuestion.Form.of(listOf(mode), null).isAnswered(answers))
   }
 
+  @Test
   fun `test a custom question is answered when all its optionValues have explicit values`() {
     val customQuestion = StubQuestion()
     val noOptionsQuestion = NoOptionsQuestion()
@@ -77,6 +97,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertFalse(noOptionsQuestion.isAnswered(answers))
   }
 
+  @Test
   fun `test batch execution of the command uses the defaults`() {
     val file = myFixture.addFileToProject("a.txt", "a")
 
@@ -86,6 +107,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertEquals(Mode.FIRST, receivedValues.single().get(mode))
   }
 
+  @Test
   fun `test answers become optionValues`() {
     ask(ModPlanQuestion.Form.of(listOf(flag, mode), null)).applyOptions(mapOf("flag" to true, "mode" to "SECOND"))
 
@@ -93,6 +115,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertEquals(Mode.SECOND, receivedValues.single().get(mode))
   }
 
+  @Test
   fun `test choice option is a dropdown and boolean a checkbox`() {
     val checkbox = (ask(ModPlanQuestion.Form.of(listOf(flag), null)).containerSupplier().get() as OptionContainer)
       .optionsPane.components().single() as OptCheckbox
@@ -104,6 +127,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertEquals(listOf("FIRST", "SECOND"), dropdown.options().map { it.key() })
   }
 
+  @Test
   fun `test a custom question is a dialog with the UI of the question`() {
     val customQuestion = StubQuestion()
     val customCommand = ask(customQuestion, ModPlanOptionValues.EMPTY.with(mode, Mode.SECOND))
@@ -118,6 +142,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertTrue(receivedValues.single().get(flag))
   }
 
+  @Test
   fun `test batch execution of a custom question keeps the initial values`() {
     val file = myFixture.addFileToProject("a.txt", "a")
 
@@ -126,25 +151,32 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertTrue(receivedValues.single().get(flag))
   }
 
-  fun `test the optionValues dialog of a custom question shows the UI of the question instead`() {
+  @Test
+  fun `test the optionValues dialog of a custom question shows the UI of the question instead`(): Unit = timeoutRunBlocking {
     val answers = ModPlanOptionValues.EMPTY.with(flag, true)
     val container = ask(AnsweringQuestion(answers)).containerSupplier().get() as OptionContainer
     var accepted = false
 
-    OptPaneUtils.editOptions(project, container, "Title") { accepted = true }
+    withContext(Dispatchers.EDT) {
+      OptPaneUtils.editOptions(myFixture.project, container, "Title") { accepted = true }
 
-    assertTrue(accepted)
-    assertEquals(answers, container.optionController.getOption(ModPlanQuestion.Custom.ANSWERS_BIND_ID))
+      assertTrue(accepted)
+      assertEquals(answers, container.optionController.getOption(ModPlanQuestion.Custom.ANSWERS_BIND_ID))
+    }
   }
 
-  fun `test the cancel of the UI of a custom question cancels the step`() {
+  @Test
+  fun `test the cancel of the UI of a custom question cancels the step`(): Unit = timeoutRunBlocking {
     var accepted = false
 
-    OptPaneUtils.editOptions(project, ask(AnsweringQuestion(null)).containerSupplier().get() as OptionContainer, "Title") { accepted = true }
+    withContext(Dispatchers.EDT) {
+      OptPaneUtils.editOptions(myFixture.project, ask(AnsweringQuestion(null)).containerSupplier().get() as OptionContainer, "Title") { accepted = true }
 
-    assertFalse(accepted)
+      assertFalse(accepted)
+    }
   }
 
+  @Test
   fun `test several optionValues make one form with their controls in order`() {
     val formQuestion = ModPlanQuestion.Form.of(listOf(flag, mode), null)
 
@@ -154,6 +186,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertFalse(formQuestion.isAnswered(ModPlanOptionValues.EMPTY.with(flag, true)))
   }
 
+  @Test
   fun `test a form shows its pane as it is`() {
     val layoutForm = form()
 
@@ -167,6 +200,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertEquals("mode", (group.children()[1] as OptDropdown).bindId())
   }
 
+  @Test
   fun `test the answers of a form become optionValues`() {
     ask(form()).applyOptions(mapOf("flag" to true, "nested" to false, "mode" to "SECOND"))
 
@@ -175,6 +209,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertEquals(Mode.SECOND, receivedValues.single().get(mode))
   }
 
+  @Test
   fun `test batch execution of a form takes the defaults`() {
     val file = myFixture.addFileToProject("a.txt", "a")
 
@@ -185,6 +220,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertEquals(Mode.FIRST, receivedValues.single().get(mode))
   }
 
+  @Test
   fun `test a form is answered when all its optionValues have explicit values`() {
     val formQuestion = form()
     val partialValues = ModPlanOptionValues.EMPTY.with(flag, true).with(nested, false)
@@ -193,6 +229,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     assertTrue(formQuestion.isAnswered(partialValues.with(mode, Mode.FIRST)))
   }
 
+  @Test
   fun `test a form needs one control for each of its optionValues`() {
     assertThrows(IllegalArgumentException::class.java) {
       ModPlanQuestion.Form(OptPane.pane(OptPane.checkbox("flag", "Flag")), listOf(flag, mode), null)
@@ -202,6 +239,7 @@ class ModPlanQuestionTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test a form gives its storage and a custom question none`() {
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues

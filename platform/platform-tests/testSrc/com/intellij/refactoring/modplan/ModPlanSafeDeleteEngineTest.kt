@@ -8,7 +8,9 @@ import com.intellij.modcommand.ModDisplayMessage
 import com.intellij.modcommand.ModShowConflicts
 import com.intellij.modcommand.ModUpdateFileText
 import com.intellij.model.SymbolPointer
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadAction
@@ -30,12 +32,32 @@ import com.intellij.refactoring.modplan.safeDelete.ModPlanSafeDeleteRefactoring
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanSafeDeleteEngineTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   private val logEntries = ArrayList<String>()
   private val readByProvider = ModPlanOption.bool("readByProvider", false) { "Read by the provider" }
 
@@ -100,7 +122,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     ExtensionTestUtil.maskExtensions(
       ModPlanSafeDeleteProvider.EP_NAME,
       listOf(FakeProvider(isApplicableTo, expand, subjectQuestion, usageQuestion, analysis, isLegacyOnlyFor, replaces, startedElements)),
-      testRootDisposable,
+      disposable,
     )
   }
 
@@ -128,7 +150,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
   private fun nothingFound(): ModPlanAnalysisResult = ModPlanAnalysisResult.Found(emptyList(), ModPlanConflicts.EMPTY)
 
   private fun requestOf(target: PsiElement, optionValues: ModPlanOptionValues = ModPlanOptionValues.EMPTY): ModPlanRequest =
-    runReadActionBlocking { ModPlanRequest(project, listOf(SymbolPointer.of(target)), optionValues) }
+    runReadActionBlocking { ModPlanRequest(myFixture.project, listOf(SymbolPointer.of(target)), optionValues) }
 
   private fun plan(request: ModPlanRequest): ModPlan =
     inBackground { ModPlanSafeDeleteRefactoring.getInstance().plan(request) }
@@ -156,9 +178,10 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
   private fun isSupported(vararg targets: PsiElement): Boolean =
     runReadActionBlocking {
       ModPlanSafeDeleteRefactoring.getInstance()
-        .isSupported(ModPlanRequest(project, targets.map(SymbolPointer::of), ModPlanOptionValues.EMPTY))
+        .isSupported(ModPlanRequest(myFixture.project, targets.map(SymbolPointer::of), ModPlanOptionValues.EMPTY))
     }
 
+  @Test
   fun `test two edits in one file bind before writing`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -175,6 +198,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(a.virtualFile), deletedFiles(readyPlan))
   }
 
+  @Test
   fun `test conflicts do not prevent the command`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { target, _ ->
@@ -188,9 +212,10 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
 
     assertTrue(readyPlan.conflicts.hasBroken())
     assertEquals(listOf(a.virtualFile), deletedFiles(readyPlan))
-    assertInstanceOf(commandOf(a).unpack().first(), ModShowConflicts::class.java)
+    assertInstanceOf(ModShowConflicts::class.java, commandOf(a).unpack().first())
   }
 
+  @Test
   fun `test deleting an element adds its file to the deleted files`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -201,6 +226,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(setOf(a.virtualFile, b.virtualFile), deletedFiles(readyPlan).toSet())
   }
 
+  @Test
   fun `test a replaced subject is neither analyzed nor deleted`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -217,6 +243,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(b.virtualFile), deletedFiles(readyPlan))
   }
 
+  @Test
   fun `test a subject that is not replaced is deleted with what it adds`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -227,6 +254,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(setOf(a.virtualFile, b.virtualFile), deletedFiles(readyPlan).toSet())
   }
 
+  @Test
   fun `test command is the writes when there are no conflicts`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { _, _ -> nothingFound() }
@@ -236,13 +264,15 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(ready(a).execution.command.unpack(), command.unpack())
   }
 
+  @Test
   fun `test command starts with the conflicts`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { target, _ -> ModPlanAnalysisResult.Found(emptyList(), ModPlanConflicts.builder().broken(target, "broken").build()) }
 
-    assertInstanceOf(commandOf(a).unpack().first(), ModShowConflicts::class.java)
+    assertInstanceOf(ModShowConflicts::class.java, commandOf(a).unpack().first())
   }
 
+  @Test
   fun `test a refused deletion gives an error command`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { _, _ -> ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED) }
@@ -252,7 +282,8 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(ModDisplayMessage.MessageKind.ERROR, (command as ModDisplayMessage).kind)
   }
 
-  fun `test command joins with another change`() {
+  @Test
+  fun `test command joins with another change`(): Unit = timeoutRunBlocking {
     val a = myFixture.addFileToProject("a.txt", "a")
     val c = myFixture.addFileToProject("c.txt", "c")
     install { _, _ -> nothingFound() }
@@ -260,15 +291,18 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
 
     val command = commandOf(a).andThen(change)
     var result: ModCommandExecutor.BatchExecutionResult? = null
-    CommandProcessor.getInstance().executeCommand(project, {
-      result = ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, c), command)
-    }, "Test command", null)
+    withContext(Dispatchers.EDT) {
+      CommandProcessor.getInstance().executeCommand(myFixture.project, {
+        result = ModCommandExecutor.getInstance().executeInBatch(ActionContext.from(null, c), command)
+      }, "Test command", null)
 
-    assertEquals(ModCommandExecutor.Result.SUCCESS, result)
-    assertFalse(a.virtualFile.isValid)
-    assertEquals("c2", runReadAction { FileDocumentManager.getInstance().getDocument(c.virtualFile)!!.text })
+      assertEquals(ModCommandExecutor.Result.SUCCESS, result)
+      assertFalse(a.virtualFile.isValid)
+      assertEquals("c2", runReadAction { FileDocumentManager.getInstance().getDocument(c.virtualFile)!!.text })
+    }
   }
 
+  @Test
   fun `test non-code usages are reported and not edited`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -287,6 +321,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(a.virtualFile), deletedFiles(readyPlan))
   }
 
+  @Test
   fun `test a refused analysis refuses the plan`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { _, _ -> ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED) }
@@ -294,6 +329,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refusalOf(a).reason)
   }
 
+  @Test
   fun `test isLegacyOnly true refuses with NOT_SUPPORTED before the search`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install(
@@ -307,14 +343,16 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
   }
 
   /** As the legacy safe delete needs a dumb-aware processor, an owner that is not dumb aware gives the safe delete to it in dumb mode. */
+  @Test
   fun `test an owner that is not dumb aware is not supported in dumb mode`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { _, _ -> nothingFound() }
 
     assertTrue(isSupported(a))
-    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(project) { isSupported(a) })
+    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(myFixture.project) { isSupported(a) })
   }
 
+  @Test
   fun `test a usage question of an option answered before is not asked again`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -328,6 +366,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf<ModPlanQuestion>(ModPlanQuestion.Form.of(listOf(readByProvider), null)), questions)
   }
 
+  @Test
   fun `test the analyses run after the questions of every subject`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -345,6 +384,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf("question", "question", "analyze a.txt", "analyze b.txt"), logEntries)
   }
 
+  @Test
   fun `test a question that the request answers is not asked`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install(subjectQuestion = { ModPlanQuestion.Form.of(listOf(readByProvider), null) }) { _, _ -> nothingFound() }
@@ -354,6 +394,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(emptyList<ModPlanQuestion>(), questions)
   }
 
+  @Test
   fun `test a step reads the answers of the questions before it`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install(subjectQuestion = { ModPlanQuestion.Form.of(listOf(readByProvider), null) }) { _, scope ->
@@ -366,6 +407,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf("read true"), logEntries)
   }
 
+  @Test
   fun `test subject questions are asked for the requested subjects only`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -381,9 +423,10 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf<ModPlanQuestion>(customOfA), questions)
   }
 
+  @Test
   fun `test the generic provider keeps the search optionValues in the common settings`() {
     val a = myFixture.addFileToProject("a.txt", "a")
-    ExtensionTestUtil.maskExtensions(ModPlanSafeDeleteProvider.EP_NAME, emptyList(), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(ModPlanSafeDeleteProvider.EP_NAME, emptyList(), disposable)
     val settings = RefactoringSettings.getInstance()
     val oldInComments = settings.SAFE_DELETE_SEARCH_IN_COMMENTS
     val oldInNonJava = settings.SAFE_DELETE_SEARCH_IN_NON_JAVA
@@ -411,6 +454,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues = currentValues
   }
 
+  @Test
   fun `test a subject is started once in a run`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -425,6 +469,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(a, b), startedElements)
   }
 
+  @Test
   fun `test a headless plan starts a subject once`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { _, _ -> nothingFound() }
@@ -438,7 +483,8 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
    * Under a read lock the interpreter runs the chain in the background under the progress of the legacy flow, which shares the lock; under a
    * write action it runs the chain on the EDT.
    */
-  fun `test the interpreter runs the chain under a read lock and under a write action`() {
+  @Test
+  fun `test the interpreter runs the chain under a read lock and under a write action`(): Unit = timeoutRunBlocking {
     val a = myFixture.addFileToProject("a.txt", "a")
     val chainRunsOnEdt = ArrayList<Boolean>()
     // The usage question is made in the chain; the analysis runs in the step of the plan, which the caller runs after the interpreter.
@@ -446,18 +492,21 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     val request = requestOf(a)
     val interpreter = ModPlanUiInterpreter.getInstance()
 
-    val readPlan =
-      runReadActionBlocking { interpreter.interpret("Safe Delete", request, ModPlanSafeDeleteRefactoring.getInstance()::chain) }
-    val writePlan = WriteAction.compute<ModPlanChain.ChainResult.Finished<ModPlanFinalStep<ModPlan>>?, RuntimeException> {
-      interpreter.interpret("Safe Delete", request, ModPlanSafeDeleteRefactoring.getInstance()::chain)
-    }
+    withContext(Dispatchers.EDT) {
+      val readPlan =
+        runReadActionBlocking { interpreter.interpret("Safe Delete", request, ModPlanSafeDeleteRefactoring.getInstance()::chain) }
+      val writePlan = WriteAction.compute<ModPlanChain.ChainResult.Finished<ModPlanFinalStep<ModPlan>>?, RuntimeException> {
+        interpreter.interpret("Safe Delete", request, ModPlanSafeDeleteRefactoring.getInstance()::chain)
+      }
 
-    assertInstanceOf(runReadActionBlocking { readPlan?.value?.run(request) }, ModPlan.AcceptedPlan::class.java)
-    assertInstanceOf(runReadActionBlocking { writePlan?.value?.run(request) }, ModPlan.AcceptedPlan::class.java)
-    assertEquals(listOf(false, true), chainRunsOnEdt)
+      assertInstanceOf(ModPlan.AcceptedPlan::class.java, runReadActionBlocking { readPlan?.value?.run(request) })
+      assertInstanceOf(ModPlan.AcceptedPlan::class.java, runReadActionBlocking { writePlan?.value?.run(request) })
+      assertEquals(listOf(false, true), chainRunsOnEdt)
+    }
   }
 
-  fun `test a change of PSI at a question runs the chain again without asking it again`() {
+  @Test
+  fun `test a change of PSI at a question runs the chain again without asking it again`(): Unit = timeoutRunBlocking {
     val a = myFixture.addFileToProject("a.txt", "a")
     val c = myFixture.addFileToProject("c.txt", "c")
     val writingQuestion = WritingQuestion(c)
@@ -465,19 +514,22 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
       logEntries.add("read ${scope.optionValues().get(readByProvider)}")
       nothingFound()
     }
-    ApplicationManager.getApplication().replaceService(ModPlanFlowUi::class.java, CustomAskingFlowUi(), testRootDisposable)
+    ApplicationManager.getApplication().replaceService(ModPlanFlowUi::class.java, CustomAskingFlowUi(), disposable)
     val request = requestOf(a)
 
-    val planStep = ModPlanUiInterpreter.getInstance().interpret("Safe Delete", request, ModPlanSafeDeleteRefactoring.getInstance()::chain)
-      ?.value
+    withContext(Dispatchers.EDT) {
+      val planStep = ModPlanUiInterpreter.getInstance().interpret("Safe Delete", request, ModPlanSafeDeleteRefactoring.getInstance()::chain)
+        ?.value
 
-    assertInstanceOf(runReadActionBlocking { planStep?.run(request) }, ModPlan.AcceptedPlan::class.java)
-    assertEquals(1, writingQuestion.askCount)
-    assertEquals(listOf(a, a), startedElements)
-    assertEquals(listOf("read true"), logEntries)
+      assertInstanceOf(ModPlan.AcceptedPlan::class.java, runReadActionBlocking { planStep?.run(request) })
+      assertEquals(1, writingQuestion.askCount)
+      assertEquals(listOf(a, a), startedElements)
+      assertEquals(listOf("read true"), logEntries)
+    }
   }
 
-  fun `test a write action that interrupts the steps after a question runs the chain again from its start`() {
+  @Test
+  fun `test a write action that interrupts the steps after a question runs the chain again from its start`(): Unit = timeoutRunBlocking {
     val a = myFixture.addFileToProject("a.txt", "a")
     val answeringQuestion = object : ModPlanQuestion.Custom {
       override fun options(): List<ModPlanOption<*>> = listOf(readByProvider)
@@ -485,20 +537,22 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
       override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues =
         currentValues.with(readByProvider, true)
     }
-    ApplicationManager.getApplication().replaceService(ModPlanFlowUi::class.java, CustomAskingFlowUi(), testRootDisposable)
+    ApplicationManager.getApplication().replaceService(ModPlanFlowUi::class.java, CustomAskingFlowUi(), disposable)
     val interruptedReads = AtomicInteger()
-    val collectedEntries =
-      ModPlanUiInterpreter.getInstance().interpret<ArrayList<String>>("Safe Delete", requestOf(a)) { chain ->
-        val entries = ArrayList<String>()
-        chain.ask(answeringQuestion) { answered ->
-          // Breaks the rule of the chain on purpose: the interpreter must not go on after the answers with the changed value.
-          entries.add("after the answer")
-          if (interruptedReads.getAndIncrement() == 0) waitForAWriteAction()
-          answered.passValue(entries)
-        }
-      }?.value
+    withContext(Dispatchers.EDT) {
+      val collectedEntries =
+        ModPlanUiInterpreter.getInstance().interpret<ArrayList<String>>("Safe Delete", requestOf(a)) { chain ->
+          val entries = ArrayList<String>()
+          chain.ask(answeringQuestion) { answered ->
+            // Breaks the rule of the chain on purpose: the interpreter must not go on after the answers with the changed value.
+            entries.add("after the answer")
+            if (interruptedReads.getAndIncrement() == 0) waitForAWriteAction()
+            answered.passValue(entries)
+          }
+        }?.value
 
-    assertEquals(listOf("after the answer"), collectedEntries)
+      assertEquals(listOf("after the answer"), collectedEntries)
+    }
   }
 
   /** Requests an empty write action, which changes no PSI, and waits until it cancels the read action of the caller. */
@@ -539,6 +593,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test isSupported needs an owner for every target`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     val b = myFixture.addFileToProject("b.txt", "b")
@@ -548,6 +603,7 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertFalse(isSupported(a, b))
   }
 
+  @Test
   fun `test a binary file is not supported and its plan is refused`() {
     val a = myFixture.addFileToProject("a.zip", "a")
     install { _, _ -> nothingFound() }
@@ -556,11 +612,12 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refusalOf(a).reason)
   }
 
+  @Test
   fun `test a target that is gone is refused without an element`() {
     val a = myFixture.addFileToProject("a.txt", "a")
     install { _, _ -> nothingFound() }
     val request = requestOf(a)
-    WriteCommandAction.runWriteCommandAction(project) { a.delete() }
+    WriteCommandAction.runWriteCommandAction(myFixture.project) { a.delete() }
 
     val refusedPlan = plan(request) as ModPlan.RefusedPlan
 
@@ -569,10 +626,11 @@ class ModPlanSafeDeleteEngineTest : BasePlatformTestCase() {
     assertEquals(emptyList<ModPlanQuestion>(), askedQuestionsOf(request))
   }
 
+  @Test
   fun `test a request needs a target`() {
     assertThrows(IllegalArgumentException::class.java) {
       runReadActionBlocking {
-        ModPlanRequest(project, emptyList(), ModPlanOptionValues.EMPTY)
+        ModPlanRequest(myFixture.project, emptyList(), ModPlanOptionValues.EMPTY)
       }
     }
   }

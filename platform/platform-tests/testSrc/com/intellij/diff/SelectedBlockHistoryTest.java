@@ -3,17 +3,20 @@ package com.intellij.diff;
 
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.containers.ContainerUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * author: lesya
  */
 
-public class SelectedBlockHistoryTest extends TestCase {
+public class SelectedBlockHistoryTest {
 
+  @Test
   public void test1() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -26,6 +29,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test2() {
     doTest(
       new String[]{"1", "1", "2", "3"},
@@ -38,6 +42,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test3() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -50,6 +55,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test4() {
     doTest(
       new String[]{},
@@ -62,6 +68,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test5() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -74,6 +81,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test6() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -86,6 +94,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test7() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -98,6 +107,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test8() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -110,6 +120,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test9() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -122,6 +133,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test10() {
     doTest(
       new String[]{"0.5", "1", "3", "3.5"},
@@ -134,6 +146,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test11() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -146,6 +159,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test12() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -158,6 +172,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test13() {
     doTest(
       new String[]{"1", "2", "3"},
@@ -170,6 +185,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void test14() {
     doTest(
       new String[]{},
@@ -182,6 +198,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void testGreediness() {
     doTest(
       new String[]{},
@@ -234,6 +251,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void testEmptyPreviousText() {
     doTest(
       new String[]{},
@@ -286,6 +304,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void testEmptyCurrentRange() {
     doTest(
       new String[]{},
@@ -348,6 +367,7 @@ public class SelectedBlockHistoryTest extends TestCase {
     );
   }
 
+  @Test
   public void testContent() {
     Block block = new Block("0\n1\n2\n3\n4\n5\n6", 3, 7);
     String blockContent = block.getBlockContent();

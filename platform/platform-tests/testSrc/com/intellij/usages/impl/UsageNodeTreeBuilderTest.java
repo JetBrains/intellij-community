@@ -1,7 +1,9 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.usages.impl;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.components.ComponentManagerEx;
 import com.intellij.openapi.extensions.ExtensionPoint;
 import com.intellij.openapi.fileEditor.FileEditorLocation;
@@ -16,8 +18,13 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.util.coroutines.CoroutineScopeKt;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.psi.PsiManager;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usages.TextChunk;
 import com.intellij.usages.Usage;
@@ -35,6 +42,8 @@ import com.intellij.util.ui.UIUtil;
 import kotlin.coroutines.EmptyCoroutineContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import java.io.File;
@@ -43,9 +52,29 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-public class UsageNodeTreeBuilderTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class UsageNodeTreeBuilderTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  @TestDisposable
+  Disposable testRootDisposable;
+
+  @BeforeEach
+  void setUp() {
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get());
+  }
+
+  @Test
   public void testNoGroupingRules() {
-    GroupNode groupNode = buildUsageTree(new int[]{2, 3, 0}, UsageGroupingRule.EMPTY_ARRAY);
+    GroupNode groupNode = buildUsageTree(testRootDisposable, new int[]{2, 3, 0}, UsageGroupingRule.EMPTY_ARRAY);
 
     assertNotNull(groupNode);
 
@@ -54,34 +83,39 @@ public class UsageNodeTreeBuilderTest extends LightPlatformTestCase {
     assertEquals("Root [0, 2, 3]", groupNode.toString());
   }
 
+  @Test
   public void testOneGroupingRuleOnly() {
-    GroupNode groupNode = buildUsageTree(new int[]{0, 1, 0, 1 , 1}, new UsageGroupingRule[] {new OddEvenGroupingRule()});
+    GroupNode groupNode = buildUsageTree(testRootDisposable, new int[]{0, 1, 0, 1 , 1}, new UsageGroupingRule[] {new OddEvenGroupingRule()});
     assertEquals("Root [Even[0, 0], Odd[1, 1, 1]]", groupNode.toString());
   }
 
+  @Test
   public void testNotGroupedItemsComeToEnd() {
-    GroupNode groupNode = buildUsageTree(new int[]{0, 1, 0, 1 , 1, 1003, 1002, 1001}, new UsageGroupingRule[] {new OddEvenGroupingRule()});
+    GroupNode groupNode = buildUsageTree(testRootDisposable, new int[]{0, 1, 0, 1 , 1, 1003, 1002, 1001}, new UsageGroupingRule[] {new OddEvenGroupingRule()});
     assertEquals("Root [Even[0, 0], Odd[1, 1, 1], 1001, 1002, 1003]", groupNode.toString());
   }
 
+  @Test
   public void test2Groupings() {
-    GroupNode groupNode = buildUsageTree(new int[]{0, 1, 2, 3, 12, 13, 14, 15, 101, 103, 102, 105, 10001, 10002, 10003}, new UsageGroupingRule[] {
+    GroupNode groupNode = buildUsageTree(testRootDisposable, new int[]{0, 1, 2, 3, 12, 13, 14, 15, 101, 103, 102, 105, 10001, 10002, 10003}, new UsageGroupingRule[] {
       new OddEvenGroupingRule(),
       new LogGroupingRule()});
 
     assertEquals("Root [Even[1[0, 2], 2[12, 14], 3[102]], Odd[1[1, 3], 2[13, 15], 3[101, 103, 105]], 5[10001, 10002, 10003]]", groupNode.toString());
   }
 
+  @Test
   public void testDifferentRulesDontDependOnOrder() {
-    GroupNode groupNode = buildUsageTree(new int[]{10003, 0}, new UsageGroupingRule[] {
+    GroupNode groupNode = buildUsageTree(testRootDisposable, new int[]{10003, 0}, new UsageGroupingRule[] {
       new OddEvenGroupingRule(),
       new LogGroupingRule()});
 
     assertEquals("Root [Even[1[0]], 5[10003]]", groupNode.toString());
   }
 
+  @Test
   public void testGroupsFromDifferentRulesAreCorrectlySorted() {
-    GroupNode groupNode = buildUsageTree(new int[]{10003, 0, 1, 2, 3, 12, 13, 14, 15, 101, 103, 102, 105, 10001, 10002}, new UsageGroupingRule[] {
+    GroupNode groupNode = buildUsageTree(testRootDisposable, new int[]{10003, 0, 1, 2, 3, 12, 13, 14, 15, 101, 103, 102, 105, 10001, 10002}, new UsageGroupingRule[] {
       new OddEvenGroupingRule(),
       new LogGroupingRule()});
 
@@ -92,7 +126,7 @@ public class UsageNodeTreeBuilderTest extends LightPlatformTestCase {
     return new MockUsage(index);
   }
 
-  private GroupNode buildUsageTree(int[] indices, UsageGroupingRule[] rules) {
+  private static GroupNode buildUsageTree(Disposable testDisposable, int[] indices, UsageGroupingRule[] rules) {
     List<Usage> usages = IntStream.of(indices).mapToObj(UsageNodeTreeBuilderTest::createUsage).collect(Collectors.toList());
 
     UsageViewPresentation presentation = new UsageViewPresentation();
@@ -109,23 +143,25 @@ public class UsageNodeTreeBuilderTest extends LightPlatformTestCase {
     Disposable disposable = Disposer.newDisposable();
     point.registerExtension(provider, disposable);
     try {
-      Project project = getProject();
-      UsageViewImpl usageView = new UsageViewImpl(project, CoroutineScopeKt.childScope(((ComponentManagerEx)project).getCoroutineScope(),
-                                                                                       "UsageView",
-                                                                                       EmptyCoroutineContext.INSTANCE, true), presentation,
-                                                  UsageTarget.EMPTY_ARRAY, null);
-      Disposer.register(getTestRootDisposable(), usageView);
-      usageView.appendUsagesInBulk(usages);
-      UIUtil.dispatchAllInvocationEvents();
-      ProgressManager.getInstance().run(new Task.Modal(project, "Waiting", false) {
-        @Override
-        public void run(@NotNull ProgressIndicator indicator) {
-          usageView.waitForUpdateRequestsCompletion();
-        }
+      Project project = projectFixture.get();
+      return EdtTestUtil.runInEdtAndGet(() -> {
+        UsageViewImpl usageView = new UsageViewImpl(project, CoroutineScopeKt.childScope(((ComponentManagerEx)project).getCoroutineScope(),
+                                                                                         "UsageView",
+                                                                                         EmptyCoroutineContext.INSTANCE, true), presentation,
+                                                    UsageTarget.EMPTY_ARRAY, null);
+        Disposer.register(testDisposable, () -> EdtTestUtil.runInEdtAndWait(() -> Disposer.dispose(usageView)));
+        usageView.appendUsagesInBulk(usages);
+        UIUtil.dispatchAllInvocationEvents();
+        ProgressManager.getInstance().run(new Task.Modal(project, "Waiting", false) {
+          @Override
+          public void run(@NotNull ProgressIndicator indicator) {
+            usageView.waitForUpdateRequestsCompletion();
+          }
       });
       UIUtil.dispatchAllInvocationEvents();
 
       return usageView.getRoot();
+      });
     }
     finally {
       Disposer.dispose(disposable);
@@ -273,20 +309,26 @@ public class UsageNodeTreeBuilderTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testFilesWithTheSameNameButDifferentPathsEndUpInDifferentGroups() throws IOException {
     File ioDir = FileUtil.createTempDirectory("t", null, false);
     VirtualFile dir = null;
     try {
       dir = StandardFileSystems.local().refreshAndFindFileByPath(ioDir.getAbsolutePath());
-      PsiFile f1 = getPsiManager().findFile(VfsTestUtil.createFile(dir, "/x/X.java", "class X{}"));
-      PsiFile f2 = getPsiManager().findFile(VfsTestUtil.createFile(dir, "/y/X.java", "class X{}"));
-      PsiElement class1 = ArrayUtil.getLastElement(f1.getChildren());
-      PsiElement class2 = ArrayUtil.getLastElement(f2.getChildren());
-      FileGroupingRule fileGroupingRule = new FileGroupingRule(getProject(), false);
-      UsageGroup group1 = fileGroupingRule.getParentGroupFor(new UsageInfo2UsageAdapter(new UsageInfo(class1)), UsageTarget.EMPTY_ARRAY);
-      UsageGroup group2 = fileGroupingRule.getParentGroupFor(new UsageInfo2UsageAdapter(new UsageInfo(class2)), UsageTarget.EMPTY_ARRAY);
-      int compareTo = group1.compareTo(group2);
-      assertTrue(String.valueOf(compareTo), compareTo < 0);
+      Project project = projectFixture.get();
+      VirtualFile file1 = VfsTestUtil.createFile(dir, "/x/X.java", "class X{}");
+      VirtualFile file2 = VfsTestUtil.createFile(dir, "/y/X.java", "class X{}");
+      int compareTo = ReadAction.computeBlocking(() -> {
+        PsiFile f1 = PsiManager.getInstance(project).findFile(file1);
+        PsiFile f2 = PsiManager.getInstance(project).findFile(file2);
+        PsiElement class1 = ArrayUtil.getLastElement(f1.getChildren());
+        PsiElement class2 = ArrayUtil.getLastElement(f2.getChildren());
+        FileGroupingRule fileGroupingRule = new FileGroupingRule(project, false);
+        UsageGroup group1 = fileGroupingRule.getParentGroupFor(new UsageInfo2UsageAdapter(new UsageInfo(class1)), UsageTarget.EMPTY_ARRAY);
+        UsageGroup group2 = fileGroupingRule.getParentGroupFor(new UsageInfo2UsageAdapter(new UsageInfo(class2)), UsageTarget.EMPTY_ARRAY);
+        return group1.compareTo(group2);
+      });
+      assertTrue(compareTo < 0, String.valueOf(compareTo));
     }
     finally {
       if (dir != null) {

@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -14,14 +16,30 @@ import com.intellij.psi.PsiReferenceRegistrar
 import com.intellij.psi.impl.source.resolve.reference.PsiReferenceContributorEP
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReferenceSet
 import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ProcessingContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * The rename of a file or a directory that a [com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReference] names. Each
  * case runs once with the legacy rename and once on the ModPlan engine, and both give the same text.
  */
-class ModPlanFileReferenceRenameTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanFileReferenceRenameTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   /** Gives the file references of a path to each value of the attribute `path`. */
   class PathReferenceContributor : PsiReferenceContributor() {
     override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
@@ -32,15 +50,15 @@ class ModPlanFileReferenceRenameTest : BasePlatformTestCase() {
     }
   }
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     PsiReferenceContributor.EP_NAME.point.registerExtension(
       PsiReferenceContributorEP().apply {
         language = "XML"
         implementationClass = PathReferenceContributor::class.java.name
         pluginDescriptor = DefaultPluginDescriptor("intellij.platform.tests.modPlanFileReferenceRename")
       },
-      testRootDisposable,
+      disposable,
     )
   }
 
@@ -54,9 +72,9 @@ class ModPlanFileReferenceRenameTest : BasePlatformTestCase() {
   }
 
   private fun renameOnModPlan(target: PsiElement, newName: String) {
-    val request = runReadActionBlocking { ModPlanRenameRefactoring.request(project, target, newName, true, ModPlanOptionValues.EMPTY) }
+    val request = runReadActionBlocking { ModPlanRenameRefactoring.request(myFixture.project, target, newName, true, ModPlanOptionValues.EMPTY) }
     val plan = inBackground { ModPlanRenameRefactoring.getInstance().plan(request) }
-    assertTrue(plan.toString(), plan is ModPlan.AcceptedPlan)
+    assertTrue(plan is ModPlan.AcceptedPlan, plan.toString())
     val acceptedPlan = plan as ModPlan.AcceptedPlan
     assertEquals(ModPlanExecutionResult.Applied, ModPlanExecutor.execute(acceptedPlan.execution, true, acceptedPlan.writeEvents))
   }
@@ -75,35 +93,47 @@ class ModPlanFileReferenceRenameTest : BasePlatformTestCase() {
     assertEquals("""<root><e path="folder/a.txt"/></root>""", textOf(data.inRoot))
   }
 
-  fun testLegacyRenameOfAFileBindsEachPath() {
+  @Test
+  fun testLegacyRenameOfAFileBindsEachPath(): Unit = timeoutRunBlocking {
     val data = createPathData()
 
-    myFixture.renameElement(data.target, "b.txt", false, false)
+    withContext(Dispatchers.EDT) {
+      myFixture.renameElement(data.target, "b.txt", false, false)
 
-    assertFileRenamed(data)
+      assertFileRenamed(data)
+    }
   }
 
-  fun testFileReferencesAreBoundAndRenamedAsTheLegacyRenameDoes() {
+  @Test
+  fun testFileReferencesAreBoundAndRenamedAsTheLegacyRenameDoes(): Unit = timeoutRunBlocking {
     val data = createPathData()
 
-    renameOnModPlan(data.target, "b.txt")
+    withContext(Dispatchers.EDT) {
+      renameOnModPlan(data.target, "b.txt")
 
-    assertFileRenamed(data)
+      assertFileRenamed(data)
+    }
   }
 
-  fun testLegacyRenameOfADirectoryInTheMiddleOfAPathBindsThePath() {
+  @Test
+  fun testLegacyRenameOfADirectoryInTheMiddleOfAPathBindsThePath(): Unit = timeoutRunBlocking {
     val data = createPathData()
 
-    myFixture.renameElement(data.target.containingDirectory, "folder", false, false)
+    withContext(Dispatchers.EDT) {
+      myFixture.renameElement(data.target.containingDirectory, "folder", false, false)
 
-    assertDirectoryRenamed(data)
+      assertDirectoryRenamed(data)
+    }
   }
 
-  fun testDirectoryInTheMiddleOfAPathIsRenamedAsTheLegacyRenameDoes() {
+  @Test
+  fun testDirectoryInTheMiddleOfAPathIsRenamedAsTheLegacyRenameDoes(): Unit = timeoutRunBlocking {
     val data = createPathData()
 
-    renameOnModPlan(data.target.containingDirectory, "folder")
+    withContext(Dispatchers.EDT) {
+      renameOnModPlan(data.target.containingDirectory, "folder")
 
-    assertDirectoryRenamed(data)
+      assertDirectoryRenamed(data)
+    }
   }
 }

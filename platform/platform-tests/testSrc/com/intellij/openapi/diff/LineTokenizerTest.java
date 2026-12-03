@@ -15,12 +15,14 @@
  */
 package com.intellij.openapi.diff;
 
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class LineTokenizerTest extends TestCase {
+public class LineTokenizerTest {
+  @Test
   public void test() {
     LineTokenizer lineTokenizer = new LineTokenizer("a\n\r\r\nb");
     lineTokenizer.execute();

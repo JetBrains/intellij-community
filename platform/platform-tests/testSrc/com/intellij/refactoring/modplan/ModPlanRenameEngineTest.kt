@@ -2,6 +2,7 @@
 package com.intellij.refactoring.modplan
 
 import com.intellij.model.SymbolPointer
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileTypes.PlainTextLanguage
@@ -31,11 +32,27 @@ import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.ModPlanTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.ProcessingContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class ModPlanRenameEngineTest : BasePlatformTestCase() {
+@TestApplication
+class ModPlanRenameEngineTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myFixture by modPlanFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   private val readByProvider = ModPlanOption.bool("readByProvider", false) { "Read by the provider" }
   private val askedAfterTarget = ModPlanOption.bool("askedAfterTarget", false) { "Asked after the target" }
 
@@ -153,7 +170,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
   ) {
     val provider = FakeProvider(applicable, substitute, alsoRenamed, targetQuestion, questionsAfterTarget, usagesOf, usagesWithoutPlaceOf,
                                 collisionsOf, edits)
-    ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, providersBefore + provider + providersAfter, testRootDisposable)
+    ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, providersBefore + provider + providersAfter, disposable)
   }
 
   /** A provider that owns no subject. It adds [related] to every rename in [prepare]. The engine must call no other method of it. */
@@ -236,7 +253,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
   }
 
   private fun installRenamerFactories(vararg factories: AutomaticRenamerFactory) {
-    ExtensionTestUtil.maskExtensions(AutomaticRenamerFactory.EP_NAME, factories.toList(), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(AutomaticRenamerFactory.EP_NAME, factories.toList(), disposable)
   }
 
   private fun nameOf(element: PsiElement): String = element.containingFile?.name ?: element.toString()
@@ -246,7 +263,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     newName: String = "renamed.txt",
     options: ModPlanOptionValues = ModPlanOptionValues.EMPTY,
     substitute: Boolean = true,
-  ): ModPlanRequest = runReadActionBlocking { ModPlanRenameRefactoring.request(project, target, newName, substitute, options) }
+  ): ModPlanRequest = runReadActionBlocking { ModPlanRenameRefactoring.request(myFixture.project, target, newName, substitute, options) }
 
   private fun plan(
     target: PsiElement,
@@ -292,6 +309,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     return asked
   }
 
+  @Test
   fun testNoProviderIsNotSupported() {
     val file = myFixture.configureByText("a.txt", "a")
     install(applicable = { false })
@@ -301,6 +319,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refused.reason)
   }
 
+  @Test
   fun testLegacyOnlyOwnerIsNotSupportedAndTheNextApplicableProviderIsNotAsked() {
     val file = myFixture.configureByText("a.txt", "a")
     install(providersBefore = listOf(LegacyOnlyProvider()))
@@ -309,10 +328,11 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refused.reason)
     assertFalse(inBackground { ModPlanRenameRefactoring.getInstance().isSupported(requestOf(file)) })
-    assertEmpty(log)
+    assertThat(log).isEmpty()
   }
 
   /** As the legacy rename needs a dumb-aware processor, an owner that is not dumb aware gives the rename to the legacy one in dumb mode. */
+  @Test
   fun testOwnerThatIsNotDumbAwareIsNotSupportedInDumbMode() {
     val file = myFixture.configureByText("a.txt", "a")
     install()
@@ -320,9 +340,10 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     val isSupported = { inBackground { ModPlanRenameRefactoring.getInstance().isSupported(request) } }
 
     assertTrue(isSupported())
-    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(project) { isSupported() })
+    assertFalse(DumbModeTestUtils.computeInDumbModeSynchronously(myFixture.project) { isSupported() })
   }
 
+  @Test
   fun testNoSubstituteIsNotApplicable() {
     val file = myFixture.configureByText("a.txt", "a")
     install(substitute = { _, _ -> null })
@@ -332,12 +353,13 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
   }
 
+  @Test
   fun testHeadlessPlanSubstitutesPreparesAndAnalyzesEveryRenamedSubject() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
     install(alsoRenamed = { listOf(other) })
 
-    assertInstanceOf(plan(file, options = ModPlanOptionValues.EMPTY.with(readByProvider, true)), ModPlan.AcceptedPlan::class.java)
+    assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(file, options = ModPlanOptionValues.EMPTY.with(readByProvider, true)))
 
     assertEquals(listOf(
       "substitute a.txt readByProvider=true",
@@ -349,16 +371,18 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     ), log)
   }
 
+  @Test
   fun testProviderThatIsNotTheOwnerAddsToTheRename() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
     install(providersAfter = listOf(AddingProvider(other)))
 
-    assertInstanceOf(plan(file), ModPlan.AcceptedPlan::class.java)
+    assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(file))
 
-    assertContainsElements(log, "edits a.txt to renamed.txt with 0", "edits b.txt to renamed.txt3 with 0")
+    assertThat(log).contains("edits a.txt to renamed.txt with 0", "edits b.txt to renamed.txt3 with 0")
   }
 
+  @Test
   fun testTheSubstitutedTargetIsRenamed() {
     val file = myFixture.configureByText("a.txt", "a")
     val base = myFixture.addFileToProject("base.txt", "base")
@@ -366,9 +390,10 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     plan(file)
 
-    assertContainsElements(log, "prepare base.txt to renamed.txt", "edits base.txt to renamed.txt with 0")
+    assertThat(log).contains("prepare base.txt to renamed.txt", "edits base.txt to renamed.txt with 0")
   }
 
+  @Test
   fun testTheTargetIsAskedBeforeTheOptions() {
     val file = myFixture.configureByText("a.txt", "a")
     install(targetQuestion = { ModPlanQuestion.Form.of(listOf(readByProvider), null) },
@@ -377,9 +402,10 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     val asked = askedOptions(requestOf(file))
 
     assertEquals(listOf(listOf(readByProvider.id), listOf(askedAfterTarget.id)), asked)
-    assertContainsElements(log, "substitute a.txt readByProvider=true")
+    assertThat(log).contains("substitute a.txt readByProvider=true")
   }
 
+  @Test
   fun testAnAnsweredQuestionIsNotAsked() {
     val file = myFixture.configureByText("a.txt", "a")
     install(targetQuestion = { ModPlanQuestion.Form.of(listOf(readByProvider), null) },
@@ -388,10 +414,11 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     val asked = askedOptions(requestOf(file, options = ModPlanOptionValues.EMPTY.with(readByProvider, false)))
 
     assertEquals(listOf(listOf(askedAfterTarget.id)), asked)
-    assertContainsElements(log, "substitute a.txt readByProvider=false")
+    assertThat(log).contains("substitute a.txt readByProvider=false")
   }
 
   /** The legacy rename dialog asks what is renamed itself. */
+  @Test
   fun testRequestWithoutSubstitutionRenamesTheSubjectAndAsksNoTarget() {
     val file = myFixture.configureByText("a.txt", "a")
     val base = myFixture.addFileToProject("base.txt", "base")
@@ -401,11 +428,12 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     // The search is the final step of the chain, which the walk of the questions does not run.
     plan(file, substitute = false)
 
-    assertEmpty(asked)
+    assertThat(asked).isEmpty()
     assertEquals(0, log.count { it.startsWith("substitute") })
-    assertContainsElements(log, "prepare a.txt to renamed.txt", "edits a.txt to renamed.txt with 0")
+    assertThat(log).contains("prepare a.txt to renamed.txt", "edits a.txt to renamed.txt with 0")
   }
 
+  @Test
   fun testRefusedEditsRefuseTheRename() {
     val file = myFixture.configureByText("a.txt", "a")
     install(edits = { _, _ -> ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED) })
@@ -415,6 +443,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refused.reason)
   }
 
+  @Test
   fun testConflictsOfEverySubjectAreMerged() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -427,15 +456,17 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(listOf("conflict of a.txt", "conflict of b.txt"), ready.conflicts.conflicts.flatMap { it.messages })
   }
 
+  @Test
   fun testPlanOfNoOccurrenceHasNoUsages() {
     val file = myFixture.configureByText("a.txt", "a")
     install()
 
     val ready = plan(file, options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, true)) as ModPlan.AcceptedPlan
 
-    assertEmpty(ready.usages)
+    assertThat(ready.usages).isEmpty()
   }
 
+  @Test
   fun testExcludedUsageIsNotEditedAndNothingIsSearchedAgain() {
     val file = myFixture.configureByText("a.txt", "a")
     val kept = myFixture.addFileToProject("kept.txt", "k")
@@ -453,6 +484,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(listOf("edits a.txt to renamed.txt with 2", "edits a.txt to renamed.txt with 1"), log.filter { it.startsWith("edits") })
   }
 
+  @Test
   fun testHeadlessRequestWithTheExcludedUsagesOptionPlansWithoutThem() {
     val file = myFixture.configureByText("a.txt", "a")
     val kept = myFixture.addFileToProject("kept.txt", "k")
@@ -468,22 +500,24 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(kept.virtualFile), withoutExcluded.usages.map { it.virtualFile })
   }
 
+  @Test
   fun testExclusionAfterAChangeOfPsiSearchesAgain() {
     val file = myFixture.configureByText("a.txt", "a")
     val usage = myFixture.addFileToProject("usage.txt", "u")
     install(usagesOf = { listOf(usage) })
     val ready = plan(file) as ModPlan.AcceptedPlan
-    WriteCommandAction.runWriteCommandAction(project) {
-      PsiDocumentManager.getInstance(project).getDocument(usage)!!.insertString(0, "more ")
-      PsiDocumentManager.getInstance(project).commitAllDocuments()
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      PsiDocumentManager.getInstance(myFixture.project).getDocument(usage)!!.insertString(0, "more ")
+      PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
     }
 
     val plannedAgain = inBackground { planWithout(ready.usages) }
 
-    assertInstanceOf(plannedAgain, ModPlan.AcceptedPlan::class.java)
+    assertInstanceOf(ModPlan.AcceptedPlan::class.java, plannedAgain)
     assertEquals(2, log.count { it.startsWith("search") })
   }
 
+  @Test
   fun testTwoSubjectsThatFindOnePlaceGiveOnePlace() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -492,10 +526,11 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     val ready = plan(file) as ModPlan.AcceptedPlan
 
-    assertSize(1, ready.usages)
+    assertEquals(1, ready.usages.size)
     assertEquals(listOf("edits a.txt to renamed.txt with 1", "edits b.txt to renamed.txt2 with 0"), log.filter { it.startsWith("edits") })
   }
 
+  @Test
   fun testTwoExclusionsInARowEditNeitherAndSearchOnce() {
     val file = myFixture.configureByText("a.txt", "a")
     val kept = myFixture.addFileToProject("kept.txt", "k")
@@ -516,6 +551,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
                  log.filter { it.startsWith("edits") })
   }
 
+  @Test
   fun testUsageWithoutPlaceIsEditedInEveryPlanAndIsNotAUsageOfThePlan() {
     val file = myFixture.configureByText("a.txt", "a")
     val shown = myFixture.addFileToProject("shown.txt", "s")
@@ -527,11 +563,12 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     assertEquals(listOf(shown.virtualFile), ready.usages.map { it.virtualFile })
     assertEquals(listOf(hidden.virtualFile, shown.virtualFile).sortedBy { it.name }, ready.execution.affectedFiles.sortedBy { it.name })
-    assertEmpty(withoutShown.usages)
+    assertThat(withoutShown.usages).isEmpty()
     assertEquals(listOf(hidden.virtualFile), withoutShown.execution.affectedFiles)
     assertEquals(listOf("edits a.txt to renamed.txt with 2", "edits a.txt to renamed.txt with 1"), log.filter { it.startsWith("edits") })
   }
 
+  @Test
   fun testCollisionAndReferenceAtOnePlaceReachTheEditsAndAreExcludedTogether() {
     val file = myFixture.configureByText("a.txt", "a")
     val usage = myFixture.addFileToProject("usage.txt", "u")
@@ -540,11 +577,12 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     val withoutPlace = inBackground { planWithout(ready.usages) } as ModPlan.AcceptedPlan
 
-    assertSize(1, ready.usages)
-    assertEmpty(withoutPlace.execution.affectedFiles)
+    assertEquals(1, ready.usages.size)
+    assertThat(withoutPlace.execution.affectedFiles).isEmpty()
     assertEquals(listOf("edits a.txt to renamed.txt with 2", "edits a.txt to renamed.txt with 0"), log.filter { it.startsWith("edits") })
   }
 
+  @Test
   fun testExcludedPlaceOfTwoSubjectsGoesToNeither() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -554,12 +592,13 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     val withoutPlace = inBackground { planWithout(ready.usages) } as ModPlan.AcceptedPlan
 
-    assertEmpty(withoutPlace.usages)
-    assertEmpty(withoutPlace.execution.affectedFiles)
+    assertThat(withoutPlace.usages).isEmpty()
+    assertThat(withoutPlace.execution.affectedFiles).isEmpty()
     assertEquals(listOf("edits a.txt to renamed.txt with 1", "edits b.txt to renamed.txt2 with 0",
                         "edits a.txt to renamed.txt with 0", "edits b.txt to renamed.txt2 with 0"), log.filter { it.startsWith("edits") })
   }
 
+  @Test
   fun testRefusalOfTheSecondSubjectRefusesThePlanAtIt() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -579,6 +618,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
   }
 
   /** The engine finds the owner of an element once, when the element joins the run, and the final step reads it. */
+  @Test
   fun testElementWithNoOwnerThatThePreparationAddsIsNotSupportedBeforeTheSearch() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -599,16 +639,18 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
   /**
    * The engine gives the owner to each provider. By default only the owner prepares, and the first provider that claims a subject owns it.
    */
+  @Test
   fun testOnlyTheFirstProviderThatClaimsTheTargetPreparesIt() {
     val file = myFixture.configureByText("a.txt", "a")
     ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, listOf(ClaimingProvider("first"), ClaimingProvider("second")),
-                                     testRootDisposable)
+                                     disposable)
 
     plan(file)
 
     assertEquals(listOf("prepare first a.txt"), log)
   }
 
+  @Test
   fun testEditsAreInTheOrderOfTheSubjects() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -622,8 +664,10 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(usageOfFile.virtualFile, usageOfOther.virtualFile), ready.execution.affectedFiles)
   }
 
+  @Test
   fun testTargetInAReadOnlyContainerIsRefusedBeforeTheSearch() {
-    val archive = runReadActionBlocking { psiManager.findFile(myFixture.tempDirFixture.createFile("data.zip"))!! }
+    val archiveFile = myFixture.tempDirFixture.createFile("data.zip")
+    val archive = runReadActionBlocking { PsiManager.getInstance(myFixture.project).findFile(archiveFile)!! }
     install()
 
     val refused = plan(archive) as ModPlan.RefusedPlan
@@ -631,10 +675,11 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
     // A binary file has no text range, so the refusal has no location.
     assertNull(refused.location)
-    assertContainsElements(log, "substitute data.zip readByProvider=false")
-    assertEmpty(log.filter { it.startsWith("prepare") || it.startsWith("search") })
+    assertThat(log).contains("substitute data.zip readByProvider=false")
+    assertThat(log.filter { it.startsWith("prepare") || it.startsWith("search") }).isEmpty()
   }
 
+  @Test
   fun testNameThatAnInputValidatorRefusesIsRefusedWithItsMessage() {
     val file = myFixture.configureByText("a.txt", "a")
     install()
@@ -645,15 +690,16 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
       override fun getErrorMessage(newName: String, project: Project): String? = if (newName == "bad.txt") "bad name" else null
     }
-    ExtensionTestUtil.maskExtensions(RenameInputValidator.EP_NAME, listOf(validator), testRootDisposable)
+    ExtensionTestUtil.maskExtensions(RenameInputValidator.EP_NAME, listOf(validator), disposable)
 
     val refused = plan(file, newName = "bad.txt") as ModPlan.RefusedPlan
 
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
     assertEquals("bad name", refused.message)
-    assertEmpty(log.filter { it.startsWith("prepare") || it.startsWith("search") })
+    assertThat(log.filter { it.startsWith("prepare") || it.startsWith("search") }).isEmpty()
   }
 
+  @Test
   fun testRenameToTheCurrentNameIsAcceptedWithNoWriteAndSearchesNothing() {
     val file = myFixture.configureByText("a.txt", "a")
     val usage = myFixture.addFileToProject("usage.txt", "u")
@@ -664,15 +710,16 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
                      options = ModPlanRenameTestSupport.withEveryRenamer(ModPlanOptionValues.EMPTY)) as ModPlan.AcceptedPlan
 
     assertTrue(ready.execution.command.isEmpty)
-    assertEmpty(ready.execution.affectedFiles)
-    assertEmpty(ready.usages)
-    assertEmpty(ready.conflicts.conflicts)
+    assertThat(ready.execution.affectedFiles).isEmpty()
+    assertThat(ready.usages).isEmpty()
+    assertThat(ready.conflicts.conflicts).isEmpty()
     assertEquals(listOf("substitute a.txt readByProvider=false"), log)
   }
 
+  @Test
   fun testSubjectThatIsGoneWhenTheEditsRunIsNotApplicable() {
     val file = myFixture.configureByText("a.txt", "a")
-    val gone = GoneElement(psiManager)
+    val gone = GoneElement(PsiManager.getInstance(myFixture.project))
     install(alsoRenamed = { if (it == file) listOf(gone) else emptyList() }, usagesOf = { element ->
       if (element == file) gone.isGone = true
       emptyList()
@@ -681,10 +728,11 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     val refused = plan(file) as ModPlan.RefusedPlan
 
     assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
-    assertContainsElements(log, "search a.txt")
-    assertEmpty(log.filter { it.startsWith("edits") })
+    assertThat(log).contains("search a.txt")
+    assertThat(log.filter { it.startsWith("edits") }).isEmpty()
   }
 
+  @Test
   fun testWriteEventsReportEveryRenamedElement() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
@@ -700,6 +748,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertTrue(writeEvent.elementChanges.all { it.kind == ModPlanRefactoring.ElementChange.Kind.RENAMED })
   }
 
+  @Test
   fun testWriteEventsReportTheUsagesThatTheUserDidNotExclude() {
     val file = myFixture.configureByText("a.txt", "a")
     val keptUsage = myFixture.addFileToProject("kept.txt", "k")
@@ -714,10 +763,11 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     val usagesOfPlanWithoutExcluded =
       inBackground { withoutExcluded.writeEvents.get() }.beforeData!!.getUserData(RefactoringEventData.USAGE_INFOS_KEY)!!
 
-    assertSameElements(usagesOfAllPlan.map { it.virtualFile }, keptUsage.virtualFile, excludedUsage.virtualFile)
+    assertThat(usagesOfAllPlan.map { it.virtualFile }).containsExactlyInAnyOrder(keptUsage.virtualFile, excludedUsage.virtualFile)
     assertEquals(listOf(keptUsage.virtualFile), usagesOfPlanWithoutExcluded.map { it.virtualFile })
   }
 
+  @Test
   fun testTargetWithTwoRenamersIsSearchedOnceAndTheRenamersGetItsUsages() {
     val file = myFixture.configureByText("a.txt", "a")
     val usage = myFixture.addFileToProject("usage.txt", "u")
@@ -736,6 +786,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
    * As in the legacy rename, an element that a renamer adds does not make the final step search the target again. The added element is
    * searched once, before the final step, for its collisions.
    */
+  @Test
   fun testElementThatARenamerAddsLeavesTheSearchOfTheTarget() {
     val file = myFixture.configureByText("a.txt", "a")
     val related = myFixture.addFileToProject("b.txt", "b")
@@ -750,6 +801,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(listOf(usage.virtualFile), ready.usages.map { it.virtualFile })
   }
 
+  @Test
   fun testChangeOfPsiAfterTheSearchForTheRenamersSearchesAgainInTheFinalStep() {
     val file = myFixture.configureByText("a.txt", "a")
     val usage = myFixture.addFileToProject("usage.txt", "u")
@@ -760,9 +812,9 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
       ModPlanTestUtil.runAnswering(request, ModPlanRenameRefactoring.getInstance()::chain) { _, currentValues -> currentValues }
     }
     assertEquals(listOf("search a.txt"), log.filter { it.startsWith("search") })
-    WriteCommandAction.runWriteCommandAction(project) {
-      PsiDocumentManager.getInstance(project).getDocument(usage)!!.insertString(0, "more ")
-      PsiDocumentManager.getInstance(project).commitAllDocuments()
+    WriteCommandAction.runWriteCommandAction(myFixture.project) {
+      PsiDocumentManager.getInstance(myFixture.project).getDocument(usage)!!.insertString(0, "more ")
+      PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
     }
 
     val ready = inBackground { finalStep.run(request) } as ModPlan.AcceptedPlan
