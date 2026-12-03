@@ -254,7 +254,27 @@ _LAUNCHER_REPOSITORY = "@launcher_extracted//:"
 _LAUNCHER_ARCHIVE_OS = {"darwin": "macOS", "linux": "Linux", "windows": "Windows"}
 _LAUNCHER_ARCHIVE_ARCH = {"aarch64": "AArch64", "x64": "X86_64"}
 
-def _launcher_files(launcher, platform):
+def _launcher_archive_directory(platform):
+    """The directory of the launcher archive with the launchers of one host platform, with a trailing `/`."""
+    parts = platform_parts(platform)
+    return _LAUNCHER_REPOSITORY + _LAUNCHER_ARCHIVE_OS[parts.os] + "-" + _LAUNCHER_ARCHIVE_ARCH[parts.arch] + "/"
+
+def _windows_launchers(launcher):
+    """The Windows launchers of a product, as `struct(kind, archive_file, path)` entries.
+
+    `launcher` is the `launch.launcher` struct of a plan. `WindowsDistributionBuilder.buildWinLauncher` writes the GUI
+    launcher `bin/<base>64.exe` and the console launcher `bin/<base>.exe`, each one when its flag is set. A language server
+    adds no `64`. `archive_file` names the template in the launcher archive.
+    """
+    base = launcher.base_file_name
+    launchers = []
+    if launcher.windows_gui:
+        launchers.append(struct(kind = "gui", archive_file = "xplat-launcher.exe", path = "bin/%s.exe" % (base if launcher.language_server else base + "64")))
+    if launcher.windows_console:
+        launchers.append(struct(kind = "console", archive_file = "xplat-launcher-win-con.exe", path = "bin/%s.exe" % base))
+    return launchers
+
+def _launcher_files(launcher, platform, windows_launcher_sources):
     """The native launcher files of one host platform, as `struct(source, path, executable)` entries.
 
     `launcher` is the `launch.launcher` struct of a plan. It states the base file name, the language server flag and the
@@ -263,24 +283,22 @@ def _launcher_files(launcher, platform):
     - `LinuxDistributionBuilder.addNativeLauncher` places `bin/<base>`.
     - `MacDistributionBuilder.layoutMacApp` places `MacOS/<base>`, and `layoutMacCli` places `bin/<base>` for a language
       server.
-    - `WindowsDistributionBuilder.patchLauncher` writes the GUI launcher `bin/<base>64.exe` and the console launcher
-      `bin/<base>.exe`, each one when its flag is set. A language server adds no `64`.
+    - `WindowsDistributionBuilder.buildWinLauncher` writes the launchers of `_windows_launchers`. The product files action
+      patches them, and `windows_launcher_sources` maps the path of each one to the output of that action.
 
-    Every platform also gets the launcher license at `license/launcher-third-party-libraries.html`. The OS builders patch
-    the launcher, and this component places the archive bytes as they are.
+    Every platform also gets the launcher license at `license/launcher-third-party-libraries.html`. The launchers of
+    Linux and macOS are the archive bytes as they are.
 
     `launcher.copies` maps the OS token to the launcher copies of the customizers (`DistLauncherCopy`), each with the
     destination of its license copy. `copyDeclaredDistFiles` copies them the same way.
     """
     parts = platform_parts(platform)
-    directory = _LAUNCHER_REPOSITORY + _LAUNCHER_ARCHIVE_OS[parts.os] + "-" + _LAUNCHER_ARCHIVE_ARCH[parts.arch] + "/"
+    directory = _launcher_archive_directory(platform)
     base = launcher.base_file_name
     launchers = []
     if parts.os == "windows":
-        if launcher.windows_gui:
-            launchers.append((directory + "xplat-launcher.exe", "bin/%s.exe" % (base if launcher.language_server else base + "64")))
-        if launcher.windows_console:
-            launchers.append((directory + "xplat-launcher-win-con.exe", "bin/%s.exe" % base))
+        for windows_launcher in _windows_launchers(launcher):
+            launchers.append((windows_launcher_sources[windows_launcher.path], windows_launcher.path))
     else:
         launchers.append((directory + "xplat-launcher", _posix_launcher(launcher, parts.os)))
     license = _LAUNCHER_REPOSITORY + "license/xplat-launcher-third-party-licenses.html"
@@ -662,6 +680,21 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                     roles[label] = roles[label] + "," + role + ":" + path if label in roles else role + ":" + path
             return roles
 
+        # The Windows launchers that the action patches, below `<files>/` at their paths in the distribution. The launcher
+        # archive gives the template on a Windows platform only, so the action writes the outputs empty on another one. The
+        # icon of the launchers is the Windows icon of the home, `bin/<base>.ico` of `icons`.
+        windows_launchers = {entry.kind: entry for entry in _windows_launchers(plan.launch.launcher)}
+
+        def windows_template(kind):
+            entry = windows_launchers.get(kind)
+            if entry == None:
+                return None
+            return per_platform(lambda platform: _launcher_archive_directory(platform) + entry.archive_file if platform_parts(platform).os == "windows" else None)
+
+        def windows_out(kind):
+            entry = windows_launchers.get(kind)
+            return "%s/%s" % (files, entry.path) if entry else None
+
         application_info = tables.application_infos[product]
         dist_product_files(
             name = files,
@@ -688,6 +721,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             home_files = home_outputs,
             templates = {label: key for key, label in getattr(plan.launch, "templates", {}).items()},
             home_icons = per_platform(home_icon_roles) if home_outputs else {},
+            windows_gui_launcher = windows_template("gui"),
+            windows_gui_launcher_out = windows_out("gui"),
+            windows_console_launcher = windows_template("console"),
+            windows_console_launcher_out = windows_out("console"),
         )
 
         def placed(platform):
@@ -745,8 +782,15 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         # `_launcher_files` adds the launcher files in the same shape. The rule takes the files as two path-to-label
         # dicts, one per executable bit. The path is the key, so one source can go to two paths. The bundled runtime goes
         # in as an unpacked archive, and the rule refuses a runtime file at the path of an explicit asset.
+        # The product files action patches the Windows launchers, see `product_files_component`.
+        windows_launcher_sources = {
+            entry.path: ":%s_product_files/%s" % (name, entry.path)
+            for entry in _windows_launchers(plan.launch.launcher)
+        }
+
         def platform_files(platform):
-            entries = getattr(plan, "platform_assets", {}).get(platform, []) + _launcher_files(plan.launch.launcher, platform)
+            launchers = _launcher_files(plan.launch.launcher, platform, windows_launcher_sources)
+            entries = getattr(plan, "platform_assets", {}).get(platform, []) + launchers
             paths = {}
             for entry in entries:
                 if entry.path in paths:

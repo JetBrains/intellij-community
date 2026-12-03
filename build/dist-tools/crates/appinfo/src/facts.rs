@@ -34,6 +34,8 @@ pub struct ApplicationInfo {
     pub is_eap: bool,
     /// `svgRelativePath` (lines 131-132): the SVG icon of the product, if it states one.
     pub svg_icon: Option<String>,
+    /// `companyName` (line 128): the `name` of the company element.
+    pub company_name: String,
     /// `shortCompanyName` (line 130).
     pub short_company_name: String,
     /// `majorReleaseDate` (lines 101-123), as `yyyyMMdd`. No date or a `__` marker gives the pinned build date.
@@ -219,6 +221,7 @@ fn read_facts(content: &str, file: &Path, host: Option<&HostOverride>, pinned_bu
         version_suffix,
         is_eap,
         svg_icon,
+        company_name: company_name.to_owned(),
         short_company_name,
         major_release_date,
     })

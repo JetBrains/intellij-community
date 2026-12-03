@@ -53,6 +53,7 @@ fn a_plain_eap_product() {
             version_suffix: Some("EAP".to_owned()),
             is_eap: true,
             svg_icon: Some("/idea_eap.svg".to_owned()),
+            company_name: "JetBrains s.r.o.".to_owned(),
             short_company_name: "JetBrains".to_owned(),
             major_release_date: "20260101".to_owned(),
         }
@@ -213,6 +214,7 @@ fn the_vendor_is_the_short_company_name() {
         "ACME"
     );
     assert_eq!(read(&company(r#"<company name="Acme Inc."/>"#)).short_company_name, "Acme");
+    assert_eq!(read(&company(r#"<company name="Acme Inc."/>"#)).company_name, "Acme Inc.");
     assert_eq!(read_error(&company("")), "the application info has no company element: test.xml");
     assert_eq!(
         read_error(&company("<company/>")),
@@ -299,6 +301,7 @@ fn a_frontend_takes_the_facts_of_its_host() {
             version_suffix: Some("EAP 6 D".to_owned()),
             is_eap: true,
             svg_icon: Some("/idea_eap.svg".to_owned()),
+            company_name: "JetBrains s.r.o.".to_owned(),
             short_company_name: "JetBrains".to_owned(),
             major_release_date: "20261001".to_owned(),
         }

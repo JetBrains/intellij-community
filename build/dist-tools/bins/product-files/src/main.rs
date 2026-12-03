@@ -3,6 +3,8 @@
 //! `product-files` renders the launch files of one product for one platform: `build.txt`, `bin/idea.properties`, the
 //! vmoptions file, `product-info.json` and, for a product with an embedded frontend, the vmoptions file of the frontend.
 //! On macOS, a product whose model states a `macBundle` also gets `Info.plist` and the `InfoPlist.strings` files of its app.
+//! On Windows, the tool also writes the launchers that the caller names, patched with the version info and the icon of the
+//! product.
 //!
 //! The input is the launch model that the distribution plan generator writes for the product (`ProductLaunchModel`
 //! in `community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/productInfo`). The model states the facts
@@ -17,6 +19,7 @@ mod licenses;
 mod mac;
 mod model;
 mod render;
+mod windows;
 
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
@@ -87,6 +90,19 @@ struct Options {
     runtime_module_repository: bool,
     /// The table of the third-party libraries of an installer product, `license/third-party-libraries.json`.
     third_party_libraries: Option<ThirdPartyLibraries>,
+    /// The Windows launchers to write: the kind, the template of the launcher archive and the output file. The icon of the
+    /// launchers is the Windows icon of the home, `bin/<base>.ico`, which the home icons name.
+    windows_launchers: Vec<(windows::LauncherKind, PathBuf, PathBuf)>,
+    /// `resource.h` of the native launcher, which names the icon resource. It goes with the launchers.
+    windows_resource_header: Option<PathBuf>,
+}
+
+/// Reads an optional option that must not be empty.
+fn take_path(options: &mut cli::Options, name: &str) -> anyhow::Result<Option<PathBuf>> {
+    match options.take(name)? {
+        Some(value) if value.is_empty() => anyhow::bail!("{name} must not be empty"),
+        value => Ok(value.map(PathBuf::from)),
+    }
 }
 
 /// The table of the third-party libraries and the two files that the tool writes from it.
@@ -189,7 +205,26 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
             "--third-party-libraries, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not be empty"
         ),
     };
+    let mut windows_launchers = Vec::new();
+    for (kind, template_option, out_option) in [
+        (windows::LauncherKind::Gui, "--windows-gui-launcher", "--windows-gui-launcher-out"),
+        (
+            windows::LauncherKind::Console,
+            "--windows-console-launcher",
+            "--windows-console-launcher-out",
+        ),
+    ] {
+        match (take_path(&mut options, template_option)?, take_path(&mut options, out_option)?) {
+            (Some(template), Some(out)) => windows_launchers.push((kind, template, out)),
+            (None, None) => {}
+            _ => anyhow::bail!("{template_option} and {out_option} go together"),
+        }
+    }
+    let windows_resource_header = take_path(&mut options, "--windows-resource-header")?;
     options.finish()?;
+    if windows_launchers.is_empty() != windows_resource_header.is_none() {
+        anyhow::bail!("--windows-resource-header goes with a Windows launcher");
+    }
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
         anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
     }
@@ -240,6 +275,8 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         plugin_repository_artifacts_url,
         runtime_module_repository,
         third_party_libraries,
+        windows_launchers,
+        windows_resource_header,
     })
 }
 
@@ -418,6 +455,60 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
             opened_packages: &opened_packages,
         };
         write_home_files(options, &facts, directory).with_context(|| options.model.display().to_string())?;
+    }
+    if !options.windows_launchers.is_empty() {
+        if target.os != render::OS_WINDOWS {
+            anyhow::bail!(
+                "a Windows launcher is requested, but {} is not a Windows platform",
+                options.platform
+            );
+        }
+        let launcher_product = windows::LauncherProduct {
+            application_info: &application_info,
+            product_code: &model.product_code,
+            build_number: &build_number,
+            build_date_seconds: options.build_date_seconds,
+        };
+        write_windows_launchers(options, &launcher_product, &model).with_context(|| options.model.display().to_string())?;
+    }
+    Ok(())
+}
+
+/// Writes each Windows launcher of `options` for `product`.
+///
+/// The icon is the Windows icon of the home, `bin/<base>.ico`, in the variant of the EAP flag, as
+/// `locateIcoFileForWindowsLauncher` gives one file for both. A language server has no icon of the home, and its launchers
+/// keep the icon of the template. Any other product needs the icon.
+fn write_windows_launchers(options: &Options, product: &windows::LauncherProduct<'_>, model: &model::LaunchModel) -> anyhow::Result<()> {
+    let header = options
+        .windows_resource_header
+        .as_deref()
+        .expect("the parser pairs the header with a launcher");
+    let icon_id = windows::icon_id(&read_text(header)?).with_context(|| header.display().to_string())?;
+    let icon_path = format!("bin/{}.ico", model.base_file_name);
+    let icons = if product.application_info.is_eap {
+        &options.home_eap_icons
+    } else {
+        &options.home_icons
+    };
+    let icon = match icons.iter().find(|(path, _)| *path == icon_path) {
+        Some((_, source)) => Some(std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?),
+        None if model.language_server => None,
+        None => anyhow::bail!("the Windows launchers need the home icon {icon_path}, which the home icons do not name"),
+    };
+    for (kind, template, out) in &options.windows_launchers {
+        let file_name = out
+            .file_name()
+            .and_then(|name| name.to_str())
+            .with_context(|| format!("the launcher output {} has no file name", out.display()))?;
+        let strings = windows::launcher_strings(product, *kind, file_name)?;
+        let template_bytes = std::fs::read(template).with_context(|| format!("cannot read {}", template.display()))?;
+        let launcher = windows::patch_launcher(&template_bytes, &strings, icon.as_deref().map(|icon| (icon, icon_id)))
+            .with_context(|| format!("cannot patch the launcher {}", template.display()))?;
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+        }
+        std::fs::write(out, launcher).with_context(|| format!("cannot write {}", out.display()))?;
     }
     Ok(())
 }

@@ -1,0 +1,6 @@
+# The resource header of the native launcher. The product files action reads the identifier of the launcher icon from it,
+# as `WindowsDistributionBuilder.patchLauncher` does.
+exports_files(
+    ["resources/windows/resource.h"],
+    visibility = ["//visibility:public"],
+)

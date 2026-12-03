@@ -193,6 +193,32 @@ def _home_args(ctx, args, inputs, outputs):
                 fail("%s: '%s' is not <release|eap>:<path>" % (ctx.label, entry), attr = "home_icons")
             args.add("--home-%s=%s=%s" % ("icon" if role == "release" else "eap-icon", path, files[0].path))
 
+def _windows_launcher_args(ctx, args, inputs, outputs):
+    """Adds the Windows launchers to the action, or writes the declared launchers empty on another platform.
+
+    A distribution of another OS places no launcher of these outputs, so no build reads the empty files. The icon of the
+    launchers is the Windows icon of the home, which `home_icons` names.
+    """
+    launchers = [
+        ("gui", ctx.outputs.windows_gui_launcher_out, ctx.file.windows_gui_launcher),
+        ("console", ctx.outputs.windows_console_launcher_out, ctx.file.windows_console_launcher),
+    ]
+    if not any([template for _, _, template in launchers]):
+        for _, out, _ in launchers:
+            if out:
+                ctx.actions.write(out, "")
+        return
+    for kind, out, template in launchers:
+        if (out == None) != (template == None):
+            fail("%s: windows_%s_launcher and windows_%s_launcher_out go together" % (ctx.label, kind, kind))
+        if template:
+            args.add("--windows-%s-launcher=%s" % (kind, template.path))
+            args.add("--windows-%s-launcher-out=%s" % (kind, out.path))
+            inputs.append(template)
+            outputs.append(out)
+    args.add("--windows-resource-header=" + ctx.file.windows_resource_header.path)
+    inputs.append(ctx.file.windows_resource_header)
+
 def _dist_product_files_impl(ctx):
     outputs = [ctx.outputs.build_txt, ctx.outputs.idea_properties_out, ctx.outputs.vmoptions, ctx.outputs.product_info]
     args = ctx.actions.args()
@@ -256,6 +282,7 @@ def _dist_product_files_impl(ctx):
         inputs.append(core_classpath)
     _mac_app_args(ctx, args, inputs, outputs)
     _home_args(ctx, args, inputs, outputs)
+    _windows_launcher_args(ctx, args, inputs, outputs)
     ctx.actions.run(
         executable = ctx.executable.tool,
         tools = dist_tool_inputs(ctx.attr.tool),
@@ -292,6 +319,11 @@ dist_product_files = rule(
     the app. On macOS the action reads the template and writes them. The year of the copyright line is the year of the
     pinned build date. The action takes the release or the EAP variant of each icon by the EAP flag of the application
     info, so the macOS icons follow the flag too.
+
+    A product with a Windows launcher also gets its GUI launcher, its console launcher, or both. On Windows the action
+    patches the launcher of the launcher archive with the names, the version and the Windows icon of the home, as
+    `WindowsDistributionBuilder.buildWinLauncher` does. The year of the copyright is the year of the build date.
+    A language server has no icon of the home, and its launchers keep the icon of the archive.
     """,
     implementation = _dist_product_files_impl,
     attrs = {
@@ -381,6 +413,21 @@ dist_product_files = rule(
         "runtime_module_repository": attr.bool(
             doc = "The distribution composes the runtime module repository, so the launch names `modules/module-descriptors.dat`. " +
                   "A platform set of an installer platform sets it.",
+        ),
+        "windows_gui_launcher": attr.label(
+            allow_single_file = [".exe"],
+            doc = "The GUI launcher of the launcher archive. Set it on Windows for a product with `windows_gui_launcher_out`.",
+        ),
+        "windows_gui_launcher_out": attr.output(doc = "The patched GUI launcher, `bin/<base>64.exe`, or `bin/<base>.exe` for a language server."),
+        "windows_console_launcher": attr.label(
+            allow_single_file = [".exe"],
+            doc = "The console launcher of the launcher archive. Set it on Windows for a product with `windows_console_launcher_out`.",
+        ),
+        "windows_console_launcher_out": attr.output(doc = "The patched console launcher, `bin/<base>.exe`."),
+        "windows_resource_header": attr.label(
+            allow_single_file = True,
+            default = Label("@community//native/XPlatLauncher:resources/windows/resource.h"),
+            doc = "The resource header of the native launcher, which names the identifier of the launcher icon.",
         ),
         "platform_payload": attr.label(
             providers = [DistPlatformPayloadInfo],
