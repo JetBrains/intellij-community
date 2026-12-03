@@ -43,6 +43,7 @@ jvm_library(
         "//aether-dependency-resolver/plugin",
         "//platform/testRunner/plugin",
         "//platform/todo/plugin",
+        "//platform/vcs/plugin",
     ],
     deps = [
         # do not sort,

@@ -4,6 +4,7 @@ package org.jetbrains.plugins.groovy;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.EdtTestUtil;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 @Slow
 @TestApplication
@@ -38,6 +40,8 @@ public class GroovySanityTest {
   public CodeInsightTestFixture getFixture() { return groovy.get(); }
 
   private Supplier<MadTestingAction> actionsOnGroovyFiles(Function<PsiFile, Generator<? extends MadTestingAction>> fileActions) {
+    assertSame(GroovyFileType.GROOVY_FILE_TYPE, FileTypeManager.getInstance().getFileTypeByFileName("a.groovy"),
+               "The Groovy file type is not registered. Probably the Groovy plugin did not load");
     return MadTestingUtil.actionsOnFileContents(getFixture(), PathManager.getHomePath(), groovyFileFilter, fileActions);
   }
 
