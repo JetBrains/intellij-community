@@ -757,15 +757,16 @@ private suspend fun doUpdateAndShowResult(
     return null
   }
 
-  // The check has completed and there is no usual platform update: a migration build is not one.
+  val decision = decidePlatformUpdate(platformUpdates, userInitiated, IdeUpdateWidgetState.isRemindLaterActive(),
+                                      migrationStateStore().get()?.status, isMigrationInstallRunning)
+
+  // The check has completed and there is no usual platform update: a migration build is not one, unless the check announces it.
   // Custom settings are a probe with another channel, and its answer is not about the real state
   val isUsualUpdate = platformUpdates is PlatformUpdates.Loaded && platformUpdates.newBuild.distribution == null
-  if (!isUsualUpdate && customSettings == null) {
+  if (!isUsualUpdate && decision.migrationAnnounced == null && customSettings == null) {
     UpdateSettingsEntryPointActionProvider.clearPlatformUpdateInfo()
   }
 
-  val decision = decidePlatformUpdate(platformUpdates, userInitiated, IdeUpdateWidgetState.isRemindLaterActive(),
-                                      migrationStateStore().get()?.status, isMigrationInstallRunning)
   val announcedUpdate = decision.announced
   val migrationOffer = decision.migration?.takeIf { showResults }?.let { loadMigrationOffer(it, indicator) }
   val apiVersion = announcedUpdate?.newBuild?.apiVersion
@@ -819,8 +820,9 @@ private suspend fun doUpdateAndShowResult(
   }
 
   if (!showResults) {
-    if (announcedUpdate != null) {
-      UpdateSettingsEntryPointActionProvider.newPlatformUpdate(announcedUpdate,
+    val platformUpdate = announcedUpdate ?: decision.migrationAnnounced
+    if (platformUpdate != null) {
+      UpdateSettingsEntryPointActionProvider.newPlatformUpdate(platformUpdate,
                                                                updatesForPlugins,
                                                                incompatiblePluginNames,
                                                                notIgnoredDownloaders)
@@ -849,6 +851,10 @@ private suspend fun doUpdateAndShowResult(
     }
     if (decision.migrationReady) {
       showMigrationReady(project, ready = null, forceNotification = true)
+    }
+    decision.migrationAnnounced?.let {
+      announceMigration(project, it, updatesForPlugins, incompatiblePluginNames, notIgnoredDownloaders,
+                        showNotification = WelcomeFrame.getInstance() != null)
     }
 
     if (announcedUpdate != null) {
@@ -1065,6 +1071,36 @@ private fun showResults(
           showUpdateDialog()
         }))
     }
+  }
+}
+
+/**
+ * A background check announces the migration build as a usual update: the widget, the settings menu, and the notification.
+ * A click opens the migration dialog, not [PlatformUpdateDialog].
+ */
+@RequiresEdt
+private fun announceMigration(
+  project: Project?,
+  update: PlatformUpdates.Loaded,
+  updatesForPlugins: List<PluginUiModel>,
+  incompatiblePluginNames: List<String>,
+  downloaders: List<PluginDownloader>,
+  showNotification: Boolean,
+) {
+  if (showNotification) {
+    shownNotifications.remove(NotificationKind.PLATFORM)?.forEach { it.expire() }
+  }
+  UpdateSettingsEntryPointActionProvider.newPlatformUpdate(update, updatesForPlugins, incompatiblePluginNames, downloaders)
+  if (showNotification && !IdeUpdateWidgetState.isWidgetShown()) {
+    showNotification(
+      project = project,
+      kind = NotificationKind.PLATFORM,
+      displayId = "ide.migration.available",
+      title = "",
+      message = IdeBundle.message("updates.migration.available"),
+      actions = listOf(NotificationAction.createSimpleExpiring(IdeBundle.message("updates.notification.update.action")) {
+        UpdateChecker.updateAndShowResult(project)
+      }))
   }
 }
 

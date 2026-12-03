@@ -112,6 +112,10 @@ internal class IdeUpdateToolbarWidget :
     val update = UpdateSettingsEntryPointActionProvider.getPlatformUpdateInfo()
                  ?: UpdateSettingsEntryPointActionProvider.reloadPlatformUpdateInfo(project)
                  ?: return
+    if (update.newBuild.distribution != null) {
+      UpdateChecker.updateAndShowResult(project)
+      return
+    }
 
     val factory = JBPopupFactory.getInstance()
     val group = ActionManager.getInstance().getAction("IdeUpdateToolbarWidget.Popup") as ActionGroup
