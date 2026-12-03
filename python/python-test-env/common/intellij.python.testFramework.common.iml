@@ -28,7 +28,7 @@
     <orderEntry type="module" module-name="intellij.python.testFramework.core" exported="" />
     <orderEntry type="module" module-name="intellij.python.testFramework.conda" exported="" />
     <orderEntry type="library" name="kotlin-stdlib" level="project" />
-    <orderEntry type="module" module-name="intellij.python.test.env.plain" exported="" />
+    <orderEntry type="module" module-name="intellij.python.testFramework.plain" exported="" />
     <orderEntry type="module" module-name="intellij.python.test.env.uv" exported="" />
     <orderEntry type="module" module-name="intellij.platform.execution" />
     <orderEntry type="module" module-name="intellij.python.community.impl" />

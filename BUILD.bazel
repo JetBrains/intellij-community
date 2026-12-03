@@ -537,7 +537,7 @@ jvm_library(
         "//python/python-test-env/conda",
         "//python/python-test-env/core",
         "//python/python-test-env/junit4:junit4_test_lib",
-        "//python/python-test-env/plain:plain_test_lib",
+        "//python/python-test-env/plain",
         "//python/python-test-env/uv:uv_test_lib",
         "//plugins/maven-server-api/test:maven-server-tests_test_lib",
         "//platform/completion/common:common-tests_test_lib",

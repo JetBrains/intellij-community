@@ -50,7 +50,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//python/openapi:community",
         "//platform/projectModel-api:projectModel",
-        "//python/python-test-env/plain:plain_test_lib",
+        "//python/python-test-env/plain",
         "//platform/core-api:core",
         "//python/python-poetry/common",
         "//python/python-poetry/backend",

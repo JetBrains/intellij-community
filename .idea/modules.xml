@@ -2430,12 +2430,12 @@
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/junit4/intellij.python.test.env.junit4.iml" filepath="$PROJECT_DIR$/python/python-test-env/junit4/intellij.python.test.env.junit4.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/junit5/intellij.python.test.env.junit5.iml" filepath="$PROJECT_DIR$/python/python-test-env/junit5/intellij.python.test.env.junit5.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/junit5/tests/intellij.python.test.env.junit5.tests.iml" filepath="$PROJECT_DIR$/python/python-test-env/junit5/tests/intellij.python.test.env.junit5.tests.iml" />
-      <module fileurl="file://$PROJECT_DIR$/python/python-test-env/plain/intellij.python.test.env.plain.iml" filepath="$PROJECT_DIR$/python/python-test-env/plain/intellij.python.test.env.plain.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/uv/intellij.python.test.env.uv.iml" filepath="$PROJECT_DIR$/python/python-test-env/uv/intellij.python.test.env.uv.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/testAssertions/intellij.python.testAssertions.iml" filepath="$PROJECT_DIR$/python/testAssertions/intellij.python.testAssertions.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/common/intellij.python.testFramework.common.iml" filepath="$PROJECT_DIR$/python/python-test-env/common/intellij.python.testFramework.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/conda/intellij.python.testFramework.conda.iml" filepath="$PROJECT_DIR$/python/python-test-env/conda/intellij.python.testFramework.conda.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-test-env/core/intellij.python.testFramework.core.iml" filepath="$PROJECT_DIR$/python/python-test-env/core/intellij.python.testFramework.core.iml" />
+      <module fileurl="file://$PROJECT_DIR$/python/python-test-env/plain/intellij.python.testFramework.plain.iml" filepath="$PROJECT_DIR$/python/python-test-env/plain/intellij.python.testFramework.plain.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-testing-code-insight/intellij.python.testing.codeInsight.iml" filepath="$PROJECT_DIR$/python/python-testing-code-insight/intellij.python.testing.codeInsight.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/tools/intellij.python.tools.iml" filepath="$PROJECT_DIR$/python/tools/intellij.python.tools.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-ty/intellij.python.ty.iml" filepath="$PROJECT_DIR$/python/python-ty/intellij.python.ty.iml" />

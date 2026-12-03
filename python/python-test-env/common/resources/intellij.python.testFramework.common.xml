@@ -14,7 +14,7 @@
     <module name="intellij.platform.remote.core"/>
     <module name="intellij.python.testFramework.conda"/>
     <module name="intellij.python.testFramework.core"/>
-    <module name="intellij.python.test.env.plain"/>
+    <module name="intellij.python.testFramework.plain"/>
     <module name="intellij.python.test.env.uv"/>
   </dependencies>
   <!-- endregion -->
