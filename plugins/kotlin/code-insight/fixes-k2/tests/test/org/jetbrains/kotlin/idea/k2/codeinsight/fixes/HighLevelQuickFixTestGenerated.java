@@ -3145,6 +3145,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/moveOverloadToCompanionObject.kt");
         }
 
+        @TestMetadata("removeReceiverComment.kt")
+        public void testRemoveReceiverComment() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/removeReceiverComment.kt");
+        }
+
         @TestMetadata("removeReceiverCompanionExtensionInsideClass.kt")
         public void testRemoveReceiverCompanionExtensionInsideClass() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/removeReceiverCompanionExtensionInsideClass.kt");
@@ -3193,6 +3198,16 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
         @TestMetadata("replaceReceiverBlockMemberWithCompanionObject.kt")
         public void testReplaceReceiverBlockMemberWithCompanionObject() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverBlockMemberWithCompanionObject.kt");
+        }
+
+        @TestMetadata("replaceReceiverCommentAfterDot.kt")
+        public void testReplaceReceiverCommentAfterDot() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverCommentAfterDot.kt");
+        }
+
+        @TestMetadata("replaceReceiverCommentBeforeDot.kt")
+        public void testReplaceReceiverCommentBeforeDot() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverCommentBeforeDot.kt");
         }
 
         @TestMetadata("replaceReceiverCompanionExtension.kt")

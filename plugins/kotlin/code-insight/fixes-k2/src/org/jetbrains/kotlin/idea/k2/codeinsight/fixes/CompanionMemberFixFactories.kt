@@ -43,6 +43,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveOperationD
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveSourceDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveTargetDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.K2MoveDeclarationsRefactoringProcessor
+import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -57,6 +58,7 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
+import org.jetbrains.kotlin.psi.psiUtil.allChildren
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
@@ -264,8 +266,17 @@ class ReplaceInstanceReceiverWithClassNameFix(
         elementContext: String,
         updater: ModPsiUpdater,
     ) {
-        val selectorText = element.selectorExpression?.text ?: return
-        val replacement = KtPsiFactory(actionContext.project).createExpression("$elementContext.$selectorText")
+        if (element.selectorExpression == null) return
+        val receiver = element.receiverExpression
+        val operationToken = element.operationTokenNode.psi
+        val replacementText = element.allChildren.joinToString("") { child ->
+            when (child) {
+                receiver -> elementContext
+                operationToken -> "."
+                else -> child.text
+            }
+        }
+        val replacement = KtPsiFactory(actionContext.project).createExpression(replacementText)
         shortenReferences(
             element = element.replaced(replacement),
             callableShortenStrategy = { ShortenStrategy.DO_NOT_SHORTEN },
@@ -286,7 +297,9 @@ class RemoveInstanceReceiverForCompanionMemberFix(
 ) : KotlinPsiUpdateModCommandAction.ElementContextless<KtQualifiedExpression>(element) {
 
     override fun invoke(context: ActionContext, element: KtQualifiedExpression, updater: ModPsiUpdater) {
-        element.replace(element.selectorExpression ?: return)
+        val selectorExpression = element.selectorExpression ?: return
+        val commentSaver = CommentSaver(element)
+        commentSaver.restore(element.replace(selectorExpression))
     }
 
     override fun getFamilyName(): @IntentionFamilyName String =
