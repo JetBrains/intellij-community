@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
@@ -11,10 +12,15 @@ import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.impl.ActionManagerImpl;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.platform.ide.customization.ExternalProductResourceUrls;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,6 +32,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @TestApplication
 public class ActionsWithBrokenUpdateMethodTest {
   private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @BeforeEach
+  void stubProductUrls(@TestDisposable Disposable disposable) {
+    ServiceContainerUtil.replaceService(ApplicationManager.getApplication(), ExternalProductResourceUrls.class,
+                                        new ExternalProductResourceUrls() { }, disposable);
+  }
 
   @Test
   public void testActionsUpdateMethods() {
