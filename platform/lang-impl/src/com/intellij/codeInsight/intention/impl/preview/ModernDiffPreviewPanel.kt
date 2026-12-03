@@ -8,6 +8,7 @@ import com.intellij.diff.DiffContentFactory
 import com.intellij.diff.contents.DocumentContent
 import com.intellij.diff.tools.intentions.CreatedPreviewUI
 import com.intellij.diff.tools.intentions.IntentionDiffUtil
+import com.intellij.icons.AllIcons
 import com.intellij.lang.LangBundle
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
@@ -307,7 +308,9 @@ internal class ModernDiffPreviewPanel(
       markup2.addRangeHighlighter(attributesKey, range.startOffset, range.endOffset, 0, HighlighterTargetArea.EXACT_RANGE)
     }
 
-    val ui = IntentionDiffUtil.createPreviewUi(project, this, diffInfo.fileName!!, diffInfo.fileType.icon!!, modernDiff.currentContextDisplayName)
+    val fileName = diffInfo.fileName ?: diffInfo.fileType.displayName
+    val fileIcon = diffInfo.fileType.icon ?: AllIcons.FileTypes.Any_type
+    val ui = IntentionDiffUtil.createPreviewUi(project, this, fileName, fileIcon, modernDiff.currentContextDisplayName)
     editorsToRelease.add(ui.unifiedEditor)
     return DiffUi(ui, content1, content2)
   }
