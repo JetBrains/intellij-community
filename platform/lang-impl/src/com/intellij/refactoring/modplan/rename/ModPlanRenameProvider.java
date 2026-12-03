@@ -123,6 +123,8 @@ public interface ModPlanRenameProvider {
    * <p>
    * A provider that renames the subject itself and asks nothing returns
    * {@code chainBuilder.passValue(new Substitution(subject, newName))}.
+   * <p>
+   * Should be quite fast, because it can be used to show what is going to be renamed.
    *
    * @return the chain with the questions, which ends with the {@link Substitution}, or with null if the subject cannot be renamed. Null
    * refuses the run.
