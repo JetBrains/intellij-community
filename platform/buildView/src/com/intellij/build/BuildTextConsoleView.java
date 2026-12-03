@@ -15,11 +15,16 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * @author Vladislav.Soroka
  */
 public final class BuildTextConsoleView extends ConsoleViewImpl implements BuildProgressListener {
+
+  // Regex to find the cursor up ("ESC[nA}") escape sequence in a line
+  private static final Pattern CURSOR_UP = Pattern.compile("\u001B\\[(\\d*)A");
 
   private final AnsiEscapeDecoder myAnsiEscapeDecoder = new AnsiEscapeDecoder();
 
@@ -40,9 +45,26 @@ public final class BuildTextConsoleView extends ConsoleViewImpl implements Build
   }
 
   public void print(@NotNull String text, @NotNull Key<?> outputType) {
-    myAnsiEscapeDecoder.escapeText(text, outputType, (decodedText, attributes) ->
+    escapeText(text, outputType, (decodedText, attributes) ->
       print(decodedText, ConsoleViewContentType.getConsoleViewType(attributes))
     );
+  }
+
+  /**
+   * Decodes the ANSI escape codes in the text.
+   * The cursor up code {@code ESC[nA} removes the lines above, as {@link #removeLinesAbove} does.
+   * The decoder drops the other control codes, for example {@code ESC[K}.
+   */
+  private void escapeText(@NotNull String text, @NotNull Key<?> outputType, @NotNull AnsiEscapeDecoder.ColoredTextAcceptor acceptor) {
+    Matcher matcher = CURSOR_UP.matcher(text);
+    int start = 0;
+    while (matcher.find()) {
+      myAnsiEscapeDecoder.escapeText(text.substring(start, matcher.start()), outputType, acceptor);
+      String count = matcher.group(1);
+      removeLinesAbove(count.isEmpty() ? 1 : Integer.parseInt(count));
+      start = matcher.end();
+    }
+    myAnsiEscapeDecoder.escapeText(text.substring(start), outputType, acceptor);
   }
 
   @ApiStatus.Internal
@@ -53,7 +75,7 @@ public final class BuildTextConsoleView extends ConsoleViewImpl implements Build
     @NotNull Object textId
   ) {
     if (consoleView instanceof BuildTextConsoleView buildTextConsoleView) {
-      buildTextConsoleView.myAnsiEscapeDecoder.escapeText(text, outputType, (decodedText, attributes) ->
+      buildTextConsoleView.escapeText(text, outputType, (decodedText, attributes) ->
         buildTextConsoleView.printWithReference(decodedText, ConsoleViewContentType.getConsoleViewType(attributes), textId)
       );
     }
