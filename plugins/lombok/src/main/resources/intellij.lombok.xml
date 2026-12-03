@@ -70,8 +70,8 @@
                                    implementationClass="de.plushnikov.intellij.plugin.language.LombokConfigSyntaxHighlighterFactory"/>
     <colorSettings implementation="de.plushnikov.intellij.plugin.language.LombokConfigColorSettingsPage"
                    bundle="messages.LombokBundle" key="configurable.name.lombok.config"/>
-    <completion.contributor language="Lombok.Config"
-                            implementationClass="de.plushnikov.intellij.plugin.language.LombokConfigCompletionContributor"/>
+    <modcompletion.completionItemProvider language="Lombok.Config"
+                            implementationClass="de.plushnikov.intellij.plugin.language.LombokConfigCompletionItemProvider"/>
 
     <completion.contributor language="JAVA"
                             implementationClass="de.plushnikov.intellij.plugin.extension.LombokBuilderCompletionContributor" />
