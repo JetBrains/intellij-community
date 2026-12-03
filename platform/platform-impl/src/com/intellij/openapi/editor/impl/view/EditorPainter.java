@@ -703,6 +703,7 @@ public final class EditorPainter implements TextDrawingCallback {
       Int2ObjectMap<TextAttributes> betweenLinesAttributes = new Int2ObjectOpenHashMap<>();
       LineWhitespacePaintingStrategy whitespacePaintingStrategy = new LineWhitespacePaintingStrategy(mySettings);
       boolean paintAllSoftWraps = mySettings.isAllSoftWrapsShown();
+      var caretLogicalLine = myCaretModel.getLogicalPosition().line;
       float whiteSpaceScale = getWhiteSpaceScale(myEditor);
       final BasicStroke whiteSpaceStroke = new BasicStroke(calcFeatureSize(1, whiteSpaceScale));
       myWhitespaceDots.start(whiteSpaceScale, myColorsScheme.getColor(EditorColors.WHITESPACES_COLOR));
@@ -742,8 +743,7 @@ public final class EditorPainter implements TextDrawingCallback {
         boolean dryRun = aboveClip || visualLine > myEndVisualLine;
         if (dryRun && !calculateMarginWidths && !myDryRunRows) break;
         boolean collectBackgrounds = !dryRun || myDryRunRows;
-        boolean paintSoftWraps = paintAllSoftWraps ||
-                                 myCaretModel.getLogicalPosition().line == visLinesIterator.getDisplayedLogicalLine();
+        boolean paintSoftWraps = paintAllSoftWraps || caretLogicalLine == visLinesIterator.getDisplayedLogicalLine();
         int[] currentLogicalLine = new int[]{-1};
         paintLineFragments(visLinesIterator, y, new VisualLineFragmentPainter() {
           @Override
