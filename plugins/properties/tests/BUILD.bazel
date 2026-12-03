@@ -36,6 +36,7 @@ jvm_library(
     runtime_deps = [
         # do not sort,
         "//plugins/properties/plugin",
+        "//platform/structuralsearch/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
         "//plugins/IntelliLang:langInjection",
@@ -76,7 +77,6 @@ jvm_library(
         "//platform/core-impl",
         "//plugins/properties/properties-psi-impl:backend-psi",
         "//libraries/assertj-core",
-        "//platform/structuralsearch:structuralSearch-tests_test_lib",
         "//plugins/properties/structuralsearch:structuralSearch",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/diff-impl",
