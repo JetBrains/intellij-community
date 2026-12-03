@@ -14,5 +14,5 @@ public final class PlatformContainerEngineIcons {
   private static @NotNull Icon load(@NotNull String path, int cacheKey, int flags) {
     return IconManager.getInstance().loadRasterizedIcon(path, PlatformContainerEngineIcons.class.getClassLoader(), cacheKey, flags);
   }
-  /** 16x16 */ public static final @NotNull Icon Podman = load("icons/expui/podman.svg", 1759116628, 2);
+  /** 16x16 */ public static final @NotNull Icon Podman = load("icons/expui/podman.svg", 1759116628, 66);
 }
