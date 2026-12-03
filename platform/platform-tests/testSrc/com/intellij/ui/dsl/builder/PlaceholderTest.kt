@@ -3,7 +3,7 @@ package com.intellij.ui.dsl.builder
 
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.components.JBTextField
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel

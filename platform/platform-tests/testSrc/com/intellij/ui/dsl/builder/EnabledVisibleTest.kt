@@ -4,7 +4,7 @@ package com.intellij.ui.dsl.builder
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBTextField
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JComponent
 import javax.swing.JLabel
 import kotlin.random.Random

@@ -3,12 +3,11 @@ package com.intellij.ui.dsl.builder
 
 import com.intellij.openapi.actionSystem.impl.ActionButtonWithText
 import com.intellij.openapi.ui.DialogPanel
-import com.intellij.testFramework.TestApplicationManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ui.UIUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.annotations.Nls
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.Dimension
 import java.awt.image.BufferedImage
 import javax.swing.JComboBox
@@ -21,12 +20,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+@TestApplication
 class SegmentedButtonTest {
-
-  @Before
-  fun before() {
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun testSelectedItem() {

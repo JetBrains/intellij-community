@@ -5,7 +5,7 @@ import com.intellij.openapi.ui.ComponentWithBrowseButton
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.dsl.builder.impl.interactiveComponent
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel

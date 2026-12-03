@@ -1,11 +1,10 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.dsl.builder
 
-import com.intellij.testFramework.TestApplicationManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.TitledSeparator
 import com.intellij.util.ui.UIUtil
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import javax.swing.JComponent
@@ -13,12 +12,8 @@ import javax.swing.KeyStroke
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
+@TestApplication
 class CollapsibleRowTest {
-
-  @Before
-  fun before() {
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun testMnemonic() {

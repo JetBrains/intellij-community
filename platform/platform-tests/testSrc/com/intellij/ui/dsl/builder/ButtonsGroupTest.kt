@@ -1,10 +1,9 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.dsl.builder
 
-import com.intellij.testFramework.TestApplicationManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.components.JBRadioButton
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JRadioButton
 import kotlin.reflect.KMutableProperty0
 import kotlin.test.assertEquals
@@ -12,6 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@TestApplication
 class ButtonsGroupTest {
 
   enum class Enum1 {
@@ -40,11 +40,6 @@ class ButtonsGroupTest {
   var string = "a"
   var enum1 = Enum1.VALUE1
   var enum2 = Enum2.VALUE1
-
-  @Before
-  fun before() {
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun testInvalidGroups() {

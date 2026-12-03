@@ -1,21 +1,22 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.paint;
 
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.paint.PaintUtil.RoundingMode;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.ui.scale.Scale;
 import com.intellij.ui.scale.ScaleContext;
 import com.intellij.ui.scale.TestScaleHelper;
 import com.intellij.util.ui.StartupUiUtil;
-import org.junit.Assert;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Font;
 import java.awt.Graphics2D;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.ScaleType.SYS_SCALE;
 import static com.intellij.ui.scale.ScaleType.USR_SCALE;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
@@ -25,9 +26,9 @@ import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
  *
  * @author tav
  */
+@TestFixtures
 public class EffectPainter2DThicknessTest {
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
   @Test
   public void test() {
@@ -56,6 +57,6 @@ public class EffectPainter2DThicknessTest {
     double expectedHighBound = PaintUtil.alignToInt(JBUIScale.getFontScale(font.getSize2D()), g, RoundingMode.ROUND_FLOOR_BIAS);
     double expectedLowBound = expectedHighBound / 3;
 
-    Assert.assertTrue(TestScaleHelper.msg(ctx), actual >= expectedLowBound && actual <= expectedHighBound);
+    Assertions.assertTrue(actual >= expectedLowBound && actual <= expectedHighBound, TestScaleHelper.msg(ctx));
   }
 }

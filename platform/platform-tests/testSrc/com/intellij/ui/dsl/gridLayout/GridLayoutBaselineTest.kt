@@ -5,7 +5,7 @@ import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.dsl.doLayout
 import com.intellij.ui.dsl.gridLayout.builders.RowsGridBuilder
 import com.intellij.ui.dsl.label
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.Component
 import javax.swing.JComponent
 import javax.swing.JLabel

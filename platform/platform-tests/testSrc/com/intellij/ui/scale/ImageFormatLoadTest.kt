@@ -4,7 +4,7 @@ package com.intellij.ui.scale
 import com.android.tools.adtui.webp.WebpNativeLibDownloader
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.ui.icons.loadRasterImage
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.io.FileInputStream
 

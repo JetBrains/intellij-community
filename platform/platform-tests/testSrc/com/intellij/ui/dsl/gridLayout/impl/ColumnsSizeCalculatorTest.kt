@@ -1,9 +1,9 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.dsl.gridLayout.impl
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class ColumnsSizeCalculatorTest {
 
@@ -102,9 +102,9 @@ class ColumnsSizeCalculatorTest {
     val message = "Constraints: ${constraints.joinToString()}, width: $width, " +
                   "resizableColumns: ${resizableColumns.joinToString()}, expectedCoords: ${expectedCoords.joinToString()}"
 
-    assertTrue("$message, calculatedCoords: ${calculatedCoords.joinToString()}", expectedCoords.contentEquals(calculatedCoords))
+    assertTrue(expectedCoords.contentEquals(calculatedCoords), "$message, calculatedCoords: ${calculatedCoords.joinToString()}")
 
     val preferredSize = calculator.calculatePreferredSize()
-    assertEquals("$message, preferredSize: $preferredSize", expectedPreferredSize, preferredSize)
+    assertEquals(expectedPreferredSize, preferredSize, "$message, preferredSize: $preferredSize")
   }
 }

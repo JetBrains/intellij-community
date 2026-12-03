@@ -1,30 +1,31 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.scale.paint;
 
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.paint.PaintUtil;
 import com.intellij.ui.paint.PaintUtil.ParityMode;
 import com.intellij.ui.paint.PaintUtil.RoundingMode;
 import com.intellij.ui.scale.ScaleContext;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
-import static junit.framework.TestCase.assertEquals;
-import static junit.framework.TestCase.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests {@link PaintUtil} methods.
  *
  * @author tav
  */
+@TestFixtures
 public class PaintUtilTest {
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
   @Test
   public void test() {

@@ -5,8 +5,8 @@ import com.intellij.platform.ide.bootstrap.UiKt;
 import com.intellij.ui.JreHiDpiUtil;
 import com.intellij.ui.scale.TestScaleHelper;
 import com.intellij.util.ui.StartupUiUtil;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Graphics2D;
 
@@ -29,8 +29,8 @@ public class HidpiPropTest {
 
     Graphics2D g = TestScaleHelper.createGraphics(2);
 
-    Assert.assertFalse(UI_SCALE_PROP + " should be disabled", Boolean.getBoolean(UI_SCALE_PROP));
-    Assert.assertFalse("hidpi should be disabled", StartupUiUtil.isJreHiDPI());
-    Assert.assertFalse("hidpi should be disabled", JreHiDpiUtil.isJreHiDPI(g));
+    Assertions.assertFalse(Boolean.getBoolean(UI_SCALE_PROP), UI_SCALE_PROP + " should be disabled");
+    Assertions.assertFalse(StartupUiUtil.isJreHiDPI(), "hidpi should be disabled");
+    Assertions.assertFalse(JreHiDpiUtil.isJreHiDPI(g), "hidpi should be disabled");
   }
 }

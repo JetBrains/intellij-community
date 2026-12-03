@@ -4,26 +4,21 @@ package com.intellij.ui.dsl.listCellRenderer
 import com.intellij.icons.AllIcons
 import com.intellij.internal.inspector.PropertyBean
 import com.intellij.internal.inspector.UiInspectorContextProvider
-import com.intellij.testFramework.TestApplicationManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.components.JBList
 import com.intellij.ui.dsl.listCellRenderer.impl.LcrRowImpl
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.UIUtil
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.Component
 import javax.swing.JList
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+@TestApplication
 class BuilderTest {
-
-  @Before
-  fun before() {
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun testAccessibility() {

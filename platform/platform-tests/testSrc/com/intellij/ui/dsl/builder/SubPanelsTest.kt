@@ -3,7 +3,7 @@ package com.intellij.ui.dsl.builder
 
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.dsl.doLayout
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class SubPanelsTest {

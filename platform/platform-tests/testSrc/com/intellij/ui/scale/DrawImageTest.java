@@ -2,14 +2,14 @@
 package com.intellij.ui.scale;
 
 import com.intellij.openapi.util.Pair;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.JreHiDpiUtil;
-import com.intellij.ui.RestoreScaleRule;
 import com.intellij.util.RetinaImage;
 import com.intellij.util.ui.ImageUtil;
 import com.intellij.util.ui.UIUtil;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.Graphics;
@@ -20,20 +20,21 @@ import java.awt.image.BufferedImage;
 import java.awt.image.BufferedImageOp;
 import java.awt.image.ImageObserver;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.TestScaleHelper.createImageAndGraphics;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
 import static java.lang.Math.ceil;
 import static java.lang.Math.floor;
-import static junit.framework.TestCase.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Tests {@link UIUtil#drawImage(Graphics, Image, Rectangle, Rectangle, BufferedImageOp, ImageObserver)}
  *
  * @author tav
  */
+@TestFixtures
 public class DrawImageTest {
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
   private final static int IMAGE_SIZE = 4;
   private final static int IMAGE_QUARTER_SIZE = IMAGE_SIZE / 2;
@@ -100,7 +101,7 @@ public class DrawImageTest {
 
     private void test(BufferedImage bi, int x, int y) {
       Color dstColor = new Color(bi.getRGB(x, y));
-      assertEquals("color mismatch at [" + x + ", " + y + "]", expectedColor, dstColor);
+      assertEquals(expectedColor, dstColor, "color mismatch at [" + x + ", " + y + "]");
     }
   }
 

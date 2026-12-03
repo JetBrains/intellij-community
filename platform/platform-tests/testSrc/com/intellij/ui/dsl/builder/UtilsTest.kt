@@ -2,14 +2,13 @@
 package com.intellij.ui.dsl.builder
 
 import com.intellij.icons.AllIcons
-import com.intellij.testFramework.TestApplicationManager
 import com.intellij.testFramework.assertInstanceOf
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.components.Badge
 import com.intellij.ui.icons.getReflectiveIcon
 import com.intellij.ui.icons.isReflectivePath
 import com.intellij.util.ui.EmptyIcon
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import javax.swing.Icon
@@ -18,15 +17,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+@TestApplication
 class UtilsTest {
 
   private val instanceIcon: Icon = EmptyIcon.create(10)
-
-  @Before
-  fun before() {
-    // AllIcons must not be initialized before IconManager is activated, otherwise its static fields keep dummy icons forever
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun testCleanupHtml() {

@@ -2,16 +2,16 @@
 package com.intellij.ui.scale;
 
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.icons.CachedImageIcon;
 import com.intellij.ui.scale.paint.ImageComparator;
 import com.intellij.ui.scale.paint.ImageComparator.AASmootherComparator;
 import com.intellij.util.IconUtil;
 import com.intellij.util.ui.ImageUtil;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -19,6 +19,7 @@ import java.io.File;
 import java.net.MalformedURLException;
 import java.nio.file.Path;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.ScaleType.SYS_SCALE;
 import static com.intellij.ui.scale.TestScaleHelper.loadImage;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
@@ -28,15 +29,15 @@ import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
  *
  * @author tav
  */
+@TestFixtures
 public class SvgIconPaintTest {
   static {
     System.setProperty("idea.ui.icons.svg.disk.cache", "false");
   }
 
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() {
   }
 

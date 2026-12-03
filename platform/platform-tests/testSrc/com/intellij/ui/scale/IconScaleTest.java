@@ -4,8 +4,9 @@ package com.intellij.ui.scale;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.ScalableIcon;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.DeferredIconImpl;
 import com.intellij.ui.LayeredIcon;
 import com.intellij.ui.RestoreScaleExtension;
@@ -16,9 +17,9 @@ import com.intellij.util.IconUtil;
 import com.intellij.util.ui.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.JLabel;
@@ -51,33 +52,23 @@ import static org.assertj.core.api.Assertions.offset;
  *
  * @author tav
  */
-@RunWith(JUnit4.class)
-public class IconScaleTest extends BasePlatformTestCase {
+@TestApplication
+public class IconScaleTest {
   private static final int ICON_BASE_SIZE = 16;
   private static final float ICON_OBJ_SCALE = 1.75f;
 
   public static final RestoreScaleExtension manageState = new RestoreScaleExtension();
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    // This thing is designed for JUnit 5, so we call it explicitly.
-    // Even though it implements BeforeAllCallback, we call it before every test.
-    // This is actually a good thing: this way the tests don't interfere with each other.
+  @BeforeEach
+  void setUp() {
+    // It implements BeforeAllCallback, but we call it before every test.
+    // This way the tests don't interfere with each other.
     manageState.saveScale();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      manageState.restoreScale();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    manageState.restoreScale();
   }
 
   @Test
@@ -187,7 +178,8 @@ public class IconScaleTest extends BasePlatformTestCase {
     BufferedImage iconImage = pair.first;
     Graphics2D g2d = pair.second;
 
-    icon.paintIcon(null, g2d, 0, 0);
+    // DeferredIconImpl schedules its evaluation on paint, and it requires the EDT for that
+    EdtTestUtil.runInEdtAndWait(() -> icon.paintIcon(null, g2d, 0, 0));
 
     BufferedImage goldImage = loadImage(getIconPath(), iconContext);
 

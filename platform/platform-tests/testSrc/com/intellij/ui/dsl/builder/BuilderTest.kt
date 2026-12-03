@@ -1,20 +1,15 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.dsl.builder
 
-import com.intellij.testFramework.TestApplicationManager
 import com.intellij.testFramework.assertErrorLogged
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.dsl.gridLayout.UnscaledGapsY
 import com.intellij.ui.scale.JBUIScale
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
+@TestApplication
 class BuilderTest {
-
-  @Before
-  fun before() {
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun testRowCustomize() {

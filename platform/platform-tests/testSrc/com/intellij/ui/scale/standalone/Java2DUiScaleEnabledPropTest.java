@@ -5,10 +5,10 @@ import com.intellij.openapi.util.SystemInfoRt;
 import com.intellij.ui.JreHiDpiUtil;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.ui.scale.TestScaleHelper;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static junit.framework.TestCase.assertEquals;
-import static junit.framework.TestCase.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests "sun.java2d.uiScale.enabled" & "sun.java2d.uiScale" properties.
@@ -27,9 +27,9 @@ public class Java2DUiScaleEnabledPropTest {
     System.setProperty(JAVA2D_UI_SCALE_ENABLED_PROP, "true");
     System.setProperty(JAVA2D_UI_SCALE_PROP, "3.0");
 
-    assertTrue(JAVA2D_UI_SCALE_ENABLED_PROP + " system property is ignored", JreHiDpiUtil.isJreHiDPIEnabled());
+    assertTrue(JreHiDpiUtil.isJreHiDPIEnabled(), JAVA2D_UI_SCALE_ENABLED_PROP + " system property is ignored");
     if (!SystemInfoRt.isMac) {
-      assertEquals(JAVA2D_UI_SCALE_PROP + " system property is ignored", 3f, JBUIScale.INSTANCE.computeSystemScaleFactor(() -> null));
+      assertEquals(3f, JBUIScale.INSTANCE.computeSystemScaleFactor(() -> null), JAVA2D_UI_SCALE_PROP + " system property is ignored");
     }
   }
 }

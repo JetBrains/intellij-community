@@ -5,6 +5,8 @@ package com.intellij.ui
 
 import com.intellij.diagnostic.LoadingState
 import com.intellij.openapi.util.IconLoader
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.ui.scale.TestScaleHelper
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
@@ -56,6 +58,20 @@ open class RestoreScaleRule : ExternalResource() {
   }
 
   override fun after() {
+    IconLoader.deactivate()
+    TestScaleHelper.restoreState()
+  }
+}
+
+/**
+ * Activates [IconLoader] and saves the scale state of [TestScaleHelper] before the tests.
+ * It restores both after the tests.
+ * Declare it in a static field to share it between the tests of a class.
+ */
+fun restoreScaleFixture(): TestFixture<Unit> = testFixture {
+  IconLoader.activate()
+  TestScaleHelper.setState()
+  initialized(Unit) {
     IconLoader.deactivate()
     TestScaleHelper.restoreState()
   }

@@ -2,28 +2,29 @@
 package com.intellij.ui.scale;
 
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.paint.PaintUtil;
 import com.intellij.util.SVGLoader;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 
-import static junit.framework.TestCase.assertEquals;
-import static junit.framework.TestCase.assertNotNull;
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * Tests that {@link SVGLoader} correctly interprets "data-scaled" custom tag.
  *
  * @author tav
  */
+@TestFixtures
 public class SvgIconDataScaledTest {
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
   @Test
   public void test() throws IOException {
@@ -47,7 +48,7 @@ public class SvgIconDataScaledTest {
 
     double scale = ctx.getScale(DerivedScaleType.PIX_SCALE) / 2 /* count the icon's @2x format */;
 
-    assertEquals("wrong image width", PaintUtil.RoundingMode.ROUND.round(20 * scale), image.getWidth());
-    assertEquals("wrong image height", PaintUtil.RoundingMode.ROUND.round(10 * scale), image.getHeight());
+    assertEquals(PaintUtil.RoundingMode.ROUND.round(20 * scale), image.getWidth(), "wrong image width");
+    assertEquals(PaintUtil.RoundingMode.ROUND.round(10 * scale), image.getHeight(), "wrong image height");
   }
 }

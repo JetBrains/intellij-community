@@ -2,7 +2,8 @@
 package com.intellij.ui.scale
 
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.ui.RestoreScaleRule
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import com.intellij.ui.restoreScaleFixture
 import com.intellij.ui.scale.JBUIScale.setSystemScaleFactor
 import com.intellij.ui.scale.JBUIScale.setUserScaleFactor
 import com.intellij.ui.scale.JBUIScale.sysScale
@@ -11,17 +12,16 @@ import com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled
 import com.intellij.ui.svg.getSvgDocumentSize
 import com.intellij.ui.svg.renderSvgWithSize
 import com.intellij.util.SVGLoader
-import junit.framework.TestCase
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Test
-import org.junit.rules.ExternalResource
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
  * Tests that [SVGLoader] correctly interprets SVG document size.
  */
+@TestFixtures
 class SvgIconSizeTest {
   @Test
   fun test() {
@@ -54,16 +54,16 @@ class SvgIconSizeTest {
      * Test SVGLoader.getDocumentSize for SVG starting with <svg.
      */
     var size = getSvgDocumentSize(data)
-    TestCase.assertEquals("wrong svg doc width", 20.0, size.getWidth())
-    TestCase.assertEquals("wrong svg doc height", 10.0, size.getHeight())
+    Assertions.assertEquals(20.0, size.getWidth(), "wrong svg doc width")
+    Assertions.assertEquals(10.0, size.getHeight(), "wrong svg doc height")
 
     /*
      * Test SVGLoader.getDocumentSize for SVG starting with <?xml.
      */
     val file2 = getSvgIconPath("xml_20x10")
     size = getSvgDocumentSize(Files.readAllBytes(file2))
-    TestCase.assertEquals("wrong svg doc width", 20.0, size.getWidth())
-    TestCase.assertEquals("wrong svg doc height", 10.0, size.getHeight())
+    Assertions.assertEquals(20.0, size.getWidth(), "wrong svg doc width")
+    Assertions.assertEquals(10.0, size.getHeight(), "wrong svg doc height")
   }
 
   /**
@@ -84,8 +84,8 @@ class SvgIconSizeTest {
   fun iconWithoutAbsoluteSizeReports16x16RegardlessOfViewBox() {
     fun assertSizeIs16x16(svg: String) {
       val size = getSvgDocumentSize(svg.trimIndent().toByteArray())
-      TestCase.assertEquals("wrong svg doc width: $svg", 16.0, size.getWidth())
-      TestCase.assertEquals("wrong svg doc height: $svg", 16.0, size.getHeight())
+      Assertions.assertEquals(16.0, size.getWidth(), "wrong svg doc width: $svg")
+      Assertions.assertEquals(16.0, size.getHeight(), "wrong svg doc height: $svg")
     }
 
     // 100% width/height with a small viewBox — jsvg would return 100×100 if asked directly.
@@ -100,9 +100,7 @@ class SvgIconSizeTest {
   }
 
   companion object {
-    @ClassRule
-    @JvmField
-    val manageState: ExternalResource = RestoreScaleRule()
+    private val manageState = restoreScaleFixture()
 
     private fun test(ctx: ScaleContext) {
       val scale = ctx.getScale(ScaleType.SYS_SCALE).toInt()
@@ -111,23 +109,23 @@ class SvgIconSizeTest {
      * Test default unit ("px").
      */
       var image = loadImage(getSvgIconPath("20x10"), ctx)
-      TestCase.assertNotNull(image)
-      TestCase.assertEquals("wrong image width", 20 * scale, image.width)
-      TestCase.assertEquals("wrong image height", 10 * scale, image.height)
+      Assertions.assertNotNull(image)
+      Assertions.assertEquals(20 * scale, image.width, "wrong image width")
+      Assertions.assertEquals(10 * scale, image.height, "wrong image height")
 
       /*
      * Test "px" unit.
      */image = loadImage(getSvgIconPath("20px10px"), ctx)
-      TestCase.assertNotNull(image)
-      TestCase.assertEquals("wrong image width", 20 * scale, image.width)
-      TestCase.assertEquals("wrong image height", 10 * scale, image.height)
+      Assertions.assertNotNull(image)
+      Assertions.assertEquals(20 * scale, image.width, "wrong image width")
+      Assertions.assertEquals(10 * scale, image.height, "wrong image height")
 
       /*
      * Test default size.
      */image = loadImage(getSvgIconPath("default"), ctx)
-      TestCase.assertNotNull(image)
-      TestCase.assertEquals("wrong image width", SVGLoader.ICON_DEFAULT_SIZE * scale, image.width)
-      TestCase.assertEquals("wrong image height", SVGLoader.ICON_DEFAULT_SIZE * scale, image.height)
+      Assertions.assertNotNull(image)
+      Assertions.assertEquals(SVGLoader.ICON_DEFAULT_SIZE * scale, image.width, "wrong image width")
+      Assertions.assertEquals(SVGLoader.ICON_DEFAULT_SIZE * scale, image.height, "wrong image height")
     }
 
     private fun getSvgIconPath(size: String): Path {

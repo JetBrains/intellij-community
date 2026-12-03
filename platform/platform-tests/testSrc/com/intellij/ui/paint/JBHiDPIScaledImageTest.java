@@ -6,8 +6,8 @@ import com.intellij.ui.scale.DerivedScaleType;
 import com.intellij.ui.scale.ScaleContext;
 import com.intellij.util.ui.ImageUtil;
 import com.intellij.util.ui.StartupUiUtil;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -57,7 +57,7 @@ public class JBHiDPIScaledImageTest {
       g.dispose();
     }
 
-    Assert.assertEquals(image.getRGB(0, 0), testColor1.getRGB());
-    Assert.assertEquals(image.getRGB(image.getWidth() - 1, image.getHeight() - 1), testColor2.getRGB());
+    Assertions.assertEquals(image.getRGB(0, 0), testColor1.getRGB());
+    Assertions.assertEquals(image.getRGB(image.getWidth() - 1, image.getHeight() - 1), testColor2.getRGB());
   }
 }

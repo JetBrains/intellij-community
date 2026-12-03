@@ -2,7 +2,7 @@
 package com.intellij.ui.dsl.builder
 
 import com.intellij.openapi.ui.DialogPanel
-import com.intellij.testFramework.TestApplicationManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.dsl.builder.components.DslLabel
 import com.intellij.ui.dsl.gridLayout.Constraints
 import com.intellij.ui.dsl.gridLayout.Grid
@@ -11,8 +11,7 @@ import com.intellij.ui.dsl.gridLayout.HorizontalAlign
 import com.intellij.ui.dsl.gridLayout.UnscaledGaps
 import com.intellij.ui.dsl.gridLayout.UnscaledGapsY
 import com.intellij.ui.dsl.gridLayout.VerticalAlign
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.AbstractButton
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -36,12 +35,8 @@ import kotlin.test.assertEquals
  * `*` is what a grid itself was given: its resizable rows and columns, and the space above and below each row
  * as `top/bottom`.
  */
+@TestApplication
 class PanelGridStructureTest {
-
-  @Before
-  fun before() {
-    TestApplicationManager.getInstance()
-  }
 
   @Test
   fun rowWithLabel() = assertGrid(

@@ -2,7 +2,7 @@
 package com.intellij.ui.dsl.builder
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JTextField
 
 class CommentTest {

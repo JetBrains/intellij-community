@@ -3,7 +3,7 @@ package com.intellij.ui.dsl.builder.components
 
 import com.intellij.lang.documentation.DocumentationMarkup
 import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_NO_WRAP
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 

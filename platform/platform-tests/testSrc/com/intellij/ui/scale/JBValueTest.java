@@ -1,27 +1,28 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.scale;
 
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.paint.PaintUtil.RoundingMode;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.JBValue;
 import com.intellij.util.ui.JBValue.JBValueGroup;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.UIManager;
 
-import static junit.framework.TestCase.assertEquals;
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Tests {@link JBValue}.
  *
  * @author tav
  */
+@TestFixtures
 public class JBValueTest {
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
   @Test
   public void testSeparateValue() {

@@ -1,12 +1,16 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.scale.paint;
 
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.paint.LinePainter2D;
 import com.intellij.ui.paint.LinePainter2D.StrokeType;
 import com.intellij.ui.paint.PaintUtil;
 import com.intellij.ui.paint.RectanglePainter2D;
 import com.intellij.ui.scale.JBUIScale;
-import org.junit.Test;
+import com.intellij.ui.scale.paint.Painter2DTestUtil.Painter2DCase;
+import kotlin.Unit;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -14,21 +18,30 @@ import java.awt.RenderingHints;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
+import static com.intellij.ui.scale.paint.Painter2DTestUtil.compare;
+import static com.intellij.ui.scale.paint.Painter2DTestUtil.supplyGraphics;
 
 /**
  * Tests the {@link RectanglePainter2D} and {@link LinePainter2D} painting.
  *
  * @author tav
  */
-public class RectanglePainter2DTest extends AbstractPainter2DTest {
+@TestFixtures
+public class RectanglePainter2DTest {
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
+
   private static final int RECT_SIZE = 10;
   private static final double ARC_SIZE = RECT_SIZE / 3.0;
   
   @Test
-  @Override
   public void testGoldenImages() {
-    super.testGoldenImages();
+    Painter2DTestUtil.testGoldenImages(painterCase());
+  }
+
+  private Painter2DCase painterCase() {
+    return new Painter2DCase(this::paint, this::paintBoundaries, getImageSize(), getGoldenImageName(), getScales());
   }
 
   /**
@@ -59,8 +72,7 @@ public class RectanglePainter2DTest extends AbstractPainter2DTest {
     }
   }
 
-  @Override
-  public Void paint(Graphics2D g) {
+  private Void paint(Graphics2D g) {
     paintRects(g, StrokeType.CENTERED, 2, 2);
 
     paintRects(g, StrokeType.INSIDE, RECT_SIZE + 2, 0);
@@ -101,8 +113,7 @@ public class RectanglePainter2DTest extends AbstractPainter2DTest {
     }
   }
 
-  @Override
-  protected void paintBoundaries(Graphics2D g, double[] values) {
+  private void paintBoundaries(Graphics2D g, double[] values) {
     RectanglePainter2D.DRAW.paint(g, values[0], values[1], values[2], values[3]);
     RectanglePainter2D.FILL.paint(g, values[0], values[1], values[2], values[3]);
   }
@@ -178,18 +189,15 @@ public class RectanglePainter2DTest extends AbstractPainter2DTest {
     return null;
   }
 
-  @Override
-  protected String getGoldenImageName() {
+  private String getGoldenImageName() {
     return "gold_RectanglePainter2D";
   }
 
-  @Override
-  protected Dimension getImageSize() {
+  private Dimension getImageSize() {
     return new Dimension((RECT_SIZE + 2) * 3 + 3, (RECT_SIZE + 3) * 4 + 2);
   }
 
-  @Override
-  protected int[] getScales() {
+  private int[] getScales() {
     return new int[] {1, 2, 3};
   }
 }

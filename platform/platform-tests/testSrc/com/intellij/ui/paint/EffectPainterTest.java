@@ -1,13 +1,13 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.paint;
 
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.util.JBHiDPIScaledImage;
 import com.intellij.util.ui.ImageUtil;
-import org.junit.Assert;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import kotlin.Unit;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -15,11 +15,12 @@ import java.awt.Paint;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
 
+@TestFixtures
 public final class EffectPainterTest {
-  @ClassRule
-  public static final ExternalResource manageState = new RestoreScaleRule();
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
 
   public static final int[] SIZES = {2, 4, 8, 16, 32};
   private static final Color BACKGROUND = Color.WHITE;
@@ -86,17 +87,17 @@ public final class EffectPainterTest {
     for (int size : SIZES) testPartialContent(painter, image, content, size);
     testPartialContent(painter, image, content, content.length / 2);
 
-    Assert.assertEquals("unexpected amount of empty columns", painter == EffectPainter2D.BOLD_DOTTED_UNDERSCORE, hasEmpty(content));
-    Assert.assertTrue("image is not clear if offset too large", isEmpty(createContent(image, painter, content.length)));
-    Assert.assertTrue("image is not clear if nothing to paint", isEmpty(createContent(image, null, 0)));
+    Assertions.assertEquals(painter == EffectPainter2D.BOLD_DOTTED_UNDERSCORE, hasEmpty(content), "unexpected amount of empty columns");
+    Assertions.assertTrue(isEmpty(createContent(image, painter, content.length)), "image is not clear if offset too large");
+    Assertions.assertTrue(isEmpty(createContent(image, null, 0)), "image is not clear if nothing to paint");
   }
 
   private static void testPartialContent(EffectPainter2D painter, BufferedImage image, String[] content, int offset) {
     String[] partial = createContent(image, painter, offset);
     int length = content.length;
-    Assert.assertEquals("content size differs", length, partial.length);
+    Assertions.assertEquals(length, partial.length, "content size differs");
     for (int i = offset; i < length; i++) {
-      Assert.assertEquals("content differs", content[i], partial[i]);
+      Assertions.assertEquals(content[i], partial[i], "content differs");
     }
     boolean out = painter == EffectPainter2D.BOLD_DOTTED_UNDERSCORE; // may be painted out of area
     testContent(partial, offset, out ? null : true);
@@ -146,8 +147,8 @@ public final class EffectPainterTest {
   }
 
   private static void testContent(String[] content, int offset, Boolean expected) {
-    Assert.assertFalse("unexpected right part (empty background)", isEmpty(content, offset));
-    if (expected != null) Assert.assertEquals("unexpected left part", expected, isEmpty(content, 0, offset));
+    Assertions.assertFalse(isEmpty(content, offset), "unexpected right part (empty background)");
+    if (expected != null) Assertions.assertEquals(expected, isEmpty(content, 0, offset), "unexpected left part");
   }
 
   private static boolean isEmpty(String value) {

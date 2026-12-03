@@ -3,9 +3,9 @@ package com.intellij.ui.scale.standalone;
 
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.ui.scale.TestScaleHelper;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static junit.framework.TestCase.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Tests "ide.ui.scale" property.
@@ -23,6 +23,6 @@ public class UserScalePropTest {
     System.setProperty(IDE_UI_SCALE_PROP, "1.0");
 
     JBUIScale.setUserScaleFactor(2f);
-    assertEquals(IDE_UI_SCALE_PROP + " system property is ignored", 1f, JBUIScale.scale(1f));
+    assertEquals(1f, JBUIScale.scale(1f), IDE_UI_SCALE_PROP + " system property is ignored");
   }
 }

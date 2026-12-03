@@ -1,14 +1,18 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.scale.paint;
 
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.JreHiDpiUtil;
 import com.intellij.ui.paint.LinePainter2D;
 import com.intellij.ui.paint.LinePainter2D.Align;
 import com.intellij.ui.paint.LinePainter2D.StrokeType;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.ui.scale.ScaleContext;
-import junit.framework.TestCase;
-import org.junit.Test;
+import com.intellij.ui.scale.paint.Painter2DTestUtil.Painter2DCase;
+import kotlin.Unit;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -16,21 +20,29 @@ import java.awt.RenderingHints;
 import java.awt.geom.Line2D;
 import java.util.EnumSet;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
 import static com.intellij.ui.scale.DerivedScaleType.PIX_SCALE;
 import static com.intellij.ui.scale.TestScaleHelper.overrideJreHiDPIEnabled;
+import static com.intellij.ui.scale.paint.Painter2DTestUtil.supplyGraphics;
 
 /**
  * Tests the {@link LinePainter2D} painting.
  *
  * @author tav
  */
-public class LinePainter2DTest extends AbstractPainter2DTest {
+@TestFixtures
+public class LinePainter2DTest {
+  private static final TestFixture<Unit> manageState = restoreScaleFixture();
+
   private static final int LINE_LEN = 10;
 
   @Test
-  @Override
   public void testGoldenImages() {
-    super.testGoldenImages();
+    Painter2DTestUtil.testGoldenImages(painterCase());
+  }
+
+  private Painter2DCase painterCase() {
+    return new Painter2DCase(this::paint, this::paintBoundaries, getImageSize(), getGoldenImageName(), getScales());
   }
 
   @Test
@@ -52,47 +64,46 @@ public class LinePainter2DTest extends AbstractPainter2DTest {
 
     // HORIZONTAL
     Line2D line = LinePainter2D.align(g, EnumSet.of(Align.CENTER_X, Align.CENTER_Y), 2.5, 2.5, 5, false, StrokeType.CENTERED, 1);
-    TestCase.assertEquals(msg, 0, line.getX1(), delta);
-    TestCase.assertEquals(msg, 2, line.getY1(), delta);
-    TestCase.assertEquals(msg, 4, line.getX2(), delta);
-    TestCase.assertEquals(msg, 2, line.getY2(), delta);
+    Assertions.assertEquals(0, line.getX1(), delta, msg);
+    Assertions.assertEquals(2, line.getY1(), delta, msg);
+    Assertions.assertEquals(4, line.getX2(), delta, msg);
+    Assertions.assertEquals(2, line.getY2(), delta, msg);
 
     line = LinePainter2D.align(g, EnumSet.of(Align.CENTER_X, Align.CENTER_Y), 2.5, 2, 5, false, StrokeType.CENTERED, 2);
-    TestCase.assertEquals(msg, 0, line.getX1(), delta);
-    TestCase.assertEquals(msg, jhd ? 1.5 : 2, line.getY1(), delta);
-    TestCase.assertEquals(msg, 4, line.getX2(), delta);
-    TestCase.assertEquals(msg, jhd ? 1.5 : 2, line.getY2(), delta);
+    Assertions.assertEquals(0, line.getX1(), delta, msg);
+    Assertions.assertEquals(jhd ? 1.5 : 2, line.getY1(), delta, msg);
+    Assertions.assertEquals(4, line.getX2(), delta, msg);
+    Assertions.assertEquals(jhd ? 1.5 : 2, line.getY2(), delta, msg);
 
     line = LinePainter2D.align(g, EnumSet.of(Align.CENTER_X, Align.CENTER_Y), 3, 1.5, 6, false, StrokeType.CENTERED, 3);
-    TestCase.assertEquals(msg, 0, line.getX1(), delta);
-    TestCase.assertEquals(msg, 1, line.getY1(), delta);
-    TestCase.assertEquals(msg, 5, line.getX2(), delta);
-    TestCase.assertEquals(msg, 1, line.getY2(), delta);
+    Assertions.assertEquals(0, line.getX1(), delta, msg);
+    Assertions.assertEquals(1, line.getY1(), delta, msg);
+    Assertions.assertEquals(5, line.getX2(), delta, msg);
+    Assertions.assertEquals(1, line.getY2(), delta, msg);
 
     // VERTICAL
     line = LinePainter2D.align(g, EnumSet.of(Align.CENTER_X, Align.CENTER_Y), 2.5, 2.5, 5, true, StrokeType.CENTERED, 1);
-    TestCase.assertEquals(msg, 2, line.getX1(), delta);
-    TestCase.assertEquals(msg, 0, line.getY1(), delta);
-    TestCase.assertEquals(msg, 2, line.getX2(), delta);
-    TestCase.assertEquals(msg, 4, line.getY2(), delta);
+    Assertions.assertEquals(2, line.getX1(), delta, msg);
+    Assertions.assertEquals(0, line.getY1(), delta, msg);
+    Assertions.assertEquals(2, line.getX2(), delta, msg);
+    Assertions.assertEquals(4, line.getY2(), delta, msg);
 
     line = LinePainter2D.align(g, EnumSet.of(Align.CENTER_X, Align.CENTER_Y), 2, 2.5, 5, true, StrokeType.CENTERED, 2);
-    TestCase.assertEquals(msg, jhd ? 1.5 : 2, line.getX1(), delta);
-    TestCase.assertEquals(msg, 0, line.getY1(), delta);
-    TestCase.assertEquals(msg, jhd ? 1.5 : 2, line.getX2(), delta);
-    TestCase.assertEquals(msg, 4, line.getY2(), delta);
+    Assertions.assertEquals(jhd ? 1.5 : 2, line.getX1(), delta, msg);
+    Assertions.assertEquals(0, line.getY1(), delta, msg);
+    Assertions.assertEquals(jhd ? 1.5 : 2, line.getX2(), delta, msg);
+    Assertions.assertEquals(4, line.getY2(), delta, msg);
 
     line = LinePainter2D.align(g, EnumSet.of(Align.CENTER_X, Align.CENTER_Y), 1.5, 3, 6, true, StrokeType.CENTERED, 3);
-    TestCase.assertEquals(msg, 1, line.getX1(), delta);
-    TestCase.assertEquals(msg, 0, line.getY1(), delta);
-    TestCase.assertEquals(msg, 1, line.getX2(), delta);
-    TestCase.assertEquals(msg, 5, line.getY2(), delta);
+    Assertions.assertEquals(1, line.getX1(), delta, msg);
+    Assertions.assertEquals(0, line.getY1(), delta, msg);
+    Assertions.assertEquals(1, line.getX2(), delta, msg);
+    Assertions.assertEquals(5, line.getY2(), delta, msg);
 
     return null;
   }
 
-  @Override
-  public Void paint(Graphics2D g) {
+  private Void paint(Graphics2D g) {
     paintLines(g, StrokeType.CENTERED, LINE_LEN + 2, LINE_LEN + 2);
 
     paintLines(g, StrokeType.CENTERED_CAPS_SQUARE, LINE_LEN * 2 + 2, 0);
@@ -132,23 +143,19 @@ public class LinePainter2DTest extends AbstractPainter2DTest {
     LinePainter2D.paint(g, x1, y1, x2, y2, strokeType, strokeWidth, valueAA);
   }
 
-  @Override
-  protected void paintBoundaries(Graphics2D g, double[] values) {
+  private void paintBoundaries(Graphics2D g, double[] values) {
     LinePainter2D.paint(g, values[0], values[1], values[2], values[3]);
   }
 
-  @Override
-  protected String getGoldenImageName() {
+  private String getGoldenImageName() {
     return "gold_LinePainter2D";
   }
 
-  @Override
-  protected Dimension getImageSize() {
+  private Dimension getImageSize() {
     return new Dimension((LINE_LEN * 2 + 2) * 4 + 2, LINE_LEN * 2 + 4);
   }
 
-  @Override
-  protected int[] getScales() {
+  private int[] getScales() {
     return new int[] {1, 2, 3};
   }
 }

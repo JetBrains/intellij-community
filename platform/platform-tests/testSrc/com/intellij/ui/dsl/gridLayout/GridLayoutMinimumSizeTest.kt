@@ -4,7 +4,7 @@ package com.intellij.ui.dsl.gridLayout
 import com.intellij.ui.dsl.doLayout
 import com.intellij.ui.dsl.gridLayout.builders.RowsGridBuilder
 import com.intellij.ui.dsl.label
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.Dimension
 import javax.swing.JLabel
 import javax.swing.JPanel

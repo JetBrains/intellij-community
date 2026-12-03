@@ -8,8 +8,8 @@ import com.intellij.ui.dsl.doLayout
 import com.intellij.ui.dsl.gridLayout.builders.RowsGridBuilder
 import com.intellij.ui.dsl.label
 import com.intellij.ui.scale.JBUIScale
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.awt.Dimension
 import javax.swing.JLabel
 import javax.swing.JPanel
@@ -25,10 +25,10 @@ class GridLayoutTest {
   fun testEmpty() {
     val panel = JPanel(GridLayout())
 
-    Assert.assertEquals(panel.preferredSize, Dimension(0, 0))
+    Assertions.assertEquals(panel.preferredSize, Dimension(0, 0))
 
     panel.border = EmptyBorder(10, 20, 30, 40)
-    Assert.assertEquals(panel.preferredSize, Dimension(60, 40))
+    Assertions.assertEquals(panel.preferredSize, Dimension(60, 40))
   }
 
   @Test

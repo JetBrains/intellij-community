@@ -3,7 +3,7 @@ package com.intellij.ui.dsl.gridLayout
 
 import com.intellij.ui.dsl.doLayout
 import com.intellij.ui.dsl.gridLayout.builders.RowsGridBuilder
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import javax.swing.JLabel
 import javax.swing.JPanel
 import kotlin.test.assertEquals
