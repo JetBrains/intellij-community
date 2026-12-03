@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.github.pullrequest.comment
 
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewHtmlSanitizer
@@ -41,8 +41,19 @@ class GHMarkdownToHtmlConverter(private val project: Project?) {
   /**
    * Marks links to other pull requests (recognized by a prefixed '#') as special links.
    */
-  fun convertMarkdown(markdownText: @NlsSafe String, server: GithubServerPath? = null): @NlsSafe String {
-    val text = markdownText.replace("\r", "")
+  fun convertMarkdown(markdownText: @NlsSafe String, server: GithubServerPath? = null): @NlsSafe String =
+    convertMarkdown(markdownText, server, linkIssueIds = false)
+
+  /**
+   * Also links the issue IDs that the issue navigation settings of the project define.
+   */
+  @ApiStatus.Internal
+  fun convertMarkdownWithIssueLinks(markdownText: @NlsSafe String, server: GithubServerPath? = null): @NlsSafe String =
+    convertMarkdown(markdownText, server, linkIssueIds = true)
+
+  private fun convertMarkdown(markdownText: @NlsSafe String, server: GithubServerPath?, linkIssueIds: Boolean): @NlsSafe String {
+    val markdown = if (linkIssueIds && project != null) processIssueIdsMarkdown(project, markdownText) else markdownText
+    val text = markdown.replace("\r", "")
     val flavourDescriptor = GithubFlavourDescriptor(CodeBlockHtmlSyntaxHighlighter(project))
 
     val html = MarkdownToHtmlConverter(flavourDescriptor).convertMarkdownToHtml(text, server?.toUrl())
@@ -140,7 +151,5 @@ class GHMarkdownToHtmlConverter(private val project: Project?) {
 }
 
 @ApiStatus.Internal
-fun String.convertToHtml(project: Project, server: GithubServerPath? = null): @NlsSafe String {
-  val processedText = processIssueIdsMarkdown(project, this)
-  return GHMarkdownToHtmlConverter(project).convertMarkdown(processedText, server)
-}
+fun String.convertToHtml(project: Project, server: GithubServerPath? = null): @NlsSafe String =
+  GHMarkdownToHtmlConverter(project).convertMarkdownWithIssueLinks(this, server)
