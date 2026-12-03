@@ -24,28 +24,24 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public final class EditorFilteringMarkupModelEx implements MarkupModelEx {
-  private final @NotNull EditorImpl myEditor;
   private final @NotNull MarkupModelEx myDelegate;
 
   private final Condition<RangeHighlighter> IS_AVAILABLE;
 
   EditorFilteringMarkupModelEx(@NotNull EditorImpl editor, @NotNull MarkupModelEx delegate) {
-    myEditor = editor;
     myDelegate = delegate;
-    IS_AVAILABLE = highlighter -> isAvailable(highlighter, myEditor);
+    IS_AVAILABLE = highlighter -> highlighter.isValid() &&
+                                 highlighter.getEditorFilter().avaliableIn(editor) &&
+                                 editor.isHighlighterAvailable(highlighter);
   }
 
   public @NotNull MarkupModelEx getDelegate() {
     return myDelegate;
   }
 
-  private static boolean isAvailable(@NotNull RangeHighlighter highlighter, @NotNull EditorImpl editor) {
-    return highlighter.isValid() && highlighter.getEditorFilter().avaliableIn(editor) && editor.isHighlighterAvailable(highlighter);
-  }
-
   @Override
   public boolean containsHighlighter(@NotNull RangeHighlighter highlighter) {
-    return isAvailable(highlighter, myEditor) && myDelegate.containsHighlighter(highlighter);
+    return IS_AVAILABLE.value(highlighter) && myDelegate.containsHighlighter(highlighter);
   }
 
   @Override
@@ -63,26 +59,26 @@ public final class EditorFilteringMarkupModelEx implements MarkupModelEx {
   @Override
   public @NotNull MarkupIterator<RangeHighlighterEx> overlappingGutterIterator(int startOffset, int endOffset) {
     MarkupIterator<RangeHighlighterEx> iterator = myDelegate.overlappingGutterIterator(startOffset, endOffset);
-    return FilteringMarkupIterator.create(iterator, h -> isAvailable(h, myEditor));
+    return FilteringMarkupIterator.create(iterator, IS_AVAILABLE);
   }
 
   @Override
   @ApiStatus.Internal
   public MarkupIterator<RangeHighlighterEx> overlappingFontFamiliesIterator(int startOffset, int endOffset) {
     MarkupIterator<RangeHighlighterEx> iterator = myDelegate.overlappingFontFamiliesIterator(startOffset, endOffset);
-    return FilteringMarkupIterator.create(iterator, h -> isAvailable(h, myEditor));
+    return FilteringMarkupIterator.create(iterator, IS_AVAILABLE);
   }
 
   @Override
   @ApiStatus.Internal
   public @NotNull MarkupIterator<RangeHighlighterEx> overlappingLineSeparatorIterator(int startOffset, int endOffset) {
     MarkupIterator<RangeHighlighterEx> iterator = myDelegate.overlappingLineSeparatorIterator(startOffset, endOffset);
-    return FilteringMarkupIterator.create(iterator, h -> isAvailable(h, myEditor));
+    return FilteringMarkupIterator.create(iterator, IS_AVAILABLE);
   }
 
   @Override
   public @NotNull MarkupIterator<RangeHighlighterEx> overlappingIterator(int startOffset, int endOffset) {
-    return FilteringMarkupIterator.create(myDelegate.overlappingIterator(startOffset, endOffset), highlighter -> isAvailable(highlighter, myEditor));
+    return FilteringMarkupIterator.create(myDelegate.overlappingIterator(startOffset, endOffset), IS_AVAILABLE);
   }
 
   @Override

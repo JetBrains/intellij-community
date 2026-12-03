@@ -420,7 +420,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   private volatile @NotNull EditorColorSchemeDelegate myScheme;
   private final @NotNull SelectionModelImpl mySelectionModel;
   private final @NotNull EditorMarkupModelImpl myMarkupModel;
-  private final @NotNull EditorFilteringMarkupModelEx myEditorFilteringMarkupModel;
+  private final @NotNull EditorFilteringMarkupModelEx myDocumentFilteringMarkupModel;
   private final @NotNull EditorMarkupRepainter myMarkupRepainter;
   private final @NotNull List<HighlighterListener> myHighlighterListeners = ContainerUtil.createLockFreeCopyOnWriteList();
 
@@ -598,7 +598,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
     mySelectionModel = new SelectionModelImpl(this);
     myMarkupModel = new EditorMarkupModelImpl(this);
-    myEditorFilteringMarkupModel = new EditorFilteringMarkupModelEx(this, documentMarkup);
+    myDocumentFilteringMarkupModel = new EditorFilteringMarkupModelEx(this, documentMarkup);
     myFoldingModel = new FoldingModelImpl(this);
     myCaretModel = new CaretModelImpl(this);
     myScrollingModel = new ScrollingModelImpl(this);
@@ -699,7 +699,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     Disposer.register(myDisposable, myScrollingPositionKeeper);
 
     addListeners();
-    myMarkupRepainter.resolveExistingFontFamilies(myEditorFilteringMarkupModel.getDelegate());
+    myMarkupRepainter.resolveExistingFontFamilies(myDocumentFilteringMarkupModel.getDelegate());
   }
 
   private void addListeners() {
@@ -710,7 +710,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
       }
     }, myCaretModel);
 
-    myEditorFilteringMarkupModel.addMarkupModelListener(myCaretModel, myMarkupRepainter);
+    myDocumentFilteringMarkupModel.addMarkupModelListener(myCaretModel, myMarkupRepainter);
     myMarkupModel.addMarkupModelListener(myCaretModel, myMarkupRepainter);
     getDocument().addDocumentListener(myMarkupRepainter, myCaretModel);
     getDocument().addDocumentListener(myFoldingModel, myCaretModel);
@@ -1307,7 +1307,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public @NotNull MarkupModelEx getFilteredDocumentMarkupModel() {
-    return myEditorFilteringMarkupModel;
+    return myDocumentFilteringMarkupModel;
   }
 
   @Override
@@ -4274,10 +4274,14 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
       return;
     }
     TextEditor textEditor = null;
-    for (RangeHighlighter highlighter : myEditorFilteringMarkupModel.getDelegate().getAllHighlighters()) {
-      boolean oldAvailable = oldFilter.shouldRender(highlighter);
-      boolean newAvailable = myHighlightingFilter.shouldRender(highlighter);
-      if (highlighter.isValid() && oldAvailable != newAvailable) {
+    for (MarkupModelEx markupModel : List.of(myDocumentFilteringMarkupModel.getDelegate(), myMarkupModel)) {
+      for (RangeHighlighter highlighter : markupModel.getAllHighlighters()) {
+        if (!highlighter.isValid()) continue;
+
+        boolean oldAvailable = oldFilter.shouldRender(highlighter);
+        boolean newAvailable = myHighlightingFilter.shouldRender(highlighter);
+        if (oldAvailable == newAvailable) continue;
+
         myMarkupRepainter.renderingChanged((RangeHighlighterEx)highlighter);
         errorStripeMarkerChanged((RangeHighlighterEx)highlighter);
         HighlightInfo fileLevelInfo = HighlightInfo.fromRangeHighlighter(highlighter);
@@ -5937,7 +5941,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   private @Nullable StickyLinesManager createStickyLinesPanel() {
     if (myProject != null && myKind == EditorKind.MAIN_EDITOR && !isMirrored()) {
-      StickyLinesModel stickyModel = StickyLinesModel.getModel(myEditorFilteringMarkupModel.getDelegate());
+      StickyLinesModel stickyModel = StickyLinesModel.getModel(myDocumentFilteringMarkupModel.getDelegate());
       VisualStickyLines visualStickyLines = new VisualStickyLines(this, stickyModel);
       StickyLineColors colors = new StickyLineColors(getColorsScheme());
       StickyLinesPanel stickyPanel = new StickyLinesPanel(

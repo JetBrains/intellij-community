@@ -6,12 +6,15 @@ import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.util.Key
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.concurrency.ThreadingAssertions
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+@Suppress("SuspiciousPackagePrivateAccess")
 @TestApplication
 class EditorHighlightingPredicateTest {
   companion object {
@@ -59,6 +62,37 @@ class EditorHighlightingPredicateTest {
 
     addHighlightingPredicate(key1, highlighter3)
     assertEditorMarkupContains(contains = listOf(highlighter1), doesNotContain = listOf(highlighter2, highlighter3))
+  }
+
+  @Test
+  fun testPredicateChangesRefreshGutterInBothMarkupModels(): Unit = fixture.runTest {
+    initText("foo\nbar")
+    val editor = editor as EditorImpl
+    val documentHighlighter = addHighlighter()
+    val editorHighlighter = editor.markupModel.addRangeHighlighter(4, 7, HighlighterLayer.SYNTAX, null, HighlighterTargetArea.EXACT_RANGE)
+    val icon = DummyGutterIconRenderer.INSTANCE
+    documentHighlighter.gutterIconRenderer = icon
+    editorHighlighter.gutterIconRenderer = icon
+    PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+    val gutter = editor.gutterComponentEx
+    assertTrue(icon in gutter.getGutterRenderers(0))
+    assertTrue(icon in gutter.getGutterRenderers(1))
+
+    editor.addHighlightingPredicate(key1, EditorHighlightingPredicate { false })
+    PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+    assertFalse(icon in gutter.getGutterRenderers(0))
+    assertFalse(icon in gutter.getGutterRenderers(1))
+
+    addHighlightingPredicate(key1, documentHighlighter)
+    PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+    assertFalse(icon in gutter.getGutterRenderers(0))
+    assertTrue(icon in gutter.getGutterRenderers(1))
+
+    removeHighlightingPredicate(key1)
+    PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+    assertTrue(icon in gutter.getGutterRenderers(0))
+    assertTrue(icon in gutter.getGutterRenderers(1))
   }
 
   private fun addHighlightingPredicate(key: Key<EditorHighlightingPredicate>, highlighterToExclude: RangeHighlighter) {
