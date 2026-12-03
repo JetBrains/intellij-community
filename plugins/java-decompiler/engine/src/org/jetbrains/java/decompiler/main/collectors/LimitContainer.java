@@ -20,8 +20,27 @@ public class LimitContainer {
   private final int ssaConstructorSparseExRecordCount;//-1 - don't check
 
   public LimitContainer(@NotNull Map<String, Object> properties) {
-    maxDirectNodeCount = (int)properties.getOrDefault(MAX_DIRECT_NODES_COUNT, -1);
-    ssaConstructorSparseExRecordCount = (int)properties.getOrDefault(MAX_DIRECT_VARIABLE_NODE_COUNT, -1);
+    // Command-line options arrive as Strings, programmatic callers pass Integers.
+    // Both have to work now that `-mdnc=20000` is reachable from the command line;
+    // a bare `(int)` cast would have thrown ClassCastException on the String form.
+    maxDirectNodeCount = readLimit(properties, MAX_DIRECT_NODES_COUNT);
+    ssaConstructorSparseExRecordCount = readLimit(properties, MAX_DIRECT_VARIABLE_NODE_COUNT);
+  }
+
+  private static int readLimit(@NotNull Map<String, Object> properties, @NotNull String key) {
+    Object raw = properties.get(key);
+    if (raw instanceof Number) {
+      return ((Number)raw).intValue();
+    }
+    if (raw != null) {
+      try {
+        return Integer.parseInt(raw.toString().trim());
+      }
+      catch (NumberFormatException ignored) {
+        // fall through to the "don't check" sentinel below
+      }
+    }
+    return -1;
   }
 
   public void incrementAndCheckDirectNodeCount(@NotNull ControlFlowGraph graph) {
