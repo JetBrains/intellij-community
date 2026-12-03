@@ -669,5 +669,4 @@ fn exit_code(status: ExitStatus) -> i32 {
 }
 
 #[cfg(test)]
-#[path = "main_test.rs"]
-mod test;
+mod tests;

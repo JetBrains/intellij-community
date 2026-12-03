@@ -253,5 +253,4 @@ fn escape(value: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "junit_test.rs"]
-mod test;
+mod tests;

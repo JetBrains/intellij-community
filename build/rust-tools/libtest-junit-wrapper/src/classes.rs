@@ -140,5 +140,4 @@ impl Classes {
 }
 
 #[cfg(test)]
-#[path = "classes_test.rs"]
-mod test;
+mod tests;

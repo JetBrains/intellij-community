@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use super::Classes;
-use crate::test::{names, os_args};
+use crate::tests::{names, os_args};
 
 fn mapping(module: &str, class: &str) -> (String, String) {
     (module.to_owned(), class.to_owned())

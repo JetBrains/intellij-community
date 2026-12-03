@@ -107,5 +107,4 @@ impl Event {
 }
 
 #[cfg(test)]
-#[path = "event_test.rs"]
-mod test;
+mod tests;

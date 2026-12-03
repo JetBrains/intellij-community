@@ -24,6 +24,23 @@ fn packed_component_places_a_module_jar_by_the_layout() {
     );
 }
 
+/// A change of the layout spec.
+type LayoutChange = fn(&mut Value);
+
+/// Runs the collector once for each scenario, a name, a change of the layout spec and a text of the refusal, and
+/// requires that it refuses the changed spec with that text.
+fn require_layout_refusals(scenarios: &[(&str, LayoutChange, &str)]) {
+    for &(name, change, want) in scenarios {
+        let _directory = WorkingDirectory::enter();
+        let mut spec = layout_spec();
+        change(&mut spec);
+        write_layout_fixture(&spec);
+        let outcome = run_collector(&plugin_component_args());
+        assert_ne!(outcome.code, 0, "{name}: accepted");
+        assert!(outcome.errors.contains(want), "{name}: {}", outcome.errors);
+    }
+}
+
 #[test]
 fn packed_component_refuses_a_module_jar_that_the_layout_cannot_place() {
     type Change = fn(&mut Value);
@@ -61,15 +78,7 @@ fn packed_component_refuses_a_module_jar_that_the_layout_cannot_place() {
             "the spec names a layout, and no jar names a module",
         ),
     ];
-    for (name, change, want) in scenarios {
-        let _directory = WorkingDirectory::enter();
-        let mut spec = layout_spec();
-        change(&mut spec);
-        write_layout_fixture(&spec);
-        let outcome = run_collector(&plugin_component_args());
-        assert_ne!(outcome.code, 0, "{name}: accepted");
-        assert!(outcome.errors.contains(want), "{name}: {}", outcome.errors);
-    }
+    require_layout_refusals(&scenarios);
 }
 
 #[test]
@@ -268,13 +277,5 @@ fn packed_component_refuses_a_refusal_it_cannot_apply() {
             "is named twice",
         ),
     ];
-    for (name, change, want) in scenarios {
-        let _directory = WorkingDirectory::enter();
-        let mut spec = layout_spec();
-        change(&mut spec);
-        write_layout_fixture(&spec);
-        let outcome = run_collector(&plugin_component_args());
-        assert_ne!(outcome.code, 0, "{name}: accepted");
-        assert!(outcome.errors.contains(want), "{name}: {}", outcome.errors);
-    }
+    require_layout_refusals(&scenarios);
 }
