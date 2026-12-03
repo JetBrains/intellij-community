@@ -104,7 +104,7 @@ internal class FrontendSideBySideDiffMappingTest {
  * Asserts that a mapping built the way the split mode backend builds one - from [SimpleDiffViewer.getLineMappingRanges] and the
  * line counts of the two documents - transfers every line of either document exactly where the viewer itself transfers it.
  *
- * `_` stands for a line break in [left] and [right], as it does in `DiffTestCase`. [expectedBlocks] is how many changed blocks the
+ * `_` stands for a line break in [left] and [right], as it does in `DiffTestUtil.parseSource`. [expectedBlocks] is how many changed blocks the
  * diff of the two is expected to have; it keeps the sweep from agreeing only because both sides became the identity.
  */
 private fun assertAgreesWithViewer(left: String, right: String, expectedBlocks: Int) {

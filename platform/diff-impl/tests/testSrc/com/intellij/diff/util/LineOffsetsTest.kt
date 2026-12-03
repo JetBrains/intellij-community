@@ -1,12 +1,19 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.util
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.openapi.editor.impl.DocumentImpl
+import com.intellij.testFramework.junit5.fixture.TestFixtures
 import com.intellij.util.IntPair
+import org.junit.jupiter.api.Test
 
-class LineOffsetsTest : DiffTestCase() {
+@TestFixtures
+class LineOffsetsTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testWithDocument() {
     checkSameAsDocument("")
     checkSameAsDocument("text")
@@ -17,6 +24,7 @@ class LineOffsetsTest : DiffTestCase() {
     checkSameAsDocument("\n\n\n")
   }
 
+  @Test
   fun testOffsets() {
     checkOffsets("", !0 - 0)
     checkOffsets("\n\n", !0 - 0, !1 - 1, !2 - 2)

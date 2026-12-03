@@ -1,7 +1,18 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.CANCELLATION
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.Trio
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertOrderedEquals
+import com.intellij.diff.DiffTestUtil.assertSetsEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.getLineCount
+import com.intellij.diff.DiffTestUtil.parseLineMatching
+import com.intellij.diff.DiffTestUtil.parseMatching
+import com.intellij.diff.DiffTestUtil.parseSource
 import com.intellij.diff.fragments.DiffFragment
 import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.fragments.MergeWordFragment
@@ -10,9 +21,18 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.util.Couple
 import com.intellij.util.IntPair
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Assertions.assertNull
 import java.util.BitSet
 
-abstract class ComparisonUtilTestBase : DiffTestCase() {
+/**
+ * The test DSL of the two-side and the word merge comparison tests, and their checks.
+ *
+ * A test class imports the DSL functions by name, for example `import com.intellij.diff.comparison.ComparisonTestUtil.lines`.
+ * It also declares `private val diff by diffTestFixture()`.
+ */
+@TestOnly
+internal object ComparisonTestUtil {
   private fun doLineTest(text: Couple<Document>, matchings: Couple<BitSet>?, expected: List<Couple<IntPair>>?, policy: ComparisonPolicy) {
     val before = text.first
     val after = text.second
@@ -173,7 +193,7 @@ abstract class ComparisonUtilTestBase : DiffTestCase() {
     LINE, LINE_INNER, WORD, CHAR, CHAR_SMART, CHAR_RAW, SPLITTER
   }
 
-  internal inner class TestBuilder(private val type: TestType) {
+  internal class TestBuilder(private val type: TestType) {
     private var isExecuted: Boolean = false
 
     private var text: Data<Document> = Data()
@@ -394,92 +414,90 @@ abstract class ComparisonUtilTestBase : DiffTestCase() {
       }
   }
 
-  companion object {
-    fun checkLineChanges(fragments: List<LineFragment>, expected: List<Couple<IntPair>>) {
-      val changes = convertLineFragments(fragments)
-      assertOrderedEquals(expected, changes)
+  fun checkLineChanges(fragments: List<LineFragment>, expected: List<Couple<IntPair>>) {
+    val changes = convertLineFragments(fragments)
+    assertOrderedEquals(expected, changes)
+  }
+
+  fun checkDiffChanges(fragments: List<DiffFragment>, expected: List<Couple<IntPair>>) {
+    val changes = convertDiffFragments(fragments)
+    assertOrderedEquals(expected, changes)
+  }
+
+  fun checkMergeChanges(fragments: List<MergeWordFragment>, expected: List<Trio<IntPair>>) {
+    val changes = convertMergeFragments(fragments)
+    assertOrderedEquals(expected, changes)
+  }
+
+  fun checkLineMatching(fragments: List<LineFragment>, matchings: Couple<BitSet>) {
+    val set1 = BitSet()
+    val set2 = BitSet()
+    for (fragment in fragments) {
+      set1.set(fragment.startLine1, fragment.endLine1)
+      set2.set(fragment.startLine2, fragment.endLine2)
     }
 
-    fun checkDiffChanges(fragments: List<DiffFragment>, expected: List<Couple<IntPair>>) {
-      val changes = convertDiffFragments(fragments)
-      assertOrderedEquals(expected, changes)
+    assertSetsEquals(matchings.first, set1, "Before")
+    assertSetsEquals(matchings.second, set2, "After")
+  }
+
+  fun checkDiffMatching(fragments: List<DiffFragment>, matchings: Couple<BitSet>) {
+    val set1 = BitSet()
+    val set2 = BitSet()
+    for (fragment in fragments) {
+      set1.set(fragment.startOffset1, fragment.endOffset1)
+      set2.set(fragment.startOffset2, fragment.endOffset2)
     }
 
-    fun checkMergeChanges(fragments: List<MergeWordFragment>, expected: List<Trio<IntPair>>) {
-      val changes = convertMergeFragments(fragments)
-      assertOrderedEquals(expected, changes)
+    assertSetsEquals(matchings.first, set1, "Before")
+    assertSetsEquals(matchings.second, set2, "After")
+  }
+
+  fun checkMergeMatching(fragments: List<MergeWordFragment>, matchings: Trio<BitSet>) {
+    val set1 = BitSet()
+    val set2 = BitSet()
+    val set3 = BitSet()
+    for (fragment in fragments) {
+      set1.set(fragment.getStartOffset(ThreeSide.LEFT), fragment.getEndOffset(ThreeSide.LEFT))
+      set2.set(fragment.getStartOffset(ThreeSide.BASE), fragment.getEndOffset(ThreeSide.BASE))
+      set3.set(fragment.getStartOffset(ThreeSide.RIGHT), fragment.getEndOffset(ThreeSide.RIGHT))
     }
 
-    fun checkLineMatching(fragments: List<LineFragment>, matchings: Couple<BitSet>) {
-      val set1 = BitSet()
-      val set2 = BitSet()
-      for (fragment in fragments) {
-        set1.set(fragment.startLine1, fragment.endLine1)
-        set2.set(fragment.startLine2, fragment.endLine2)
-      }
+    assertSetsEquals(matchings.data1, set1, "Left")
+    assertSetsEquals(matchings.data2, set2, "Base")
+    assertSetsEquals(matchings.data3, set3, "Right")
+  }
 
-      assertSetsEquals(matchings.first, set1, "Before")
-      assertSetsEquals(matchings.second, set2, "After")
+  fun convertDiffFragments(fragments: List<DiffFragment>): List<Couple<IntPair>> {
+    return fragments.map { Couple(IntPair(it.startOffset1, it.endOffset1), IntPair(it.startOffset2, it.endOffset2)) }
+  }
+
+  fun convertLineFragments(fragments: List<LineFragment>): List<Couple<IntPair>> {
+    return fragments.map { Couple(IntPair(it.startLine1, it.endLine1), IntPair(it.startLine2, it.endLine2)) }
+  }
+
+  fun convertMergeFragments(fragments: List<MergeWordFragment>): List<Trio<IntPair>> {
+    return fragments.map {
+      Trio(IntPair(it.getStartOffset(ThreeSide.LEFT), it.getEndOffset(ThreeSide.LEFT)),
+           IntPair(it.getStartOffset(ThreeSide.BASE), it.getEndOffset(ThreeSide.BASE)),
+           IntPair(it.getStartOffset(ThreeSide.RIGHT), it.getEndOffset(ThreeSide.RIGHT)))
     }
-
-    fun checkDiffMatching(fragments: List<DiffFragment>, matchings: Couple<BitSet>) {
-      val set1 = BitSet()
-      val set2 = BitSet()
-      for (fragment in fragments) {
-        set1.set(fragment.startOffset1, fragment.endOffset1)
-        set2.set(fragment.startOffset2, fragment.endOffset2)
-      }
-
-      assertSetsEquals(matchings.first, set1, "Before")
-      assertSetsEquals(matchings.second, set2, "After")
-    }
-
-    fun checkMergeMatching(fragments: List<MergeWordFragment>, matchings: Trio<BitSet>) {
-      val set1 = BitSet()
-      val set2 = BitSet()
-      val set3 = BitSet()
-      for (fragment in fragments) {
-        set1.set(fragment.getStartOffset(ThreeSide.LEFT), fragment.getEndOffset(ThreeSide.LEFT))
-        set2.set(fragment.getStartOffset(ThreeSide.BASE), fragment.getEndOffset(ThreeSide.BASE))
-        set3.set(fragment.getStartOffset(ThreeSide.RIGHT), fragment.getEndOffset(ThreeSide.RIGHT))
-      }
-
-      assertSetsEquals(matchings.data1, set1, "Left")
-      assertSetsEquals(matchings.data2, set2, "Base")
-      assertSetsEquals(matchings.data3, set3, "Right")
-    }
-
-    fun convertDiffFragments(fragments: List<DiffFragment>): List<Couple<IntPair>> {
-      return fragments.map { Couple(IntPair(it.startOffset1, it.endOffset1), IntPair(it.startOffset2, it.endOffset2)) }
-    }
-
-    fun convertLineFragments(fragments: List<LineFragment>): List<Couple<IntPair>> {
-      return fragments.map { Couple(IntPair(it.startLine1, it.endLine1), IntPair(it.startLine2, it.endLine2)) }
-    }
-
-    fun convertMergeFragments(fragments: List<MergeWordFragment>): List<Trio<IntPair>> {
-      return fragments.map {
-        Trio(IntPair(it.getStartOffset(ThreeSide.LEFT), it.getEndOffset(ThreeSide.LEFT)),
-             IntPair(it.getStartOffset(ThreeSide.BASE), it.getEndOffset(ThreeSide.BASE)),
-             IntPair(it.getStartOffset(ThreeSide.RIGHT), it.getEndOffset(ThreeSide.RIGHT)))
-      }
-    }
+  }
 
 
-    fun mod(line1: Int, line2: Int, count1: Int, count2: Int): Couple<IntPair> {
-      assert(count1 != 0)
-      assert(count2 != 0)
-      return Couple(IntPair(line1, line1 + count1), IntPair(line2, line2 + count2))
-    }
+  fun mod(line1: Int, line2: Int, count1: Int, count2: Int): Couple<IntPair> {
+    assert(count1 != 0)
+    assert(count2 != 0)
+    return Couple(IntPair(line1, line1 + count1), IntPair(line2, line2 + count2))
+  }
 
-    fun del(line1: Int, line2: Int, count1: Int): Couple<IntPair> {
-      assert(count1 != 0)
-      return Couple(IntPair(line1, line1 + count1), IntPair(line2, line2))
-    }
+  fun del(line1: Int, line2: Int, count1: Int): Couple<IntPair> {
+    assert(count1 != 0)
+    return Couple(IntPair(line1, line1 + count1), IntPair(line2, line2))
+  }
 
-    fun ins(line1: Int, line2: Int, count2: Int): Couple<IntPair> {
-      assert(count2 != 0)
-      return Couple(IntPair(line1, line1), IntPair(line2, line2 + count2))
-    }
+  fun ins(line1: Int, line2: Int, count2: Int): Couple<IntPair> {
+    assert(count2 != 0)
+    return Couple(IntPair(line1, line1), IntPair(line2, line2 + count2))
   }
 }

@@ -15,7 +15,16 @@
  */
 package com.intellij.diff.comparison
 
-class WordMergeComparisonUtilTest : ComparisonUtilTestBase() {
+import com.intellij.diff.comparison.ComparisonTestUtil.words
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class WordMergeComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSimple() {
     words {
       ("" - "" - "")
@@ -76,6 +85,7 @@ class WordMergeComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testNewlines() {
     words {
       ("i" - "i_" - "_i")

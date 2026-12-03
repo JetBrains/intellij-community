@@ -1,20 +1,31 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
-import com.intellij.diff.comparison.ComparisonUtilTestBase.Companion.convertLineFragments
-import com.intellij.diff.comparison.ComparisonUtilTestBase.Companion.del
-import com.intellij.diff.comparison.ComparisonUtilTestBase.Companion.ins
-import com.intellij.diff.comparison.ComparisonUtilTestBase.Companion.mod
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertOrderedEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.comparison.ComparisonTestUtil.convertLineFragments
+import com.intellij.diff.comparison.ComparisonTestUtil.del
+import com.intellij.diff.comparison.ComparisonTestUtil.ins
+import com.intellij.diff.comparison.ComparisonTestUtil.mod
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.diff.util.Range
 import com.intellij.openapi.util.Couple
 import com.intellij.openapi.util.TextRange
+import com.intellij.testFramework.junit5.fixture.TestFixtures
 import com.intellij.util.IntPair
+import org.junit.jupiter.api.Test as JupiterTest
 import java.util.BitSet
 
-class IgnoreComparisonUtilTest : DiffTestCase() {
+@TestFixtures
+class IgnoreComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @JupiterTest
   fun testSimple() {
     Test("", "",
          "", "",
@@ -57,6 +68,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun testSpaces() {
     Test("X Y Z", "A B Z",
          "++   ", "++   ",
@@ -114,6 +126,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun testTrim() {
     Test("A B_", "",
          "    ", "",
@@ -161,6 +174,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun testLines() {
     Test("X_", "X_Y_",
          "  ", "    ",
@@ -262,6 +276,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun testTrimLines() {
     Test("X_W_Y_W_Z", "X_B_Z",
          " +++ +++ ", " + + ",
@@ -294,6 +309,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun testNoInnerChanges() {
     Test("X_W_Y_W_Z", "X_B_Z",
          " +++ +++ ", " + + ",
@@ -332,6 +348,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
   }
 
 
+  @JupiterTest
   fun `test trim vs trimExpand for inner ranges`() {
     Test("X M Y Z", "A B Y C",
          "+     +", "+     +",
@@ -360,6 +377,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun `test Java samples`() {
     Test("System . out.println(\"Hello world\");", "System.out.println(\"Hello world\");",
          "      + +            .            .   ", "                   .            .   ",
@@ -418,6 +436,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun `test Java bad samples`() {
     //TODO
 
@@ -437,6 +456,7 @@ class IgnoreComparisonUtilTest : DiffTestCase() {
       .run()
   }
 
+  @JupiterTest
   fun `test explicit blocks`() {
     Test("X_a_Y_b_Z", "X_a 1 c_Y_b 1 c_Z",
          "         ", "   +++     +++   ",

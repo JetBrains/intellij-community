@@ -15,7 +15,20 @@
  */
 package com.intellij.diff.comparison
 
-class LineComparisonUtilTest : ComparisonUtilTestBase() {
+import com.intellij.diff.comparison.ComparisonTestUtil.del
+import com.intellij.diff.comparison.ComparisonTestUtil.ins
+import com.intellij.diff.comparison.ComparisonTestUtil.lines
+import com.intellij.diff.comparison.ComparisonTestUtil.mod
+import com.intellij.diff.comparison.ComparisonTestUtil.splitter
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class LineComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testEqualStrings() {
     lines {
       ("" - "")
@@ -48,6 +61,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testTrivialCases() {
     lines {
       ("x_" - "y_")
@@ -98,6 +112,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testSimpleCases() {
     lines {
       ("x_z" - "y_z")
@@ -142,6 +157,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testEmptyLastLine() {
     lines {
       ("x_" - "")
@@ -168,6 +184,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testWhitespaceOnlyChanges() {
     lines {
       ("x " - " x")
@@ -213,6 +230,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testAlgorithmSpecific() {
     lines {
       ("x_y_z_AAAAA" - "AAAAA_x_y_z")
@@ -240,6 +258,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testNonDeterministicCases() {
     lines {
       ("" - "__")
@@ -254,6 +273,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - shifted similar lines should be matched as a single change, not insertion-deletion`() {
     lines {
       (" X_  X" - "  X_   X")
@@ -262,6 +282,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test prefer chunks bounded by empty line`() {
     lines {
       ("A_B_o_o_Y_Z_ _A_B_z_z_Y_Z" - "A_B_o_o_Y_Z_ _A_B_u_u_Y_Z_ _A_B_z_z_Y_Z")
@@ -288,6 +309,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test prefer chunks bounded by short line`() {
     lines {
       ("A====_B====_o====_o====_Y====_Z====_!_A====_B====_z====_z====_Y====_Z====" -
@@ -314,6 +336,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test prefer chunks bounded by empty line - using inserted content`() {
     lines {
       ("e_x_A_B_z" - "x_A_B_ _q_A_B_z")
@@ -322,6 +345,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test prefer smaller amount of chunks`() {
     lines {
       ("X_A_X_Y_" - "X_Y_")
@@ -345,6 +369,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - can trim chunks after 'compareTwoSteps'`() {
     lines {
       ("q__7_ 6_ 7" - "_7")
@@ -353,6 +378,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - can trim chunks after 'optimizeLineChunks'`() {
     lines {
       ("A=====_ B=====_ }_}_B=====_" - "A=====_ }_}_B=====_")
@@ -361,6 +387,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test bad cases caused by 'compareTwoStep' logic`() {
     lines {
       ("x_!" - "!_x_y")
@@ -395,6 +422,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test bad cases caused by 'compareSmart' logic`() {
     lines {
       ("A=====_ B=====_ }_}_B=====" - "A=====_ }_}_B=====")
@@ -412,6 +440,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test trim changed blocks after second step correction`() {
     lines {
       ("====}_==== }_Y_====}" - "====}_Y_====}")
@@ -421,6 +450,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test second step correction processes all confusing lines`() {
     lines {
       ("====}_==== }_Y_==== }_====}" - "==== }_Y_==== }")
@@ -429,6 +459,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test ignore whitespace policy does not applies two-step correction`() {
     lines {
       ("1_ _  1" - "  1")
@@ -451,6 +482,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - second step correction should be performed if there are no ambiguous matchings`() {
     lines {
       ("}_ }" - " }_}")
@@ -474,6 +506,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - second step with too many possible matchings`() {
     lines {
       (" X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_ X" - "X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X_X ")
@@ -483,6 +516,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - second step correction should search for matchings in its prefix`() {
     lines {
       ("Z_X_Z_X __Y" - "X__Y")
@@ -500,6 +534,7 @@ class LineComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test regression - multiple similar braces nearby`() {
     // IDEA-111712
     lines {

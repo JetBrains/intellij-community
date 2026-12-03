@@ -1,7 +1,7 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.testFramework.junit5.TestApplication
@@ -160,10 +160,10 @@ class LineStatusTrackerRevertAutoTest {
         UIUtil.dispatchAllInvocationEvents()
       }
       catch (e: Throwable) {
-        println("Text: " + DiffTestCase.textToReadableFormat(initial))
-        println("Vcs: " + DiffTestCase.textToReadableFormat(initialVcs))
-        println("New Text: " + DiffTestCase.textToReadableFormat(newText))
-        println("New Vcs: " + DiffTestCase.textToReadableFormat(newTextVcs))
+        println("Text: " + DiffTestUtil.textToReadableFormat(initial))
+        println("Vcs: " + DiffTestUtil.textToReadableFormat(initialVcs))
+        println("New Text: " + DiffTestUtil.textToReadableFormat(newText))
+        println("New Vcs: " + DiffTestUtil.textToReadableFormat(newTextVcs))
         println("Seed: $seed")
         println("TestRuns: $testRuns")
         println("TextLength: $textLength")

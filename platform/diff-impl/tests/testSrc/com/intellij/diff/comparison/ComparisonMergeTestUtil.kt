@@ -1,7 +1,17 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.CANCELLATION
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.Trio
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertOrderedEquals
+import com.intellij.diff.DiffTestUtil.assertSetsEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.parseLineMatching
+import com.intellij.diff.DiffTestUtil.parseMatching
+import com.intellij.diff.DiffTestUtil.parseSource
 import com.intellij.diff.fragments.MergeLineFragment
 import com.intellij.diff.util.MergeRange
 import com.intellij.diff.util.ThreeSide
@@ -9,9 +19,18 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.util.Couple
 import com.intellij.util.IntPair
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Assertions.assertNull
 import java.util.BitSet
 
-abstract class ComparisonMergeUtilTestBase : DiffTestCase() {
+/**
+ * The test DSL of the three-side comparison tests, and their checks.
+ *
+ * A test class imports the DSL functions by name, for example `import com.intellij.diff.comparison.ComparisonMergeTestUtil.lines_diff`.
+ * It also declares `private val diff by diffTestFixture()`.
+ */
+@TestOnly
+internal object ComparisonMergeTestUtil {
   private fun doCharTest(texts: Trio<Document>, expected: List<Change>?, matchings: Trio<BitSet>?) {
     val iterable1 = ByCharRt.compare(texts.data2.charsSequence, texts.data1.charsSequence, CANCELLATION)
     val iterable2 = ByCharRt.compare(texts.data2.charsSequence, texts.data3.charsSequence, CANCELLATION)
@@ -108,7 +127,7 @@ abstract class ComparisonMergeUtilTestBase : DiffTestCase() {
     CHAR, LINE_DIFF, LINE_MERGE
   }
 
-  internal inner class MergeTestBuilder(val type: TestType) {
+  internal class MergeTestBuilder(val type: TestType) {
     private var isExecuted: Boolean = false
 
     private var texts: Trio<Document>? = null

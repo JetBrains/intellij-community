@@ -15,20 +15,29 @@
  */
 package com.intellij.diff.tools.fragmented
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
 import com.intellij.diff.comparison.ComparisonPolicy
 import com.intellij.diff.comparison.iterables.DiffIterable
 import com.intellij.diff.comparison.iterables.DiffIterableUtil
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.fragments.LineFragmentImpl
 import com.intellij.diff.util.LineRange
 import com.intellij.diff.util.Range
 import com.intellij.diff.util.Side
 import com.intellij.openapi.editor.impl.DocumentImpl
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test as JupiterTest
 import java.util.BitSet
 
-class UnifiedFragmentBuilderTest : DiffTestCase() {
+@TestFixtures
+class UnifiedFragmentBuilderTest {
+  private val diff by diffTestFixture()
+
+  @JupiterTest
   fun testSimple() {
     Test("", "",
          ".",
@@ -131,6 +140,7 @@ class UnifiedFragmentBuilderTest : DiffTestCase() {
       .runRight()
   }
 
+  @JupiterTest
   fun testNonFair() {
     Test("A_B", "",
          "A_B",
@@ -296,7 +306,7 @@ class UnifiedFragmentBuilderTest : DiffTestCase() {
           if (left) leftSet.set(index)
           else if (right) rightSet.set(index)
           else if (unchanged) unchangedSet.set(index)
-          else TestCase.fail()
+          else Assertions.fail<Nothing>()
         }
       }
 
@@ -352,7 +362,7 @@ class UnifiedFragmentBuilderTest : DiffTestCase() {
       for (i in -5..lineCount + 5) {
         val line = convertor.convert(i)
         if (line != -1) {
-          if (result[line]) TestCase.fail()
+          if (result[line]) Assertions.fail<Nothing>()
           result.set(line)
         }
       }

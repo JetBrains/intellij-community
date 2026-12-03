@@ -20,6 +20,7 @@ import java.util.BitSet
 import java.util.Random
 import java.util.concurrent.atomic.AtomicLong
 
+@Deprecated("Use diffTestFixture() and DiffTestUtil with JUnit 6")
 abstract class DiffTestCase : TestCase() {
   private val DEFAULT_CHAR_COUNT = 12
   private val DEFAULT_CHAR_TABLE: List<String> = listOf("\n", "\n", "\t", " ", " ", ".", "<", "!")

@@ -15,7 +15,22 @@
  */
 package com.intellij.diff.comparison
 
-class WordComparisonUtilTest : ComparisonUtilTestBase() {
+import com.intellij.diff.DiffTestUtil.chFace
+import com.intellij.diff.DiffTestUtil.chGun
+import com.intellij.diff.DiffTestUtil.chMan
+import com.intellij.diff.DiffTestUtil.chSmile
+import com.intellij.diff.comparison.ComparisonTestUtil.del
+import com.intellij.diff.comparison.ComparisonTestUtil.lines_inner
+import com.intellij.diff.comparison.ComparisonTestUtil.words
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class WordComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSimpleCases() {
     lines_inner {
       ("x z" - "y z")
@@ -89,6 +104,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testPunctuation() {
     lines_inner {
       (" x.z.x " - "x..x")
@@ -163,6 +179,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testOldDiffBug() {
     lines_inner {
       ("x'y'>" - "x'>")
@@ -189,6 +206,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testWhitespaceOnlyChanges() {
     lines_inner {
       ("x  =z" - "x=  z")
@@ -205,6 +223,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testNewlines() {
     lines_inner {
       (" x _ y _ z " - "x z")
@@ -260,6 +279,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testFixedBugs() {
     lines_inner {
       (".! " - ".  y!")
@@ -286,6 +306,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testInnerWhitespaces() {
     lines_inner {
       ("<< x >>" - "<.<>.>")
@@ -324,6 +345,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testAlgorithmSpecific() {
     // prefer words over punctuation
     lines_inner {
@@ -397,6 +419,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test trailing punctuation`() {
     lines_inner {
       ("X = { };" - "X = { _ };")
@@ -414,6 +437,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun `test legacy cases from ByWordTest`() {
     lines_inner {
       ("abc def, 123" - "ab def, 12")
@@ -488,6 +512,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testEmptyRangePositions() {
     lines_inner {
       ("x? y" - "x y")
@@ -504,6 +529,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testContinuousScript() {
     words {
       ("ABCD" - "DABC")
@@ -542,6 +568,7 @@ class WordComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testHighSurrogates() {
     words {
       ("$chSmile$chGun$chMan$chFace" - "$chGun$chMan$chFace$chSmile")

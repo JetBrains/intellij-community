@@ -15,7 +15,24 @@
  */
 package com.intellij.diff.comparison
 
-class CharComparisonUtilTest : ComparisonUtilTestBase() {
+import com.intellij.diff.DiffTestUtil.chFace
+import com.intellij.diff.DiffTestUtil.chGun
+import com.intellij.diff.DiffTestUtil.chMan
+import com.intellij.diff.DiffTestUtil.chSmile
+import com.intellij.diff.comparison.ComparisonTestUtil.chars
+import com.intellij.diff.comparison.ComparisonTestUtil.chars_raw
+import com.intellij.diff.comparison.ComparisonTestUtil.chars_smart
+import com.intellij.diff.comparison.ComparisonTestUtil.del
+import com.intellij.diff.comparison.ComparisonTestUtil.ins
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class CharComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testEqualStrings() {
     chars {
       ("" - "")
@@ -60,6 +77,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testTrivialCases() {
     chars {
       ("x" - "")
@@ -106,6 +124,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testSimpleCases() {
     chars {
       ("xyx" - "xxx")
@@ -150,6 +169,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testWhitespaceChangesOnly() {
     chars {
       (" x y z " - "xyz")
@@ -196,6 +216,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testWhitespaceChanges() {
     chars {
       (" x " - "z")
@@ -242,6 +263,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testIgnoreInnerWhitespaces() {
     chars {
       ("x z y" - "xmn")
@@ -301,6 +323,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testEmptyRangePositions() {
     chars {
       ("x y" - "x zy")
@@ -351,6 +374,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testAlgorithmSpecific() {
     // This is a strange example: "ignore whitespace" produces lesser matching, than "Default".
     // This is fine, as the main goal of "ignore whitespaces" is to reduce 'noise' of diff, and 1 change is better than 3 changes
@@ -363,6 +387,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testNonDeterministicCases() {
     chars {
       ("x" - "  ")
@@ -404,6 +429,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testTwoSteps() {
     chars_smart {
       ("  a" - "a  ")
@@ -442,6 +468,7 @@ class CharComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testHighSurrogates() {
     chars {
       (chSmile - chSmile)

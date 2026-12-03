@@ -15,45 +15,60 @@
  */
 package com.intellij.openapi.diff.impl.settings
 
-import com.intellij.diff.HeavyDiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.tools.simple.SimpleThreesideDiffViewer
 import com.intellij.diff.util.TextDiffType
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.markup.RangeHighlighter
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
 
-class DiffColorSettingsTest : HeavyDiffTestCase() {
-  fun testChanges() {
-    var panel: DiffPreviewPanel? = null
-    try {
-      panel = DiffPreviewPanel()
-      val viewer = panel.testGetViewer()
-      viewer.rediff()
+@TestApplication
+class DiffColorSettingsTest {
+  private val diff by diffTestFixture()
 
-      assertEquals(viewer.changes.size, 6)
-      assertContainsRange(viewer, TextDiffType.MODIFIED)
-      assertContainsRange(viewer, TextDiffType.INSERTED)
-      assertContainsRange(viewer, TextDiffType.DELETED)
-      assertContainsRange(viewer, TextDiffType.CONFLICT)
+  @Test
+  fun testChanges(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      var panel: DiffPreviewPanel? = null
+      try {
+        panel = DiffPreviewPanel()
+        val viewer = panel.testGetViewer()
+        viewer.rediff()
 
-      assertContainsBackgroundColor(viewer, TextDiffType.MODIFIED, true)
-      assertContainsBackgroundColor(viewer, TextDiffType.INSERTED, true)
-      assertContainsBackgroundColor(viewer, TextDiffType.DELETED, true)
-      assertContainsBackgroundColor(viewer, TextDiffType.CONFLICT, true)
+        assertEquals(viewer.changes.size, 6)
+        assertContainsRange(viewer, TextDiffType.MODIFIED)
+        assertContainsRange(viewer, TextDiffType.INSERTED)
+        assertContainsRange(viewer, TextDiffType.DELETED)
+        assertContainsRange(viewer, TextDiffType.CONFLICT)
 
-      assertContainsBackgroundColor(viewer, TextDiffType.MODIFIED, false)
-      assertContainsBackgroundColor(viewer, TextDiffType.INSERTED, false)
-      assertContainsBackgroundColor(viewer, TextDiffType.DELETED, false)
-      assertContainsBackgroundColor(viewer, TextDiffType.CONFLICT, false)
+        assertContainsBackgroundColor(viewer, TextDiffType.MODIFIED, true)
+        assertContainsBackgroundColor(viewer, TextDiffType.INSERTED, true)
+        assertContainsBackgroundColor(viewer, TextDiffType.DELETED, true)
+        assertContainsBackgroundColor(viewer, TextDiffType.CONFLICT, true)
 
-      assertContainsMarkerColor(viewer, TextDiffType.MODIFIED)
-      assertContainsMarkerColor(viewer, TextDiffType.INSERTED)
-      assertContainsMarkerColor(viewer, TextDiffType.DELETED)
-      assertContainsMarkerColor(viewer, TextDiffType.CONFLICT)
+        assertContainsBackgroundColor(viewer, TextDiffType.MODIFIED, false)
+        assertContainsBackgroundColor(viewer, TextDiffType.INSERTED, false)
+        assertContainsBackgroundColor(viewer, TextDiffType.DELETED, false)
+        assertContainsBackgroundColor(viewer, TextDiffType.CONFLICT, false)
 
-      assertContainsFoldedFragment(viewer)
-    }
-    finally {
-      panel?.disposeUIResources()
+        assertContainsMarkerColor(viewer, TextDiffType.MODIFIED)
+        assertContainsMarkerColor(viewer, TextDiffType.INSERTED)
+        assertContainsMarkerColor(viewer, TextDiffType.DELETED)
+        assertContainsMarkerColor(viewer, TextDiffType.CONFLICT)
+
+        assertContainsFoldedFragment(viewer)
+      }
+      finally {
+        panel?.disposeUIResources()
+      }
     }
   }
 

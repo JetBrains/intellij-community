@@ -1,7 +1,17 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.comparison
 
-class LineComparisonMergeUtilTest : ComparisonMergeUtilTestBase() {
+import com.intellij.diff.comparison.ComparisonMergeTestUtil.lines_diff
+import com.intellij.diff.comparison.ComparisonMergeTestUtil.lines_merge
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class LineComparisonMergeUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSimpleCases() {
     lines_merge {
       ("" - "" - "")
@@ -61,6 +71,7 @@ class LineComparisonMergeUtilTest : ComparisonMergeUtilTestBase() {
     }
   }
 
+  @Test
   fun testIgnoreWhitespaces() {
     lines_diff {
       ("x_ y _z" - "x_y_z" - "x_  y_  z")

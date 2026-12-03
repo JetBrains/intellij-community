@@ -15,7 +15,19 @@
  */
 package com.intellij.diff.comparison
 
-class SplitComparisonUtilTest : ComparisonUtilTestBase() {
+import com.intellij.diff.comparison.ComparisonTestUtil.del
+import com.intellij.diff.comparison.ComparisonTestUtil.ins
+import com.intellij.diff.comparison.ComparisonTestUtil.mod
+import com.intellij.diff.comparison.ComparisonTestUtil.splitter
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class SplitComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSplitter() {
     splitter {
       ("x" - "z")
@@ -93,6 +105,7 @@ class SplitComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testSquash() {
     splitter(squash = true) {
       ("x" - "z")
@@ -122,6 +135,7 @@ class SplitComparisonUtilTest : ComparisonUtilTestBase() {
     }
   }
 
+  @Test
   fun testTrim() {
     splitter(trim = true) {
       ("_" - "     _    ")

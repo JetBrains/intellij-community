@@ -2,12 +2,16 @@
 package com.intellij.diff.merge
 
 import com.intellij.diff.DiffContentFactoryImpl
-import com.intellij.diff.HeavyDiffTestCase
+import com.intellij.diff.DiffTestUtil.Trio
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertFalse
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.parseSource
 import com.intellij.diff.contents.DocumentContent
-import com.intellij.diff.merge.MergeTestBase.SidesState.BOTH
-import com.intellij.diff.merge.MergeTestBase.SidesState.LEFT
-import com.intellij.diff.merge.MergeTestBase.SidesState.NONE
-import com.intellij.diff.merge.MergeTestBase.SidesState.RIGHT
+import com.intellij.diff.merge.MergeTestFixture.SidesState.BOTH
+import com.intellij.diff.merge.MergeTestFixture.SidesState.LEFT
+import com.intellij.diff.merge.MergeTestFixture.SidesState.NONE
+import com.intellij.diff.merge.MergeTestFixture.SidesState.RIGHT
 import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.diff.tools.util.base.TextDiffSettingsHolder.TextDiffSettings
 import com.intellij.diff.util.DiffUtil
@@ -19,6 +23,7 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
@@ -29,9 +34,45 @@ import com.intellij.openapi.util.Couple
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.TestOnly
+import kotlin.time.Duration.Companion.minutes
 
-abstract class MergeTestBase : HeavyDiffTestCase() {
+/**
+ * Gives each test a [MergeTestFixture] on the project of [projectFixture].
+ *
+ * Declare `projectFixture(openAfterCreation = true)` as an instance property, so that each test gets a new opened project.
+ * Also declare `diffTestFixture()` in the test class.
+ */
+@TestOnly
+fun mergeTestFixture(projectFixture: TestFixture<Project>): TestFixture<MergeTestFixture> = testFixture {
+  initialized(MergeTestFixture(projectFixture.init())) {}
+}
+
+/**
+ * Waits on the EDT until the first rediff of the viewer ends.
+ */
+@TestOnly
+fun MergeThreesideViewer.waitWhileRediff() {
+  PlatformTestUtil.waitWithEventsDispatching(
+    "Rediff did not finish in time",
+    { isInitialRediffFinished },
+    2
+  )
+}
+
+/**
+ * Opens a merge viewer on the EDT for a test and gives the test a [TestBuilder] to drive and check it.
+ * Get it from [mergeTestFixture].
+ */
+@TestOnly
+class MergeTestFixture internal constructor(private val project: Project) {
+
   fun doTest1(left: String, base: String, right: String, f: TestBuilder.() -> Unit) {
     doTest(left, base, right, 1, f)
   }
@@ -63,42 +104,38 @@ abstract class MergeTestBase : HeavyDiffTestCase() {
     left: String, base: String, right: String, changesCount: Int, policy: IgnorePolicy,
     conflictType: ConflictType, f: TestBuilder.() -> Unit,
   ) {
-    val contentFactory = DiffContentFactoryImpl()
-    val leftContent: DocumentContent = contentFactory.create(parseSource(left))
-    val baseContent: DocumentContent = contentFactory.create(parseSource(base))
-    val rightContent: DocumentContent = contentFactory.create(parseSource(right))
-    val outputContent: DocumentContent = contentFactory.create(parseSource(""))
-    outputContent.document.setReadOnly(false)
+    timeoutRunBlocking(timeout = 1.minutes) {
+      withContext(Dispatchers.EDT) {
+        val contentFactory = DiffContentFactoryImpl()
+        val leftContent: DocumentContent = contentFactory.create(parseSource(left))
+        val baseContent: DocumentContent = contentFactory.create(parseSource(base))
+        val rightContent: DocumentContent = contentFactory.create(parseSource(right))
+        val outputContent: DocumentContent = contentFactory.create(parseSource(""))
+        outputContent.document.setReadOnly(false)
 
-    val context = MockMergeContext(project)
-    val request = MockMergeRequest(leftContent, baseContent, rightContent, outputContent, conflictType)
+        val context = MockMergeContext(project)
+        val request = MockMergeRequest(leftContent, baseContent, rightContent, outputContent, conflictType)
 
-    val settings = TextDiffSettings()
-    settings.ignorePolicy = policy
-    context.putUserData(TextDiffSettings.KEY, settings)
+        val settings = TextDiffSettings()
+        settings.ignorePolicy = policy
+        context.putUserData(TextDiffSettings.KEY, settings)
 
-    val viewer = TextMergeTool.INSTANCE.createComponent(context, request) as TextMergeViewer
-    try {
-      val toolbar = viewer.init()
-      viewer.viewer.rediff()
-      viewer.viewer.waitWhileRediff()
-      UIUtil.dispatchAllInvocationEvents()
+        val viewer = TextMergeTool.INSTANCE.createComponent(context, request) as TextMergeViewer
+        try {
+          val toolbar = viewer.init()
+          viewer.viewer.rediff()
+          viewer.viewer.waitWhileRediff()
+          UIUtil.dispatchAllInvocationEvents()
 
-      val builder = TestBuilder(viewer, toolbar.toolbarActions ?: emptyList())
-      builder.assertChangesCount(changesCount)
-      builder.f()
+          val builder = TestBuilder(viewer, toolbar.toolbarActions ?: emptyList())
+          builder.assertChangesCount(changesCount)
+          builder.f()
+        }
+        finally {
+          Disposer.dispose(viewer)
+        }
+      }
     }
-    finally {
-      Disposer.dispose(viewer)
-    }
-  }
-
-  fun MergeThreesideViewer.waitWhileRediff() {
-    PlatformTestUtil.waitWithEventsDispatching(
-      "Rediff did not finish in time",
-      { isInitialRediffFinished },
-      2
-    )
   }
 
   inner class TestBuilder(val mergeViewer: TextMergeViewer, private val actions: List<AnAction>) {
@@ -109,7 +146,7 @@ abstract class MergeTestBase : HeavyDiffTestCase() {
     val document: Document = editor.document
 
     private val textEditor = TextEditorProvider.getInstance().getTextEditor(editor)
-    private val undoManager = UndoManager.getInstance(project!!)
+    private val undoManager = UndoManager.getInstance(project)
 
     fun change(num: Int): TextMergeChange {
       if (changes.size < num) throw Exception("changes: ${changes.size}, index: $num")

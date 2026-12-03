@@ -32,15 +32,28 @@ package com.intellij.diff.util
 
 import com.intellij.diff.DiffRequestFactoryImpl
 import com.intellij.diff.DiffRequestFactoryImpl.DIFF_TITLE_SEPARATOR
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertOrderedEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.createFilePath
+import com.intellij.diff.DiffTestUtil.textToReadableFormat
 import com.intellij.diff.comparison.ComparisonPolicy
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.openapi.diff.DiffBundle
 import com.intellij.openapi.editor.impl.DocumentImpl
+import com.intellij.testFramework.junit5.fixture.TestFixtures
 import com.intellij.util.containers.ContainerUtil
+import org.junit.jupiter.api.Test
 import java.io.File
 
-class DiffUtilTest : DiffTestCase() {
+@TestFixtures
+class DiffUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun `test getSortedIndexes`() {
     fun <T> doTest(vararg values: T, comparator: (T, T) -> Int) {
       val list = values.toList()
@@ -66,6 +79,7 @@ class DiffUtilTest : DiffTestCase() {
     doTest(1, 3, 5, 7, 8, 6, 4, 2) { v1, v2 -> v2 - v1 }
   }
 
+  @Test
   fun `test merge conflict partially resolved confirmation message`() {
     fun doTest(changes: Int, conflicts: Int, expected: String) {
       val actual = DiffBundle.message("merge.dialog.apply.partially.resolved.changes.confirmation.message", changes, conflicts)
@@ -85,6 +99,7 @@ class DiffUtilTest : DiffTestCase() {
     doTest(2, 3, "There are 2 changes and 3 conflicts left")
   }
 
+  @Test
   fun `test diff content titles`() {
     fun doTest(path: String, expected: String) {
       val filePath = createFilePath(path)
@@ -103,6 +118,7 @@ class DiffUtilTest : DiffTestCase() {
     doTest("/path/to/dir/", "/path/to/dir")
   }
 
+  @Test
   fun `test diff request titles`() {
     fun doTest(path1: String, path2: String, expected: String) {
       val filePath1 = createFilePath(path1)
@@ -131,13 +147,14 @@ class DiffUtilTest : DiffTestCase() {
     doTest("/path/to/dir1/", "/path/to_another/file2.txt", "dir1/ - file2.txt (/path/to - /path/to_another)")
   }
 
+  @Test
   fun `test applyModification`() {
     val runs = 10000
     val textLength = 30
 
-    doAutoTest(System.currentTimeMillis(), runs) {
-      val text1 = generateText(textLength)
-      val text2 = generateText(textLength)
+    diff.doAutoTest(System.currentTimeMillis(), runs) {
+      val text1 = diff.generateText(textLength)
+      val text2 = diff.generateText(textLength)
 
       val lineOffsets1 = LineOffsetsUtil.create(text1)
       val lineOffsets2 = LineOffsetsUtil.create(text2)
@@ -157,6 +174,7 @@ class DiffUtilTest : DiffTestCase() {
     }
   }
 
+  @Test
   fun `test getLines`() {
     fun doTest(text: String, expectedLines: List<String>) {
       val document = DocumentImpl(text)

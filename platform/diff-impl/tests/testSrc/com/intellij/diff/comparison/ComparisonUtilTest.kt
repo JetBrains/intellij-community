@@ -1,10 +1,21 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.parseSource
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
 import com.intellij.util.IntPair
+import org.junit.jupiter.api.Test
 
-class ComparisonUtilTest : DiffTestCase() {
+@TestFixtures
+class ComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testTrimEquals() {
     doTestTrim(true, "", "")
     doTestTrim(true, "", "   ")
@@ -46,6 +57,7 @@ class ComparisonUtilTest : DiffTestCase() {
     doTestTrim(false, "xyx", "xYx")
   }
 
+  @Test
   fun testLineFragment() {
     doTestLineFragment(
       "", "x",

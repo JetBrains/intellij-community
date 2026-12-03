@@ -15,8 +15,20 @@
  */
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
-import com.intellij.diff.HeavyDiffTestCase
+import com.intellij.diff.DiffTestFixture.DebugData
+import com.intellij.diff.DiffTestUtil.CANCELLATION
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertEqualsCharSequences
+import com.intellij.diff.DiffTestUtil.assertFalse
+import com.intellij.diff.DiffTestUtil.assertNotEqualsCharSequences
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.compareExplicitBlocks
+import com.intellij.diff.DiffTestUtil.getLineCount
+import com.intellij.diff.DiffTestUtil.isEqualsCharSequences
+import com.intellij.diff.DiffTestUtil.textToReadableFormat
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.fragments.DiffFragment
 import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.fragments.MergeLineFragment
@@ -32,44 +44,58 @@ import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.util.Couple
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ex.createRanges
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 import java.util.BitSet
 
-class ComparisonUtilAutoTest : HeavyDiffTestCase() {
+@TestApplication
+class ComparisonUtilAutoTest {
+  private val diff by diffTestFixture()
+
   val RUNS = 30
   val MAX_LENGTH = 300
 
+  @Test
   fun testChar() {
     doTestChar(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testWord() {
     doTestWord(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testLine() {
     doTestLine(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testLineSquashed() {
     doTestLineSquashed(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testLineTrimSquashed() {
     doTestLineTrimSquashed(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testWordsFirst() {
     doTestWordsFirst(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testExplicitBlocks() {
     doTestExplicitBlocks(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testMerge() {
     doTestMerge(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
 
+  @Test
   fun testThreeWayDiff() {
     doTestThreeWayDiff(System.currentTimeMillis(), RUNS, MAX_LENGTH)
   }
@@ -261,7 +287,7 @@ class ComparisonUtilAutoTest : HeavyDiffTestCase() {
 
   private fun doTest(seed: Long, runs: Int, maxLength: Int,
                      ignorePolicies: List<ComparisonPolicy>, fragmentsPolicies: List<InnerFragmentsPolicy>,
-                     test: (Document, Document, ComparisonPolicy, InnerFragmentsPolicy, DiffTestCase.DebugData) -> Unit) {
+                     test: (Document, Document, ComparisonPolicy, InnerFragmentsPolicy, DebugData) -> Unit) {
     doTest(seed, runs, maxLength, ignorePolicies) { text1, text2, ignorePolicy, debugData ->
       for (fragmentsPolicy in fragmentsPolicies) {
         debugData.put("Inner Policy", fragmentsPolicy)
@@ -272,7 +298,7 @@ class ComparisonUtilAutoTest : HeavyDiffTestCase() {
 
   private fun doTest(seed: Long, runs: Int, maxLength: Int,
                      ignorePolicies: List<ComparisonPolicy>,
-                     test: (Document, Document, ComparisonPolicy, DiffTestCase.DebugData) -> Unit) {
+                     test: (Document, Document, ComparisonPolicy, DebugData) -> Unit) {
     doTest(seed, runs, maxLength) { text1, text2, debugData ->
       for (ignorePolicy in ignorePolicies) {
         debugData.put("Ignore Policy", ignorePolicy)
@@ -282,15 +308,15 @@ class ComparisonUtilAutoTest : HeavyDiffTestCase() {
   }
 
   private fun doTest(seed: Long, runs: Int, maxLength: Int,
-                     test: (Document, Document, DiffTestCase.DebugData) -> Unit) {
-    doAutoTest(seed, runs) { debugData ->
+                     test: (Document, Document, DebugData) -> Unit) {
+    diff.doAutoTest(seed, runs) { debugData ->
       debugData.put("MaxLength", maxLength)
 
       for (useHighSurrogates in listOf(true, false)) {
         debugData.put("High Surrogates", useHighSurrogates)
 
-        val text1 = DocumentImpl(generateText(maxLength, useHighSurrogates))
-        val text2 = DocumentImpl(generateText(maxLength, useHighSurrogates))
+        val text1 = DocumentImpl(diff.generateText(maxLength, useHighSurrogates))
+        val text2 = DocumentImpl(diff.generateText(maxLength, useHighSurrogates))
 
         debugData.put("Text1", textToReadableFormat(text1.charsSequence))
         debugData.put("Text2", textToReadableFormat(text2.charsSequence))
@@ -301,16 +327,16 @@ class ComparisonUtilAutoTest : HeavyDiffTestCase() {
   }
 
   private fun doTest3(seed: Long, runs: Int, maxLength: Int, policies: List<ComparisonPolicy>,
-                      test: (Document, Document, Document, ComparisonPolicy, DiffTestCase.DebugData) -> Unit) {
-    doAutoTest(seed, runs) { debugData ->
+                      test: (Document, Document, Document, ComparisonPolicy, DebugData) -> Unit) {
+    diff.doAutoTest(seed, runs) { debugData ->
       debugData.put("MaxLength", maxLength)
 
       for (useHighSurrogates in listOf(true, false)) {
         debugData.put("High Surrogates", useHighSurrogates)
 
-        val text1 = DocumentImpl(generateText(maxLength, useHighSurrogates))
-        val text2 = DocumentImpl(generateText(maxLength, useHighSurrogates))
-        val text3 = DocumentImpl(generateText(maxLength, useHighSurrogates))
+        val text1 = DocumentImpl(diff.generateText(maxLength, useHighSurrogates))
+        val text2 = DocumentImpl(diff.generateText(maxLength, useHighSurrogates))
+        val text3 = DocumentImpl(diff.generateText(maxLength, useHighSurrogates))
 
         debugData.put("Text1", textToReadableFormat(text1.charsSequence))
         debugData.put("Text2", textToReadableFormat(text2.charsSequence))
@@ -696,7 +722,7 @@ class ComparisonUtilAutoTest : HeavyDiffTestCase() {
       if (countNonWhitespaceCharacters(line2) <= ComparisonUtil.getUnimportantLineCharCount()) return
     }
 
-    assertFalse("\"$line1\" vs \"$line2\"", MANAGER.isEquals(line1, line2, policy))
+    assertFalse(MANAGER.isEquals(line1, line2, policy), "\"$line1\" vs \"$line2\"")
   }
 
   private fun countNonWhitespaceCharacters(line: CharSequence): Int {

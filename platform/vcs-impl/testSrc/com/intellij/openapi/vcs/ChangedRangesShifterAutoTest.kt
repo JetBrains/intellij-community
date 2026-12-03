@@ -2,21 +2,29 @@
 package com.intellij.openapi.vcs
 
 import com.intellij.codeInsight.actions.ChangedRangesShifter
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.textToReadableFormat
 import com.intellij.diff.comparison.ByCharRt
 import com.intellij.diff.comparison.CancellationChecker
 import com.intellij.diff.comparison.iterables.DiffIterableUtil
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
 import com.intellij.util.diff.BitSet
+import org.junit.jupiter.api.Test
 
-class ChangedRangesShifterAutoTest : DiffTestCase() {
+@TestFixtures
+class ChangedRangesShifterAutoTest {
+  private val diff by diffTestFixture()
+
   val RUNS = 30000
   val MAX_LENGTH = 30
 
+  @Test
   fun testRangesShifter() {
-    doAutoTest(System.currentTimeMillis(), RUNS) { debugData ->
-      val text1 = generateText(MAX_LENGTH, 12, emptyList())
-      val text2 = generateText(MAX_LENGTH, 12, emptyList())
-      val text3 = generateText(MAX_LENGTH, 12, emptyList())
+    diff.doAutoTest(System.currentTimeMillis(), RUNS) { debugData ->
+      val text1 = diff.generateText(MAX_LENGTH, 12, emptyList())
+      val text2 = diff.generateText(MAX_LENGTH, 12, emptyList())
+      val text3 = diff.generateText(MAX_LENGTH, 12, emptyList())
 
       debugData.put("Text1", textToReadableFormat(text1))
       debugData.put("Text2", textToReadableFormat(text2))
@@ -38,7 +46,7 @@ class ChangedRangesShifterAutoTest : DiffTestCase() {
 
       val forgotten = BitSet(wereModified.size, wereModified.toLongArray())
       forgotten.andNot(shiftedModified)
-      assertTrue(forgotten.toString(), forgotten.isEmpty)
+      assertTrue(forgotten.isEmpty, forgotten.toString())
     }
   }
 }

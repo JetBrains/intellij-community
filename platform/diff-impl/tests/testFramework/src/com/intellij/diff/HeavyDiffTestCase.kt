@@ -13,6 +13,8 @@ import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
 import com.intellij.testFramework.runInEdtAndWait
 
+@Deprecated("Use projectFixture(openAfterCreation = true), diffTestFixture() and DiffTestUtil with JUnit 6")
+@Suppress("DEPRECATION")
 abstract class HeavyDiffTestCase : DiffTestCase() {
   var projectFixture: IdeaProjectTestFixture? = null
   var project: Project? = null

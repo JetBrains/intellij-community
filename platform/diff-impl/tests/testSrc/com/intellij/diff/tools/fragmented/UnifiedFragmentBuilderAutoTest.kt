@@ -15,8 +15,13 @@
  */
 package com.intellij.diff.tools.fragmented
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertEqualsCharSequences
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.textToReadableFormat
 import com.intellij.diff.comparison.ComparisonPolicy
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.util.DiffUtil
 import com.intellij.diff.util.LineRange
 import com.intellij.diff.util.Side
@@ -24,18 +29,24 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.progress.DumbProgressIndicator
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
 
-class UnifiedFragmentBuilderAutoTest : DiffTestCase() {
+@TestFixtures
+class UnifiedFragmentBuilderAutoTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun test() {
     doTest(System.currentTimeMillis(), 30, 30)
   }
 
   fun doTest(seed: Long, runs: Int, maxLength: Int) {
-    doAutoTest(seed, runs) { debugData ->
+    diff.doAutoTest(seed, runs) { debugData ->
       debugData.put("MaxLength", maxLength)
 
-      val text1 = DocumentImpl(generateText(maxLength))
-      val text2 = DocumentImpl(generateText(maxLength))
+      val text1 = DocumentImpl(diff.generateText(maxLength))
+      val text2 = DocumentImpl(diff.generateText(maxLength))
 
       debugData.put("Text1", textToReadableFormat(text1.charsSequence))
       debugData.put("Text2", textToReadableFormat(text2.charsSequence))

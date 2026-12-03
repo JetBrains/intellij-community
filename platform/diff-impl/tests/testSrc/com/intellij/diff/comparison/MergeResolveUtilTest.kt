@@ -15,9 +15,16 @@
  */
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
 
-class MergeResolveUtilTest : DiffTestCase() {
+@TestFixtures
+class MergeResolveUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSimple() {
     test(
       "",
@@ -55,6 +62,7 @@ class MergeResolveUtilTest : DiffTestCase() {
     )
   }
 
+  @Test
   fun testSameModification() {
     test(
       "x x x",
@@ -78,6 +86,7 @@ class MergeResolveUtilTest : DiffTestCase() {
     )
   }
 
+  @Test
   fun testNonConflictingChanges() {
     test(
       "x x x",
@@ -101,6 +110,7 @@ class MergeResolveUtilTest : DiffTestCase() {
     )
   }
 
+  @Test
   fun testFailure() {
     test(
       "x x x",
@@ -117,6 +127,7 @@ class MergeResolveUtilTest : DiffTestCase() {
     )
   }
 
+  @Test
   fun testNonFailureConflicts() {
     testGreedy(
       "x X x",
@@ -154,6 +165,7 @@ class MergeResolveUtilTest : DiffTestCase() {
     )
   }
 
+  @Test
   fun testConfusingConflicts() {
     // these cases might be a failure as well
 
@@ -195,6 +207,7 @@ class MergeResolveUtilTest : DiffTestCase() {
     )
   }
 
+  @Test
   fun testRegressions() {
     test(
       "i\n",

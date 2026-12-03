@@ -1,16 +1,25 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.diff.comparison
 
-import com.intellij.diff.HeavyDiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.compareExplicitBlocks
+import com.intellij.diff.DiffTestUtil.parseSource
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.fragments.DiffFragmentImpl
 import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.tools.util.base.HighlightPolicy
 import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.diff.util.Range
 import com.intellij.diff.util.Side
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test as JupiterTest
 import java.util.BitSet
 
-class BlocksComparisonUtilTest : HeavyDiffTestCase() {
+@TestApplication
+class BlocksComparisonUtilTest {
+  private val diff by diffTestFixture()
+
+  @JupiterTest
   fun `test simple blocks`() {
     Test("X_a_Y_c_Z", "X_  a__Y__ c_Z")
       .blocks(
@@ -35,6 +44,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .ignore_chunks()
   }
 
+  @JupiterTest
   fun `test changes outside of blocks are ignored`() {
     Test("X_a_Y_c_Z", "N_  a__N__ c_N")
       .blocks(
@@ -51,6 +61,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .default()
   }
 
+  @JupiterTest
   fun `test multiple fragments in a block`() {
     Test("X_a_b_c_Y", "X_a1_ b_c2_Y")
       .blocks(
@@ -69,6 +80,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .ignore_chunks()
   }
 
+  @JupiterTest
   fun `test fragments respect ignore options`() {
     Test("X_a_b_c_Y", "X_a1_ b_c2_Y")
       .blocks(
@@ -104,6 +116,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .ignore_chunks()
   }
 
+  @JupiterTest
   fun `test leading-trailing empty lines`() {
     Test("X_a__Y", "X__y_Y")
       .blocks(
@@ -151,6 +164,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .ignore()
   }
 
+  @JupiterTest
   fun `test inner changes`() {
     Test("X_a_Y", "X_b_Y",
          "  -  ", "  -  ")
@@ -221,6 +235,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .ignore()
   }
 
+  @JupiterTest
   fun `test inner changes for inserted empty line`() {
     Test("X_Y", "X_ _Y",
          "   ", "  -- ")
@@ -250,6 +265,7 @@ class BlocksComparisonUtilTest : HeavyDiffTestCase() {
       .ignore_chunks()
   }
 
+  @JupiterTest
   fun `test inner changes with leading-trailing empty lines`() {
     Test("X_a__Y", "X__y_Y",
          "  --  ", "   -- ")

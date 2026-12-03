@@ -1,25 +1,35 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.diff.impl.patch
 
-import com.intellij.diff.HeavyDiffTestCase
+import com.intellij.diff.DiffTestFixture.DebugData
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.diffTestFixture
 import com.intellij.openapi.diff.impl.patch.IdeaTextPatchBuilder
 import com.intellij.openapi.diff.impl.patch.PatchReader
 import com.intellij.openapi.diff.impl.patch.UnifiedDiffWriter
 import com.intellij.openapi.diff.impl.patch.apply.GenericPatchApplier
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.SimpleContentRevision
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.vcsUtil.VcsUtil
+import org.junit.jupiter.api.Test
 import java.io.StringWriter
 import java.nio.file.Paths
 
-class CreateApplyPatchSymmetryTest : HeavyDiffTestCase() {
+@TestApplication
+class CreateApplyPatchSymmetryTest {
+  private val project by projectFixture(openAfterCreation = true)
+  private val diff by diffTestFixture()
+
   val RUNS = 10000
   val TEXT_SIZE = 100
 
+  @Test
   fun testPatches() {
-    doAutoTest(System.currentTimeMillis(), RUNS) { debugData ->
-      val text1 = generateText(TEXT_SIZE)
-      val text2 = generateText(TEXT_SIZE)
+    diff.doAutoTest(System.currentTimeMillis(), RUNS) { debugData ->
+      val text1 = diff.generateText(TEXT_SIZE)
+      val text2 = diff.generateText(TEXT_SIZE)
       debugData.put("Text1", text1)
       debugData.put("Text2", text2)
 
@@ -29,6 +39,7 @@ class CreateApplyPatchSymmetryTest : HeavyDiffTestCase() {
     }
   }
 
+  @Test
   fun testWholeFileDeletion() {
     doTest("x", "")
     doTest("x\n", "")
@@ -36,6 +47,7 @@ class CreateApplyPatchSymmetryTest : HeavyDiffTestCase() {
     doTest("x\ny\n", "")
   }
 
+  @Test
   fun testInsertionIntoEmptyFile() {
     doTest("", "x")
     doTest("", "x\n")
@@ -43,6 +55,7 @@ class CreateApplyPatchSymmetryTest : HeavyDiffTestCase() {
     doTest("", "x\ny\n")
   }
 
+  @Test
   fun testLineEndings() {
     val unchanged = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n"
 

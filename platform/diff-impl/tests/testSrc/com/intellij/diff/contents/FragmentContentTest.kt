@@ -15,41 +15,54 @@
  */
 package com.intellij.diff.contents
 
-import com.intellij.diff.HeavyDiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertFalse
+import com.intellij.diff.DiffTestUtil.assertTrue
 import com.intellij.diff.actions.DocumentFragmentContent
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.command.CommandProcessor
+import com.intellij.diff.diffTestFixture
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.util.TextRange
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class FragmentContentTest : HeavyDiffTestCase() {
+@TestApplication
+class FragmentContentTest {
+  private val diff by diffTestFixture()
+
   private lateinit var document: Document
   private lateinit var fragment: Document
 
   private lateinit var documentContent: DocumentContent
   private lateinit var fragmentContent: DocumentFragmentContent
 
-  override fun setUp() {
-    super.setUp()
-
+  @BeforeEach
+  fun setUp(): Unit = timeoutRunBlocking {
     document = EditorFactory.getInstance().createDocument("0123456789")
     documentContent = DocumentContentImpl(document)
     fragmentContent = DocumentFragmentContent(null, documentContent, TextRange(3, 7))
     fragment = fragmentContent.document
 
-    fragmentContent.onAssigned(true)
+    withContext(Dispatchers.EDT) {
+      fragmentContent.onAssigned(true)
+    }
   }
 
-  override fun tearDown() {
-    try {
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
       fragmentContent.onAssigned(false)
     }
-    finally {
-      super.tearDown()
-    }
   }
 
+  @Test
   fun testSynchronization() {
     assertEquals("3456", fragment.text)
     replaceString(fragment, 1, 3, "xy")
@@ -63,14 +76,20 @@ class FragmentContentTest : HeavyDiffTestCase() {
     assertEquals("xyz123xy6789", document.text)
   }
 
-  fun testEditReadonlyDocument() {
-    documentContent.onAssigned(false)
+  @Test
+  fun testEditReadonlyDocument(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      documentContent.onAssigned(false)
+    }
     document.setReadOnly(true)
 
-    documentContent.onAssigned(true)
+    withContext(Dispatchers.EDT) {
+      documentContent.onAssigned(true)
+    }
     assertFalse(fragment.isWritable)
   }
 
+  @Test
   fun testOriginalBecomesReadOnly() {
     assertTrue(fragment.isWritable)
 
@@ -81,6 +100,7 @@ class FragmentContentTest : HeavyDiffTestCase() {
     assertTrue(fragment.isWritable)
   }
 
+  @Test
   fun testRemoveOriginalFragment() {
     assertTrue(fragment.isWritable)
     replaceString(document, 2, 8, "")
@@ -89,25 +109,28 @@ class FragmentContentTest : HeavyDiffTestCase() {
     assertFalse(fragment.isWritable)
   }
 
-  fun testRemoveListeners() {
+  @Test
+  fun testRemoveListeners(): Unit = timeoutRunBlocking {
     replaceString(fragment, 0, 1, "x")
     assertEquals("012x456789", document.text)
 
-    fragmentContent.onAssigned(false)
+    withContext(Dispatchers.EDT) {
+      fragmentContent.onAssigned(false)
+    }
     replaceString(fragment, 0, 1, "3")
     assertEquals("012x456789", document.text)
     replaceString(document, 3, 4, "y")
     assertEquals("012y456789", document.text)
     assertEquals("3456", fragment.text)
 
-    fragmentContent.onAssigned(true)
+    withContext(Dispatchers.EDT) {
+      fragmentContent.onAssigned(true)
+    }
   }
 
   private fun replaceString(document: Document, startOffset: Int, endOffset: Int, string: String) {
-    ApplicationManager.getApplication().runWriteAction {
-      CommandProcessor.getInstance().executeCommand(null, {
-        document.replaceString(startOffset, endOffset, string)
-      }, null, null)
+    WriteCommandAction.runWriteCommandAction(null) {
+      document.replaceString(startOffset, endOffset, string)
     }
   }
 }

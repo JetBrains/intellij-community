@@ -1,15 +1,23 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.diff.impl.incrementalMerge
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.CANCELLATION
+import com.intellij.diff.DiffTestUtil.assertEquals
 import com.intellij.diff.comparison.ComparisonMergeUtil
 import com.intellij.diff.comparison.iterables.DiffIterableUtil
 import com.intellij.diff.comparison.iterables.DiffIterableUtil.fair
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.util.MergeRange
 import com.intellij.diff.util.Range
 import com.intellij.openapi.util.TextRange
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test as JupiterTest
 
-class MergeBuilderTest : DiffTestCase() {
+@TestFixtures
+class MergeBuilderTest {
+  private val diff by diffTestFixture()
+
+  @JupiterTest
   fun testEqual() {
     test(1, 1, 1) {
       addLeft(TextRange(0, 1), TextRange(0, 1))
@@ -17,12 +25,14 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testWholeConflict() {
     test(1, 2, 3) {
       addExpected(TextRange(0, 1), TextRange(0, 2), TextRange(0, 3))
     }
   }
 
+  @JupiterTest
   fun testTailInsert() {
     test(1, 1, 2) {
       val range = TextRange(0, 1)
@@ -33,6 +43,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testSameInsertsConflicts1() {
     test(2, 1, 2) {
       val base = TextRange(0, 1)
@@ -44,6 +55,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testSameInsertsConflicts2() {
     test(2, 2, 2) {
       val base = TextRange(1, 2)
@@ -56,6 +68,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testHeadInsert() {
     test(1, 1, 2) {
       val range = TextRange(0, 1)
@@ -66,6 +79,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testOneSideChange() {
     test(3, 2, 2) {
       addRight(TextRange(0, 2), TextRange(0, 2))
@@ -75,6 +89,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testNotAllignedConflict() {
     test(3, 4, 3) {
       addLeft(TextRange(1, 3), TextRange(0, 2))
@@ -85,6 +100,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testBug() {
     test(3, 2, 1) {
       addRight(TextRange(0, 1), TextRange(0, 1))
@@ -94,6 +110,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testMultiChanges() {
     test(10, 10, 7) {
       addLeft(TextRange(1, 8), TextRange(1, 8))
@@ -111,6 +128,7 @@ class MergeBuilderTest : DiffTestCase() {
     }
   }
 
+  @JupiterTest
   fun testNoIntersection() {
     test(3, 5, 3) {
       addLeft(TextRange(0, 1), TextRange(0, 1))

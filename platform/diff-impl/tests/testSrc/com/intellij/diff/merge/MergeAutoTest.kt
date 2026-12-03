@@ -1,12 +1,26 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.diff.merge
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestFixture.DebugData
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.DiffTestUtil.textToReadableFormat
+import com.intellij.diff.diffTestFixture
+import com.intellij.diff.merge.MergeTestFixture.TestBuilder
 import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.diff.util.Side
 import com.intellij.diff.util.ThreeSide
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
-class MergeAutoTest : MergeTestBase() {
+@TestApplication
+class MergeAutoTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val diff by diffTestFixture()
+  private val merge by mergeTestFixture(projectFixture)
+
   companion object {
     private const val RUNS = 10
     private const val MODIFICATION_CYCLE_COUNT = 5
@@ -14,14 +28,17 @@ class MergeAutoTest : MergeTestBase() {
     private const val MAX_TEXT_LENGTH = 300
   }
 
+  @Test
   fun `test undo - default policy`() {
     doUndoTest(System.currentTimeMillis(), RUNS, MAX_TEXT_LENGTH, IgnorePolicy.DEFAULT)
   }
 
+  @Test
   fun `test undo - trim whitespaces`() {
     doUndoTest(System.currentTimeMillis(), RUNS, MAX_TEXT_LENGTH, IgnorePolicy.TRIM_WHITESPACES)
   }
 
+  @Test
   fun `test undo - ignore whitespaces`() {
     doUndoTest(System.currentTimeMillis(), RUNS, MAX_TEXT_LENGTH, IgnorePolicy.IGNORE_WHITESPACES)
   }
@@ -30,7 +47,7 @@ class MergeAutoTest : MergeTestBase() {
     doTest(seed, runs, maxLength) { text1, text2, text3, debugData ->
       debugData.put("IgnorePolicy", policy)
 
-      doTest(text1, text2, text3, -1, policy) inner@ {
+      merge.doTest(text1, text2, text3, -1, policy) inner@ {
         if (changes.isEmpty()) {
           assertEquals(text1, text2)
           assertEquals(text1, text3)
@@ -41,12 +58,12 @@ class MergeAutoTest : MergeTestBase() {
         for (m in 1..MODIFICATION_CYCLE_COUNT) {
           checkUndo(MODIFICATION_CYCLE_SIZE) {
             for (n in 1..MODIFICATION_CYCLE_SIZE) {
-              when (RNG.nextInt(4)) {
+              when (diff.RNG.nextInt(4)) {
                 0 -> doApply()
                 1 -> doIgnore()
                 2 -> doTryResolve()
                 3 -> doModifyText()
-                else -> fail()
+                else -> Assertions.fail<Nothing>()
               }
               checkChangesRangeOrdering(changes)
             }
@@ -57,21 +74,21 @@ class MergeAutoTest : MergeTestBase() {
   }
 
   private fun TestBuilder.doApply() {
-    val index = RNG.nextInt(changes.size)
+    val index = diff.RNG.nextInt(changes.size)
     val change = changes[index]
 
-    val side = Side.fromLeft(RNG.nextBoolean())
-    val modifier = RNG.nextBoolean()
+    val side = Side.fromLeft(diff.RNG.nextBoolean())
+    val modifier = diff.RNG.nextBoolean()
 
     command(change) { viewer.model.replaceChange(change.index, side, modifier) }
   }
 
   private fun TestBuilder.doIgnore() {
-    val index = RNG.nextInt(changes.size)
+    val index = diff.RNG.nextInt(changes.size)
     val change = changes[index]
 
-    val side = Side.fromLeft(RNG.nextBoolean())
-    val modifier = RNG.nextBoolean()
+    val side = Side.fromLeft(diff.RNG.nextBoolean())
+    val modifier = diff.RNG.nextBoolean()
 
     command(change) {
       viewer.model.ignoreChange(change.index, side, modifier)
@@ -79,7 +96,7 @@ class MergeAutoTest : MergeTestBase() {
   }
 
   private fun TestBuilder.doTryResolve() {
-    val index = RNG.nextInt(changes.size)
+    val index = diff.RNG.nextInt(changes.size)
     val change = changes[index]
 
     command(change) { viewer.resolveChangeAutomatically(change, ThreeSide.BASE) }
@@ -91,12 +108,12 @@ class MergeAutoTest : MergeTestBase() {
     var index1 = 0
     var index2 = 0
     if (length != 0) {
-      index1 = RNG.nextInt(length)
-      index2 = index1 + RNG.nextInt(length - index1)
+      index1 = diff.RNG.nextInt(length)
+      index2 = index1 + diff.RNG.nextInt(length - index1)
     }
     val oldText = document.charsSequence.subSequence(index1, index2).toString()
 
-    var newText = generateText(30)
+    var newText = diff.generateText(30)
 
     // Ensure non-identical modification
     if (newText == oldText) newText += "?"
@@ -104,13 +121,13 @@ class MergeAutoTest : MergeTestBase() {
     write { document.replaceString(index1, index2, newText) }
   }
 
-  private fun doTest(seed: Long, runs: Int, maxLength: Int, test: (String, String, String, DiffTestCase.DebugData) -> Unit) {
-    doAutoTest(seed, runs) { debugData ->
+  private fun doTest(seed: Long, runs: Int, maxLength: Int, test: (String, String, String, DebugData) -> Unit) {
+    diff.doAutoTest(seed, runs) { debugData ->
       debugData.put("MaxLength", maxLength)
 
-      val text1 = generateText(maxLength)
-      val text2 = generateText(maxLength)
-      val text3 = generateText(maxLength)
+      val text1 = diff.generateText(maxLength)
+      val text2 = diff.generateText(maxLength)
+      val text3 = diff.generateText(maxLength)
 
       debugData.put("Text1", textToReadableFormat(text1))
       debugData.put("Text2", textToReadableFormat(text2))

@@ -1,17 +1,24 @@
 // Copyright 2000-2017 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.diffTestFixture
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vcs.checkin.StepIntersection
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
 
-class IntersectionAutoTest : DiffTestCase() {
+@TestFixtures
+class IntersectionAutoTest {
+  private val diff by diffTestFixture()
+
   val RUNS = 100000
   val LIST_SIZE = 25
   val RANGE_SIZE = 20
 
+  @Test
   fun testIntersection() {
-    doAutoTest(System.currentTimeMillis(), RUNS) {
+    diff.doAutoTest(System.currentTimeMillis(), RUNS) {
       val list1 = generateList(LIST_SIZE)
       val list2 = generateList(LIST_SIZE)
 
@@ -31,8 +38,9 @@ class IntersectionAutoTest : DiffTestCase() {
     }
   }
 
+  @Test
   fun testSingleElementIntersection() {
-    doAutoTest(System.currentTimeMillis(), RUNS) {
+    diff.doAutoTest(System.currentTimeMillis(), RUNS) {
       val element1 = generateRange(0, RANGE_SIZE * LIST_SIZE, RANGE_SIZE * LIST_SIZE * 2)
       val list1 = listOf(element1)
       val list2 = generateList(LIST_SIZE)
@@ -55,7 +63,7 @@ class IntersectionAutoTest : DiffTestCase() {
 
   private fun generateList(maxLength: Int): List<TextRange> {
     val result = mutableListOf<TextRange>()
-    val length = RNG.nextInt(maxLength)
+    val length = diff.RNG.nextInt(maxLength)
 
     var oldEnd = 0
     for (i in 1..length) {
@@ -67,8 +75,8 @@ class IntersectionAutoTest : DiffTestCase() {
   }
 
   private fun generateRange(minStart: Int, maxOffset: Int, maxLength: Int): TextRange {
-    val start = minStart + RNG.nextInt(maxOffset)
-    val end = start + RNG.nextInt(maxLength) + 1
+    val start = minStart + diff.RNG.nextInt(maxOffset)
+    val end = start + diff.RNG.nextInt(maxLength) + 1
     return TextRange(start, end)
   }
 

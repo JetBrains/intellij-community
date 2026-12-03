@@ -1,10 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.diff.merge
 
-import com.intellij.diff.merge.MergeTestBase.SidesState.BOTH
-import com.intellij.diff.merge.MergeTestBase.SidesState.LEFT
-import com.intellij.diff.merge.MergeTestBase.SidesState.NONE
-import com.intellij.diff.merge.MergeTestBase.SidesState.RIGHT
+import com.intellij.diff.DiffTestUtil.assertFalse
+import com.intellij.diff.DiffTestUtil.assertTrue
+import com.intellij.diff.diffTestFixture
+import com.intellij.diff.merge.MergeTestFixture.SidesState.BOTH
+import com.intellij.diff.merge.MergeTestFixture.SidesState.LEFT
+import com.intellij.diff.merge.MergeTestFixture.SidesState.NONE
+import com.intellij.diff.merge.MergeTestFixture.SidesState.RIGHT
+import com.intellij.diff.merge.MergeTestFixture.TestBuilder
 import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.diff.util.Side
 import com.intellij.diff.util.TextDiffType.CONFLICT
@@ -19,32 +23,41 @@ import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DataSnapshotProvider
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.UIUtil
+import org.junit.jupiter.api.Test
 
-class MergeTest : MergeTestBase() {
+@TestApplication
+class MergeTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val diff by diffTestFixture()
+  private val merge by mergeTestFixture(projectFixture)
+
+  @Test
   fun testChangeTypes() {
-    doTest("", "", "", 0) {
+    merge.doTest("", "", "", 0) {
     }
 
-    doTest("x", "x", "x", 0) {
+    merge.doTest("x", "x", "x", 0) {
     }
 
-    doTest("x_y_z a x", "x_y_z a x", "x_y_z a x", 0) {
+    merge.doTest("x_y_z a x", "x_y_z a x", "x_y_z a x", 0) {
     }
 
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.assertType(MODIFIED, RIGHT)
       0.assertContent("x", 0, 1)
       0.assertResolved(NONE)
     }
 
-    doTest1("x", "y", "x") {
+    merge.doTest1("x", "y", "x") {
       0.assertType(MODIFIED, BOTH)
       0.assertContent("y", 0, 1)
       0.assertResolved(NONE)
     }
 
-    doTest2("x_Y", "Y", "Y_z") {
+    merge.doTest2("x_Y", "Y", "Y_z") {
       0.assertType(INSERTED, LEFT)
       0.assertContent("", 0, 0)
       0.assertResolved(NONE)
@@ -54,7 +67,7 @@ class MergeTest : MergeTestBase() {
       1.assertResolved(NONE)
     }
 
-    doTest2("Y_z", "x_Y_z", "x_Y") {
+    merge.doTest2("Y_z", "x_Y_z", "x_Y") {
       0.assertType(DELETED, LEFT)
       0.assertContent("x", 0, 1)
       0.assertResolved(NONE)
@@ -64,89 +77,91 @@ class MergeTest : MergeTestBase() {
       1.assertResolved(NONE)
     }
 
-    doTest1("X_Z", "X_y_Z", "X_Z") {
+    merge.doTest1("X_Z", "X_y_Z", "X_Z") {
       0.assertType(DELETED, BOTH)
       0.assertContent("y", 1, 2)
       0.assertResolved(NONE)
     }
 
-    doTest1("X_y_Z", "X_Z", "X_y_Z") {
+    merge.doTest1("X_y_Z", "X_Z", "X_y_Z") {
       0.assertType(INSERTED, BOTH)
       0.assertContent("", 1, 1)
       0.assertResolved(NONE)
     }
 
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("y", 0, 1)
       0.assertResolved(NONE)
     }
 
-    doTest1("z_Y", "x_Y", "Y") {
+    merge.doTest1("z_Y", "x_Y", "Y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("x", 0, 1)
       0.assertResolved(NONE)
     }
 
-    doTest1("z_Y", "x_Y", "k_x_Y") {
+    merge.doTest1("z_Y", "x_Y", "k_x_Y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("x", 0, 1)
       0.assertResolved(NONE)
     }
 
-    doTest1("x_Y", "Y", "z_Y") {
+    merge.doTest1("x_Y", "Y", "z_Y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("", 0, 0)
       0.assertResolved(NONE)
     }
 
-    doTest1("x_Y", "Y", "z_x_Y") {
+    merge.doTest1("x_Y", "Y", "z_x_Y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("", 0, 0)
       0.assertResolved(NONE)
     }
 
-    doTest1("x_Y", "x_z_Y", "z_Y") {
+    merge.doTest1("x_Y", "x_z_Y", "z_Y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("x_z", 0, 2)
       0.assertResolved(NONE)
     }
   }
 
+  @Test
   fun testLastLine() {
-    doTest1("x", "x_", "x") {
+    merge.doTest1("x", "x_", "x") {
       0.assertType(DELETED, BOTH)
       0.assertContent("", 1, 2)
       0.assertResolved(NONE)
     }
 
-    doTest1("x_", "x_", "x") {
+    merge.doTest1("x_", "x_", "x") {
       0.assertType(DELETED, RIGHT)
       0.assertContent("", 1, 2)
       0.assertResolved(NONE)
     }
 
-    doTest1("x_", "x_", "x_y") {
+    merge.doTest1("x_", "x_", "x_y") {
       0.assertType(MODIFIED, RIGHT)
       0.assertContent("", 1, 2)
       0.assertResolved(NONE)
     }
 
-    doTest1("x", "x_", "x_y") {
+    merge.doTest1("x", "x_", "x_y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("", 1, 2)
       0.assertResolved(NONE)
     }
 
-    doTest1("x_", "x", "x_y") {
+    merge.doTest1("x_", "x", "x_y") {
       0.assertType(CONFLICT, BOTH)
       0.assertContent("", 1, 1)
       0.assertResolved(NONE)
     }
   }
 
+  @Test
   fun testModifications() {
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.apply(Side.RIGHT)
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -154,7 +169,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y")
     }
 
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.apply(Side.LEFT)
       0.assertResolved(BOTH)
       0.assertContent("x")
@@ -162,7 +177,7 @@ class MergeTest : MergeTestBase() {
       assertContent("x")
     }
 
-    doTest1("X_x_Z", "X_x_Z", "X_y_Z") {
+    merge.doTest1("X_x_Z", "X_x_Z", "X_y_Z") {
       0.apply(Side.RIGHT)
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -170,7 +185,7 @@ class MergeTest : MergeTestBase() {
       assertContent("X_y_Z")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.apply(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("y")
@@ -182,7 +197,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y_z")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.apply(Side.LEFT)
       0.assertResolved(LEFT)
       0.assertContent("z")
@@ -194,7 +209,7 @@ class MergeTest : MergeTestBase() {
       assertContent("z_y")
     }
 
-    doTest1("X", "X", "X_y") {
+    merge.doTest1("X", "X", "X_y") {
       0.apply(Side.RIGHT)
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -202,7 +217,7 @@ class MergeTest : MergeTestBase() {
       assertContent("X_y")
     }
 
-    doTest1("X", "X", "X_y") {
+    merge.doTest1("X", "X", "X_y") {
       0.apply(Side.LEFT)
       0.assertResolved(BOTH)
       0.assertContent("")
@@ -210,7 +225,7 @@ class MergeTest : MergeTestBase() {
       assertContent("X")
     }
 
-    doTest1("X_z", "X", "X_y") {
+    merge.doTest1("X_z", "X", "X_y") {
       0.apply(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("y")
@@ -222,7 +237,7 @@ class MergeTest : MergeTestBase() {
       assertContent("X_y_z")
     }
 
-    doTest1("X_z", "X_y", "X") {
+    merge.doTest1("X_z", "X_y", "X") {
       0.apply(Side.LEFT)
       0.assertResolved(BOTH)
       0.assertContent("z")
@@ -230,7 +245,7 @@ class MergeTest : MergeTestBase() {
       assertContent("X_z")
     }
 
-    doTest1("X_z", "X_y", "X") {
+    merge.doTest1("X_z", "X_y", "X") {
       0.apply(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("")
@@ -243,8 +258,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testModificationsIgnore() {
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.ignore(Side.RIGHT)
       0.assertResolved(BOTH)
       0.assertContent("x")
@@ -252,7 +268,7 @@ class MergeTest : MergeTestBase() {
       assertContent("x")
     }
 
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.ignore(Side.LEFT)
       0.assertResolved(BOTH)
       0.assertContent("x")
@@ -260,7 +276,7 @@ class MergeTest : MergeTestBase() {
       assertContent("x")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.ignore(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("x")
@@ -272,7 +288,7 @@ class MergeTest : MergeTestBase() {
       assertContent("x")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.apply(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("y")
@@ -284,7 +300,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.ignore(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("x")
@@ -296,7 +312,7 @@ class MergeTest : MergeTestBase() {
       assertContent("z")
     }
 
-    doTest1("X_z", "X_y", "X") {
+    merge.doTest1("X_z", "X_y", "X") {
       0.ignore(Side.RIGHT)
       0.assertResolved(RIGHT)
       0.assertContent("y")
@@ -308,7 +324,7 @@ class MergeTest : MergeTestBase() {
       assertContent("X_z")
     }
 
-    doTest1("X_z", "X_y", "X") {
+    merge.doTest1("X_z", "X_y", "X") {
       0.ignore(Side.LEFT)
       0.assertResolved(LEFT)
       0.assertContent("y")
@@ -321,8 +337,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testModificationsModifiers() {
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.apply(Side.RIGHT, true)
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -330,7 +347,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y")
     }
 
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       0.ignore(Side.RIGHT, true)
       0.assertResolved(BOTH)
       0.assertContent("x")
@@ -338,7 +355,7 @@ class MergeTest : MergeTestBase() {
       assertContent("x")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.apply(Side.RIGHT, true)
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -346,7 +363,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y")
     }
 
-    doTest1("z", "x", "y") {
+    merge.doTest1("z", "x", "y") {
       0.ignore(Side.RIGHT, true)
       0.assertResolved(BOTH)
       0.assertContent("x")
@@ -355,8 +372,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testResolve() {
-    doTest1("y z", "x y z", "x y") {
+    merge.doTest1("y z", "x y z", "x y") {
       0.resolve()
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -364,7 +382,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y")
     }
 
-    doTest2("y z_Y_x y", "x y z_Y_x y z", "x y_Y_y z") {
+    merge.doTest2("y z_Y_x y", "x y z_Y_x y z", "x y_Y_y z") {
       0.resolve()
       0.assertResolved(BOTH)
       0.assertContent("y")
@@ -376,7 +394,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y_Y_y")
     }
 
-    doTest2("y z_Y_x y", "x y z_Y_x y z", "x y_Y_y z") {
+    merge.doTest2("y z_Y_x y", "x y z_Y_x y z", "x y_Y_y z") {
       0.apply(Side.LEFT, true)
       0.assertResolved(BOTH)
       0.assertContent("y z")
@@ -388,7 +406,7 @@ class MergeTest : MergeTestBase() {
       assertContent("y z_Y_y")
     }
 
-    doTest1("y z", "x y z", "x y") {
+    merge.doTest1("y z", "x y z", "x y") {
       assertTrue(0.canResolveConflict())
 
       replaceText(2, 3, "U")
@@ -397,7 +415,7 @@ class MergeTest : MergeTestBase() {
       assertFalse(0.canResolveConflict())
     }
 
-    doTest2("y z_Y_x y", "x y z_Y_x y z", "x y_Y_y z") {
+    merge.doTest2("y z_Y_x y", "x y z_Y_x y z", "x y_Y_y z") {
       assertTrue(0.canResolveConflict())
       assertTrue(1.canResolveConflict())
 
@@ -436,76 +454,77 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testUndoSimple() {
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       checkUndo(1) {
         0.apply(Side.RIGHT)
       }
     }
 
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       checkUndo(1) {
         0.apply(Side.RIGHT, true)
       }
     }
 
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       checkUndo(1) {
         0.ignore(Side.RIGHT)
       }
     }
 
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       checkUndo(1) {
         0.ignore(Side.RIGHT, true)
       }
     }
 
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       checkUndo(2) {
         0.apply(Side.RIGHT)
         0.apply(Side.LEFT)
       }
     }
 
-    doTest1("x", "y", "z") {
+    merge.doTest1("x", "y", "z") {
       checkUndo(2) {
         0.apply(Side.RIGHT)
         0.apply(Side.RIGHT)
       }
     }
 
-    doTest1("X", "X_y", "X") {
+    merge.doTest1("X", "X_y", "X") {
       checkUndo(1) {
         0.apply(Side.RIGHT)
       }
     }
 
-    doTest1("X", "X", "X_y") {
+    merge.doTest1("X", "X", "X_y") {
       checkUndo(1) {
         0.apply(Side.LEFT)
       }
     }
 
-    doTest1("X", "X", "X_y") {
+    merge.doTest1("X", "X", "X_y") {
       checkUndo(1) {
         0.apply(Side.RIGHT)
       }
     }
 
-    doTest1("X_z", "X_y", "X") {
+    merge.doTest1("X_z", "X_y", "X") {
       checkUndo(1) {
         0.apply(Side.LEFT)
       }
     }
 
-    doTest1("X_z", "X_y", "X") {
+    merge.doTest1("X_z", "X_y", "X") {
       checkUndo(1) {
         0.apply(Side.RIGHT)
       }
     }
 
-    doTest2("y_X", "X", "X_z") {
+    merge.doTest2("y_X", "X", "X_z") {
       checkUndo(1) {
         0.apply(Side.LEFT)
       }
@@ -517,62 +536,63 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testRangeModification() {
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { replaceText(!2 - 0, !2 - 1, "D") }
       0.assertContent("a_D_c", 1, 4)
     }
 
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { replaceText(!2 - -1, !2 - 2, "D") }
       0.assertContent("aDc", 1, 2)
     }
 
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { replaceText("c", "u_x") }
       0.assertContent("a_b_u_x", 1, 5)
     }
 
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { deleteText("c_") }
       0.assertContent("a_b", 1, 3)
     }
 
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { insertTextBefore("b", "q") }
       0.assertContent("a_qb_c", 1, 4)
     }
 
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { insertTextAfter("b", "q") }
       0.assertContent("a_bq_c", 1, 4)
     }
 
-    doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
+    merge.doTest1("X_x_y_z_Y", "X_a_b_c_Y", "X_x_y_z_Y") {
       0.assertContent("a_b_c", 1, 4)
       checkUndo(1) { insertText(0, "a_b_c_") }
       0.assertContent("a_b_c", 4, 7)
     }
 
-    doTest1("A_X_x_y_z_Y", "A_X_a_b_c_Y", "A_X_x_y_z_Y") {
+    merge.doTest1("A_X_x_y_z_Y", "A_X_a_b_c_Y", "A_X_x_y_z_Y") {
       0.assertContent("a_b_c", 2, 5)
       checkUndo(1) { replaceText("X_a_b", "q_w_e") }
       0.assertContent("c")
     }
 
-    doTest1("X_x_y_z_Y_A", "X_a_b_c_Y_A", "X_x_y_z_Y_A") {
+    merge.doTest1("X_x_y_z_Y_A", "X_a_b_c_Y_A", "X_x_y_z_Y_A") {
       0.assertContent("a_b_c")
       checkUndo(1) { replaceText("c_Y", "q") }
       0.assertContent("a_b")
     }
 
-    doTest1("A_X_x_Y_A", "A_X_b_Y_A", "A_X_x_z_Y_A") {
+    merge.doTest1("A_X_x_Y_A", "A_X_b_Y_A", "A_X_x_z_Y_A") {
       0.assertContent("b")
       checkUndo(1) { replaceText("X_b_Y", "q") }
 
@@ -581,6 +601,7 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testNonConflictsActions() {
     val text1 = """
                 1 ======
@@ -623,7 +644,7 @@ class MergeTest : MergeTestBase() {
                 modify
                 8 ======""".trimIndent()
 
-    doTestN(text1, text2, text3) {
+    merge.doTestN(text1, text2, text3) {
       checkUndo(1) {
         runApplyNonConflictsAction(ThreeSide.BASE)
       }
@@ -645,7 +666,7 @@ class MergeTest : MergeTestBase() {
                     8 ======""".trimIndent())
     }
 
-    doTestN(text1, text2, text3) {
+    merge.doTestN(text1, text2, text3) {
       checkUndo(1) {
         runApplyNonConflictsAction(ThreeSide.LEFT)
       }
@@ -668,7 +689,7 @@ class MergeTest : MergeTestBase() {
                     8 ======""".trimIndent())
     }
 
-    doTestN(text1, text2, text3) {
+    merge.doTestN(text1, text2, text3) {
       checkUndo(1) {
         runApplyNonConflictsAction(ThreeSide.RIGHT)
       }
@@ -689,7 +710,7 @@ class MergeTest : MergeTestBase() {
                     8 ======""".trimIndent())
     }
 
-    doTestN(text1, text2, text3) {
+    merge.doTestN(text1, text2, text3) {
       replaceText(!5 - 0, !5 - 0, "USER ")
 
       checkUndo(1) {
@@ -713,7 +734,7 @@ class MergeTest : MergeTestBase() {
                     8 ======""".trimIndent())
     }
 
-    doTestN(text1, text2, text3) {
+    merge.doTestN(text1, text2, text3) {
       replaceText(!7 - 0, !7 - 0, "USER ")
 
       checkUndo(1) {
@@ -738,8 +759,9 @@ class MergeTest : MergeTestBase() {
   }
 
 
+  @Test
   fun testNoConflicts() {
-    doTest2("a_Ins1_b_ccc", "a_b_ccc", "a_b_dddd") {
+    merge.doTest2("a_Ins1_b_ccc", "a_b_ccc", "a_b_dddd") {
       0.assertRange(1, 2, 1, 1, 1, 1)
       1.assertRange(3, 4, 2, 3, 2, 3)
 
@@ -758,8 +780,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testConflictingChange() {
-    doTest("1_2_3_X_a_b_c_Y_Ver1_Ver12_Z",
+    merge.doTest("1_2_3_X_a_b_c_Y_Ver1_Ver12_Z",
                           "X_a_b_c_Y_" + "Ver12_Ver23_Z",
                           "X_" +  "Y_" + "Ver23_Ver3_Z", 3) {
       0.assertType(INSERTED)
@@ -775,8 +798,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testApplyMergeThenUndo() {
-    doTest1("X_b_Y", "X_1_2_3_Y", "X_a_Y") {
+    merge.doTest1("X_b_Y", "X_1_2_3_Y", "X_a_Y") {
       0.assertRange(1, 2, 1, 4, 1, 2)
 
       0.apply(Side.RIGHT)
@@ -793,8 +817,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testApplyModifiedDeletedConflict() {
-    doTest1("X_Y", "X_1_2_3_Y", "X_a_Y") {
+    merge.doTest1("X_Y", "X_1_2_3_Y", "X_a_Y") {
       0.assertRange(1, 1, 1, 4, 1, 2)
       0.assertContent("1_2_3")
 
@@ -809,8 +834,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testInvalidatingChange() {
-    doTest1("X_1_2_Y", "X_1_Ins_2_Y", "X_1_2_Y") {
+    merge.doTest1("X_1_2_Y", "X_1_Ins_2_Y", "X_1_2_Y") {
       0.assertType(DELETED)
       0.assertRange(2, 2, 2, 3, 2, 2)
 
@@ -820,9 +846,10 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testDoNotAutoResolveDeletedByUsFileConflict() {
     // "deleted by us": ours (left) removed the file, theirs (right) kept the base content (e.g. a rename).
-    doTest("", "A_B_C", "A_B_C", 1, ConflictType.DELETED_MODIFIED) {
+    merge.doTest("", "A_B_C", "A_B_C", 1, ConflictType.DELETED_MODIFIED) {
       assertFalse(0.canResolveConflict())
 
       runApplyNonConflictsAction(ThreeSide.BASE)
@@ -831,9 +858,10 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testDoNotAutoResolveDeletedByThemFileConflict() {
     // "deleted by them": theirs (right) removed the file, ours (left) kept the base content.
-    doTest("A_B_C", "A_B_C", "", 1, ConflictType.MODIFIED_DELETED) {
+    merge.doTest("A_B_C", "A_B_C", "", 1, ConflictType.MODIFIED_DELETED) {
       assertFalse(0.canResolveConflict())
 
       runApplyNonConflictsAction(ThreeSide.BASE)
@@ -842,9 +870,10 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testAutoResolveDeletionWithoutFileConflictType() {
     // Control: without the modify/delete ConflictType, the same one-sided change still auto-resolves.
-    doTest("", "A_B_C", "A_B_C", 1) {
+    merge.doTest("", "A_B_C", "A_B_C", 1) {
       assertTrue(0.canResolveConflict())
 
       runApplyNonConflictsAction(ThreeSide.BASE)
@@ -852,8 +881,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testApplySeveralActions() {
-    doTest("X_1_Y_2_Z_3_4_U_W_",
+    merge.doTest("X_1_Y_2_Z_3_4_U_W_",
                           "X_a_Y_b_Z_c_U_d_W_",
                           "X_a_Y_B_Z_C_U_D_W_", 4) {
       0.assertType(MODIFIED)
@@ -882,8 +912,9 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testIgnoreChangeAction() {
-    doTest2("X_1_Y_2_Z", "X_a_Y_b_Z", "X_a_Y_B_Z") {
+    merge.doTest2("X_1_Y_2_Z", "X_a_Y_b_Z", "X_a_Y_B_Z") {
       0.assertType(MODIFIED)
       1.assertType(CONFLICT)
 
@@ -899,15 +930,17 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testLongBase() {
-    doTest1("X_1_2_3_Z", "X_1_b_3_d_e_f_Z", "X_a_b_c_Z") {
+    merge.doTest1("X_1_2_3_Z", "X_1_b_3_d_e_f_Z", "X_a_b_c_Z") {
       0.assertType(CONFLICT)
       0.assertRange(1, 4, 1, 7, 1, 4)
     }
   }
 
+  @Test
   fun testReplaceBaseWithBranch() {
-    doTest2("a_X_b_c", "A_X_B_c", "1_X_1_c") {
+    merge.doTest2("a_X_b_c", "A_X_B_c", "1_X_1_c") {
       0.assertType(CONFLICT)
       1.assertType(CONFLICT)
 
@@ -921,30 +954,34 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testError1() {
-    doTestN("start_change_ a_ b",
+    merge.doTestN("start_change_ a_ b",
             "start_CHANGE_   a_   b",
             "    }_    return new DiffFragment(notEmptyContent(buffer1), notEmptyContent(buffer2));_  }") {
 
     }
   }
 
+  @Test
   fun testError2() {
-    doTest1("C_X", "C_", "C_") {
+    merge.doTest1("C_X", "C_", "C_") {
       0.assertRange(1, 2, 1, 2, 1, 2)
     }
   }
 
+  @Test
   fun testError3() {
-    doTestN("original_local_local_local_original_",
+    merge.doTestN("original_local_local_local_original_",
             "original_original_original_original_original_",
             "original_remote_remote_remote_original_") {
 
     }
   }
 
+  @Test
   fun testIgnored() {
-    doTest(" x_new_y_z", "x_ y _z", "x_y _new_ z", 5, IgnorePolicy.IGNORE_WHITESPACES) {
+    merge.doTest(" x_new_y_z", "x_ y _z", "x_y _new_ z", 5, IgnorePolicy.IGNORE_WHITESPACES) {
       0.assertRange(0, 1, 0, 1, 0, 1)
       1.assertRange(1, 2, 1, 1, 1, 1)
       2.assertRange(2, 3, 1, 2, 1, 2)
@@ -980,7 +1017,7 @@ class MergeTest : MergeTestBase() {
       assertContent(" x_y _new_ z")
     }
 
-    doTest(" x_new_y1_z", "x_ y _z", "x_y2 _new_ z", 3, IgnorePolicy.IGNORE_WHITESPACES) {
+    merge.doTest(" x_new_y1_z", "x_ y _z", "x_y2 _new_ z", 3, IgnorePolicy.IGNORE_WHITESPACES) {
       0.assertRange(0, 1, 0, 1, 0, 1)
       1.assertRange(1, 3, 1, 2, 1, 3)
       2.assertRange(3, 4, 2, 3, 3, 4)
@@ -999,7 +1036,7 @@ class MergeTest : MergeTestBase() {
       2.assertResolved(BOTH)
     }
 
-    doTest(" x_new_y_z", "x_ y _z", "x_y _new_ z", 1, IgnorePolicy.DEFAULT) {
+    merge.doTest(" x_new_y_z", "x_ y _z", "x_y _new_ z", 1, IgnorePolicy.DEFAULT) {
       0.assertRange(0, 4, 0, 3, 0, 4)
       0.assertType(CONFLICT, BOTH)
 
@@ -1027,9 +1064,10 @@ class MergeTest : MergeTestBase() {
     }
   }
 
+  @Test
   fun testResetAll() {
     fun doResetTest1(left: String = "a", base: String = "b", right: String = "c", beforeReset: TestBuilder.() -> Unit) =
-      doTest1(left, base, right) {
+      merge.doTest1(left, base, right) {
         beforeReset()
 
         resetAll()
@@ -1075,8 +1113,9 @@ class MergeTest : MergeTestBase() {
   // TrailingSpacesStripper) that snapshots the already-disposed viewer. The snapshot must not read line
   // numbers from the cleared model: getSelectedChange used to throw IndexOutOfBoundsException because the
   // change list was still populated while MergeModelBase had already been emptied.
+  @Test
   fun testUiDataSnapshotAfterDisposeDoesNotThrow() {
-    doTest1("x", "x", "y") {
+    merge.doTest1("x", "x", "y") {
       assertTrue(activeChanges().isNotEmpty())
 
       // Mirror MergeRequestProcessor.dispose(): destroyViewer() runs first ...

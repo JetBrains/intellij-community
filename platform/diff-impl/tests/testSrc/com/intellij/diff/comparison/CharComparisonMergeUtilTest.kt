@@ -15,7 +15,16 @@
  */
 package com.intellij.diff.comparison
 
-class CharComparisonMergeUtilTest : ComparisonMergeUtilTestBase() {
+import com.intellij.diff.comparison.ComparisonMergeTestUtil.chars
+import com.intellij.diff.diffTestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
+
+@TestFixtures
+class CharComparisonMergeUtilTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSimpleCases() {
     chars {
       ("" - "" - "")
@@ -63,6 +72,7 @@ class CharComparisonMergeUtilTest : ComparisonMergeUtilTestBase() {
     }
   }
 
+  @Test
   fun testConflictTYpes() {
     chars {
       ("abcd" - "abcd" - "abXcd")
@@ -119,6 +129,7 @@ class CharComparisonMergeUtilTest : ComparisonMergeUtilTestBase() {
     }
   }
 
+  @Test
   fun testBoundaryConflicts() {
     chars {
       ("abcd" - "abcd" - "abcdx")
@@ -163,6 +174,7 @@ class CharComparisonMergeUtilTest : ComparisonMergeUtilTestBase() {
     }
   }
 
+  @Test
   fun testMultipleChanges() {
     chars {
       ("XXbXcXXeX" - "XyXzXXnXkX" - "XqXXeXrXX")

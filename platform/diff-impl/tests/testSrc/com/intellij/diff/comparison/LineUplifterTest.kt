@@ -1,13 +1,26 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.diff.comparison
 
+import com.intellij.diff.DiffTestUtil.INDICATOR
+import com.intellij.diff.DiffTestUtil.MANAGER
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.assertOrderedEquals
+import com.intellij.diff.DiffTestUtil.chGun
+import com.intellij.diff.comparison.ComparisonTestUtil.checkConsistency
+import com.intellij.diff.diffTestFixture
 import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.diff.util.LineRange
 import com.intellij.diff.util.Range
 import com.intellij.openapi.editor.impl.DocumentImpl
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
 
-class LineUplifterTest : ComparisonUtilTestBase() {
+@TestFixtures
+class LineUplifterTest {
+  private val diff by diffTestFixture()
+
+  @Test
   fun testSimpleCases() {
     word_first("", "")
 
@@ -16,6 +29,7 @@ class LineUplifterTest : ComparisonUtilTestBase() {
     word_first("X_[Y]_Z", "X_|Z")
   }
 
+  @Test
   fun testTrickyEdgeCases() {
     word_first("_[x]", "_[x ]")
 

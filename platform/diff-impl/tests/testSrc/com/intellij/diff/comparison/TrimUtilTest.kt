@@ -15,18 +15,28 @@
  */
 package com.intellij.diff.comparison
 
-import com.intellij.diff.DiffTestCase
+import com.intellij.diff.DiffTestUtil.assertEquals
+import com.intellij.diff.DiffTestUtil.chMan
+import com.intellij.diff.DiffTestUtil.chSmile
+import com.intellij.diff.diffTestFixture
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import org.junit.jupiter.api.Test
 
-class TrimUtilTest : DiffTestCase() {
+@TestFixtures
+class TrimUtilTest {
+  private val diff by diffTestFixture()
+
   private val PUNCTUATION = "(){}[],./?`~!@#$%^&*-=+|\\;:'\"<>"
 
+  @Test
   fun testPunctuation() {
     for (c in Character.MIN_VALUE..Character.MAX_VALUE) {
       assertIsPunctuation(c, isPunctuation(c))
     }
   }
 
+  @Test
   fun testContinuousScript() {
     assertIsAlpha("!? \t\n+~", false)
 
