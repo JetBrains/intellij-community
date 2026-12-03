@@ -23,7 +23,7 @@ fn stamp_request(output: &Path, source: &str) -> Vec<String> {
 /// ultimate root. The replacements are the ones that `LanguageServerProperties` states for `KotlinServer`.
 ///
 /// The expected text is the plain replacement of the product markers. `ILS-__BUILD__` and `__BUILD_DATE__` stay, because
-/// a distribution that Bazel builds stamps no build number and no build date.
+/// a request without the flags of an installer build stamps no build number and no build date.
 #[test]
 fn stamp_application_info_replaces_the_product_markers() {
     let dir = TempDir::new();
@@ -58,6 +58,43 @@ fn stamp_application_info_reads_no_xml() {
     assert_eq!(read_text(&output), "<component><build number=\"__BUILD_NUMBER__\" eap=\"true\">");
 }
 
+/// An installer build stamps the build number and the build date as `computeAppInfoXml` does for a build that is not a
+/// dev distribution. The source is the shape of `platform/unified/resources/idea/LightApplicationInfo.xml`.
+#[test]
+fn stamp_application_info_stamps_the_build_number_and_the_build_date() {
+    let dir = TempDir::new();
+    let dir = dir.path();
+    let source = dir.join("ApplicationInfo.xml");
+    let build_number = dir.join("build.txt");
+    write_file(
+        &source,
+        "<component>\n  <build number=\"JB-__BUILD__\" date=\"__BUILD_DATE__\" /> <!--majorReleaseDate=\"20170321\"-->\n  <x n=\"__BUILD_NUMBER__\"/>\n</component>\n",
+    );
+    write_file(&build_number, "271.4375");
+    let output = dir.join("out.xml");
+    let mut request = stamp_request(&output, &path_string(&source));
+    request.extend(lines(&[
+        &format!("--build-number={}", path_string(&build_number)),
+        "--product-code=JB",
+        // 2026-12-03T03:05:00Z.
+        "--build-date-seconds=1796267100",
+    ]));
+    assert_eq!(run_request(dir, &request), 0);
+    assert_eq!(
+        read_text(&output),
+        "<component>\n  <build number=\"JB-271.4375\" date=\"202612030305\" /> <!--majorReleaseDate=\"20170321\"-->\n  <x n=\"JB-271.4375\"/>\n</component>\n"
+    );
+
+    // A build that sets only the build date keeps the markers of the build number.
+    let mut request = stamp_request(&output, &path_string(&source));
+    request.extend(lines(&["--build-date-seconds=1796267100"]));
+    assert_eq!(run_request(dir, &request), 0);
+    assert_eq!(
+        read_text(&output),
+        "<component>\n  <build number=\"JB-__BUILD__\" date=\"202612030305\" /> <!--majorReleaseDate=\"20170321\"-->\n  <x n=\"__BUILD_NUMBER__\"/>\n</component>\n"
+    );
+}
+
 #[test]
 fn stamp_application_info_request() {
     let parsed = mode_request(&[
@@ -75,6 +112,7 @@ fn stamp_application_info_request() {
             output: "out.xml".into(),
             source: "a file=1.xml".into(),
             replacements: vec![Replacement::new("B", "x = y"), Replacement::new("A", "")],
+            ..StampApplicationInfoRequest::default()
         }
     );
 }
@@ -93,17 +131,31 @@ fn stamp_application_info_rejects_invalid_requests() {
     for (name, request, want) in [
         ("no output", without("--out"), "--out is required"),
         ("no source", without("--source"), "--source is required"),
-        ("no replacement", without("--replacement"), "--replacement is required"),
+        (
+            "no replacement",
+            without("--replacement"),
+            "--replacement, --build-number or --build-date-seconds is required",
+        ),
         ("unknown option", with(&["--unknown=1"]), "unknown option: --unknown"),
         (
-            "build number option",
+            "build number without a product code",
             with(&["--build-number=build.txt"]),
-            "unknown option: --build-number",
+            "--build-number and a non-empty --product-code go together",
         ),
         (
-            "product code option",
+            "product code without a build number",
             with(&["--product-code=IU"]),
-            "unknown option: --product-code",
+            "--build-number and a non-empty --product-code go together",
+        ),
+        (
+            "build date",
+            with(&["--build-date-seconds=soon"]),
+            "--build-date-seconds is not a number of seconds: 'soon'",
+        ),
+        (
+            "stamped marker",
+            with(&["--replacement=BUILD=1"]),
+            r#"the replacement "BUILD" names a marker that the build number or the build date stamps"#,
         ),
         (
             "frontend option",

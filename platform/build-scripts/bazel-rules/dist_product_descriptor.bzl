@@ -3,12 +3,13 @@
 `dist_product_descriptor` resolves the product descriptor, `META-INF/plugin.xml` or `META-INF/<prefix>Plugin.xml`, and
 the prefix of `plugins/plugin-classpath.txt`. The descriptor writer composes the product content from the rows that the
 macro derives from the module-set table, see `dist_product_content.bzl`.
-`dist_product_application_info` replaces the product markers of `idea/<prefix>ApplicationInfo.xml`. Only a product
-with `appInfoXmlReplacements` has this target. The generator writes the targets into `//build/dist-product-descriptors`,
-and `dist_platform_jar` patches their outputs into the jar.
+`dist_product_application_info` replaces the product markers of `idea/<prefix>ApplicationInfo.xml`, and stamps the build
+number and the build date of an installer build. Every product has this target. The generator writes the targets into
+`//build/dist-product-descriptors`, and `dist_platform_jar` patches their outputs into the jar.
 """
 
 load("@rules_java//java:defs.bzl", "JavaInfo")
+load(":dist_build_date.bzl", "IDE_BUILD_DATE_ATTR", "ide_build_date_in_seconds")
 load(":dist_embedded_product_descriptor.bzl", "add_product_content_args", "declared_descriptors")
 load(":dist_product_content.bzl", "descriptor_rows", "product_content_attributes")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
@@ -96,6 +97,12 @@ The rule adds the `<module>.xml` of each group as a row at the load path `<modul
 )
 
 def _dist_product_application_info_impl(ctx):
+    # `ide_build_number_file` gives the checked-in `build.txt` without the flag, and a written file with it.
+    build_number = ctx.file._build_number_file if not ctx.file._build_number_file.is_source else None
+    build_date = ide_build_date_in_seconds(ctx.attr._build_date)
+    if not ctx.attr.replacements and not build_number and not build_date:
+        # The source itself, so the jar of a product without replacements keeps its action key in a dev build.
+        return [DefaultInfo(files = depset([ctx.file.source]))]
     output = ctx.actions.declare_file(ctx.label.name + ".xml")
     args = ctx.actions.args()
     args.set_param_file_format("multiline")
@@ -104,9 +111,16 @@ def _dist_product_application_info_impl(ctx):
     args.add(output, format = "--out=%s")
     args.add(ctx.file.source, format = "--source=%s")
     args.add_all(ctx.attr.replacements, format_each = "--replacement=%s")
+    inputs = [ctx.file.source]
+    if build_number:
+        args.add(build_number, format = "--build-number=%s")
+        args.add(ctx.attr.product_code, format = "--product-code=%s")
+        inputs.append(build_number)
+    if build_date:
+        args.add(build_date, format = "--build-date-seconds=%s")
     ctx.actions.run(
         mnemonic = "DistProductApplicationInfo",
-        inputs = [ctx.file.source],
+        inputs = inputs,
         outputs = [output],
         executable = ctx.executable._resolver,
         tools = dist_tool_inputs(ctx.attr._resolver),
@@ -116,9 +130,11 @@ def _dist_product_application_info_impl(ctx):
     return [DefaultInfo(files = depset([output]))]
 
 _dist_product_application_info = rule(
-    doc = """Replaces the markers of `ProductProperties.appInfoXmlReplacements` in the application info, and no other marker.
+    doc = """Replaces the markers of `ProductProperties.appInfoXmlReplacements` in the application info.
 
-The action stamps no build number and no build date. The run time reads the build number from `build.txt`.""",
+An installer build sets `ide_build_number` and `ide_build_date_in_seconds`, and the action stamps them as
+`computeAppInfoXml` does. Without the flags, the markers of the build number and the build date stay. The run time reads
+the build number from `build.txt` then. A product without replacements gives the source itself then and runs no action.""",
     implementation = _dist_product_application_info_impl,
     attrs = {
         "source": attr.label(
@@ -127,10 +143,17 @@ The action stamps no build number and no build date. The run time reads the buil
             doc = "The `idea/<prefix>ApplicationInfo.xml` of the application-info module, with its markers.",
         ),
         "replacements": attr.string_list(
-            mandatory = True,
-            allow_empty = False,
             doc = "`ProductProperties.appInfoXmlReplacements` as `<key>=<value>`, in their order.",
         ),
+        "product_code": attr.string(
+            mandatory = True,
+            doc = "`ApplicationInfoProperties.productCode`, the prefix of `__BUILD_NUMBER__` in an installer build.",
+        ),
+        "_build_number_file": attr.label(
+            allow_single_file = True,
+            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
+        ),
+        "_build_date": IDE_BUILD_DATE_ATTR,
         "_resolver": attr.label(
             default = "//platform/build-scripts/bazel-rules:plugin_descriptor_writer",
             executable = True,

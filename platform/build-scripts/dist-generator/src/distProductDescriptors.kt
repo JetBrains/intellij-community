@@ -21,11 +21,10 @@ internal fun renderProductDescriptorPackage(plans: List<ProductDescriptorPlan>, 
 private fun renderProductDescriptorBuildFile(plans: List<ProductDescriptorPlan>, index: DistBazelIndex, half: DistHalf): String = buildString {
   append(half.generatedByHeader)
   append("#\n")
-  append("# The generated entries of the application-info module jar of each product: the product descriptor, and the\n")
-  append("# application info of a product with `appInfoXmlReplacements`. The application info action replaces only these\n")
-  append("# markers, and the run time reads the build number from `build.txt`. `dist_platform_jar` patches the outputs\n")
-  append("# into the jar, see the `patches` of the residual jar in `build/dist_component_inputs.bzl`. A product without\n")
-  append("# replacements patches its application info source as it is.\n")
+  append("# The generated entries of the application-info module jar of each product: the product descriptor and the\n")
+  append("# application info. The application info target replaces the markers of `appInfoXmlReplacements`, and stamps the\n")
+  append("# build number and the build date of an installer build. Without both, it gives the source itself. `dist_platform_jar`\n")
+  append("# patches the outputs into the jar, see the `patches` of the residual jar in `build/dist_component_inputs.bzl`.\n")
   append("#\n")
   append("# A target states the Product DSL content of its product: the aliases, the deprecated includes, the top-level module\n")
   append("# sets with their loading overrides, and the additional modules. The macro walks `DIST_MODULE_SETS` as\n")
@@ -39,13 +38,7 @@ private fun renderProductDescriptorBuildFile(plans: List<ProductDescriptorPlan>,
   append("\n")
   // The load lines in the order buildifier sorts them: a file of an explicit repository before a file of this one.
   val loads = ArrayList<LoadStatement>()
-  val productDescriptorSymbols = if (plans.any(ProductDescriptorPlan::hasApplicationInfo)) {
-    listOf("dist_product_application_info", "dist_product_descriptor")
-  }
-  else {
-    listOf("dist_product_descriptor")
-  }
-  loads.add(LoadStatement(index.planLabel(PRODUCT_DESCRIPTOR_RULE), productDescriptorSymbols))
+  loads.add(LoadStatement(index.planLabel(PRODUCT_DESCRIPTOR_RULE), listOf("dist_product_application_info", "dist_product_descriptor")))
   loads.add(LoadStatement(DIST_MODULE_SETS_BZL, listOf(DIST_MODULE_SETS_SYMBOL)))
   val loadOrder = BazelLabelComparator(forLoadStatements = true)
   for (load in loads.sortedWith { a, b -> loadOrder.compare(a.bzlFile, b.bzlFile) }) {
@@ -75,14 +68,15 @@ private fun renderProductDescriptorBuildFile(plans: List<ProductDescriptorPlan>,
     }
     append(descriptor.render())
 
-    if (plan.hasApplicationInfo) {
-      append("\n")
-      val applicationInfo = Target("dist_product_application_info")
-      applicationInfo.option("name", "${plan.name}_application_info")
+    append("\n")
+    val applicationInfo = Target("dist_product_application_info")
+    applicationInfo.option("name", "${plan.name}_application_info")
+    applicationInfo.option("product_code", plan.productCode)
+    if (plan.replacements.isNotEmpty()) {
       applicationInfo.option("replacements", plan.replacements.unsorted())
-      applicationInfo.option("source", index.planLabel(plan.applicationInfo))
-      append(applicationInfo.render())
     }
+    applicationInfo.option("source", index.planLabel(plan.applicationInfo))
+    append(applicationInfo.render())
   }
 }
 

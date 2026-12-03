@@ -24,6 +24,7 @@ import org.jetbrains.intellij.build.impl.distHostPlatformOs
 import org.jetbrains.intellij.build.impl.isProductContentModuleScrambled
 import org.jetbrains.intellij.build.impl.osArchDescriptorMarker
 import org.jetbrains.intellij.build.isPluginModulePackedIntoSeparateJar
+import org.jetbrains.intellij.build.loadDevDistributionApplicationInfo
 import org.jetbrains.intellij.build.productLayout.ProductModulesContentSpec
 import org.jetbrains.intellij.build.productLayout.TestPluginSpec
 import org.jetbrains.intellij.build.productLayout.buildProductContentXml
@@ -262,10 +263,11 @@ internal data class EmbeddedProductDescriptorPlan(
  *
  * `dist_product_descriptor` resolves the product descriptor, the text `processAndGetProductPluginContentModules`
  * writes. The macro composes the [content] over the module-set table of the half. `dist_product_application_info`
- * replaces the markers of [replacements] in the application info, the text `computeAppInfoXml` writes. Only a product
- * with [replacements] has this action, see [hasApplicationInfo]. The generator writes the targets into
- * [PRODUCT_DESCRIPTOR_PACKAGE], and `dist_platform_jar` patches the outputs into the jar, see
- * [applicationInfoPatchLabel].
+ * replaces the markers of [replacements] in the application info, the text `computeAppInfoXml` writes, and stamps the
+ * build number and the build date of an installer build. Every product has this target. Without replacements and without
+ * the flags of an installer build, the target gives the source itself and runs no action. The generator writes the
+ * targets into [PRODUCT_DESCRIPTOR_PACKAGE], and `dist_platform_jar` patches the outputs into the jar, see
+ * [applicationInfoLabel].
  */
 internal data class ProductDescriptorPlan(
   /** The case-safe name of the product. It names the targets. */
@@ -294,6 +296,8 @@ internal data class ProductDescriptorPlan(
   @JvmField val applicationInfoPath: String,
   /** `ProductProperties.appInfoXmlReplacements` as `<key>=<value>`, in their order. */
   @JvmField val replacements: List<String>,
+  /** `ApplicationInfoProperties.productCode`, which an installer build stamps into `__BUILD_NUMBER__`. */
+  @JvmField val productCode: String,
 ) {
   /** This plan with no name, so the plans of two products that state the same content are equal. */
   fun withoutIdentity(): ProductDescriptorPlan = copy(name = "")
@@ -303,13 +307,12 @@ internal data class ProductDescriptorPlan(
     get() = "//$PRODUCT_DESCRIPTOR_PACKAGE:${name}_product_descriptor"
 
   /**
-   * Whether the product has the application info action. A product without [replacements] patches its application info
-   * source as it is, because the distribution stamps no build number.
+   * The label of the application info target, which `dist_platform_jar` patches as [applicationInfoPath].
+   *
+   * The packer writes the patches first, in their order. `layoutPlatformDistribution` patches the application info
+   * before `layoutDistribution` applies the patch of the product descriptor, so `JarPackager` writes the application info
+   * first and the product descriptor last. The source file that the target gives in a dev build keeps that order too.
    */
-  val hasApplicationInfo: Boolean
-    get() = replacements.isNotEmpty()
-
-  /** The label of the application info action. Only a plan with [hasApplicationInfo] declares it. */
   val applicationInfoLabel: String
     get() = "//$PRODUCT_DESCRIPTOR_PACKAGE:${name}_application_info"
 
@@ -317,17 +320,6 @@ internal data class ProductDescriptorPlan(
   val pluginClasspathPrefixLabel: String
     get() = "$descriptorLabel.plugin-classpath-prefix"
 
-  /**
-   * The label that `dist_platform_jar` patches as [applicationInfoPath], spelled for a plan package of [index]: the
-   * application info action, or the [applicationInfo] source of a plan without [hasApplicationInfo].
-   *
-   * The packer writes the patches first, in their order. `layoutPlatformDistribution` patches the application info
-   * before `layoutDistribution` applies the patch of the product descriptor, so `JarPackager` writes the application info
-   * first and the product descriptor last. A source file as a patch keeps that order and runs no action.
-   */
-  fun applicationInfoPatchLabel(index: DistBazelIndex): String {
-    return if (hasApplicationInfo) applicationInfoLabel else index.planLabel(applicationInfo)
-  }
 }
 
 /** The generated package of every [ProductDescriptorPlan]. */
@@ -679,6 +671,7 @@ private fun collectProductDescriptor(
     applicationInfo = applicationInfoLabel(index = index, project = project, properties = properties, platformPrefix = platformPrefix),
     applicationInfoPath = "idea/${properties.platformPrefix ?: ""}ApplicationInfo.xml",
     replacements = properties.appInfoXmlReplacements.orEmpty().map { (key, value) -> "$key=$value" },
+    productCode = loadDevDistributionApplicationInfo(project, properties, PINNED_BUILD_DATE_IN_SECONDS).productCode,
   )
   return CollectedProductContent(plan = plan, moduleSets = facts.moduleSets)
 }

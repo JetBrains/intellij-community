@@ -1644,7 +1644,7 @@ private fun collectComponentPlan(
     if (!isFrontend) {
       productDescriptor?.let { descriptor ->
         put(properties.applicationInfoModule, buildMap {
-          put(descriptor.applicationInfoPatchLabel(index), descriptor.applicationInfoPath)
+          put(descriptor.applicationInfoLabel, descriptor.applicationInfoPath)
           entryPatches.remove(properties.applicationInfoModule)?.let(::putAll)
           put(descriptor.descriptorLabel, descriptor.descriptorPath)
         })

@@ -5,21 +5,27 @@
 use std::path::PathBuf;
 
 use anyhow::{Result, bail};
-use appinfo::{Replacement, replace_markers};
+use appinfo::{Replacement, format_build_date_time, replace_markers};
 
 use crate::{read_text, write_resolved};
 
 /// The declared inputs of the application info of a product. The application-info module ships it as
 /// `idea/<prefix>ApplicationInfo.xml`.
 ///
-/// The rule states no build number and no product code. So this mode refuses `--build-number` and `--product-code` as
-/// unknown options.
+/// The rule states the build number only for an installer build, which sets `ide_build_number`, and the build date only
+/// for a build that sets `ide_build_date_in_seconds`.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct StampApplicationInfoRequest {
     pub output: PathBuf,
     pub source: PathBuf,
-    /// `ProductProperties.appInfoXmlReplacements`, in their order. The request states at least one.
+    /// `ProductProperties.appInfoXmlReplacements`, in their order.
     pub replacements: Vec<Replacement>,
+    /// The file whose text is the build number of the installer build.
+    pub build_number: Option<PathBuf>,
+    /// `ApplicationInfoProperties.productCode`. A request with a build number states it.
+    pub product_code: Option<String>,
+    /// The build date of the installer build, in seconds since the epoch.
+    pub build_date_seconds: Option<i64>,
 }
 
 pub(crate) fn run(options: cli::Options) -> Result<()> {
@@ -34,27 +40,76 @@ pub(crate) fn run(options: cli::Options) -> Result<()> {
 
 /// `computeAppInfoXml` (`ApplicationInfoPropertiesImpl.kt`) for a distribution that Bazel builds.
 ///
-/// The mode replaces the markers of the product replacements and no other marker. `__BUILD__`, `__BUILD_NUMBER__` and
-/// `__BUILD_DATE__` stay, and the run time reads the build number from `build.txt`. The markers are replaced in the
-/// text, and the text keeps its comments and its layout. The platform loads and writes the text again only for
-/// `applyApplicationInfoOverrides`, and the rule states no override.
+/// The mode replaces the markers of the product replacements, then `__BUILD_NUMBER__`, `__BUILD_DATE__` and `__BUILD__`
+/// in the order of `computeAppInfoXml`. A request without a build number keeps `__BUILD__` and `__BUILD_NUMBER__`, and the
+/// run time reads the build number from `build.txt`. A request without a build date keeps `__BUILD_DATE__`, and the run
+/// time takes the start time as the build time. The markers are replaced in the text, and the text keeps its comments and
+/// its layout. The platform loads and writes the text again only for `applyApplicationInfoOverrides`, and the rule states
+/// no override.
 pub(crate) fn stamp_application_info(parsed: &StampApplicationInfoRequest) -> Result<String> {
     let source = read_text(&parsed.source)?;
-    Ok(replace_markers(&source, &parsed.replacements))
+    let mut replacements: Vec<Replacement> = parsed.replacements.iter().map(|it| Replacement::new(&it.key, &it.value)).collect();
+    let build_number = match &parsed.build_number {
+        Some(file) => {
+            let build_number = read_text(file)?.trim().to_owned();
+            if build_number.is_empty() {
+                bail!("the build number is empty: {}", file.display());
+            }
+            Some(build_number)
+        }
+        None => None,
+    };
+    if let (Some(build_number), Some(product_code)) = (&build_number, &parsed.product_code) {
+        replacements.push(Replacement::new("BUILD_NUMBER", &format!("{product_code}-{build_number}")));
+    }
+    if let Some(seconds) = parsed.build_date_seconds {
+        replacements.push(Replacement::new("BUILD_DATE", &format_build_date_time(seconds)));
+    }
+    if let Some(build_number) = &build_number {
+        replacements.push(Replacement::new("BUILD", build_number));
+    }
+    Ok(replace_markers(&source, &replacements))
 }
+
+/// The markers that the mode stamps itself. A product replacement must not state one of them.
+const STAMPED_MARKERS: [&str; 3] = ["BUILD_NUMBER", "BUILD_DATE", "BUILD"];
 
 pub(crate) fn parse_stamp_application_info_request(mut options: cli::Options) -> Result<StampApplicationInfoRequest> {
     let replacements = Replacement::parse_all(&options.take_all("--replacement")?)?;
-    let request = StampApplicationInfoRequest {
-        output: options.require("--out")?.into(),
-        source: options.require("--source")?.into(),
-        replacements,
+    let output = options.require("--out")?.into();
+    let source = options.require("--source")?.into();
+    let build_number = options.take("--build-number")?.map(PathBuf::from);
+    let product_code = options.take("--product-code")?;
+    let build_date_seconds = match options.take("--build-date-seconds")? {
+        Some(value) => match value.parse::<i64>() {
+            Ok(seconds) => Some(seconds),
+            Err(_) => bail!("--build-date-seconds is not a number of seconds: '{value}'"),
+        },
+        None => None,
     };
     options.finish()?;
-    if request.replacements.is_empty() {
-        bail!("--replacement is required, because a product without replacements has no application info action");
+    if build_number.is_some() != product_code.as_deref().is_some_and(|code| !code.is_empty()) {
+        bail!("--build-number and a non-empty --product-code go together");
     }
-    Ok(request)
+    if let Some(replacement) = replacements.iter().find(|it| STAMPED_MARKERS.contains(&it.key.as_str())) {
+        bail!(
+            "the replacement {:?} names a marker that the build number or the build date stamps",
+            replacement.key
+        );
+    }
+    if replacements.is_empty() && build_number.is_none() && build_date_seconds.is_none() {
+        bail!(
+            "--replacement, --build-number or --build-date-seconds is required, because a product without them has no application info action"
+        );
+    }
+    Ok(StampApplicationInfoRequest {
+        output,
+        source,
+        replacements,
+        build_number,
+        product_code,
+        build_date_seconds,
+    })
 }
 
 #[cfg(test)]

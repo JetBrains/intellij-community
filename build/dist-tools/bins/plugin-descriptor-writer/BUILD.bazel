@@ -187,6 +187,7 @@ descriptor_action_test(
 dist_product_application_info(
     name = "product_application_info",
     testonly = True,
+    product_code = "ILS",
     replacements = [
         "BUNDLE_NAME=kotlin-server",
         "BUNDLE_EDITION=ILSKS",

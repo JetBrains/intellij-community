@@ -180,7 +180,7 @@ DIST_COMPONENT_INPUTS = {
                         "//android-customization:idea-android-customization",
                     ],
                     patches = {
-                        "//android-customization:resources/idea/AndroidStudioApplicationInfo.xml": "idea/AndroidStudioApplicationInfo.xml",
+                        "//build/dist-product-descriptors:AndroidStudio_application_info": "idea/AndroidStudioApplicationInfo.xml",
                         "//build/dist-product-descriptors:AndroidStudio_product_descriptor": "META-INF/AndroidStudioPlugin.xml",
                     },
                     patched_module = "intellij.idea.android.customization",
@@ -246,7 +246,7 @@ DIST_COMPONENT_INPUTS = {
                         "//community-resources:customization",
                     ],
                     patches = {
-                        "//community-resources:resources/idea/IdeaApplicationInfo.xml": "idea/IdeaApplicationInfo.xml",
+                        "//build/dist-product-descriptors:idea_community_application_info": "idea/IdeaApplicationInfo.xml",
                         "//build/dist-product-descriptors:idea_community_product_descriptor": "META-INF/IdeaPlugin.xml",
                     },
                     patched_module = "intellij.idea.community.customization",
