@@ -8,7 +8,10 @@ import org.jetbrains.intellij.build.impl.ModuleItem
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
+import java.io.File
 import java.nio.file.Path
+import java.util.TreeMap
 
 /**
  * Implement this interface and pass the implementation to [ProprietaryBuildTools] constructor to support scrambling the product JAR files.
@@ -56,6 +59,29 @@ interface ScrambleTool {
   fun scramblePlugin(request: PluginScrambleRequest, context: BuildContext)
 
   /**
+   * Scrambles in place the jars of the staged IDE home [StagedHomeScrambleRequest.home].
+   *
+   * One ZKM run scrambles the platform jars and the jars of the co-scramble plugins, as [scramble] does. Then one ZKM run
+   * scrambles each bundled plugin that has its own [PluginLayout.pathsToScramble], as [scramblePlugin] does. The
+   * classpath of each run is every jar of the home.
+   *
+   * Returns the paths of the changed jars, relative to the home, with `/` as the separator. The list is empty when the build
+   * skips the scrambling step.
+   */
+  fun scrambleStagedHome(request: StagedHomeScrambleRequest, context: BuildContext): List<String>
+
+  /**
+   * Scrambles in place the jars of the staged plugin directory [StagedPluginScrambleRequest.plugin], as [scramblePlugin] does.
+   *
+   * Use it for a plugin to publish. Call it after [scrambleStagedHome], because the classpath holds the scrambled
+   * platform jars of the home.
+   *
+   * Returns the paths of the changed jars, relative to the plugin directory, with `/` as the separator. The list is empty
+   * when the build skips the scrambling step.
+   */
+  fun scrambleStagedPlugin(request: StagedPluginScrambleRequest, context: BuildContext): List<String>
+
+  /**
    * Returns list of module names which cannot be included in the product without scrambling.
    */
   val namesOfModulesRequiredToBeScrambled: List<String>
@@ -70,3 +96,83 @@ class PluginScrambleRequest(
   @JvmField val platformLayout: PlatformLayout,
   @JvmField val platformContent: List<DistributionFileEntry>,
 )
+
+/**
+ * A plugin whose files are already in the directory [dir], for example `<home>/plugins/<directoryName>`.
+ */
+@ApiStatus.Internal
+class StagedPlugin(
+  @JvmField val layout: PluginLayout,
+  @JvmField val dir: Path,
+)
+
+/**
+ * A jar of a staged home.
+ *
+ * [relativePath] is the path relative to the home, with `/` as the separator. [ownerModules] are the modules whose output
+ * the jar holds.
+ */
+@ApiStatus.Internal
+class StagedHomeJar(
+  @JvmField val relativePath: String,
+  @JvmField val ownerModules: List<String>,
+)
+
+/**
+ * The input of [ScrambleTool.scrambleStagedHome].
+ *
+ * - [home] is the directory that holds `lib` and `plugins`.
+ * - [platformLayout] and the layouts of [bundledPlugins] name the jars to scramble.
+ * - [jars] are the jars of the home with their owner modules, see [collectStagedHomeJars]. The run checks with them
+ *   that each module that must be scrambled is in a scrambled jar.
+ */
+@ApiStatus.Internal
+class StagedHomeScrambleRequest(
+  @JvmField val home: Path,
+  @JvmField val platformLayout: PlatformLayout,
+  @JvmField val bundledPlugins: List<StagedPlugin>,
+  @JvmField val jars: List<StagedHomeJar>,
+)
+
+/**
+ * The input of [ScrambleTool.scrambleStagedPlugin].
+ *
+ * - [plugin] is the staged plugin to scramble.
+ * - [home] is the staged home after [ScrambleTool.scrambleStagedHome]. Its jars are the classpath.
+ * - [classpathPlugins] are the staged plugins that [PluginLayout.scrambleClasspathPlugins] of the plugin names.
+ */
+@ApiStatus.Internal
+class StagedPluginScrambleRequest(
+  @JvmField val plugin: StagedPlugin,
+  @JvmField val home: Path,
+  @JvmField val classpathPlugins: List<StagedPlugin>,
+  @JvmField val platformLayout: PlatformLayout,
+)
+
+/**
+ * Returns the jars under [distRoot] of the content report of a build, with their owner modules.
+ *
+ * Pass the platform entries and the bundled plugins of a build with [BuildOptions.planOnlyPackaging], and the
+ * distribution directory of that build as [distRoot]. The relative paths of the result are then the paths in a staged home.
+ */
+@ApiStatus.Internal
+fun collectStagedHomeJars(
+  distRoot: Path,
+  platform: List<DistributionFileEntry>,
+  bundledPlugins: List<PluginBuildResult>,
+): List<StagedHomeJar> {
+  val jarToOwners = TreeMap<String, LinkedHashSet<String>>()
+  val entries = platform.asSequence() + bundledPlugins.asSequence().flatMap { it.distribution }
+  for (entry in entries) {
+    val file = entry.path
+    if (!file.startsWith(distRoot) || !file.fileName.toString().endsWith(".jar")) {
+      continue
+    }
+
+    val owners = jarToOwners.computeIfAbsent(distRoot.relativize(file).toString().replace(File.separatorChar, '/')) { LinkedHashSet() }
+    if (entry is ModuleOutputEntry) {
+      owners.add(entry.owner.moduleName)
+    }
+  }
+  return jarToOwners.map { (relativePath, owners) -> StagedHomeJar(relativePath = relativePath, ownerModules = owners.toList()) }
+}
