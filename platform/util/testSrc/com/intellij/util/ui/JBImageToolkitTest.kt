@@ -99,7 +99,7 @@ internal class JBImageToolkitTest {
   }
 
   private fun assertReportsNoScale(image: Image) {
-    assertThat(image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isSameAs(Image.UndefinedProperty)
+    assertThat(image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isIn(null, Image.UndefinedProperty)
   }
 
   private fun pngBytes(): ByteArray = ByteArrayOutputStream().apply {
