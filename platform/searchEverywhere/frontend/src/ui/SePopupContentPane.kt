@@ -1319,7 +1319,11 @@ class SePopupContentPane(
       hintHelper.setSearchInProgress(false)
       hintHelper.removeRightExtensions()
     }
-    usagePreviewPanel?.let { Disposer.dispose(it) }
+    usagePreviewPanel?.let {
+      Disposer.dispose(it)
+      // The preview panel releases its editor on dispose, but it keeps the component of the editor.
+      it.removeAll()
+    }
   }
 
   companion object {

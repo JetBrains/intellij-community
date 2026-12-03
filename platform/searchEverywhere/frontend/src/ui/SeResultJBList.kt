@@ -5,11 +5,18 @@ import com.intellij.ui.components.JBList
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus
 import javax.swing.ListModel
+import javax.swing.ToolTipManager
 
 @ApiStatus.Internal
 class SeResultJBList<E : SeResultListRow>(model: ListModel<E>) : JBList<E>(model) {
   var isProgrammaticSelectionChange: Boolean = false
     private set
+
+  init {
+    // IdeTooltipManager shows the tooltips of the rows. The Swing tooltip manager is off,
+    // but a registered list stays in it after the popup closes, together with the popup content.
+    ToolTipManager.sharedInstance().unregisterComponent(this)
+  }
 
   /**
    * Runs [block] with [isProgrammaticSelectionChange] set, so that any [javax.swing.event.ListSelectionEvent]
