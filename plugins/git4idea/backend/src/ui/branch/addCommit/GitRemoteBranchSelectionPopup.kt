@@ -45,9 +45,20 @@ fun showRemoteBranchSelectionPopup(
   commitCount: Int,
   onBranchSelected: (GitRemoteBranch) -> Unit,
 ) {
+  showRemoteBranchSelectionPopup(project, repository, commitCount, onBranchSelected, onCancelled = {})
+}
+
+@ApiStatus.Internal
+fun showRemoteBranchSelectionPopup(
+  project: Project,
+  repository: GitRepository,
+  commitCount: Int,
+  onBranchSelected: (GitRemoteBranch) -> Unit,
+  onCancelled: () -> Unit,
+) {
   val repositoryModel = GitRepositoriesHolder.getInstance(project).get(repository.repositoryId())
   if (repositoryModel == null) return
-  val step = GitRemoteBranchSelectionPopupStep(project, repositoryModel, commitCount, onBranchSelected)
+  val step = GitRemoteBranchSelectionPopupStep(project, repositoryModel, commitCount, onBranchSelected, onCancelled)
   val popup = GitRemoteBranchSelectionPopup(project, step)
   invokeLater {
     popup.showCenteredInCurrentWindow(project)
@@ -59,8 +70,10 @@ private class GitRemoteBranchSelectionPopupStep(
   private val repository: GitRepositoryModel,
   private val commitCount: Int,
   private val onBranchSelected: (GitRemoteBranch) -> Unit,
+  private val onCancelled: () -> Unit,
 ) : GitBranchesPopupStepBase(project = project, selectedRepository = null, repositories = listOf(repository)) {
   private var finalRunnable: Runnable? = null
+  private var cancelReported = false
 
   override fun getFinalRunnable() = finalRunnable
 
@@ -84,6 +97,12 @@ private class GitRemoteBranchSelectionPopupStep(
     }
 
     return PopupStep.FINAL_CHOICE
+  }
+
+  override fun canceled() {
+    if (finalRunnable != null || cancelReported) return
+    cancelReported = true
+    onCancelled()
   }
 
   override fun getTitle(): String = GitBundle.message("popup.title.select.remote.branch.for.commits", commitCount)
