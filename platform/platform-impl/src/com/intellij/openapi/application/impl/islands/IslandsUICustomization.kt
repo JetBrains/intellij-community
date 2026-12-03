@@ -100,6 +100,8 @@ import java.awt.RenderingHints
 import java.awt.Shape
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.HierarchyEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
@@ -520,70 +522,88 @@ class IslandsUICustomization : InternalUICustomization() {
   override fun configureToolWindowPane(toolWindowPaneParent: JComponent, buttonManager: ToolWindowButtonManager) {
     if (buttonManager is ToolWindowPaneNewButtonManager) {
       buttonManager.addVisibleToolbarsListener { leftVisible, rightVisible ->
-        val isIslands = isManyIslandEnabled
-        val gap = JBUI.getInt("Islands.emptyGap", 4)
+        updateToolWindowPaneBorders(toolWindowPaneParent, buttonManager, leftVisible, rightVisible)
+      }
 
-        if (SystemInfo.isMac || WindowTabsManager.enabled) {
-          UIUtil.getRootPane(toolWindowPaneParent)?.let { rootPane ->
-            val tabContainer = rootPane.getClientProperty("WINDOW_TABS_CONTAINER_KEY")
-            if (tabContainer is JComponent) {
-              if (isIslands) {
-                val frame = rootPane.parent
-                if (frame is IdeFrame) {
-                  val project = frame.project
-                  if (project != null) {
-                    tabContainer.putClientProperty("PROJECT_ID", project.locationHash)
-                  }
-                }
+      val resizeListener = object : ComponentAdapter() {
+        override fun componentResized(e: ComponentEvent) {
+          updateToolWindowPaneBorders(toolWindowPaneParent, buttonManager, buttonManager.left.isVisible, buttonManager.right.isVisible)
+        }
+      }
+      buttonManager.left.addComponentListener(resizeListener)
+      buttonManager.right.addComponentListener(resizeListener)
 
-                if (DistractionFreeModeController.isDistractionFreeModeEnabled()) {
-                  tabContainer.border = JBUI.Borders.emptyBottom(2)
-                }
-                else {
-                  val left = if (leftVisible) JBUI.unscale(buttonManager.left.width) + 1 else gap
-                  val right = if (rightVisible) JBUI.unscale(buttonManager.right.width) + 2 else gap + 1
+      buttonManager.updateToolStripesVisibility()
+    }
+  }
 
-                  tabContainer.border = JBUI.Borders.empty(0, left, 2, right)
-                }
-              }
-              else if (tabContainer.border != null) {
-                tabContainer.border = null
+  private fun updateToolWindowPaneBorders(
+    toolWindowPaneParent: JComponent,
+    buttonManager: ToolWindowPaneNewButtonManager,
+    leftVisible: Boolean,
+    rightVisible: Boolean,
+  ) {
+    val isIslands = isManyIslandEnabled
+    val gap = JBUI.getInt("Islands.emptyGap", 4)
+
+    if (SystemInfo.isMac || WindowTabsManager.enabled) {
+      UIUtil.getRootPane(toolWindowPaneParent)?.let { rootPane ->
+        val tabContainer = rootPane.getClientProperty("WINDOW_TABS_CONTAINER_KEY")
+        if (tabContainer is JComponent) {
+          if (isIslands) {
+            val frame = rootPane.parent
+            if (frame is IdeFrame) {
+              val project = frame.project
+              if (project != null) {
+                tabContainer.putClientProperty("PROJECT_ID", project.locationHash)
               }
             }
-          }
-        }
 
-        if (!isIslands) {
-          if (toolWindowPaneParent.border != null) {
-            toolWindowPaneParent.border = null
-          }
-          return@addVisibleToolbarsListener
-        }
-
-        if (DistractionFreeModeController.isDistractionFreeModeEnabled()) {
-          if (toolWindowPaneParent.border != null) {
-            toolWindowPaneParent.border = null
-          }
-        }
-        else {
-          val left = if (leftVisible) 0 else gap
-          val right = if (rightVisible) 0 else gap
-
-          val border = toolWindowPaneParent.border
-          if (border == null) {
-            toolWindowPaneParent.border = JBUI.Borders.empty(0, left, 0, right)
-          }
-          else {
-            val insets = border.getBorderInsets(toolWindowPaneParent)
-            if (insets.left != left || insets.right != right) {
-              val top = JBUI.unscale(insets.top)
-              val bottom = JBUI.unscale(insets.bottom)
-              toolWindowPaneParent.border = JBUI.Borders.empty(top, left, bottom, right)
+            if (DistractionFreeModeController.isDistractionFreeModeEnabled()) {
+              tabContainer.border = JBUI.Borders.emptyBottom(2)
             }
+            else {
+              val left = if (leftVisible) JBUI.unscale(buttonManager.left.width) + 1 else gap
+              val right = if (rightVisible) JBUI.unscale(buttonManager.right.width) + 2 else gap + 1
+
+              tabContainer.border = JBUI.Borders.empty(0, left, 2, right)
+            }
+          }
+          else if (tabContainer.border != null) {
+            tabContainer.border = null
           }
         }
       }
-      buttonManager.updateToolStripesVisibility()
+    }
+
+    if (!isIslands) {
+      if (toolWindowPaneParent.border != null) {
+        toolWindowPaneParent.border = null
+      }
+      return
+    }
+
+    if (DistractionFreeModeController.isDistractionFreeModeEnabled()) {
+      if (toolWindowPaneParent.border != null) {
+        toolWindowPaneParent.border = null
+      }
+    }
+    else {
+      val left = if (leftVisible) 0 else gap
+      val right = if (rightVisible) 0 else gap
+
+      val border = toolWindowPaneParent.border
+      if (border == null) {
+        toolWindowPaneParent.border = JBUI.Borders.empty(0, left, 0, right)
+      }
+      else {
+        val insets = border.getBorderInsets(toolWindowPaneParent)
+        if (insets.left != left || insets.right != right) {
+          val top = JBUI.unscale(insets.top)
+          val bottom = JBUI.unscale(insets.bottom)
+          toolWindowPaneParent.border = JBUI.Borders.empty(top, left, bottom, right)
+        }
+      }
     }
   }
 
