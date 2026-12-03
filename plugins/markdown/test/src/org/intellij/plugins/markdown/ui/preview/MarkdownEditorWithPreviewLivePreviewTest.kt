@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.markdown.ui.preview
 
+import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.LafManager
 import com.intellij.ide.ui.LafManagerListener
 import com.intellij.ide.ui.UISettingsUtils
@@ -21,6 +22,10 @@ import com.intellij.openapi.editor.actions.AbstractToggleUseSoftWrapsAction
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
+import com.intellij.openapi.editor.impl.DocumentMarkupModel
+import com.intellij.openapi.editor.markup.GutterIconRenderer
+import com.intellij.openapi.editor.markup.HighlighterLayer
+import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.impl.SoftWrapModelImpl
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType
 import com.intellij.openapi.fileEditor.FileEditor
@@ -59,6 +64,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.awt.Dimension
 import java.awt.Insets
+import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
 import kotlin.math.roundToInt
@@ -432,6 +438,32 @@ class MarkdownEditorWithPreviewLivePreviewTest {
   }
 
   @Test
+  fun testLivePreviewHidesOnlyTheAlertGutterIcon() {
+    myFixture.configureByText("alert.md", "> [!NOTE]\n> Content\n")
+    myFixture.doHighlighting()
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        DocumentMarkupModel.forDocument(myFixture.editor.document, myFixture.project, true)
+          .addRangeHighlighter(0, 0, HighlighterLayer.ADDITIONAL_SYNTAX, null, HighlighterTargetArea.LINES_IN_RANGE)
+          .gutterIconRenderer = OtherGutterIcon
+        val editorWithPreview = createEditor()
+        val allIcons = setOf(AllIcons.General.BalloonInformation, OtherGutterIcon.icon)
+        assertEquals(allIcons, editorWithPreview.gutterIcons())
+
+        editorWithPreview.setLivePreviewLayout()
+        waitFor({ "The gutter shows ${editorWithPreview.gutterIcons()} in live preview" }) {
+          editorWithPreview.gutterIcons() == setOf(OtherGutterIcon.icon)
+        }
+
+        editorWithPreview.setLayout(Layout.SHOW_EDITOR)
+        waitFor({ "The gutter shows ${editorWithPreview.gutterIcons()} after live preview" }) {
+          editorWithPreview.gutterIcons() == allIcons
+        }
+      }
+    }
+  }
+
+  @Test
   fun testSettingsWithoutOverrideFollowTheGlobalSettingsAfterLivePreview(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val globalSettings = EditorSettingsExternalizable.getInstance()
@@ -670,6 +702,13 @@ class MarkdownEditorWithPreviewLivePreviewTest {
     }
   }
 
+  private fun MarkdownEditorWithPreview.gutterIcons(): Set<Icon> {
+    val editor = editor as EditorEx
+    return (0..editor.offsetToVisualLine(editor.document.textLength, false))
+      .flatMap { editor.gutterComponentEx.getGutterRenderers(it) }
+      .mapTo(HashSet()) { it.icon }
+  }
+
   private fun MarkdownEditorWithPreview.topPadding(): Int = (editor.colorsScheme.editorFontSize2D * 3).roundToInt()
 
   private fun MarkdownEditorWithPreview.waitForSoftWraps(enabled: Boolean) {
@@ -724,6 +763,12 @@ class MarkdownEditorWithPreviewLivePreviewTest {
     val event = TestActionEvent.createTestEvent(action, context)
     ActionUtil.updateAction(action, event)
     return event.presentation.isVisible
+  }
+
+  private object OtherGutterIcon : GutterIconRenderer() {
+    override fun getIcon(): Icon = AllIcons.General.Add
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 0
   }
 
   private class StubHtmlPanelProvider : MarkdownHtmlPanelProvider() {

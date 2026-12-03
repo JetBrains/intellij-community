@@ -18,6 +18,7 @@ import com.intellij.openapi.editor.event.BulkAwareDocumentListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.SoftWrapChangeListener
 import com.intellij.openapi.editor.ex.util.EditorUtil
+import com.intellij.openapi.editor.impl.EditorHighlightingPredicate
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.EditorSettingsState
 import com.intellij.openapi.editor.impl.SettingsImpl
@@ -25,6 +26,7 @@ import com.intellij.openapi.editor.impl.SoftWrapModelImpl
 import com.intellij.openapi.editor.impl.softwrap.CompositeSoftWrapPainter
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapDrawingType
 import com.intellij.openapi.editor.impl.softwrap.SoftWrapPainter
+import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.util.Disposer
@@ -40,6 +42,7 @@ import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.lang.MarkdownFileType
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
 import org.intellij.plugins.markdown.lang.isAirPrompt
+import org.intellij.plugins.markdown.lang.psi.impl.MarkdownAlertTitle
 import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.intellij.plugins.markdown.ui.preview.PreviewLAFThemeStyles
 import java.awt.Font
@@ -60,6 +63,7 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
 /**
  * Shows one editor in the UI font at the `Preview font size` and with soft wraps while live preview is on.
  * Hides line numbers, indent guides, the right margin and the line between the gutter and the text while live preview is on.
+ * While live preview is on, hides the gutter icon of an alert title.
  * Adds a padding of three times the font size above the first line while live preview is on, except in a diff.
  * A change of the font size updates the padding.
  * Keeps the caret out of the virtual space after the end of a line while live preview is on.
@@ -143,6 +147,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     applyFenceAttributes()
     if (editor.editorKind != EditorKind.DIFF) editor.gutterComponentEx.isPaintBackground = false
     applyTopPadding()
+    (editor as? EditorImpl)?.addHighlightingPredicate(ALERT_GUTTER_ICON_FILTER_KEY, ALERT_GUTTER_ICON_FILTER)
     settings.isLineNumbersShown = false
     settings.isIndentGuidesShown = false
     // The UI font puts the margin column in the middle of the text.
@@ -168,6 +173,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       }
       editor.gutterComponentEx.isPaintBackground = preLivePreviewGutterBackground
       editor.contentComponent.border = preLivePreviewContentBorder
+      (editor as? EditorImpl)?.removeHighlightingPredicate(ALERT_GUTTER_ICON_FILTER_KEY)
     }
   }
 
@@ -287,6 +293,10 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     /** The width of the text column, in font sizes. */
     private const val TEXT_COLUMN_WIDTH_EM = 65
 
+    private val ALERT_GUTTER_ICON_FILTER_KEY = Key.create<EditorHighlightingPredicate>("markdown.live.preview.alert.gutter.icon.filter")
+
+    private val ALERT_GUTTER_ICON_FILTER = EditorHighlightingPredicate { it.gutterIconRenderer == null || !it.isAlertTitle() }
+
     /** The settings that live preview changes and restores. */
     private val SAVED_SETTINGS: List<KMutableProperty1<EditorSettingsState, Boolean>> = listOf(
       EditorSettingsState::myUseSoftWraps,
@@ -311,6 +321,12 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       }
     }
   }
+}
+
+private fun RangeHighlighter.isAlertTitle(): Boolean {
+  if (!isValid) return false
+  val text = document.immutableCharSequence.subSequence(startOffset, endOffset)
+  return text.startsWith("[!") && MarkdownAlertTitle.AlertType.fromTitleText(text) != null
 }
 
 private class MarkdownLivePreviewSoftWrapPainter(
