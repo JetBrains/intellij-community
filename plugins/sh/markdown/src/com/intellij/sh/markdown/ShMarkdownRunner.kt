@@ -24,12 +24,11 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
       val sourceFileUrl = context.sourceFileUrl
       val shell = context.fenceLanguage?.trim()?.takeWhile { !it.isWhitespace() }?.lowercase()
         ?.takeIf { it == "bash" || it == "sh" || it == "zsh" }
+      fun createTerminal(workingDirectory: String) {
+        selectedTerminalRunner.createNewTerminal(project, command, workingDirectory, title, sourceFileUrl, shell)
+      }
       val runInNewTerminal = Runnable {
-        context.withWorkingDirectory(project) { directory ->
-          selectedTerminalRunner.createNewTerminal(
-            project, command, toTerminalWorkingDirectory(project, directory), title, sourceFileUrl, shell,
-          )
-        }
+        context.withWorkingDirectory(project) { directory -> createTerminal(toTerminalWorkingDirectory(project, directory)) }
       }
       if ((context.showTargetChooser || selectedTerminalRunner.hasTerminalStartedFrom(project, sourceFileUrl)) &&
           selectedTerminalRunner.showChooser(
@@ -37,8 +36,11 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
           )) {
         return@runMarkdownCommandIfTrusted true
       }
-      if (!selectedTerminalRunner.run(project, command, title, runInNewTerminal, shell)) {
-        runInNewTerminal.run()
+      context.withWorkingDirectory(project) { directory ->
+        val workingDirectory = toTerminalWorkingDirectory(project, directory)
+        if (!selectedTerminalRunner.run(project, command, title, workingDirectory, { createTerminal(workingDirectory) }, shell)) {
+          createTerminal(workingDirectory)
+        }
       }
       true
     }

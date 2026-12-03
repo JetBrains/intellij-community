@@ -80,11 +80,11 @@ internal class ShFrontendTerminalRunnerTest {
       assertSame(created.tab.content, context.toolWindow.contentManager.contents.single())
       assertFalse(context.runner.hasTerminalStartedFrom(context.owner, "file:///README.md"))
       var requestedNewTerminal = false
-      context.runner.run(context.owner, "owner", "Owner", { requestedNewTerminal = true })
+      context.runner.run(context.owner, "owner", "Owner", "/owner", { requestedNewTerminal = true })
       assertTrue(requestedNewTerminal)
       fun runCommand(command: String) {
         assertTrue(context.runner.hasTerminalStartedFrom(context.member, "file:///README.md"))
-        assertTrue(context.runner.run(context.member, command, "Example", { error("The member terminal must be reused") }))
+        assertTrue(context.runner.run(context.member, command, "Example", "/member", { error("The member terminal must be reused") }))
       }
 
       runCommand("before-session")
@@ -92,6 +92,22 @@ internal class ShFrontendTerminalRunnerTest {
       runCommand("after-session")
 
       assertEquals(listOf("first", "before-session", "after-session"), created.commands)
+    }
+  }
+
+  @Test
+  fun `Markdown does not reuse a terminal opened for another directory`(): Unit = timeoutRunBlocking {
+    val context = Context(this)
+    withContext(Dispatchers.UI) {
+      context.runner.createNewTerminal(context.owner, "first", "/foo", "Foo", "file:///foo/a.md")
+      val created = context.ownerTabs.tabCreated.await()
+
+      var requestedNewTerminal = false
+      assertTrue(context.runner.run(context.owner, "second", "Bar", "/bar", { requestedNewTerminal = true }))
+      assertTrue(requestedNewTerminal)
+      assertTrue(context.runner.run(context.owner, "third", "Foo", "/foo", { error("The terminal of the directory must be reused") }))
+
+      assertEquals(listOf("first", "third"), created.commands)
     }
   }
 

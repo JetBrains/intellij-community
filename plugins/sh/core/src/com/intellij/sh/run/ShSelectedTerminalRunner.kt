@@ -12,6 +12,7 @@ interface ShSelectedTerminalRunner {
     project: Project,
     command: String,
     @NlsContexts.TabTitle title: String,
+    workingDirectory: String,
     runInNewTerminal: Runnable,
     shell: String? = null,
   ): Boolean

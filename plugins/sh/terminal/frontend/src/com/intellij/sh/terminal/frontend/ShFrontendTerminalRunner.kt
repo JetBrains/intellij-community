@@ -65,27 +65,22 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     project: Project,
     command: String,
     @NlsContexts.TabTitle title: String,
+    workingDirectory: String,
     runInNewTerminal: Runnable,
     shell: String?,
   ): Boolean {
     val toolWindow = getMarkdownToolWindow(project) ?: return false
-    run(project, toolWindow, command, title, runInNewTerminal, shell)
+    val selectedContent = toolWindow.contentManager.selectedContent
+    if (selectedContent == null || !isReusableIn(selectedContent, workingDirectory) ||
+        !runInTerminalContent(project, toolWindow, selectedContent, command, title, shell)) {
+      runInNewTerminal.run()
+    }
     return true
   }
 
-  internal fun run(
-    project: Project,
-    toolWindow: ToolWindow,
-    command: String,
-    @NlsContexts.TabTitle title: String,
-    runInNewTerminal: Runnable,
-    shell: String? = null,
-  ) {
-    val selectedContent = toolWindow.contentManager.selectedContent
-    if (selectedContent != null && runInTerminalContent(project, toolWindow, selectedContent, command, title, shell)) {
-      return
-    }
-    runInNewTerminal.run()
+  private fun isReusableIn(content: Content, workingDirectory: String): Boolean {
+    val markdownDirectory = content.getUserData(MARKDOWN_WORKING_DIRECTORY) ?: return true
+    return FileUtil.pathsEqual(markdownDirectory, workingDirectory)
   }
 
   /**
@@ -184,7 +179,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   ) {
     if (shell == null) {
       terminalProjectScope(project).launch(start = CoroutineStart.UNDISPATCHED) {
-        createReworkedTab(project, command, workingDirectory, title, true, sourceFileUrl)
+        createReworkedTab(project, command, workingDirectory, title, true, sourceFileUrl, markdownWorkingDirectory = workingDirectory)
       }
       return
     }
@@ -194,7 +189,8 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
       val shellCommand = if (context.execCommand.shellName.value == shell) context.execCommand.command
                          else LocalTerminalStartCommandBuilder.convertShellPathToCommand(shell, context.eelDescriptor)
       if (!project.isDisposed) {
-        createReworkedTab(project, command, context.workingDirectory.asNioPath().toString(), title, true, sourceFileUrl, shellCommand)
+        createReworkedTab(project, command, context.workingDirectory.asNioPath().toString(), title, true, sourceFileUrl, shellCommand,
+                          markdownWorkingDirectory = workingDirectory)
       }
     }
   }
@@ -207,6 +203,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     requestFocus: Boolean,
     sourceFileUrl: String?,
     shellCommand: List<String>? = null,
+    markdownWorkingDirectory: String? = null,
   ): TerminalToolWindowTab = withContext(Dispatchers.EDT) {
     val tab = TerminalToolWindowTabsManager.getInstance(project)
       .createTabBuilder()
@@ -219,6 +216,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
       .createTabAsync()
     tab.content.putUserData(TERMINAL_ORIGIN, TerminalOrigin(project, project.getEelDescriptor()))
     if (sourceFileUrl != null) associateTerminal(tab.content, sourceFileUrl)
+    if (markdownWorkingDirectory != null) tab.content.putUserData(MARKDOWN_WORKING_DIRECTORY, markdownWorkingDirectory)
     markAutomaticTitle(tab.content, title)
     enqueueCommand(tab.content, tab.view, command)
     tab
@@ -351,6 +349,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     private val LOG = logger<ShFrontendTerminalRunner>()
     private val COMMAND_SEND_MUTEX: Key<Mutex> = Key.create("Shell.Command.Send.Mutex")
     internal val MARKDOWN_SOURCE_FILE_URL: Key<String> = Key.create("Shell.Markdown.Source.File.Url")
+    private val MARKDOWN_WORKING_DIRECTORY: Key<String> = Key.create("Shell.Markdown.Working.Directory")
     private val TERMINAL_ORIGIN: Key<TerminalOrigin> = Key.create("Shell.Terminal.Origin")
     internal val LAST_AUTOMATIC_TITLE: Key<@NlsContexts.TabTitle String> = Key.create("Shell.Markdown.Last.Automatic.Title")
   }
