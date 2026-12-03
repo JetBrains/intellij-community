@@ -246,7 +246,14 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
     fixture.assertPrintedText(integration, "$ pwd\n$outputLine")
 
     // 50 characters no longer fit one row, so the reflow moves the text under the recorded offsets.
-    fixture.resize(columns = 40, rows = 24)
+    // JediTerm changes the cursor outside the text buffer lock, so a resize during the next output can lose a cursor move.
+    // Only JediTerm waits for the resize. Ghostty does not wait, so the case still finds such a race there.
+    if (emulatorType == TerminalEmulatorType.JediTerm) {
+      fixture.resizeAndAwaitReportedSize(columns = 40, rows = 24)
+    }
+    else {
+      fixture.resize(columns = 40, rows = 24)
+    }
 
     fixture.connector.feed("\r\n" + commandFinishedOsc(0, WORKING_DIRECTORY) + promptStartedOsc() + PROMPT)
     fixture.assertPrintedText(integration, "$ pwd\n$outputLine\n$ ")

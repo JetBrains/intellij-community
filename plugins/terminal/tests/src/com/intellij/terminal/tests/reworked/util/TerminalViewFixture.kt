@@ -144,6 +144,16 @@ internal class TerminalViewFixture(private val project: Project, emulatorType: T
   }
 
   /**
+   * Resizes to [columns] by [rows], then waits until the session reports the new size to the pty.
+   * Unlike [resizeAndAwait], it does not wait for a content update.
+   * The JediTerm session reports the size only after it resizes its text buffer.
+   */
+  suspend fun resizeAndAwaitReportedSize(columns: Int, rows: Int, timeout: Duration = 5.seconds) {
+    resize(columns, rows)
+    awaitReportedSize(TermSize(columns, rows), timeout)
+  }
+
+  /**
    * Suspends until the session asks the pty for [expected]. Drains the sizes reported before it, so an
    * earlier resize in the same case cannot satisfy this one.
    */
