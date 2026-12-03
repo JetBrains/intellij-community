@@ -45,6 +45,7 @@ import static com.intellij.openapi.editor.impl.MarkupModelImpl.RENDERERS_CHANGED
 /**
  * Implementation of the markup element for the editor and document.
  */
+@SuppressWarnings("SuspiciousPackagePrivateAccess")
 @ApiStatus.Internal
 sealed class RangeHighlighterImpl extends RangeMarkerImpl implements RangeHighlighterEx
   permits PersistentRangeHighlighterImpl {
@@ -342,7 +343,8 @@ sealed class RangeHighlighterImpl extends RangeMarkerImpl implements RangeHighli
   @Override
   public void setEditorFilter(@NotNull MarkupEditorFilter filter) {
     myFilter = filter;
-    fireChanged(false, false, false);
+    boolean hasTextAttributes = myForcedTextAttributes != null || myTextAttributesKey != null;
+    fireChanged(myGutterIconRenderer != null || myLineMarkerRenderer != null, hasTextAttributes, hasTextAttributes);
   }
 
   @Override

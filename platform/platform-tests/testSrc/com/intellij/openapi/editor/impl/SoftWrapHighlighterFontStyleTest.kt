@@ -20,6 +20,7 @@ import com.intellij.openapi.editor.impl.softwrap.mapping.SoftWrapParsingListener
 import com.intellij.openapi.editor.impl.view.FontLayoutService
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
+import com.intellij.openapi.editor.markup.MarkupEditorFilter
 import com.intellij.openapi.editor.markup.MarkupModel
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
@@ -94,6 +95,23 @@ class SoftWrapHighlighterFontStyleTest {
 
     val offsets = softWrapOffsets()
     assertEquals(recalculatedSoftWrapOffsets(), offsets, STALE_SOFT_WRAPS)
+  }
+
+  @Test
+  fun testBoldHighlighterFilterUpdatesSoftWraps(): Unit = fixture.runTest {
+    initBoldWidthText()
+    val highlighter = addHighlighter(boldAttributes())
+    configureSoftWraps(WRAP_COLUMN)
+    val boldWraps = softWrapOffsets()
+    assertFalse(boldWraps.isEmpty(), "The bold text must not fit in one line")
+
+    highlighter.editorFilter = MarkupEditorFilter { false }
+    applyPendingChanges()
+    assertTrue(softWrapOffsets().isEmpty(), "The plain text must fit in one line")
+
+    highlighter.editorFilter = MarkupEditorFilter.EMPTY
+    applyPendingChanges()
+    assertEquals(boldWraps, softWrapOffsets(), STALE_SOFT_WRAPS)
   }
 
   @Test

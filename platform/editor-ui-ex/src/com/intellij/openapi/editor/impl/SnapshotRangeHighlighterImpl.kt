@@ -220,7 +220,8 @@ internal class SnapshotRangeHighlighterImpl private constructor(
   override fun setEditorFilter(filter: MarkupEditorFilter) {
     storage.assertMayChange()
     editorFilter = filter
-    fireChanged(renderersChanged = false, fontStyleChanged = false, foregroundColorChanged = false)
+    val hasTextAttributes = forcedTextAttributes != null || textAttributesKey != null
+    fireChanged(gutterIconRenderer != null || lineMarkerRenderer != null, hasTextAttributes, hasTextAttributes)
   }
 
   override fun getEditorFilter(): MarkupEditorFilter = editorFilter

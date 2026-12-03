@@ -8,12 +8,15 @@ import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.colors.CodeInsightColors;
 import com.intellij.openapi.editor.ex.EditorEx;
+import com.intellij.openapi.editor.ex.EditorGutterComponentEx;
 import com.intellij.openapi.editor.ex.MarkupIterator;
 import com.intellij.openapi.editor.ex.MarkupModelEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.impl.event.MarkupModelListener;
 import com.intellij.openapi.editor.markup.FontFamilies;
+import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
+import com.intellij.openapi.editor.markup.MarkupEditorFilter;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.SeparatorPlacement;
 import com.intellij.openapi.editor.markup.TextAttributes;
@@ -50,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@SuppressWarnings("SuspiciousPackagePrivateAccess")
 @TestApplication
 public class MarkupModelTest {
   @SuppressWarnings("deprecation")
@@ -87,6 +91,29 @@ public class MarkupModelTest {
       assertIteratorContainsOnly(markupModel.overlappingGutterIterator(0, 1), highlighter);
       highlighter.setGutterIconRenderer(null);
       assertIteratorEmpty(markupModel.overlappingGutterIterator(0, 1));
+    });
+  }
+
+  @Test
+  public void testEditorHighlighterFilterUpdatesGutterRenderers() {
+    myFixture.runTest(() -> {
+      myFixture.initText("abc");
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      RangeHighlighter highlighter = editor.getMarkupModel().addRangeHighlighter(0, 3, 0, null, HighlighterTargetArea.EXACT_RANGE);
+      GutterIconRenderer icon = DummyGutterIconRenderer.INSTANCE;
+      highlighter.setGutterIconRenderer(icon);
+      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+
+      EditorGutterComponentEx gutter = editor.getGutterComponentEx();
+      assertThat(gutter.getGutterRenderers(0)).contains(icon);
+
+      highlighter.setEditorFilter(_ -> false);
+      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+      assertThat(gutter.getGutterRenderers(0)).doesNotContain(icon);
+
+      highlighter.setEditorFilter(MarkupEditorFilter.EMPTY);
+      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+      assertThat(gutter.getGutterRenderers(0)).contains(icon);
     });
   }
 
