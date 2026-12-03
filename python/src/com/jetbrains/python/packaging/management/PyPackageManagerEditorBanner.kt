@@ -51,28 +51,7 @@ internal class PyPackageManagerEditorBanner : EditorNotificationProvider, DumbAw
     file: VirtualFile,
   ): Function<in FileEditor, out JComponent?>? {
     if (!isWatchedFile(file)) return null
-    return Function { fileEditor -> buildPanel(fileEditor) }
-  }
-
-  private fun buildPanel(fileEditor: FileEditor): JComponent? {
-    val actionManager = ActionManager.getInstance()
-    val mainGroup = actionManager.getAction(ACTION_GROUP_ID) as? ActionGroup ?: return null
-
-    val leftToolbar = actionManager.createActionToolbar(PLACE, mainGroup, true).apply {
-      targetComponent = fileEditor.component
-      setReservePlaceAutoPopupIcon(false)
-      component.isOpaque = false
-    }
-    val rightGroup = DefaultActionGroup(OpenPackagingToolWindowAction(), OpenExternalToolsSettingsAction())
-    val rightToolbar = actionManager.createActionToolbar(ActionPlaces.EDITOR_TOOLBAR, rightGroup, true).apply {
-      targetComponent = fileEditor.component
-      setReservePlaceAutoPopupIcon(false)
-      component.isOpaque = false
-    }
-
-    return EditorHeaderComponent().apply {
-      add(TwoSideComponent(leftToolbar.component, rightToolbar.component), BorderLayout.CENTER)
-    }
+    return Function { fileEditor -> createPyPackageManagerEditorHeader(fileEditor) }
   }
 
   private fun isWatchedFile(file: VirtualFile): Boolean {
@@ -83,7 +62,7 @@ internal class PyPackageManagerEditorBanner : EditorNotificationProvider, DumbAw
    * Always-visible right-edge action: opens Settings → Languages & Frameworks → Python → Tools →
    * External Tools so the user can manage the per-tool enable / lookup / path overrides.
    */
-  private class OpenExternalToolsSettingsAction : DumbAwareAction(
+  internal class OpenExternalToolsSettingsAction : DumbAwareAction(
     PyBundle.messagePointer("action.OpenExternalToolsSettings.text"),
     PyBundle.messagePointer("action.OpenExternalToolsSettings.description"),
     AllIcons.General.GearPlain,
@@ -105,7 +84,7 @@ internal class PyPackageManagerEditorBanner : EditorNotificationProvider, DumbAw
    * Right-edge action shown after [OpenExternalToolsSettingsAction]. Opens the Python Packages tool
    * window so the user can jump straight from the dependency file to the package list.
    */
-  private class OpenPackagingToolWindowAction : DumbAwareAction(
+  internal class OpenPackagingToolWindowAction : DumbAwareAction(
     PyBundle.messagePointer("action.OpenPackagingToolWindow.text"),
     PyBundle.messagePointer("action.OpenPackagingToolWindow.description"),
     PythonIcons.Python.PythonPackages,
@@ -125,8 +104,6 @@ internal class PyPackageManagerEditorBanner : EditorNotificationProvider, DumbAw
   }
 
   companion object {
-    private const val ACTION_GROUP_ID: String = "PythonPackageManagerActions"
-    private const val PLACE: String = "PyPackageManagerEditorBanner"
     private const val EXTERNAL_TOOLS_CONFIGURABLE_ID: String = "python.external.tools.group.settings"
     private const val PACKAGING_TOOL_WINDOW_ID: String = "Python Packages"
     private val WATCHED_NAMES: Set<String> = setOf(
@@ -139,3 +116,34 @@ internal class PyPackageManagerEditorBanner : EditorNotificationProvider, DumbAw
     )
   }
 }
+
+/**
+ * The toolbar strip that [PyPackageManagerEditorBanner] puts at the top of the editor of a watched file. A plugin whose
+ * tool has its own dependency file gives this strip from its own [EditorNotificationProvider], so that the file looks
+ * the same as the watched files.
+ */
+@ApiStatus.Internal
+fun createPyPackageManagerEditorHeader(fileEditor: FileEditor): JComponent? {
+  val actionManager = ActionManager.getInstance()
+  val mainGroup = actionManager.getAction(ACTION_GROUP_ID) as? ActionGroup ?: return null
+
+  val leftToolbar = actionManager.createActionToolbar(PLACE, mainGroup, true).apply {
+    targetComponent = fileEditor.component
+    setReservePlaceAutoPopupIcon(false)
+    component.isOpaque = false
+  }
+  val rightGroup = DefaultActionGroup(PyPackageManagerEditorBanner.OpenPackagingToolWindowAction(),
+                                      PyPackageManagerEditorBanner.OpenExternalToolsSettingsAction())
+  val rightToolbar = actionManager.createActionToolbar(ActionPlaces.EDITOR_TOOLBAR, rightGroup, true).apply {
+    targetComponent = fileEditor.component
+    setReservePlaceAutoPopupIcon(false)
+    component.isOpaque = false
+  }
+
+  return EditorHeaderComponent().apply {
+    add(TwoSideComponent(leftToolbar.component, rightToolbar.component), BorderLayout.CENTER)
+  }
+}
+
+private const val ACTION_GROUP_ID: String = "PythonPackageManagerActions"
+private const val PLACE: String = "PyPackageManagerEditorBanner"

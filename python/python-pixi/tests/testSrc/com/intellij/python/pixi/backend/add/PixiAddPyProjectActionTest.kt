@@ -6,10 +6,12 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.LangDataKeys
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.EDT
@@ -41,6 +43,7 @@ import com.jetbrains.python.sdk.withSdkConfigurationLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import kotlin.io.path.writeText
@@ -61,6 +64,33 @@ internal class PixiAddPyProjectActionTest {
   @CsvSource("pixi.toml, 1", "pyproject.toml, 1", "main.py, 0")
   fun `the manifest editor banner contains one export action`(fileName: String, expectedCount: Int): Unit = timeoutRunBlocking {
     configureInterpreter()
+    val exportAction = ActionManager.getInstance().getAction("Python.Pixi.ExportEnvironment")
+
+    val exportActions = editorBannerToolbars(fileName).flatten().flatten().filter { it === exportAction }
+
+    assertThat(exportActions).hasSize(expectedCount)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94712"])
+  fun `pixi toml gets the same editor toolbar as pyproject toml`(): Unit = timeoutRunBlocking {
+    configureInterpreter()
+    val packageManagerActions = ActionManager.getInstance().getAction("PythonPackageManagerActions")
+
+    suspend fun packageManagerToolbar(fileName: String): List<List<String?>> =
+      editorBannerToolbars(fileName).single { toolbars -> toolbars.any { packageManagerActions in it } }
+        .map { actions -> actions.map { it.templateText } }
+
+    assertThat(packageManagerToolbar("pixi.toml"))
+      .describedAs("the actions of each toolbar of the banners of pixi.toml and pyproject.toml")
+      .isEqualTo(packageManagerToolbar("pyproject.toml"))
+  }
+
+  /**
+   * Opens [fileName] in the editor, and gives the toolbars of each editor banner, as the actions of each toolbar. A
+   * toolbar of a group gives the group, and also its children.
+   */
+  private suspend fun editorBannerToolbars(fileName: String): List<List<List<AnAction>>> {
     pathFixture.get().resolve(fileName).writeText(if (fileName.endsWith(".toml")) "[project]\nname = 'example'\n" else "")
     val project = projectFixture.get()
     val directory = pathFixture.get().refreshAndGetVirtualDirectory()
@@ -72,16 +102,14 @@ internal class PixiAddPyProjectActionTest {
       val notifications = readAction {
         EditorNotificationProvider.EP_NAME.getExtensions(project).mapNotNull { it.collectNotificationData(project, file) }
       }
-      val exportAction = ActionManager.getInstance().getAction("Python.Pixi.ExportEnvironment")
       val event = event(file)
-      val exportActions = withContext(Dispatchers.EDT) {
-        notifications.mapNotNull { it.apply(editor) }.flatMap { component ->
-          UIUtil.uiTraverser(component).toList().filterIsInstance<ActionToolbar>()
-            .flatMap { it.actionGroup.getChildren(event).toList() }
-        }.filter { it === exportAction }
+      return withContext(Dispatchers.EDT) {
+        notifications.mapNotNull { it.apply(editor) }.map { component ->
+          UIUtil.uiTraverser(component).toList().filterIsInstance<ActionToolbar>().map { toolbar ->
+            listOf(toolbar.actionGroup) + toolbar.actionGroup.getChildren(event)
+          }
+        }
       }
-
-      assertThat(exportActions).hasSize(expectedCount)
     }
     finally {
       withContext(Dispatchers.EDT) { editorManager.closeFile(file) }
@@ -94,6 +122,32 @@ internal class PixiAddPyProjectActionTest {
     pixi: Boolean, fileName: String, available: Boolean,
   ): Unit = timeoutRunBlocking {
     configureInterpreter(pixi)
+
+    val event = updateExportAction(fileName)
+
+    assertThat(event.presentation.isEnabledAndVisible).isEqualTo(available)
+    val actionManager = ActionManager.getInstance()
+    val group = actionManager.getAction("PythonPackageManagerActions") as ActionGroup
+    assertThat(group.getChildren(event)).contains(actionManager.getAction("Python.Pixi.ExportEnvironment"))
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94712"])
+  fun `the export action shows its icon in the toolbar and its description on hover`(): Unit = timeoutRunBlocking {
+    configureInterpreter()
+
+    val presentation = updateExportAction("pixi.toml").presentation
+
+    assertThat(presentation.isEnabledAndVisible).isTrue()
+    assertThat(presentation.icon).isNotNull()
+    assertThat(presentation.getClientProperty(ActionUtil.SHOW_TEXT_IN_TOOLBAR))
+      .describedAs("the other actions of the package manager toolbar show no caption")
+      .isNotEqualTo(true)
+    assertThat(presentation.description).isNotBlank()
+  }
+
+  /** Updates the export action in a toolbar for [fileName], and gives the event with the presentation of the action. */
+  private suspend fun updateExportAction(fileName: String): AnActionEvent {
     pathFixture.get().resolve(fileName).writeText(if (fileName.endsWith(".toml")) "[project]\nname = 'example'\n" else "")
     val directory = pathFixture.get().refreshAndGetVirtualDirectory()
     directory.refresh(false, true)
@@ -102,15 +156,10 @@ internal class PixiAddPyProjectActionTest {
       .add(CommonDataKeys.PSI_FILE, psi)
       .add(CommonDataKeys.PROJECT, projectFixture.get())
       .build()
-    val event = AnActionEvent.createEvent(context, null, "test", ActionUiKind.POPUP, null)
-    val actionManager = ActionManager.getInstance()
-    val action = actionManager.getAction("Python.Pixi.ExportEnvironment")
-
+    val action = ActionManager.getInstance().getAction("Python.Pixi.ExportEnvironment")
+    val event = AnActionEvent.createEvent(context, action.templatePresentation.clone(), "test", ActionUiKind.TOOLBAR, null)
     readAction { action.update(event) }
-
-    assertThat(event.presentation.isEnabledAndVisible).isEqualTo(available)
-    val group = actionManager.getAction("PythonPackageManagerActions") as ActionGroup
-    assertThat(group.getChildren(event)).contains(action)
+    return event
   }
 
   @ParameterizedTest
