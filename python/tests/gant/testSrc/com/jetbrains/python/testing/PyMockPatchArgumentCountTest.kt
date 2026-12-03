@@ -155,6 +155,71 @@ class PyMockPatchArgumentCountTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-94687"])
+  fun `ddt data gives its values as positional arguments before the mocks`() = test("""
+    import unittest
+    from unittest import mock
+
+    import ddt
+    from ddt import data
+
+    @ddt.ddt
+    class FooTest(unittest.TestCase):
+        @ddt.data(True, False)
+        @mock.patch("os.path.exists")
+        def test_data(self, flag, exists_mock):
+    #                       │     ^^^^^^^^^^^ TYPE MagicMock
+    #                       ^^^^ TYPE Unknown
+            pass
+
+        @mock.patch("os.path.exists")
+        @data((1, 2))
+        @ddt.unpack
+        def test_unpack(self, first, second, exists_mock):
+    #                         │      │       ^^^^^^^^^^^ TYPE MagicMock
+    #                         │      ^^^^^^ TYPE Unknown
+    #                         ^^^^^ TYPE Unknown
+            pass
+
+        @mock.patch("os.path.exists")
+        def test_extra(self, exists_mock, extra): # WARNING Function has 1 extra parameter(s) not matched by @patch decorators
+            pass
+    """.trimIndent(), "ddt.py" to """
+    def ddt(cls): ...
+    def data(*values): ...
+    def unpack(func): ...
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-94687", "PY-94722"])
+  fun `unknown decorator of a TestCase method calls it with its own arguments before the mocks`() = test("""
+    import unittest
+    from unittest import mock
+
+    from cases import cases
+
+    class FooTest(unittest.TestCase):
+        @cases(1, 2)
+        @mock.patch("os.path.exists")
+        def test_cases(self, number, exists_mock):
+    #                        │       ^^^^^^^^^^^ TYPE MagicMock
+    #                        ^^^^^^ TYPE Unknown
+            pass
+
+        @unittest.skip("slow")
+        @mock.patch("os.path.exists")
+        def test_skip(self, exists_mock, extra): # WARNING Function has 1 extra parameter(s) not matched by @patch decorators
+            pass
+
+        @mock.patch.dict("os.environ", {"A": "1"})
+        @mock.patch("os.path.exists")
+        def test_dict(self, exists_mock, extra): # WARNING Function has 1 extra parameter(s) not matched by @patch decorators
+            pass
+    """.trimIndent(), "cases.py" to """
+    def cases(*values): ...
+    """.trimIndent())
+
+  @Test
   fun `other function gets the caller arguments before the mocks`() = test("""
     from unittest.mock import patch
 

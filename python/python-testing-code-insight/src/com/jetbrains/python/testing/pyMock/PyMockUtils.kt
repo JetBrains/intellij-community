@@ -301,12 +301,25 @@ internal class PyPatchInjection private constructor(
       if (containingClass != null && isUnitTestCaseClass(containingClass, context)) {
         return when {
           function.isFixture() -> PyPatchedFunctionCaller.PYTEST
+          hasCallingDecorator(function, context) -> PyPatchedFunctionCaller.OTHER
           isTestFunction(function) || function.name in UNITTEST_LIFECYCLE_METHODS -> PyPatchedFunctionCaller.UNITTEST
           else -> PyPatchedFunctionCaller.OTHER
         }
       }
       return if (isTestFunction(function) || function.isFixture()) PyPatchedFunctionCaller.PYTEST else PyPatchedFunctionCaller.OTHER
     }
+
+    /**
+     * Returns `true` if a decorator of [function] that is neither a patch nor known can call it with arguments of its own,
+     * as `ddt.data` and `parameterized.expand` do. Such a caller gives its arguments positionally before the mocks.
+     */
+    private fun hasCallingDecorator(function: PyFunction, context: TypeEvalContext): Boolean =
+      function.decoratorList?.decorators.orEmpty().any { decorator ->
+        !isPatchOrPatchObjectCall(decorator, context) &&
+        !isPatchDictCall(decorator, context) &&
+        !isPatchMultipleCall(decorator, context) &&
+        !PyKnownDecoratorUtil.knownDecoratorsOf(decorator, context).isKnown()
+      }
   }
 }
 
