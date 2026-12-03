@@ -16,6 +16,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 /**
@@ -43,6 +44,12 @@ public final class JetBrainsPermanentInstallationID {
       if (!isValid(installationId)) {
         installationId = UUID.randomUUID().toString();
         preferences.put(INSTALLATION_ID_KEY, installationId);
+        try {
+          preferences.flush();
+        }
+        catch (BackingStoreException e) {
+          Logger.getInstance(JetBrainsPermanentInstallationID.class).info("Cannot persist Installation ID", e);
+        }
       }
 
       if (!appInfo.isVendorJetBrains()) {
