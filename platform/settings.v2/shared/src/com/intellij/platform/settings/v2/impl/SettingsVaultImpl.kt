@@ -698,9 +698,11 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /**
    * Applies a routed [SetMutation] plan into its single resolved `(context, locality, provider)` layer of [batchModel].
-   * The entry is skipped when [SetMutation.storesValue] is `false`. The check sees the published [model], so the
-   * values from before the batch. Then the write changes no layer, schedules no save and collects no change event.
-   * Call under [vaultWriteMutex], so the check and the write are one step (ADR 00OKD4, ADR 00PYHB).
+   * The entry is skipped when [SetMutation.isSkipped] is `true`. Then the write changes no layer, schedules no save
+   * and collects no change event. An entry that [removes the stored value][SetMutation.removesStoredValue] of the
+   * target layer removes it instead of storing its value. A removal changes the layer as a store does: it collects
+   * the change events and schedules the save. Both checks see the published [model], so the values from before the
+   * batch. Call under [vaultWriteMutex], so the checks and the write are one step (ADR 00OKD4, ADR 00PYHB).
    *
    * @return [batchModel] with the entry applied; the caller publishes it once for the whole batch
    */
@@ -711,13 +713,16 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     storageUnitsToSave: MutableSet<Pair<SettingsContext, LayerCoordinate>>,
   ): Map<String, ContextLayers> {
     val mutation = plan.entry
-    if (!mutation.storesValue()) return batchModel
+    if (mutation.isSkipped()) return batchModel
     // apply() needs the resolved (possibly access-pinned) context for the discriminator; the model stores the real
     // context, since its identity is what layers are keyed by and an overlay must not leak into the cache.
     val realContext = plan.targetContext.realContext
     val coordinate = LayerCoordinate(plan.provider, plan.locality)
     val targetLayer = batchModel[realContext.identity]?.layers?.get(coordinate) ?: SettingsValue.EMPTY_MAP
-    val mutatedLayer = mutation.apply(targetLayer, plan.targetContext)
+    val publishedValue = model[realContext.identity]?.layers?.get(coordinate)?.storedValue(plan.targetContext, mutation.key)
+    val mutatedLayer =
+      if (mutation.removesStoredValue(publishedValue)) targetLayer.without(plan.targetContext, mutation.key)
+      else mutation.apply(targetLayer, plan.targetContext)
     collectChangeEvents(realContext, targetLayer, mutatedLayer, settingsChangeEvents)
     storageUnitsToSave.add(plan.provider.storageContext(plan.targetContext) to coordinate)
     return batchModel.install(realContext, coordinate, mutatedLayer)
@@ -1274,12 +1279,15 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     abstract fun apply(map: MapValue, targetContext: SettingsContext): MapValue
   }
 
-  /** Tells when a [SetMutation] stores its value. */
+  /** Tells when a [SetMutation] stores its value, and whether it can remove the stored value instead. */
   private enum class StoreCondition {
-    /** A `set`: the key reads another value (ADR 00OKD4). */
+    /**
+     * A `set`: the key reads another value (ADR 00OKD4). It removes the stored value of the target layer instead,
+     * when the key reads the value without it. See [SetMutation.removesStoredValue].
+     */
     IF_DIFFERS,
 
-    /** A `store`: in any case. */
+    /** A `store`: in any case. It never removes a stored value. */
     IN_ANY_CASE,
 
     /**
@@ -1308,18 +1316,43 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     override fun apply(map: MapValue, targetContext: SettingsContext): MapValue = map.with(targetContext, key, value)
 
     /**
-     * Returns whether the entry stores [value] now, by its [storeCondition]. The value check compares by `equals`. A
+     * Returns whether the entry changes no layer now, by its [storeCondition]. The value check compares by `equals`. A
      * key with no stored value, or with a stored value that does not parse, reads its default. The empty check looks
      * at the stored form, so a stored value that does not parse counts as stored. Both checks read at [context], as a
      * read of the key does.
      */
-    fun storesValue(): Boolean = when (storeCondition) {
-      StoreCondition.IF_DIFFERS -> !isValueRead()
-      StoreCondition.IN_ANY_CASE -> true
-      StoreCondition.IF_UNSET -> key.resolveRaw(context) == null && !isValueRead()
+    fun isSkipped(): Boolean = when (storeCondition) {
+      StoreCondition.IF_DIFFERS -> isValueRead()
+      StoreCondition.IN_ANY_CASE -> false
+      StoreCondition.IF_UNSET -> key.resolveRaw(context) != null || isValueRead()
+    }
+
+    /**
+     * Returns whether the entry removes [targetValue] instead of storing [value]. Only an
+     * [IF_DIFFERS][StoreCondition.IF_DIFFERS] entry removes, when the key reads [value] without [targetValue]
+     * (ADR 00OKD4). The value without it is the entry of [SettingsKey.values] before the last one, or the
+     * [default][SettingsKey.default] when no other layer stores a value. Call it only for an entry that is not
+     * [skipped][isSkipped].
+     *
+     * The key must read [targetValue], in its stored form. Then the read comes from the target layer, and the target
+     * value is the last entry of [SettingsKey.values]. So the entry stores [value] when a narrower layer that the write
+     * cannot reach holds another value, or when [targetValue] does not parse.
+     *
+     * @param targetValue the stored value of the key in the target layer, or `null` when the layer stores none
+     */
+    fun removesStoredValue(targetValue: SettingsValue?): Boolean = when (storeCondition) {
+      StoreCondition.IF_DIFFERS ->
+        targetValue != null && key.serializer.serialize(key[context]) == targetValue && readWithoutNarrowest() == value
+      StoreCondition.IN_ANY_CASE, StoreCondition.IF_UNSET -> false
     }
 
     private fun isValueRead(): Boolean = key[context] == value
+
+    /** Returns the value that the key reads at [context] without its narrowest stored value. */
+    private fun readWithoutNarrowest(): T {
+      val widerValues = key.values(context).dropLast(1)
+      return if (widerValues.isEmpty()) key.default(context) else widerValues.last()
+    }
   }
 
   /**

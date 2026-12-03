@@ -22,6 +22,29 @@ internal fun <T> MapValue.with(context: SettingsContext, key: SettingsKey<T>, va
   splice(key.slotPath(context), key.identity, key.serializer.serialize(value))
 
 /**
+ * Returns the stored value of [key] in this map, in the slot that [with] writes.
+ *
+ * @param context pins the slot of every map key up [key]'s [SettingsKey.storageChain]
+ * @return the raw stored value, or `null` when the map stores no value of [key]
+ * @throws UnpinnedDiscriminatorException if [context] pins no slot for a map key in the chain
+ */
+internal fun MapValue.storedValue(context: SettingsContext, key: SettingsKey<*>): SettingsValue? {
+  var map = this
+  for (id in key.slotPath(context)) map = map[id] as? MapValue ?: return null
+  return map[key]
+}
+
+/**
+ * Removes [key]'s value from a copy of this map, in the slot that [with] writes. A slot or a storage that the removal
+ * empties stays in the map, because a slot can exist with no value, as a [copySubMap] target does.
+ *
+ * @param context pins the slot of every map key up [key]'s [SettingsKey.storageChain]
+ * @return a copy without the value, or this map when it stores no value of [key]
+ * @throws UnpinnedDiscriminatorException if [context] pins no slot for a map key in the chain
+ */
+internal fun MapValue.without(context: SettingsContext, key: SettingsKey<*>): MapValue = prune(key.slotPath(context), key.identity)
+
+/**
  * Collects the nested-map path to this key's slot, outermost first: `[mapKeyId, slot, …]`.
  *
  * @param context pins the slot each map key up the chain contributes
@@ -76,4 +99,18 @@ private fun MapValue.splice(path: List<String>, leafId: String, value: SettingsV
   val child = this[head] as? MapValue ?: SettingsValue.EMPTY_MAP
   // `values + pair` copies each level once; a Builder would copy it a second time in build()
   return MapValue.wrapOwned(values + (head to child.splice(path.drop(1), leafId, value)))
+}
+
+/**
+ * Removes the value under [leafId] at the end of [path]. It is the reverse of [splice].
+ *
+ * @param path the map identities to descend, outermost first
+ * @return a copy without the value, with the siblings at every level preserved, or this map when no value is there
+ */
+private fun MapValue.prune(path: List<String>, leafId: String): MapValue {
+  if (path.isEmpty()) return if (this[leafId] == null) this else MapValue.wrapOwned(values - leafId)
+  val head = path.first()
+  val child = this[head] as? MapValue ?: return this
+  val prunedChild = child.prune(path.drop(1), leafId)
+  return if (prunedChild === child) this else MapValue.wrapOwned(values + (head to prunedChild))
 }

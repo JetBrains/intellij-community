@@ -79,7 +79,8 @@ interface SettingsVault {
 
   /**
    * Writes [value] for [key] at [context] or the nearest parent that takes it, when [key] reads another value at
-   * [context] (ADR 00OKD4). Backs [SettingsKey.set], which holds the contract. See [store] for a write in any case.
+   * [context]. It removes the stored value of the target layer instead, when [key] reads [value] without it
+   * (ADR 00OKD4). Backs [SettingsKey.set], which holds the contract. See [store] for a write in any case.
    */
   @Throws(ReadOnlySettingsException::class, SettingsValidationException::class)
   suspend fun <T> set(context: SettingsContext, key: SettingsKey<T>, value: T)

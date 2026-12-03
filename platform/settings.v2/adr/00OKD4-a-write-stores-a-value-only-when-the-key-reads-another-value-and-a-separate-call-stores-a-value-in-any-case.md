@@ -37,6 +37,10 @@ the vault applies the write. A separate call, `store`, stores the value in any c
 - The vault compares with a plain read of the key, so with the current values of the vault. Each `set` entry of a
   batch is checked on its own, against the values before the batch.
 - An asynchronous write is checked at its turn, not at the call.
+- A write removes the stored value of its target layer when, without that stored value, the key reads the new
+  value. So a write of the default over a stored value restores the default, and a write of the team value over a
+  local value drops the local value. The layer then holds no value of the key, and the key follows a later change
+  of the default or of the wider value.
 - A write that is skipped saves nothing and fires no listener. The checks of a write still run: a read-only key,
   an invalid value and a slot with no pin fail as before.
 - `store` is a suspend call on the key and an entry of a batch. It is for a caller that must have the value in
@@ -47,7 +51,10 @@ the vault applies the write. A separate call, `store`, stores the value in any c
 - No feature needs an "if the value differs" guard.
 - A value of a type with no value equality, such as an array, never equals the value that the key reads. Each
   write of it is stored, as before this decision.
-- A plain write cannot pin the current default. A caller that wants it uses `store`.
+- A plain write cannot pin the current default, also over a stored value: such a write removes the stored value.
+  A caller that wants to pin it uses `store`.
+- A key whose default reads other state, such as a component that follows the key, reads that state as its default.
+  A write of the plain default of such a key is stored, because the default of that moment is another value.
 - A stored value that does not parse reads as the default. A write of the default is skipped, so it does not
   repair the file. A write is not meant to repair a file.
 - A write at a narrow context of the value that a wider context holds is skipped. So a plain write cannot create

@@ -90,6 +90,15 @@ A batch applies several writes and slot operations as one atomic change.
 - A write must store its value only when the key reads another value at the context of the write. Otherwise it
   must change no layer, save nothing and fire no listener. See [ADR 00OKD4](../adr/00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- A write must remove the stored value of its target layer when, without that stored value, the key reads the new
+  value. The layer then holds no value of the key. A write of the default over a stored value restores the
+  default, and a write of the value of a wider layer drops the override. See [ADR 00OKD4](../adr/00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersFileLayerTest.kt
+- A removal must fire the listeners as a change of the stored value does, and must save the layer.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
+- `store` must never remove a stored value.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
 - A write of the default of a key with no stored value must store nothing.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteIfDiffersTest.kt
 - A write at a context of the value that a wider context holds must store nothing.

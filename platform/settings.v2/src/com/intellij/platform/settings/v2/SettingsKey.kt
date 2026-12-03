@@ -303,6 +303,11 @@ open class SettingsKey<T>(
    * stores nothing and fires no listener, but it fails on the same checks. Use [store] to store [value] in any case
    * (ADR 00OKD4).
    *
+   * The write removes the stored value of its target layer instead, when the key reads [value] without it. The key
+   * then reads the next value in the resolution order, or the default. So a write of the default restores the
+   * default, and a write of the value of a wider layer drops the override. A removal fires the listeners and saves
+   * the layer, as a store does.
+   *
    * A key with a [storageKey] needs [context] to pin a slot for every map key up its chain. See [accessFor]. A write
    * at a context of a project that is not open is dropped with a warning (ADR 0155).
    *
@@ -318,8 +323,9 @@ open class SettingsKey<T>(
   }
 
   /**
-   * Writes [value] at [context] as [set] does, also when the key already reads [value]. Use it where the value must
-   * be in the layer, for example to pin a value against a later change of the default (ADR 00OKD4).
+   * Writes [value] at [context] as [set] does, also when the key already reads [value]. It never removes a stored
+   * value. Use it where the value must be in the layer, for example to pin a value against a later change of the
+   * default. It is also the way to pin the default over a stored value, which [set] removes (ADR 00OKD4).
    *
    * @throws IllegalArgumentException when the key is a [SettingsMapKey], which holds slots and is never written
    *   directly

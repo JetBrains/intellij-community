@@ -46,17 +46,17 @@ interface SettingsMutationBuilder {
    * Adds a write of [value] for [key] at [context]. A slotted [key] needs its slots pinned on that context. See
    * [SettingsKey.set].
    *
-   * The entry stores [value] only when [key] reads another value at [context]. The check compares with the values
-   * before the batch, not with the entries added before it. Use [store] to store [value] in any case
-   * (ADR 00OKD4).
+   * The entry stores [value] only when [key] reads another value at [context]. It removes the stored value of its
+   * target layer instead, when [key] reads [value] without it. The checks compare with the values before the batch,
+   * not with the entries added before it. Use [store] to store [value] in any case (ADR 00OKD4).
    *
    * @param context the context of the entry, or `null` for the current context
    */
   fun <T> set(key: SettingsKey<T>, value: T, context: SettingsContext? = null): SettingsMutationBuilder
 
   /**
-   * Adds a write of [value] for [key] at [context] as [set] does, also when [key] already reads [value]. See
-   * [SettingsKey.store].
+   * Adds a write of [value] for [key] at [context] as [set] does, also when [key] already reads [value]. It never
+   * removes a stored value. See [SettingsKey.store].
    *
    * @param context the context of the entry, or `null` for the current context
    */
