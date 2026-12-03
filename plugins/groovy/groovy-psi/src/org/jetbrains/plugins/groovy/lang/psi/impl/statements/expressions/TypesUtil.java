@@ -596,12 +596,13 @@ public final class TypesUtil implements TypeConstants {
 
   public static @Nullable PsiType substituteAndNormalizeType(@Nullable PsiType type,
                                                              @NotNull PsiSubstitutor substitutor,
-                                                             @Nullable SpreadState state, @NotNull GrExpression expression) {
+                                                             @Nullable SpreadState state,
+                                                             @NotNull GrExpression expression) {
     if (type == null) return null;
     type = substitutor.substitute(type);
     if (type == null) return null;
     type = PsiImplUtil.normalizeWildcardTypeByPosition(type, expression);
-    type = SpreadState.apply(type, state, expression.getProject());
+    type = SpreadState.apply(type, state, expression);
     return type;
   }
 

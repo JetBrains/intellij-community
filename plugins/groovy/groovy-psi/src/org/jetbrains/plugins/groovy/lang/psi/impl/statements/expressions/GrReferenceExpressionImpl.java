@@ -339,12 +339,12 @@ public class GrReferenceExpressionImpl extends GrReferenceElementImpl<GrExpressi
         return TypesUtil.getJavaLangObject(refExpr);
       }
       else {
-        return SpreadState.apply(((GrVariable)resolved).getTypeGroovy(), result.getSpreadState(), refExpr.getProject());
+        return SpreadState.apply(((GrVariable)resolved).getTypeGroovy(), result.getSpreadState(), refExpr);
       }
     }
-    else if (resolved instanceof GrVariable) {
+    else if (resolved instanceof GrVariable variable) {
       ensureValid(resolved);
-      PsiType typeGroovy = SpreadState.apply(((GrVariable)resolved).getTypeGroovy(), result.getSpreadState(), refExpr.getProject());
+      PsiType typeGroovy = SpreadState.apply(variable.getTypeGroovy(), result.getSpreadState(), refExpr);
       if (typeGroovy == null && CompileStaticUtil.isCompileStatic(refExpr)) {
         return TypesUtil.getJavaLangObject(refExpr);
       }

@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.resolve.processors.inference
 
 import com.intellij.psi.PsiElement
@@ -23,7 +23,7 @@ class MethodCallConstraint(
       nested.repeatInferencePhases()
 
       if (expectedType != null) {
-        val rt = SpreadState.apply(PsiUtil.getSmartReturnType(method), result.spreadState, context.project)
+        val rt = SpreadState.apply(PsiUtil.getSmartReturnType(method), result.spreadState, context)
         if (rt != null && rt != PsiTypes.voidType()) {
           nested.registerReturnTypeConstraints(expectedType, rt, context)
           nested.repeatInferencePhases()

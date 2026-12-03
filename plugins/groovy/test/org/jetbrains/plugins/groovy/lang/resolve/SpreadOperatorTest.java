@@ -4,9 +4,7 @@ package org.jetbrains.plugins.groovy.lang.resolve;
 import com.intellij.groovy.testFramework.BaseTest;
 import com.intellij.groovy.testFramework.GroovyAssertions;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -18,19 +16,17 @@ import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrRefere
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import static com.intellij.psi.CommonClassNames.JAVA_UTIL_ARRAY_LIST;
-import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
-import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.jetbrains.plugins.groovy.lang.resolve.TypeInferenceFixtureKt.typeInferenceFixture;
 
 @TestApplication
 public class SpreadOperatorTest implements BaseTest {
   private static final TestFixture<LightJavaProject> project = lightJavaProjectFixture(GroovyProjectDescriptors.GROOVY_2_5);
-  private final TestFixture<LightJavaCodeInsightTestFixture> groovy = lightJavaCodeInsightFixture(project);
+  private final TestFixture<TypeInferenceFixture> groovy = typeInferenceFixture(project);
 
   @Override
   public @NotNull JavaCodeInsightTestFixture getFixture() {
-    return groovy.get();
+    return groovy.get().getFixture();
   }
 
   @Test
@@ -40,8 +36,7 @@ public class SpreadOperatorTest implements BaseTest {
       GroovyResolveResult[] results = expression.multiResolve(false);
       Assertions.assertEquals(1, results.length);
       Assertions.assertNotNull(results[0].getSpreadState());
-      GroovyAssertions.assertType(JAVA_UTIL_ARRAY_LIST + "<" + JAVA_UTIL_ARRAY_LIST + "<" + JAVA_UTIL_ARRAY_LIST + "<byte[]>>>",
-                                  expression.getType());
+      GroovyAssertions.assertType("java.util.ArrayList<java.util.ArrayList<java.util.ArrayList<byte[]>>>", expression.getType());
     });
   }
 
@@ -52,8 +47,7 @@ public class SpreadOperatorTest implements BaseTest {
       GroovyResolveResult[] results = expression.multiResolve(false);
       Assertions.assertEquals(1, results.length);
       Assertions.assertNotNull(results[0].getSpreadState());
-      GroovyAssertions.assertType(JAVA_UTIL_ARRAY_LIST + "<" + JAVA_UTIL_ARRAY_LIST + "<" + JAVA_UTIL_ARRAY_LIST + "<byte[]>>>",
-                                  expression.getType());
+      GroovyAssertions.assertType("java.util.ArrayList<java.util.ArrayList<java.util.ArrayList<byte[]>>>", expression.getType());
     });
   }
 
@@ -75,5 +69,11 @@ public class SpreadOperatorTest implements BaseTest {
       Assertions.assertEquals(0, results.length);
       GroovyAssertions.assertType(null, expression.getType());
     });
+  }
+
+  @Test
+  public void noPrimitiveComponentTypes() {
+    groovy.get().doExprTest("[\"item1\", \"item2\",\"item3\"]*.size()", "java.util.ArrayList<java.lang.Integer>");
+    groovy.get().doCSExprTest("[\"item1\", \"item2\",\"item3\"]*.size()", "java.util.List<java.lang.Integer>");
   }
 }
