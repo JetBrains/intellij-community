@@ -42,6 +42,7 @@ import com.intellij.util.IncorrectOperationException
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus
+import java.util.Optional
 import java.util.function.Supplier
 
 private typealias RenameChain = ModPlanChain<ModPlanFinalStep<ModPlan>>
@@ -343,8 +344,8 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       val owner = ownerOf(subject) ?: return null
       return ModPlanCommandInterpreter.interpretHeadless(request) { chainBuilder ->
         owner.substituteRequest(chainBuilder, subject, "")
-          .andThen { afterSubstitution, substitution -> afterSubstitution.passValue(substitution?.target?.element()) }
-      }
+          .andThen { afterSubstitution, substitution -> afterSubstitution.passValue(Optional.ofNullable(substitution?.target?.element())) }
+      }.orElse(null)
     }
 
     /**
