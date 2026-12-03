@@ -12,7 +12,7 @@ internal open class A {
     }
 
     open fun created(): List<String?> {
-        return ArrayList<String?>()
+        return ArrayList()
     }
 
     open fun changedByCaller(): MutableList<String> {
@@ -30,7 +30,7 @@ internal open class A {
     }
 
     fun publicMethod(): MutableList<String?> {
-        return ArrayList<String?>()
+        return ArrayList()
     }
 }
 
@@ -40,6 +40,6 @@ internal class B : A() {
     }
 
     override fun created(): List<String?> {
-        return LinkedList<String?>()
+        return LinkedList()
     }
 }
