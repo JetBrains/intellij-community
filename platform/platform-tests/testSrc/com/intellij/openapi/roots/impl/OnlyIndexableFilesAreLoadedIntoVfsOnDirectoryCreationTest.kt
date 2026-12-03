@@ -393,6 +393,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
     testScanChildrenKeepsContentRootUnderNestedExcludedDirectory()
 
   @Test
+  @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "true")
+  @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "false")
+  fun `transient scanner with URL exclusions keeps content root under nested excluded directory`() =
+    testScanChildrenKeepsContentRootUnderNestedExcludedDirectory()
+
+  @Test
   @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "false")
   fun `NIO scanner keeps content root under nested excluded directory`() =
     testScanChildrenKeepsContentRootUnderNestedExcludedDirectory()
