@@ -573,6 +573,42 @@ fn untracked_mode(root: &Path) -> io::Result<UntrackedMode> {
     })
 }
 
+/// The paths with local changes, sorted and unique: one `git status` in the mode of [`untracked_mode`], and the files of
+/// each untracked directory that the status names. These are the paths of `git status --untracked-files=all`, without
+/// an untracked nested checkout.
+fn local_change_paths(root: &Path) -> io::Result<Vec<Vec<u8>>> {
+    let mode = untracked_mode(root)?;
+    let status = git(
+        root,
+        &["status", "--porcelain=v1", "-z", mode.option(), "--no-renames"],
+        &Git::default(),
+    )?;
+    // Each entry is `XY <path>`. A path that ends with `/` is an untracked directory in the normal mode, or a nested
+    // checkout, which `update-index` refuses.
+    let mut paths: Vec<Vec<u8>> = Vec::new();
+    let mut untracked_dirs = Vec::new();
+    for entry in status.split(|byte| *byte == 0) {
+        let Some(path) = entry.get(3..).filter(|path| !path.is_empty()) else {
+            continue;
+        };
+        if !path.ends_with(b"/") {
+            paths.push(path.to_vec());
+        } else if mode == UntrackedMode::Normal && entry.starts_with(b"??") {
+            untracked_dirs.push(path);
+        }
+    }
+    let listed = untracked_files(root, &untracked_dirs)?;
+    paths.extend(
+        listed
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty() && !path.ends_with(b"/"))
+            .map(<[u8]>::to_vec),
+    );
+    paths.sort_unstable();
+    paths.dedup();
+    Ok(paths)
+}
+
 /// The pathspec bytes of one `git ls-files` command of [`untracked_files`]. Windows limits a command line to 32767
 /// characters.
 const MAX_PATHSPEC_BYTES: usize = 16 * 1024;
@@ -801,6 +837,43 @@ impl Runtime for OsRuntime {
         Ok(self.git(&["merge-base", "HEAD", &upstream])?.trim().to_owned())
     }
 
+    fn merge_base(&self, revision: &str) -> io::Result<String> {
+        Ok(self.git(&["merge-base", "HEAD", revision])?.trim().to_owned())
+    }
+
+    /// A `git diff` of the trees of `commit` and `HEAD` gives the paths of the commits. It reads no file of the work
+    /// tree, where a diff against the work tree checks the stat of each file of the monorepo for 20 s under load. The
+    /// local changes are the paths of [`local_change_paths`], in the mode of `status.showUntrackedFiles`, so git uses
+    /// the untracked cache, or `local`.
+    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>> {
+        let root = &self.repo_root;
+        let diff = git(
+            root,
+            &["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", commit, "HEAD", "--"],
+            &Git::default(),
+        )?;
+        let mut paths: Vec<String> = diff
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| String::from_utf8_lossy(path).into_owned())
+            .collect();
+        match local {
+            Some(local) => paths.extend(local.iter().cloned()),
+            None => paths.extend(
+                local_change_paths(root)?
+                    .iter()
+                    .map(|path| String::from_utf8_lossy(path).into_owned()),
+            ),
+        }
+        paths.sort_unstable();
+        paths.dedup();
+        Ok(paths)
+    }
+
+    fn host_slot(&self) -> bool {
+        self.host_slot
+    }
+
     fn exists(&self, path: &Path) -> bool {
         path.exists()
     }
@@ -829,37 +902,10 @@ impl Runtime for OsRuntime {
                 root.display()
             )));
         };
-        let mode = untracked_mode(root)?;
-        let status = git(
-            root,
-            &["status", "--porcelain=v1", "-z", mode.option(), "--no-renames"],
-            &Git::default(),
-        )?;
-        // Each entry is `XY <path>`. A path that ends with `/` is an untracked directory in the normal mode, or a
-        // nested checkout, which `update-index` refuses.
-        let mut paths: Vec<&[u8]> = Vec::new();
-        let mut untracked_dirs = Vec::new();
-        for entry in status.split(|byte| *byte == 0) {
-            let Some(path) = entry.get(3..).filter(|path| !path.is_empty()) else {
-                continue;
-            };
-            if !path.ends_with(b"/") {
-                paths.push(path);
-            } else if mode == UntrackedMode::Normal && entry.starts_with(b"??") {
-                untracked_dirs.push(path);
-            }
-        }
-        let listed = untracked_files(root, &untracked_dirs)?;
-        paths.extend(
-            listed
-                .split(|byte| *byte == 0)
-                .filter(|path| !path.is_empty() && !path.ends_with(b"/")),
-        );
-        paths.sort_unstable();
-        paths.dedup();
+        let paths = local_change_paths(root)?;
         let mut input = Vec::new();
         let mut changed = Vec::new();
-        for path in paths {
+        for path in &paths {
             input.extend_from_slice(path);
             input.push(0);
             changed.push(String::from_utf8_lossy(path).into_owned());

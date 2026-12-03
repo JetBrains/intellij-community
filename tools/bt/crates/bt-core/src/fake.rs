@@ -127,6 +127,12 @@ pub struct State {
     pub revisions: BTreeMap<String, BTreeMap<String, String>>,
     /// The answer of [`Runtime::upstream_base`]: `None` stands for a checkout without an upstream.
     pub upstream_base: Option<String>,
+    /// The answer of [`Runtime::merge_base`] by its revision. A revision without one is one the checkout does not hold.
+    pub merge_bases: BTreeMap<String, String>,
+    /// The answer of [`Runtime::changed_paths`] by its commit. A commit without one is one the checkout does not hold.
+    pub changed_paths: BTreeMap<String, Vec<String>>,
+    /// The answer of [`Runtime::host_slot`].
+    pub host_slot: bool,
     /// The answers of the next [`Runtime::checkout_tree`] calls, in order. A call takes the first one, and answers
     /// `None`, a checkout that is no linked work tree, when none is left.
     pub checkout_trees: VecDeque<CheckoutTree>,
@@ -361,6 +367,18 @@ impl FakeRuntime {
         self.state().upstream_base = Some(revision.to_owned());
     }
 
+    /// Makes `merge_base` the commit where `HEAD` meets `revision`, and `paths` the paths that differ between that commit
+    /// and the work tree.
+    pub fn set_changed(&self, revision: &str, merge_base: &str, paths: &[&str]) {
+        let mut state = self.state();
+        state.merge_bases.insert(revision.to_owned(), merge_base.to_owned());
+        state.merge_bases.insert(merge_base.to_owned(), merge_base.to_owned());
+        let mut paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
+        paths.sort_unstable();
+        paths.dedup();
+        state.changed_paths.insert(merge_base.to_owned(), paths);
+    }
+
     /// Adds a class to the index of the fake accio: its repo-relative file and its FQN in the binary form.
     pub fn add_class(&self, file: &str, fqn: &str) {
         self.state().accio.classes.push((file.to_owned(), fqn.to_owned()));
@@ -517,6 +535,33 @@ impl Runtime for FakeRuntime {
             .upstream_base
             .clone()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the checkout has no upstream"))
+    }
+
+    fn merge_base(&self, revision: &str) -> io::Result<String> {
+        self.state()
+            .merge_bases
+            .get(revision)
+            .cloned()
+            .ok_or_else(|| io::Error::other(format!("fatal: Not a valid object name {revision}")))
+    }
+
+    /// The paths of [`FakeRuntime::set_changed`], with the `local` paths that the caller names.
+    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>> {
+        let mut state = self.state();
+        state.order.push(format!("changed {commit} local={}", local.is_some()));
+        let mut paths = state
+            .changed_paths
+            .get(commit)
+            .cloned()
+            .ok_or_else(|| io::Error::other(format!("fatal: bad revision '{commit}'")))?;
+        paths.extend(local.into_iter().flatten().cloned());
+        paths.sort_unstable();
+        paths.dedup();
+        Ok(paths)
+    }
+
+    fn host_slot(&self) -> bool {
+        self.state().host_slot
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -784,6 +829,149 @@ pub fn air_accio() -> FakeAccio {
 pub fn fake_air_tree() -> FakeRuntime {
     let fake = FakeRuntime::with_tree(&air_tree());
     fake.state().accio = air_accio();
+    fake
+}
+
+/// Where the query of `--affected` writes its answer in the fake: the [`Runtime::temp_file`] of the fake.
+pub const AFFECTED_QUERY_OUTPUT: &str = "/tmp/bt-affected-query.json";
+
+/// Where the query of `--affected` reads its expression in the fake.
+pub const AFFECTED_QUERY_EXPRESSION: &str = "/tmp/bt-affected-expression.json";
+
+/// The changed leaf file of the `--affected` fixture, and its source file label.
+pub const AFFECTED_LEAF: &str = "plugins/air/frontend/prompt/ui/src/Footer.kt";
+pub const AFFECTED_LEAF_LABEL: &str = "//plugins/air/frontend/prompt/ui:src/Footer.kt";
+
+/// The test target of the `--affected` fixture that depends on [`AFFECTED_LEAF`].
+pub const AFFECTED_TEST: &str = "//plugins/air/frontend/prompt/ui:air-frontend-prompt-ui-tests_test";
+
+/// The checkout reader of the fixture lane table whose globs hold every path under `plugins/air`.
+pub const AFFECTED_READER: &str = "//plugins/air/tests/architecture-gate:air-source-gates_test";
+
+/// A test target of the `--affected` fixture that reads the checkout outside the sandbox and has no row in the lane
+/// table.
+pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/air/tests/scan:air-scan_test";
+
+/// One rule of a `--output=streamed_jsonproto` answer of `bazel query`.
+pub fn query_rule(name: &str, rule_class: &str, tags: &[&str], inputs: &[&str]) -> String {
+    serde_json::json!({
+        "type": "RULE",
+        "rule": {
+            "name": name,
+            "ruleClass": rule_class,
+            "attribute": [{"name": "tags", "type": "STRING_LIST", "stringListValue": tags}],
+            "ruleInput": inputs,
+        },
+    })
+    .to_string()
+}
+
+/// One source file of a `--output=streamed_jsonproto` answer of `bazel query`.
+pub fn query_source(name: &str) -> String {
+    serde_json::json!({"type": "SOURCE_FILE", "sourceFile": {"name": name}}).to_string()
+}
+
+/// One generated file of a `--output=streamed_jsonproto` answer of `bazel query`.
+pub fn query_generated(name: &str, rule: &str) -> String {
+    serde_json::json!({"type": "GENERATED_FILE", "generatedFile": {"name": name, "generatingRule": rule}}).to_string()
+}
+
+/// Scripts the answer of the `bazel query` of `--affected`: its exit code, its stderr, and the targets of its output
+/// file.
+pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, targets: &[String]) {
+    fake.put_absolute(AFFECTED_QUERY_OUTPUT, &targets.join("\n"));
+    fake.state().spawn_rules.push((
+        "--output=streamed_jsonproto".to_owned(),
+        SpawnResult {
+            exit_code,
+            output: stderr.to_owned(),
+        },
+    ));
+}
+
+/// The query answer of the `--affected` fixture for [`AFFECTED_LEAF`]: the library of the leaf, its test target, a slow
+/// test, a manual test, a UI lane test with its library, a test outside the lane, [`AFFECTED_READER`], and
+/// [`AFFECTED_UNDECLARED_READER`].
+pub fn affected_graph() -> Vec<String> {
+    let ui = "//plugins/air/frontend/prompt/ui";
+    vec![
+        query_source(AFFECTED_LEAF_LABEL),
+        query_rule(
+            &format!("{ui}:ui"),
+            "jvm_library",
+            &[],
+            &[AFFECTED_LEAF_LABEL, "@lib//:kotlin-stdlib"],
+        ),
+        query_rule(&format!("{ui}:ui-tests_test_lib"), "jvm_library", &[], &[&format!("{ui}:ui")]),
+        query_generated(&format!("{ui}:ui-tests_test_lib.jar"), &format!("{ui}:ui-tests_test_lib")),
+        query_rule(AFFECTED_TEST, "java_test", &["air-unit"], &[&format!("{ui}:ui-tests_test_lib.jar")]),
+        query_rule(
+            &format!("{ui}:empty-state-budget_test"),
+            "java_test",
+            &["air-slow"],
+            &[&format!("{ui}:ui-tests_test_lib")],
+        ),
+        query_rule(
+            &format!("{ui}:ui-tests_test_libtest"),
+            "java_test",
+            &["air-unit", "manual"],
+            &[&format!("{ui}:ui-tests_test_lib")],
+        ),
+        query_rule(
+            "//plugins/air/tests/integration/ui:ui_test_lib",
+            "jvm_library",
+            &[],
+            &[&format!("{ui}:ui")],
+        ),
+        query_rule(
+            "//plugins/air/tests/integration/ui:ui_lane_test",
+            "_air_lane_test",
+            &["air-integration-ui", "air-integration-ui-flow", "external", "no-sandbox"],
+            &["//plugins/air/tests/integration/ui:ui_test_lib"],
+        ),
+        query_rule("//platform/x:x_test", "java_test", &[], &[&format!("{ui}:ui")]),
+        query_rule(
+            AFFECTED_READER,
+            "_rust_test_junit_test",
+            &["air-unit", "external", "no-sandbox"],
+            &[],
+        ),
+        query_rule(
+            AFFECTED_UNDECLARED_READER,
+            "java_test",
+            &["air-unit", "external", "no-sandbox"],
+            &[],
+        ),
+    ]
+}
+
+/// The files of the `--affected` fixture: the root `MODULE.bazel` with the community repository, the `.bazelignore`,
+/// the packages of the fixture graph, and the files of the [`air_tree`].
+pub fn affected_tree() -> FakeRuntime {
+    let fake = fake_air_tree();
+    for (path, text) in area_files() {
+        fake.put(&path, &text);
+    }
+    for (path, text) in [
+        (
+            "MODULE.bazel",
+            "bazel_dep(name = \"community\")\nlocal_path_override(\n    module_name = \"community\",\n    path = \"community\",\n)\n",
+        ),
+        (".bazelignore", "# The outputs.\nout\ncommunity\ntestData/\n"),
+        ("community/.bazelignore", "build/download\n"),
+        ("community/MODULE.bazel", ""),
+        ("BUILD.bazel", ""),
+        ("plugins/air/frontend/prompt/ui/BUILD.bazel", ""),
+        (AFFECTED_LEAF, "class Footer"),
+        ("plugins/air/frontend/prompt/ui/module-info.md", "# ui"),
+        ("community/tools/bt/crates/bt-core/BUILD.bazel", ""),
+        ("community/tools/bt/crates/bt-core/src/lanes.rs", ""),
+        ("testData/sample.txt", ""),
+    ] {
+        fake.put(path, text);
+    }
+    fake.put_revision("base0123456789", "plugins/air/frontend/prompt/ui/BUILD.bazel", "");
+    fake.put_revision("base0123456789", "BUILD.bazel", "");
     fake
 }
 

@@ -106,6 +106,24 @@ pub trait Runtime: Sync {
     /// checkout without an upstream.
     fn upstream_base(&self) -> io::Result<String>;
 
+    /// The commit where `HEAD` meets `revision`, as `git merge-base HEAD <revision>` gives it. An error is a revision
+    /// that the checkout does not hold, or two histories without a common commit.
+    fn merge_base(&self, revision: &str) -> io::Result<String>;
+
+    /// Every repo-relative path, with `/`, whose file differs between `commit` and the work tree: the commits after
+    /// `commit`, the index, the work tree, and each untracked file that the checkout does not ignore. A deleted file is
+    /// listed too. The paths are sorted and unique.
+    ///
+    /// `local` holds the paths with local changes when the caller read them already, as [`CheckoutTree::changed`] of
+    /// `HEAD`. Otherwise the runtime reads them.
+    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>>;
+
+    /// Whether the checkout is a host slot of `brd-host`. The `master` of a host slot is not the `master` of the
+    /// client, so a selection by changed paths there needs the base that the client names.
+    fn host_slot(&self) -> bool {
+        false
+    }
+
     /// Answers for a directory as well as a file: every test source root this crate probes is a directory.
     fn exists(&self, path: &Path) -> bool;
 

@@ -492,6 +492,44 @@ fn a_revision_reads_its_files_and_the_upstream_base_is_the_merge_base() {
     host.upstream_base().expect_err("a detached HEAD without origin has no upstream");
 }
 
+/// The changed paths since the merge base hold the commits after it, the index, the work tree, a deleted file and an
+/// untracked file under an untracked directory, and no ignored file. Named local paths stand in for the status.
+#[test]
+fn the_changed_paths_hold_the_commits_and_the_local_changes() {
+    let Some(dir) = repository_dir() else {
+        return;
+    };
+    let repo = dir.path().join("main");
+    for path in ["a/Committed.kt", "a/Edited.kt", "a/Deleted.kt", "a/Same.kt"] {
+        write_in(&repo, path, "first\n");
+    }
+    write_in(&repo, ".gitignore", "out/\n");
+    commit_everything(&repo);
+    git_in(&repo, &["branch", "-q", "published"], None);
+    write_in(&repo, "a/Committed.kt", "second\n");
+    git_in(&repo, &["commit", "-q", "-am", "second"], None);
+    write_in(&repo, "a/Edited.kt", "local\n");
+    write_in(&repo, "a/Staged.kt", "new\n");
+    git_in(&repo, &["add", "a/Staged.kt"], None);
+    std::fs::remove_file(repo.join("a/Deleted.kt")).expect("delete");
+    write_in(&repo, "b/c/Untracked.kt", "new\n");
+    write_in(&repo, "out/Ignored.kt", "new\n");
+
+    let host = OsRuntime::builder(&repo).build();
+    let merge_base = host.merge_base("published").expect("the branch meets HEAD");
+    assert_eq!(merge_base, git_in(&repo, &["rev-parse", "published"], None));
+    assert_eq!(
+        host.changed_paths(&merge_base, None).expect("git lists the paths"),
+        ["a/Committed.kt", "a/Deleted.kt", "a/Edited.kt", "a/Staged.kt", "b/c/Untracked.kt"]
+    );
+    assert_eq!(
+        host.changed_paths(&merge_base, Some(&["z/Named.kt".to_owned()]))
+            .expect("git lists the paths"),
+        ["a/Committed.kt", "z/Named.kt"]
+    );
+    host.merge_base("no-such-branch").expect_err("the checkout holds no such branch");
+}
+
 /// A directory that cannot be listed is an error that names it, never an empty listing: an empty one reads as "this
 /// directory holds no file", which is a different answer. The listing needs no git.
 #[test]

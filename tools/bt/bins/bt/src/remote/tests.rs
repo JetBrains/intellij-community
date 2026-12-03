@@ -413,3 +413,61 @@ fn a_host_behind_names_its_own_code() {
     let failure = refusal(execute_with(["--host", "studio", "FooTest"], &fake, &link));
     assert_eq!((failure.code.as_ref(), failure.exit), ("host_behind", exit::INFRA));
 }
+
+/// A revision names another commit in a host slot, so an `--affected` run names the merge base of this checkout in
+/// place of the base of the caller, before the arguments of bazel.
+#[test]
+fn an_affected_run_names_the_merge_base_of_the_client_to_the_host() {
+    let fake = checkout();
+    fake.set_changed("master", HEAD, &[]);
+    fake.set_changed("HEAD", COMMIT, &[]);
+    let link = link_ending(0, "PASS  1 test\n", &[]);
+    outcome(
+        &["--host", "studio", "--lane", "fast", "--affected", "--", "--config=x"],
+        &fake,
+        &link,
+    );
+    outcome(
+        &["--host", "studio", "--lane", "fast", "--affected", "--base", "HEAD"],
+        &fake,
+        &link,
+    );
+    outcome(
+        &["--host", "studio", "--lane", "fast", "--affected", "--base=HEAD", "--verbose"],
+        &fake,
+        &link,
+    );
+    let commands: Vec<Vec<String>> = link.runs().into_iter().map(|run| run.command).collect();
+    assert_eq!(
+        commands,
+        [
+            vec![
+                "./community/tools/bt.cmd",
+                "--lane",
+                "fast",
+                "--affected",
+                "--base",
+                HEAD,
+                "--",
+                "--config=x"
+            ],
+            vec!["./community/tools/bt.cmd", "--lane", "fast", "--affected", "--base", COMMIT],
+            vec![
+                "./community/tools/bt.cmd",
+                "--lane",
+                "fast",
+                "--affected",
+                "--verbose",
+                "--base",
+                COMMIT
+            ],
+        ]
+        .map(|command| command.into_iter().map(str::to_owned).collect::<Vec<_>>())
+    );
+    let refused = refusal(execute_with(
+        ["--host", "studio", "--lane", "fast", "--affected", "--base", "gone"],
+        &fake,
+        &link,
+    ));
+    assert_eq!(refused.exit, exit::USAGE, "{}", refused.message);
+}

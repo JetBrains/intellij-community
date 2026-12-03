@@ -14,6 +14,7 @@ const USAGE: &str = r#"Agent-friendly wrapper over `bazel test`.
 Usage:
   bt <selector> [options] [-- <raw bazel args>...]
   bt --lane <name> [options] [-- <raw bazel args>...]
+  bt --lane <name> --affected [--base <rev>] [options] [-- <raw bazel args>...]
   bt --module <jps module> [options] [-- <raw bazel args>...]
   bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
   bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
@@ -42,9 +43,19 @@ Selectors (at most one):
                              a class runs under the same rule
   A package is no selector: pass --module <jps module> --filter <package>.
 
-To validate a change, run --lane fast rather than a directory: a subtree misses the modules that
-depend on the one you changed, while the lane reports everything your change does not reach as
-cached instead of running it again.
+To validate a change, run --lane fast --affected rather than a directory: a subtree misses the
+modules that depend on the one you changed. --affected runs every target of the lane that depends
+on a changed path, and Bazel reports a selected target whose inputs did not change as cached. The
+full --lane fast is for an explicit request, the Studio and CI.
+
+--affected takes the changed paths since the merge base of HEAD and master (or --base <rev>): the
+commits, the index, the work tree and the untracked files. One `bazel query` gives the test targets
+of the lane that depend on them. A file of the Bazel configuration (MODULE.bazel, .bazelrc, a .bzl,
+Cargo.toml, a lock file), the lane table, a toolchain path of the lane table, a package that came or
+went, and a path in no package select the whole lane. A test target that reads the checkout outside
+the sandbox runs when its row in the lane table names a changed path. No reached target is exit 0
+and runs nothing. --dry-run runs the query and prints each target with its reason. A green run
+records the tree like any other run; a run that selects nothing records nothing.
 
 A run covering several targets (a directory or a //pkg/... pattern) gets
 --build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
@@ -68,6 +79,9 @@ Options:
   --max-failures <n>       failures rendered in full before collapsing to one-liners (default 3)
   --test-env <NAME>        forward a host env var into the test sandbox (repeatable)
   --no-cache               --cache_test_results=no
+  --affected               with --lane: run only the lane targets that the changed paths reach
+  --base <rev>             with --affected: compare with the merge base of HEAD and <rev> (default
+                           master); bt --host names the merge base of this checkout to the host
   --json                   emit one JSON object on stdout and nothing else
   --dry-run                print the resolved label, filter, and argv; run nothing
   --verbose                also echo bazel's own captured output
@@ -87,6 +101,8 @@ Examples:
   bt FileUtilLightTest
   bt plugins/air/shared/core
   bt flow-new-session --lane ui
+  bt --lane fast --affected
+  bt --lane fast --affected --dry-run
   bt --lane fast
   bt --host studio --lane fast
   bt //tests/ideaProjectStructure:projectStructureTests_test \
@@ -257,6 +273,12 @@ pub(crate) struct Args {
     pub(crate) test_env: Vec<String>,
     #[arg(long, overrides_with = "no_cache")]
     pub(crate) no_cache: bool,
+    /// Runs only the targets of the lane that the changed paths reach, see [`bt_core::affected_targets`].
+    #[arg(long, overrides_with = "affected", requires = "lane", conflicts_with_all = ["selector", "filter"])]
+    pub(crate) affected: bool,
+    /// The revision whose merge base with HEAD the changed paths of `--affected` are compared with.
+    #[arg(long, value_name = "REV", allow_hyphen_values = true, value_parser = flag_value, requires = "affected")]
+    pub(crate) base: Option<String>,
     #[command(flatten)]
     pub(crate) shared: SharedFlags,
     #[arg(last = true)]
