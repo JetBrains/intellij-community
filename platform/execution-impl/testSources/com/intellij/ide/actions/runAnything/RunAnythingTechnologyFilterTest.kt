@@ -19,6 +19,7 @@ import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -177,7 +178,7 @@ private fun applicableProvider(): TestProvider = TestProvider(APPLICABLE_COMMAND
 private fun helpGroup(title: String): RunAnythingHelpGroup<RunAnythingProvider<*>> = RunAnythingHelpGroup(title, emptyList())
 
 /** Excludes the extensions of [excluded] from [project]. A `null` value means no restriction. */
-private class ExcludingFilter(private val project: Project, private val excluded: PluginDescriptor?) : TechnologyFilter {
+private class ExcludingFilter(private val project: Project, private val excluded: PluginDescriptor?) : FakeTechnologyFilterBase() {
   override fun isRestricted(project: Project): Boolean = project === this.project && excluded != null
 
   override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
