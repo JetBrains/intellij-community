@@ -598,7 +598,7 @@
                  description="Run the interactive Safe Delete on the ModPlan engine, in the same steps, where the engine supports the elements"/>
     <registryKey key="refactoring.rename.modPlan" defaultValue="false" restartRequired="false"
                  description="Run the Rename of the dialog and the inline Rename of members on the ModPlan engine, in the same steps, where the engine supports the elements"/>
-    <registryKey key="refactoring.copyClass.modPlan" defaultValue="false" restartRequired="false"
+    <registryKey key="refactoring.copyClass.modPlan" defaultValue="true" restartRequired="false"
                  description="Run the Copy of files, directories and classes on the ModPlan engine, where the engine supports the elements"/>
     <registryKey key="hyperlink.ide.decompiler.open.file" defaultValue="true" description="Load binary files in hyperlink on background thread"/>
     <registryKey key="build.console.max.inlays" defaultValue="100"
