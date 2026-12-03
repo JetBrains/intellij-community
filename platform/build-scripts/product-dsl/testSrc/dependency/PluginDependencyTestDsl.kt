@@ -524,7 +524,7 @@ class TestContentModuleBuilder(private val name: String) {
 
   /**
    * Put the descriptor into a `testResources` root of type [JavaResourceRootType.TEST_RESOURCE] instead of the production
-   * `resources` root, as real test-only modules do (e.g. `CIDR/clion-profiling/tests`).
+   * `resources` root, as real test-only modules do (e.g. `CIDR/cidr-profiling/tests`).
    */
   var descriptorInTestResources: Boolean = false
 

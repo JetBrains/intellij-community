@@ -431,8 +431,8 @@ declares such a module under its JPS module name, and the packager packs it from
 
 ### `*.tests.xml` is an ordinary descriptor
 
-Test-only content modules such as `intellij.clion.profiling.tests` (descriptor
-`CIDR/clion-profiling/tests/testResources/intellij.clion.profiling.tests.xml`) are **ordinary content modules**. They
+Test-only content modules such as `intellij.cidr.profiling.tests` (descriptor
+`CIDR/cidr-profiling/tests/testResources/intellij.cidr.profiling.tests.xml`) are **ordinary content modules**. They
 are generated through the same path as any other content module; the only thing that distinguishes them is that their
 descriptor lives in a test source root, so TEST-scope JPS deps are included in the written XML (case 2 above), and that
 no *new* `<plugin>` dependency is written for them. The `.tests` name suffix has no meaning to descriptor generation.
