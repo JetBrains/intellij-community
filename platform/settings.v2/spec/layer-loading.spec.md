@@ -119,6 +119,7 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   or ends, and the project is not open. They belong to the closed project, so they must not apply after the reload
   of the project that opens again. A push held for a project that closes before any reload of it started stays held.
   It applies after the first reload of the project that opens again.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
   See [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
 - A push for a store whose context is ready must apply at once.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReloadSweepTest.kt
@@ -142,16 +143,24 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
 - A context must be dirty until each context of its chain whose kind loads on its own has passed its first reload.
   The application and a project load on their own. A file does not. See
   [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
 - A reload must count its own scope as passed when it installs the bucket of the kind of the scope. The scope is the
   widened scope of [ADR 0115](../adr/0115-a-write-waits-only-for-a-reload-of-its-own-context-or-an-ancestor.md). A
   project scope must not wait for the file bucket.
-- A failed or a cancelled reload must count its scope as passed at its end.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
+- A reload whose provider fails must count its scope as passed when it installs the bucket of the kind of the scope,
+  because the failure of a provider is isolated and the bucket installs as usual. A cancelled reload must count its
+  scope as passed at its end.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
 - A scope must get ready by its first reload in the same step as by the install of its bucket. The held pushes and
   the queued notifications keep their order.
-- A context of a project that no reload covered must not be ready. This includes the default project. Its
-  `awaitReady()` does not return.
-- A project must lose its passed first reload when it closes. So a context of a closed project is not ready, and a
-  project that opens again waits for its new first reload.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
+- A context of a project that has not passed its own first reload must not be ready. A reload of the application
+  does not count. This includes the default project. Its `awaitReady()` does not return.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
+- A project must lose its passed first reload when the project is disposed at the end of its close. So a context of
+  a closed project is not ready, and a project that opens again waits for its new first reload.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
 - `isReady()` must be the opposite of `isDirty()`. `awaitReady()` must suspend until the context is ready.
   See [ADR 0064](../adr/0064-readiness-is-exposed-per-context.md).
 - `awaitReady()` at a project context must not return in code that the open of the project waits for. The first
@@ -163,6 +172,7 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
 - A write must suspend until every context it writes to is ready.
   See [ADR 0063](../adr/0063-a-write-waits-for-its-scope-to-be-ready-and-a-read-never-waits.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReadinessGateTest.kt
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
 - A write must not wait for a reload of a descendant context.
   [ADR 0115](../adr/0115-a-write-waits-only-for-a-reload-of-its-own-context-or-an-ancestor.md)
 - The vault must widen a reload scope to the widest storage context that a provider maps it to.
@@ -172,6 +182,7 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   See [ADR 0063](../adr/0063-a-write-waits-for-its-scope-to-be-ready-and-a-read-never-waits.md).
 - A reload of one project must not make the contexts of another project dirty. The first reload of one project must
   not hold the contexts of another project.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
 
 ## Error Handling
 
