@@ -29,6 +29,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.component1
 import com.intellij.openapi.util.component2
+import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ExperimentalUI
 import com.intellij.ui.HintHint
 import com.intellij.ui.JBColor
@@ -70,6 +71,7 @@ import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JViewport
 import javax.swing.ScrollPaneConstants
+import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 import kotlin.math.floor
 import kotlin.math.min
@@ -172,6 +174,7 @@ internal class ModernDiffPreviewPanel(
   private val moreFilesLabel by lazy {
     JBLabel(CodeInsightBundle.message("intention.preview.loading.preview")).apply {
       foreground = JBUI.CurrentTheme.Label.disabledForeground(true)
+      horizontalTextPosition = SwingConstants.LEADING
       border = JBUI.Borders.empty(UIUtil.getListCellVPadding() + 5, UIUtil.getListCellHPadding() + 5)
     }
   }
@@ -356,6 +359,7 @@ internal class ModernDiffPreviewPanel(
         }
         val batchSize = if (shownDiffCount == 0) INITIAL_DIFF_BATCH_SIZE else NEXT_DIFF_BATCH_SIZE
         val batchEnd = min(diffs.size, shownDiffCount + batchSize)
+        moreFilesLabel.icon = AnimatedIcon.Default.INSTANCE
         prepareDiffUis(batchEnd)
         withContext(Dispatchers.EDT) { showPreparedDiffUis(batchEnd) }
       }
@@ -406,6 +410,7 @@ internal class ModernDiffPreviewPanel(
       moreFilesLabel.isVisible = false
     }
     else {
+      moreFilesLabel.icon = null
       moreFilesLabel.text = LangBundle.message("modern.diff.preview.more.files", remaining)
     }
 
