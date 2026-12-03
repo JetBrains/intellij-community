@@ -46,7 +46,7 @@ public final class PageCacheUtils {
    * [min: 100Mb, max: direct memory available in JVM).
    */
   public static final long FILE_PAGE_CACHES_TOTAL_CAPACITY_BYTES = MathUtil.clamp(
-    getLongProperty("file-page-cache.cache-capacity-mb", CpuArch.is32Bit() ? 200 : 600) * MiB,
+    getLongProperty("file-page-cache.cache-capacity-mb", CpuArch.is32Bit() ? 200 : 400) * MiB,
     Math.min(100 * MiB, MAX_DIRECT_MEMORY_TO_USE_BYTES),
     MAX_DIRECT_MEMORY_TO_USE_BYTES
   );
