@@ -9,32 +9,32 @@ import com.intellij.openapi.vfs.ex.temp.TempFileSystem;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl;
 import com.intellij.testFramework.PerformanceUnitTest;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.StressTestApplication;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.IOException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class LocalFileSystemStressTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
-
+@StressTestApplication
+public class LocalFileSystemStressTest {
   @PerformanceUnitTest
   @Test
-  public void getPathForVeryDeepFileMustNotFailWithStackOverflowError_Performance() throws IOException {
+  public void getPathForVeryDeepFileMustNotFailWithStackOverflowError_Performance(TestInfo testInfo) throws IOException {
+    String testMethodName = testInfo.getTestMethod().orElseThrow().getName();
     VirtualFile tmpRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///");
     assertNotNull(tmpRoot);
     assertThat(tmpRoot.getFileSystem()).isInstanceOf(TempFileSystem.class);
-    VirtualFile testDir = WriteAction.computeAndWait(() -> tmpRoot.createChildDirectory(this, getTestName(true)));
+    VirtualFile testDir = WriteAction.computeAndWait(() -> tmpRoot.createChildDirectory(this, PlatformTestUtil.getTestName(testMethodName, true)));
     int N_LEVELS = 1_000_000;
-    Benchmark.newBenchmark(getTestName(false), () -> {
+    Benchmark.newBenchmark(PlatformTestUtil.getTestName(testMethodName, false), () -> {
       UIUtil.pump();
       StringBuilder expectedPath = new StringBuilder(N_LEVELS*4+100);
       expectedPath.append(testDir.getPath());

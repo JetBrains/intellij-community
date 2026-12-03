@@ -5,13 +5,13 @@ import com.intellij.openapi.util.text.StringUtilRt;
 import com.intellij.openapi.vfs.newvfs.persistent.dev.OptimizedCaseInsensitiveStringHashing;
 import it.unimi.dsi.fastutil.Hash;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class CaseInsensitiveStringHashTest {
 
@@ -19,7 +19,7 @@ public class CaseInsensitiveStringHashTest {
 
   private final String[] testStrings = new String[TEST_STRINGS_COUNT];
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     for (int i = 0; i < testStrings.length; i++) {
       testStrings[i] = generateRandomString(64);
@@ -34,11 +34,11 @@ public class CaseInsensitiveStringHashTest {
       char lch = StringUtilRt.toLowerCase(ch);
       int caseInsensitiveHashFromLowerCasedChar = OptimizedCaseInsensitiveStringHashing.caseInsensitiveHashCode((byte)lch);
       assertEquals(
+        caseInsensitiveHash,
+        caseInsensitiveHashFromLowerCasedChar,
         "'" + ch + "'.caseInsensitiveHash(=" + caseInsensitiveHash + ")" +
         " <> " +
-        "toLowerCase('" + ch + "')[=" + lch + "].caseInsensitiveHash(=" + caseInsensitiveHashFromLowerCasedChar + ")",
-        caseInsensitiveHash,
-        caseInsensitiveHashFromLowerCasedChar
+        "toLowerCase('" + ch + "')[=" + lch + "].caseInsensitiveHash(=" + caseInsensitiveHashFromLowerCasedChar + ")"
       );
     }
   }

@@ -7,16 +7,16 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class Int2IntMultimapTest {
 
@@ -25,12 +25,12 @@ public class Int2IntMultimapTest {
 
   private Int2IntMultimap multimap;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     multimap = new Int2IntMultimap();
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     assertInvariant_ValuesForEachKeysAreUnique(multimap);
   }
@@ -55,15 +55,15 @@ public class Int2IntMultimapTest {
       multimap.put(key, value);
 
       assertTrue(
-        "Multimap must have (key,value) just added",
-        multimap.has(key, value)
+        multimap.has(key, value),
+        "Multimap must have (key,value) just added"
       );
     }
 
     assertEquals(
-      "Multimap size must be == number of unique (key,value) pairs",
       multimap.size(),
-      new LongOpenHashSet(packedKeysValues).size()
+      new LongOpenHashSet(packedKeysValues).size(),
+      "Multimap size must be == number of unique (key,value) pairs"
     );
   }
 
@@ -79,8 +79,8 @@ public class Int2IntMultimapTest {
       multimap.put(key, value);
 
       assertTrue(
-        "Multimap must have (key,value) just added",
-        multimap.has(key, value)
+        multimap.has(key, value),
+        "Multimap must have (key,value) just added"
       );
     }
 
@@ -91,15 +91,15 @@ public class Int2IntMultimapTest {
       multimap.remove(key, value);
 
       assertFalse(
-        "Multimap must NOT have (key, value) just removed",
-        multimap.has(key, value)
+        multimap.has(key, value),
+        "Multimap must NOT have (key, value) just removed"
       );
     }
 
     assertEquals(
-      "Multimap size must be 0 after all entries are removed",
       multimap.size(),
-      0
+      0,
+      "Multimap size must be 0 after all entries are removed"
     );
   }
 
@@ -143,16 +143,16 @@ public class Int2IntMultimapTest {
       final IntOpenHashSet multimapValues = getValues(multimap, key);
 
       assertEquals(
-        "key[" + key + "] values must be the same ",
         etalonValues,
-        multimapValues
+        multimapValues,
+        "key[" + key + "] values must be the same "
       );
     }
 
     assertEquals(
-      "Multimap size must be == number of unique (key,value) pairs",
       multimap.size(),
-      etalon.values().stream().mapToInt(values -> values.size()).sum()
+      etalon.values().stream().mapToInt(values -> values.size()).sum(),
+      "Multimap size must be == number of unique (key,value) pairs"
     );
   }
 

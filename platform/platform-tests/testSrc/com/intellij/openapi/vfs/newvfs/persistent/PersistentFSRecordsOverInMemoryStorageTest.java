@@ -1,9 +1,8 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.newvfs.persistent;
 
-
 import org.jetbrains.annotations.NotNull;
-import org.junit.Ignore;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -24,8 +23,9 @@ public class PersistentFSRecordsOverInMemoryStorageTest
     return new PersistentFSRecordsOverInMemoryStorage(storagePath, maxRecordsToInsert);
   }
 
+  //InMemory storage doesn't use the file -> doesn't remove it either
   @Override
-  @Ignore("InMemory storage doesn't use the file -> doesn't remove it either")
+  @Test
   public void closeAndRemoveAllFiles_cleansUpEverything_newStorageCreatedFromSameFilenameIsEmpty(){
   }
 }

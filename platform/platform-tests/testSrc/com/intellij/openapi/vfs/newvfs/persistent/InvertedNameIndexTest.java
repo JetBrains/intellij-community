@@ -7,21 +7,22 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArraySet;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static com.intellij.openapi.vfs.newvfs.persistent.InvertedNameIndex.NULL_NAME_ID;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "legacy: {0}")
+@MethodSource("parameters")
 public class InvertedNameIndexTest {
 
   private static final int ENOUGH_MAPPINGS = 100_000;
@@ -30,7 +31,6 @@ public class InvertedNameIndexTest {
 
   private final boolean useLegacyIndex;
 
-  @Parameterized.Parameters(name = "legacy: {0}")
   public static Boolean[] parameters() {
     return new Boolean[]{true, false};
   }
@@ -38,14 +38,14 @@ public class InvertedNameIndexTest {
   public InvertedNameIndexTest(boolean index) { useLegacyIndex = index; }
 
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     invertedNameIndex = useLegacyIndex ?
                         new DefaultInMemoryInvertedNameIndex() :
                         new InvertedNameIndexOverIntToIntMultimap(new NonDurableNonParallelIntToMultiIntMap());
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     if (invertedNameIndex != null) {
       invertedNameIndex.checkConsistency();
@@ -61,8 +61,8 @@ public class InvertedNameIndexTest {
 
     final IntArraySet fileIds = fileIdsByNameId(nameId);
     assertTrue(
-      "fileId(" + fileId + ") indexed must be the one reported back",
-      fileIds.size() == 1 && fileIds.contains(fileId)
+      fileIds.size() == 1 && fileIds.contains(fileId),
+      "fileId(" + fileId + ") indexed must be the one reported back"
     );
   }
 
@@ -77,9 +77,9 @@ public class InvertedNameIndexTest {
     final IntArraySet fileIdsReported = fileIdsByNameId(nameId);
 
     assertTrue(
-      "fileIds(" + Arrays.toString(fileIds) + ") indexed must be the all reported back",
       fileIdsReported.size() == fileIds.length
-      && fileIdsReported.containsAll(new IntArraySet(fileIds))
+      && fileIdsReported.containsAll(new IntArraySet(fileIds)),
+      "fileIds(" + Arrays.toString(fileIds) + ") indexed must be the all reported back"
     );
   }
 
@@ -95,8 +95,8 @@ public class InvertedNameIndexTest {
     final IntArraySet fileIds = fileIdsByNameId(nameId);
 
     assertTrue(
-      "fileId(" + fileId + ") mapping was removed, nothing should be listed back",
-      fileIds.isEmpty()
+      fileIds.isEmpty(),
+      "fileId(" + fileId + ") mapping was removed, nothing should be listed back"
     );
   }
 
@@ -110,14 +110,14 @@ public class InvertedNameIndexTest {
       final IntArraySet nameIds = entry.getValue();
       for (int nameId : nameIds) {
         assertFalse(
-          "It should be no fileId(" + fileId + ")->nameId(" + nameId + ") mapping yet",
-          fileIdsByNameId(nameId).contains(fileId));
+          fileIdsByNameId(nameId).contains(fileId),
+          "It should be no fileId(" + fileId + ")->nameId(" + nameId + ") mapping yet");
 
         invertedNameIndex.updateFileName(fileId, NULL_NAME_ID, nameId);
 
         assertTrue(
-          "It should be fileId(" + fileId + ")->nameId(" + nameId + ") mapping now",
-          fileIdsByNameId(nameId).contains(fileId));
+          fileIdsByNameId(nameId).contains(fileId),
+          "It should be fileId(" + fileId + ")->nameId(" + nameId + ") mapping now");
       }
     }
 
@@ -128,15 +128,15 @@ public class InvertedNameIndexTest {
       final IntArraySet nameIds = entry.getValue();
       for (int nameId : nameIds) {
         assertTrue(
-          "It should be fileId(" + fileId + ")->nameId(" + nameId + ") mapping in the index",
-          fileIdsByNameId(nameId).contains(fileId));
+          fileIdsByNameId(nameId).contains(fileId),
+          "It should be fileId(" + fileId + ")->nameId(" + nameId + ") mapping in the index");
 
         //remove mapping (map fileId -> NULL instead of nameId)
         invertedNameIndex.updateFileName(fileId, nameId, NULL_NAME_ID);
 
         assertFalse(
-          "It should be NO fileId(" + fileId + ")->nameId(" + nameId + ") mapping in the index anymore",
-          fileIdsByNameId(nameId).contains(fileId));
+          fileIdsByNameId(nameId).contains(fileId),
+          "It should be NO fileId(" + fileId + ")->nameId(" + nameId + ") mapping in the index anymore");
       }
     }
   }

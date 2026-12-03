@@ -3,8 +3,8 @@ package com.intellij.openapi.vfs.newvfs.persistent;
 
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.TimeoutUtil;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -36,7 +36,7 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 /**
  * Not a test, but set of primitive benchmarks to estimate FS scanning time of different kinds
  */
-@Ignore("Not a test, benchmark/playground")
+@Disabled("Not a test, benchmark/playground")
 public class DirectoryTreeScanningPlayground {
   public static final File ROOT = new File("/Users/cheremin.ruslan/Documents/Development/intellij/");
 
@@ -202,7 +202,7 @@ public class DirectoryTreeScanningPlayground {
   }
 
   @Test
-  @Ignore("Not finished yet")
+  @Disabled("Not finished yet")
   public void scanWithNIOWalkTreeCreatingFSRecordsEntries() throws IOException {
     final long startedAtNs = System.nanoTime();
     FSRecordsImpl records = FSRecords.getInstance();

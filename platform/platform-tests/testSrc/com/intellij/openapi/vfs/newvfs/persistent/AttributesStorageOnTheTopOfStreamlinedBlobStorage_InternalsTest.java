@@ -2,16 +2,16 @@
 package com.intellij.openapi.vfs.newvfs.persistent;
 
 import com.intellij.openapi.vfs.newvfs.persistent.AttributesStorageOverBlobStorage.AttributesRecord;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test for specific implementation methods: writing/reading attribute record/entries from a
@@ -24,8 +24,8 @@ public class AttributesStorageOnTheTopOfStreamlinedBlobStorage_InternalsTest {
     final ByteBuffer buffer = ByteBuffer.allocate(1024);
     buffer.limit(0);
     final AttributesRecord record = new AttributesRecord(buffer);
-    assertFalse("Buffer is empty -> must contain no record",
-                record.hasDirectory());
+    assertFalse(record.hasDirectory(),
+                "Buffer is empty -> must contain no record");
   }
 
   @Test
@@ -35,17 +35,17 @@ public class AttributesStorageOnTheTopOfStreamlinedBlobStorage_InternalsTest {
     AttributesRecord.putDirectoryRecordHeader(buffer, fileId);
     buffer.flip();
     final AttributesRecord record = new AttributesRecord(buffer);
-    assertTrue("Buffer must contain 1 record",
-               record.hasDirectory());
+    assertTrue(record.hasDirectory(),
+               "Buffer must contain 1 record");
     assertEquals(
-      "Written fileId must be read back",
       fileId,
-      record.fileId()
+      record.fileId(),
+      "Written fileId must be read back"
     );
 
     assertFalse(
-      "Must be no attribute entries",
-      record.currentEntry().isValid()
+      record.currentEntry().isValid(),
+      "Must be no attribute entries"
     );
   }
 
@@ -64,23 +64,23 @@ public class AttributesStorageOnTheTopOfStreamlinedBlobStorage_InternalsTest {
         buffer.flip();
 
         final AttributesRecord record = new AttributesRecord(buffer);
-        assertTrue("Buffer must contain 1 record",
-                   record.hasDirectory());
+        assertTrue(record.hasDirectory(),
+                   "Buffer must contain 1 record");
 
         final AttributesStorageOverBlobStorage.AttributeEntry entry = record.currentEntry();
         assertTrue(
-          "Must be 1 attribute entry",
-          entry.isValid()
+          entry.isValid(),
+          "Must be 1 attribute entry"
         );
         assertEquals(
-          "Entry must have attributeId written before",
           attributeId,
-          entry.attributeId()
+          entry.attributeId(),
+          "Entry must have attributeId written before"
         );
         assertEquals(
-          "Entry must have size written before",
           size,
-          entry.inlinedValueLength()
+          entry.inlinedValueLength(),
+          "Entry must have size written before"
         );
       }
     }
@@ -103,23 +103,23 @@ public class AttributesStorageOnTheTopOfStreamlinedBlobStorage_InternalsTest {
         buffer.flip();
 
         final AttributesRecord record = new AttributesRecord(buffer);
-        assertTrue("Buffer must contain 1 record",
-                   record.hasDirectory());
+        assertTrue(record.hasDirectory(),
+                   "Buffer must contain 1 record");
 
         final AttributesStorageOverBlobStorage.AttributeEntry entry = record.currentEntry();
         assertTrue(
-          "Must be 1 attribute entry",
-          entry.isValid()
+          entry.isValid(),
+          "Must be 1 attribute entry"
         );
         assertEquals(
-          "Entry must have attributeId written before",
           attributeId,
-          entry.attributeId()
+          entry.attributeId(),
+          "Entry must have attributeId written before"
         );
         assertEquals(
-          "Entry must have refId written before",
           dedicatedRefId,
-          entry.dedicatedValueRecordId()
+          entry.dedicatedValueRecordId(),
+          "Entry must have refId written before"
         );
       }
     }
@@ -144,30 +144,30 @@ public class AttributesStorageOnTheTopOfStreamlinedBlobStorage_InternalsTest {
           final ByteBuffer newBuffer = AttributesStorageOverBlobStorage.resizeGap(buffer, offset, oldGap, newGap);
 
           assertEquals(
-            "Position must be unchanged",
             positionBefore,
-            newBuffer.position()
+            newBuffer.position(),
+            "Position must be unchanged"
           );
           assertEquals(
-            "Limit must adjust for the gaps difference (" + (newGap - oldGap) + ")",
             limitInitial + (newGap - oldGap),
-            newBuffer.limit()
+            newBuffer.limit(),
+            "Limit must adjust for the gaps difference (" + (newGap - oldGap) + ")"
           );
 
           final byte[] firstSlice = new byte[offset];
           newBuffer.get(0, firstSlice);
           assertArrayEquals(
-            "Bytes before the gap [0.." + offset + ") must remain unchanged",
             firstSlice,
-            Arrays.copyOf(bytes, offset)
+            Arrays.copyOf(bytes, offset),
+            "Bytes before the gap [0.." + offset + ") must remain unchanged"
           );
 
           final byte[] lastSlice = new byte[limitInitial - offset - oldGap];
           newBuffer.get(offset + newGap, lastSlice);
           assertArrayEquals(
-            "Bytes after the gap (" + (offset + newGap) + ".." + limitInitial + ") must remain unchanged",
             lastSlice,
-            Arrays.copyOfRange(bytes, offset + oldGap, limitInitial)
+            Arrays.copyOfRange(bytes, offset + oldGap, limitInitial),
+            "Bytes after the gap (" + (offset + newGap) + ".." + limitInitial + ") must remain unchanged"
           );
         }
       }

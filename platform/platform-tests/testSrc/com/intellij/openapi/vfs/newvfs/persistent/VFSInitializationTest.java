@@ -7,11 +7,10 @@ import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSRecordsStorageFact
 import com.intellij.openapi.vfs.newvfs.persistent.recovery.VFSInitializationResult;
 import com.intellij.openapi.vfs.newvfs.persistent.recovery.VFSRecoverer;
 import com.intellij.platform.util.io.storages.StorageTestingUtils;
-import com.intellij.testFramework.TemporaryDirectory;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,10 +22,10 @@ import java.util.List;
 import static com.intellij.openapi.vfs.newvfs.persistent.VFSInitException.ErrorCategory.DEFRAGMENTATION_REQUESTED;
 import static com.intellij.openapi.vfs.newvfs.persistent.VFSInitException.ErrorCategory.IMPL_VERSION_MISMATCH;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Test VFS version management, rebuild on implementation version change, and other initialization aspects
@@ -34,12 +33,12 @@ import static org.junit.Assert.fail;
 public class VFSInitializationTest {
 
   public static final FileAttribute TEST_FILE_ATTRIBUTE = new FileAttribute("VFSInitializationTest.TEST_ATTRIBUTE");
-  @Rule
-  public final TemporaryDirectory temporaryDirectory = new TemporaryDirectory();
+  @TempDir
+  public Path temporaryDirectory;
 
   @Test
   public void connection_ReopenedWithSameVersion_HasDataFromPreviousTurn() throws IOException {
-    final Path cachesDir = temporaryDirectory.createDir();
+    final Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
     final int version = 1;
 
     final int recordsCountBeforeClose;
@@ -47,9 +46,9 @@ public class VFSInitializationTest {
     try {
       final PersistentFSRecordsStorage records = connection.records();
       assertEquals(
-        "connection.records.version == tryInit(version)",
         version,
-        records.getVersion()
+        records.getVersion(),
+        "connection.records.version == tryInit(version)"
       );
       //create few dummy records -- so we could check them exist after reopen:
       createRecords(connection, 3);
@@ -62,9 +61,9 @@ public class VFSInitializationTest {
     final PersistentFSConnection reopenedConnection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
     try {
       assertEquals(
-        "VFS should not be rebuild -- it should successfully load persisted version from disk",
         reopenedConnection.records().recordsCount(),
-        recordsCountBeforeClose
+        recordsCountBeforeClose,
+        "VFS should not be rebuild -- it should successfully load persisted version from disk"
       );
     }
     finally {
@@ -75,7 +74,7 @@ public class VFSInitializationTest {
 
   @Test
   public void connection_ReopenedWithSameVersion_HasTimestampFromPreviousTurn() throws Exception {
-    final Path cachesDir = temporaryDirectory.createDir();
+    final Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
     final int version = 1;
 
     final long fsRecordsCreationTimestampBeforeDisconnect;
@@ -83,9 +82,9 @@ public class VFSInitializationTest {
     try {
       final PersistentFSRecordsStorage records = connection.records();
       assertEquals(
-        "connection.records.version == tryInit(version)",
         version,
-        records.getVersion()
+        records.getVersion(),
+        "connection.records.version == tryInit(version)"
       );
       //create few dummy records
       createRecords(connection, 3);
@@ -101,9 +100,9 @@ public class VFSInitializationTest {
     final PersistentFSConnection reopenedConnection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
     try {
       assertEquals(
-        "VFS should NOT be rebuild -- reopened VFS should have creation timestamp of VFS before disconnect",
         reopenedConnection.records().getTimestamp(),
-        fsRecordsCreationTimestampBeforeDisconnect
+        fsRecordsCreationTimestampBeforeDisconnect,
+        "VFS should NOT be rebuild -- reopened VFS should have creation timestamp of VFS before disconnect"
       );
     }
     finally {
@@ -113,13 +112,13 @@ public class VFSInitializationTest {
 
   @Test
   public void connection_ReopenedWithDifferentVersion_Fails() throws Exception {
-    final Path cachesDir = temporaryDirectory.createDir();
+    final Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
     final int version = 1;
     final PersistentFSConnection connection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
     assertEquals(
-      "connection.records.version == tryInit(version)",
       version,
-      connection.records().getVersion()
+      connection.records().getVersion(),
+      "connection.records.version == tryInit(version)"
     );
     disconnect(connection);
 
@@ -133,16 +132,16 @@ public class VFSInitializationTest {
     }
     catch (VFSInitException e) {
       assertEquals(
-        "rebuildCause must be IMPL_VERSION_MISMATCH",
         IMPL_VERSION_MISMATCH,
-        e.category()
+        e.category(),
+        "rebuildCause must be IMPL_VERSION_MISMATCH"
       );
     }
   }
 
   @Test
   public void connection_corruptionMarkerFileIsCreatedOnAsk_AndContainCorruptionReasonAndCauseExceptionTrace() throws Exception {
-    Path cachesDir = temporaryDirectory.createDir();
+    Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
 
     final String corruptionReason = "VFS corrupted because I said so";
     final String corruptionCauseMessage = "Something happens here";
@@ -164,18 +163,18 @@ public class VFSInitializationTest {
     }
 
     assertTrue(
-      "Corruption marker file " + corruptionMarkerFile + " must be created",
-      Files.exists(corruptionMarkerFile)
+      Files.exists(corruptionMarkerFile),
+      "Corruption marker file " + corruptionMarkerFile + " must be created"
     );
 
     final String corruptingMarkerContent = Files.readString(corruptionMarkerFile, UTF_8);
     assertTrue(
-      "Corruption file must contain corruption reason [" + corruptionReason + "]: " + corruptingMarkerContent,
-      corruptingMarkerContent.contains(corruptionReason)
+      corruptingMarkerContent.contains(corruptionReason),
+      "Corruption file must contain corruption reason [" + corruptionReason + "]: " + corruptingMarkerContent
     );
     assertTrue(
-      "Corruption file must contain corruption cause [" + corruptionCauseMessage + "]: " + corruptingMarkerContent,
-      corruptingMarkerContent.contains(corruptionCauseMessage)
+      corruptingMarkerContent.contains(corruptionCauseMessage),
+      "Corruption file must contain corruption cause [" + corruptionCauseMessage + "]: " + corruptingMarkerContent
     );
   }
 
@@ -207,7 +206,7 @@ public class VFSInitializationTest {
       int vfsFilesCount = 1;
       int vfsVersion;
       for (int i = 0; i < vfsFilesCount; i++) {
-        Path cachesDir = temporaryDirectory.createDir();
+        Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
         PersistentFSRecordsStorageFactory.setStorageImplementation(storageKind);
 
 
@@ -256,8 +255,8 @@ public class VFSInitializationTest {
       }
 
       assertTrue(
-        "VFS[" + storageKind + "] is not rebuilt if one of " + filesNotLeadingToVFSRebuild + " is deleted",
-        filesNotLeadingToVFSRebuild.isEmpty()
+        filesNotLeadingToVFSRebuild.isEmpty(),
+        "VFS[" + storageKind + "] is not rebuilt if one of " + filesNotLeadingToVFSRebuild + " is deleted"
       );
     }
   }
@@ -273,7 +272,7 @@ public class VFSInitializationTest {
     //check all combinations (from->to) of implementations:
     for (PersistentFSRecordsStorageFactory kindBefore : allKinds) {
       for (PersistentFSRecordsStorageFactory kindAfter : allKinds) {
-        Path cachesDir = temporaryDirectory.createDir();
+        Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
         PersistentFSRecordsStorageFactory.setStorageImplementation(kindBefore);
         long firstVfsCreationTimestamp;
         try(FSRecordsImpl vfs = FSRecordsImpl.connect(cachesDir)) {
@@ -289,16 +288,16 @@ public class VFSInitializationTest {
 
           if (kindBefore == kindAfter) {
             assertEquals(
-              "VFS must NOT be rebuild since storage version impl is not changed (" + kindBefore + " -> " + kindAfter + ")",
               firstVfsCreationTimestamp,
-              reopenedVfsCreationTimestamp
+              reopenedVfsCreationTimestamp,
+              "VFS must NOT be rebuild since storage version impl is not changed (" + kindBefore + " -> " + kindAfter + ")"
             );
           }
           else {
             assertNotEquals(
-              "VFS MUST be rebuild from scratch since storage version impl is changed (" + kindBefore + " -> " + kindAfter + ")",
               firstVfsCreationTimestamp,
-              reopenedVfsCreationTimestamp
+              reopenedVfsCreationTimestamp,
+              "VFS MUST be rebuild from scratch since storage version impl is changed (" + kindBefore + " -> " + kindAfter + ")"
             );
           }
         }
@@ -308,7 +307,7 @@ public class VFSInitializationTest {
 
   @Test
   public void VFS_MustNOT_FailOnReopen_if_ExplicitlyDisconnected() throws IOException {
-    final Path cachesDir = temporaryDirectory.createDir();
+    final Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
     final int version = 1;
 
     final PersistentFSConnection connection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
@@ -317,10 +316,10 @@ public class VFSInitializationTest {
 
     final PersistentFSConnection reopenedConnection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
     try {
-      assertTrue("records must report 'closedProperly' since connection was properly disconnect()-ed",
-                 reopenedConnection.records().wasClosedProperly());
-      assertTrue("records must report 'alwaysClosedProperly' since connection was properly disconnect()-ed",
-                 reopenedConnection.records().wasAlwaysClosedProperly());
+      assertTrue(reopenedConnection.records().wasClosedProperly(),
+                 "records must report 'closedProperly' since connection was properly disconnect()-ed");
+      assertTrue(reopenedConnection.records().wasAlwaysClosedProperly(),
+                 "records must report 'alwaysClosedProperly' since connection was properly disconnect()-ed");
     }
     finally {
       reopenedConnection.close();
@@ -329,7 +328,7 @@ public class VFSInitializationTest {
 
   @Test
   public void VFS_Must_FailOnReopen_RequestingRebuild_if_NOT_ExplicitlyDisconnected() throws IOException {
-    final Path cachesDir = temporaryDirectory.createDir();
+    final Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
     final int version = 1;
 
     final PersistentFSConnection connection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
@@ -368,7 +367,7 @@ public class VFSInitializationTest {
 
   @Test
   public void VFS_Must_FailOnReopen_RequestingRebuild_if_DefragmentationRequested() throws IOException {
-    Path cachesDir = temporaryDirectory.createDir();
+    Path cachesDir = Files.createTempDirectory(temporaryDirectory, "");
     int version = 1;
 
     PersistentFSConnection connection = tryInit(cachesDir, version, PersistentFSConnector.RECOVERERS);
@@ -392,9 +391,9 @@ public class VFSInitializationTest {
       catch (VFSInitException requestToDefragmentation) {
         //OK, this is what we expect:
         assertEquals(
-          "rebuildCategory must be DEFRAGMENTATION_REQUESTED",
           DEFRAGMENTATION_REQUESTED,
-          requestToDefragmentation.category()
+          requestToDefragmentation.category(),
+          "rebuildCategory must be DEFRAGMENTATION_REQUESTED"
         );
       }
     }
@@ -424,7 +423,7 @@ public class VFSInitializationTest {
     connection.close();
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     PersistentFSRecordsStorageFactory.resetStorageImplementation();
 

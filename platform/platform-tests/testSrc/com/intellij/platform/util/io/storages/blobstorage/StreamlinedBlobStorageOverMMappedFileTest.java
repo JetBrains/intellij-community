@@ -4,17 +4,19 @@ package com.intellij.platform.util.io.storages.blobstorage;
 import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorageFactory;
 import com.intellij.util.io.blobstorage.SpaceAllocationStrategy;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
-import org.junit.experimental.theories.Theories;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 
-@RunWith(Theories.class)
+@ParameterizedClass(name = "pageSize: {0}, {1}")
+@MethodSource("parameters")
 public class StreamlinedBlobStorageOverMMappedFileTest extends StreamlinedBlobStorageTestBase<StreamlinedBlobStorageOverMMappedFile> {
 
   public StreamlinedBlobStorageOverMMappedFileTest(@NotNull Integer pageSize,
@@ -37,6 +39,7 @@ public class StreamlinedBlobStorageOverMMappedFileTest extends StreamlinedBlobSt
   }
 
   @Override
+  @AfterEach
   public void tearDown() throws Exception {
     if (storage != null && !storage.isClosed()) {
       System.out.printf("Storage after test: %d records allocated, %d deleted, %d relocated, live records %.1f%% of total \n",
@@ -57,9 +60,9 @@ public class StreamlinedBlobStorageOverMMappedFileTest extends StreamlinedBlobSt
   @Test
   public void newStorage_HasVersion_OfCurrentStorageFormat() throws Exception {
     assertEquals(
-      "New storage version == STORAGE_VERSION_CURRENT",
       StreamlinedBlobStorageOverMMappedFile.STORAGE_VERSION_CURRENT,
-      storage.getStorageVersion()
+      storage.getStorageVersion(),
+      "New storage version == STORAGE_VERSION_CURRENT"
     );
   }
 }

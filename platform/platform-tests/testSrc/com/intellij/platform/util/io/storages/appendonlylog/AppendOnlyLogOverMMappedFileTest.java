@@ -8,11 +8,10 @@ import com.intellij.platform.util.io.storages.StorageTestingUtils;
 import com.intellij.util.io.IOUtil;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
@@ -29,16 +28,16 @@ import java.util.stream.Stream;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class AppendOnlyLogOverMMappedFileTest {
 
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  public Path temporaryFolder;
 
   private static final int ENOUGH_RECORDS = 1 << 20;
 
@@ -55,19 +54,19 @@ public class AppendOnlyLogOverMMappedFileTest {
   private AppendOnlyLogOverMMappedFile appendOnlyLog;
 
 
-  @Before
+  @BeforeEach
   public void setUp() throws IOException {
-    assertEquals("THREADS_COUNT(" + THREADS_COUNT + ") must divide ENOUGH_RECORDS(" + ENOUGH_RECORDS + ")",
-                 0,
-                 ENOUGH_RECORDS % THREADS_COUNT);
+    assertEquals(0,
+                 ENOUGH_RECORDS % THREADS_COUNT,
+                 "THREADS_COUNT(" + THREADS_COUNT + ") must divide ENOUGH_RECORDS(" + ENOUGH_RECORDS + ")");
 
 
-    Path tempDir = temporaryFolder.newFolder().toPath();
+    Path tempDir = Files.createTempDirectory(temporaryFolder, "junit");
     Path storageFile = tempDir.resolve("appendOnlyLog");
     appendOnlyLog = openLog(storageFile);
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws IOException {
     for (AppendOnlyLogOverMMappedFile log : openedLogs) {
       log.closeAndUnsafelyUnmap();
@@ -83,9 +82,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     String dataToWrite = "test data";
     long recordId = appendOnlyLog.append(dataToWrite.getBytes(UTF_8));
     String dataReadBack = appendOnlyLog.read(recordId, AppendOnlyLogOverMMappedFileTest::readString);
-    assertEquals("Data written must be the data read back",
-                 dataToWrite,
-                 dataReadBack);
+    assertEquals(dataToWrite,
+                 dataReadBack,
+                 "Data written must be the data read back");
   }
 
   @Test
@@ -97,9 +96,9 @@ public class AppendOnlyLogOverMMappedFileTest {
       dataReadBackRef.set(readString(buffer));
       return true;
     });
-    assertEquals("Data written must be the data read back",
-                 dataToWrite,
-                 dataReadBackRef.get());
+    assertEquals(dataToWrite,
+                 dataReadBackRef.get(),
+                 "Data written must be the data read back");
   }
 
   @Test
@@ -119,9 +118,9 @@ public class AppendOnlyLogOverMMappedFileTest {
 
     checkRecordsReadBack(recordsIds, stringsToWrite);
     assertEquals(
-      "Expect .recordsCount() to return number of records just inserted",
       recordsIds.length,
-      appendOnlyLog.recordsCount()
+      appendOnlyLog.recordsCount(),
+      "Expect .recordsCount() to return number of records just inserted"
     );
   }
 
@@ -143,9 +142,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     checkRecordsReadBack_ViaForEach(recordsIds, stringsToWrite);
 
     assertEquals(
-      "Expect .recordsCount() to return number of records just inserted",
       recordsIds.length,
-      appendOnlyLog.recordsCount()
+      appendOnlyLog.recordsCount(),
+      "Expect .recordsCount() to return number of records just inserted"
     );
   }
 
@@ -243,9 +242,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     checkRecordsReadBack_ViaForEach(recordsIds, stringsToWrite);
 
     assertEquals(
-      "Expect .recordsCount() to return number of records just inserted",
       recordsIds.length,
-      appendOnlyLog.recordsCount()
+      appendOnlyLog.recordsCount(),
+      "Expect .recordsCount() to return number of records just inserted"
     );
   }
 
@@ -268,9 +267,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     checkRecordsReadBack_ViaForEach(recordsIds, stringsToWrite);
 
     assertEquals(
-      "Expect .recordsCount() to return number of records inserted before re-open",
       recordsIds.length,
-      appendOnlyLog.recordsCount()
+      appendOnlyLog.recordsCount(),
+      "Expect .recordsCount() to return number of records inserted before re-open"
     );
   }
 
@@ -283,9 +282,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     appendOnlyLog.append(_ -> {}, PAGE_SIZE - headerSize);
 
     assertThrows(
-      "Log must throws exception if full record (payload+header) doesn't fit into a page, ",
       ContentTooBigException.class,
-      () -> appendOnlyLog.append(_ -> {}, PAGE_SIZE - headerSize + 1)
+      () -> appendOnlyLog.append(_ -> {}, PAGE_SIZE - headerSize + 1),
+      "Log must throws exception if full record (payload+header) doesn't fit into a page, "
     );
   }
 
@@ -310,7 +309,7 @@ public class AppendOnlyLogOverMMappedFileTest {
   @Test
   public void customMagicWord_MakesLogReusableInsideAnotherFileFormat() throws IOException {
     int customMagicWord = IOUtil.asciiToMagicWord("TEST");
-    Path storagePath = temporaryFolder.newFile("customFormat").toPath();
+    Path storagePath = Files.createFile(temporaryFolder.resolve("customFormat"));
 
     AppendOnlyLogOverMMappedFile customLog = openLog(storagePath, customMagicWord);
     customLog.append("data".getBytes(UTF_8));
@@ -318,9 +317,9 @@ public class AppendOnlyLogOverMMappedFileTest {
 
     openLog(storagePath, customMagicWord);
     assertThrows(
-      "The default marker must not accept a file owned by another format",
       IOException.class,
-      () -> openLog(storagePath)
+      () -> openLog(storagePath),
+      "The default marker must not accept a file owned by another format"
     );
   }
 
@@ -346,9 +345,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     byte[] dataToWrite = new byte[0];
     long recordId = appendOnlyLog.append(dataToWrite);
     byte[] dataReadBack = appendOnlyLog.read(recordId, AppendOnlyLogOverMMappedFileTest::readBytes);
-    assertArrayEquals("Data written must be the data read back",
-                      dataToWrite,
-                      dataReadBack);
+    assertArrayEquals(dataToWrite,
+                      dataReadBack,
+                      "Data written must be the data read back");
   }
 
   @Test
@@ -360,9 +359,9 @@ public class AppendOnlyLogOverMMappedFileTest {
       dataReadBackRef.set(readBytes(segment));
       return true;
     });
-    assertArrayEquals("Data written must be the data read back",
-                      dataToWrite,
-                      dataReadBackRef.get());
+    assertArrayEquals(dataToWrite,
+                      dataReadBackRef.get(),
+                      "Data written must be the data read back");
   }
 
   @Test
@@ -379,9 +378,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     long emptyRecordId = appendOnlyLog.append(emptyRecord);
     byte[] emptyRecordReadBack = appendOnlyLog.read(emptyRecordId, AppendOnlyLogOverMMappedFileTest::readBytes);
     assertArrayEquals(
-      "Empty record must be successfully read back by id",
       emptyRecord,
-      emptyRecordReadBack
+      emptyRecordReadBack,
+      "Empty record must be successfully read back by id"
     );
 
 
@@ -391,19 +390,19 @@ public class AppendOnlyLogOverMMappedFileTest {
       return true;
     });
     assertEquals(
-      "2 records must be read by .forEach()",
       2,
-      records.size()
+      records.size(),
+      "2 records must be read by .forEach()"
     );
     assertArrayEquals(
-      "Filling record must be successfully read back via .forEach()",
       recordAlmostFillUpFirstPage,
-      records.get(0)
+      records.get(0),
+      "Filling record must be successfully read back via .forEach()"
     );
     assertArrayEquals(
-      "Empty record must be successfully read back via .forEach()",
       emptyRecord,
-      records.get(1)
+      records.get(1),
+      "Empty record must be successfully read back via .forEach()"
     );
   }
 
@@ -423,9 +422,9 @@ public class AppendOnlyLogOverMMappedFileTest {
       String stringReadBack = readString(buffer);
       Object stringWritten = idToStringWritten.get(recordId);
       if (!stringReadBack.equals(stringWritten)) {
-        assertEquals("[" + i + "]: data written[recordId: " + recordId + "] must be the data read back[recordId: " + recordId + "]",
-                     stringWritten,
-                     stringReadBack);
+        assertEquals(stringWritten,
+                     stringReadBack,
+                     "[" + i + "]: data written[recordId: " + recordId + "] must be the data read back[recordId: " + recordId + "]");
       }
 
       i.inc();
@@ -438,9 +437,9 @@ public class AppendOnlyLogOverMMappedFileTest {
     for (int i = 0; i < recordsIds.length; i++) {
       long recordId = recordsIds[i];
       String stringReadBack = appendOnlyLog.read(recordId, AppendOnlyLogOverMMappedFileTest::readString);
-      assertEquals("[" + i + "]: data written must be the data read back",
-                   stringsWritten[i],
-                   stringReadBack);
+      assertEquals(stringsWritten[i],
+                   stringReadBack,
+                   "[" + i + "]: data written must be the data read back");
     }
   }
 

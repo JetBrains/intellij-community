@@ -5,11 +5,10 @@ import com.intellij.platform.util.io.storages.StorageTestingUtils;
 import com.intellij.util.indexing.impl.IndexDebugProperties;
 import com.intellij.util.io.StorageLockContext;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,8 +18,8 @@ import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 
 import static com.intellij.util.io.blobstorage.StreamlinedBlobStorage.NULL_ID;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * Superclass for tests different implementations of blob storages -- i.e. storages of
@@ -35,8 +34,8 @@ public abstract class BlobStorageTestBase<S> {
   protected static final int ENOUGH_RECORDS = 1_000_000;
 
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  protected Path temporaryFolder;
 
   protected Path storagePath;
   protected S storage;
@@ -64,13 +63,13 @@ public abstract class BlobStorageTestBase<S> {
   //======== end of adapters =====================================================
 
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    storagePath = temporaryFolder.newFile().toPath();
+    storagePath = Files.createTempFile(temporaryFolder, "junit", null);
     storage = openStorage(storagePath);
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     if (storage != null) {
       closeStorage(storage);
@@ -124,10 +123,10 @@ public abstract class BlobStorageTestBase<S> {
       final StorageRecord recordWritten = recordsToWrite[i];
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -146,10 +145,10 @@ public abstract class BlobStorageTestBase<S> {
       final StorageRecord recordWritten = recordsToWrite[i];
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -173,12 +172,12 @@ public abstract class BlobStorageTestBase<S> {
 
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordsToReWrite[i].recordId);
       assertEquals(
+        recordsToReWrite[i].payload,
+        recordReadBack.payload,
         "Record[" + i + "][#" + recordsToReWrite[i].recordId + "]: " +
         "written[" + recordWritten.payload + "], " +
         "re-written[" + recordsToReWrite[i].payload + "], " +
-        "read back[" + recordReadBack.payload + "]",
-        recordsToReWrite[i].payload,
-        recordReadBack.payload
+        "read back[" + recordReadBack.payload + "]"
       );
     }
 
@@ -187,12 +186,12 @@ public abstract class BlobStorageTestBase<S> {
       final StorageRecord recordReWritten = recordsToReWrite[i];
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordReWritten.recordId);
       assertEquals(
+        recordReWritten.payload,
+        recordReadBack.payload,
         "Record[" + i + "][#" + recordReWritten.recordId + "]: " +
         "written[" + recordWritten.payload + "], " +
         "re-written[" + recordReWritten.payload + "], " +
-        "read back[" + recordReadBack.payload + "]",
-        recordReWritten.payload,
-        recordReadBack.payload
+        "read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -217,10 +216,10 @@ public abstract class BlobStorageTestBase<S> {
       final StorageRecord recordWritten = recordsToWrite[i];
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -251,10 +250,10 @@ public abstract class BlobStorageTestBase<S> {
       final StorageRecord recordWritten = recordsToWrite[i];
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }

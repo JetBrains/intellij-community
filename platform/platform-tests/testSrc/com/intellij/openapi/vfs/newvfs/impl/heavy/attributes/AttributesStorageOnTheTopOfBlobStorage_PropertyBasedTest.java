@@ -18,24 +18,26 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jetCheck.Generator;
 import org.jetbrains.jetCheck.ImperativeCommand;
 import org.jetbrains.jetCheck.PropertyChecker;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 import static com.intellij.openapi.vfs.newvfs.persistent.VFSAttributesStorage.INLINE_ATTRIBUTE_SMALLER_THAN;
 import static org.jetbrains.jetCheck.Generator.constant;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{index}")
+@MethodSource("storageFactoriesToTest")
 public class AttributesStorageOnTheTopOfBlobStorage_PropertyBasedTest {
 
   private static final int PAGE_SIZE = 1 << 14;
@@ -48,16 +50,15 @@ public class AttributesStorageOnTheTopOfBlobStorage_PropertyBasedTest {
 
   private static final int ITERATION_COUNT = 300;
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() {
     IndexDebugProperties.DEBUG = true;
   }
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  public Path temporaryFolder;
 
 
-  @Parameterized.Parameters
   public static List<Object[]> storageFactoriesToTest() {
     List<Object[]> storages = new ArrayList<>();
 
@@ -88,7 +89,7 @@ public class AttributesStorageOnTheTopOfBlobStorage_PropertyBasedTest {
         return env -> {
           final Attributes attributes = new Attributes();
           try {
-            StreamlinedBlobStorage blobStorage = storageFactory.open(temporaryFolder.newFile().toPath());
+            StreamlinedBlobStorage blobStorage = storageFactory.open(Files.createTempFile(temporaryFolder, "junit", null));
             try (AttributesStorageOverBlobStorage attributesStorage = new AttributesStorageOverBlobStorage(blobStorage)) {
               final List<AttributeRecord> records = new ArrayList<>();
               //updates count 10x of inserts/deletes

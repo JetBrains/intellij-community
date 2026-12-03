@@ -6,12 +6,11 @@ import com.intellij.util.io.DataEnumerator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
@@ -31,10 +30,10 @@ import java.util.stream.IntStream;
 import static com.intellij.openapi.vfs.newvfs.persistent.InvertedNameIndex.NULL_NAME_ID;
 import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.joining;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  *
@@ -45,8 +44,8 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   /** Which method to use for updating records in storage (different APIs available) */
   protected final @NotNull UpdateAPIMethod recordsUpdateMethod;
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  protected Path temporaryFolder;
 
   protected Path storagePath;
   protected T storage;
@@ -61,9 +60,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     this(maxRecordsToInsert, DEFAULT_API_UPDATE_METHOD);
   }
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    storagePath = temporaryFolder.newFile().toPath();
+    storagePath = Files.createTempFile(temporaryFolder, "junit", null);
 
     storage = openStorage(storagePath);
     //System.out.println("File: " + storagePath);
@@ -76,29 +75,29 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   @Test
   public void freshStorage_hasZeroRecords() {
     assertEquals(
-      "Should be 0 records in the empty storage",
       0,
-      storage.recordsCount()
+      storage.recordsCount(),
+      "Should be 0 records in the empty storage"
     );
   }
 
   @Test
   public void freshStorage_isNotDirty() {
     assertFalse(
-      "Fresh storage must not be dirty",
-      storage.isDirty()
+      storage.isDirty(),
+      "Fresh storage must not be dirty"
     );
   }
 
   @Test
   public void wasClosedProperly_isTrue_forFreshStorage() throws IOException {
     assertTrue(
-      "Fresh storage is always 'closed properly'",
-      storage.wasClosedProperly()
+      storage.wasClosedProperly(),
+      "Fresh storage is always 'closed properly'"
     );
     assertTrue(
-      "Fresh storage is always 'always closed properly'",
-      storage.wasAlwaysClosedProperly()
+      storage.wasAlwaysClosedProperly(),
+      "Fresh storage is always 'always closed properly'"
     );
   }
 
@@ -109,12 +108,12 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
 
     T storageReopened = openStorage(storagePath);
     assertTrue(
-      "Reopened storage was closed properly",
-      storageReopened.wasClosedProperly()
+      storageReopened.wasClosedProperly(),
+      "Reopened storage was closed properly"
     );
     assertTrue(
-      "Reopened storage was always closed properly",
-      storageReopened.wasAlwaysClosedProperly()
+      storageReopened.wasAlwaysClosedProperly(),
+      "Reopened storage was always closed properly"
     );
   }
 
@@ -122,13 +121,13 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   public void firstRecordInserted_MustGetValidId() throws Exception {
     final int recordId = allocateRecordAndCheckConsistency(storage);
 
-    assertTrue("First inserted record should get id (=" + recordId + ") > FSRecords.RESERVED_FILE_ID",
-               recordId > FSRecords.NULL_FILE_ID //TODO replace with universal NULL_ID
+    assertTrue(recordId > FSRecords.NULL_FILE_ID, //TODO replace with universal NULL_ID
+               "First inserted record should get id (=" + recordId + ") > FSRecords.RESERVED_FILE_ID"
     );
 
-    assertEquals("Should be 1 (just inserted) record in the storage",
-                 1,
-                 storage.recordsCount()
+    assertEquals(1,
+                 storage.recordsCount(),
+                 "Should be 1 (just inserted) record in the storage"
     );
   }
 
@@ -136,13 +135,13 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   public void maxAllocatedId_IsStored_AndRestoredAfterStorageReopened() throws Exception {
     final int allocatedRecordId = allocateRecordAndCheckConsistency(storage);
 
-    assertTrue("First inserted record should get id (=" + allocatedRecordId + ") > FSRecords.NULL_FILE_ID",
-               allocatedRecordId > FSRecords.NULL_FILE_ID //TODO replace with universal NULL_ID
+    assertTrue(allocatedRecordId > FSRecords.NULL_FILE_ID, //TODO replace with universal NULL_ID
+               "First inserted record should get id (=" + allocatedRecordId + ") > FSRecords.NULL_FILE_ID"
     );
 
-    assertEquals("Should be 1 (just inserted) record in the storage",
-                 1,
-                 storage.recordsCount()
+    assertEquals(1,
+                 storage.recordsCount(),
+                 "Should be 1 (just inserted) record in the storage"
     );
 
     storage.close();
@@ -150,9 +149,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     storage = storageReopened;//for tearDown to successfully close it
 
     assertEquals(
-      "Max allocated id must be kept after reopening",
       storageReopened.maxAllocatedID(),
-      allocatedRecordId
+      allocatedRecordId,
+      "Max allocated id must be kept after reopening"
     );
   }
 
@@ -179,9 +178,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
 
     recordsUpdateMethod.updateInStorage(recordOriginal, storage);
 
-    assertEquals("Should be 1 (just inserted) record in the storage",
-                 1,
-                 storage.recordsCount()
+    assertEquals(1,
+                 storage.recordsCount(),
+                 "Should be 1 (just inserted) record in the storage"
     );
 
     final FSRecord recordReadBack = FSRecord.readFromStorage(storage, recordOriginal.id);
@@ -195,11 +194,11 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     final FSRecord recordOriginal = generateRecordFields(recordId);
 
     recordsUpdateMethod.updateInStorage(recordOriginal, storage);
-    assertTrue("Record is written -- storage must be dirty",
-               storage.isDirty());
+    assertTrue(storage.isDirty(),
+               "Record is written -- storage must be dirty");
     storage.force();
-    assertFalse(".force() is called -> storage must be !dirty",
-                storage.isDirty());
+    assertFalse(storage.isDirty(),
+                ".force() is called -> storage must be !dirty");
   }
 
   @Test
@@ -212,18 +211,18 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     final FSRecord recordReadBack = FSRecord.readFromStorage(storage, recordOriginal.id);
 
     //all fields are 0:
-    assertEquals("Cleaned record must have parent=0", 0, recordReadBack.parentRef);
-    assertEquals("Cleaned record must have name=0", 0, recordReadBack.nameRef);
-    assertEquals("Cleaned record must have flags=0", 0, recordReadBack.flags);
-    assertEquals("Cleaned record must have content=0", 0, recordReadBack.contentRef);
-    assertEquals("Cleaned record must have attribute=0", 0, recordReadBack.attributeRef);
-    assertEquals("Cleaned record must have length=0", 0, recordReadBack.length);
-    assertEquals("Cleaned record must have timestamp=0", 0, recordReadBack.timestamp);
-    assertEquals("Cleaned record must have modCount=0", 0, recordReadBack.modCount);
+    assertEquals(0, recordReadBack.parentRef, "Cleaned record must have parent=0");
+    assertEquals(0, recordReadBack.nameRef, "Cleaned record must have name=0");
+    assertEquals(0, recordReadBack.flags, "Cleaned record must have flags=0");
+    assertEquals(0, recordReadBack.contentRef, "Cleaned record must have content=0");
+    assertEquals(0, recordReadBack.attributeRef, "Cleaned record must have attribute=0");
+    assertEquals(0, recordReadBack.length, "Cleaned record must have length=0");
+    assertEquals(0, recordReadBack.timestamp, "Cleaned record must have timestamp=0");
+    assertEquals(0, recordReadBack.modCount, "Cleaned record must have modCount=0");
   }
 
   @Test
-  @Ignore("Not true now: storages ignores .close(), and also .close() is not idempotent (fails being called 2nd time)")
+  @Disabled("Not true now: storages ignores .close(), and also .close() is not idempotent (fails being called 2nd time)")
   public void closedStorageFailsOnMethodCalls() throws IOException {
     storage.close();
     try {
@@ -269,14 +268,14 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
         int version = storage.getVersion();
         int recordsCount = storage.recordsCount();
         assertEquals(
-          "Storage must be created anew each time => version must be 0",
           0,
-          version
+          version,
+          "Storage must be created anew each time => version must be 0"
         );
         assertEquals(
-          "Storage must be created anew each time => recordsCount must be 0",
           0,
-          recordsCount
+          recordsCount,
+          "Storage must be created anew each time => recordsCount must be 0"
         );
 
         storage.setVersion(42);
@@ -285,8 +284,8 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
         storage.closeAndClean();
       }
       assertFalse(
-        recordsPath + " must be deleted",
-        Files.exists(recordsPath)
+        Files.exists(recordsPath),
+        recordsPath + " must be deleted"
       );
     }
   }
@@ -303,9 +302,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     }
 
     assertEquals(
-      "storage.recordsCount() should be == number of inserted records",
       records.length,
-      storage.recordsCount()
+      storage.recordsCount(),
+      "storage.recordsCount() should be == number of inserted records"
     );
 
     final Map<FSRecord, FSRecord> incorrectlyReadBackRecords = new HashMap<>();
@@ -341,9 +340,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     }
 
     assertEquals(
-      "storage.recordsCount() should be == number of inserted records",
       records.length,
-      storage.recordsCount()
+      storage.recordsCount(),
+      "storage.recordsCount() should be == number of inserted records"
     );
 
     final IntSet recordIdsReadBack = new IntOpenHashSet();
@@ -392,8 +391,8 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     for (final FSRecord recordReadBack : recordsReadBack) {
       final FSRecord recordReadBackAgain = FSRecord.readFromStorage(storage, recordReadBack.id);
       assertTrue(
-        "Record.modCount was increased by .markRecordAsModified",
-        recordReadBackAgain.modCount > recordReadBack.modCount
+        recordReadBackAgain.modCount > recordReadBack.modCount,
+        "Record.modCount was increased by .markRecordAsModified"
       );
       //...but everything else in the record is unchanged:
       if (!recordReadBack.equalsExceptModCount(recordReadBackAgain)) {
@@ -415,11 +414,11 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
 
   @Test
   public void allocateRecord_makesStorageDirty() throws Exception {
-    assertFalse("Expect storage to be clean initially",
-                storage.isDirty());
+    assertFalse(storage.isDirty(),
+                "Expect storage to be clean initially");
     storage.allocateRecord();
-    assertTrue("Expect storage to be dirty after .allocateRecord()",
-               storage.isDirty());
+    assertTrue(storage.isDirty(),
+               "Expect storage to be dirty after .allocateRecord()");
   }
 
   @Test
@@ -427,8 +426,8 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     int recordId = storage.allocateRecord();
 
     int recordModCount = storage.getModCount(recordId);
-    assertTrue("New record must have modCount assigned (>0), but: " + recordModCount,
-               recordModCount > 0);
+    assertTrue(recordModCount > 0,
+               "New record must have modCount assigned (>0), but: " + recordModCount);
   }
 
   @Test
@@ -436,12 +435,12 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     int recordId = storage.allocateRecord();
     storage.setParent(recordId, 1);//just some random modification
     storage.force();
-    assertFalse("Expect storage to be !dirty after flush",
-                storage.isDirty());
+    assertFalse(storage.isDirty(),
+                "Expect storage to be !dirty after flush");
 
     storage.cleanRecord(recordId);
-    assertTrue("Expect storage to be dirty after .cleanRecord()",
-               storage.isDirty());
+    assertTrue(storage.isDirty(),
+               "Expect storage to be dirty after .cleanRecord()");
   }
 
 
@@ -549,14 +548,14 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     }
 
     assertEquals(
-      "storage.version must keep value assigned initially",
       version,
-      storage.getVersion()
+      storage.getVersion(),
+      "storage.version must keep value assigned initially"
     );
     assertEquals(
-      "storage.timestamp must not change since initially",
       createdTimestamp,
-      storage.getTimestamp()
+      storage.getTimestamp(),
+      "storage.timestamp must not change since initially"
     );
   }
 
@@ -569,13 +568,13 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
 
     storage.setVersion(version);
     final int globalModCount = storage.getGlobalModCount();
-    assertTrue("Storage must be 'dirty' after few header fields were written",
-               storage.isDirty());
+    assertTrue(storage.isDirty(),
+               "Storage must be 'dirty' after few header fields were written");
 
     final long recordsCountBeforeClose = storage.recordsCount();
-    assertEquals("No records were allocated yet",
-                 0,
-                 recordsCountBeforeClose
+    assertEquals(0,
+                 recordsCountBeforeClose,
+                 "No records were allocated yet"
     );
 
     //close storage, and reopen from same file again:
@@ -584,12 +583,12 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     storage = storageReopened;//for tearDown to successfully close it
 
     //now re-read values from re-opened storage:
-    assertFalse("Storage must be !dirty since no modifications since open", storageReopened.isDirty());
-    assertEquals("globalModCount", globalModCount, storageReopened.getGlobalModCount());
-    assertEquals("version", version, storageReopened.getVersion());
-    assertTrue("wasClosedProperly", storageReopened.wasClosedProperly());
-    assertTrue("wasAlwaysClosedProperly", storageReopened.wasAlwaysClosedProperly());
-    assertEquals("recordsCountBeforeClose", recordsCountBeforeClose, storageReopened.recordsCount());
+    assertFalse(storageReopened.isDirty(), "Storage must be !dirty since no modifications since open");
+    assertEquals(globalModCount, storageReopened.getGlobalModCount(), "globalModCount");
+    assertEquals(version, storageReopened.getVersion(), "version");
+    assertTrue(storageReopened.wasClosedProperly(), "wasClosedProperly");
+    assertTrue(storageReopened.wasAlwaysClosedProperly(), "wasAlwaysClosedProperly");
+    assertEquals(recordsCountBeforeClose, storageReopened.recordsCount(), "recordsCountBeforeClose");
   }
 
   @Test
@@ -602,9 +601,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     final T storageReopened = openStorage(storagePath);
     storage = storageReopened;//for tearDown to successfully close it
 
-    assertEquals("Records count should be still 1 after re-open",
-                 1,
-                 storage.recordsCount()
+    assertEquals(1,
+                 storage.recordsCount(),
+                 "Records count should be still 1 after re-open"
     );
     final FSRecord recordReadBack = FSRecord.readFromStorage(storage, recordId);
     assertEqualExceptModCount("Record written should be read back as-is", recordWritten, recordReadBack);
@@ -614,15 +613,15 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   public void globalStorageModCount_ShouldNotChange_OnForceAndClose() throws IOException {
     int modCountBefore = storage.getGlobalModCount();
     storage.force();
-    assertEquals("globalModCount should not change with .force()",
-                 modCountBefore,
-                 storage.getGlobalModCount());
+    assertEquals(modCountBefore,
+                 storage.getGlobalModCount(),
+                 "globalModCount should not change with .force()");
     storage.close();
     final T storageReopened = openStorage(storagePath);
     storage = storageReopened;//for tearDown to successfully close it
-    assertEquals("globalModCount should not change with .close()",
-                 modCountBefore,
-                 storage.getGlobalModCount());
+    assertEquals(modCountBefore,
+                 storage.getGlobalModCount(),
+                 "globalModCount should not change with .close()");
   }
 
   @Test
@@ -634,9 +633,9 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
 
     final T storageReopened = openStorage(storagePath);
     storage = storageReopened;//for tearDown to successfully close it
-    assertEquals("errorsAccumulated must be restored",
-                 errorsWritten,
-                 storage.getErrorsAccumulated());
+    assertEquals(errorsWritten,
+                 storage.getErrorsAccumulated(),
+                 "errorsAccumulated must be restored");
   }
 
   @Test
@@ -648,18 +647,18 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
     storage.close();
 
     storage = openStorage(storagePath);//for tearDown to successfully close it
-    assertEquals(".flags must be restored",
-                 flags,
-                 storage.getFlags());
+    assertEquals(flags,
+                 storage.getFlags(),
+                 ".flags must be restored");
 
     //clean the flag:
     storage.updateFlags(/*flagsToAdd: */ 0, /*flagsToRemove: */ flags);
     storage.close();
 
     storage = openStorage(storagePath);//for tearDown to successfully close it
-    assertEquals(".flags must be restored",
-                 0,
-                 storage.getFlags());
+    assertEquals(0,
+                 storage.getFlags(),
+                 ".flags must be restored");
   }
 
 
@@ -693,7 +692,7 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   }
 
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     if (storage != null) {
       storage.close();
@@ -840,10 +839,10 @@ public abstract class PersistentFSRecordsStorageTestBase<T extends PersistentFSR
   private static void assertEqualExceptModCount(String message,
                                                 FSRecord recordOriginal,
                                                 FSRecord recordReadBack) {
-    assertTrue(message + "\n" +
+    assertTrue(recordOriginal.equalsExceptModCount(recordReadBack),
+               message + "\n" +
                "\toriginal:  " + recordOriginal + "\n" +
-               "\tread back: " + recordReadBack + "\n",
-               recordOriginal.equalsExceptModCount(recordReadBack));
+               "\tread back: " + recordReadBack + "\n");
   }
 
   private static int allocateRecordAndCheckConsistency(PersistentFSRecordsStorage storage) throws IOException {

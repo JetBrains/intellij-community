@@ -7,7 +7,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArraySet;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.List;
@@ -16,9 +16,9 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.IntStream;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  *
@@ -37,7 +37,7 @@ public class InvertedFilenameHashBasedIndexTest {
   public void indexIsAbleToDealWithZeroHashCodeNames() {
     String stringWithZeroHash = "\u0000";
 
-    assertEquals("'\\u0000'.hashCode() should be 0", stringWithZeroHash.hashCode(), 0);
+    assertEquals(stringWithZeroHash.hashCode(), 0, "'\\u0000'.hashCode() should be 0");
     index.addFileName(1, stringWithZeroHash); //no exceptions
   }
 
@@ -50,9 +50,9 @@ public class InvertedFilenameHashBasedIndexTest {
     }
     IntArraySet fileIdsFound = lookupIndexByFileName(index, fileName);
     assertEquals(
-      "All fileIds with the same name should be found",
       new IntArraySet(fileIds),
-      fileIdsFound
+      fileIdsFound,
+      "All fileIds with the same name should be found"
     );
   }
 
@@ -73,8 +73,8 @@ public class InvertedFilenameHashBasedIndexTest {
       IntArraySet fileIdsFromIndex = lookupIndexByFileName(index, fileName);
 
       assertTrue(
-        "index _must_ return all 'true' fileIds (+maybe few 'false' ones)",
-        fileIdsFromIndex.containsAll(trueFileIds)
+        fileIdsFromIndex.containsAll(trueFileIds),
+        "index _must_ return all 'true' fileIds (+maybe few 'false' ones)"
       );
     }
   }
@@ -87,8 +87,8 @@ public class InvertedFilenameHashBasedIndexTest {
       String fileName = e.getValue();
       index.addFileName(fileId, fileName);
       assertTrue(
-        "Index must return fileId just added",
-        lookupIndexByFileName(index, fileName).contains(fileId)
+        lookupIndexByFileName(index, fileName).contains(fileId),
+        "Index must return fileId just added"
       );
     }
 
@@ -97,8 +97,8 @@ public class InvertedFilenameHashBasedIndexTest {
       String fileName = e.getValue();
       index.removeFileName(fileId, fileName);
       assertFalse(
-        "Index must NOT return fileId just removed",
-        lookupIndexByFileName(index, fileName).contains(fileId)
+        lookupIndexByFileName(index, fileName).contains(fileId),
+        "Index must NOT return fileId just removed"
       );
     }
 
@@ -106,8 +106,8 @@ public class InvertedFilenameHashBasedIndexTest {
       IntArraySet fileIdsFromIndex = lookupIndexByFileName(index, fileName);
 
       assertTrue(
-        "Index must return NOTHING after all entries removed",
-        fileIdsFromIndex.isEmpty()
+        fileIdsFromIndex.isEmpty(),
+        "Index must return NOTHING after all entries removed"
       );
     }
   }
@@ -139,9 +139,9 @@ public class InvertedFilenameHashBasedIndexTest {
     // put strong upper bound on false positives count:
     double falsePositivesProbabilityUpperBound = 4 * collisionProbability;
     assertTrue(
+      surplus <= falsePositivesProbabilityUpperBound * ENOUGH_ENTRIES_TO_CHECK,
       "Expect < " + falsePositivesProbabilityUpperBound + " 'false positives' fraction, " +
-      "but got " + (surplus * 1.0 / ENOUGH_ENTRIES_TO_CHECK) + " (" + surplus + " FP out of " + ENOUGH_ENTRIES_TO_CHECK + " total entries)",
-      surplus <= falsePositivesProbabilityUpperBound * ENOUGH_ENTRIES_TO_CHECK
+      "but got " + (surplus * 1.0 / ENOUGH_ENTRIES_TO_CHECK) + " (" + surplus + " FP out of " + ENOUGH_ENTRIES_TO_CHECK + " total entries)"
     );
   }
 

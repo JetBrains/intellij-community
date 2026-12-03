@@ -15,19 +15,16 @@ import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.testFramework.EdtRule
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.util.FileContentUtilCore
 import com.intellij.util.io.zip.JBZipFile
 import com.intellij.util.messages.MessageBusConnection
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.ExternalResource
-import org.junit.runner.Description
-import org.junit.runners.model.Statement
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -40,11 +37,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@RunsInEdt
-class VfsEventsTest : BareTestFixtureTestCase() {
-  @JvmField @Rule val edtRule = EdtRule()
-  @JvmField @Rule val tempDir = TempDirectory()
-  @JvmField @Rule val useCrcRule = UseCrcRule()
+@TestApplication
+class VfsEventsTest {
+  @JvmField @RegisterExtension val tempDir = TempDirectoryExtension()
+  private val useCrcForTimestamp by useCrcFixture()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
   private fun connectToAppBus(): MessageBusConnection =
     ApplicationManager.getApplication().messageBus.connect(testRootDisposable)
@@ -213,7 +212,7 @@ class VfsEventsTest : BareTestFixtureTestCase() {
     modifyJar(jar)
     val allVfsListeners = AllVfsListeners(testRootDisposable)
     vDir.syncRefresh()
-    allVfsListeners.assertEvents(if(useCrcRule.useCrcForTimestamp) 3 else 4)
+    allVfsListeners.assertEvents(if(useCrcForTimestamp) 3 else 4)
   }
 
   private fun addChild(dir: VirtualFile, name: String, directory: Boolean = false): VirtualFile {
@@ -314,21 +313,13 @@ class VfsEventsTest : BareTestFixtureTestCase() {
     }
   }
 
-  class UseCrcRule : ExternalResource() {
-    var useCrcForTimestamp = false
-
-    override fun apply(base: Statement, description: Description): Statement {
-      useCrcForTimestamp = description.methodName.endsWith("WithCrc")
-      return super.apply(base, description)
+  /** Uses the CRC in place of the timestamp of a zip entry in a test whose name ends with "WithCrc" */
+  private fun useCrcFixture(): TestFixture<Boolean> = testFixture { context ->
+    val useCrcForTimestamp = context.testName.endsWith("WithCrc")
+    if (useCrcForTimestamp) {
+      System.setProperty("zip.handler.uses.crc.instead.of.timestamp", true.toString())
     }
-
-    override fun before() {
-      if (useCrcForTimestamp) {
-        System.setProperty("zip.handler.uses.crc.instead.of.timestamp", true.toString())
-      }
-    }
-
-    override fun after() {
+    initialized(useCrcForTimestamp) {
       if (useCrcForTimestamp) {
         System.setProperty("zip.handler.uses.crc.instead.of.timestamp", false.toString())
       }

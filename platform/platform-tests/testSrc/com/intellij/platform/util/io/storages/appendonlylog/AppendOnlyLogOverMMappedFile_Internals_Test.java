@@ -1,9 +1,9 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.util.io.storages.appendonlylog;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AppendOnlyLogOverMMappedFile_Internals_Test {
 
@@ -22,9 +22,9 @@ public class AppendOnlyLogOverMMappedFile_Internals_Test {
       // be accepted by .recordOffsetToId(), and return original recordId
       long id = AppendOnlyLogOverMMappedFile.recordOffsetToId(recordOffset);
       assertEquals(
-        recordId + " -> " + recordOffset + " -> " + id,
         recordId,
-        id
+        id,
+        recordId + " -> " + recordOffset + " -> " + id
       );
     }
   }

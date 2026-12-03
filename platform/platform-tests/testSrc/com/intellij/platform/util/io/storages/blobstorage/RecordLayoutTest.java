@@ -1,7 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.util.io.storages.blobstorage;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -17,7 +17,7 @@ import static com.intellij.platform.util.io.storages.blobstorage.RecordLayout.RE
 import static com.intellij.platform.util.io.storages.blobstorage.RecordLayout.RECORD_TYPE_PADDING;
 import static com.intellij.platform.util.io.storages.blobstorage.RecordLayout.recordLayout;
 import static com.intellij.util.io.blobstorage.StreamlinedBlobStorage.NULL_ID;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class RecordLayoutTest {
   @Test
@@ -38,19 +38,19 @@ public class RecordLayoutTest {
         final RecordLayout readLayout = recordLayout(buffer, 0);
 
         assertEquals(
-          "[" + capacity + ", " + length + "]: Record type must be set to ACTUAL",
           RECORD_TYPE_ACTUAL,
-          readLayout.recordType()
+          readLayout.recordType(),
+          "[" + capacity + ", " + length + "]: Record type must be set to ACTUAL"
         );
         assertEquals(
-          "[" + capacity + ", " + length + "]: Saved capacity must be restored as-is",
           capacity,
-          readLayout.capacity(buffer, 0)
+          readLayout.capacity(buffer, 0),
+          "[" + capacity + ", " + length + "]: Saved capacity must be restored as-is"
         );
         assertEquals(
-          "[" + capacity + ", " + length + "]: Saved length must be restored as-is",
           length,
-          readLayout.length(buffer, 0)
+          readLayout.length(buffer, 0),
+          "[" + capacity + ", " + length + "]: Saved length must be restored as-is"
         );
       }
     }
@@ -82,19 +82,19 @@ public class RecordLayoutTest {
         final RecordLayout readLayout = recordLayout(buffer, 0);
 
         assertEquals(
-          "[" + capacity + ", " + length + "]: Record type must be set to ACTUAL",
           RECORD_TYPE_ACTUAL,
-          readLayout.recordType()
+          readLayout.recordType(),
+          "[" + capacity + ", " + length + "]: Record type must be set to ACTUAL"
         );
         assertEquals(
-          "[" + capacity + ", " + length + "]: Saved capacity must be restored as-is",
           capacity,
-          readLayout.capacity(buffer, 0)
+          readLayout.capacity(buffer, 0),
+          "[" + capacity + ", " + length + "]: Saved capacity must be restored as-is"
         );
         assertEquals(
-          "[" + capacity + ", " + length + "]: Saved length must be restored as-is",
           length,
-          readLayout.length(buffer, 0)
+          readLayout.length(buffer, 0),
+          "[" + capacity + ", " + length + "]: Saved length must be restored as-is"
         );
       }
     }
@@ -118,24 +118,24 @@ public class RecordLayoutTest {
         final RecordLayout readLayout = recordLayout(buffer, 0);
 
         assertEquals(
-          "[" + capacity + ", " + redirectToId + "]: Record type must be set to MOVED",
           RECORD_TYPE_MOVED,
-          readLayout.recordType()
+          readLayout.recordType(),
+          "[" + capacity + ", " + redirectToId + "]: Record type must be set to MOVED"
         );
         assertEquals(
-          "[" + capacity + ", " + redirectToId + "]: Saved capacity must be restored as-is",
           capacity,
-          readLayout.capacity(buffer, 0)
+          readLayout.capacity(buffer, 0),
+          "[" + capacity + ", " + redirectToId + "]: Saved capacity must be restored as-is"
         );
         assertEquals(
-          "[" + capacity + ", " + redirectToId + "]: length of MOVED record must be 0",
           0,
-          readLayout.length(buffer, 0)
+          readLayout.length(buffer, 0),
+          "[" + capacity + ", " + redirectToId + "]: length of MOVED record must be 0"
         );
         assertEquals(
-          "[" + capacity + ", " + redirectToId + "]: Saved redirectToId must be restored as-is",
           redirectToId,
-          readLayout.redirectToId(buffer, 0)
+          readLayout.redirectToId(buffer, 0),
+          "[" + capacity + ", " + redirectToId + "]: Saved redirectToId must be restored as-is"
         );
       }
     }
@@ -156,19 +156,19 @@ public class RecordLayoutTest {
       final RecordLayout readLayout = recordLayout(buffer, 0);
 
       assertEquals(
-        "[" + capacity + "]: Record type must be set to PADDING",
         RECORD_TYPE_PADDING,
-        readLayout.recordType()
+        readLayout.recordType(),
+        "[" + capacity + "]: Record type must be set to PADDING"
       );
       assertEquals(
-        "[" + capacity + "]: Saved capacity must be restored as-is",
         capacity,
-        readLayout.capacity(buffer, 0)
+        readLayout.capacity(buffer, 0),
+        "[" + capacity + "]: Saved capacity must be restored as-is"
       );
       assertEquals(
-        "[" + capacity + "]: length of PADDING record must be 0",
         0,
-        readLayout.length(buffer, 0)
+        readLayout.length(buffer, 0),
+        "[" + capacity + "]: length of PADDING record must be 0"
       );
     }
   }

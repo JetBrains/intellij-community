@@ -11,14 +11,14 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Random;
@@ -29,12 +29,12 @@ import java.util.stream.Stream;
 import static com.intellij.openapi.vfs.newvfs.persistent.AttributesStorageOnTheTopOfBlobStorageTestBase.AttributeRecord.newAttributeRecord;
 import static com.intellij.openapi.vfs.newvfs.persistent.VFSAttributesStorage.INLINE_ATTRIBUTE_SMALLER_THAN;
 import static com.intellij.openapi.vfs.newvfs.persistent.VFSAttributesStorage.NON_EXISTENT_ATTRIBUTE_RECORD_ID;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
@@ -49,13 +49,13 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
   protected static final int ARBITRARY_ATTRIBUTE_ID = AttributesStorageOverBlobStorage.MAX_SUPPORTED_ATTRIBUTE_ID - 1;
 
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() throws Exception {
     IndexDebugProperties.DEBUG = true;
   }
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  protected Path temporaryFolder;
 
 
   protected Path storagePath;
@@ -65,15 +65,15 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
   protected Attributes attributes;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     attributes = new Attributes();
 
-    storagePath = temporaryFolder.newFile().toPath();
+    storagePath = Files.createTempFile(temporaryFolder, "junit", null);
     attributesStorage = openAttributesStorage(storagePath);
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     closeStorage();
   }
@@ -84,8 +84,8 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     AttributeRecord record = new AttributeRecord(nonInsertedRecordId, ARBITRARY_FILE_ID, ARBITRARY_ATTRIBUTE_ID)
       .withRandomAttributeBytes(16);
     assertFalse(
-      "Not inserted record is not exists",
-      record.existsInStorage(attributesStorage)
+      record.existsInStorage(attributesStorage),
+      "Not inserted record is not exists"
     );
   }
 
@@ -97,14 +97,14 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     AttributeRecord insertedRecord = attributes.insertOrUpdateRecord(record, attributesStorage);
 
     assertTrue(
-      "Attribute just inserted must exist",
-      attributes.existsInStorage(insertedRecord, attributesStorage)
+      attributes.existsInStorage(insertedRecord, attributesStorage),
+      "Attribute just inserted must exist"
     );
 
     assertArrayEquals(
-      "Attribute content could be read back as-is",
       insertedRecord.attributeBytes(),
-      insertedRecord.readValueFromStorage(attributesStorage)
+      insertedRecord.readValueFromStorage(attributesStorage),
+      "Attribute content could be read back as-is"
     );
   }
 
@@ -116,14 +116,14 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     AttributeRecord insertedRecord = attributes.insertOrUpdateRecord(record, attributesStorage);
 
     assertTrue(
-      "Attribute just inserted must exist",
-      attributes.existsInStorage(insertedRecord, attributesStorage)
+      attributes.existsInStorage(insertedRecord, attributesStorage),
+      "Attribute just inserted must exist"
     );
 
     assertArrayEquals(
-      "Attribute content could be read back as-is",
       insertedRecord.attributeBytes(),
-      insertedRecord.readValueFromStorageRaw(attributesStorage)
+      insertedRecord.readValueFromStorageRaw(attributesStorage),
+      "Attribute content could be read back as-is"
     );
   }
 
@@ -135,14 +135,14 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     AttributeRecord insertedRecord = attributes.insertOrUpdateRecord(record, attributesStorage);
 
     assertTrue(
-      "Attribute just inserted must exist",
-      insertedRecord.existsInStorage(attributesStorage)
+      insertedRecord.existsInStorage(attributesStorage),
+      "Attribute just inserted must exist"
     );
 
     assertArrayEquals(
-      "Attribute content could be read back as-is",
       insertedRecord.attributeBytes(),
-      insertedRecord.readValueFromStorage(attributesStorage)
+      insertedRecord.readValueFromStorage(attributesStorage),
+      "Attribute content could be read back as-is"
     );
   }
 
@@ -179,14 +179,14 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     AttributeRecord insertedRecord = attributes.insertOrUpdateRecord(record, attributesStorage);
 
     assertTrue(
-      "Attribute just inserted must exist",
-      insertedRecord.existsInStorage(attributesStorage)
+      insertedRecord.existsInStorage(attributesStorage),
+      "Attribute just inserted must exist"
     );
 
     assertArrayEquals(
-      "Attribute content could be read back as-is",
       insertedRecord.attributeBytes(),
-      insertedRecord.readValueFromStorageRaw(attributesStorage)
+      insertedRecord.readValueFromStorageRaw(attributesStorage),
+      "Attribute content could be read back as-is"
     );
   }
 
@@ -199,17 +199,17 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     Long2ObjectMap<AttributeRecord> recordsReadWithForEach = readAllRecordsWithForEach(attributesStorage);
     assertEquals(
-      "1 record must be read",
       1,
-      recordsReadWithForEach.size()
+      recordsReadWithForEach.size(),
+      "1 record must be read"
     );
 
     AttributeRecord recordRead = recordsReadWithForEach.get(insertedRecord.uniqueId());
-    assertNotNull(insertedRecord + " must be read back",
-                  recordRead);
-    assertArrayEquals(insertedRecord + " must be read back with same content",
-                      recordRead.attributeBytes(),
-                      insertedRecord.attributeBytes());
+    assertNotNull(recordRead,
+                  insertedRecord + " must be read back");
+    assertArrayEquals(recordRead.attributeBytes(),
+                      insertedRecord.attributeBytes(),
+                      insertedRecord + " must be read back with same content");
   }
 
   @Test
@@ -227,13 +227,13 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     for (AttributeRecord insertedRecord : insertedRecords) {
       assertTrue(
-        insertedRecord + ": just inserted -> must exist",
-        insertedRecord.existsInStorage(attributesStorage)
+        insertedRecord.existsInStorage(attributesStorage),
+        insertedRecord + ": just inserted -> must exist"
       );
       assertArrayEquals(
-        insertedRecord + ": content could be read back as-is",
         insertedRecord.attributeBytes(),
-        insertedRecord.readValueFromStorage(attributesStorage)
+        insertedRecord.readValueFromStorage(attributesStorage),
+        insertedRecord + ": content could be read back as-is"
       );
     }
   }
@@ -257,25 +257,25 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     reopenAttributesStorage();
 
     assertEquals(
-      "Expect to read same version as was written",
       version,
-      attributesStorage.getVersion()
+      attributesStorage.getVersion(),
+      "Expect to read same version as was written"
     );
 
     for (AttributeRecord insertedRecord : insertedRecords) {
       assertTrue(
-        insertedRecord + ": just inserted -> must exist",
-        insertedRecord.existsInStorage(attributesStorage)
+        insertedRecord.existsInStorage(attributesStorage),
+        insertedRecord + ": just inserted -> must exist"
       );
       assertArrayEquals(
-        insertedRecord + ": content could be read back as-is",
         insertedRecord.attributeBytes(),
-        insertedRecord.readValueFromStorage(attributesStorage)
+        insertedRecord.readValueFromStorage(attributesStorage),
+        insertedRecord + ": content could be read back as-is"
       );
       assertArrayEquals(
-        insertedRecord + ": content could be read back as-is (raw)",
         insertedRecord.attributeBytes(),
-        insertedRecord.readValueFromStorageRaw(attributesStorage)
+        insertedRecord.readValueFromStorageRaw(attributesStorage),
+        insertedRecord + ": content could be read back as-is (raw)"
       );
     }
   }
@@ -288,18 +288,18 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     AttributeRecord insertedRecord = attributes.insertOrUpdateRecord(record, attributesStorage);
 
     assertTrue(
-      "Attribute just inserted must exist",
-      insertedRecord.existsInStorage(attributesStorage)
+      insertedRecord.existsInStorage(attributesStorage),
+      "Attribute just inserted must exist"
     );
 
     boolean deleted = attributes.deleteRecord(insertedRecord, attributesStorage);
-    assertTrue("Attribute must be deleted successfully",
-               deleted);
+    assertTrue(deleted,
+               "Attribute must be deleted successfully");
 
     boolean exists = insertedRecord.existsInStorage(attributesStorage);
     assertFalse(
-      "Attribute just deleted must NOT exist",
-      exists
+      exists,
+      "Attribute just deleted must NOT exist"
     );
   }
 
@@ -310,22 +310,22 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     AttributeRecord insertedRecord = attributes.insertOrUpdateRecord(record, attributesStorage);
 
-    assertTrue("Attribute just inserted must exist",
-               insertedRecord.existsInStorage(attributesStorage)
+    assertTrue(insertedRecord.existsInStorage(attributesStorage),
+               "Attribute just inserted must exist"
     );
 
     boolean deleted = attributes.deleteRecord(insertedRecord, attributesStorage);
-    assertTrue("Attribute must be deleted successfully", deleted);
+    assertTrue(deleted, "Attribute must be deleted successfully");
     boolean exists = insertedRecord.existsInStorage(attributesStorage);
-    assertFalse("Attribute just deleted must NOT exist", exists);
+    assertFalse(exists, "Attribute just deleted must NOT exist");
 
     if (AttributesStorageOverBlobStorage.IGNORE_ALREADY_DELETED_ERRORS) {
       boolean deletedSecondTime = attributesStorage.deleteAttributes(
         insertedRecord.recordId(),
         insertedRecord.fileId()
       );
-      assertFalse("Attribute is already deleted, must not be deleted on second attempt",
-                  deletedSecondTime);
+      assertFalse(deletedSecondTime,
+                  "Attribute is already deleted, must not be deleted on second attempt");
     }
     else {
       try {
@@ -359,8 +359,8 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     for (AttributeRecord attributeRecord : insertedRecords) {
       assertTrue(
-        attributeRecord + " must exist",
-        attributes.existsInStorage(attributeRecord, attributesStorage)
+        attributes.existsInStorage(attributeRecord, attributesStorage),
+        attributeRecord + " must exist"
       );
       assertArrayEquals(
         attributeRecord.attributeBytes(),
@@ -401,18 +401,18 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     Long2ObjectMap<AttributeRecord> recordsReadWithForEach = readAllRecordsWithForEach(attributesStorage);
     assertEquals(
-      "Same number of records must be read",
       recordsReadWithForEach.size(),
-      recordsWritten.length
+      recordsWritten.length,
+      "Same number of records must be read"
     );
 
     for (AttributeRecord recordWritten : recordsWritten) {
       AttributeRecord recordRead = recordsReadWithForEach.get(recordWritten.uniqueId());
-      assertNotNull(recordWritten + " must be read back",
-                    recordRead);
-      assertArrayEquals(recordWritten + " must be read back with same content",
-                        recordRead.attributeBytes(),
-                        recordWritten.attributeBytes());
+      assertNotNull(recordRead,
+                    recordWritten + " must be read back");
+      assertArrayEquals(recordRead.attributeBytes(),
+                        recordWritten.attributeBytes(),
+                        recordWritten + " must be read back with same content");
     }
   }
 
@@ -432,8 +432,8 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     for (AttributeRecord insertedRecord : insertedRecords) {
       assertTrue(
-        insertedRecord + " must exist",
-        attributes.existsInStorage(insertedRecord, attributesStorage)
+        attributes.existsInStorage(insertedRecord, attributesStorage),
+        insertedRecord + " must exist"
       );
     }
 
@@ -443,8 +443,8 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     for (AttributeRecord attributeRecord : records) {
       assertFalse(
-        attributeRecord + " must NOT exist after being deleted",
-        attributes.existsInStorage(attributeRecord, attributesStorage)
+        attributes.existsInStorage(attributeRecord, attributesStorage),
+        attributeRecord + " must NOT exist after being deleted"
       );
     }
   }
@@ -466,8 +466,8 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     for (int i = 0; i < records.length; i++) {
       records[i] = attributes.insertOrUpdateRecord(records[i], attributesStorage);
       assertTrue(
-        records[i] + " must exist after insert",
-        attributes.existsInStorage(records[i], attributesStorage)
+        attributes.existsInStorage(records[i], attributesStorage),
+        records[i] + " must exist after insert"
       );
     }
 
@@ -489,15 +489,15 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
     for (int i = 0; i < records.length; i++) {
       AttributeRecord record = records[i];
       assertArrayEquals(
-        "[" + i + "]" + record + " value must be read",
         record.attributeBytes(),
-        record.readValueFromStorage(attributesStorage)
+        record.readValueFromStorage(attributesStorage),
+        "[" + i + "]" + record + " value must be read"
       );
 
       assertArrayEquals(
-        "[" + i + "]" + record + " value must be read (raw)",
         record.attributeBytes(),
-        record.readValueFromStorageRaw(attributesStorage)
+        record.readValueFromStorageRaw(attributesStorage),
+        "[" + i + "]" + record + " value must be read (raw)"
       );
     }
   }
@@ -515,19 +515,19 @@ public abstract class AttributesStorageOnTheTopOfBlobStorageTestBase {
 
     for (AttributeRecord insertedRecord : insertedRecords) {
       assertTrue(
-        "Attribute just inserted must exist",
-        attributes.existsInStorage(insertedRecord, attributesStorage)
+        attributes.existsInStorage(insertedRecord, attributesStorage),
+        "Attribute just inserted must exist"
       );
       assertArrayEquals(
-        insertedRecord + " value must be read",
         insertedRecord.readValueFromStorage(attributesStorage),
-        insertedRecord.attributeBytes()
+        insertedRecord.attributeBytes(),
+        insertedRecord + " value must be read"
       );
 
       assertArrayEquals(
-        insertedRecord + " value must be read (raw)",
         insertedRecord.readValueFromStorageRaw(attributesStorage),
-        insertedRecord.attributeBytes()
+        insertedRecord.attributeBytes(),
+        insertedRecord + " value must be read (raw)"
       );
     }
   }

@@ -15,11 +15,9 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.experimental.theories.DataPoints;
-import org.junit.experimental.theories.Theories;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.Arguments;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -30,25 +28,24 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 
 import static com.intellij.util.io.blobstorage.StreamlinedBlobStorage.NULL_ID;
 import static java.nio.charset.StandardCharsets.US_ASCII;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-@RunWith(Theories.class)
 public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobStorage> extends BlobStorageTestBase<S> {
 
 
   protected final int pageSize;
   protected final SpaceAllocationStrategy allocationStrategy;
 
-  @DataPoints
   public static List<SpaceAllocationStrategy> allocationStrategiesToTry() {
     return Arrays.asList(
       new WriterDecidesStrategy(StreamlinedBlobStorageOverMMappedFile.MAX_CAPACITY, 1024),
@@ -62,7 +59,6 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
     );
   }
 
-  @DataPoints
   public static Integer[] pageSizesToTry() {
     return new Integer[]{
       //Try quite small pages, so issues on the page borders have a chance to manifest themselves
@@ -70,6 +66,12 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
       1 << 18,
       1 << 22
     };
+  }
+
+  /** All the combinations of {@link #pageSizesToTry()} and {@link #allocationStrategiesToTry()} */
+  public static Stream<Arguments> parameters() {
+    return Arrays.stream(pageSizesToTry())
+      .flatMap(pageSize -> allocationStrategiesToTry().stream().map(strategy -> Arguments.of(pageSize, strategy)));
   }
 
 
@@ -81,7 +83,7 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
 
   protected StorageRecord[] randomRecordsToStartWith;
 
-  @Before
+  @BeforeEach
   public void generateRandomRecords() throws Exception {
     randomRecordsToStartWith = generateRecords(ENOUGH_RECORDS, storage.maxPayloadSupported());
   }
@@ -99,8 +101,8 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
     for (int i = 0; i < nonExistentIds.size(); i++) {
       final int nonExistentId = nonExistentIds.getInt(i);
       assertFalse(
-        "Not inserted record is not exists",
-        hasRecord(storage, nonExistentId)
+        hasRecord(storage, nonExistentId),
+        "Not inserted record is not exists"
       );
     }
   }
@@ -116,8 +118,8 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
     }
     catch (IOException e) {
       assertTrue(
-        "Expect error message about 'magicWord mismatch'",
-        e.getMessage().contains("magicWord")
+        e.getMessage().contains("magicWord"),
+        "Expect error message about 'magicWord mismatch'"
       );
     }
   }
@@ -129,31 +131,31 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
 
     storage.setDataFormatVersion(dataFormatVersion);
     assertEquals(
-      "Data format version must be same as was just written",
       dataFormatVersion,
-      storage.getDataFormatVersion()
+      storage.getDataFormatVersion(),
+      "Data format version must be same as was just written"
     );
 
     closeStorage(storage);
     storage = openStorage(storagePath);
 
     assertEquals(
-      "Data format version must be same as was written before close/reopen",
       dataFormatVersion,
-      storage.getDataFormatVersion()
+      storage.getDataFormatVersion(),
+      "Data format version must be same as was written before close/reopen"
     );
   }
 
   @Test
   public void wasClosedProperly_isTrueForNewStorage() throws IOException {
     assertTrue(
-      "New empty storage is 'closed properly'",
-      storage.wasClosedProperly()
+      storage.wasClosedProperly(),
+      "New empty storage is 'closed properly'"
     );
 
     assertTrue(
-      "New empty storage is 'always closed properly'",
-      storage.wasAlwaysClosedProperly()
+      storage.wasAlwaysClosedProperly(),
+      "New empty storage is 'always closed properly'"
     );
   }
 
@@ -162,12 +164,12 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
     storage.close();
     storage = openStorage(storagePath);
     assertTrue(
-      "Storage is 'closed properly' if it was properly closed and opened again",
-      storage.wasClosedProperly()
+      storage.wasClosedProperly(),
+      "Storage is 'closed properly' if it was properly closed and opened again"
     );
     assertTrue(
-      "Storage is 'always closed properly' if it was properly closed and opened again",
-      storage.wasAlwaysClosedProperly()
+      storage.wasAlwaysClosedProperly(),
+      "Storage is 'always closed properly' if it was properly closed and opened again"
     );
   }
 
@@ -186,10 +188,10 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
       final StorageRecord recordWritten = recordsToWrite[i];
       final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "] must be read back as-is: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "] must be read back as-is: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -214,14 +216,14 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
       final StorageRecord recordWritten = recordsToWrite[i];
       final StorageRecord recordReadBack = recordsById.get(recordWritten.recordId);
       assertNotNull(
-        "Record[" + i + "][#" + recordWritten.recordId + "]: must be read back",
-        recordReadBack
+        recordReadBack,
+        "Record[" + i + "][#" + recordWritten.recordId + "]: must be read back"
       );
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "]: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -237,10 +239,10 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
 
     StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, writtenRecord.recordId);
     assertEquals(
-      "Huge record[#" + writtenRecord.recordId + "] must be read back as-is: " +
-      "written [" + writtenRecord.payload + "], read back[" + recordReadBack.payload + "]",
       writtenRecord.payload,
-      recordReadBack.payload
+      recordReadBack.payload,
+      "Huge record[#" + writtenRecord.recordId + "] must be read back as-is: " +
+      "written [" + writtenRecord.payload + "], read back[" + recordReadBack.payload + "]"
     );
   }
 
@@ -261,10 +263,10 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
       StorageRecord recordWritten = recordsToWrite[i];
       StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
       assertEquals(
-        "Record[" + i + "][#" + recordWritten.recordId + "] must be read back as-is: " +
-        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]",
         recordWritten.payload,
-        recordReadBack.payload
+        recordReadBack.payload,
+        "Record[" + i + "][#" + recordWritten.recordId + "] must be read back as-is: " +
+        "written [" + recordWritten.payload + "], read back[" + recordReadBack.payload + "]"
       );
     }
   }
@@ -286,9 +288,9 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
 
         final StorageRecord recordReadBack = StorageRecord.readFromStorage(this, storage, recordWritten.recordId);
         assertEquals(
-          "If record was written, it should be possible to read it back unchanged",
           recordWritten.payload,
-          recordReadBack.payload
+          recordReadBack.payload,
+          "If record was written, it should be possible to read it back unchanged"
         );
       }
       fail("_Some_ payload size around PAGE_SIZE must be rejected by storage");
@@ -313,9 +315,9 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
     });
 
     assertEquals(
-      "Every record that was written successfully -- must be read back",
       recordsActuallyWritten,
-      recordsReadBack
+      recordsReadBack,
+      "Every record that was written successfully -- must be read back"
     );
   }
 
@@ -341,17 +343,17 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
       subsequentIds.add(recordToGoNasty.recordId);
     }
     assertTrue(
-      "Record with 4^6=2048x payload increase _must_ be re-allocated at least once, i.e. it's id must change -> something wrong is happening, if it is not",
-      subsequentIds.size() > 1
+      subsequentIds.size() > 1,
+      "Record with 4^6=2048x payload increase _must_ be re-allocated at least once, i.e. it's id must change -> something wrong is happening, if it is not"
     );
 
     //Check: all the ids are lead to the same record (to the final version of recordToGoNasty):
     for (int recordId : subsequentIds) {
       final StorageRecord recordFetchedById = StorageRecord.readFromStorage(this, storage, recordId);
       assertEquals(
-        "recordId[" + recordId + "] should be just an alias for " + recordToGoNasty.recordId,
         recordToGoNasty.payload,
-        recordFetchedById.payload
+        recordFetchedById.payload,
+        "recordId[" + recordId + "] should be just an alias for " + recordToGoNasty.recordId
       );
     }
   }
@@ -362,16 +364,16 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
       .writeIntoStorage(this, storage);
 
     assertNotEquals(
-      "Inserted record must be assigned valid ID",
       NULL_ID,
-      recordWritten.recordId
+      recordWritten.recordId,
+      "Inserted record must be assigned valid ID"
     );
 
     deleteRecord(recordWritten.recordId, storage);
 
     assertFalse(
-      "Deleted record must not exist anymore",
-      hasRecord(storage, recordWritten.recordId)
+      hasRecord(storage, recordWritten.recordId),
+      "Deleted record must not exist anymore"
     );
 
     try {
@@ -392,37 +394,37 @@ public abstract class StreamlinedBlobStorageTestBase<S extends StreamlinedBlobSt
   @Test
   public void afterClose_storageAccessorsMustThrowException() throws IOException {
     storage.close();
-    assertThrows("Storage must throw exception after close()",
-                 ClosedStorageException.class,
-                 () -> storage.sizeInBytes()
+    assertThrows(ClosedStorageException.class,
+                 () -> storage.sizeInBytes(),
+                 "Storage must throw exception after close()"
     );
-    assertThrows("Storage must throw exception after close()",
-                 ClosedStorageException.class,
-                 () -> storage.getStorageVersion()
+    assertThrows(ClosedStorageException.class,
+                 () -> storage.getStorageVersion(),
+                 "Storage must throw exception after close()"
     );
-    assertThrows("Storage must throw exception after close()",
-                 ClosedStorageException.class,
-                 () -> storage.getDataFormatVersion()
+    assertThrows(ClosedStorageException.class,
+                 () -> storage.getDataFormatVersion(),
+                 "Storage must throw exception after close()"
     );
-    assertThrows("Storage must throw exception after close()",
-                 ClosedStorageException.class,
-                 () -> storage.liveRecordsCount()
+    assertThrows(ClosedStorageException.class,
+                 () -> storage.liveRecordsCount(),
+                 "Storage must throw exception after close()"
     );
   }
 
   @Test
   public void afterClose_toStringIsStillSafeToCall() throws IOException {
     storage.close();
-    assertNotNull("Ensure .toString() could be called after .close()",
-                  storage.toString());
+    assertNotNull(storage.toString(),
+                  "Ensure .toString() could be called after .close()");
   }
 
   @Test
   public void afterCloseAndClean_noFilesRemain() throws IOException {
     storage.closeAndClean();
     assertFalse(
-      "No [" + storagePath + "] must remain after .closeAndClean()",
-      Files.exists(storagePath)
+      Files.exists(storagePath),
+      "No [" + storagePath + "] must remain after .closeAndClean()"
     );
   }
 
