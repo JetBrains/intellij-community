@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi;
 
+import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoUtil;
@@ -101,6 +102,9 @@ public class JavaTreeDepthLimitTest {
   public void checkHoldsNoFile() {
     EdtTestUtil.runInEdtAndWait(() -> {
       GCWatcher watcher = createRegisteredFile();
+      // The daemon handles the change of the file in the background: its flush iterates the file status map with the document of the file,
+      // so it holds the file until the flush ends.
+      new TestDaemonCodeAnalyzerImpl(fixture.get().getProject()).waitForUpdateFileStatusBackgroundQueueInTests();
       watcher.ensureCollected();
       assertEquals(0, getCheck().registeredFileCount(), "the registered files after the collection of the file");
     });
