@@ -10,8 +10,7 @@ import com.intellij.ide.util.treeView.AbstractTreeNode
 import com.intellij.ide.util.treeView.InplaceCommentAppender
 import com.intellij.internal.visitChildrenInVfsRecursively
 import com.intellij.openapi.components.service
-import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
-import com.intellij.openapi.fileEditor.history.IdeDocumentHistoryImpl
+import com.intellij.openapi.fileEditor.history.WorkspaceDocumentHistory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.registry.Registry
@@ -76,7 +75,7 @@ fun appendInplaceComments(appender: InplaceCommentAppender, project: Project?, f
   }
 
   if (Registry.`is`("show.last.visited.timestamps") && file != null && project != null) {
-    (IdeDocumentHistory.getInstance(project) as IdeDocumentHistoryImpl).appendTimestamp(appender, file)
+    WorkspaceDocumentHistory.getInstance(project).appendTimestamp(appender, file)
   }
 }
 

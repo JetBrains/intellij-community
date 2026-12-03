@@ -8,14 +8,17 @@ import com.intellij.ide.util.treeView.InplaceCommentAppender
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.CommandEvent
 import com.intellij.openapi.command.CommandListener
+import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.impl.CommandMerger
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.elf.Elf
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.DocumentEvent
@@ -23,13 +26,26 @@ import com.intellij.openapi.editor.event.EditorEventListener
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileEditor
+import com.intellij.openapi.fileEditor.FileEditorProvider
 import com.intellij.openapi.fileEditor.FileEditorProviderBean
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
+import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory.NavigationHistorySnapshot
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistoryImpl.RecentFileHistoryOrderListener
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.impl.FocusBasedCurrentEditorProvider
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
+import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
+import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
+import com.intellij.openapi.fileEditor.workspace.toTabPlace
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.getProjectCachePath
+import com.intellij.openapi.project.getWorkspaceCachePath
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.registry.Registry.Companion.intValue
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
@@ -38,9 +54,12 @@ import com.intellij.openapi.vfs.isFile
 import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.openapi.workspace.Workspace
+import com.intellij.openapi.workspace.WorkspaceMembersListener
+import com.intellij.openapi.workspace.workspace
 import com.intellij.psi.ExternalChangeActionUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.SimpleTextAttributes
@@ -54,15 +73,15 @@ import com.intellij.util.io.PersistentHashMap
 import com.intellij.util.io.StorageLockContext
 import com.intellij.util.text.DateFormatUtil
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
 import java.lang.ref.Reference
 import java.lang.ref.WeakReference
+import java.nio.file.Path
 import java.util.ArrayDeque
 import java.util.Deque
-import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Predicate
 import com.intellij.openapi.fileEditor.history.PlaceInfo as HistoryPlaceInfo
 import com.intellij.openapi.fileEditor.history.RecentPlacesListener as HistoryPlacesListener
@@ -70,40 +89,40 @@ import com.intellij.openapi.fileEditor.history.RecentPlacesListener as HistoryPl
 private val LOG = Logger.getInstance(WorkspaceDocumentHistory::class.java)
 private val BACK_QUEUE_LIMIT = intValue("editor.navigation.history.stack.size")
 private val CHANGE_QUEUE_LIMIT = intValue("editor.navigation.history.stack.size")
+private val CACHED_CARET_MARKER_KEY = Key.create<RangeMarker>("CACHED_CARET_MARKER_KEY")
+
+/** The cache directory of the timestamps of the viewed files. */
+internal const val RECENT_FILE_TIMESTAMPS_DIR: String = "recentFilesTimeStamps.dat"
 
 /**
  * Back and Forward of a workspace: the places, the marks of the current command, and the changed files.
- * An executor of each member opens a place of its project.
+ * The [IdeDocumentHistory] service of each member gives its calls to this history.
  *
- * Each place holds its project. So the project of a place comes from one lookup, the executor of the place, and no
- * member reads a fallback project. A place of another member opens in that member. Its tab then becomes the selected
+ * Each place holds its project. A place opens with the file editor manager of its project, in a command of its project.
+ * No member reads a fallback project. A place of another member opens in that member. Its tab then becomes the selected
  * tab, and the active project of the frame follows the selection.
  * The state keeps the name `IdeDocumentHistory` of the project history.
  *
- * [cacheProject] gives the cache path of the timestamps of the viewed files.
- * [activeProject] gives the active project of the frame. Its executor gives the current place.
+ * The selected editor of the active project of the frame gives the current place.
+ * A place of a project that leaves the members leaves the history after a [WorkspaceMembersListener] event.
  */
 @ApiStatus.Internal
 @Suppress("NonDefaultConstructor", "MismatchedLightServiceLevelAndCtor")
 @Service(Service.Level.WORKSPACE)
 @State(name = "IdeDocumentHistory", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)], reportStatistic = false)
-class WorkspaceDocumentHistory @VisibleForTesting constructor(
+class WorkspaceDocumentHistory(
+  private val workspace: Workspace,
   coroutineScope: CoroutineScope,
-  private val cacheProject: Project,
-  private val activeProject: () -> Project?,
 ) : PersistentStateComponent<WorkspaceDocumentHistory.State> {
-  @OptIn(LegacyWorkspaceHostApi::class)
-  constructor(workspace: Workspace, coroutineScope: CoroutineScope) : this(
-    coroutineScope = coroutineScope,
-    cacheProject = workspace.hostProject,
-    activeProject = { IdeFrameGuests.activeProjectOf(workspace.hostProject) },
-  )
+  companion object {
+    /** The history of the workspace of [project]. */
+    @JvmStatic
+    fun getInstance(project: Project): WorkspaceDocumentHistory = project.workspace.service()
+  }
 
   /** The saved changed files, oldest first. */
   @Serializable
   data class State(val changedPaths: List<String> = emptyList())
-
-  private val executors = ConcurrentHashMap<Project, IdeDocumentHistoryImpl>()
 
   private var fileDocumentManager: FileDocumentManager? = null
 
@@ -141,7 +160,7 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
       override fun after(events: List<VFileEvent>) {
         for (event in events) {
           if (event is VFileDeleteEvent) {
-            ApplicationManager.getApplication().invokeLater({ removeInvalidFilesFromStacks() }, cacheProject.disposed)
+            ApplicationManager.getApplication().invokeLater({ removeInvalidFilesFromStacks() }, { !coroutineScope.isActive })
             return
           }
         }
@@ -185,7 +204,14 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
       }
     }
 
-    recentFileTimestampMap = SynchronizedClearableLazy { initRecentFilesTimestampMap(cacheProject) }
+    workspace.messageBus.connect(coroutineScope).subscribe(WorkspaceMembersListener.TOPIC, object : WorkspaceMembersListener {
+      override fun memberRemoved(project: Project) {
+        ApplicationManager.getApplication().invokeLater({ removeInvalidFilesFromStacks() }, { !coroutineScope.isActive })
+      }
+    })
+
+    val recentFileTimestampsFile = workspace.getWorkspaceCachePath(RECENT_FILE_TIMESTAMPS_DIR)
+    recentFileTimestampMap = SynchronizedClearableLazy { initRecentFilesTimestampMap(recentFileTimestampsFile) }
 
     val listenerDisposable = coroutineScope.asDisposable()
     val multicaster = EditorFactory.getInstance().getEventMulticaster()
@@ -225,28 +251,22 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     }
   }
 
-  /** Makes [executor] the executor of its project. A later executor of the same project replaces it. */
-  fun register(executor: IdeDocumentHistoryImpl) {
-    executors[executor.memberProject] = executor
+  /** [project] when it is a member of the workspace, or `null`. */
+  private fun memberOrNull(project: Project): Project? {
+    return project.takeIf { !it.isDisposed && it in workspace.projects }
   }
 
-  /** Removes [executor] when it is still the executor of its project. A place of that project leaves at the next check. */
-  fun unregister(executor: IdeDocumentHistoryImpl) {
-    executors.remove(executor.memberProject, executor)
+  /** The active project of the frame. A frame with one member and no active member gives that member. */
+  @OptIn(LegacyWorkspaceHostApi::class)
+  private fun activeMember(): Project? {
+    return memberOrNull(IdeFrameGuests.activeProjectOf(workspace.hostProject)) ?: workspace.projects.singleOrNull()?.let(::memberOrNull)
   }
 
-  /** The registered executor of [project], or `null`. */
-  fun executorOf(project: Project): IdeDocumentHistoryImpl? = executors[project]
-
-  private fun activeExecutor(): IdeDocumentHistoryImpl? {
-    return activeProject()?.let { executors[it] } ?: executors.values.singleOrNull()
-  }
-
-  /** The executor of the project of [place]. A place with no project goes to the active executor. */
-  private fun executorOf(place: HistoryPlaceInfo): IdeDocumentHistoryImpl? {
+  /** The member of [place]. A place with no project goes to the active member. */
+  private fun memberOf(place: HistoryPlaceInfo): Project? {
     if (place.isProjectGone) return null
-    val project = place.project ?: return activeExecutor()
-    return executors[project]
+    val project = place.project ?: return activeMember()
+    return memberOrNull(project)
   }
 
   fun appendTimestamp(appender: InplaceCommentAppender, file: VirtualFile) {
@@ -310,7 +330,7 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     changedFilesInCurrentCommand.clear()
   }
 
-  private fun getCurrentPlaceInfo(): HistoryPlaceInfo? = activeExecutor()?.currentPlace()
+  private fun getCurrentPlaceInfo(): HistoryPlaceInfo? = activeMember()?.let(::currentPlace)
 
   fun onCommandFinished(project: Project?, commandGroupId: Any?) {
     val lastGroupId = lastGroupId?.get()
@@ -327,7 +347,7 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     }
 
     if (currentCommandHasChanges) {
-      setCurrentChangePlace(project?.let { executors[it] })
+      setCurrentChangePlace(project?.let(::memberOrNull))
     }
     else if (currentCommandHasMoves) {
       currentIndex = changePlaces.size
@@ -348,14 +368,14 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     setCurrentChangePlace(null)
   }
 
-  /** [focusExecutor] is the executor that may give a place from the focus, or `null`. */
-  private fun setCurrentChangePlace(focusExecutor: IdeDocumentHistoryImpl?) {
+  /** [focusProject] is the member that may give a place from the focus, or `null`. */
+  private fun setCurrentChangePlace(focusProject: Project?) {
     var placeInfo = getCurrentPlaceInfo()
     if (placeInfo != null && !changedFilesInCurrentCommand.contains(placeInfo.file)) {
       placeInfo = null
     }
-    if (placeInfo == null && focusExecutor != null) {
-      placeInfo = focusExecutor.placeFromFocus()
+    if (placeInfo == null && focusProject != null) {
+      placeInfo = placeFromFocus(focusProject)
     }
     if (placeInfo != null && !changedFilesInCurrentCommand.contains(placeInfo.file)) {
       placeInfo = null
@@ -455,8 +475,8 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     commandStartPlace = null
   }
 
-  /** Opens the last back place. [caller] is the executor of the action, and its focus decides the focus of the open. */
-  fun back(caller: IdeDocumentHistoryImpl) {
+  /** Opens the last back place. [caller] is the project of the action, and its focus decides the focus of the open. */
+  fun back(caller: Project) {
     removeInvalidFilesFromStacks()
     @Suppress("UsePropertyAccessSyntax")
     if (backPlaces.isEmpty()) {
@@ -473,21 +493,21 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
 
     backInProgress = true
     try {
-      openInCommand(info, caller.isEditorComponentActive())
+      openInCommand(info, isEditorComponentActive(caller))
     }
     finally {
       backInProgress = false
     }
   }
 
-  /** Opens the next forward place. [caller] is the executor of the action, and its focus decides the focus of the open. */
-  fun forward(caller: IdeDocumentHistoryImpl) {
+  /** Opens the next forward place. [caller] is the project of the action, and its focus decides the focus of the open. */
+  fun forward(caller: Project) {
     removeInvalidFilesFromStacks()
 
     val target = getTargetForwardInfo() ?: return
     forwardInProgress = true
     try {
-      openInCommand(target, caller.isEditorComponentActive())
+      openInCommand(target, isEditorComponentActive(caller))
     }
     finally {
       forwardInProgress = false
@@ -539,8 +559,8 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     }
   }
 
-  /** Opens the next change place. [caller] is the executor of the action, and its focus decides the focus of the open. */
-  fun navigateNextChange(caller: IdeDocumentHistoryImpl) {
+  /** Opens the next change place. [caller] is the project of the action, and its focus decides the focus of the open. */
+  fun navigateNextChange(caller: Project) {
     removeInvalidFilesFromStacks()
     if (currentIndex >= changePlaces.size) {
       return
@@ -551,7 +571,7 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
     for (i in currentIndex until changePlaces.size) {
       val info = changePlaces.get(i)
       if (currentPlace == null || !isSame(currentPlace, info)) {
-        openInCommand(info, caller.isEditorComponentActive())
+        openInCommand(info, isEditorComponentActive(caller))
         currentIndex = i + 1
         break
       }
@@ -604,44 +624,135 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
 
   private fun removeInvalidFilesFrom(backPlaces: Deque<HistoryPlaceInfo>): Boolean {
     return backPlaces.removeIf { info ->
-      val project = info.project
-      if (info.isProjectGone || (project != null && executors[project] == null)) {
-        return@removeIf true
-      }
+      val member = memberOf(info) ?: return@removeIf true
       val file = info.file
       if (!file.isValid()) {
         return@removeIf true
       }
-      val executor = executorOf(info) ?: return@removeIf true
-      file is IdeDocumentHistoryImpl.OptionallyIncluded && !file.isIncludedInDocumentHistory(executor.memberProject)
+      file is IdeDocumentHistoryImpl.OptionallyIncluded && !file.isIncludedInDocumentHistory(member)
     }
   }
 
-  /** Opens [info] with the executor of its project, in a command of that executor. */
+  /** Opens [info] in its member, in a command of that member. */
   private fun openInCommand(info: HistoryPlaceInfo, requestFocus: Boolean) {
-    val target = executorOf(info) ?: return
-    target.runCommand { goto(info, target, requestFocus) }
+    val member = memberOf(info) ?: return
+    CommandProcessor.getInstance().executeCommand(member, { open(info, member, requestFocus) }, "", null)
   }
 
-  /** Opens [info] with the executor of its project, with no command. */
+  /** Opens [info] in its member, with no command. */
   fun gotoPlaceInfo(info: HistoryPlaceInfo, requestFocus: Boolean) {
-    val target = executorOf(info) ?: return
-    goto(info, target, requestFocus)
+    val member = memberOf(info) ?: return
+    open(info, member, requestFocus)
   }
 
-  private fun goto(info: HistoryPlaceInfo, target: IdeDocumentHistoryImpl, requestFocus: Boolean) {
-    target.open(info, requestFocus)
+  /** Opens [info] with the file editor manager of [member]. With no manager, it does nothing. */
+  private fun open(info: HistoryPlaceInfo, member: Project, requestFocus: Boolean) {
+    val editorManager = FileEditorManagerEx.getInstanceExIfCreated(member) ?: return
+    val openMode = info.getOpenMode()
+    val window = if (openMode != FileEditorManagerImpl.OpenMode.NEW_WINDOW) info.window else null
+    val editorsWithProviders = editorManager.openBlocking(EditorOpenRequest(
+      file = info.file,
+      activation = if (requestFocus) EditorTabActivation.FOCUS else EditorTabActivation.SELECT,
+      place = window?.takeUnless { it.isDisposed }?.tabPlace() ?: openMode?.toTabPlace() ?: inputEventTabPlace(),
+      reuseOpen = true,
+      preview = if (info.isPreviewTab) EditorTabPreview.PREVIEW else EditorTabPreview.SETTINGS,
+    ))
+
+    editorManager.setSelectedEditor(info.file, info.editorTypeId)
+
+    for (item in editorsWithProviders.allEditorsWithProviders) {
+      if (item.provider.getEditorTypeId() == info.editorTypeId) {
+        item.fileEditor.setState(info.navigationState)
+      }
+    }
   }
+
+  /** The place of the selected editor of [member], or `null`. */
+  private fun currentPlace(member: Project): HistoryPlaceInfo? {
+    val editorManager = FileEditorManagerEx.getInstanceExIfCreated(member) ?: return null
+    val file = editorManager.currentFile ?: return null
+    val selected = editorManager.getSelectedEditorWithProvider(file) ?: return null
+    return createPlaceInfo(member, editorManager, selected.fileEditor, selected.provider)
+  }
+
+  private fun createPlaceInfo(
+    member: Project,
+    editorManager: FileEditorManagerEx,
+    fileEditor: FileEditor,
+    fileProvider: FileEditorProvider,
+  ): HistoryPlaceInfo? {
+    if (!fileEditor.isValid()) {
+      return null
+    }
+
+    val file = requireNotNull(fileEditor.getFile()) {
+      "${fileEditor.javaClass.getName()} getFile() returned null"
+    }
+
+    val window = editorManager.currentWindow
+    val composite = window?.getComposite(file)
+    val placeProject = composite?.project ?: member
+    if (file is IdeDocumentHistoryImpl.SkipFromDocumentHistory && !file.isIncludedInDocumentHistory(placeProject)) {
+      return null
+    }
+
+    return HistoryPlaceInfo(
+      file = file,
+      navigationState = fileEditor.getState(FileEditorStateLevel.NAVIGATION),
+      editorTypeId = fileProvider.getEditorTypeId(),
+      window = window,
+      isPreviewTab = composite != null && composite.isPreview,
+      caretPosition = getCaretPosition(fileEditor),
+      timeStamp = System.currentTimeMillis(),
+      project = placeProject,
+    )
+  }
+
+  /** The place of the text editor of [member] that has the focus, or `null`. */
+  private fun placeFromFocus(member: Project): HistoryPlaceInfo? {
+    val fileEditor = FocusBasedCurrentEditorProvider().getCurrentEditor(member)
+    if (fileEditor !is TextEditor || !fileEditor.isValid()) {
+      return null
+    }
+    val file = fileEditor.getFile() ?: return null
+    return HistoryPlaceInfo(
+      file = file,
+      navigationState = fileEditor.getState(FileEditorStateLevel.NAVIGATION),
+      editorTypeId = TextEditorProvider.getInstance().getEditorTypeId(),
+      window = null,
+      isPreviewTab = false,
+      caretPosition = getCaretPosition(fileEditor),
+      timeStamp = System.currentTimeMillis(),
+      project = fileEditor.editor.project ?: member,
+    )
+  }
+
+  private fun getCaretPosition(fileEditor: FileEditor): RangeMarker? {
+    if (fileEditor !is TextEditor) {
+      return null
+    }
+    val editor = fileEditor.getEditor()
+    val offset = editor.getCaretModel().offset
+    var marker = fileEditor.getUserData(CACHED_CARET_MARKER_KEY)
+    if (marker == null || !marker.isValid || marker.startOffset != offset || marker.endOffset != offset) {
+      marker = editor.getDocument().createRangeMarker(offset, offset)
+      fileEditor.putUserData(CACHED_CARET_MARKER_KEY, marker)
+    }
+    return marker
+  }
+
+  /** `true` when the editor component of [project] has the focus. */
+  fun isEditorComponentActive(project: Project): Boolean = ToolWindowManager.getInstance(project).isEditorComponentActive
 
   private fun notifyFileHistoryReordered(place: HistoryPlaceInfo) {
     if (place.file.isFile) {
-      executorOf(place)?.memberProject?.messageBus?.syncPublisher(RecentFileHistoryOrderListener.TOPIC)?.recentFileUpdated(place.file)
+      memberOf(place)?.messageBus?.syncPublisher(RecentFileHistoryOrderListener.TOPIC)?.recentFileUpdated(place.file)
     }
   }
 
-  /** The publisher on the bus of the project of the executor of [place]. `null`: no executor, so no event. */
+  /** The publisher on the bus of the member of [place]. `null`: no member, so no event. */
   private fun placesListenerOf(place: HistoryPlaceInfo): HistoryPlacesListener? {
-    return executorOf(place)?.memberProject?.messageBus?.syncPublisher(HistoryPlacesListener.TOPIC)
+    return memberOf(place)?.messageBus?.syncPublisher(HistoryPlacesListener.TOPIC)
   }
 
   private fun putLastOrMerge(next: HistoryPlaceInfo, limit: Int, isChanged: Boolean, groupId: Any?) {
@@ -682,8 +793,7 @@ class WorkspaceDocumentHistory @VisibleForTesting constructor(
   }
 }
 
-private fun initRecentFilesTimestampMap(project: Project): PersistentHashMap<String, Long> {
-  val file = project.getProjectCachePath("recentFilesTimeStamps.dat")
+private fun initRecentFilesTimestampMap(file: Path): PersistentHashMap<String, Long> {
   try {
     return IOUtil.openCleanOrResetBroken({
                                            PersistentHashMap(file,

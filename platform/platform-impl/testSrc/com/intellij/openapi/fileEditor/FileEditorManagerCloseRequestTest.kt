@@ -70,7 +70,7 @@ class FileEditorManagerCloseRequestTest : FileEditorManagerTestBase() {
     val first = registerGuest("first", file)
     val second = registerGuest("second", file)
 
-    manager.closeFile(file, moveFocus = false, closeAllCopies = true)
+    manager.closeAllCopies(file, moveFocus = false)
 
     assertOpenFiles()
     assertThat(first.closes).containsExactly(file to true)

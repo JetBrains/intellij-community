@@ -3,35 +3,35 @@ package com.intellij.openapi.fileEditor.history
 
 import com.intellij.mock.Mock
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.writeIntentReadAction
+import com.intellij.openapi.command.CommandEvent
+import com.intellij.openapi.command.CommandListener
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.components.ComponentManagerEx
-import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorComposite
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorProvider
 import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.history.PlaceInfo as HistoryPlaceInfo
 import com.intellij.openapi.fileEditor.history.RecentPlacesListener as HistoryPlacesListener
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.workspace.workspace
-import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.replaceService
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -42,17 +42,19 @@ internal class WorkspaceDocumentHistoryTest {
   @TestDisposable
   private lateinit var disposable: Disposable
 
-  private val projectAFixture = projectFixture()
-  private val projectBFixture = projectFixture()
+  private val workspaceFixture = twoProjectWorkspaceFixture()
   private val projectCFixture = projectFixture()
   private val pathFixture = tempPathFixture()
 
+  /** The host of the workspace. */
   private val projectA: Project
-    get() = projectAFixture.get()
+    get() = workspaceFixture.get().hostProject
 
+  /** The member of the workspace. */
   private val projectB: Project
-    get() = projectBFixture.get()
+    get() = workspaceFixture.get().memberProject
 
+  /** A project of another workspace. */
   private val projectC: Project
     get() = projectCFixture.get()
 
@@ -71,26 +73,24 @@ internal class WorkspaceDocumentHistoryTest {
     override fun getFile(): VirtualFile = this@WorkspaceDocumentHistoryTest.file
   }
 
-  /**
-   * The active project of the frame that the history of a case reads.
-   */
-  private var activeProject: Project? = null
-
   @Test
-  fun `getInstance gives the executor of the project`() {
-    val executor = IdeDocumentHistory.getInstance(projectA)
+  fun `the project history of each member gives the places of the workspace`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    withHistory { history, _, _ ->
+      activate(projectA)
+      makeNavigationChange(projectA, NamedState("next"))
 
-    assertThat(executor).isInstanceOf(IdeDocumentHistoryImpl::class.java)
-    assertThat(projectA.workspace.service<WorkspaceDocumentHistory>().executorOf(projectA)).isSameAs(executor)
+      assertThat(IdeDocumentHistory.getInstance(projectA)).isInstanceOf(IdeDocumentHistoryImpl::class.java)
+      assertThat(IdeDocumentHistory.getInstance(projectB).getBackPlaces()).isEqualTo(history.getBackPlaces())
+    }
   }
 
   @Test
   fun `one back order for two members`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    withHistory { history, executorA, executorB ->
-      activeProject = projectA
-      makeNavigationChange(executorA, NamedState("next"))
-      activeProject = projectB
-      makeNavigationChange(executorB, NamedState("last"))
+    withHistory { history, _, _ ->
+      activate(projectA)
+      makeNavigationChange(projectA, NamedState("next"))
+      activate(projectB)
+      makeNavigationChange(projectB, NamedState("last"))
 
       assertThat(history.getBackPlaces().map { it.project }).containsExactly(projectA, projectB)
       assertThat(history.getBackPlaces().map { it.navigationState.toString() }).containsExactly("start", "next")
@@ -99,28 +99,28 @@ internal class WorkspaceDocumentHistoryTest {
 
   @Test
   fun `back to a place of B runs the command of B and opens with the manager of B`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    withHistory { history, executorA, executorB ->
-      activeProject = projectB
-      makeNavigationChange(executorB, NamedState("next"))
-      activeProject = projectA
+    withHistory { history, memberA, memberB ->
+      activate(projectB)
+      makeNavigationChange(projectB, NamedState("next"))
+      activate(projectA)
 
-      history.back(executorA)
+      history.back(projectA)
 
-      assertThat(executorB.commands).isEqualTo(1)
-      assertThat(executorB.opens).containsExactly(file)
-      assertThat(executorA.commands).isZero()
-      assertThat(executorA.opens).isEmpty()
+      assertThat(memberB.commands).isEqualTo(1)
+      assertThat(memberB.opens).containsExactly(file)
+      assertThat(memberA.commands).isZero()
+      assertThat(memberA.opens).isEmpty()
     }
   }
 
   @Test
   fun `the place events go on the bus of the project of the place`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    withHistory { _, _, executorB ->
+    withHistory { _, _, _ ->
       val addedInA = recordAddedPlaces(projectA)
       val addedInB = recordAddedPlaces(projectB)
-      activeProject = projectB
+      activate(projectB)
 
-      makeNavigationChange(executorB, NamedState("next"))
+      makeNavigationChange(projectB, NamedState("next"))
 
       assertThat(addedInA).isEmpty()
       assertThat(addedInB.map { it.project }).containsExactly(projectB)
@@ -128,15 +128,15 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   @Test
-  fun `a place of an unregistered member leaves the back places`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    withHistory { history, executorA, executorB ->
-      activeProject = projectA
-      makeNavigationChange(executorA, NamedState("next"))
-      activeProject = projectB
-      makeNavigationChange(executorB, NamedState("last"))
+  fun `a place of a closed member leaves the back places`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    withHistory { history, _, _ ->
+      activate(projectA)
+      makeNavigationChange(projectA, NamedState("next"))
+      activate(projectB)
+      makeNavigationChange(projectB, NamedState("last"))
       assertThat(history.getBackPlaces().map { it.project }).contains(projectB)
 
-      history.unregister(executorB)
+      closeProjectB()
       history.removeInvalidFilesFromStacks()
 
       assertThat(history.getBackPlaces().map { it.project }).containsExactly(projectA)
@@ -144,13 +144,13 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   @Test
-  fun `a command of a project with no executor takes no change place from the focus`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun `a command of a project of another workspace takes no change place from the focus`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val changedFile = withContext(Dispatchers.IO) {
       val path = Files.writeString(pathFixture.get().resolve("changed.txt"), "text")
       LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path)!!
     }
     withHistory { history, _, _ ->
-      activeProject = projectA
+      activate(projectA)
       // the history gets the command of the application bus with the project of the command
       writeIntentReadAction {
         val document = FileDocumentManager.getInstance().getDocument(changedFile)!!
@@ -166,47 +166,55 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   @Test
-  fun `a place of a member with no executor is opened by no executor`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
-    withHistory { history, executorA, executorB ->
-      activeProject = projectB
-      makeNavigationChange(executorB, NamedState("next"))
+  fun `a place of a closed member opens in no member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    withHistory { history, memberA, _ ->
+      activate(projectB)
+      makeNavigationChange(projectB, NamedState("next"))
       val placeOfB = history.getBackPlaces().single { it.project == projectB }
-      activeProject = projectA
+      activate(projectA)
 
-      history.unregister(executorB)
+      closeProjectB()
       history.gotoPlaceInfo(placeOfB, false)
 
-      assertThat(executorA.opens).isEmpty()
+      assertThat(memberA.opens).isEmpty()
     }
   }
 
   /**
-   * Runs [action] with a new history of project A and the executors of the projects A and B. The history ends after [action].
+   * Runs [action] with the history of the workspace and the recorders of the projects A and B.
+   * Each recorder replaces the [FileEditorManager] service of its project.
    */
-  private suspend fun withHistory(action: suspend (WorkspaceDocumentHistory, RecordingExecutor, RecordingExecutor) -> Unit) {
-    val scope = (projectA as ComponentManagerEx).getCoroutineScope().childScope("WorkspaceDocumentHistoryTest")
-    try {
-      val history = WorkspaceDocumentHistory(scope, projectA) { activeProject }
-      val executorA = createExecutor(projectA, history)
-      val executorB = createExecutor(projectB, history)
-      action(history, executorA, executorB)
-    }
-    finally {
-      activeProject = null
-      scope.cancel()
-    }
+  private suspend fun withHistory(action: suspend (WorkspaceDocumentHistory, RecordingEditorManager, RecordingEditorManager) -> Unit) {
+    val history = WorkspaceDocumentHistory.getInstance(projectA)
+    action(history, createRecorder(projectA), createRecorder(projectB))
   }
 
-  private fun createExecutor(project: Project, history: WorkspaceDocumentHistory): RecordingExecutor {
-    val executor = RecordingExecutor(project, history)
-    Disposer.register(disposable, executor)
-    return executor
+  private fun createRecorder(project: Project): RecordingEditorManager {
+    val manager = RecordingEditorManager()
+    project.replaceService(FileEditorManager::class.java, manager, disposable)
+    ApplicationManager.getApplication().messageBus.connect(disposable).subscribe(CommandListener.TOPIC, object : CommandListener {
+      override fun commandStarted(event: CommandEvent) {
+        if (event.project === project) {
+          manager.commands++
+        }
+      }
+    })
+    return manager
   }
 
-  private fun makeNavigationChange(executor: RecordingExecutor, newState: FileEditorState) {
-    executor.onCommandStarted(null)
-    executor.onSelectionChanged()
-    executor.onCommandFinished(executor.executorProject, null)
+  private fun activate(project: Project) {
+    workspaceFixture.get().activate(project)
+  }
+
+  private suspend fun closeProjectB() {
+    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(projectB, save = false)
+  }
+
+  private fun makeNavigationChange(project: Project, newState: FileEditorState) {
+    val history = WorkspaceDocumentHistory.getInstance(project)
+    history.onCommandStarted(null)
+    history.onSelectionChanged()
+    history.onCommandFinished(project, null)
     editorState = newState
   }
 
@@ -221,45 +229,19 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   /**
-   * An executor that records each command and each open. Each place that it gives has its project.
+   * A file editor manager that selects the editor of the test. It records each open and each command of its project.
    */
-  private inner class RecordingExecutor(val executorProject: Project, history: WorkspaceDocumentHistory)
-    : IdeDocumentHistoryImpl(executorProject, history) {
+  private inner class RecordingEditorManager : Mock.MyFileEditorManager() {
     var commands = 0
-      private set
 
-    /** The file of each open of the file editor manager of this executor. */
+    /** The file of each open. */
     val opens = ArrayList<VirtualFile>()
 
-    private val manager = RecordingEditorManager(opens)
+    override val currentFile: VirtualFile
+      get() = file
 
-    override fun getFileEditorManager(): FileEditorManagerEx = manager
+    override fun getSelectedEditorWithProvider(file: VirtualFile): FileEditorWithProvider = FileEditorWithProvider(editor, provider)
 
-    override fun getSelectedEditor(): FileEditorWithProvider = FileEditorWithProvider(editor, provider)
-
-    override fun createPlaceInfo(fileEditor: FileEditor, fileProvider: FileEditorProvider): HistoryPlaceInfo {
-      return HistoryPlaceInfo(
-        file = file,
-        navigationState = editorState,
-        editorTypeId = provider.editorTypeId,
-        window = null,
-        isPreviewTab = false,
-        caretPosition = null,
-        timeStamp = -1,
-        project = executorProject,
-      )
-    }
-
-    override fun executeCommand(runnable: Runnable, name: String?, groupId: Any?) {
-      commands++
-      onCommandStarted(groupId)
-      runnable.run()
-      onSelectionChanged()
-      onCommandFinished(executorProject, groupId)
-    }
-  }
-
-  private inner class RecordingEditorManager(private val opens: MutableList<VirtualFile>) : Mock.MyFileEditorManager() {
     override fun openBlocking(request: EditorOpenRequest): FileEditorComposite {
       opens.add(request.file)
       return FileEditorComposite.fromPair(Pair(arrayOf<FileEditor>(editor), arrayOf<FileEditorProvider>(provider)))

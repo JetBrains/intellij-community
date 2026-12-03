@@ -5,22 +5,21 @@ import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.mock.Mock;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
-import com.intellij.openapi.components.ComponentManagerEx;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorComposite;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
 import com.intellij.openapi.fileEditor.FileEditorState;
 import com.intellij.openapi.fileEditor.FileEditorStateLevel;
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider;
 import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import kotlin.Pair;
@@ -48,7 +47,8 @@ public class IdeDocumentHistoryTest {
   private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
   private final TestFixture<Path> tempDirFixture = tempPathFixture();
 
-  private IdeDocumentHistoryImpl myHistory;
+  private IdeDocumentHistory myHistory;
+  private WorkspaceDocumentHistory myWorkspaceHistory;
 
   private Mock.MyFileEditor  mySelectedEditor;
   private VirtualFile mySelectedFile;
@@ -78,27 +78,11 @@ public class IdeDocumentHistoryTest {
       }
     };
 
-    EditorManager editorManager = new EditorManager();
     Project project = projectFixture.get();
-    myHistory = new IdeDocumentHistoryImpl(project, ((ComponentManagerEx)project).getCoroutineScope()) {
-      @Override
-      protected FileEditorManagerEx getFileEditorManager() {
-        return editorManager;
-      }
-
-      @Override
-      protected FileEditorWithProvider getSelectedEditor() {
-        return mySelectedEditor == null ? null : new FileEditorWithProvider(mySelectedEditor, myProvider);
-      }
-
-      @Override
-      protected void executeCommand(@NotNull Runnable runnable, String name, Object groupId) {
-        myHistory.onCommandStarted(groupId);
-        runnable.run();
-        myHistory.onSelectionChanged();
-        myHistory.onCommandFinished(project, groupId);
-      }
-    };
+    // the project fixture disposes the project after each test, and the replaced manager with it
+    ServiceContainerUtil.replaceService(project, FileEditorManager.class, new EditorManager(), project);
+    myHistory = IdeDocumentHistory.getInstance(project);
+    myWorkspaceHistory = WorkspaceDocumentHistory.getInstance(project);
 
     mySelectedFile = new Mock.MyVirtualFile();
     myEditorState = new MyState(false, "start");
@@ -112,8 +96,9 @@ public class IdeDocumentHistoryTest {
 
   @AfterEach
   void tearDown() {
+    myWorkspaceHistory = null;
     if (myHistory != null) {
-      Disposer.dispose(myHistory);
+      EdtTestUtil.runInEdtAndWait(() -> myHistory.clearHistory());
     }
     myHistory = null;
     mySelectedEditor = null;
@@ -128,8 +113,8 @@ public class IdeDocumentHistoryTest {
   @Test
   public void testNoHistoryRecording() {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myHistory.onCommandStarted(null);
-      myHistory.onCommandFinished(projectFixture.get(), null);
+      myWorkspaceHistory.onCommandStarted(null);
+      myWorkspaceHistory.onCommandFinished(projectFixture.get(), null);
     });
 
     assertFalse(myHistory.isBackAvailable());
@@ -212,7 +197,7 @@ public class IdeDocumentHistoryTest {
     assertTrue(myHistory.isBackAvailable());
 
     ((Mock.MyVirtualFile)mySelectedFile).myValid = false;
-    EdtTestUtil.runInEdtAndWait(() -> myHistory.removeInvalidFilesFromStacks());
+    EdtTestUtil.runInEdtAndWait(() -> myWorkspaceHistory.removeInvalidFilesFromStacks());
 
     assertFalse(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
@@ -227,7 +212,7 @@ public class IdeDocumentHistoryTest {
     assertTrue(myHistory.isBackAvailable());
 
     file.myIsIncludedInDocumentHistory = false;
-    EdtTestUtil.runInEdtAndWait(() -> myHistory.removeInvalidFilesFromStacks());
+    EdtTestUtil.runInEdtAndWait(() -> myWorkspaceHistory.removeInvalidFilesFromStacks());
 
     assertFalse(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
@@ -303,17 +288,29 @@ public class IdeDocumentHistoryTest {
 
   private void makeNavigationChange(MyState newState) {
     EdtTestUtil.runInEdtAndWait(() -> {
-      myHistory.onCommandStarted(null);
+      myWorkspaceHistory.onCommandStarted(null);
       myHistory.onSelectionChanged();
-      myHistory.onCommandFinished(projectFixture.get(), null);
+      myWorkspaceHistory.onCommandFinished(projectFixture.get(), null);
     });
     myEditorState = newState;
   }
 
+  /** Gives the selected editor of the test. An open selects it, as the selection of a real manager does. */
   private final class EditorManager extends Mock.MyFileEditorManager {
     @Override
     public @NotNull FileEditorComposite openBlocking(@NotNull EditorOpenRequest request) {
+      myHistory.onSelectionChanged();
       return FileEditorComposite.Companion.fromPair(new Pair<>(new FileEditor[]{mySelectedEditor}, new FileEditorProvider[]{myProvider}));
+    }
+
+    @Override
+    public @Nullable VirtualFile getCurrentFile() {
+      return mySelectedEditor == null ? null : mySelectedFile;
+    }
+
+    @Override
+    public @Nullable FileEditorWithProvider getSelectedEditorWithProvider(@NotNull VirtualFile file) {
+      return mySelectedEditor == null ? null : new FileEditorWithProvider(mySelectedEditor, myProvider);
     }
 
     @Override

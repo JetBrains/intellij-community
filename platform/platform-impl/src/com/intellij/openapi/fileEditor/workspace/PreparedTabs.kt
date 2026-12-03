@@ -15,7 +15,7 @@ import org.jetbrains.annotations.ApiStatus
  */
 @ApiStatus.Internal
 class PreparedTabs internal constructor(
-  private val manager: FileEditorManagerImpl,
+  internal val manager: FileEditorManagerImpl,
   /** The window of the prepare. Only this window can show the set. */
   internal val window: EditorWindow,
   internal val changes: List<WindowTabChange>,

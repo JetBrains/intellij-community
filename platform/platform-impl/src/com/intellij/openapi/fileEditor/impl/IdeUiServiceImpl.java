@@ -17,8 +17,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileEditor.UnlockOption;
-import com.intellij.openapi.fileEditor.history.IdeDocumentHistory;
-import com.intellij.openapi.fileEditor.history.IdeDocumentHistoryImpl;
+import com.intellij.openapi.fileEditor.history.WorkspaceDocumentHistory;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Pair;
@@ -66,7 +65,7 @@ public class IdeUiServiceImpl extends IdeUiService {
 
   @Override
   public boolean isFileRecentlyChanged(Project project, VirtualFile file) {
-    return IdeDocumentHistory.getInstance(project) instanceof IdeDocumentHistoryImpl impl && impl.isRecentlyChanged(file);
+    return WorkspaceDocumentHistory.getInstance(project).isRecentlyChanged(file);
   }
 
   @Override

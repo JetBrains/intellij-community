@@ -23,6 +23,8 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePathWrapper
 import com.intellij.openapi.wm.WindowManager
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
+import com.intellij.openapi.workspace.Workspace
 import com.intellij.util.PathUtilRt
 import com.intellij.util.io.sanitizeFileName
 import com.intellij.util.text.trimMiddle
@@ -209,6 +211,16 @@ fun getProjectCacheFileName(presentableUrl: String?,
 @JvmOverloads
 fun Project.getProjectCachePath(cacheDirName: String, isForceNameUse: Boolean = false, extensionWithDot: String = ""): Path {
   return PathManager.getSystemDir().resolve(cacheDirName).resolve(getProjectCacheFileName(isForceNameUse, extensionWithDot = extensionWithDot))
+}
+
+/**
+ * Returns the path of a cache of this workspace, the [getProjectCachePath] of its host project.
+ * The path stays the same between restarts. A standalone project keeps the cache path of the project.
+ */
+@Internal
+@OptIn(LegacyWorkspaceHostApi::class)
+fun Workspace.getWorkspaceCachePath(cacheDirName: String): Path {
+  return hostProject.getProjectCachePath(cacheDirName)
 }
 
 /**

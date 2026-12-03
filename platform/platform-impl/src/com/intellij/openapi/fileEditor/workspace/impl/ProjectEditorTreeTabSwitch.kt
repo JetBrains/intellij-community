@@ -83,13 +83,13 @@ internal fun ProjectEditorTree.showPreparedTabs(window: EditorWindow, tabs: Prep
 
   val editorTabs = window.tabbedPane.editorTabs
   try {
-    manager.countOpenFileSetChange()
+    tabs.manager.countOpenFileSetChange()
     openTabsOnStartup(window = window, requestFocus = true, windowAdded = {}, openedFiles = openedFiles)
     for (composite in newComposites) {
       tabs.presentationOf(composite)?.let { applyTabPresentation(windows = listOf(window), composite = composite, value = it) }
     }
     for (openedFile in openedFiles) {
-      manager.updateFilePresentation(openedFile.composite.file)
+      tabs.manager.updateFilePresentation(openedFile.composite.file)
     }
   }
   finally {

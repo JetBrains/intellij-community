@@ -1987,7 +1987,7 @@
                         serviceImplementation="com.intellij.openapi.client.ClientAppSessionsManager"/>
     <projectService serviceInterface="com.intellij.openapi.client.ClientSessionsManager" open="true"
                     serviceImplementation="com.intellij.openapi.client.ClientProjectSessionsManager"/>
-    <projectService serviceInterface="com.intellij.openapi.fileEditor.history.IdeDocumentHistory" open="true"
+    <projectService serviceInterface="com.intellij.openapi.fileEditor.history.IdeDocumentHistory"
                     serviceImplementation="com.intellij.openapi.fileEditor.history.IdeDocumentHistoryImpl" preload="await"/>
     <applicationService
       serviceInterface="com.intellij.formatting.visualLayer.VirtualFormattingInlaysInfo" open="true"
