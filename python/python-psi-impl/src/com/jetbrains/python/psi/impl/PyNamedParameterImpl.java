@@ -475,7 +475,8 @@ public class PyNamedParameterImpl extends PyBaseElementImpl<PyNamedParameterStub
           if (!(element instanceof PyReferenceExpression || element instanceof PyTargetExpression)) return false;
           if (((PyQualifiedExpression)element).isQualified()) return false;
           List<@Nullable PsiElement> definitions = PyUtil.multiResolveTopPriority(element, resolveContext);
-          return ContainerUtil.all(definitions, e -> e == PyNamedParameterImpl.this);
+          // No definition reaches an unresolved name or a name in unreachable code, and such a name is no usage of the parameter.
+          return !definitions.isEmpty() && ContainerUtil.all(definitions, e -> e == PyNamedParameterImpl.this);
         }
       });
     }

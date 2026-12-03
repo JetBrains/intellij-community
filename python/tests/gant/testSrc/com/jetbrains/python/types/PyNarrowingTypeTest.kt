@@ -1927,6 +1927,32 @@ class PyNarrowingTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class StructuralTypeNarrowing {
     @Test
+    @TestFor(issues = ["PY-94685"])
+    @TestInspections(enableInspections = [PyTypeCheckerInspection::class])
+    fun `a name that no definition reaches is no usage of a parameter`() = test("""
+      class Box: pass
+
+      class T:
+          def flags(self): pass
+
+          def test_a(self):
+              self.helper(Box())
+
+          def helper(self, box):
+              expr = box
+      #       └ TYPE Unknown
+              return box
+              self.flags()
+
+      def g(p):
+          p.real
+          undefined_name.attr
+      #   ^^^^^^^^^^^^^^ ERROR Unresolved reference 'undefined_name'
+      expr = g
+      #└ TYPE def g(p: {real}) -> None
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-94683"])
     @TestInspections(enableInspections = [PyTypeCheckerInspection::class])
     fun `equality after membership in literals of an unannotated parameter`() = test("""
