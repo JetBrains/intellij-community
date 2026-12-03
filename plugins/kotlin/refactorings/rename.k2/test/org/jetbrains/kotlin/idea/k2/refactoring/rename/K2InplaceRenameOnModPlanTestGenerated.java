@@ -743,6 +743,21 @@ public class K2InplaceRenameOnModPlanTestGenerated extends AbstractK2InplaceRena
         runTest("testData/rename/inplace/RenameFromJava.java");
     }
 
+    @TestMetadata("RenameFromJavaGetterOfProperty.java")
+    public void testRenameFromJavaGetterOfProperty() throws Exception {
+        runTest("testData/rename/inplace/RenameFromJavaGetterOfProperty.java");
+    }
+
+    @TestMetadata("RenameFromJavaJvmName.java")
+    public void testRenameFromJavaJvmName() throws Exception {
+        runTest("testData/rename/inplace/RenameFromJavaJvmName.java");
+    }
+
+    @TestMetadata("RenameFromJavaSetterOfProperty.java")
+    public void testRenameFromJavaSetterOfProperty() throws Exception {
+        runTest("testData/rename/inplace/RenameFromJavaSetterOfProperty.java");
+    }
+
     @TestMetadata("SameNameFunctionByImplicitReceiver.kt")
     public void testSameNameFunctionByImplicitReceiver() throws Exception {
         runTest("testData/rename/inplace/SameNameFunctionByImplicitReceiver.kt");

@@ -30,6 +30,10 @@ abstract class AbstractInplaceRenameTest : KotlinLightCodeInsightFixtureTestCase
         super.setUp()
         myFixture.addClass("interface JavaInterface { void foo(); } ")
         myFixture.addFileToProject("KotlinInterface.kt", "interface KotlinInterface")
+        myFixture.addFileToProject(
+            "KotlinPropertyHolder.kt",
+            "class KotlinPropertyHolder { var someField: String? = null; @JvmName(\"jvmFoo\") fun foo() {} }"
+        )
     }
 
     open fun doTest(unused: String) {
