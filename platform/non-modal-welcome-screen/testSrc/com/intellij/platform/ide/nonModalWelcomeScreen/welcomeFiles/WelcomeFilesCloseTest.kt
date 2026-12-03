@@ -289,6 +289,31 @@ internal class WelcomeFilesCloseTest {
   }
 
   @Test
+  fun `a close of both split copies asks once`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    var questionCount = 0
+    TestDialogManager.setTestDialog({ questionCount++; Messages.NO }, disposable)
+    val windows = withContext(Dispatchers.UiWithModelAccess) {
+      val window = manager.currentWindow!!
+      listOf(window, window.split(SwingConstants.VERTICAL, true, file, true)!!)
+    }
+    waitUntil("The file is not open in two windows", timeout = 5.seconds) {
+      withContext(Dispatchers.UiWithModelAccess) { manager.splitters.getAllComposites(file).size == 2 }
+    }
+
+    val closedBoth = withContext(Dispatchers.UiWithModelAccess) {
+      manager.closeFilesWithChecks(windows.map { Pair.create(it.getComposite(file)!!, it) })
+    }
+
+    assertTrue(closedBoth)
+    assertEquals(1, questionCount)
+    assertFalse(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(file) })
+    waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
+  }
+
+  @Test
   fun `the tab menu shows Save File only for a Home file`(): Unit = timeoutRunBlocking {
     markAsWelcomeProject(project, disposable)
     val file = createWelcomeFile()

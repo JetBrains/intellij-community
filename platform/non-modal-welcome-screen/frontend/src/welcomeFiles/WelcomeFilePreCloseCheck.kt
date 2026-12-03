@@ -13,7 +13,9 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 
 /**
- * Asks the user to save each Home file before its tab closes. The check acts only on a file with [ALWAYS_SHOW_MODIFIED_MARKER].
+ * Asks the user to save each Home file before a request closes each tab that shows it.
+ * A request that leaves a split copy of the file open asks nothing.
+ * The check acts only on a file with [ALWAYS_SHOW_MODIFIED_MARKER].
  * The first "Cancel" stops the questions. The files with "Save" and "Don't save" answers before it still get their action.
  * A file stays open without a question while its save dialog is not closed.
  */
@@ -22,7 +24,9 @@ internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
 
   override fun canCloseFiles(files: Collection<VirtualFile>): Boolean = filterFilesToClose(files).size == files.size
 
-  override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> {
+  override fun filterFilesToClose(files: Collection<VirtualFile>): Collection<VirtualFile> = filterFilesToClose(files, emptyMap())
+
+  override fun filterFilesToClose(files: Collection<VirtualFile>, closingTabCounts: Map<VirtualFile, Int>): Collection<VirtualFile> {
     val filesToSave = ArrayList<Pair<Project, VirtualFile>>()
     val filesToDiscard = ArrayList<Pair<Project, VirtualFile>>()
     val filesToKeep = HashSet<VirtualFile>()
@@ -33,8 +37,8 @@ internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
         continue
       }
       val project = findWelcomeProject(file) ?: continue
-      // A split copy closes without a question. The last tab of the file asks.
-      if (FileEditorManagerEx.getInstanceEx(project).splitters.getAllComposites(file).size > 1) {
+      // A request that leaves a split copy open asks nothing. A request with no count closes one tab.
+      if (FileEditorManagerEx.getInstanceEx(project).splitters.getAllComposites(file).size > (closingTabCounts[file] ?: 1)) {
         continue
       }
       if (cancelled || FrontendWelcomeFilesService.getInstance(project).isSaving(file)) {
