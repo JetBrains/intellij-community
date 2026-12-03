@@ -15,13 +15,16 @@ import com.jetbrains.python.psi.impl.references.PyOperatorReference;
 import com.jetbrains.python.psi.resolve.PyResolveContext;
 import com.jetbrains.python.psi.types.PyAnyType;
 import com.jetbrains.python.psi.types.PyClassType;
+import com.jetbrains.python.psi.types.PyCompositeType;
 import com.jetbrains.python.psi.types.PyLiteralType;
+import com.jetbrains.python.psi.types.PyPositionalVariadicType;
 import com.jetbrains.python.psi.types.PyTupleType;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.PyTypedDictType;
 import com.jetbrains.python.psi.types.PyUnionType;
+import com.jetbrains.python.psi.types.PyUnsafeUnionType;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -59,14 +62,14 @@ public class PySubscriptionExpressionImpl extends PyElementImpl implements PySub
       }
       else {
         if (operandType instanceof PyTupleType tupleType) {
+          return getTupleItemType(tupleType, getIndexExpressionPossibleValues(indexExpression, context, Integer.class));
+        }
+        if (isUnionOfTuples(operandType)) {
           List<Integer> indexPossibleValues = getIndexExpressionPossibleValues(indexExpression, context, Integer.class);
-          List<@Nullable PyType> possibleTypes = ContainerUtil.map(indexPossibleValues, index -> {
-            if (!tupleType.isHomogeneous() && index < 0) {
-              index += tupleType.getElementCount();
-            }
-            return tupleType.getElementType(index);
-          });
-          return PyUnionType.unionOrUnknown(possibleTypes);
+          if (!indexPossibleValues.isEmpty()) {
+            return PyTypeUtil.compositeMap(operandType, member ->
+              member instanceof PyTupleType tuple ? getTupleItemType(tuple, indexPossibleValues) : member);
+          }
         }
         if (operandType instanceof PyTypedDictType typedDictType) {
           return typedDictType.isDefinition()
@@ -83,6 +86,28 @@ public class PySubscriptionExpressionImpl extends PyElementImpl implements PySub
       }
     }
     return PyCallExpressionHelper.getCallType(this, context, key);
+  }
+
+  private static @Nullable PyType getTupleItemType(@NotNull PyTupleType tupleType, @NotNull List<Integer> indexPossibleValues) {
+    List<@Nullable PyType> possibleTypes = ContainerUtil.map(indexPossibleValues, index -> {
+      if (!tupleType.isHomogeneous() && index < 0) {
+        index += tupleType.getElementCount();
+      }
+      return tupleType.getElementType(index);
+    });
+    return PyUnionType.unionOrUnknown(possibleTypes);
+  }
+
+  /**
+   * A literal index into `tuple[str, A] | tuple[str, B]` takes each member, as `[1]` gives `A | B`, not every element of both.
+   * A variadic member, as `tuple[int, *tuple[str, ...]]`, has no element at a fixed index, so such a union keeps `__getitem__`.
+   */
+  private static boolean isUnionOfTuples(@Nullable PyType type) {
+    return (type instanceof PyUnionType || type instanceof PyUnsafeUnionType) &&
+           ContainerUtil.all(((PyCompositeType)type).getMembers(), member ->
+             member instanceof PyTupleType tupleType &&
+             !tupleType.isDefinition() &&
+             !ContainerUtil.exists(tupleType.getElementTypes(), elementType -> elementType instanceof PyPositionalVariadicType));
   }
 
   /**

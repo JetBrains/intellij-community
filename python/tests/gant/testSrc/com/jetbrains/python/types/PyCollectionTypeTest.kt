@@ -24,6 +24,36 @@ class PyCollectionTypeTest : PyCodeInsightTestCase() {
   inner class ListSetDictLiterals {
 
     @Test
+    @TestFor(issues = ["PY-94686"])
+    fun `item of a tuple value of a dict literal keeps its type`() = test("""
+      m = {
+          'a': ('x', [1]),
+          'b': ('y', ["s"]),
+      }
+      expr = m['b']
+      #└ TYPE tuple[str, list[int]] | tuple[str, list[str]]
+      expr = m['b'][1]
+      #└ TYPE list[int] | list[str]
+      expr = m['b'][-2]
+      #└ TYPE str
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94686"])
+    fun `literal index into a union of tuples takes each member`() = test("""
+      def f(fixed: tuple[int, str] | tuple[bytes, bool, float], homogeneous: tuple[int, str] | tuple[bytes, ...],
+            variadic: tuple[int, *tuple[str, ...]] | tuple[bytes, bool]):
+          expr = fixed[1]
+      #   └ TYPE str | bool
+          expr = fixed[-1]
+      #   └ TYPE str | float | int
+          expr = homogeneous[0]
+      #   └ TYPE int | bytes
+          expr = variadic[1]
+      #   └ TYPE int | str | bytes | bool
+      """.trimIndent())
+
+    @Test
     fun `list literal types`() = test("""
       expr = []
       # └ TYPE list[Unknown]
