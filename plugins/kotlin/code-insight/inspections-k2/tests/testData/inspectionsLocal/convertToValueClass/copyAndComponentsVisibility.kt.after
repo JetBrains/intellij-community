@@ -1,0 +1,11 @@
+// PROBLEM: Data class can be converted to value class
+// FIX: Convert to value class
+// CHOSEN_OPTION: Generate 'copy' and 'componentN' functions
+// COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+
+value class Session(internal val user: String, public val id: Int, protected val token: String) {
+    internal operator fun component1(): String = user
+    operator fun component2(): Int = id
+    fun copy(user: String = this.user, id: Int = this.id, token: String = this.token): Session =
+        Session(user, id, token)
+}

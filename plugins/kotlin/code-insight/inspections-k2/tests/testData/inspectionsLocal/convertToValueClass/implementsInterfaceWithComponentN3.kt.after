@@ -8,5 +8,4 @@ interface I { operator fun component1(): String = "Hello" }
 value class User(val firstName: String, val lastName: String, private val secret: String): I {
     override operator fun component1(): String = firstName
     operator fun component2(): String = lastName
-    operator fun component3(): String = secret
 }

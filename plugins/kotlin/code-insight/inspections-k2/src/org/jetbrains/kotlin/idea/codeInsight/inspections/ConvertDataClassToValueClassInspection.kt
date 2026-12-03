@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.types.symbol
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -49,7 +50,12 @@ import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 class ConvertDataClassToValueClassInspection :
     KotlinApplicableInspectionBase<KtClass, ConvertDataClassToValueClassInspection.Context>() {
 
-    class Context(val properties: List<Parameter>)
+    /**
+     * @property skippedComponentIndices the indices of the properties that get no `componentN`: a private or protected property,
+     * and a non-public property whose `componentN` would override an inherited function with a body.
+     * An override of an abstract function is never skipped.
+     */
+    class Context(val properties: List<Parameter>, val skippedComponentIndices: Set<Int>)
 
     override fun isAvailableForFile(file: PsiFile): Boolean =
         super.isAvailableForFile(file) &&
@@ -88,10 +94,19 @@ class ConvertDataClassToValueClassInspection :
             .flatMap { it.memberScope.callables }
             .filterIsInstance<KaNamedFunctionSymbol>()
             .filter { it.valueParameters.isEmpty() }
-            .map { it.name.asString() }
+            .groupBy({ it.name.asString() }, { it.modality == KaSymbolModality.ABSTRACT })
+            .mapValues { (_, isAbstract) -> isAbstract.any { it } }
 
         val properties = element.generationParameters { index -> "component${index + 1}" in inheritedNames } ?: return null
-        return Context(properties)
+        val skippedComponentIndices = properties.indices.filterTo(mutableSetOf()) { index ->
+            val visibilityModifier = properties[index].visibilityModifier ?: return@filterTo false
+            when (inheritedNames["component${index + 1}"]) {
+                true -> false
+                false -> true
+                null -> visibilityModifier == KtTokens.PRIVATE_KEYWORD.value || visibilityModifier == KtTokens.PROTECTED_KEYWORD.value
+            }
+        }
+        return Context(properties, skippedComponentIndices)
     }
 
     override fun InspectionManager.createProblemDescriptor(
@@ -122,14 +137,14 @@ class ConvertDataClassToValueClassInspection :
         override fun perform(context: ActionContext, element: KtClass): ModCommand = ModChooseAction(
             KotlinBundle.message("inspection.convert.to.value.class.chooser.title"),
             GeneratedMembers.entries.map {
-                ConvertToValueClassFix(element, elementContext.properties, it)
+                ConvertToValueClassFix(element, elementContext, it)
             },
         )
     }
 
     private class ConvertToValueClassFix(
         element: KtClass,
-        private val properties: List<Parameter>,
+        private val elementContext: Context,
         private val members: GeneratedMembers,
     ) : PsiUpdateModCommandAction<KtClass>(element) {
 
@@ -140,34 +155,31 @@ class ConvertDataClassToValueClassInspection :
             dataKeyword.replaceWithText(KtTokens.VALUE_KEYWORD.value)
 
             val psiFactory = KtPsiFactory(context.project, markGenerated = true)
+            val properties = elementContext.properties
             val hasInheritedMethod = hasInheritedComponentNFunction(properties)
             when (members) {
                 GeneratedMembers.NONE -> {
                     if (!hasInheritedMethod) return
-                    else generateOverrideComponentNFunctions(element, properties, psiFactory)
+                    else generateComponentNFunctions(element, psiFactory) { it.overrideComponentN }
                 }
 
-                GeneratedMembers.COMPONENTS -> properties.forEachIndexed { index, property ->
-                    element.addMemberDeclaration(psiFactory.createFunction(componentFunctionText(index + 1, property)))
-                }
+                GeneratedMembers.COMPONENTS -> generateComponentNFunctions(element, psiFactory) { true }
 
                 GeneratedMembers.COPY -> {
                     element.addMemberDeclaration(psiFactory.createFunction(element.copyFunctionText(properties) ?: return))
-                    if (hasInheritedMethod) generateOverrideComponentNFunctions(element, properties, psiFactory)
+                    if (hasInheritedMethod) generateComponentNFunctions(element, psiFactory) { it.overrideComponentN }
                 }
 
                 GeneratedMembers.COPY_AND_COMPONENTS -> {
-                    properties.forEachIndexed { index, property ->
-                        element.addMemberDeclaration(psiFactory.createFunction(componentFunctionText(index + 1, property)))
-                    }
+                    generateComponentNFunctions(element, psiFactory) { true }
                     element.addMemberDeclaration(psiFactory.createFunction(element.copyFunctionText(properties) ?: return))
                 }
             }
         }
 
-        private fun generateOverrideComponentNFunctions(element: KtClass, properties: List<Parameter>, psiFactory: KtPsiFactory) {
-            properties.forEachIndexed { index, parameter ->
-                if (parameter.overrideComponentN) {
+        private fun generateComponentNFunctions(element: KtClass, psiFactory: KtPsiFactory, filter: (Parameter) -> Boolean) {
+            elementContext.properties.forEachIndexed { index, parameter ->
+                if (index !in elementContext.skippedComponentIndices && filter(parameter)) {
                     element.addMemberDeclaration(psiFactory.createFunction(componentFunctionText(index + 1, parameter)))
                 }
             }

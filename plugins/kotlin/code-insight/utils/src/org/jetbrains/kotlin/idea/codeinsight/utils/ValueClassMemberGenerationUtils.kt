@@ -4,11 +4,21 @@ package org.jetbrains.kotlin.idea.codeinsight.utils
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierType
 
 object ValueClassMemberGenerationUtils {
 
-    data class Parameter(val name: String, val typeText: String, val overrideComponentN: Boolean = false)
+    /**
+     * @property visibilityModifier the explicit non-public visibility of the property, which its `componentN` function gets.
+     */
+    data class Parameter(
+        val name: String,
+        val typeText: String,
+        val overrideComponentN: Boolean = false,
+        val visibilityModifier: String? = null,
+    )
 
     fun KtClass.isFullValueClass(): Boolean =
         isValue() &&
@@ -30,7 +40,8 @@ object ValueClassMemberGenerationUtils {
         return parameters.withIndex().map { (index, parameter) ->
             val name = parameter.nameIdentifier?.text ?: return null
             val typeText = parameter.typeReference?.text ?: return null
-            Parameter(name, typeText, needsOverride(index))
+            val visibilityModifier = parameter.visibilityModifierType()?.takeIf { it != KtTokens.PUBLIC_KEYWORD }?.value
+            Parameter(name, typeText, needsOverride(index), visibilityModifier)
         }
     }
 
@@ -49,6 +60,6 @@ object ValueClassMemberGenerationUtils {
     fun componentFunctionText(index: Int, parameter: Parameter): String {
         val text = "operator fun component$index(): ${parameter.typeText} = ${parameter.name}"
         if (parameter.overrideComponentN) return "override $text"
-        return text
+        return parameter.visibilityModifier?.let { "$it $text" } ?: text
     }
 }
