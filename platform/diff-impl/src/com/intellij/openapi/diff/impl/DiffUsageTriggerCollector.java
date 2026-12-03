@@ -18,23 +18,28 @@ import com.intellij.internal.statistic.service.fus.collectors.CounterUsagesColle
 import com.intellij.internal.statistic.utils.PluginInfo;
 import com.intellij.internal.statistic.utils.PluginInfoDetectorKt;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.Set;
 
 @ApiStatus.Internal
 public final class DiffUsageTriggerCollector extends CounterUsagesCollector {
-  private static final EventLogGroup GROUP = new EventLogGroup("vcs.diff.trigger", 8);
-  private static final StringEventField DIFF_PLACE_FIELD = EventFields.String("diff_place",
-                                                                              List.of(DiffPlaces.DEFAULT, DiffPlaces.CHANGES_VIEW,
-                                                                                      DiffPlaces.VCS_LOG_VIEW, DiffPlaces.COMMIT_DIALOG,
-                                                                                      DiffPlaces.TESTS_FAILED_ASSERTIONS, DiffPlaces.MERGE,
-                                                                                      DiffPlaces.DIR_DIFF, DiffPlaces.EXTERNAL,
-                                                                                     "unknown"));
+  private static final EventLogGroup GROUP = new EventLogGroup("vcs.diff.trigger", 9);
+
+  private static final String UNKNOWN_PLACE = "unknown";
+  private static final String OTHER_PLACE = "other";
+  private static final Set<String> ALLOWED_PLACES = Set.of(DiffPlaces.DEFAULT, DiffPlaces.CHANGES_VIEW,
+                                                           DiffPlaces.VCS_LOG_VIEW, DiffPlaces.COMMIT_DIALOG,
+                                                           DiffPlaces.TESTS_FAILED_ASSERTIONS, DiffPlaces.MERGE,
+                                                           DiffPlaces.DIR_DIFF, DiffPlaces.EXTERNAL, OTHER_PLACE,
+                                                           UNKNOWN_PLACE);
+
+  private static final StringEventField DIFF_PLACE_FIELD =
+    EventFields.String("diff_place", ALLOWED_PLACES.stream().sorted().toList());
+
   private static final EventId2<HighlightPolicy, String> TOGGLE_HIGHLIGHT_POLICY =
     GROUP.registerEvent("toggle.highlight.policy", EventFields.Enum("value", HighlightPolicy.class, value -> value.name()),
                         DIFF_PLACE_FIELD);
@@ -99,6 +104,7 @@ public final class DiffUsageTriggerCollector extends CounterUsagesCollector {
   }
 
   private static @NotNull String getPlaceName(@NonNls @Nullable String place) {
-    return StringUtil.notNullize(place, "unknown");
+    if (place == null) return UNKNOWN_PLACE;
+    return ALLOWED_PLACES.contains(place) ? place : OTHER_PLACE;
   }
 }
