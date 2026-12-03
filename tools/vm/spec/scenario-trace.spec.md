@@ -276,7 +276,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
 - A command line holds no whitespace between its tokens. So a program that a lane reads from a pretty-printed
   suite document stays on one line. The strings of the program keep their text.
   [@test] ../crates/avl-trace/src/protocol/tests.rs (`a_program_from_a_pretty_printed_document_is_written_on_one_line`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_pretty_printed_suite_document_reaches_the_recorder_one_line_per_command`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_pretty_printed_suite_document_reaches_the_recorder_one_line_per_command`)
 
 - The lane waits for an ack after `hello`, `scenario`, `snap` and `done` only. Every other op costs the
   scenario no time.
@@ -388,15 +388,15 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   `lane-run` names the launcher `bazel` and the root `$TEST_UNDECLARED_OUTPUTS_DIR/air-traces`. A bundle does
   not hold the full `idea.log`. That log and the other evidence of a run that is not green go to
   `$TEST_UNDECLARED_OUTPUTS_DIR/lane`, as [the controller spec](lane-controller.spec.md) states under `lane-run`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_bazel_test_roots_the_bundles_in_its_outputs_directory`)
 
 - The lane daemon writes one `call` for each bridge request, and one for each step of a chain after it.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 
 - The lane daemon photographs the first failure of a scenario once, in the span that failed. It attaches the IDE
   dump of a slow step to the span of that step.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_failure_is_photographed_once_in_its_own_span_and_fails_the_spans_it_unwinds`)
 
 - The lane daemon says on its stream when its recorder loses a trace. The causes are a recorder that did not
@@ -405,7 +405,7 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_refused_scenario_gets_no_further_command_and_is_the_failure_of_the_session`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`a_recorder_that_went_away_is_the_failure_of_the_session`)
   [@test] ../crates/avl-guest/src/lane/trace/tests.rs (`only_a_recorder_that_did_not_start_is_a_failure_of_a_quiet_session`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_recorder_that_refuses_the_scenarios_is_one_trace_failure_of_the_stream`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_recorder_that_refuses_the_scenarios_is_one_trace_failure_of_the_stream`)
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`a_trace_failure_of_the_lane_daemon_decodes_and_keeps_its_bytes`)
 
 ### Capture and video

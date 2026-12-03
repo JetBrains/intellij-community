@@ -673,7 +673,7 @@ runtimes and the unpack root of the project. No field of the lane document holds
   `adopt-leftover-junie-sessions` hands each Junie session of the live project to the reset.
   [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`a_refresh_copies_the_wiring_again_only_after_the_account_re_wired`)
   [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`only_the_junie_sessions_of_the_lane_project_are_leftovers`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`the_live_host_ids_refresh_the_wiring_and_hand_the_junie_leftovers_to_the_reset`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/agents.rs (`the_live_host_ids_refresh_the_wiring_and_hand_the_junie_leftovers_to_the_reset`)
 
 - At the end of each iteration, the lane daemon deletes the credential copies of the lane home. This also occurs after
   a failed launch, and always before the verdict. Then it stops the proxy, ends the agent processes of the account, and deletes
@@ -824,8 +824,8 @@ The daemon's half and the IDE's half of supervision are in
   green or that failed an attempt, `lane-run-evidence`. The JUnit XML and the TeamCity messages ignore every `timing`
   and `ideReady` record.
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`a_timing_record_names_its_step_its_duration_and_its_subject`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/bare.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
   [@test] ../crates/avl-guest/src/lane/run/tests.rs (`the_steps_after_the_iteration_are_timing_records_after_the_summary`)
   [@test] ../crates/avl-guest/src/lane/run/tests.rs (`a_run_that_its_rerun_made_green_keeps_the_evidence_of_its_failed_attempt`)
   [@test] ../crates/avl-report/src/teamcity/tests.rs (`the_recorded_stream_renders_its_golden`)
@@ -859,7 +859,7 @@ The daemon's half and the IDE's half of supervision are in
   run starts no further scenario.
   [@test] ../crates/avl-guest/src/lane/watchdog/tests.rs (`an_intruder_that_survives_its_dismissal_expires_the_run_and_kills_the_ide`)
   [@test] ../crates/avl-guest/src/lane/watchdog/tests.rs (`the_kill_comes_before_the_expiry_record_so_a_blocked_stream_does_not_hold_it`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_scenario_past_its_timeout_is_aborted_and_no_later_scenario_starts`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_scenario_past_its_timeout_is_aborted_and_no_later_scenario_starts`)
 
 - The kill ends the IDE run that the last launch started, also when the expiry comes during a relaunch. A launch
   publishes its run as the target, and a quit clears it.
@@ -880,7 +880,7 @@ The daemon's half and the IDE's half of supervision are in
 
 - A step of the lane daemon that is open past 30 s gets the dump of the IDE once, at most four for each run. The dump
   is a file under `slow-steps`, a `slowStep` record, and an attachment of the trace.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
 
 - The dump of the IDE comes from the dump route of the resident plugin, not from the request endpoint of the bridge.
   The resident plugin never unloads, so a step that hangs in a reload of the bridge plugin or of Air gets the dump too.
@@ -1663,9 +1663,9 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   new IDE process on the same context, after the reset of its scenario. The prologue of a suite runs again before the
   reruns of the suite. A note on the run stream names the scenarios, and a note at the end says how many passed. The
   lane daemon of a worker reruns no scenario, so a run of the controller shows each flake.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_scenario_runs_once_more_on_a_recycled_ide_and_its_pass_clears_the_failure`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_scenario_that_fails_twice_stays_failed_after_one_rerun`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_runner_without_a_rerun_reruns_nothing_and_injects_nothing`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/reruns.rs (`a_failed_scenario_runs_once_more_on_a_recycled_ide_and_its_pass_clears_the_failure`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/reruns.rs (`a_scenario_that_fails_twice_stays_failed_after_one_rerun`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/reruns.rs (`a_runner_without_a_rerun_reruns_nothing_and_injects_nothing`)
 
 - No scenario reruns when more than 3 scenarios and suite prologues failed, because that is a break and not a flake.
   No scenario reruns after the watchdog ended the run, on an exhausted isolation, or in the live lane. No scenario
@@ -1673,8 +1673,8 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   scenario of a bare IDE get no rerun. A recycle before the reruns that fails ends the reruns, and a prologue that
   fails ends the reruns of its suite. A note names each, and the failures stay.
   [@test] ../crates/avl-guest/src/lane/rerun/tests.rs (`no_rerun_past_the_limit_after_an_expiry_on_an_exhausted_isolation_in_the_live_lane_or_short_of_budget`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`more_failed_scenarios_than_the_limit_or_too_little_budget_rerun_none`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_recycle_that_fails_before_the_rerun_leaves_the_failure`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/reruns.rs (`more_failed_scenarios_than_the_limit_or_too_little_budget_rerun_none`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/reruns.rs (`a_recycle_that_fails_before_the_rerun_leaves_the_failure`)
 
 - A rerun is a second case of the same id on the run stream. A pass of the rerun takes the failure of the first
   attempt out of the counts of the summary. So a run whose every failure passed on its rerun is green, and `lane-run`
@@ -1697,7 +1697,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   start of the run names each injection. Another value is refused with `lane_run_inject_failure`, and the refusal
   names the part.
   [@test] ../crates/avl-guest/src/lane/rerun/tests.rs (`the_injected_failures_come_from_the_variable_and_a_malformed_one_is_refused`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_scenario_runs_once_more_on_a_recycled_ide_and_its_pass_clears_the_failure`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/reruns.rs (`a_failed_scenario_runs_once_more_on_a_recycled_ide_and_its_pass_clears_the_failure`)
 
 - `lane-run` takes its run directory from `--runtime-root`, then `$AIR_LANE_RUNTIME_ROOT`, then
   `$TEST_TMPDIR/air-lane`. A Bazel `--test_filter` adds selectors, and `$JB_TEST_JUNIT5_FILTERS` adds JUnit5 filters.
@@ -1777,7 +1777,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/window_manager/tests.rs (`an_active_window_message_raises_and_focuses_a_managed_window`)
   [@test] ../crates/avl-guest/src/lane/window_manager/tests.rs (`a_gone_window_with_the_focus_gives_it_to_the_topmost_window_that_takes_it`)
   [@test] ../crates/avl-guest/src/lane/window_manager/tests.rs (`a_raise_moves_the_window_to_the_top_of_the_stack`)
-  [@test] ../crates/avl-guest/src/supervisor/tests.rs (`the_context_environment_is_the_layout_and_the_allowlist`)
+  [@test] ../crates/avl-guest/src/supervisor/supervise/tests.rs (`the_context_environment_is_the_layout_and_the_allowlist`)
 
 - The budget of a `lane-run` is the smaller of `--run-budget-sec` and `$TEST_TIMEOUT` of a Bazel test, less a
   teardown reserve of 180 s. A run that names neither has no budget. A `$TEST_TIMEOUT` that is no whole number is
@@ -1791,7 +1791,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   gets the cut deadline as `timeoutMs`. A reset that fails gets no recycle that cannot end inside the budget left, and
   each scenario left is skipped with the reason.
   [@test] ../crates/avl-guest/src/lane/watchdog/tests.rs (`the_run_budget_caps_every_deadline_and_ends_the_run_as_run_budget_timeout`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_part_deadline_is_cut_to_the_budget_left`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_part_deadline_is_cut_to_the_budget_left`)
   [@test] ../crates/avl-guest/src/lane/recycle/tests.rs (`a_recycle_that_cannot_fit_the_budget_skips_the_scenarios_left`)
 
 - A monitor thread of `lane-run` writes a hang report on the standard error every 3 minutes. The report names the
@@ -1966,76 +1966,76 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`an_undocumented_suite_fails_as_unsupported_with_its_reason`)
 
 - The prologue of a suite attaches the Agent Spawner to the Cloud agent of its fixtures. A suite without one detaches it.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_with_a_cloud_agent_attaches_the_spawner_to_its_key_and_runs`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_with_a_local_agent_detaches_the_spawner_and_runs`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/agents.rs (`a_suite_with_a_cloud_agent_attaches_the_spawner_to_its_key_and_runs`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/agents.rs (`a_suite_with_a_local_agent_detaches_the_spawner_and_runs`)
 
 - A suite with two Cloud agents, or with one that is not controlled, fails as one container `lane_document`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_with_two_cloud_agents_or_an_uncontrolled_one_is_refused_before_any_request`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/agents.rs (`a_suite_with_two_cloud_agents_or_an_uncontrolled_one_is_refused_before_any_request`)
 
 - The host ids `refresh-live-wiring` and `adopt-leftover-junie-sessions` run in a live lane only. A suite of another
   lane that runs one in its program or its prologue fails as one container `lane_document`. It fails before its first
   request, and the refusal names the word.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_that_runs_a_live_host_id_outside_the_live_lane_is_refused_before_any_request`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/agents.rs (`a_suite_that_runs_a_live_host_id_outside_the_live_lane_is_refused_before_any_request`)
 
 - The program runner runs each scenario of each selected document. A reset runs before the scenario and after it.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 
 - A suite whose document does not fit its vocabulary fails its prologue as one container failure. A document without
   its reset, or without the bridge requests of a story fixture, fails it too.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_without_its_bridge_requests_fails_its_prologue`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_suite_without_its_bridge_requests_fails_its_prologue`)
 
 - The prologue of a suite clears the registry fault and resets the managed agents of the lane, in sorted order.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 
 - A suite whose fixtures start with installed managed agents states `managedAgentInstall`, one bridge request. The
   prologue sends it once, after the managed-agent baseline. An answer other than null fails the suite as `lane_reset`.
   A suite with such a fixture and no request fails as `lane_document`, and a bare suite states none.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_installs_its_managed_agents_once_after_the_baseline`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_install_and_a_missing_install_request_fail_the_suite`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/install.rs (`a_suite_installs_its_managed_agents_once_after_the_baseline`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/install.rs (`a_failed_install_and_a_missing_install_request_fail_the_suite`)
   [@test] ../crates/avl-wire/src/program/tests.rs (`the_managed_agent_install_is_read_verbatim_and_a_bare_suite_states_none`)
 
 - The reset after a failed scenario of a suite with `managedAgentInstall` sends the managed-agent baseline again. It
   sends `ResetManagedAgents`, then the install, after the reset in the IDE. A green scenario sends neither. A baseline
   that does not hold is a reset that does not hold. So the IDE is recycled, and the reset and the baseline run again.
   The runner does not verify the installed state, because no lifecycle request asks the IDE for it.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_suite_installs_its_managed_agents_once_after_the_baseline`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_scenario_restores_the_managed_agent_baseline_in_its_reset_after`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_baseline_after_a_failed_scenario_recycles_the_ide_through_the_isolation`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/install.rs (`a_suite_installs_its_managed_agents_once_after_the_baseline`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/install.rs (`a_failed_scenario_restores_the_managed_agent_baseline_in_its_reset_after`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/install.rs (`a_failed_baseline_after_a_failed_scenario_recycles_the_ide_through_the_isolation`)
 
 - A story scenario prepares the IDE in one chain of the bridge requests of its document. The terminal tabs after the
   chain are the value `terminalBaseline`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 
 - An IDE id is one bridge request `<kind>/<id>`. It holds the arguments in camel case, the values it takes, and
   `timeoutMs`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 
 - The transport of an IDE id waits its deadline, 10 s and the grace of the bridge. A request without an answer
   then fails its scenario, and the failure names the instruction.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`an_instruction_past_its_deadline_fails_and_is_named`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`an_instruction_past_its_deadline_fails_and_is_named`)
 
 - An id that takes a value that no earlier instruction answered fails its scenario. The failure names the value and
   the instruction.
   [@test] ../crates/avl-guest/src/lane/values/tests.rs (`a_request_gets_the_values_it_takes_and_a_missing_one_is_named`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_missing_take_fails_the_scenario_with_the_sentence_of_the_host`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_missing_take_fails_the_scenario_with_the_sentence_of_the_host`)
 
 - An authored part gets the values it takes in one `values` object, and it answers exactly the values it declares.
   Its notes and its metrics go into the `report` of the `testFinished` of its scenario.
   [@test] ../crates/avl-guest/src/lane/values/tests.rs (`a_part_takes_and_answers_exactly_its_declared_values`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`an_authored_part_passes_its_values_and_reports_its_notes`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`an_authored_part_passes_its_values_and_reports_its_notes`)
 
 - A failed part answers no report. A performance body rewrites `air-performance.json` in the artifacts of its part
   after each metric. So the verb reads that file after a failed part, and its numbers go into the same `report`. The
   IJ Perf file of the series then holds them too.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_part_reports_the_metrics_of_its_performance_file`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_part_that_answered_reports_no_metric_of_its_performance_file`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_failed_part_reports_the_metrics_of_its_performance_file`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_part_that_answered_reports_no_metric_of_its_performance_file`)
 
 - A body aborts its scenario when the lane cannot give a precondition. The bridge marks that failure `aborted`. The
   scenario then ends as `ABORTED`, and the run counts it as skipped. The after reset still runs. A failure without
   the mark ends as `FAILED`.
   [@test] ../crates/avl-bridge/src/failure/tests.rs (`a_failure_marked_aborted_decodes_as_an_abort_and_an_unmarked_one_does_not`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`an_authored_part_that_aborts_its_scenario_finishes_as_aborted_and_counts_as_skipped`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_part_reports_the_metrics_of_its_performance_file`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`an_authored_part_that_aborts_its_scenario_finishes_as_aborted_and_counts_as_skipped`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_failed_part_reports_the_metrics_of_its_performance_file`)
 
 - A run of the lane daemon takes the recorded sessions that `AIR_UI_REAL_SESSION_LOGS` names on the host. Each entry is
   an `events.jsonl` or a thread directory that holds one, and the path separator divides the entries. The label of a
@@ -2063,16 +2063,16 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   none. A scenario names the runner values that it needs in `requiresRunnerValues`. When the runner does not have one
   of them, the scenario is `testSkipped` before its reset. The reason is
   `scenario '<name>' never ran: the runner has no value '<value>'`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`the_recorded_sessions_are_the_runner_value_of_a_part_that_takes_them`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_scenario_that_requires_an_absent_runner_value_is_skipped_before_its_reset`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`the_recorded_sessions_are_the_runner_value_of_a_part_that_takes_them`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_scenario_that_requires_an_absent_runner_value_is_skipped_before_its_reset`)
   [@test] ../crates/avl-wire/src/program/tests.rs (`a_required_runner_value_is_one_of_the_runner_answers`)
 
 - After each part of an authored program, and before its `restart-ide` or `reload-air`, the verb lists the trace
   attachments that the IDE queued. It fetches each listed id at once. Each still, capture or file goes to the span of the instruction as a
   named attachment. The run log notes a count of dropped stills and each fetch that fails, and neither fails the
   part.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`an_authored_part_files_the_stills_and_the_captures_that_the_ide_queued`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`the_recycle_proof_recycles_once_and_resets_the_replacement_on_a_new_pid`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`an_authored_part_files_the_stills_and_the_captures_that_the_ide_queued`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`the_recycle_proof_recycles_once_and_resets_the_replacement_on_a_new_pid`)
 
 - The verb reads the list in the shape of the IDE side. It refuses an unknown field, and an id that is no path
   segment.
@@ -2081,24 +2081,24 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - A failed scenario has a typed failure. The type is the class of the failure in the IDE, and the detail is its
   stack and its causes.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_failed_slow_instruction_is_typed_photographed_and_dumped`)
 
 - A reset that does not hold recycles the IDE on its context, and the reset runs again. The scenario then runs on
   the new IDE.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_dirty_reset_recycles_once_and_the_scenario_passes_on_a_new_pid`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_dirty_reset_recycles_once_and_the_scenario_passes_on_a_new_pid`)
   [@test] ../crates/avl-guest/src/lane/recycle/tests.rs (`a_dirty_reset_recycles_once_and_the_next_reset_holds`)
 
 - A run has a budget of three recycles. Each scenario after the budget is `testSkipped` with the reason
   `scenario '<name>' never ran: <reason>`.
   [@test] ../crates/avl-guest/src/lane/recycle/tests.rs (`the_fourth_dirty_reset_exhausts_the_budget_of_three_recycles`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`resets_that_never_hold_spend_the_budget_and_skip_the_rest`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`resets_that_never_hold_spend_the_budget_and_skip_the_rest`)
 
 - The host action `recycle-through-failed-reset` proves the recycle. It fails the next reset on purpose, so the IDE
   recycles and the reset runs again on the replacement. The action fails unless that reset passed on a new IDE
   process that answers the bridge. The proof spends no recycle of the run. An authored program may run this action,
   `restart-ide` and `reload-air`, and no other host id.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`the_recycle_proof_recycles_once_and_resets_the_replacement_on_a_new_pid`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_recycle_that_keeps_the_ide_process_fails_the_proof`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`the_recycle_proof_recycles_once_and_resets_the_replacement_on_a_new_pid`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_recycle_that_keeps_the_ide_process_fails_the_proof`)
 
 - The host action `reload-air` reloads Air in place, and the IDE keeps its process. The verb reads the bridge digest
   from the lifecycle first. It posts the reload of `com.intellij.air` to the resident route, with no staged directory,
@@ -2107,12 +2107,12 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   nothing, because the next part counts them.
   [@test] ../crates/avl-guest/src/lane/reload/tests.rs (`a_reload_of_air_waits_for_the_same_bridge_plugin_and_counts_no_loader`)
   [@test] ../crates/avl-guest/src/lane/reload/tests.rs (`a_reload_of_air_that_did_not_complete_fails_with_its_reason`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_reload_of_air_runs_between_two_parts_on_the_same_ide`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_reload_of_air_runs_between_two_parts_on_the_same_ide`)
 
 - A suite document may state `launch: {profile: "bare", key: <launch key>}`. Such a suite runs after the suites of
   the shared IDE, on an IDE of its own. The verb quits the IDE of the lane and launches a bare IDE on a fresh context of
   the launch key. The next run launches the IDE of the lane again on its context.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/bare.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
 
 - The profile is a word of the verb, and `launch` has no third field, so a document of another profile does not parse.
   The launch key is a name of lowercase letters, digits and dashes. A bare suite runs an authored program and no host
@@ -2164,24 +2164,24 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   its facts. Its log slice starts at the first byte of the fresh log, so it holds the records of the start-up.
   [@test] ../crates/avl-guest/src/lane/readiness/tests.rs (`the_readiness_of_a_bare_ide_sends_no_request_of_the_bridge`)
   [@test] ../crates/avl-guest/src/lane/watchdog/tests.rs (`a_quiet_hold_sends_the_ide_no_probe_and_no_dump`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/bare.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
 
 - A bare IDE that does not get ready fails its suite as one container failure `lane_launch`.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_bare_ide_that_does_not_get_ready_fails_its_suite_and_the_lane_takes_its_ide_back`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/bare.rs (`a_bare_ide_that_does_not_get_ready_fails_its_suite_and_the_lane_takes_its_ide_back`)
 
 - An instruction that answers `attachments` gets each file attached to the trace of its scenario. The text of each file
   goes into the run log.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/bare.rs (`a_bare_suite_runs_last_on_its_own_ide_and_its_one_request_is_its_instruction`)
 
 - `restart-ide` performs the file operations of `whileDown` while the IDE is down, and it answers `whileDownReads`.
   It then states the fixture to the new IDE.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_restart_performs_while_down_and_states_the_fixture_again`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_restart_performs_while_down_and_states_the_fixture_again`)
   [@test] ../crates/avl-guest/src/lane/host_ids/tests.rs (`a_restart_performs_while_down_and_answers_the_reads`)
 
 - A relaunch for `restart-ide` launches as `restart-<n>`, and a recycle launches as `recycle-<n>`. Its line in the run
   log names the cause.
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_restart_performs_while_down_and_states_the_fixture_again`)
-  [@test] ../crates/avl-guest/src/lane/program/tests.rs (`a_dirty_reset_recycles_once_and_the_scenario_passes_on_a_new_pid`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_restart_performs_while_down_and_states_the_fixture_again`)
+  [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_dirty_reset_recycles_once_and_the_scenario_passes_on_a_new_pid`)
 
 - The registry host ids hold, fail and release a package download, and they count the package requests after a mark.
   [@test] ../crates/avl-guest/src/lane/host_ids/tests.rs (`the_registry_ids_arm_hold_release_and_check_the_package_fault`)

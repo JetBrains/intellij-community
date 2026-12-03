@@ -550,3 +550,6 @@ fn finish_failed_to_start(system: &dyn System, root: &Path, current: &RunState, 
     clear_active(root, &current.run_id);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

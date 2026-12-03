@@ -196,3 +196,6 @@ pub(crate) fn normalized_exit_code(code: Option<i32>, signal: Option<&str>) -> i
         None => 255,
     }
 }
+
+#[cfg(test)]
+mod tests;
