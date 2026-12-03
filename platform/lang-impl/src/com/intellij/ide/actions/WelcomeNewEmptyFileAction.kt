@@ -222,21 +222,30 @@ fun askSaveWelcomeFiles(files: List<VirtualFile>, project: Project): Int {
 /**
  * Copies the Home [files] to a target the user selects, then closes and deletes them.
  * One file gets the save dialog. Several files get a directory chooser and keep their names.
+ * Each dialog starts in [startDirectory], or in the user home.
  * Returns false when the user cancels the dialog. Then nothing changes.
  */
 @ApiStatus.Internal
-fun saveWelcomeFilesOnClose(project: Project, files: List<VirtualFile>): Boolean {
+fun saveWelcomeFilesOnClose(project: Project, files: List<VirtualFile>, startDirectory: Path? = null): Boolean {
   val file = files.singleOrNull()
-  return if (file != null) doSaveFileOnExit(project, file) else doSaveFilesOnExit(project, files)
+  return if (file != null) doSaveFileOnExit(project, file, startDirectory) else doSaveFilesOnExit(project, files, startDirectory)
 }
 
 /**
  * Shows the save dialog and copies the Home [file] to the target. Then it opens the target and deletes [file].
+ * The dialog starts in [startDirectory], or in the user home.
+ * [openTarget] opens the target in place of an editor of [project]. A caller gives it when another project must show the target.
  * Returns false when the user cancels the dialog. Nothing is copied when [file] is deleted before the copy starts.
  */
 @ApiStatus.Internal
-fun saveWelcomeFileAs(project: Project, file: VirtualFile, closeCurrentTab: Boolean): Boolean {
-  val targetFile = showSaveFileDialog(project, file) ?: return false
+fun saveWelcomeFileAs(
+  project: Project,
+  file: VirtualFile,
+  closeCurrentTab: Boolean,
+  startDirectory: Path? = null,
+  openTarget: ((VirtualFile) -> Unit)? = null,
+): Boolean {
+  val targetFile = showSaveFileDialog(project, file, startDirectory) ?: return false
 
   ApplicationManager.getApplication().invokeLater(
     {
@@ -258,7 +267,7 @@ fun saveWelcomeFileAs(project: Project, file: VirtualFile, closeCurrentTab: Bool
             if (closeCurrentTab) {
               closeAllEditors(fileEditorManager, file)
             }
-            fileEditorManager.openFile(targetFile)
+            if (openTarget == null) fileEditorManager.openFile(targetFile) else openTarget(targetFile)
 
             IdeDocumentHistory.getInstance(project).includeCurrentPlaceAsChangePlace()
 
@@ -270,8 +279,8 @@ fun saveWelcomeFileAs(project: Project, file: VirtualFile, closeCurrentTab: Bool
   return true
 }
 
-private fun doSaveFileOnExit(project: Project, file: VirtualFile): Boolean {
-  val targetFile = showSaveFileDialog(project, file) ?: return false
+private fun doSaveFileOnExit(project: Project, file: VirtualFile, startDirectory: Path?): Boolean {
+  val targetFile = showSaveFileDialog(project, file, startDirectory) ?: return false
 
   ApplicationManager.getApplication().runWriteAction(Runnable {
     writeFile(FileDocumentManager.getInstance(), file, targetFile)
@@ -282,20 +291,21 @@ private fun doSaveFileOnExit(project: Project, file: VirtualFile): Boolean {
   return true
 }
 
-private fun showSaveFileDialog(project: Project, file: VirtualFile): VirtualFile? {
+private fun showSaveFileDialog(project: Project, file: VirtualFile, startDirectory: Path?): VirtualFile? {
   val descriptor = FileSaverDescriptor(IdeBundle.message("dialog.title.save.as"), IdeBundle.message("label.choose.target.file"))
   file.extension?.let { descriptor.withExtensionFilter(it) }
   val dialog = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project)
 
-  val fileWrapper = dialog.save(Path.of(SystemProperties.getUserHome()), file.name)
+  val fileWrapper = dialog.save(startDirectory ?: Path.of(SystemProperties.getUserHome()), file.name)
 
   return fileWrapper?.getVirtualFile(true) // DOTO: slowOps
 }
 
-private fun doSaveFilesOnExit(project: Project, files: List<VirtualFile>): Boolean {
+private fun doSaveFilesOnExit(project: Project, files: List<VirtualFile>, startDirectory: Path?): Boolean {
+  val start = startDirectory?.let { VfsUtil.findFile(it, true) } ?: VfsUtil.getUserHomeDir()
   val targetDir = FileChooserFactory.getInstance()
     .createFileChooser(FileChooserDescriptorFactory.singleDir(), project, null)
-    .choose(project, VfsUtil.getUserHomeDir())
+    .choose(project, start)
     .firstOrNull() ?: return false
 
   ApplicationManager.getApplication().runWriteAction(Runnable {

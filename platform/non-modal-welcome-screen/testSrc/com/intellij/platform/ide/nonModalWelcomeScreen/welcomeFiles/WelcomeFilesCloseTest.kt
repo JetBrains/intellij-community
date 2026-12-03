@@ -2,6 +2,7 @@
 package com.intellij.platform.ide.nonModalWelcomeScreen.welcomeFiles
 
 import com.intellij.ide.actions.WelcomeFilesRootType
+import com.intellij.ide.actions.saveWelcomeFileAs
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.scratch.ScratchFileService
 import com.intellij.ide.vfs.rpcId
@@ -411,6 +412,30 @@ internal class WelcomeFilesCloseTest {
     assertTrue(file.isValid)
   }
 
+  @Test
+  fun `the save dialog starts in the given directory, and the caller opens the target`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    val startDirectory = tempDirFixture.get()
+    val target = startDirectory.resolve("saved.txt")
+    val shownDirectories = ArrayList<Path?>()
+    replaceSaveDialog(target) { shownDirectories += it }
+    val openedTarget = CompletableDeferred<VirtualFile>()
+
+    val saved = withContext(Dispatchers.EDT) {
+      saveWelcomeFileAs(project, file, closeCurrentTab = true, startDirectory = startDirectory) { openedTarget.complete(it) }
+    }
+
+    assertTrue(saved)
+    assertEquals(listOf<Path?>(startDirectory), shownDirectories)
+    val targetFile = openedTarget.await()
+    createdFiles.add(targetFile)
+    assertEquals(target, targetFile.toNioPath())
+    waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
+    assertFalse(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(targetFile) }, "The caller opens the target")
+  }
+
   private suspend fun createWelcomeFile(): VirtualFile {
     val file = edtWriteAction {
       WelcomeFilesRootType.Util.instance.findFile(project, "Untitled.txt", ScratchFileService.Option.create_new_always)
@@ -458,6 +483,25 @@ internal class WelcomeFilesCloseTest {
           override fun save(baseDir: Path?, filename: String?): VirtualFileWrapper? {
             onShow(filename.orEmpty())
             return null
+          }
+        }
+      }
+    }
+    ApplicationManager.getApplication().replaceService(FileChooserFactory::class.java, factory, disposable)
+  }
+
+  /**
+   * Replaces the save dialog with a dialog that calls [onShow] with its start directory and selects [target].
+   */
+  private fun replaceSaveDialog(target: Path, onShow: (Path?) -> Unit) {
+    val factory = object : FileChooserFactoryImpl() {
+      override fun createSaveFileDialog(descriptor: FileSaverDescriptor, project: Project?): FileSaverDialog {
+        return object : FileSaverDialog {
+          override fun save(baseDir: VirtualFile?, filename: String?): VirtualFileWrapper = save(baseDir?.toNioPath(), filename)
+
+          override fun save(baseDir: Path?, filename: String?): VirtualFileWrapper {
+            onShow(baseDir)
+            return VirtualFileWrapper(target.toFile())
           }
         }
       }
