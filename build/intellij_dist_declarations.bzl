@@ -262,8 +262,7 @@ def _launcher_files(launcher, platform):
 
     - `LinuxDistributionBuilder.addNativeLauncher` places `bin/<base>`.
     - `MacDistributionBuilder.layoutMacApp` places `MacOS/<base>`, and `layoutMacCli` places `bin/<base>` for a language
-      server. A dev home starts through `bin`, so macOS always gets `bin/<base>`. An app also gets `MacOS/<base>`,
-      which the restarter starts.
+      server.
     - `WindowsDistributionBuilder.patchLauncher` writes the GUI launcher `bin/<base>64.exe` and the console launcher
       `bin/<base>.exe`, each one when its flag is set. A language server adds no `64`.
 
@@ -283,9 +282,7 @@ def _launcher_files(launcher, platform):
         if launcher.windows_console:
             launchers.append((directory + "xplat-launcher-win-con.exe", "bin/%s.exe" % base))
     else:
-        launchers.append((directory + "xplat-launcher", "bin/" + base))
-        if parts.os == "darwin" and not launcher.language_server:
-            launchers.append((directory + "xplat-launcher", "MacOS/" + base))
+        launchers.append((directory + "xplat-launcher", _posix_launcher(launcher, parts.os)))
     license = _LAUNCHER_REPOSITORY + "license/xplat-launcher-third-party-licenses.html"
 
     # `copyDeclaredDistFiles`: a copy of the launcher under another name, such as `bin/remote-dev-server`, with a copy of
@@ -365,12 +362,21 @@ def _launch_destinations(plan, os):
         frontend_vm_options = "bin/" + frontend_vmoptions[os] if frontend_vmoptions else None,
     )
 
+def _posix_launcher(launcher, os):
+    """The native launcher of a home of macOS or Linux: `MacOS/<base>` of a macOS app, else `bin/<base>`.
+
+    `launcher` is the `launch.launcher` struct of a plan. A language server on macOS keeps `bin`, as `layoutMacCli` does.
+    """
+    if os == "darwin" and not launcher.language_server:
+        return "MacOS/" + launcher.base_file_name
+    return "bin/" + launcher.base_file_name
+
 def _launcher_destinations(launcher):
     """The destination of the native launcher that a launch target starts, for each OS token.
 
-    `launcher` is the `launch.launcher` struct of a plan. macOS and Linux start `bin/<base>`, which every home of these
-    OSes has. Windows starts the console launcher, so `bazel run` keeps a console. A product without one starts its GUI
-    launcher.
+    `launcher` is the `launch.launcher` struct of a plan. macOS and Linux start the launcher of `_posix_launcher`, the one
+    that production places. Windows starts the console launcher, so `bazel run` keeps a console. A product without one
+    starts its GUI launcher.
     """
     base = launcher.base_file_name
     if launcher.windows_console:
@@ -379,7 +385,7 @@ def _launcher_destinations(launcher):
         windows = "bin/%s.exe" % (base if launcher.language_server else base + "64")
     else:
         fail("The launcher '%s' has no Windows launcher" % base)
-    return {"darwin": "bin/" + base, "linux": "bin/" + base, "windows": windows}
+    return {"darwin": _posix_launcher(launcher, "darwin"), "linux": _posix_launcher(launcher, "linux"), "windows": windows}
 
 def _env_var_base_name(launch, program_args):
     """The base of the variables that the native launcher reads for a row with `program_args`.
