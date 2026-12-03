@@ -6,7 +6,9 @@ import com.intellij.collaboration.async.childScope
 import com.intellij.collaboration.snippets.PathHandlingMode
 import com.intellij.collaboration.snippets.PathHandlingMode.Companion.getFileNameExtractor
 import com.intellij.ide.BrowserUtil
+import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationListener
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
@@ -16,7 +18,6 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.openapi.vcs.VcsNotifier
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.isFile
 import com.intellij.platform.ide.progress.withBackgroundProgress
@@ -43,6 +44,7 @@ import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabThrowableUtil
 import org.jetbrains.plugins.gitlab.util.GitLabBundle.message
+import org.jetbrains.plugins.gitlab.util.GitLabNotifications
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics.SnippetAction.CREATE_CANCEL
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics.SnippetAction.CREATE_CREATED
 import org.jetbrains.plugins.gitlab.util.GitLabStatistics.SnippetAction.CREATE_ERRORED
@@ -102,10 +104,12 @@ internal class GitLabSnippetService(private val project: Project, private val se
       catch (e: Exception) {
         logSnippetActionExecuted(project, CREATE_ERRORED)
 
-        VcsNotifier.getInstance(project)
-          .notifyError(GL_NOTIFICATION_CREATE_SNIPPET_ERROR,
-                       message("snippet.create.action.error.title"),
-                       GitLabThrowableUtil.localizedMessageOrClassName(e))
+        NotificationGroupManager.getInstance().getNotificationGroup(GitLabNotifications.GROUP_ID)
+          .createNotification(message("snippet.create.action.error.title"),
+                              GitLabThrowableUtil.localizedMessageOrClassName(e),
+                              NotificationType.ERROR)
+          .setDisplayId(GL_NOTIFICATION_CREATE_SNIPPET_ERROR)
+          .notify(project)
       }
     }
   }
@@ -187,11 +191,13 @@ internal class GitLabSnippetService(private val project: Project, private val se
 
     if (data.isOpenInBrowser) return
 
-    VcsNotifier.getInstance(project)
-      .notifyMinorInfo(GL_NOTIFICATION_CREATE_SNIPPET_SUCCESS,
-                       message("snippet.create.action.success.title"),
-                       HtmlChunk.link(url, message("snippet.create.action.success.description")).toString())
+    NotificationGroupManager.getInstance().getNotificationGroup(GitLabNotifications.MINOR_GROUP_ID)
+      .createNotification(message("snippet.create.action.success.title"),
+                          HtmlChunk.link(url, message("snippet.create.action.success.description")).toString(),
+                          NotificationType.INFORMATION)
+      .setDisplayId(GL_NOTIFICATION_CREATE_SNIPPET_SUCCESS)
       .setListener(NotificationListener.UrlOpeningListener(false))
+      .notify(project)
   }
 
   /**

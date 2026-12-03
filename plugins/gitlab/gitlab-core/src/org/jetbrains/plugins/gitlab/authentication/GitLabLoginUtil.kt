@@ -7,6 +7,8 @@ import com.intellij.collaboration.auth.ui.login.TokenLoginInputPanelFactory
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.passwordSafe.PasswordSafe
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -16,7 +18,6 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.openapi.vcs.VcsNotifier
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.util.asSafely
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -37,6 +38,7 @@ import org.jetbrains.plugins.gitlab.authentication.ui.YesNoCancelWithOptionsDial
 import org.jetbrains.plugins.gitlab.notification.GitLabNotificationIds
 import org.jetbrains.plugins.gitlab.ui.util.GitLabPluginProjectScopeProvider
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
+import org.jetbrains.plugins.gitlab.util.GitLabNotifications
 import java.awt.Component
 import java.util.concurrent.CancellationException
 import javax.swing.JComponent
@@ -385,9 +387,10 @@ object GitLabLoginUtil {
       Messages.showErrorDialog(project, message, dialogTitle)
     }
     else {
-      VcsNotifier.getInstance(project).notifyError(GitLabNotificationIds.GL_NOTIFICATION_LOGIN_FAILED,
-                                                   GitLabBundle.message("account.login.failed.notification.title"),
-                                                   message)
+      NotificationGroupManager.getInstance().getNotificationGroup(GitLabNotifications.GROUP_ID)
+        .createNotification(GitLabBundle.message("account.login.failed.notification.title"), message, NotificationType.ERROR)
+        .setDisplayId(GitLabNotificationIds.GL_NOTIFICATION_LOGIN_FAILED)
+        .notify(project)
     }
   }
 
