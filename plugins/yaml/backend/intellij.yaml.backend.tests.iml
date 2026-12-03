@@ -63,7 +63,6 @@
     <orderEntry type="module" module-name="intellij.properties.backend.psi" scope="TEST" />
     <orderEntry type="module" module-name="intellij.sh.plugin.main" scope="TEST" />
     <orderEntry type="module" module-name="intellij.json.networknt.wrapper" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" scope="TEST" />
     <orderEntry type="module" module-name="intellij.yaml.syntax" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.syntax.psi" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.syntax" scope="TEST" />
@@ -78,6 +77,7 @@
     <orderEntry type="module" module-name="intellij.json.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.json.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.yaml.plugin" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.assertj.core" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.yaml.backend" />
 </module>

@@ -164,7 +164,6 @@ jvm_library(
         "//plugins/properties/properties-psi-impl:backend-psi",
         "//plugins/sh/plugin:plugin-main",
         "//json/networknt.wrapper",
-        "//libraries/junit4",
         "//plugins/yaml/syntax",
         "//platform/syntax/syntax-psi:psi",
         "//platform/syntax/syntax-api:syntax",
@@ -174,6 +173,7 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//json/backend/tests/testFramework",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.yaml.backend.tests` end

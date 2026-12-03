@@ -1,17 +1,28 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.yaml.highlighting
 
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.yaml.inspections.YAMLUnusedAnchorInspection
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class YamlSuppressInspectionTest: BasePlatformTestCase() {
+@TestApplication
+class YamlSuppressInspectionTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  override fun setUp() {
-    super.setUp()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(YAMLUnusedAnchorInspection::class.java)
   }
 
+  @Test
   fun testInspectionSuppressedByComment() {
     myFixture.configureByText("test.yaml", """
       someKey: <warning descr="Anchor unusedAnchor is never used">&unusedAnchor</warning>
@@ -27,6 +38,7 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
   
+  @Test
   fun testInspectionSuppressedByCommentInNested() {
     myFixture.configureByText("test.yaml", """
       someKey: <warning descr="Anchor unusedAnchor is never used">&unusedAnchor</warning>
@@ -42,6 +54,7 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
   
+  @Test
   fun testInspectionSuppressedByTopFileComment() {
     myFixture.configureByText("test.yaml", """
       #file: noinspection YAMLUnusedAnchor
@@ -55,6 +68,7 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
 
+  @Test
   fun testInspectionSuppressedByCommentQuickFix() {
     myFixture.configureByText("test.yaml", """
       someKey: &unusedAnchor
@@ -81,6 +95,7 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testSuppressInNested() {
     myFixture.configureByText("test.yaml", """
       someKey: &unusedAnchor
@@ -102,9 +117,10 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
             anotherKey: &suppressedUnusedAnchor
     """.trimIndent())
     val highligted = myFixture.doHighlighting().map { it.text }
-    UsefulTestCase.assertContainsElements(highligted, "&unusedAnchor")
-    UsefulTestCase.assertDoesntContain(highligted, "&suppressedUnusedAnchor")
+    assertThat(highligted).contains("&unusedAnchor")
+    assertThat(highligted).doesNotContain("&suppressedUnusedAnchor")
   } 
+  @Test
   fun testSuppressInNestedExisting() {
     myFixture.configureByText("test.yaml", """
       someKey: &unusedAnchor
@@ -127,10 +143,11 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
             anotherKey: &suppressedUnusedAnchor
     """.trimIndent())
     val highligted = myFixture.doHighlighting().map { it.text }
-    UsefulTestCase.assertContainsElements(highligted, "&unusedAnchor")
-    UsefulTestCase.assertDoesntContain(highligted, "&suppressedUnusedAnchor")
+    assertThat(highligted).contains("&unusedAnchor")
+    assertThat(highligted).doesNotContain("&suppressedUnusedAnchor")
   } 
   
+  @Test
   fun testSuppressInFile() {
     myFixture.configureByText("test.yaml", """
       someKey: &unusedAnchor
@@ -154,6 +171,7 @@ class YamlSuppressInspectionTest: BasePlatformTestCase() {
     myFixture.testHighlighting()
   }  
   
+  @Test
   fun testSuppressInFileExisting() {
     myFixture.configureByText("test.yaml", """
       #file: noinspection SomeInspection

@@ -6,9 +6,10 @@ import com.intellij.json.codeinsight.JsonStandardComplianceInspection
 import com.intellij.lang.Language
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.impl.TrailingSpacesStripper
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil
@@ -16,34 +17,55 @@ import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parents
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.testFramework.fixtures.InjectionTestFixture
 import com.intellij.testFramework.fixtures.injectionForHost
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.asSafely
 import com.jetbrains.jsonSchema.JsonSchemaHighlightingTestFixture.Companion.registerJsonSchema
-import junit.framework.TestCase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 import org.intellij.plugins.intelliLang.inject.InjectLanguageAction
 import org.intellij.plugins.intelliLang.inject.UnInjectLanguageAction
 import org.jetbrains.concurrency.collectResults
 import org.jetbrains.concurrency.runAsync
 import org.jetbrains.yaml.psi.impl.YAMLScalarImpl
 import org.jetbrains.yaml.smart.YamlCoroutineScopeService
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.function.Predicate
 
-class YamlSyncMultilineInjectionTest : AbstractYamlMultilineInjectionTest(false)
-class YamlAsyncMultilineInjectionTest : AbstractYamlMultilineInjectionTest(true)
+@TestApplication
+@RegistryKey(key = "yaml.injection.async.indent", value = "false")
+class YamlSyncMultilineInjectionTest : AbstractYamlMultilineInjectionTest()
 
-abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlatformTestCase() {
+@TestApplication
+@RegistryKey(key = "yaml.injection.async.indent", value = "true")
+class YamlAsyncMultilineInjectionTest : AbstractYamlMultilineInjectionTest()
+
+abstract class AbstractYamlMultilineInjectionTest {
+  companion object {
+    @JvmStatic
+    protected val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  protected val myFixture by sharedCodeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
 
   private val myInjectionFixture: InjectionTestFixture
     get() = InjectionTestFixture(myFixture)
 
-  override fun setUp() {
-    super.setUp()
-    Registry.get("yaml.injection.async.indent").setValue(async, testRootDisposable)
+  @BeforeEach
+  fun setUpSchema() {
     registerJsonSchema(myFixture, """
       {
         "properties": {
@@ -59,18 +81,22 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
 
   }
 
-  fun testSeparateLinesQuotesXmlInjection() {
+  @Test
+  fun testSeparateLinesQuotesXmlInjection(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: "<html><caret>
              <body>boo</body>
            </html>"
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    assertInjectedAndLiteralValue("<html>\n<body>boo</body>\n</html>")
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      assertInjectedAndLiteralValue("<html>\n<body>boo</body>\n</html>")
+    }
   }
 
-  fun testBashCommentInjection() {
+  @Test
+  fun testBashCommentInjection(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       # language=bash
       commands:
@@ -78,14 +104,17 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         - df -h
     """.trimIndent())
 
-    myInjectionFixture.assertInjected(
-      injectionForHost("sudo rm -rf /").hasLanguage("Shell Script"),
-      injectionForHost("df -h").hasLanguage("Shell Script"),
-    )
+    readAction {
+      myInjectionFixture.assertInjected(
+        injectionForHost("sudo rm -rf /").hasLanguage("Shell Script"),
+        injectionForHost("df -h").hasLanguage("Shell Script"),
+      )
+    }
   }
 
 
-  fun testFoldedXmlInjection() {
+  @Test
+  fun testFoldedXmlInjection(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: >
           <html><caret>
@@ -93,14 +122,17 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
           </html>
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    assertInjectedAndLiteralValue("""
-      |<html>
-      |     <body>boo</body>
-      |</html>""".trimMargin())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      assertInjectedAndLiteralValue("""
+        |<html>
+        |     <body>boo</body>
+        |</html>""".trimMargin())
+    }
   }
 
-  fun testBlockInjection() {
+  @Test
+  fun testBlockInjection(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |
           <html><caret>
@@ -108,15 +140,18 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
           </html>
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    assertInjectedAndLiteralValue("""
-      |<html>
-      |     <body>boo</body>
-      |</html>""".trimMargin())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      assertInjectedAndLiteralValue("""
+        |<html>
+        |     <body>boo</body>
+        |</html>""".trimMargin())
 
+    }
   }
 
-  fun testEmptyLineDeleted() {
+  @Test
+  fun testEmptyLineDeleted(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       long:
         long:
@@ -128,41 +163,47 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
               </html>
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_BACKSPACE)
-    PsiDocumentManager.getInstance(project).commitDocument(myFixture.getDocument(myFixture.file))
-    myInjectionFixture.assertInjectedContent("<html>\n\n</html>")
-    myFixture.checkResult("""
-      long:
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_BACKSPACE)
+      PsiDocumentManager.getInstance(project).commitDocument(myFixture.getDocument(myFixture.file))
+      myInjectionFixture.assertInjectedContent("<html>\n\n</html>")
+      myFixture.checkResult("""
         long:
-          nest:
-            #language=XML
-            abc: |
-              <html>
-            
-              </html>
-    """.trimIndent())
+          long:
+            nest:
+              #language=XML
+              abc: |
+                <html>
+              
+                </html>
+      """.trimIndent())
+    }
   }
 
 
-  fun testYamlToYamlInjection() {
+  @Test
+  fun testYamlToYamlInjection(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         myyaml: |
           ro<caret>ot:
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("yaml")
-    assertInjectedAndLiteralValue("root:")
-    myFixture.openFileInEditor(myInjectionFixture.topLevelFile.virtualFile)
-    myFixture.editor.caretModel.run { moveToOffset(offset + 3) }
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      |myyaml: |
-      |  root:
-      |    """.trimMargin())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("yaml")
+      assertInjectedAndLiteralValue("root:")
+      myFixture.openFileInEditor(myInjectionFixture.topLevelFile.virtualFile)
+      myFixture.editor.caretModel.run { moveToOffset(offset + 3) }
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
+        |myyaml: |
+        |  root:
+        |    """.trimMargin())
+    }
   }
 
-  fun testNewLineInInjectedXML() {
+  @Test
+  fun testNewLineInInjectedXML(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       long:
         long:
@@ -172,19 +213,21 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
               <xml><caret></xml>
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      long:
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
         long:
-          nest:
-            #language=XML
-            abc: |
-              <xml>
-                  <caret>
-              </xml>
-    """.trimIndent())
+          long:
+            nest:
+              #language=XML
+              abc: |
+                <xml>
+                    <caret>
+                </xml>
+      """.trimIndent())
+    }
   }
 
   private fun waitForYamlCoroutines() {
@@ -196,7 +239,8 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
     }
   }
 
-  fun testNewLineInInjectedYamlCaretMoved() {
+  @Test
+  fun testNewLineInInjectedYamlCaretMoved(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       |myyaml: |
       |  boo:
@@ -206,21 +250,24 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
       |      
       |  """.trimMargin())
 
-    myInjectionFixture.assertInjectedLangAtCaret("yaml")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      |myyaml: |
-      |  boo:
-      |    - 1
-      |
-      |<caret>
-      |    - 2
-      |      
-      |  """.trimMargin())
-    myInjectionFixture.assertInjectedContent("boo:\n  - 1\n\n\n  - 2\n    \n")
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("yaml")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
+        |myyaml: |
+        |  boo:
+        |    - 1
+        |
+        |<caret>
+        |    - 2
+        |      
+        |  """.trimMargin())
+      myInjectionFixture.assertInjectedContent("boo:\n  - 1\n\n\n  - 2\n    \n")
+    }
   }
 
-  fun testNewLineInInjectedXMLinNested() {
+  @Test
+  fun testNewLineInInjectedXMLinNested(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       long:
         long:
@@ -235,27 +282,30 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      long:
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
         long:
-          nest:
-            #language=XML
-            abc: |
-                <xml1>
-                    <xml2>
-                        <xml3>
-                            <caret>
-                        </xml3>
-                    </xml2>
-                </xml1>
-                
-    """.trimIndent())
+          long:
+            nest:
+              #language=XML
+              abc: |
+                  <xml1>
+                      <xml2>
+                          <xml3>
+                              <caret>
+                          </xml3>
+                      </xml2>
+                  </xml1>
+                  
+      """.trimIndent())
+    }
   }
 
-  fun testTemporaryInjection() {
+  @Test
+  fun testTemporaryInjection(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       long:
         long:
@@ -269,15 +319,18 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         
     """.trimIndent())
 
-    assertNotNull(myFixture.getAvailableIntention("Inject language or reference"))
-    InjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file, Injectable.fromLanguage(Language.findLanguageByID("XML")))
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
-    UnInjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file)
-    myInjectionFixture.assertInjectedLangAtCaret(null)
+    withContext(Dispatchers.EDT) {
+      assertNotNull(myFixture.getAvailableIntention("Inject language or reference"))
+      InjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file, Injectable.fromLanguage(Language.findLanguageByID("XML")))
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      assertNotNull(myFixture.getAvailableIntention("Uninject language or reference"))
+      UnInjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file)
+      myInjectionFixture.assertInjectedLangAtCaret(null)
+    }
   }
 
-  fun testNewLineInPlainTextInjectedXMLinNested() {
+  @Test
+  fun testNewLineInPlainTextInjectedXMLinNested(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       long:
         long:
@@ -292,70 +345,76 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      long:
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
         long:
-          nest:
-            #language=XML
-            abc:
-              <xml1>
-                  <xml2>
-                      <xml3>
-                          
-                      </xml3>
-                  </xml2>
-              </xml1>
-        
-    """.trimIndent())
-  }
-
-  fun testNewLineInInjectedXMLinNestedAndUndoInMultithreading() {
-    // reuse testNewLineInInjectedXMLinNested fixture
-    testNewLineInInjectedXMLinNested()
-
-    // then undo and try again to check that all editors are disposed properly
-    val hostEditor = InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor)
-    val hostFile = PsiDocumentManager.getInstance(project).getPsiFile(hostEditor.document) ?: throw AssertionError("no psi file")
-    val hostVFile = hostFile.virtualFile
-    myFixture.openFileInEditor(hostVFile)
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val simultaneouslyRequestedEditorsByOtherThreads = (1..10).map {
-      runAsync {
-        runReadAction {
-          val hostCaret = hostEditor.caretModel.offset
-          val psiElement = InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, hostCaret)
-                           ?: throw AssertionError("can't get injected element in the background at $hostCaret")
-          InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, hostEditor.caretModel.currentCaret,
-                                                                psiElement.containingFile)
-        }
-      }
-    }
-    PlatformTestUtil.waitForPromise(simultaneouslyRequestedEditorsByOtherThreads.collectResults(), 5000)
-    myFixture.performEditorAction(IdeActions.ACTION_UNDO)
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      long:
-        long:
-          nest:
-            #language=XML
-            abc: |
+          long:
+            nest:
+              #language=XML
+              abc:
                 <xml1>
                     <xml2>
                         <xml3>
-                            <caret>
+                            
                         </xml3>
                     </xml2>
                 </xml1>
-                
-    """.trimIndent())
+          
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun testNewLineInInjectedXMLinNestedAndUndoInMultithreading(): Unit = timeoutRunBlocking {
+    // reuse testNewLineInInjectedXMLinNested fixture
+    testNewLineInInjectedXMLinNested()
+
+    withContext(Dispatchers.EDT) {
+      // then undo and try again to check that all editors are disposed properly
+      val hostEditor = InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor)
+      val hostFile = PsiDocumentManager.getInstance(project).getPsiFile(hostEditor.document) ?: throw AssertionError("no psi file")
+      val hostVFile = hostFile.virtualFile
+      myFixture.openFileInEditor(hostVFile)
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val simultaneouslyRequestedEditorsByOtherThreads = (1..10).map {
+        runAsync {
+          runReadAction {
+            val hostCaret = hostEditor.caretModel.offset
+            val psiElement = InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, hostCaret)
+                             ?: throw AssertionError("can't get injected element in the background at $hostCaret")
+            InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, hostEditor.caretModel.currentCaret,
+                                                                  psiElement.containingFile)
+          }
+        }
+      }
+      PlatformTestUtil.waitForPromise(simultaneouslyRequestedEditorsByOtherThreads.collectResults(), 5000)
+      myFixture.performEditorAction(IdeActions.ACTION_UNDO)
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        long:
+          long:
+            nest:
+              #language=XML
+              abc: |
+                  <xml1>
+                      <xml2>
+                          <xml3>
+                              <caret>
+                          </xml3>
+                      </xml2>
+                  </xml1>
+                  
+      """.trimIndent())
+    }
   }
 
 
-  fun testInjectedJsonBlock() {
+  @Test
+  fun testInjectedJsonBlock(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
     myyaml:
       #language=JSON
@@ -366,46 +425,52 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
 
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("JSON")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("JSON")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        myyaml:
+          #language=JSON
+          json: |
+            {
+              "inner" : {
+                
+              }
+            }
+            
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun testInjectedJsonBlockQuickfix(): Unit = timeoutRunBlocking {
+    myFixture.enableInspections(JsonStandardComplianceInspection::class.java)
+    withContext(Dispatchers.EDT) {
+      myFixture.configureByText("test.yaml", """
       myyaml:
         #language=JSON
         json: |
-          {
-            "inner" : {
-              
-            }
-          }
-          
-    """.trimIndent())
+          ab<caret>c: 1
+
+      """.trimIndent())
+
+      myFixture.doHighlighting()
+      myInjectionFixture.assertInjectedLangAtCaret("JSON")
+      val wrapQuickfix = myFixture.getAvailableIntention("Wrap with double quotes")!!
+      myFixture.launchAction(wrapQuickfix)
+      myFixture.checkResult("""
+      myyaml:
+        #language=JSON
+        json: |
+          "abc": 1
+    
+      """.trimIndent())
+    }
   }
 
-  fun testInjectedJsonBlockQuickfix() {
-    myFixture.enableInspections(JsonStandardComplianceInspection::class.java)
-    myFixture.configureByText("test.yaml", """
-    myyaml:
-      #language=JSON
-      json: |
-        ab<caret>c: 1
-
-    """.trimIndent())
-
-    myFixture.doHighlighting()
-    myInjectionFixture.assertInjectedLangAtCaret("JSON")
-    val wrapQuickfix = myFixture.getAvailableIntention("Wrap with double quotes")!!
-    myFixture.launchAction(wrapQuickfix)
-    myFixture.checkResult("""
-    myyaml:
-      #language=JSON
-      json: |
-        "abc": 1
-  
-    """.trimIndent())
-  }
-
-  fun testInjectedFlatIndentBlock() {
+  @Test
+  fun testInjectedFlatIndentBlock(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       myyaml:
         #language=Java
@@ -416,22 +481,25 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
 
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("JAVA")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      myyaml:
-        #language=Java
-        after: |
-          class B {
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("JAVA")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        myyaml:
+          #language=Java
+          after: |
+            class B {
+                
+                
+            }
               
-              
-          }
-            
-    """.trimIndent())
+      """.trimIndent())
+    }
   }
 
-  fun testInjectedStartIndented() {
+  @Test
+  fun testInjectedStartIndented(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
     myyaml:
       #language=JSON
@@ -439,19 +507,22 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
 
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedContent("")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      myyaml:
-        #language=JSON
-        json: |
-          <caret>
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedContent("")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
+        myyaml:
+          #language=JSON
+          json: |
+            <caret>
 
-    """.trimIndent())
+      """.trimIndent())
+    }
   }
 
 
-  fun testInjectedJsonComma() {
+  @Test
+  fun testInjectedJsonComma(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       long:
         long:
@@ -463,66 +534,72 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
               }
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("JSON")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      long:
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("JSON")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
         long:
-          nest:
-            #language=JSON
-            abc: |
-              {
-                "jkey": 1,
-                
-              }
-    """.trimIndent())
-    myInjectionFixture.assertInjectedContent("{\n  \"jkey\": 1,\n  \n}")
+          long:
+            nest:
+              #language=JSON
+              abc: |
+                {
+                  "jkey": 1,
+                  
+                }
+      """.trimIndent())
+      myInjectionFixture.assertInjectedContent("{\n  \"jkey\": 1,\n  \n}")
+    }
   }
 
 
-  fun testYamlToYamlInjection2() {
+  @Test
+  fun testYamlToYamlInjection2(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         myyaml: |
           root:<caret>
           
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("yaml")
-    assertEquals("literal text should be", "root:\n", literalTextAtTheCaret)
-    myInjectionFixture.assertInjectedContent("root:\n")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      |myyaml: |
-      |  root:
-      |    
-      |  """.trimMargin())
-    myInjectionFixture.assertInjectedContent("root:\n  \n")
-    PsiDocumentManager.getInstance(project).commitDocument(myFixture.getDocument(myFixture.file))
-    myFixture.type("abc:")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      |myyaml: |
-      |  root:
-      |    abc:
-      |      
-      |  """.trimMargin())
-    myInjectionFixture.assertInjectedContent("root:\n  abc:\n    \n")
-    myFixture.type("def: 1")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      |myyaml: |
-      |  root:
-      |    abc:
-      |      def: 1
-      |      
-      |  """.trimMargin())
-    myInjectionFixture.assertInjectedContent("root:\n  abc:\n    def: 1\n    \n")
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("yaml")
+      assertEquals("root:\n", literalTextAtTheCaret, "literal text should be")
+      myInjectionFixture.assertInjectedContent("root:\n")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        |myyaml: |
+        |  root:
+        |    
+        |  """.trimMargin())
+      myInjectionFixture.assertInjectedContent("root:\n  \n")
+      PsiDocumentManager.getInstance(project).commitDocument(myFixture.getDocument(myFixture.file))
+      myFixture.type("abc:")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        |myyaml: |
+        |  root:
+        |    abc:
+        |      
+        |  """.trimMargin())
+      myInjectionFixture.assertInjectedContent("root:\n  abc:\n    \n")
+      myFixture.type("def: 1")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        |myyaml: |
+        |  root:
+        |    abc:
+        |      def: 1
+        |      
+        |  """.trimMargin())
+      myInjectionFixture.assertInjectedContent("root:\n  abc:\n    def: 1\n    \n")
+    }
   }
 
-  fun testYamlToYamlEnterInBefore() {
+  @Test
+  fun testYamlToYamlEnterInBefore(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       |myyaml: |
       |  root:
@@ -531,21 +608,24 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
       |      
       |  """.trimMargin())
 
-    myInjectionFixture.assertInjectedLangAtCaret("yaml")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    waitForYamlCoroutines()
-    myFixture.checkResult("""
-      |myyaml: |
-      |  root:
-      |    abc:
-      |      
-      |      def: 1
-      |      
-      |  """.trimMargin())
-    myInjectionFixture.assertInjectedContent("root:\n  abc:\n    \n    def: 1\n    \n")
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("yaml")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      waitForYamlCoroutines()
+      myFixture.checkResult("""
+        |myyaml: |
+        |  root:
+        |    abc:
+        |      
+        |      def: 1
+        |      
+        |  """.trimMargin())
+      myInjectionFixture.assertInjectedContent("root:\n  abc:\n    \n    def: 1\n    \n")
+    }
   }
 
-  fun testYamlToYamlEnterInBeforeNoInject() {
+  @Test
+  fun testYamlToYamlEnterInBeforeNoInject(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       |myyaml:  
       |  root:
@@ -554,18 +634,21 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
       |      
       |  """.trimMargin())
 
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      |myyaml:  
-      |  root:
-      |    abc:
-      |      
-      |      def: 1
-      |      
-      |  """.trimMargin())
+    withContext(Dispatchers.EDT) {
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
+        |myyaml:  
+        |  root:
+        |    abc:
+        |      
+        |      def: 1
+        |      
+        |  """.trimMargin())
+    }
   }
 
-  fun testYamlToYamlReformat() {
+  @Test
+  fun testYamlToYamlReformat(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       |myyaml: |
       |  root:
@@ -573,17 +656,20 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
       |      def: 1<caret>
       |      
       |  """.trimMargin())
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
-    myFixture.checkResult("""
-      |myyaml: |
-      |  root:
-      |    abc:
-      |      def: 1
-      |      
-      |  """.trimMargin())
+    withContext(Dispatchers.EDT) {
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
+      myFixture.checkResult("""
+        |myyaml: |
+        |  root:
+        |    abc:
+        |      def: 1
+        |      
+        |  """.trimMargin())
+    }
   }
 
-  fun testMultilanguageReformat() {
+  @Test
+  fun testMultilanguageReformat(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       myyaml:
         #language=XML
@@ -606,33 +692,36 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
           prop.a = 1
             prop.b = 4
     """.trimIndent())
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
-    myFixture.checkResult("""
-      |myyaml:
-      |  #language=XML
-      |  xml: |
-      |    <xml>
-      |        <tag></tag>
-      |    </xml>
-      |  #language=YAML
-      |  yaml: |
-      |    boo:
-      |      baz:
-      |        bix: 1
-      |  #language=Java
-      |  after: |
-      |    class B {
-      |        void foo() {
-      |        }
-      |    }
-      |  #language=Properties
-      |  prop: |
-      |    prop.a=1
-      |    prop.b=4
-""".trimMargin())
+    withContext(Dispatchers.EDT) {
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
+      myFixture.checkResult("""
+        |myyaml:
+        |  #language=XML
+        |  xml: |
+        |    <xml>
+        |        <tag></tag>
+        |    </xml>
+        |  #language=YAML
+        |  yaml: |
+        |    boo:
+        |      baz:
+        |        bix: 1
+        |  #language=Java
+        |  after: |
+        |    class B {
+        |        void foo() {
+        |        }
+        |    }
+        |  #language=Properties
+        |  prop: |
+        |    prop.a=1
+        |    prop.b=4
+  """.trimMargin())
+    }
   }
 
-  fun testXmlEmptyLineReformat() {
+  @Test
+  fun testXmlEmptyLineReformat(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       myyaml:
         #language=XML
@@ -643,21 +732,24 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
                   </tag>
               </xml>
     """.trimIndent())
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
-    TrailingSpacesStripper.strip(PsiDocumentManager.getInstance(project).getDocument(myFixture.file)!!, false, false)
-    myFixture.checkResult("""
-      myyaml:
-        #language=XML
-        xml: |
-          <xml>
-              <tag>
-              
-              </tag>
-          </xml>
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
+      TrailingSpacesStripper.strip(PsiDocumentManager.getInstance(project).getDocument(myFixture.file)!!, false, false)
+      myFixture.checkResult("""
+        myyaml:
+          #language=XML
+          xml: |
+            <xml>
+                <tag>
+                
+                </tag>
+            </xml>
+      """.trimIndent())
+    }
   }
 
-  fun testBlockInjectionKeep() {
+  @Test
+  fun testBlockInjectionKeep(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |+
           <html>
@@ -666,15 +758,18 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
           
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    assertInjectedAndLiteralValue("""
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |""".trimMargin())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      assertInjectedAndLiteralValue("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |""".trimMargin())
+    }
   }
 
-  fun testBlockInjectionStrip() {
+  @Test
+  fun testBlockInjectionStrip(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |-
           <html>
@@ -683,42 +778,45 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
           
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val fe = myInjectionFixture.openInFragmentEditor()
-    TestCase.assertEquals("""
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |""".trimMargin(), fe.file.text)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", """
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |
-      |""".trimMargin(), fe.file.text)
-    myFixture.checkResult("""
-        X: |-
-          <html>
-          <body>hello world</body>
-          </html>
-          
-          
-    """.trimIndent())
-    fe.performEditorAction(IdeActions.ACTION_SELECT_ALL)
-    fe.performEditorAction(IdeActions.ACTION_DELETE)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", "", fe.file.text)
-    myFixture.checkResult("""
-        |X: |-
-        |  """.trimMargin())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val fe = myInjectionFixture.openInFragmentEditor()
+      assertEquals("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |""".trimMargin(), fe.file.text)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |
+        |""".trimMargin(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |-
+            <html>
+            <body>hello world</body>
+            </html>
+            
+            
+      """.trimIndent())
+      fe.performEditorAction(IdeActions.ACTION_SELECT_ALL)
+      fe.performEditorAction(IdeActions.ACTION_DELETE)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("", fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          |X: |-
+          |  """.trimMargin())
 
+    }
   }
 
 
-  fun testPutEnterInTheEnd() {
+  @Test
+  fun testPutEnterInTheEnd(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |
           <html>
@@ -727,48 +825,51 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
           
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val quickEditHandler = QuickEditAction().invokeImpl(project,
-                                                        myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
-    val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    TestCase.assertTrue("editor should survive adding enter to the end", quickEditHandler.isValid)
-    assertEquals("fragment editor should be", """
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |
-      |""".trimMargin(), fe.file.text)
-    myFixture.checkResult("""
-        X: |
-          <html>
-          <body>hello world</body>
-          </html>
-          
-          
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val quickEditHandler = QuickEditAction().invokeImpl(project,
+                                                          myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
+      val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertTrue(quickEditHandler.isValid, "editor should survive adding enter to the end")
+      assertEquals("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |
+        |""".trimMargin(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+            <html>
+            <body>hello world</body>
+            </html>
+            
+            
+      """.trimIndent())
 
-    fe.type("footer")
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", """
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |footer
-      |""".trimMargin(), fe.file.text)
-    myFixture.checkResult("""
-        X: |
-          <html>
-          <body>hello world</body>
-          </html>
-          footer
-          
-    """.trimIndent())
+      fe.type("footer")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |footer
+        |""".trimMargin(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+            <html>
+            <body>hello world</body>
+            </html>
+            footer
+            
+      """.trimIndent())
+    }
   }
 
-  fun testPutEnterInTheEndWithBlankLine() {
+  @Test
+  fun testPutEnterInTheEndWithBlankLine(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |
           <html>
@@ -778,51 +879,54 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         Y: 12
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val quickEditHandler = QuickEditAction().invokeImpl(project,
-                                                        myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
-    val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_DOWN)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    TestCase.assertTrue("editor should survive adding enter to the end", quickEditHandler.isValid)
-    assertEquals("fragment editor should be", """
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |
-      |""".trimMargin(), fe.file.text)
-    myFixture.checkResult("""
-        X: |
-          <html>
-          <body>hello world</body>
-          </html>
-          
-          
-        Y: 12
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val quickEditHandler = QuickEditAction().invokeImpl(project,
+                                                          myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
+      val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_DOWN)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertTrue(quickEditHandler.isValid, "editor should survive adding enter to the end")
+      assertEquals("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |
+        |""".trimMargin(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+            <html>
+            <body>hello world</body>
+            </html>
+            
+            
+          Y: 12
+      """.trimIndent())
 
-    fe.type("footer")
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", """
-      |<html>
-      |<body>hello world</body>
-      |</html>
-      |
-      |footer""".trimMargin(), fe.file.text)
-    myFixture.checkResult("""
-        X: |
-          <html>
-          <body>hello world</body>
-          </html>
-          
-          footer
-        Y: 12
-    """.trimIndent())
+      fe.type("footer")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("""
+        |<html>
+        |<body>hello world</body>
+        |</html>
+        |
+        |footer""".trimMargin(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+            <html>
+            <body>hello world</body>
+            </html>
+            
+            footer
+          Y: 12
+      """.trimIndent())
+    }
   }
 
-  fun testTypeHtmlFromEmpty() {
+  @Test
+  fun testTypeHtmlFromEmpty(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |
           <caret>
@@ -830,23 +934,26 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         Y: 12
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val quickEditHandler = QuickEditAction().invokeImpl(project,
-                                                        myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
-    val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
-    fe.type("<html>")
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", "<html></html>\n", fe.file.text)
-    myFixture.checkResult("""
-        X: |
-          <html></html>
-          
-        Y: 12
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val quickEditHandler = QuickEditAction().invokeImpl(project,
+                                                          myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
+      val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_LINE_END)
+      fe.type("<html>")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("<html></html>\n", fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+            <html></html>
+            
+          Y: 12
+      """.trimIndent())
+    }
   }
 
-  fun testFEinPlainText() {
+  @Test
+  fun testFEinPlainText(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         myyaml:
           #language=XML
@@ -856,31 +963,34 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
             </xml>
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val fe = myInjectionFixture.openInFragmentEditor()
-    fe.type(" ")
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    myFixture.checkResult("""
-      myyaml:
-        #language=XML
-        xml:
-          <xml>
-               <aaa></aaa>
-          </xml>
-    """.trimIndent())
-    fe.type(" ")
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    myFixture.checkResult("""
-      myyaml:
-        #language=XML
-        xml:
-          <xml>
-                <aaa></aaa>
-          </xml>
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val fe = myInjectionFixture.openInFragmentEditor()
+      fe.type(" ")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      myFixture.checkResult("""
+        myyaml:
+          #language=XML
+          xml:
+            <xml>
+                 <aaa></aaa>
+            </xml>
+      """.trimIndent())
+      fe.type(" ")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      myFixture.checkResult("""
+        myyaml:
+          #language=XML
+          xml:
+            <xml>
+                  <aaa></aaa>
+            </xml>
+      """.trimIndent())
+    }
   }
 
-  fun testSplitHtmlFromEmpty() {
+  @Test
+  fun testSplitHtmlFromEmpty(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |
           <html><caret></html>
@@ -888,25 +998,28 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         Y: 12
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val quickEditHandler = QuickEditAction().invokeImpl(project,
-                                                        myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
-    val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
-    fe.editor.caretModel.moveToOffset("<html>".length)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", "<html>\n    \n</html>\n", fe.file.text)
-    myFixture.checkResult("""
-        X: |
-          <html>
-              
-          </html>
-          
-        Y: 12
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val quickEditHandler = QuickEditAction().invokeImpl(project,
+                                                          myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
+      val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
+      fe.editor.caretModel.moveToOffset("<html>".length)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("<html>\n    \n</html>\n", fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+            <html>
+                
+            </html>
+            
+          Y: 12
+      """.trimIndent())
+    }
   }
 
-  fun testIndentInFE() {
+  @Test
+  fun testIndentInFE(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: |
           <html>
@@ -916,114 +1029,129 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
         Y: 12
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val quickEditHandler = QuickEditAction().invokeImpl(project,
-                                                        myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
-    val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
-    fe.performEditorAction(IdeActions.ACTION_SELECT_ALL)
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    TestCase.assertTrue("editor should survive adding enter to the end", quickEditHandler.isValid)
-    assertEquals("fragment editor should be", """
-      |    <html>
-      |      <body>hello world</body>
-      |    </html>
-      |
-    """.trimMargin(), fe.file.text)
-    myFixture.checkResult("""
-        X: |
-              <html>
-                <body>hello world</body>
-              </html>
-          
-        Y: 12
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val quickEditHandler = QuickEditAction().invokeImpl(project,
+                                                          myInjectionFixture.topLevelEditor, myInjectionFixture.topLevelFile)
+      val fe = myInjectionFixture.openInFragmentEditor(quickEditHandler)
+      fe.performEditorAction(IdeActions.ACTION_SELECT_ALL)
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertTrue(quickEditHandler.isValid, "editor should survive adding enter to the end")
+      assertEquals("""
+        |    <html>
+        |      <body>hello world</body>
+        |    </html>
+        |
+      """.trimMargin(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+          X: |
+                <html>
+                  <body>hello world</body>
+                </html>
+            
+          Y: 12
+      """.trimIndent())
+    }
   }
 
-  fun testYamlToYamlQuotedInFragment() {
+  @Test
+  fun testYamlToYamlQuotedInFragment(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         myyaml: "root: <caret>"
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("yaml")
-    assertInjectedAndLiteralValue("root: ")
-    val fe = myInjectionFixture.openInFragmentEditor()
-    fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    myFixture.checkResult("""
-      myyaml: "root:\n\
-              \  "
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("yaml")
+      assertInjectedAndLiteralValue("root: ")
+      val fe = myInjectionFixture.openInFragmentEditor()
+      fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      myFixture.checkResult("""
+        myyaml: "root:\n\
+                \  "
+      """.trimIndent())
+    }
   }
 
-  fun testMultilineInQuotedFragment() {
+  @Test
+  fun testMultilineInQuotedFragment(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         X: "<caret>"
         
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedLangAtCaret("XML")
-    val fe = myInjectionFixture.openInFragmentEditor()
-    fe.type("""
-      <html>
-      <body>
-      <h1>
-    """.trimIndent())
-    PsiDocumentManager.getInstance(project).commitAllDocuments()
-    assertEquals("fragment editor should be", """
-      <html>
-          <body>
-              <h1></h1>
-          </body>
-      </html>
-    """.trimIndent(), fe.file.text)
-    myFixture.checkResult("""
-      X: "<html>\n\
-         \    <body>\n\
-         \        <h1></h1>\n\
-         \    </body>
-         </html>"
-      
-    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedLangAtCaret("XML")
+      val fe = myInjectionFixture.openInFragmentEditor()
+      fe.type("""
+        <html>
+        <body>
+        <h1>
+      """.trimIndent())
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertEquals("""
+        <html>
+            <body>
+                <h1></h1>
+            </body>
+        </html>
+      """.trimIndent(), fe.file.text, "fragment editor should be")
+      myFixture.checkResult("""
+        X: "<html>\n\
+           \    <body>\n\
+           \        <h1></h1>\n\
+           \    </body>
+           </html>"
+        
+      """.trimIndent())
+    }
   }
 
 
-  fun testYamlToYamlQuotedMultiline() {
+  @Test
+  fun testYamlToYamlQuotedMultiline(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
         myyaml: "abc: \<caret>
                 "
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedContent("abc: \\\n")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      myyaml: "abc: \
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedContent("abc: \\\n")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
+        myyaml: "abc: \
 
-              "
-    """.trimIndent())
-    myInjectionFixture.assertInjectedContent("abc: \\\n\n")
+                "
+      """.trimIndent())
+      myInjectionFixture.assertInjectedContent("abc: \\\n\n")
+    }
   }
 
-  fun testYamlToYamlQuotedMultilineDoubleEscape() {
+  @Test
+  fun testYamlToYamlQuotedMultilineDoubleEscape(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       myyaml: "abc: \
                     \<caret>
       "
     """.trimIndent())
 
-    myInjectionFixture.assertInjectedContent("abc: \\\n\\\n")
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
-    myFixture.checkResult("""
-      myyaml: "abc: \
-                    \
-      
-      "
-    """.trimIndent())
-    myInjectionFixture.assertInjectedContent("abc: \\\n\\\n\n")
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedContent("abc: \\\n\\\n")
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("""
+        myyaml: "abc: \
+                      \
+        
+        "
+      """.trimIndent())
+      myInjectionFixture.assertInjectedContent("abc: \\\n\\\n\n")
+    }
   }
 
   @PerformanceUnitTest
-  fun testLargeInjectionTypingPerformance() {
+  @Test
+  fun testLargeInjectionTypingPerformance(): Unit = timeoutRunBlocking {
 
     val size = 100
     val half = size / 2
@@ -1034,38 +1162,45 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
       |
       |""".trimMargin())
 
-    myInjectionFixture.assertInjectedContent("""root:
+    withContext(Dispatchers.EDT) {
+      myInjectionFixture.assertInjectedContent("""root:
     ${(0..size).map { i -> "|  key$i: val$i" }.joinToString("\n")}
     |
     |
       """.trimMargin())
 
-    val pos = myFixture.file.text.indexOf("key$half: val$half") + "key$half: val$half".length
-    myFixture.editor.caretModel.moveToOffset(pos)
-    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      val pos = myFixture.file.text.indexOf("key$half: val$half") + "key$half: val$half".length
+      myFixture.editor.caretModel.moveToOffset(pos)
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+    }
 
     val className = this.javaClass.simpleName
 
     Benchmark.newBenchmark("Typing in injected") {
-      for (i in 0..size) {
-        myFixture.type("newkey$i: val$i")
-        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+      timeoutRunBlocking(context = Dispatchers.EDT) {
+        for (i in 0..size) {
+          myFixture.type("newkey$i: val$i")
+          myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+        }
+        waitForYamlCoroutines()
       }
-      waitForYamlCoroutines()
-    }.warmupIterations(0).attempts(1)
+    }.warmupIterations(0).attempts(1).runAsStressTest()
       .apply { startAsSubtest("$className - ${this.launchName}") }
 
-    myInjectionFixture.assertInjectedContent("""root:
+    readAction {
+      myInjectionFixture.assertInjectedContent("""root:
     ${(0..half).map { i -> "|  key$i: val$i" }.joinToString("\n")}
     ${(0..size).map { i -> "|  newkey$i: val$i" }.joinToString("\n")}
     |  
     ${((half + 1)..size).map { i -> "|  key$i: val$i" }.joinToString("\n")}
     |  
     |""".trimMargin())
+    }
   }
 
   @PerformanceUnitTest
-  fun testLargeInjectionReformattingPerformance() {
+  @Test
+  fun testLargeInjectionReformattingPerformance(): Unit = timeoutRunBlocking {
     val size = 2000
     val rootsDepth = 10
     val rootsDepthSpace = " ".repeat(rootsDepth)
@@ -1081,20 +1216,24 @@ abstract class AbstractYamlMultilineInjectionTest(val async: Boolean) : BasePlat
     val className = this.javaClass.simpleName
 
     Benchmark.newBenchmark("Reformatting large") {
-      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
-    }.attempts(1)
+      timeoutRunBlocking(context = Dispatchers.EDT) {
+        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
+      }
+    }.attempts(1).runAsStressTest()
       .apply { startAsSubtest("$className - ${this.launchName}") }
 
-    myInjectionFixture.assertInjectedContent("""root:
+    readAction {
+      myInjectionFixture.assertInjectedContent("""root:
     ${(0..size).map { i -> "|  key$i: val$i" }.joinToString("\n")}
     |
     |""".trimMargin())
+    }
   }
 
 
   private fun assertInjectedAndLiteralValue(expectedText: String) {
-    assertEquals("fragment editor should be", expectedText, myInjectionFixture.openInFragmentEditor().file.text)
-    assertEquals("literal text should be", expectedText, literalTextAtTheCaret)
+    assertEquals(expectedText, myInjectionFixture.openInFragmentEditor().file.text, "fragment editor should be")
+    assertEquals(expectedText, literalTextAtTheCaret, "literal text should be")
   }
 
   val literalTextAtTheCaret: String

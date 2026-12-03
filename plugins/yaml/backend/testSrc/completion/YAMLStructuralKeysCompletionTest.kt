@@ -7,16 +7,26 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementPresentation
 import com.intellij.codeInsight.lookup.impl.LookupImpl
 import com.intellij.icons.AllIcons
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.IconManager
 import com.intellij.ui.PlatformIcons
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import javax.swing.Icon
 
-class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLStructuralKeysCompletionTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @Test
   fun testInArrayObjectKeysCompletion() {
     myFixture.configureByText("test.yaml", """
       root:
@@ -28,11 +38,7 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
 
     """.trimIndent())
     val lookupElements = myFixture.complete(CompletionType.BASIC).map(::render)
-    UsefulTestCase.assertContainsElements(
-      lookupElements,
-      mapping("boo"),
-      number("gaa"),
-    )
+    assertThat(lookupElements).contains(mapping("boo"), number("gaa"))
 
   }
 
@@ -48,6 +54,7 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
     return LookupPresentation(presentation.itemText ?: "<none>", presentation.icon, presentation.typeText)
   }
 
+  @Test
   fun testInDeeplyNested() {
     myFixture.configureByText("test.yaml", """
       top1:
@@ -65,14 +72,10 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
     """.trimIndent())
 
     val lookupElements = myFixture.complete(CompletionType.BASIC).map(::render)
-    UsefulTestCase.assertContainsElements(
-      lookupElements,
-      string("inner1"),
-      string("inner2"),
-      string("inner3"),
-    )
+    assertThat(lookupElements).contains(string("inner1"), string("inner2"), string("inner3"))
   }
 
+  @Test
   fun testDontCompleteExistingKeys() {
     myFixture.configureByText("test.yaml", """
       root:
@@ -86,17 +89,12 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
 
     """.trimIndent())
     val lookupElements = myFixture.complete(CompletionType.BASIC).map(::render)
-    UsefulTestCase.assertContainsElements(
-      lookupElements,
-      mapping("boo")
-    )
-    UsefulTestCase.assertDoesntContain(
-      lookupElements,
-      number("gaa")
-    )
+    assertThat(lookupElements).contains(mapping("boo"))
+    assertThat(lookupElements).doesNotContain(number("gaa"))
 
   }
 
+  @Test
   fun testInsertHandlerForObject() {
     myFixture.configureByText("test.yaml", """
       root:
@@ -121,6 +119,7 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testInsertHandlerForArray() {
     myFixture.configureByText("test.yaml", """
       root:
@@ -145,6 +144,7 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testInsertHandlerForScalar() {
     myFixture.configureByText("test.yaml", """
       root:
@@ -168,22 +168,24 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNotCompletingTheKeyUnderTheCaret() {
     myFixture.configureByText("test.yaml", """
       someStuff:
         - foo<caret>: 1
     """.trimIndent())
     val lookupElements = myFixture.complete(CompletionType.BASIC).map(::render)
-    assertEmpty(lookupElements)
+    assertThat(lookupElements).isEmpty()
   }
 
+  @Test
   fun testNotCompletingWhenStructuralCompletionContributorSuppressed() {
     ExtensionTestUtil.maskExtensions(
       YamlStructuralKeysCompletionContributor.Suppressor.EP_NAME,
       listOf(object : YamlStructuralKeysCompletionContributor.Suppressor {
         override fun isSuppressedIn(file: PsiFile): Boolean = true
       }),
-      testRootDisposable
+      myFixture.testRootDisposable
     )
     myFixture.configureByText("test.yaml", """
       root:
@@ -193,9 +195,10 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
         - <caret>
     """.trimIndent())
     val lookupElements = myFixture.complete(CompletionType.BASIC).map(::render)
-    assertEmpty(lookupElements)
+    assertThat(lookupElements).isEmpty()
   }
 
+  @Test
   fun testNotCompletingInTheComments() {
     myFixture.configureByText("test.yaml", """
       - boo:
@@ -203,6 +206,6 @@ class YAMLStructuralKeysCompletionTest : BasePlatformTestCase() {
           aa: 1
     """.trimIndent())
     val lookupElements = myFixture.complete(CompletionType.BASIC).map(::render)
-    assertEmpty(lookupElements)
+    assertThat(lookupElements).isEmpty()
   }
 }

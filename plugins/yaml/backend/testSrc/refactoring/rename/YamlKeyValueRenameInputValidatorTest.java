@@ -1,12 +1,26 @@
 package org.jetbrains.yaml.refactoring.rename;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.refactoring.rename.RenameInputValidatorEx;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
-public final class YamlKeyValueRenameInputValidatorTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public final class YamlKeyValueRenameInputValidatorTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
   private static final RenameInputValidatorEx INPUT_VALIDATOR = new YamlKeyValueRenameInputValidator();
 
+  @Test
   public void testInvalidNames() {
     doInvalidTest("");
     doInvalidTest(" ");
@@ -40,6 +54,7 @@ public final class YamlKeyValueRenameInputValidatorTest extends BasePlatformTest
     doInvalidTest("na: me");
   }
 
+  @Test
   public void testValidNames() {
     doValidTest("name");
     doValidTest("name with spaces");
@@ -53,6 +68,7 @@ public final class YamlKeyValueRenameInputValidatorTest extends BasePlatformTest
     doValidTest("na##me");
   }
 
+  @Test
   public void testLongNames() {
     var longName = "1".repeat(100_000);
     doValidTest(longName);
@@ -61,10 +77,12 @@ public final class YamlKeyValueRenameInputValidatorTest extends BasePlatformTest
   }
 
   private void doInvalidTest(@NotNull final String name) {
-    assertNotNull("Expected \"" + name + "\" to be an invalid name", INPUT_VALIDATOR.getErrorMessage(name, getProject()));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    assertNotNull(INPUT_VALIDATOR.getErrorMessage(name, myFixture.getProject()), "Expected \"" + name + "\" to be an invalid name");
   }
 
   private void doValidTest(@NotNull final String name) {
-    assertNull("Expected \"" + name + "\" to be a valid name", INPUT_VALIDATOR.getErrorMessage(name, getProject()));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    assertNull(INPUT_VALIDATOR.getErrorMessage(name, myFixture.getProject()), "Expected \"" + name + "\" to be a valid name");
   }
 }

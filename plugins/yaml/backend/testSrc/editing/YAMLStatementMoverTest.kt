@@ -2,9 +2,20 @@
 package org.jetbrains.yaml.editing
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-class YAMLStatementMoverTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLStatementMoverTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @Test
   fun testTopKeyValueUp() {
     myFixture.configureByText("test.yaml", """
       top1:
@@ -22,6 +33,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent() + "\n")
   }
 
+  @Test
   fun testTopKeyValueDown() {
     myFixture.configureByText("test.yaml", """
       top1<caret>:
@@ -39,6 +51,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent() + "\n")
   }
 
+  @Test
   fun testNonTopKeyValueDown() {
     myFixture.configureByText("test.yaml", """
       megatop:
@@ -61,6 +74,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNonTopKeyValueUp() {
     myFixture.configureByText("test.yaml", """
       megatop:
@@ -83,6 +97,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNonTopKeyValueDownWithSelection() {
     myFixture.configureByText("test.yaml", """
       megatop:
@@ -106,6 +121,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent() + "\n")
   }
 
+  @Test
   fun testNonTopKeyValueUpWithSelection() {
     myFixture.configureByText("test.yaml", """
       megatop:
@@ -129,6 +145,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent() + "\n")
   }
 
+  @Test
   fun testTopItemDown() {
     myFixture.configureByText("test.yaml", """
       <caret>- subkey1:
@@ -149,6 +166,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testTopItemUp() {
     myFixture.configureByText("test.yaml", """
       - subkey1:
@@ -169,6 +187,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNonTopItemDown() {
     myFixture.configureByText("test.yaml", """
       top-array:
@@ -197,6 +216,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNonTopItemUp() {
     myFixture.configureByText("test.yaml", """
       top-array:
@@ -225,6 +245,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testNonTopItemDownWithSelectionParts() {
     myFixture.configureByText("test.yaml", """
       top-array:
@@ -261,6 +282,7 @@ class YAMLStatementMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveLastDown() {
     val fileContent = """
       top1: hi

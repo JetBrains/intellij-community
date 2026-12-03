@@ -2,64 +2,98 @@
 package org.jetbrains.yaml.inlineExpandConversation
 
 import com.intellij.application.options.CodeStyle
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ex.PathManagerEx
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.application.readAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.yaml.YAMLBundle
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 
-class YAMLInlineExpandTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLInlineExpandTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  private fun doInlineActionTest(testCase: String, testCaseAnswer: String) {
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
+    myFixture.testDataPath = getTestDataPath()
+  }
+
+
+  private fun doInlineActionTest(testCase: String, testCaseAnswer: String): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", testCase)
     val inlineAction = myFixture.findSingleIntention(YAMLBundle.message("yaml.intention.name.inline.collection"))
-    myFixture.checkPreviewAndLaunchAction(inlineAction)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(inlineAction)
+    }
     myFixture.checkResult(testCaseAnswer)
   }
 
-  private fun doExpandActionTest(testCase: String, testCaseAnswer: String) {
+  private fun doExpandActionTest(testCase: String, testCaseAnswer: String): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", testCase)
     val expandAction = myFixture.findSingleIntention(YAMLBundle.message("yaml.intention.name.expand.collection"))
-    myFixture.checkPreviewAndLaunchAction(expandAction)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(expandAction)
+    }
     myFixture.checkResult(testCaseAnswer)
   }
 
-  private fun doExpandActinTestWithCustomIndent(indent: Int, testCase: String, testCaseAnswer: String) {
+  private fun doExpandActinTestWithCustomIndent(indent: Int, testCase: String, testCaseAnswer: String): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", testCase)
-    val startIndent = CodeStyle.getIndentOptions(myFixture.file).INDENT_SIZE
-    CodeStyle.getIndentOptions(myFixture.file).INDENT_SIZE = indent
+    val indentOptions = readAction { CodeStyle.getIndentOptions(myFixture.file) }
+    val startIndent = indentOptions.INDENT_SIZE
+    indentOptions.INDENT_SIZE = indent
     val expandAction = myFixture.findSingleIntention(YAMLBundle.message("yaml.intention.name.expand.collection"))
-    myFixture.checkPreviewAndLaunchAction(expandAction)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(expandAction)
+    }
     myFixture.checkResult(testCaseAnswer)
-    CodeStyle.getIndentOptions(myFixture.file).INDENT_SIZE = startIndent
+    readAction { CodeStyle.getIndentOptions(myFixture.file) }.INDENT_SIZE = startIndent
   }
 
-  private fun doExpandAllActinTestWithCustomIndent(indent: Int, testCase: String, testCaseAnswer: String) {
+  private fun doExpandAllActinTestWithCustomIndent(indent: Int, testCase: String, testCaseAnswer: String): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", testCase)
-    val startIndent = CodeStyle.getIndentOptions(myFixture.file).INDENT_SIZE
-    CodeStyle.getIndentOptions(myFixture.file).INDENT_SIZE = indent
+    val indentOptions = readAction { CodeStyle.getIndentOptions(myFixture.file) }
+    val startIndent = indentOptions.INDENT_SIZE
+    indentOptions.INDENT_SIZE = indent
     val expandAllAction = myFixture.findSingleIntention(YAMLBundle.message("yaml.intention.name.expand.all.collections.inside"))
-    myFixture.checkPreviewAndLaunchAction(expandAllAction)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(expandAllAction)
+    }
     try {
       myFixture.checkResult(testCaseAnswer)
     }
     finally {
-      CodeStyle.getIndentOptions(myFixture.file).INDENT_SIZE = startIndent
+      readAction { CodeStyle.getIndentOptions(myFixture.file) }.INDENT_SIZE = startIndent
     }
   }
 
-  private fun doExpandAllActionTest(testCase: String, testCaseAnswer: String) {
+  private fun doExpandAllActionTest(testCase: String, testCaseAnswer: String): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", testCase)
     val expandAllAction = myFixture.findSingleIntention(YAMLBundle.message("yaml.intention.name.expand.all.collections.inside"))
-    myFixture.checkPreviewAndLaunchAction(expandAllAction)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(expandAllAction)
+    }
     myFixture.checkResult(testCaseAnswer)
   }
 
-  override fun getTestDataPath(): String {
+  private fun getTestDataPath(): String {
     return PathManagerEx.getCommunityHomePath() + "/plugins/yaml/backend/testData/org/jetbrains/yaml/formatting/inlineExpandConversation/data/"
   }
 
   // Simple INLINE tests
-  fun testYamlInlineSimpleSequence_caretBeforeKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretBeforeKey(): Unit = doInlineActionTest(
     """
       <caret>list:
         - elem1
@@ -71,7 +105,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleSequence_caretOnKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretOnKey(): Unit = doInlineActionTest(
     """
       li<caret>st:
         - elem1
@@ -83,7 +118,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleSequence_caretBeforeColon() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretBeforeColon(): Unit = doInlineActionTest(
     """
       list<caret>:
         - elem1
@@ -95,7 +131,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleSequence_caretAfterColon() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretAfterColon(): Unit = doInlineActionTest(
     """
       list:<caret>
         - elem1
@@ -107,7 +144,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleSequence_caretBeforeHyphen() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretBeforeHyphen(): Unit = doInlineActionTest(
     """
       list:
         <caret>- elem1
@@ -119,7 +157,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleSequence_caretAfterHyphen() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretAfterHyphen(): Unit = doInlineActionTest(
     """
       list:
         -<caret> elem1
@@ -131,7 +170,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleSequence_caretAfterItem() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleSequence_caretAfterItem(): Unit = doInlineActionTest(
     """
       list:
         - elem1<caret>
@@ -143,7 +183,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretBeforeKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretBeforeKey(): Unit = doInlineActionTest(
     """
       <caret>map:
           inner1: "abc"
@@ -154,7 +195,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretOnKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretOnKey(): Unit = doInlineActionTest(
     """
       ma<caret>p:
           inner1: "abc"
@@ -165,7 +207,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretAfterKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretAfterKey(): Unit = doInlineActionTest(
     """
       map<caret>:
           inner1: "abc"
@@ -176,7 +219,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretBeforeFirstItemKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretBeforeFirstItemKey(): Unit = doInlineActionTest(
     """
       map:
           <caret>inner1: "abc"
@@ -187,7 +231,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretBeforeMediumItemKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretBeforeMediumItemKey(): Unit = doInlineActionTest(
     """
       map:
           inner1: "abc"
@@ -198,7 +243,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretOnItemKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretOnItemKey(): Unit = doInlineActionTest(
     """
       map:
           in<caret>ner1: "abc"
@@ -209,7 +255,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretAfterItemKey() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretAfterItemKey(): Unit = doInlineActionTest(
     """
       map:
           inner1<caret>: "abc"
@@ -220,7 +267,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretLastItemColon() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretLastItemColon(): Unit = doInlineActionTest(
     """
       map:
           inner1: "abc"
@@ -231,7 +279,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineSimpleMapping_caretAfterItemValue() = doInlineActionTest(
+  @Test
+  fun testYamlInlineSimpleMapping_caretAfterItemValue(): Unit = doInlineActionTest(
     """
       map:
           inner1: "abc"<caret>
@@ -244,7 +293,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
 
 
   // Simple EXPAND tests
-  fun testYamlExpandSimpleMapping_caretBeforeKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretBeforeKey(): Unit = doExpandActionTest(
     """
       <caret>map: { inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -255,7 +305,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretOnKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretOnKey(): Unit = doExpandActionTest(
     """
       ma<caret>p: { inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -266,7 +317,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretAfterKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretAfterKey(): Unit = doExpandActionTest(
     """
       map<caret>: { inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -277,7 +329,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretAfterColon() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretAfterColon(): Unit = doExpandActionTest(
     """
       map:<caret> { inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -288,7 +341,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretBeforeBracket() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretBeforeBracket(): Unit = doExpandActionTest(
     """
       map: <caret>{ inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -299,7 +353,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretAfterBracket() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretAfterBracket(): Unit = doExpandActionTest(
     """
       map: {<caret> inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -310,7 +365,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretBeforeItemKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretBeforeItemKey(): Unit = doExpandActionTest(
     """
       map: { <caret>inner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -321,7 +377,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretOnItemKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretOnItemKey(): Unit = doExpandActionTest(
     """
       map: { in<caret>ner1: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -332,7 +389,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretAfterItemKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretAfterItemKey(): Unit = doExpandActionTest(
     """
       map: { inner1<caret>: "abc", inner2: 1315 }
       """.trimIndent(),
@@ -343,7 +401,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretAfterItemColon() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretAfterItemColon(): Unit = doExpandActionTest(
     """
       map: { inner1:<caret> "abc", inner2: 1315 }
       """.trimIndent(),
@@ -354,7 +413,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretBeforeComa() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretBeforeComa(): Unit = doExpandActionTest(
     """
       map: { inner1: "abc"<caret>, inner2: 1315 }
       """.trimIndent(),
@@ -365,7 +425,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleMapping_caretAfterComa() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleMapping_caretAfterComa(): Unit = doExpandActionTest(
     """
       map: { inner1: "abc",<caret> inner2: 1315 }
       """.trimIndent(),
@@ -376,7 +437,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretBeforeKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretBeforeKey(): Unit = doExpandActionTest(
     """
       <caret>list: [ elem1, elem2, elem3 ]
     """.trimIndent(),
@@ -388,7 +450,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretOnKey() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretOnKey(): Unit = doExpandActionTest(
     """
       li<caret>st: [ elem1, elem2, elem3 ]
     """.trimIndent(),
@@ -400,7 +463,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretBeforeColon() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretBeforeColon(): Unit = doExpandActionTest(
     """
       list<caret>: [ elem1, elem2, elem3 ]
     """.trimIndent(),
@@ -412,7 +476,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretAfterColon() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretAfterColon(): Unit = doExpandActionTest(
     """
       list:<caret> [ elem1, elem2, elem3 ]
     """.trimIndent(),
@@ -424,7 +489,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretBeforeOpenBracket() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretBeforeOpenBracket(): Unit = doExpandActionTest(
     """
       list: <caret>[ elem1, elem2, elem3 ]
     """.trimIndent(),
@@ -436,7 +502,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretAfterOpenBracket() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretAfterOpenBracket(): Unit = doExpandActionTest(
     """
       list: [<caret> elem1, elem2, elem3 ]
     """.trimIndent(),
@@ -448,7 +515,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretBeforeCloseBracket() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretBeforeCloseBracket(): Unit = doExpandActionTest(
     """
       list: [ elem1, elem2, elem3 <caret>]
     """.trimIndent(),
@@ -460,7 +528,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretBeforeComma() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretBeforeComma(): Unit = doExpandActionTest(
     """
       list: [ elem1<caret>, elem2, elem3 ]
     """.trimIndent(),
@@ -472,7 +541,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlExpandSimpleSequence_caretAfterComma() = doExpandActionTest(
+  @Test
+  fun testYamlExpandSimpleSequence_caretAfterComma(): Unit = doExpandActionTest(
     """
       list: [ elem1,<caret> elem2, elem3 ]
     """.trimIndent(),
@@ -486,7 +556,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
 
 
   // Not simple INLINE tests
-  fun testYamlInlineRecursive_2Levels() = doInlineActionTest(
+  @Test
+  fun testYamlInlineRecursive_2Levels(): Unit = doInlineActionTest(
     """
       myyaml<caret>:
         a: [ 1, 2, 3, 4, 5, 6 ]
@@ -501,7 +572,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineRecursive_3Levels() = doInlineActionTest(
+  @Test
+  fun testYamlInlineRecursive_3Levels(): Unit = doInlineActionTest(
     """
       myyaml<caret>:
           a:
@@ -525,7 +597,8 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
-  fun testYamlInlineRecursive_InlineInner2Layers() = doInlineActionTest(
+  @Test
+  fun testYamlInlineRecursive_InlineInner2Layers(): Unit = doInlineActionTest(
     """
       myyaml:
         a:
@@ -563,6 +636,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
 
 
   // Not simple EXPAND tests
+  @Test
   fun `test YamlExpandRecursive - expand 2 levels of 3`() = doExpandActionTest(
     """
       myyaml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c<caret>: { name: { 16: 17 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -578,6 +652,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - expand 3 levels`() = doExpandActionTest(
     """
       myyaml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123<caret>: 19 } } }
@@ -594,6 +669,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - expand 2 levels`() = doExpandActionTest(
     """
       myyaml: { a<caret>: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -613,6 +689,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - expand 1 level`() = doExpandActionTest(
     """
       myyaml: <caret>{ a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -626,6 +703,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner sequence expand 1 layer`() = doExpandActionTest(
     """
       myyaml:
@@ -649,6 +727,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping expand 2 layers`() = doExpandActionTest(
     """
       myyaml:
@@ -669,6 +748,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping expand 1 layer`() = doExpandActionTest(
     """
       myyaml:
@@ -688,6 +768,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping expand on 2nd layer`() = doExpandActionTest(
     """
       myyaml:
@@ -711,6 +792,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner sequence expand in lot of layers`() = doExpandActionTest(
     """
       a:
@@ -731,6 +813,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping expand in lot of layers`() = doExpandActionTest(
     """
       a:
@@ -750,6 +833,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping key expand in lot of layers`() = doExpandActionTest(
     """
       a:
@@ -771,6 +855,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
   )
 
   // EXPAND ALL Tests
+  @Test
   fun `test expandAll on simple mapping - caret before key`() = doExpandAllActionTest(
     """
       <caret>yaml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -804,6 +889,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll on simple mapping - caret on key`() = doExpandAllActionTest(
     """
       ya<caret>ml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -837,6 +923,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll on simple mapping - caret after key`() = doExpandAllActionTest(
     """
       yaml<caret>: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -870,6 +957,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll on simple mapping - caret after colon`() = doExpandAllActionTest(
     """
       yaml:<caret> { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -903,6 +991,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll on simple mapping - caret before bracket`() = doExpandAllActionTest(
     """
       yaml: <caret>{ a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -936,6 +1025,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll on simple mapping - caret after bracket`() = doExpandAllActionTest(
     """
       yaml: {<caret> a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -969,6 +1059,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll on simple mapping - caret before close bracket`() = doExpandAllActionTest(
     """
       yaml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -1002,6 +1093,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll not so simple collection`() = doExpandAllActionTest(
     """
       yaml<caret>: { a: [ 1, 2, { name: { 16: 17 }, 23: 24 }, { age: { 18: 19 } }, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -1039,6 +1131,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent().trim()
   )
 
+  @Test
   fun `test expandAll inner collection`() = doExpandAllActionTest(
     """
       yaml:
@@ -1070,6 +1163,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
   // FIXME: Is it possible to add beforeEach and afterEach cals of fixing indent?
   //  Check doExpandActinTestWithCustomIndent, please
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping expand - a lot of layers - with indent 4`() {
     doExpandActinTestWithCustomIndent(4,
                                       """
@@ -1093,6 +1187,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping key expand in lot of layers - indent 4`() = doExpandActinTestWithCustomIndent(4,
                                                                                                                               """
     #language=YAML
@@ -1115,6 +1210,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
   """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner sequence expand in lot of layers - indent 4`() = doExpandActinTestWithCustomIndent(4,
                                                                                                                            """
       a:
@@ -1135,6 +1231,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping expand in lot of layers - indent 6`() = doExpandActinTestWithCustomIndent(6,
                                                                                                                           """
     #language=YAML
@@ -1156,6 +1253,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
   """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner mapping key expand in lot of layers - indent 6`() = doExpandActinTestWithCustomIndent(6,
                                                                                                                               """
     #language=YAML
@@ -1178,6 +1276,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
   """.trimIndent()
   )
 
+  @Test
   fun `test YamlExpandRecursive - inner sequence expand in lot of layers - indent 6`() = doExpandActinTestWithCustomIndent(6,
                                                                                                                            """
       a:
@@ -1199,6 +1298,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
   )
 
   // Expand all with custom indent
+  @Test
   fun `test expandAll on simple mapping - indent 4`() = doExpandAllActinTestWithCustomIndent(4,
                                                                                              """
       ya<caret>ml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -1232,6 +1332,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test expandAll on simple mapping - indent 6`() = doExpandAllActinTestWithCustomIndent(6,
                                                                                              """
       ya<caret>ml: { a: [ 1, 2, 3, 4, 5, 6 ], b: [ 7, 8, 9, 10, 11 ], c: { name: { 16: 17, 23: 24 }, age: { 18: 19 } }, f: { name: { 21: 17 }, age: { 123: 19 } } }
@@ -1265,6 +1366,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent()
   )
 
+  @Test
   fun `test inline works with comments`() {
     doInlineActionTest("""
     root: # root comment
@@ -1293,6 +1395,7 @@ class YAMLInlineExpandTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun `test inline works with split plain text`() {
     doInlineActionTest("""
     foo:

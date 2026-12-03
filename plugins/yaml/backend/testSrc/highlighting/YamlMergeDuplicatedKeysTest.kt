@@ -1,25 +1,43 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.yaml.highlighting
 
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.yaml.YAMLBundle
 import org.jetbrains.yaml.inspections.YAMLDuplicatedKeysInspection
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+class YamlMergeDuplicatedKeysTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(YAMLDuplicatedKeysInspection::class.java)
   }
 
-  fun testSimpleMerge() {
+  @Test
+  fun testSimpleMerge(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       prop:
         bar: 5
       prop:
         baz: 6
     """.trimIndent())
-    myFixture.checkPreviewAndLaunchAction(
-      myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(
+        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    }
     myFixture.checkResult("""
       prop:
         bar: 5
@@ -27,7 +45,8 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
-  fun testSimpleMergeWithRepeatingProps() {
+  @Test
+  fun testSimpleMergeWithRepeatingProps(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       prop:
         bar: 5
@@ -36,8 +55,10 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
         baz: 6
         foo: 5
     """.trimIndent())
-    myFixture.checkPreviewAndLaunchAction(
-      myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(
+        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    }
     myFixture.checkResult("""
       prop:
         bar: 5
@@ -46,7 +67,8 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
-  fun testSimpleMergeSequences() {
+  @Test
+  fun testSimpleMergeSequences(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       prop:
         - bar
@@ -55,8 +77,10 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
         - foo
         - moo
     """.trimIndent())
-    myFixture.checkPreviewAndLaunchAction(
-      myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(
+        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    }
     myFixture.checkResult("""
       prop:
         - bar
@@ -66,7 +90,8 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
-  fun testSimpleMergeSequencesWithRepeatingElements() {
+  @Test
+  fun testSimpleMergeSequencesWithRepeatingElements(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       prop:
         - bar
@@ -75,8 +100,10 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
         - foo
         - moo
     """.trimIndent())
-    myFixture.checkPreviewAndLaunchAction(
-      myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(
+        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    }
     myFixture.checkResult("""
       prop:
         - bar
@@ -85,7 +112,8 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
-  fun testMultilevelMerge() {
+  @Test
+  fun testMultilevelMerge(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       settings:
           compose: enabled
@@ -98,8 +126,10 @@ class YamlMergeDuplicatedKeysTest : BasePlatformTestCase() {
           kotlin:
               allWarningsAsErrors: true
     """.trimIndent())
-    myFixture.checkPreviewAndLaunchAction(
-      myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(
+        myFixture.findSingleIntention(YAMLBundle.message("YAMLDuplicatedKeysInspection.merge.quickfix.name")))
+    }
     myFixture.checkResult("""
       settings:
         compose: enabled

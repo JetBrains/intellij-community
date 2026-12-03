@@ -2,16 +2,24 @@
 package org.jetbrains.yaml.resolve;
 
 import com.intellij.lang.ASTNode;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.util.PsiUtilCore;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,26 +27,42 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-public class YAMLResolveTest extends BasePlatformTestCase {
-  @Override
-  protected String getTestDataPath() {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
+@TestApplication
+public class YAMLResolveTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  private String getTestDataPath() {
     return PathManagerEx.getCommunityHomePath() + "/plugins/yaml/backend/testData/org/jetbrains/yaml/resolve/data/";
   }
 
+  @Test
   public void testAnchorsAndAliases() {
     doTest();
   }
 
   private void doTest() {
-    String testName = getTestName(true);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    String testName = PlatformTestUtil.getTestName(testMethodName, true);
     myFixture.configureByFile(testName + ".yml");
     String answerFilePath = getTestDataPath() + testName + ".resolve.txt";
-    String result = getSerializedResolveResults();
-    assertSameLinesWithFile(answerFilePath, result);
+    String result = ReadAction.computeBlocking(() -> getSerializedResolveResults());
+    PlatformTestUtil.assertSameLinesWithFile(answerFilePath, result);
   }
 
   @NotNull
   private String getSerializedResolveResults() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile file = myFixture.getFile();
     List<PsiReference> referenceList = getReferencesInFile(file);
     Editor editor = myFixture.getEditor();

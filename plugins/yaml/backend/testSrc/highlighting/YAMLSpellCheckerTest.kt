@@ -2,17 +2,31 @@
 package org.jetbrains.yaml.highlighting
 
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.application.readAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.InjectionTestFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.regexp.RegExpLanguage
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class YAMLSpellCheckerTest : BasePlatformTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+class YAMLSpellCheckerTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
 
     myFixture.enableInspections(GrazieSpellCheckingInspection::class.java)
   }
 
+  @Test
   fun testSpellChecking() {
     myFixture.configureByText("test.yaml", """
       a: b
@@ -34,6 +48,7 @@ class YAMLSpellCheckerTest : BasePlatformTestCase() {
     myFixture.checkHighlighting(true, false, true)
   }
 
+  @Test
   fun testHashesQuotedSpelling() {
     myFixture.configureByText("hashes.yaml", """
       data:
@@ -48,6 +63,7 @@ class YAMLSpellCheckerTest : BasePlatformTestCase() {
     myFixture.checkHighlighting(true, false, true)
   }
 
+  @Test
   fun testHashesUnquotedSpelling() {
     myFixture.configureByText("hashes.yaml", """
       data:
@@ -62,6 +78,7 @@ class YAMLSpellCheckerTest : BasePlatformTestCase() {
     myFixture.checkHighlighting(true, false, true)
   }
 
+  @Test
   fun testEscapeSequenceInDoubleQuotedString() {
     myFixture.configureByText("escapes.yaml", """
       key: "word\nanother"
@@ -70,15 +87,18 @@ class YAMLSpellCheckerTest : BasePlatformTestCase() {
     myFixture.checkHighlighting(true, false, true)
   }
 
-  fun testInjectedFragments() {
+  @Test
+  fun testInjectedFragments(): Unit = timeoutRunBlocking {
     myFixture.configureByText("hashes.yaml", """
       data:
         # language=RegExp
         ok: '[i<caret>like]?'
     """.trimIndent())
 
-    InjectionTestFixture(myFixture)
-      .assertInjectedLangAtCaret(RegExpLanguage.INSTANCE.id)
+    readAction {
+      InjectionTestFixture(myFixture)
+        .assertInjectedLangAtCaret(RegExpLanguage.INSTANCE.id)
+    }
 
     myFixture.checkHighlighting(true, false, true)
   }

@@ -3,11 +3,23 @@ package org.jetbrains.yaml.copy
 
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.ide.CopyPasteManager
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.yaml.YAMLFileType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.awt.datatransfer.DataFlavor
 
-class YAMLCopyTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLCopyTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @Test
   fun testSimpleCopy() { // just general simple case
     val source = """
       someKey: just <selection>hello</selection> world
@@ -16,6 +28,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testNoAdjustOnSameLine() {
     val source = """
       object:
@@ -26,6 +39,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testNoAdjustOnSameLineUpToTheEnd() {
     val source = """
       object:
@@ -36,6 +50,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testNoAdjustOnSameLineInFileEnd() {
     val source = """
       object:
@@ -46,6 +61,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testNoAdjustAcrossMapBorder() { // let's leave this copy action as it is
     val source = """
       someKey:
@@ -61,6 +77,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testCopySubMap() {
     val source = """
       someKey:
@@ -75,6 +92,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testCopyEndOfMap() {
     val source = """
       |someKey:
@@ -92,6 +110,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testSubsequence() {
     val source = """
       |someKey:
@@ -110,6 +129,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testCopyInlinedMap() {
     val source = """
       someKey:
@@ -124,6 +144,7 @@ class YAMLCopyTest : BasePlatformTestCase() {
     doTest(source, expected)
   }
 
+  @Test
   fun testCopyInlinedSequence() {
     val source = """
       someKey:

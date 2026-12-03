@@ -2,55 +2,81 @@
 package org.jetbrains.yaml.folding
 
 import com.intellij.openapi.application.ex.PathManagerEx
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.yaml.folding.YAMLFoldingSettings.Companion.getInstance
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class YAMLFoldingTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLFoldingTest {
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testMethodName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testMethodName = testInfo.testMethod.get().name
+    myFixture.testDataPath = getTestDataPath()
+  }
+
+  @Test
   fun testFolding() {
     withDefaultFoldingSettings { defaultTest() }
   }
 
+  @Test
   fun testSequenceFolding() {
     withDefaultFoldingSettings { defaultTest() }
   }
 
+  @Test
   fun testRuby18677() {
     withDefaultFoldingSettings { defaultTest() }
   }
 
+  @Test
   fun testRuby22423() {
     withDefaultFoldingSettings { defaultTest() }
   }
 
+  @Test
   fun testComments() {
     withDefaultFoldingSettings { defaultTest() }
   }
 
+  @Test
   fun testRegionFolding() {
     withDefaultFoldingSettings { defaultTest() }
   }
 
+  @Test
   fun testAbbreviationLimit1() {
     withFoldingSettings(true, 1) { defaultTest() }
   }
 
+  @Test
   fun testAbbreviationLimit2() {
     withFoldingSettings(true, 2) { defaultTest() }
   }
 
+  @Test
   fun testAbbreviationLimit8() {
     withFoldingSettings(true, 8) { defaultTest() }
   }
 
+  @Test
   fun testNoAbbreviation() {
     withFoldingSettings(false, 8) { defaultTest() }
   }
 
   fun defaultTest() {
-    myFixture.testFolding("$testDataPath${getTestName(true)}.yaml")
+    myFixture.testFolding("${getTestDataPath()}${PlatformTestUtil.getTestName(testMethodName, true)}.yaml")
   }
 
-  protected override fun getTestDataPath(): String {
+  private fun getTestDataPath(): String {
     return "$TEST_DATA_PATH/folding/data/"
   }
 
@@ -74,6 +100,8 @@ class YAMLFoldingTest : BasePlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+
     const val RELATIVE_TEST_DATA_PATH: String = "/plugins/yaml/backend/testData/org/jetbrains/yaml/"
     val TEST_DATA_PATH: String = PathManagerEx.getCommunityHomePath() + RELATIVE_TEST_DATA_PATH
   }

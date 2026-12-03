@@ -1,23 +1,38 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.yaml.highlighting
 
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.PerformanceUnitTest
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.jetbrains.jsonSchema.JsonSchemaHighlightingTestFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.yaml.YAMLBundle
 import org.jetbrains.yaml.inspections.YAMLIncompatibleTypesInspection
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.function.Predicate
 
-class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
+@TestApplication
+class YAMLIncompatibleTypesInspectionTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  override fun setUp() {
-    super.setUp()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(YAMLIncompatibleTypesInspection::class.java)
   }
 
-  fun testInArrayAndKeyValue() {
+  @Test
+  fun testInArrayAndKeyValue(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       top1:
         child1: hi
@@ -39,7 +54,9 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     myFixture.testHighlighting()
     val wrapWithQuotes = myFixture.findSingleIntention(
       YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message"))
-    myFixture.checkPreviewAndLaunchAction(wrapWithQuotes)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(wrapWithQuotes)
+    }
     myFixture.checkResult("""
       top1:
         child1: hi
@@ -60,7 +77,8 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
-  fun testInDeeplyNested() {
+  @Test
+  fun testInDeeplyNested(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       top1:
         top2:
@@ -79,14 +97,13 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     """.trimIndent())
     myFixture.testHighlighting()
     val availableIntentions = myFixture.availableIntentions
-    UsefulTestCase.assertDoesntContain(
-      YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message"),
-      availableIntentions.map { it.text },
-    )
+    assertThat(availableIntentions.map { it.text }).doesNotContain(YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message"))
     val wrapWithQuotes = availableIntentions.first {
       it.text == YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.quotes.message")
     }
-    myFixture.checkPreviewAndLaunchAction(wrapWithQuotes)
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(wrapWithQuotes)
+    }
     myFixture.checkResult("""
       top1:
         top2:
@@ -105,6 +122,7 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testDontWarnIfSchemaType() {
     JsonSchemaHighlightingTestFixture.registerJsonSchema(myFixture, """
    {
@@ -130,6 +148,7 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
 
+  @Test
   fun testStrMacro() {
     myFixture.configureByText("test.yaml", """
       - items:
@@ -145,6 +164,7 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
 
+  @Test
   fun testTypeByTag() {
     myFixture.configureByText("test.yaml", """
       - items:
@@ -160,6 +180,7 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
 
+  @Test
   fun testNonDecimalIntegersAndExplicitIntTag() {
     // All values below are integers: decimal, comma-grouped, sexagesimal, octal and hexadecimal forms,
     // both untagged and with an explicit !!int tag. None of them should be reported as a type mismatch.
@@ -188,6 +209,7 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
 
+  @Test
   fun testExplicitIntTagForcesNumberAmongStrings() {
     myFixture.configureByText("test.yaml", """
       - a: hello
@@ -198,7 +220,8 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     myFixture.testHighlighting()
   }
 
-  fun testWrapWithDoubleQuotes() {
+  @Test
+  fun testWrapWithDoubleQuotes(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.yaml", """
       prop:
         - abc
@@ -206,8 +229,10 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
         - fgh
         - 1<caret>
     """.trimIndent())
-    myFixture.checkPreviewAndLaunchAction(
-      myFixture.findSingleIntention(YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message")))
+    withContext(Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(
+        myFixture.findSingleIntention(YAMLBundle.message("inspections.incompatible.types.quickfix.wrap.all.quotes.message")))
+    }
     myFixture.checkResult("""
       prop:
         - "abc"
@@ -218,6 +243,7 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
   }
 
   @PerformanceUnitTest
+  @Test
   fun testVeryLargeArrayPerformance() {
     myFixture.configureByText("test.yaml", """
       top4:
@@ -230,6 +256,6 @@ class YAMLIncompatibleTypesInspectionTest : BasePlatformTestCase() {
     """.trimIndent())
     Benchmark.newBenchmark("Inspection should finish in sane time") {
       myFixture.testHighlighting()
-    }.warmupIterations(0).attempts(1).start()
+    }.warmupIterations(0).attempts(1).runAsStressTest().start()
   }
 }

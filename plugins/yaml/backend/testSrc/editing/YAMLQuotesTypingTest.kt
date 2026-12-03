@@ -2,10 +2,21 @@
 package org.jetbrains.yaml.editing
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-class YAMLQuotesTypingTest : BasePlatformTestCase(){
+@TestApplication
+class YAMLQuotesTypingTest{
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
   
+  @Test
   fun testQuoteCompletionInValue(){
     myFixture.configureByText("test.yaml", """
         myyaml: 
@@ -20,6 +31,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testQuoteBackspace(){
     myFixture.configureByText("test.yaml", """
         myyaml: 
@@ -34,6 +46,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testQuoteBeforeCaret(){
     myFixture.configureByText("test.yaml", """
         myyaml: 
@@ -49,6 +62,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
   }
 
 
+  @Test
   fun testSingleQuoteCompletionInValue(){
     myFixture.configureByText("test.yaml", """
         myyaml: 
@@ -64,6 +78,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
   }
   
   
+  @Test
   fun testQuoteInMultiline(){
     myFixture.configureByText("test.yaml", """
         myyaml: |
@@ -80,6 +95,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
   
+  @Test
   fun testOverTypeClosingQuoteInEmptyValue(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -94,6 +110,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingSingleQuoteInEmptyValue(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -108,6 +125,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingQuoteInValue(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -122,6 +140,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingSingleQuoteInValue(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -136,6 +155,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testLoneDoubleQuoteIsNotOverTyped(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -150,6 +170,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testLoneSingleQuoteIsNotOverTyped(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -164,6 +185,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingQuoteInEmptyKey(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -178,6 +200,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingSingleQuoteInEmptyKey(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -192,6 +215,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingQuoteInKey(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -206,6 +230,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testOverTypeClosingSingleQuoteInKey(){
     myFixture.configureByText("test.yaml", """
         myyaml:
@@ -220,6 +245,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
 
+  @Test
   fun testQuoteBeforeQuotes(){
     myFixture.configureByText("test.yaml", """
       bug:
@@ -239,6 +265,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
           
     """.trimIndent())
   }
+  @Test
   fun testQuoteBeforeQuotedKey(){
     myFixture.configureByText("test.yaml", """
       foo:
@@ -257,6 +284,7 @@ class YAMLQuotesTypingTest : BasePlatformTestCase(){
     """.trimIndent())
   }
   
+  @Test
   fun testQuoteCompletionInKey(){
     myFixture.configureByText("test.yaml", """
         myyaml: 
