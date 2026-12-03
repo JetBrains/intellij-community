@@ -68,13 +68,6 @@ internal class PythonAddInterpreterProviderTest {
   }
 
   @Test
-  fun `quick actions use the manager order`() {
-    val providers = PythonAddInterpreterProviders(listOf(provider("second", 20), provider("first", 10)))
-
-    assertThat(providers.quickActionProviders().map { it.manager.toolId.id }).containsExactly("first", "second")
-  }
-
-  @Test
   fun `duplicate manager ids are rejected`() {
     assertThatThrownBy {
       PythonAddInterpreterProviders(listOf(provider("duplicate", 10), provider("duplicate", 20)))
@@ -91,7 +84,5 @@ internal class PythonAddInterpreterProviderTest {
 
       override fun supports(fileSystem: FileSystem<*>): Boolean = true
     }
-
-    override val quickActionName = id
   }
 }

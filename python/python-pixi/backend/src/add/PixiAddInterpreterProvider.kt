@@ -80,7 +80,6 @@ import javax.swing.Icon
 
 internal class PixiAddInterpreterProvider : PythonAddInterpreterProvider {
   override val manager: PythonEnvironmentManager = PixiEnvironmentManager
-  override val quickActionName: String = PyPixiBackendBundle.message("python.pixi.add.quick.action")
 
   override fun <P : PathHolder> createNewEnvironment(
     context: PythonAddInterpreterProviderContext<P>,

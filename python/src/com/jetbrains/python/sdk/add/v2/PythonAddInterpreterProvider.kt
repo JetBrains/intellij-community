@@ -30,13 +30,10 @@ class PythonAddInterpreterProviderContext<P : PathHolder>(
   val creationContext: InterpreterCreationContext,
 )
 
-/** Adds an environment manager to the Add Interpreter dialog and interpreter menu. */
+/** Adds an environment manager to the Add Interpreter dialog. */
 @ApiStatus.Internal
 interface PythonAddInterpreterProvider {
   val manager: PythonEnvironmentManager
-
-  val quickActionName: @Nls String?
-    get() = null
 
   fun supports(creationContext: InterpreterCreationContext): Boolean = true
 
@@ -68,7 +65,4 @@ internal class PythonAddInterpreterProviders(
     creationContext: InterpreterCreationContext,
   ): List<PythonAddInterpreterProvider> =
     providers.filter { it.manager.supports(fileSystem) && it.supports(creationContext) }.sortedBy { it.manager.order }
-
-  fun quickActionProviders(): List<PythonAddInterpreterProvider> =
-    providers.filter { it.quickActionName != null }.sortedBy { it.manager.order }
 }

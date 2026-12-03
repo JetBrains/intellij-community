@@ -58,9 +58,6 @@ import com.intellij.python.community.common.promotion.PyAddInterpreterPopupPromo
 import com.jetbrains.python.sdk.add.collector.PythonNewInterpreterAddedCollector
 import com.jetbrains.python.sdk.add.v2.PythonAddLocalInterpreterDialog
 import com.jetbrains.python.sdk.add.v2.PythonAddLocalInterpreterPresenter
-import com.jetbrains.python.sdk.add.v2.PythonAddInterpreterProvider
-import com.jetbrains.python.sdk.add.v2.PythonAddInterpreterProviders
-import com.jetbrains.python.sdk.add.v2.PythonEnvironmentManager
 import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithTool
 import com.jetbrains.python.target.PythonLanguageRuntimeType
 import kotlinx.coroutines.CompletableDeferred
@@ -137,9 +134,6 @@ fun collectAddInterpreterActions(moduleOrProject: ModuleOrProject, onInterpreter
   return mutableListOf<DialogAction>().apply {
     if (targetModuleSitsOn == null || eelNativeMode) {
       add(createAddLocalInterpreterAction(moduleOrProject, onInterpreterSet::accept))
-      PythonAddInterpreterProviders().quickActionProviders().forEach { provider ->
-        add(createAddLocalInterpreterAction(moduleOrProject, onInterpreterSet::accept, provider))
-      }
     }
     addAll(collectNewInterpreterOnTargetActions(module, targetModuleSitsOn, onInterpreterSet::accept))
   }
@@ -161,14 +155,10 @@ internal class AddLocalInterpreterAction(
   private val moduleOrProject: ModuleOrProject,
   private val onInterpreterSet: (PythonInterpreter) -> Unit,
   private val bestGuessCreateSdkInfo: Deferred<CreateSdkInfoWithTool?>,
-  private val preselectManager: PythonEnvironmentManager? = null,
-  dynamicText: Supplier<@NlsActions.ActionText String> = PyBundle.messagePointer("python.sdk.action.add.local.interpreter.text"),
-  icon: Icon = AllIcons.Nodes.HomeFolder,
-  target: @Nls String = PyBundle.message("sdk.create.targets.local"),
 ) : DialogAction(
-  dynamicText = dynamicText,
-  icon = icon,
-  target = target,
+  dynamicText = PyBundle.messagePointer("python.sdk.action.add.local.interpreter.text"),
+  icon = AllIcons.Nodes.HomeFolder,
+  target = PyBundle.message("sdk.create.targets.local"),
   project = moduleOrProject.project,
 ), DumbAware {
   override fun createDialog(): PythonAddLocalInterpreterDialog {
@@ -178,7 +168,7 @@ internal class AddLocalInterpreterAction(
       // Model provides flow, but we need to call Consumer
       interpreterSetFlow.oneShotConsumer(onInterpreterSet)
     }
-    return PythonAddLocalInterpreterDialog(dialogPresenter, preselectManager)
+    return PythonAddLocalInterpreterDialog(dialogPresenter)
   }
 }
 
@@ -293,7 +283,6 @@ private class ToolDetectionService(project: Project, val coroutineScope: Corouti
 private fun createAddLocalInterpreterAction(
   moduleOrProject: ModuleOrProject,
   onInterpreterSet: (PythonInterpreter) -> Unit,
-  provider: PythonAddInterpreterProvider? = null,
 ): AddLocalInterpreterAction {
   val bestGuessCreateSdkInfo = moduleOrProject.moduleIfExists?.let {
     ToolDetectionService.forModule(it)
@@ -302,10 +291,5 @@ private fun createAddLocalInterpreterAction(
     moduleOrProject = moduleOrProject,
     onInterpreterSet = onInterpreterSet,
     bestGuessCreateSdkInfo = bestGuessCreateSdkInfo,
-    preselectManager = provider?.manager,
-    dynamicText = provider?.quickActionName?.let { name -> Supplier { name } }
-                  ?: PyBundle.messagePointer("python.sdk.action.add.local.interpreter.text"),
-    icon = provider?.manager?.icon ?: AllIcons.Nodes.HomeFolder,
-    target = provider?.manager?.displayName ?: PyBundle.message("sdk.create.targets.local"),
   )
 }
