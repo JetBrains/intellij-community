@@ -2,6 +2,7 @@
 package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.io.NioFiles
+import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import com.intellij.platform.buildScripts.concurrency.taskScope
 import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
@@ -14,6 +15,7 @@ import io.opentelemetry.api.trace.Span
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
+import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
@@ -33,6 +35,9 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFil
 import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectedContentReport
+import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
+import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithBuiltinModules
+import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.projectStructureMapping.projectContentReport
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
@@ -212,7 +217,8 @@ private class StagedHome(@JvmField val export: BazelDistExport, @JvmField val di
  * 2. the content report without packing, in a copy of [context], see [BuildContext.createCopyForPlanOnlyPackaging];
  * 3. a staged home for each export in its OS and architecture directory, by `dist stage-home`;
  * 4. the data that the installer step fetches at build time: `bin/brokenPlugins.db` and [additionalHomeData];
- * 5. the provided module list and the searchable options, by a run of the staged home of this host, and the index in each home;
+ * 5. the provided module list and the searchable options, by a run of the staged home of this host; the built-in modules go
+ *    into `product-info.json` of each home, and the index into the jars of each home;
  * 6. scrambling of the home of this host, and a copy of each scrambled jar into the other homes;
  * 7. the published plugins and their repository, by `dist plugin-repository`;
  * 8. the signing of the Windows natives outside `bin`;
@@ -406,9 +412,14 @@ private fun runStagedHomeProduct(
     "(${bazelDistPlatform(OsFamily.currentOs, JvmArchitecture.currentJvmArch)}), and the build stages no such home: $homes"
   }
 
+  if (hostHome.os != OsFamily.LINUX || hostHome.arch != JvmArchitecture.x64) {
+    Span.current().addEvent(
+      "the provided module list runs the home of $hostHome, not linux_x64 as on TeamCity, so its OS and architecture aliases differ from CI"
+    )
+  }
   val productRunner = createDistributionHomeProductRunner(home = hostHome.home, context = context)
-  val searchableOptionSet = taskScope {
-    fork("provided module list") {
+  val (builtinModules, searchableOptionSet) = taskScope {
+    val providedModules = fork("provided module list") {
       context.executeStep(spanBuilder("build provided module list"), BuildOptions.PROVIDED_MODULES_LIST_STEP) {
         buildProvidedModuleList(context) { productRunner }
       }
@@ -416,9 +427,16 @@ private fun runStagedHomeProduct(
     val searchableOptions = fork("searchable options") {
       buildSearchableOptions(productRunner = productRunner, context = context)
     }
-    join { searchableOptions.get() }
-  } ?: return
+    join { providedModules.get() to searchableOptions.get() }
+  }
 
+  builtinModules?.let { modules ->
+    writeBuiltinModulesIntoProductInfo(homes = homes.map { it.home to productInfoPath(it.os) }, builtinModules = modules, context = context)
+  }
+
+  if (searchableOptionSet == null) {
+    return
+  }
   spanBuilder("inject searchable options").use {
     val pluginIds = HashMap<String, String>()
     for (home in homes) {
@@ -433,6 +451,41 @@ private fun runStagedHomeProduct(
       injectSearchableOptions(jarEntries.map { (jar, entries) -> SearchableOptionsInjection(jar = home.home.resolve(jar), entries = entries) })
     }
   }
+}
+
+/** The path of `product-info.json` relative to the home of [os]: `Resources/product-info.json` on macOS, else the root. */
+private fun productInfoPath(os: OsFamily): String = if (os == OsFamily.MACOS) "Resources/$PRODUCT_INFO_FILE_NAME" else PRODUCT_INFO_FILE_NAME
+
+/**
+ * Writes the keys of [builtinModules] into `product-info.json` of each home, see [productInfoJsonWithBuiltinModules]. One run
+ * gives the keys of all homes, as in the build of the scripts. A class path entry of `layout` that a home lacks is a warning,
+ * because an OS-specific plugin has other files on another OS.
+ */
+private fun writeBuiltinModulesIntoProductInfo(homes: List<Pair<Path, String>>, builtinModules: BuiltinModulesFileData, context: BuildContext) {
+  spanBuilder("write the built-in modules into product-info.json").use { span ->
+    for ((home, productInfoPath) in homes) {
+      val file = home.resolve(productInfoPath)
+      writeProductInfoJson(targetFile = file, json = productInfoJsonWithBuiltinModules(Files.readString(file), builtinModules), context = context)
+      val missing = findMissingLayoutClassPath(home = home, layout = builtinModules.layout)
+      if (missing.isNotEmpty()) {
+        span.addEvent(
+          "the layout of product-info.json names class path entries that the home lacks",
+          Attributes.of(AttributeKey.stringKey("home"), home.toString(), AttributeKey.stringArrayKey("entries"), missing),
+        )
+        context.messages.warning("product-info.json of $home names ${missing.size} class path entries that the home lacks: ${missing.take(10).joinToString()}")
+      }
+    }
+  }
+}
+
+/** The class path entries of [layout] that are no file of [home]. Each entry is relative to [home]. */
+internal fun findMissingLayoutClassPath(home: Path, layout: List<ProductInfoLayoutItem>): List<String> {
+  return layout.asSequence()
+    .flatMap { it.classPath }
+    .distinct()
+    .filter { !Files.isRegularFile(home.resolve(it)) }
+    .sorted()
+    .toList()
 }
 
 /**

@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
+import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItemKind
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
@@ -163,6 +165,19 @@ class BazelDistInstallersTest {
         homeRelativePath = { file -> if (file.startsWith(distAll)) homeRelativePath(file) else null },
       )
     }.hasMessageContaining("is not a file of the home")
+  }
+
+  @Test
+  fun `a class path entry of the layout that the home lacks is reported`(@TempDir tempDir: Path) {
+    val home = writeJar(tempDir.resolve("mac/lib/app.jar"), "a/A.class" to "a").parent.parent
+    writeJar(home.resolve("plugins/my/lib/my-mac.jar"), "b/B.class" to "b")
+    val layout = listOf(
+      ProductInfoLayoutItem(name = "com.intellij", kind = ProductInfoLayoutItemKind.plugin, classPath = listOf("lib/app.jar")),
+      ProductInfoLayoutItem(name = "com.intellij.modules.os.linux", kind = ProductInfoLayoutItemKind.pluginAlias),
+      ProductInfoLayoutItem(name = "my", kind = ProductInfoLayoutItemKind.plugin, classPath = listOf("plugins/my/lib/my-linux.jar", "lib/app.jar")),
+    )
+
+    assertThat(findMissingLayoutClassPath(home = home, layout = layout)).containsExactly("plugins/my/lib/my-linux.jar")
   }
 
   @Test
