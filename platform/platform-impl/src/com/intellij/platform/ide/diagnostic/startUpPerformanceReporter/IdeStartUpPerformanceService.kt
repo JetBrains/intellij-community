@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal class IdeStartUpPerformanceService(coroutineScope: CoroutineScope) : StartUpPerformanceReporter(coroutineScope) {
   @Volatile
-  private var editorRestoringTillHighlighted = false
+  private var startupContentReady = false
 
   @Volatile
   private var projectOpenedActivitiesPassed = false
@@ -44,16 +44,17 @@ internal class IdeStartUpPerformanceService(coroutineScope: CoroutineScope) : St
       thisLogger().info("startup phase completed: project dumb aware activities finished")
     }
     projectOpenedActivitiesPassed = true
-    if (editorRestoringTillHighlighted) {
+    if (startupContentReady) {
       completed()
     }
   }
 
-  override fun editorRestoringTillHighlighted() {
+  override fun startupContentReady() {
     if (ApplicationManagerEx.isInIntegrationTest()) {
+      // the log parsers of the integration tests know this text
       thisLogger().info("startup phase completed: editor highlighted")
     }
-    editorRestoringTillHighlighted = true
+    startupContentReady = true
     if (projectOpenedActivitiesPassed) {
       completed()
     }

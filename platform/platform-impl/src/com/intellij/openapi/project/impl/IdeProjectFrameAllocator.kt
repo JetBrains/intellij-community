@@ -825,7 +825,7 @@ private suspend fun restoreEditors(
     // shown until project open is done opening editors of its own — the welcome tab and the README below are two of those.
     // `ModalityState.any()`, like the release in `postOpenEditors`, so a modal dialog during startup cannot reorder the two, and
     // `Dispatchers.EDT` because settling the empty state may mount or dispose components, which needs the write-intent lock.
-    withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) {
+    val emptyStateReportsStartupContent = withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) {
       editorComponent.beginStartupEmptyStatePresentationHold()
       if (opensFileAfterProjectOpen) {
         // a file named on the command line is opened after project open has returned, so project open's own release does not cover it;
@@ -836,17 +836,22 @@ private suspend fun restoreEditors(
         // there is nothing to restore, so preparation may start at once
         editorComponent.markNoEditorsToRestore()
         editorComponent.finishStartupEditorRestore()
+        editorComponent.reportsStartupContent()
       }
       else {
         // the same EDT event as the hold, so the restore starts its file preparation without another switch
         editorComponent.markStartupEditorRestorePending(editorState)
+        false
       }
     }
     if (editorState == null) {
       StartUpMeasurer.addInstantEvent("no editors to restore")
       onEditorsShown?.invoke()
       StartupUiGate.markEditorsShown()
-      serviceAsync<StartUpPerformanceService>().editorRestoringTillHighlighted()
+      // the empty state is the startup content, and the editor area reports it once it is shown
+      if (!emptyStateReportsStartupContent) {
+        serviceAsync<StartUpPerformanceService>().startupContentReady()
+      }
       return@coroutineScope
     }
 

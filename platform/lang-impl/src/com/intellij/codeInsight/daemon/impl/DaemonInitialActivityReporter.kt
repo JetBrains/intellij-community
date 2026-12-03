@@ -45,7 +45,7 @@ internal class DaemonInitialActivityReporter(private val project: Project, val c
           activity.end()
           initialEntireFileHighlightingActivity = null
           StartUpMeasurer.addInstantEvent("editor highlighting completed")
-          StartUpPerformanceService.getInstance().editorRestoringTillHighlighted()
+          StartUpPerformanceService.getInstance().startupContentReady()
         }
       }
     }

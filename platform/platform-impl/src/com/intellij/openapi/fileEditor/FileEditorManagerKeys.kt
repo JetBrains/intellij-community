@@ -115,4 +115,14 @@ object FileEditorManagerKeys {
   @JvmField
   @ApiStatus.Internal
   val REOPEN_WINDOW: Key<Boolean> = Key.create("REOPEN_WINDOW")
+
+  /**
+   * Marks the component of the startup content that shows its content later than its first paint, see [StartupContent].
+   *
+   * Works on [JComponent] objects, as a client property: the component of a non-text [FileEditor], or the component of an editor
+   * empty state provider.
+   */
+  @JvmField
+  @ApiStatus.Internal
+  val STARTUP_CONTENT: Key<StartupContent> = Key.create("STARTUP_CONTENT")
 }

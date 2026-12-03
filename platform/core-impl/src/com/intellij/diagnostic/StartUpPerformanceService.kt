@@ -27,5 +27,9 @@ interface StartUpPerformanceService {
 
   fun projectDumbAwareActivitiesFinished() { }
 
-  fun editorRestoringTillHighlighted() { }
+  /**
+   * The startup content of the first project frame is ready, see [com.intellij.openapi.fileEditor.StartupContent]. The start-up report is
+   * written once this call and [projectDumbAwareActivitiesFinished] both came.
+   */
+  fun startupContentReady() { }
 }

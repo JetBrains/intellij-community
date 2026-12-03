@@ -26,6 +26,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.diagnostic.ThrottledLogger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.EditorCoreUtil;
+import com.intellij.openapi.editor.EditorKind;
 import com.intellij.openapi.editor.EditorProjection;
 import com.intellij.openapi.editor.EditorThreading;
 import com.intellij.openapi.editor.Inlay;
@@ -345,7 +346,8 @@ public final class EditorComponentImpl extends JTextComponent
     }
 
     Project project = editor.getProject();
-    if (project != null) {
+    // a console or another editor that is not a file editor is no startup content
+    if (project != null && editor.getEditorKind() == EditorKind.MAIN_EDITOR) {
       EditorsSplittersKt.stopOpenFilesActivity(project);
     }
   }

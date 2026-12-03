@@ -5,7 +5,10 @@ package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.diagnostic.Activity
+import com.intellij.diagnostic.ActivityCategory
+import com.intellij.diagnostic.ActivityImpl
 import com.intellij.diagnostic.StartUpMeasurer
+import com.intellij.diagnostic.StartUpPerformanceService
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.featureStatistics.fusCollectors.FileEditorCollector
 import com.intellij.featureStatistics.fusCollectors.FileEditorCollector.EmptyStateCause
@@ -42,6 +45,7 @@ import com.intellij.openapi.fileEditor.ClientFileEditorManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
+import com.intellij.openapi.fileEditor.StartupContent
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.text.FileEditorDropHandler
@@ -148,6 +152,7 @@ import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.annotations.VisibleForTesting
 import java.awt.AWTEvent
 import java.awt.Color
 import java.awt.Component
@@ -185,6 +190,10 @@ private val OPEN_FILES_ACTIVITY = Key.create<Activity>("open.files.activity")
 private val LOG = logger<EditorsSplitters>()
 private const val IDE_FINGERPRINT: @NonNls String = "ideFingerprint"
 private val DEFAULT_STARTUP_PAINT_REPORT_TIMEOUT = 30.seconds
+
+/** The startup activity of a non-text editor that has no [StartupContent] marker. */
+@VisibleForTesting
+internal const val NON_TEXT_EDITOR_RESTORING_TILL_PAINT: @NonNls String = "non-text editor restoring till paint"
 
 @Suppress("LeakingThis", "IdentifierGrammar")
 @DirtyUI
@@ -253,6 +262,16 @@ open class EditorsSplitters internal constructor(
 
   // the first paint after the startup restore is reported to the startup timeline
   private var reportStartupPaint = false
+
+  // the start of the startup content activity: the start of the editor restore, or the end of a restore that had nothing to restore
+  private var startupContentStart = 0L
+
+  private var editorAreaPaintReported = false
+
+  // the restore of this area decides the startup content, see `finishStartupEditorRestore`
+  private var ownsStartupContent = false
+
+  private var awaitedStartupContent: StartupContent? = null
 
   private var startupPaintReportTimeout: Duration = DEFAULT_STARTUP_PAINT_REPORT_TIMEOUT
 
@@ -464,12 +483,15 @@ open class EditorsSplitters internal constructor(
       return
     }
     reportStartupPaint = manager.initJob.isCompleted && this === manager.mainSplitters
+    // a JetBrains Client restores no editor of its own, so its editors come later, and the daemon reports them
+    ownsStartupContent = reportStartupPaint && shouldReopenEditorsOnStartup()
     if (reportStartupPaint) {
+      startupContentStart = (manager.project.getUserData(OPEN_FILES_ACTIVITY) as? ActivityImpl)?.start ?: StartUpMeasurer.getCurrentTime()
       // the selected editor can stay hidden, and `isPaintingOrigin` must not stay true for the life of the frame
       val context = Dispatchers.UI + ModalityState.any().asContextElement() + CoroutineName("EditorSplitters startup paint report timeout")
       coroutineScope.launch(context) {
         delay(startupPaintReportTimeout)
-        reportStartupPaint = false
+        endStartupPaintReportOnTimeout()
       }
     }
     // `mainSplitters` is a lateinit assigned inside `initJob`, so it must not be touched before that job completes
@@ -651,27 +673,109 @@ open class EditorsSplitters internal constructor(
     }
   }
 
+  /**
+   * Reports the startup content of this area once it is shown, see [StartupContent].
+   *
+   * A text editor reports only "editor area painted": its `EditorComponentImpl` ends `editor restoring till paint`, and the daemon tells
+   * the start-up report that the content is ready after the highlighting. Any other kind also ends its activity and tells the start-up
+   * report that the content is ready.
+   */
   private fun reportStartupPaintIfSelectedEditorShown() {
-    if (windows.isEmpty()) {
+    if (!ownsStartupContent && windows.isEmpty()) {
       reportStartupPaint = false
-      StartUpMeasurer.addInstantEvent("editor area painted")
+      reportEditorAreaPainted()
       return
     }
 
-    val fileEditor = (currentWindow?.selectedComposite ?: windows.firstNotNullOfOrNull { it.selectedComposite })?.selectedEditor ?: return
-    // the selected editor comes from the model, so the check does not walk the component tree of a large editor
-    val component = if (fileEditor is TextEditor) fileEditor.editor.contentComponent else fileEditor.component
-    if (!isShownForStartupPaint(component) || component.width <= 0 || component.height <= 0) {
+    val component: JComponent?
+    if (windows.isEmpty()) {
+      // the empty state is the startup content, and a creation that is still running decides which component shows it
+      if (emptyStateComponentController.isCreationPending()) {
+        return
+      }
+      component = emptyStateComponentController.startupContentComponent()
+    }
+    else {
+      val fileEditor = selectedStartupEditor() ?: return
+      // the selected editor comes from the model, so the check does not walk the component tree of a large editor
+      val editorComponent = if (fileEditor is TextEditor) fileEditor.editor.contentComponent else fileEditor.component
+      if (!isShownForStartupPaint(editorComponent) || editorComponent.width <= 0 || editorComponent.height <= 0) {
+        return
+      }
+      if (fileEditor is TextEditor) {
+        reportStartupPaint = false
+        reportEditorAreaPainted()
+        return
+      }
+      component = editorComponent
+    }
+
+    reportEditorAreaPainted()
+    if (!ownsStartupContent) {
+      reportStartupPaint = false
+      return
+    }
+
+    val startupContent = component?.let { ClientProperty.get(it, FileEditorManagerKeys.STARTUP_CONTENT) }
+    if (startupContent != null && !startupContent.ready.isCompleted) {
+      awaitStartupContent(component, startupContent)
       return
     }
 
     reportStartupPaint = false
-    StartUpMeasurer.addInstantEvent("editor area painted")
-    if (fileEditor !is TextEditor) {
-      // the paint of an `EditorComponentImpl` ends this activity, and an editor of another kind has none
-      stopOpenFilesActivity(manager.project)
+    // a text editor that paints later is not the startup content, so it must not end `editor restoring till paint`
+    manager.project.putUserData(OPEN_FILES_ACTIVITY, null)
+    val activityName = startupContent?.activityName ?: if (windows.isEmpty()) null else NON_TEXT_EDITOR_RESTORING_TILL_PAINT
+    if (activityName != null) {
+      StartUpMeasurer.addCompletedActivity(startupContentStart, StartUpMeasurer.getCurrentTime(), activityName, ActivityCategory.DEFAULT, null)
+    }
+    StartUpPerformanceService.getInstance().startupContentReady()
+  }
+
+  private fun selectedStartupEditor(): FileEditor? {
+    return (currentWindow?.selectedComposite ?: windows.firstNotNullOfOrNull { it.selectedComposite })?.selectedEditor
+  }
+
+  private fun reportEditorAreaPainted() {
+    if (!editorAreaPaintReported) {
+      editorAreaPaintReported = true
+      StartUpMeasurer.addInstantEvent("editor area painted")
     }
   }
+
+  /** Repaints [component] once its content is [StartupContent.ready], so the next paint reports it. */
+  private fun awaitStartupContent(component: JComponent, startupContent: StartupContent) {
+    if (awaitedStartupContent === startupContent) {
+      return
+    }
+
+    awaitedStartupContent = startupContent
+    val context = Dispatchers.UI + ModalityState.any().asContextElement() + CoroutineName("EditorSplitters startup content")
+    coroutineScope.launch(context) {
+      startupContent.ready.join()
+      component.repaint()
+    }
+  }
+
+  private fun endStartupPaintReportOnTimeout() {
+    if (!reportStartupPaint) {
+      return
+    }
+
+    reportStartupPaint = false
+    if (!ownsStartupContent || (windows.isNotEmpty() && selectedStartupEditor() is TextEditor)) {
+      // the daemon reports a text editor, and the highlighting can take longer than this timeout
+      return
+    }
+
+    LOG.warn("The startup content of the editor area is not shown in $startupPaintReportTimeout, so the start-up report gets no activity for it")
+    StartUpMeasurer.addInstantEvent("startup content timeout")
+    manager.project.putUserData(OPEN_FILES_ACTIVITY, null)
+    StartUpPerformanceService.getInstance().startupContentReady()
+  }
+
+  /** Whether this area reports its startup content. Without it, the caller tells the start-up report that the content is ready. */
+  internal fun reportsStartupContent(): Boolean = ownsStartupContent
 
   @TestOnly
   internal fun isStartupPaintReportPending(): Boolean = reportStartupPaint
@@ -782,7 +886,7 @@ open class EditorsSplitters internal constructor(
         updateEmptyStateComponent()
       }
     }
-    manager.project.putUserData(OPEN_FILES_ACTIVITY, StartUpMeasurer.startActivity(StartUpMeasurer.Activities.EDITOR_RESTORING_TILL_PAINT))
+    startOpenFilesActivity(manager.project)
     var finished = false
     try {
       if (!shouldReopenEditorsOnStartup()) {
@@ -2202,6 +2306,12 @@ private fun applyTabColor(
   )
 }
 
+/** Starts `editor restoring till paint`, the startup activity of a text editor, see [StartupContent]. */
+internal fun startOpenFilesActivity(project: Project) {
+  project.putUserData(OPEN_FILES_ACTIVITY, StartUpMeasurer.startActivity(StartUpMeasurer.Activities.EDITOR_RESTORING_TILL_PAINT))
+}
+
+/** Ends `editor restoring till paint` at the first paint of a text editor, unless another kind of startup content ended it before. */
 internal fun stopOpenFilesActivity(project: Project) {
   project.getUserData(OPEN_FILES_ACTIVITY)?.let { activity ->
     project.putUserData(OPEN_FILES_ACTIVITY, null)
