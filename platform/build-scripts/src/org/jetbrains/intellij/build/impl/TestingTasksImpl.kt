@@ -1463,5 +1463,4 @@ private val COMMUNITY_AGGREGATOR_JPS_MODULES_ALLOWLIST = setOf(
   "intellij.platform.jewel.markdown.testing",
   "intellij.platform.remoteServers.targetsIntegrationTests",
   "intellij.python.test.env.junit4",
-  "intellij.python.test.env.uv",
 )

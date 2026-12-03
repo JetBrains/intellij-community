@@ -1,9 +1,8 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
-### auto-generated section `build intellij.python.test.env.uv` start
+### auto-generated section `build intellij.python.testFramework.uv` start
 create_kotlinc_options(
     name = "custom_uv",
     warn = "error",
@@ -11,8 +10,7 @@ create_kotlinc_options(
 )
 
 jvm_library(
-    name = "uv_test_lib",
-    testonly = True,
+    name = "uv",
     srcs = glob(
         [
             "src/**/*.kt",
@@ -22,7 +20,7 @@ jvm_library(
         allow_empty = True,
     ),
     kotlinc_opts = ":custom_uv",
-    module_name = "intellij.python.test.env.uv",
+    module_name = "intellij.python.testFramework.uv",
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -47,18 +45,12 @@ jvm_library(
         "//python/testFramework",
     ],
 )
-### auto-generated section `build intellij.python.test.env.uv` end
+### auto-generated section `build intellij.python.testFramework.uv` end
 
-### auto-generated section `iml intellij.python.test.env.uv` start
+### auto-generated section `iml intellij.python.testFramework.uv` start
 jps_module(
-    name = "intellij.python.test.env.uv",
-    target = "uv_test_lib",
+    name = "intellij.python.testFramework.uv",
+    descriptors = ["resources/intellij.python.testFramework.uv.xml"],
+    target = "uv",
 )
-### auto-generated section `iml intellij.python.test.env.uv` end
-
-### auto-generated section `test intellij.python.test.env.uv` start
-jps_test(
-    name = "uv_test",
-    runtime_deps = [":uv_test_lib"],
-)
-### auto-generated section `test intellij.python.test.env.uv` end
+### auto-generated section `iml intellij.python.testFramework.uv` end

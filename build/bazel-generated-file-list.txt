@@ -2194,7 +2194,7 @@ python/python-test-env/junit4 intellij.python.test.env.junit4
 python/python-test-env/junit5 intellij.python.test.env.junit5
 python/python-test-env/junit5/tests intellij.python.test.env.junit5.tests
 python/python-test-env/plain intellij.python.testFramework.plain
-python/python-test-env/uv intellij.python.test.env.uv
+python/python-test-env/uv intellij.python.testFramework.uv
 python/python-testing-code-insight intellij.python.testing.codeInsight
 python/python-ty intellij.python.ty
 python/python-ty/common intellij.python.ty.common

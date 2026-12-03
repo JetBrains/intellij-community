@@ -65,7 +65,7 @@ jvm_library(
         "//platform/execution",
         "//python/python-test-env/conda",
         "//python/python-venv:venv",
-        "//python/python-test-env/uv:uv_test_lib",
+        "//python/python-test-env/uv",
         "//python/testFramework",
         "//libraries/junit6",
         "//platform/testFramework/common",

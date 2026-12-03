@@ -15,7 +15,7 @@
     <module name="intellij.python.testFramework.conda"/>
     <module name="intellij.python.testFramework.core"/>
     <module name="intellij.python.testFramework.plain"/>
-    <module name="intellij.python.test.env.uv"/>
+    <module name="intellij.python.testFramework.uv"/>
   </dependencies>
   <!-- endregion -->
 </idea-plugin>
