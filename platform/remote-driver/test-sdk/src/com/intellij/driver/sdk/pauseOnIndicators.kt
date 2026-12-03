@@ -74,12 +74,15 @@ internal fun pauseOnIndicatorsTime(): Duration = pauseNanos.get().nanoseconds
  * A modal dialog can hold an indicator or dumb mode until it closes, and only the next Driver calls can close it.
  * The first call after the dialog closes waits again.
  * The wait for a project also ends when the project is disposed, as when a test opens another project in this window.
+ * A wait leaves the time of this pause out of its timeout, see [countAsPauseOnIndicators].
  */
 @ApiStatus.Internal
 fun Driver.waitForIndicatorsBeforeCall(timeout: Duration) {
-  // A project that is not opened yet, such as one behind a modal dialog, can stay so until the timeout.
-  getOpenProjects().filter { isProjectOpened(it) }.forEach {
-    waitForIndicators({ it }, timeout, waitSmartLongEnough = false, stopWaitingInModalContext = true)
+  countAsPauseOnIndicators {
+    // A project that is not opened yet, such as one behind a modal dialog, can stay so until the timeout.
+    getOpenProjects().filter { isProjectOpened(it) }.forEach {
+      waitForIndicators({ it }, timeout, waitSmartLongEnough = false, stopWaitingInModalContext = true)
+    }
   }
 }
 

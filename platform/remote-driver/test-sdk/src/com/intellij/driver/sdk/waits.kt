@@ -121,6 +121,9 @@ private fun <T> logAwaitFinish(message: String?, result: T, passedTime: Duration
 /**
  * Waits for a condition to be met within a specified timeout period.
  *
+ * The time the current thread pauses on the indicators during the wait does not count against [timeout],
+ * see [countAsPauseOnIndicators].
+ *
  * @return the value retrieved by the getter function after the condition is met
  * @throws WaitForException if the condition is not met within the specified timeout
  *
@@ -138,6 +141,7 @@ fun <T> waitFor(
 ): T {
   logAwaitStart(message, timeout)
   val start = TimeSource.Monotonic.markNow()
+  val pausedAtStart = pauseOnIndicatorsTime()
   while (true) {
     val result = getter()
     if (checker(result)) {
@@ -145,15 +149,24 @@ fun <T> waitFor(
       if (result !is Boolean || passedTime > 10.seconds) {
         logAwaitFinish(message, result, passedTime)
       }
+      logPauseOnIndicators(message, pauseOnIndicatorsTime() - pausedAtStart)
       return result
     }
-    if (start.elapsedNow() >= timeout) {
+    val paused = pauseOnIndicatorsTime() - pausedAtStart
+    if (start.elapsedNow() - paused >= timeout) {
+      logPauseOnIndicators(message, paused)
       throw WaitForException(timeout,
                              errorMessage = errorMessage?.invoke(result)
                                             ?: failure(null, message, if (result !is Boolean) "Actual: $result" else null))
         .also { LOG.warn(it) }
     }
     Thread.sleep(interval.inWholeMilliseconds)
+  }
+}
+
+private fun logPauseOnIndicators(message: String?, paused: Duration) {
+  if (paused > Duration.ZERO) {
+    LOG.info("Await: '${message ?: ""}' left $paused of the pause on the indicators out of its timeout")
   }
 }
 
