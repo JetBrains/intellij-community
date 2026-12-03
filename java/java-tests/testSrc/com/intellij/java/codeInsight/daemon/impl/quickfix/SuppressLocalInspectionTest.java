@@ -10,6 +10,7 @@ import com.intellij.codeInspection.localCanBeFinal.LocalCanBeFinal;
 import com.intellij.codeInspection.util.IntentionFamilyName;
 import com.intellij.codeInspection.util.IntentionName;
 import com.intellij.codeInspection.varScopeCanBeNarrowed.FieldCanBeLocalInspection;
+import com.intellij.codeInspection.wrongPackageStatement.WrongPackageStatementInspection;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.LanguageLevel;
@@ -77,7 +78,8 @@ public class SuppressLocalInspectionTest {
     JavaTestUtil.getJavaTestDataPath() + "/codeInsight/daemonCodeAnalyzer/quickFix/suppressLocalInspection";
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(lightJavaTestDescriptor(LanguageLevel.JDK_1_3));
   private final TestFixture<LightQuickFixFixture> quickFixFixture = lightQuickFixFixture(
-    projectFixture, TEST_DATA_PATH, () -> List.of(new LocalCanBeFinal(), new FieldCanBeLocalInspection(), new MyLocalInspectionTool()));
+    projectFixture, TEST_DATA_PATH,
+    () -> List.of(new LocalCanBeFinal(), new FieldCanBeLocalInspection(), new WrongPackageStatementInspection(), new MyLocalInspectionTool()));
 
   static List<String> files() {
     return lightQuickFixTestFiles(TEST_DATA_PATH);

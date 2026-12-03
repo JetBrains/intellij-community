@@ -24,6 +24,7 @@ import com.intellij.psi.PsiLiteralExpression;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifierList;
 import com.intellij.psi.PsiModifierListOwner;
+import com.intellij.psi.PsiPackageStatement;
 import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.SyntheticElement;
 import com.intellij.psi.impl.source.resolve.JavaResolveUtil;
@@ -71,7 +72,9 @@ public class SuppressFix extends AbstractBatchSuppressByNoInspectionCommentModCo
       container = PsiTreeUtil.getParentOfType(container, PsiJavaDocumentedElement.class);
       if (container == null) return null;
     }
-    return container instanceof SyntheticElement || container instanceof PsiImplicitClass ? null : (PsiJavaDocumentedElement)container;
+    return container instanceof SyntheticElement || container instanceof PsiImplicitClass || container instanceof PsiPackageStatement
+           ? null
+           : (PsiJavaDocumentedElement)container;
   }
 
   @Override

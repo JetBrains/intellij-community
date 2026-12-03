@@ -6,6 +6,7 @@ import com.intellij.codeInspection.JavaSuppressionUtil;
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiPackageStatement;
 import com.intellij.psi.PsiStatement;
 import com.intellij.psi.PsiVariable;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -25,7 +26,7 @@ public class SuppressByJavaCommentFix extends SuppressByCommentModCommandFix {
 
   @Override
   public @Nullable PsiElement getContainer(PsiElement context) {
-    PsiStatement statement = PsiTreeUtil.getParentOfType(context, PsiStatement.class, false);
+    PsiElement statement = PsiTreeUtil.getNonStrictParentOfType(context, PsiStatement.class, PsiPackageStatement.class);
     return statement != null && JavaLanguage.INSTANCE.equals(statement.getLanguage()) ? statement : null;
   }
 

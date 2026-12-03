@@ -28,6 +28,7 @@ import com.intellij.psi.PsiModifierList;
 import com.intellij.psi.PsiModifierListOwner;
 import com.intellij.psi.PsiNameValuePair;
 import com.intellij.psi.PsiPackage;
+import com.intellij.psi.PsiPackageStatement;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.PsiResourceList;
@@ -224,6 +225,10 @@ public final class JavaSuppressionUtil {
       PsiElement statement = SuppressionUtil.getStatementToolSuppressedIn(place, toolId, PsiStatement.class);
       if (statement != null) {
         return statement;
+      }
+      PsiElement packageStatement = SuppressionUtil.getStatementToolSuppressedIn(place, toolId, PsiPackageStatement.class);
+      if (packageStatement != null) {
+        return packageStatement;
       }
 
       PsiElement up = PsiTreeUtil.getNonStrictParentOfType(place, PsiVariable.class, PsiJavaDocumentedElement.class);
