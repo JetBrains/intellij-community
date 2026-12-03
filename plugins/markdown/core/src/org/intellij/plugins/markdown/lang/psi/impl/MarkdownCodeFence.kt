@@ -125,13 +125,8 @@ class MarkdownCodeFence(elementType: IElementType): MarkdownCodeFenceImpl(elemen
         } else null
       }
       val contentRange = obtainContentTextRange(element)
-      val indent = MarkdownCodeFenceUtils.getIndent(element) ?: ""
       val openingIndent = MarkdownCodeFenceUtils.getOpeningIndent(element)
-      val contentIndent = when {
-        MarkdownCodeFenceUtils.getIndentationInfo(openingIndent).columns >= 4 -> indent
-        indent.isEmpty() -> ""
-        else -> indent + openingIndent
-      }
+      val contentIndent = MarkdownCodeFenceUtils.getContentIndent(element)
       val text = collectText(element)
       val updatedText = when {
         text.isNullOrEmpty() || range.startOffset < contentRange.startOffset -> appendIndent(content, contentIndent)

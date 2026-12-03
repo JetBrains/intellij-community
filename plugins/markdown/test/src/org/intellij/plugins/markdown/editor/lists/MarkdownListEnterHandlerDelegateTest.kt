@@ -170,6 +170,26 @@ class MarkdownListEnterHandlerDelegateTest {
   }
 
   @Test
+  fun testEnterInCodeFenceAlignsWithFenceMarker(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "- item\n    ```kotlin<caret>\n    ```")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("- item\n    ```kotlin\n    <caret>\n    ```")
+    }
+  }
+
+  @Test
+  fun testEnterAfterTypingInCodeFenceDoesNotCreateItem(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "- item\n    ```kotlin<caret>\n    ```")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.type("println()")
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_ENTER)
+      myFixture.checkResult("- item\n    ```kotlin\n    println()\n    <caret>\n    ```")
+    }
+  }
+
+  @Test
   fun testEnterBeforeItem(): Unit = doTest()
 
   @Test

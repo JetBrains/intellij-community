@@ -138,6 +138,22 @@ object MarkdownCodeFenceUtils {
     return getIndent(document, offset)
   }
 
+  /**
+   * Get the indent of a content line of this code fence, aligned with the opening marker.
+   *
+   * A top-level code fence gets an empty indent.
+   */
+  @JvmStatic
+  fun getContentIndent(element: MarkdownCodeFence): String {
+    val indent = getIndent(element) ?: ""
+    val openingIndent = getOpeningIndent(element)
+    return when {
+      getIndentationInfo(openingIndent).columns >= 4 -> indent
+      indent.isEmpty() -> ""
+      else -> indent + openingIndent
+    }
+  }
+
   /** Get indentation between the active container and the opening marker. */
   @JvmStatic
   fun getOpeningIndent(element: MarkdownCodeFence): String {

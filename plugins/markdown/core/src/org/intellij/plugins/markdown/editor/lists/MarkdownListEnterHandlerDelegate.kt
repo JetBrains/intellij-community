@@ -74,8 +74,10 @@ internal class MarkdownListEnterHandlerDelegate: EnterHandlerDelegate {
       return EnterHandlerDelegate.Result.Continue
     }
 
+    val document = editor.document
+    PsiDocumentManager.getInstance(file.project).commitDocument(document)
+
     if (isInlineCodeFence(caretOffset.get(), file)) {
-      val document = editor.document
       val line = document.getLineNumber(caretOffset.get())
       val lineStart = document.getLineStartOffset(line)
       val lineIndent = document.charsSequence.subSequence(lineStart, caretOffset.get())
@@ -98,9 +100,6 @@ internal class MarkdownListEnterHandlerDelegate: EnterHandlerDelegate {
       editor.putUserData(AutoHardWrapHandler.AUTO_WRAP_LINE_IN_PROGRESS_KEY, true)
       return EnterHandlerDelegate.Result.Continue
     }
-
-    val document = editor.document
-    PsiDocumentManager.getInstance(file.project).commitDocument(document)
 
     val line = document.getLineNumber(caretOffset.get())
     if (line > 0) {

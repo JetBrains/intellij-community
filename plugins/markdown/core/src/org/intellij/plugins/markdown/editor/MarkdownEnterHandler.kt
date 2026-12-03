@@ -66,7 +66,7 @@ internal class MarkdownEnterHandler : EnterHandlerDelegate {
       return Result.Continue
     }
 
-    val indent = MarkdownCodeFenceUtils.getIndent(fence) ?: ""
+    val indent = MarkdownCodeFenceUtils.getContentIndent(fence)
     val topLevelEditor = InjectedLanguageEditorUtil.getTopLevelEditor(editor)
     val caretOffset = topLevelEditor.caretModel.offset
     val document = topLevelEditor.document

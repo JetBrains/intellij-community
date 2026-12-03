@@ -547,8 +547,7 @@ class ListItemTabHandlerAdditionalTest {
   }
 
   @Test
-  fun `test a selected item is indented together with its children`(): Unit = timeoutRunBlocking {
-    // a caret instead of the selection moves only its line, see `test tab does not indent the children of the item under the caret`
+  fun `test tab with a selection does not move the children below it`(): Unit = timeoutRunBlocking {
     // language=Markdown
     myFixture.configureByText("some.md", """
     <selection>- aaa</selection>
@@ -562,9 +561,47 @@ class ListItemTabHandlerAdditionalTest {
       // language=Markdown
       myFixture.checkResult("""
         - aaa
-          - bbb
-          - ccc
+        - bbb
+        - ccc
       - ddd
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test tab after shift tab moves only the selected items back`(): Unit = timeoutRunBlocking {
+    enableFixedSublistIndent()
+    // language=Markdown
+    myFixture.configureByText("some.md", """
+    * 1
+        * 1.1
+    <selection>        * 1.1.1
+            * 1.1.2
+    </selection>        * 1.1.3
+        * 1.2
+    """.trimIndent())
+
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      // language=Markdown
+      myFixture.checkResult("""
+      * 1
+          * 1.1
+          * 1.1.1
+          * 1.1.2
+              * 1.1.3
+          * 1.2
+      """.trimIndent())
+
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      // language=Markdown
+      myFixture.checkResult("""
+      * 1
+          * 1.1
+              * 1.1.1
+              * 1.1.2
+              * 1.1.3
+          * 1.2
       """.trimIndent())
     }
   }

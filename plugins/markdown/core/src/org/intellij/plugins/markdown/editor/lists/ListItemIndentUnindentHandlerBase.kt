@@ -52,6 +52,7 @@ internal abstract class ListItemIndentUnindentHandlerBase(private val baseHandle
       return false
     }
 
+    psiDocumentManager.commitDocument(document)
     val firstLinesOfSelectedItems = getFirstLinesOfSelectedItems(caret, document, file)
     if (firstLinesOfSelectedItems.isEmpty() && caret.hasSelection()) {
       return handleLinesBelowListItem(caret, file, document)
