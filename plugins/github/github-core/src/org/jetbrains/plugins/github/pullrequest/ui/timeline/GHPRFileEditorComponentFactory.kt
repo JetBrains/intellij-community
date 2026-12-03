@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.github.pullrequest.ui.timeline
 
 import com.intellij.collaboration.async.mapState
@@ -6,6 +6,7 @@ import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.ComponentListPanelFactory
 import com.intellij.collaboration.ui.EditableComponentFactory
 import com.intellij.collaboration.ui.HorizontalListPanel
+import com.intellij.collaboration.ui.RichTextHtmlPane
 import com.intellij.collaboration.ui.SimpleHtmlPane
 import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.codereview.CodeReviewChatItemUIUtil
@@ -210,7 +211,7 @@ internal class GHPRFileEditorComponentFactory(
     val author = loadedDetailsState.value.author
     val createdAt = loadedDetailsState.value.createdAt
 
-    val textPane = SimpleHtmlPane(customImageLoader = timelineVm.htmlImageLoader, addBrowserListener = false).apply {
+    val textPane = RichTextHtmlPane(customImageLoader = timelineVm.htmlImageLoader, addBrowserListener = false).apply {
       addGithubHyperlinkListener(projectVm::openPullRequestInfoAndTimeline)
       bindTextIn(cs, loadedDetailsState.mapState { it.descriptionHtml ?: noDescriptionHtmlText })
     }

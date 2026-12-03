@@ -42,11 +42,29 @@ fun SimpleHtmlPane(
   baseUrl: URL? = null,
   aClass: Class<*> = HtmlEditorPaneUtil::class.java,
 ): JEditorPane =
-  createHtmlPane(additionalStyleSheet, additionalStyleSheetProvider, addBrowserListener, customImageLoader, baseUrl, aClass)
+  createHtmlPane(additionalStyleSheet, additionalStyleSheetProvider, addBrowserListener, customImageLoader, baseUrl, aClass,
+                 keepParagraphPadding = false)
+
+/**
+ * Read-only editor pane intended to display rich text, such as a review comment, a review description or a commit description.
+ * Unlike [SimpleHtmlPane], the pane keeps the paragraph padding, so two adjacent paragraphs have a space between them.
+ */
+@Suppress("FunctionName")
+fun RichTextHtmlPane(
+  addBrowserListener: Boolean = true,
+  customImageLoader: AsyncHtmlImageLoader? = null,
+  baseUrl: URL? = null,
+): JEditorPane =
+  createHtmlPane(null, null, addBrowserListener, customImageLoader, baseUrl, HtmlEditorPaneUtil::class.java,
+                 keepParagraphPadding = true)
 
 private const val NO_PARAGRAPH_PADDING_STYLE = "p { padding: 0 0 0 0; }\n"
 private const val CUSTOM_IMAGE_STYLE = "p.custom_image { padding: 4px 0 4px 0; }"
 
+/**
+ * @param keepParagraphPadding keeps the default paragraph padding of [JBHtmlPane].
+ * The padding of two adjacent paragraphs makes the space between them.
+ */
 private fun createHtmlPane(
   additionalStyleSheet: StyleSheet?,
   additionalStyleSheetProvider: ((JBHtmlPane) -> StyleSheet)?,
@@ -54,11 +72,12 @@ private fun createHtmlPane(
   customImageLoader: AsyncHtmlImageLoader?,
   baseUrl: URL?,
   aClass: Class<*>,
+  keepParagraphPadding: Boolean,
 ): JEditorPane =
   JBHtmlPane(
     JBHtmlPaneStyleConfiguration.builder().build(),
     JBHtmlPaneConfiguration.builder()
-      .customStyleSheet(NO_PARAGRAPH_PADDING_STYLE + CUSTOM_IMAGE_STYLE)
+      .customStyleSheet(if (keepParagraphPadding) CUSTOM_IMAGE_STYLE else NO_PARAGRAPH_PADDING_STYLE + CUSTOM_IMAGE_STYLE)
       .customStyleSheetProvider { additionalStyleSheet ?: StyleSheet() }
       .customStyleSheetProvider { pane -> additionalStyleSheetProvider?.invoke(pane) ?: StyleSheet() }
       .extensions(ExtendableHTMLViewFactory.Extensions.WORD_WRAP,

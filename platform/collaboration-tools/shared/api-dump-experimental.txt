@@ -357,6 +357,8 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 - f:inlineIconExtension(java.lang.Class):com.intellij.util.ui.ExtendableHTMLViewFactory$Extension
 - bs:inlineIconExtension$default(com.intellij.collaboration.ui.HtmlEditorPaneUtil,java.lang.Class,I,java.lang.Object):com.intellij.util.ui.ExtendableHTMLViewFactory$Extension
 *f:com.intellij.collaboration.ui.HtmlEditorPaneUtilKt
+- sf:RichTextHtmlPane(Z,com.intellij.collaboration.ui.html.AsyncHtmlImageLoader,java.net.URL):javax.swing.JEditorPane
+- bs:RichTextHtmlPane$default(Z,com.intellij.collaboration.ui.html.AsyncHtmlImageLoader,java.net.URL,I,java.lang.Object):javax.swing.JEditorPane
 - sf:SimpleHtmlPane(java.lang.String):javax.swing.JEditorPane
 - sf:SimpleHtmlPane(javax.swing.text.html.StyleSheet,kotlin.jvm.functions.Function1,Z,com.intellij.collaboration.ui.html.AsyncHtmlImageLoader,java.net.URL,java.lang.Class):javax.swing.JEditorPane
 - sf:SimpleHtmlPane(javax.swing.text.html.StyleSheet,Z,com.intellij.collaboration.ui.html.AsyncHtmlImageLoader,java.net.URL,java.lang.Class):javax.swing.JEditorPane
@@ -683,7 +685,8 @@ f:com.intellij.collaboration.api.json.JsonHttpApiHelperKt
 - f:createActionLinks(kotlinx.coroutines.CoroutineScope,com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranchesViewModel,javax.swing.JComponent):javax.swing.JComponent
 *f:com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsCommitInfoComponentFactory
 - sf:INSTANCE:com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsCommitInfoComponentFactory
-- f:create(kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.Flow,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function0):javax.swing.JComponent
+- f:create(kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.Flow,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):javax.swing.JComponent
+- bs:create$default(com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsCommitInfoComponentFactory,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.Flow,kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,I,java.lang.Object):javax.swing.JComponent
 *f:com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsCommitsComponentFactory
 - sf:INSTANCE:com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsCommitsComponentFactory
 - f:create(kotlinx.coroutines.CoroutineScope,com.intellij.collaboration.ui.codereview.details.model.CodeReviewChangesViewModel,kotlin.jvm.functions.Function1):javax.swing.JComponent

@@ -1,9 +1,9 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.comment.ui
 
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.ComponentListPanelFactory.createVertical
-import com.intellij.collaboration.ui.SimpleHtmlPane
+import com.intellij.collaboration.ui.RichTextHtmlPane
 import com.intellij.collaboration.ui.setHtmlBody
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.plugins.github.ui.util.addGithubHyperlinkListener
@@ -13,7 +13,7 @@ internal object GHPRReviewCommentBodyComponentFactory {
   fun createIn(cs: CoroutineScope, vm: GHPRReviewCommentBodyViewModel, maxTextWidth: Int): JComponent =
     createVertical(cs, vm.blocks) { block ->
       when (block) {
-        is GHPRCommentBodyBlock.HTML -> SimpleHtmlPane(customImageLoader = vm.htmlImageLoader, addBrowserListener = false).apply {
+        is GHPRCommentBodyBlock.HTML -> RichTextHtmlPane(customImageLoader = vm.htmlImageLoader, addBrowserListener = false).apply {
           addGithubHyperlinkListener(vm::openPullRequestInfoAndTimeline)
           setHtmlBody(block.body)
         }.let {

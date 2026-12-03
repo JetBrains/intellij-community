@@ -4,6 +4,7 @@ package org.jetbrains.plugins.github.pullrequest.ui.details
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.LoadingLabel
+import com.intellij.collaboration.ui.RichTextHtmlPane
 import com.intellij.collaboration.ui.SimpleHtmlPane
 import com.intellij.collaboration.ui.codereview.CodeReviewProgressTreeModelFromDetails
 import com.intellij.collaboration.ui.codereview.changes.CodeReviewChangeListComponentFactory
@@ -106,6 +107,11 @@ object GHPRDetailsComponentFactory {
       },
       htmlPaneFactory = {
         SimpleHtmlPane(addBrowserListener = false).apply {
+          addGithubHyperlinkListener(detailsVm::openPullRequestInfoAndTimeline)
+        }
+      },
+      descriptionPaneFactory = {
+        RichTextHtmlPane(addBrowserListener = false).apply {
           addGithubHyperlinkListener(detailsVm::openPullRequestInfoAndTimeline)
         }
       })

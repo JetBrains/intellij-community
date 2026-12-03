@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.ui.timeline
 
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
@@ -6,6 +6,7 @@ import com.intellij.collaboration.ui.ComponentListPanelFactory
 import com.intellij.collaboration.ui.EditableComponentFactory
 import com.intellij.collaboration.ui.HorizontalListPanel
 import com.intellij.collaboration.ui.LoadingTextLabel
+import com.intellij.collaboration.ui.RichTextHtmlPane
 import com.intellij.collaboration.ui.SimpleHtmlPane
 import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.codereview.CodeReviewChatItemUIUtil
@@ -225,7 +226,7 @@ internal class GHPRTimelineItemComponentFactory(private val project: Project,
   }
 
   private fun CoroutineScope.createHtmlPane(text: Flow<@Nls String>) =
-    SimpleHtmlPane(customImageLoader = htmlImageLoader, addBrowserListener = false).apply {
+    RichTextHtmlPane(customImageLoader = htmlImageLoader, addBrowserListener = false).apply {
       addGithubHyperlinkListener(timelineVm::openPullRequestInfoAndTimeline)
       bindTextIn(this@createHtmlPane, text)
     }

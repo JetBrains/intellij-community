@@ -4,6 +4,7 @@ package org.jetbrains.plugins.gitlab.mergerequest.ui.details
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.LoadingLabel
+import com.intellij.collaboration.ui.RichTextHtmlPane
 import com.intellij.collaboration.ui.SimpleHtmlPane
 import com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsBranchComponentFactory
 import com.intellij.collaboration.ui.codereview.details.CodeReviewDetailsCommitInfoComponentFactory
@@ -190,6 +191,11 @@ object GitLabMergeRequestDetailsComponentFactory {
       },
       htmlPaneFactory = {
         SimpleHtmlPane(addBrowserListener = false).also {
+          GitLabNoteLinks.addHyperlinkListener(it, GitLabNoteLinkHandler.getInstance(project))
+        }
+      },
+      descriptionPaneFactory = {
+        RichTextHtmlPane(addBrowserListener = false).also {
           GitLabNoteLinks.addHyperlinkListener(it, GitLabNoteLinkHandler.getInstance(project))
         }
       }

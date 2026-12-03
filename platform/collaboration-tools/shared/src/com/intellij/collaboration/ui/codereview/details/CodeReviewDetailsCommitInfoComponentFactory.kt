@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.codereview.details
 
 import com.intellij.collaboration.messages.CollaborationToolsBundle
@@ -24,11 +24,17 @@ import javax.swing.SwingConstants
 object CodeReviewDetailsCommitInfoComponentFactory {
   private const val GAP = 8
 
+  /**
+   * @param htmlPaneFactory creates the panes of the commit title and of the author line
+   * @param descriptionPaneFactory creates the pane of the commit description.
+   * A description can have several paragraphs.
+   */
   fun <T> create(
     scope: CoroutineScope,
     commit: Flow<T?>,
     commitPresentation: (T) -> CommitPresentation,
-    htmlPaneFactory: () -> JEditorPane
+    htmlPaneFactory: () -> JEditorPane,
+    descriptionPaneFactory: () -> JEditorPane = htmlPaneFactory,
   ): JComponent {
     val withDetailedInfo = MutableStateFlow(false)
     fun showHideDetailsAction() {
@@ -36,7 +42,7 @@ object CodeReviewDetailsCommitInfoComponentFactory {
     }
 
     val title = htmlPaneFactory()
-    val description = htmlPaneFactory()
+    val description = descriptionPaneFactory()
     val info = htmlPaneFactory().apply {
       foreground = NamedColorUtil.getInactiveTextColor()
     }
