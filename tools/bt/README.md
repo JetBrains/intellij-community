@@ -11,7 +11,7 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 
 | Crate | Content | Bazel test target |
 |---|---|---|
-| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the suite catalog, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
+| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the suite catalog, the selection of `--affected`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
 | `crates/bt-junit` | The JUnit XML reader: a scanner that keeps the cases of a truncated `test.xml`, and the simple-name class pattern. | `@community//tools/bt/crates/bt-junit:bt-junit_test` |
 | `crates/refusal` | The refusal of a person- or agent-facing CLI: a stable code, a message, the exit code, and the details as JSON text. It has no dependency, and each tool keeps its own exit codes. | `@community//tools/bt/crates/refusal:refusal_test` |
 | `bins/bt` | The binary: the command line and the help, one invocation end to end, the text digest, the `--json` payload, and the process boundary. | `@community//tools/bt/bins/bt:bt_test` |
@@ -39,6 +39,58 @@ flow or a suite selector reads the suite catalog of one area, and a module insid
 list. A checkout without `bt.json` has no area: a label, a pattern, a directory, a class and a module resolve, and a
 flow or a suite selector refuses. The ultimate checkout names `plugins/air`, with its lane table
 `plugins/air/tests/integration/lanes.json`.
+
+## Affected runs
+
+`--lane <name> --affected [--base <rev>]` runs the test targets of the lane that a change can break.
+`crates/bt-core/src/affected_targets.rs` holds the rules. The change is each path that differs from the merge base of
+HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the index, the work tree and each untracked
+file that git does not ignore. A `git diff` of the two trees gives the commits, and one `git status` gives the local
+changes. A run that reads the tree for the check record takes the local changes of that status. `--affected` takes no
+selector and no `--filter`.
+
+A path joins the selection by the first rule that answers:
+
+1. `bt.json`, the lane table, a file of the Bazel configuration, and a path at or under `affected.toolchainPaths` of the
+   lane table select the whole lane. The configuration is `MODULE.bazel`, a `*.MODULE.bazel`, `MODULE.bazel.lock`, a
+   `.bazelrc` or `*.bazelrc`, `.bazelversion`, `.bazelignore`, `.bazeliskrc`, `REPO.bazel`, a `WORKSPACE`, a `.bzl`,
+   `bazel.cmd`, and the manifests and lock files that a module extension reads: `Cargo.toml`, `Cargo.lock`,
+   `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. A toolchain path holds the files that Bazel
+   reads through a toolchain, which the query graph does not show.
+2. A path under a directory of the `.bazelignore` of its repository reaches no sandboxed test. The repositories are the
+   main one and each `local_path_override` of the root `MODULE.bazel`, by its module name: `community/` is `@community`.
+3. A `BUILD.bazel` that came or went selects the whole lane, because files move between packages. A changed one gives
+   the rules of its package and the file itself.
+4. A path above which no `BUILD.bazel` is, up to the root of its repository, selects the whole lane.
+5. A deleted file gives the rules of its package, because a glob of one of them held it.
+6. Each other path is the source file label of its package.
+
+One `bazel query --keep_going` answers the rest:
+`rdeps(<lane patterns>, set(<labels>)) + set(<readers>) + attr(tags, 'no-sandbox|local', kind('.*_test', <lane patterns>))`.
+It writes `--output=streamed_jsonproto` with the tags and the inputs of each rule. The expression goes through
+`--query_file` and the answer through `--output_file`. Bazel skips the label of a file that no rule reads, and bt takes
+that error. Each other error of the query, such as a `BUILD.bazel` that does not load, selects the whole lane, so the
+test run shows it. A query that exits with another code than 0 or 3 is exit 6.
+
+A selected target is a test rule under a pattern of the lane, without `manual`, and admitted by the
+`--test_tag_filters` of the lane. The reverse edges of the answer give the changed paths of each target. A test that
+runs outside the sandbox and never caches (`no-sandbox` or `local`, with `external` or `no-cache`) reads files that the
+graph does not name. `affected.checkoutReaders` of the lane table names the globs of its inputs by its label: `*` inside
+one segment, `**` for any segments. A changed path that a glob matches selects the target. Such a test without a row
+runs on each change, so a missing row costs time and never misses a test. The libraries that the lane builds apart
+(`buildsExcludedTestLibs`) build only when the change reaches them.
+
+The test run names the labels through `--target_pattern_file=out/bt/affected-targets.txt`, so no list passes the command
+line, and it passes `--skip_incompatible_explicit_targets`, because a named label of a target that is incompatible with
+the host fails without it. Bazel takes a selected target whose inputs did not change from the cache. A `note` line names
+the selection. A selection without a test target is exit 0 with the line `NOTHING AFFECTED`, and it runs no test.
+`--dry-run` runs the query and no test: it prints each changed path with what it reaches, each target with its first
+reason, the query and the test command. The `--json` payload has `affected`: the base, the merge base, the count of
+the changed paths, the reason of a whole-lane run, and the selected labels.
+
+A revision such as `master` or `HEAD` names another commit in a host slot of `brd-host`, so `--affected` there needs
+`--base`. `bt --host` gives the host `--base <merge base>`, the merge base of HEAD and the base of the caller in this
+checkout. It is an ancestor of HEAD, so the host has it.
 
 ## Classes
 
@@ -222,7 +274,9 @@ bt is the only writer. `bins/bt/src/check.rs` holds the rules:
    of the same files, so commit or delete scratch files before the last check.
 5. A `--host` run records the tree of the commit that the report of `brd-host` names as the one that ran, and the
    HEAD that the report names. That commit holds the local changes of the checkout, so rule 4 applies to it too.
-6. The file is `bd-checks.jsonl` in the git directory (`git rev-parse --git-path bd-checks.jsonl`), so each linked work
+6. A green `--affected` run records the tree, as each green run does. Its patterns are the patterns of the lane, then
+   `--affected <merge base>`. A selection without a test target runs no test and records nothing.
+7. The file is `bd-checks.jsonl` in the git directory (`git rev-parse --git-path bd-checks.jsonl`), so each linked work
    tree has its own. Each write replaces the file in one step. It keeps the last 100 records, one JSON object a line:
 
 ```json
