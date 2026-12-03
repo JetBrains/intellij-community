@@ -25,7 +25,6 @@ import com.intellij.openapi.options.ConfigurableTreeRenderer;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.options.UnnamedConfigurable;
 import com.intellij.openapi.options.ex.ConfigurableExtensionPointUtil;
-import com.intellij.openapi.options.ex.ConfigurableVisitor;
 import com.intellij.openapi.options.ex.ConfigurableWrapper;
 import com.intellij.openapi.options.ex.FrameProjectConfigurable;
 import com.intellij.openapi.options.ex.SortedConfigurableGroup;
@@ -945,27 +944,42 @@ public class SettingsTreeView extends JComponent implements Accessible, Disposab
       if (configurable == null) return Collections.emptyList();
 
       List<PropertyBean> result = new ArrayList<>();
-      result.add(new PropertyBean("Configurable class", UiInspectorUtil.getClassPresentation(configurable), true));
+      reportConfigurable(result, configurable, wrapper, "");
 
-      if (wrapper instanceof SearchableConfigurable searchableConfigurable) {
-        String configurableId = searchableConfigurable.getId();
-        result.add(new PropertyBean("Configurable ID", configurableId, true));
-        if (configurableId.startsWith(ConfigurableExtensionPointUtil.CONFIGURABLE_ID_PREFIX)) {
-          String realConfigurableId = configurableId.substring(ConfigurableExtensionPointUtil.CONFIGURABLE_ID_PREFIX.length());
-          result.add(new PropertyBean("Configurable ID (groupId)", realConfigurableId, true));
+      if (configurable instanceof FrameProjectConfigurable frameProject) {
+        Configurable selectedWrapper = frameProject.getSelectedDelegate();
+        if (selectedWrapper != null) {
+          UnnamedConfigurable selectedConfigurable = ConfigurableWrapper.cast(UnnamedConfigurable.class, selectedWrapper);
+          reportConfigurable(result, selectedConfigurable, selectedWrapper, "Delegate ");
         }
-      }
-      if (wrapper.getHelpTopic() != null) {
-        result.add(new PropertyBean("Configurable HelpTopic", wrapper.getHelpTopic(), true));
-      }
-      if (wrapper instanceof Weighted weightedConfigurable && weightedConfigurable.getWeight() != 0) {
-        result.add(new PropertyBean("Configurable Weight", weightedConfigurable.getWeight(), true));
-      }
-      if (wrapper instanceof ConfigurableMarkerProvider markerProvider && markerProvider.getMarkerText() != null) {
-        result.add(new PropertyBean("Configurable Marker", markerProvider.getMarkerText(), true));
       }
 
       return result;
+    }
+
+    private static void reportConfigurable(@NotNull List<PropertyBean> result,
+                                           @Nullable UnnamedConfigurable configurable,
+                                           @NotNull Configurable wrapper,
+                                           @NotNull String prefix) {
+      result.add(new PropertyBean(prefix + "Configurable class", UiInspectorUtil.getClassPresentation(configurable), true));
+
+      if (wrapper instanceof SearchableConfigurable searchableConfigurable) {
+        String configurableId = searchableConfigurable.getId();
+        result.add(new PropertyBean(prefix + "Configurable ID", configurableId, true));
+        if (configurableId.startsWith(ConfigurableExtensionPointUtil.CONFIGURABLE_ID_PREFIX)) {
+          String realConfigurableId = configurableId.substring(ConfigurableExtensionPointUtil.CONFIGURABLE_ID_PREFIX.length());
+          result.add(new PropertyBean(prefix + "Configurable ID (groupId)", realConfigurableId, true));
+        }
+      }
+      if (wrapper.getHelpTopic() != null) {
+        result.add(new PropertyBean(prefix + "Configurable HelpTopic", wrapper.getHelpTopic(), true));
+      }
+      if (wrapper instanceof Weighted weightedConfigurable && weightedConfigurable.getWeight() != 0) {
+        result.add(new PropertyBean(prefix + "Configurable Weight", weightedConfigurable.getWeight(), true));
+      }
+      if (wrapper instanceof ConfigurableMarkerProvider markerProvider && markerProvider.getMarkerText() != null) {
+        result.add(new PropertyBean(prefix + "Configurable Marker", markerProvider.getMarkerText(), true));
+      }
     }
   }
 
