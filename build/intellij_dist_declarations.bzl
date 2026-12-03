@@ -477,12 +477,16 @@ def _platform_components(tables, product, runtime_module_repository = False, pla
         component_names = component_names,
     )
 
-def _platform_set(tables, product, name, target_platform, visibility):
+def _platform_set(tables, product, name, target_platform, visibility, runtime_module_repository = False):
     """The platform set of one split product. The factory result documents it as `platform_set`."""
     if _community_product(tables, product) != None:
         fail("Product '%s' is a community product, so the community half declares its platform set; compose it through platform_components" % product)
     name = name or tables.product(product).platform_set
     plan = _plan(tables, product)
+    if runtime_module_repository and not _has_runtime_module_repository(tables, product):
+        fail("The generated distribution plan of '%s' has no runtime module repository component: set `runtimeModuleRepository` of its `SplitDistribution` and run the plan generator" % product)
+    if runtime_module_repository and not target_platform:
+        fail("Only a platform set of a target platform asks for the runtime module repository; the host set of '%s' composes it for the rows that ask" % product)
 
     def per_platform(value_of):
         # `value_of` the target platform, or a `select` of it over the host platforms when the set has no target platform.
@@ -673,6 +677,7 @@ def _platform_set(tables, product, name, target_platform, visibility):
             product_info = files + "/product-info.json",
             frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
             platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
+            runtime_module_repository = runtime_module_repository,
             mac_app_files = mac_app_files.values(),
             mac_app_template = per_platform(lambda platform: on_mac(platform, Label("//platform/build-scripts:mac_app_template"), None)),
             mac_app_icons = per_platform(lambda platform: on_mac(platform, mac_app_icon_roles(mac_bundle.icons) if mac_bundle else {}, {})),
@@ -778,14 +783,14 @@ def _platform_set(tables, product, name, target_platform, visibility):
     # Declared after the layout and returned apart from it: only a row that asks for the runtime module repository
     # composes the component. Every row is a host row, so a set for an explicit target platform declares it only for a
     # product that needs it at every start.
-    runtime_module_repository = None
-    if _has_runtime_module_repository(tables, product) and (not target_platform or _modular_loader(tables, product)):
-        runtime_module_repository = runtime_module_repository_component()
+    repository_component = None
+    if _has_runtime_module_repository(tables, product) and (not target_platform or runtime_module_repository or _modular_loader(tables, product)):
+        repository_component = runtime_module_repository_component()
 
     return struct(
         components = [":" + name + "_" + entry.suffix for entry in layout],
         component_names = [entry.component_name for entry in layout],
-        runtime_module_repository = runtime_module_repository,
+        runtime_module_repository = repository_component,
     )
 
 def _declare_components_dist(
@@ -1178,7 +1183,7 @@ def intellij_dist_declarations(tables):
     Returns a struct of the macros and the helpers below.
     """
 
-    def platform_set(product, name = None, target_platform = "", visibility = None):
+    def platform_set(product, name = None, target_platform = "", visibility = None, runtime_module_repository = False):
         """The platform set of one split product: its components for one target platform, which its distributions share.
 
         `product` is the `build/dev-build.json` key and a product entry. The community rules take it as `platform_prefix`.
@@ -1192,9 +1197,11 @@ def intellij_dist_declarations(tables):
         `platform_runtime_module_repository` component when the plan has one, else `None`. It is kept out of
         `components`: only a row that asks for the repository composes it, or every row of a product the plan marks
         `modular_loader`. A set with a `target_platform` has none unless the product is `modular_loader`, because every
-        row is a host row.
+        row is a host row. A set of an installer platform asks for it with `runtime_module_repository`, as
+        `BuildContext.generateRuntimeModuleRepository` gives every installer one. Its `product-info.json` then names
+        the repository, so every distribution of the set must compose it.
         """
-        return _platform_set(tables, product, name, target_platform, visibility)
+        return _platform_set(tables, product, name, target_platform, visibility, runtime_module_repository)
 
     def platform_components(product, runtime_module_repository = False, platform_set = None):
         """The platform component labels of one split product. See `_platform_components`."""

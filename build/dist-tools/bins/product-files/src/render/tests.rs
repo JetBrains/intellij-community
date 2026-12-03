@@ -7,7 +7,7 @@ use testkit::{read_text, testdata};
 
 use super::*;
 use crate::model::{JvmArguments, JvmArgumentsRef, LaunchModel, VmOptions, parse_launch_model};
-use crate::tests::{EAP_BLOCK, EAP_LINE, Fixture, IDEA, SERVER, mac_idea_properties, strings, test_model};
+use crate::tests::{EAP_BLOCK, EAP_LINE, Fixture, IDEA, SERVER, json_strings, mac_idea_properties, strings, test_model};
 
 const HOST_PLATFORMS: [&str; 6] = [
     "darwin_aarch64",
@@ -395,14 +395,6 @@ fn custom_commands_extend_the_boot_class_path_of_the_launch() {
         info["launch"][0]["customCommands"][0]["bootClassPathJarNames"],
         serde_json::json!(["own.jar"])
     );
-}
-
-/// The JVM arguments of a JSON array at `pointer`, or none when the field is absent.
-fn json_strings(info: &Value, pointer: &str) -> Vec<String> {
-    info.pointer(pointer)
-        .and_then(Value::as_array)
-        .map(|values| values.iter().map(|value| value.as_str().unwrap().to_owned()).collect())
-        .unwrap_or_default()
 }
 
 /// A custom command renders the block it names, and the build number replaces the token in its extra arguments.

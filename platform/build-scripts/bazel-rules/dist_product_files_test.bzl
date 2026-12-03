@@ -1,4 +1,4 @@
-"""Analysis tests of the arguments that `dist_product_files` gives to its tool, with and without the installer flags."""
+"""Analysis tests of the arguments that `dist_product_files` gives to its tool: the installer flags and the runtime module repository."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load(":dist_product_files.bzl", "dist_product_files")
@@ -83,4 +83,26 @@ def dist_product_files_test_suite(name):
             "--built-in-plugin-repository-url=" + _PLUGIN_REPOSITORY_URL,
         ],
     )
-    native.test_suite(name = name, tests = [name + "_without_flags", name + "_with_flags"])
+    repository_files = name + "_repository_files"
+    dist_product_files(
+        name = repository_files,
+        tags = ["manual"],
+        tool = ":" + name + "_tool",
+        model = ":" + name + "_model.json",
+        platform = "linux_x64",
+        application_info = ":" + name + "_ApplicationInfo.xml",
+        idea_properties = ":" + name + "_idea.properties",
+        opened_packages = ":" + name + "_OpenedPackages.txt",
+        common_vm_options = ":" + name + "_common.vmoptions",
+        runtime_module_repository = True,
+        build_txt = repository_files + "/build.txt",
+        idea_properties_out = repository_files + "/idea.properties",
+        vmoptions = repository_files + "/vmoptions",
+        product_info = repository_files + "/product-info.json",
+    )
+    _arguments_test(
+        name = name + "_runtime_module_repository",
+        target_under_test = ":" + repository_files,
+        expected = ["--build-date-seconds=1767225600", "--runtime-module-repository"],
+    )
+    native.test_suite(name = name, tests = [name + "_without_flags", name + "_with_flags", name + "_runtime_module_repository"])

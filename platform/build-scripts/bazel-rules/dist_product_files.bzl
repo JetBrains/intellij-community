@@ -219,6 +219,8 @@ def _dist_product_files_impl(ctx):
     git_revision = ctx.attr._git_revision[BuildSettingInfo].value
     if git_revision:
         args.add("--git-revision=" + git_revision)
+    if ctx.attr.runtime_module_repository:
+        args.add("--runtime-module-repository")
     plugin_repository_url = ctx.attr._built_in_plugin_repository_url[BuildSettingInfo].value
     if plugin_repository_url:
         args.add("--built-in-plugin-repository-url=" + plugin_repository_url)
@@ -357,6 +359,10 @@ dist_product_files = rule(
         "_script_templates": attr.label_keyed_string_dict(
             allow_files = True,
             default = {"//platform/build-scripts:resources/" + key: key for key in _SCRIPT_TEMPLATES},
+        ),
+        "runtime_module_repository": attr.bool(
+            doc = "The distribution composes the runtime module repository, so the launch names `modules/module-descriptors.dat`. " +
+                  "A platform set of an installer platform sets it.",
         ),
         "platform_payload": attr.label(
             providers = [DistPlatformPayloadInfo],

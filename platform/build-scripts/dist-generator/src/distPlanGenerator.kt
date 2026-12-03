@@ -430,7 +430,8 @@ internal fun computeDistPlan(
       pluginRequests = sections.pluginRequests,
       platformTable = sections.platformJars,
       targets = targets,
-      runtimeModuleRepositoryProducts = distRuntimeModuleRepositoryProducts(runConfigurations, splitProducts),
+      runtimeModuleRepositoryProducts = distRuntimeModuleRepositoryProducts(runConfigurations, splitProducts) +
+                                        splitProducts.filter { half.splitDistributions.get(it)?.runtimeModuleRepository == true },
       communityProducts = communityProducts,
     )
   }

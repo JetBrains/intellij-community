@@ -80,6 +80,9 @@ struct Options {
     git_revision: Option<String>,
     /// The comma-separated URLs of the plugin repository of the build, for a line of the vmoptions file.
     built_in_plugin_repository_url: Option<String>,
+    /// The distribution composes the runtime module repository, as `BuildContext.generateRuntimeModuleRepository` says
+    /// for an installer. The launch then names `modules/module-descriptors.dat`.
+    runtime_module_repository: bool,
 }
 
 /// Reads each `<name>=<path>` value of `option`.
@@ -105,9 +108,9 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 }
 
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
-/// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision` and
-/// `--built-in-plugin-repository-url` is required, and the first missing one fails in this order. A request can state
-/// `--replacement` and `--mac-bundle-template` more than once.
+/// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
+/// `--built-in-plugin-repository-url` and `--runtime-module-repository` is required, and the first missing one fails in
+/// this order. A request can state `--replacement` and `--mac-bundle-template` more than once.
 /// A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
@@ -156,6 +159,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         value => value,
     };
     let built_in_plugin_repository_url = options.take("--built-in-plugin-repository-url")?;
+    let runtime_module_repository = options.flag("--runtime-module-repository")?;
     options.finish()?;
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
         anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
@@ -203,6 +207,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         home_eap_icons,
         git_revision,
         built_in_plugin_repository_url,
+        runtime_module_repository,
     })
 }
 
@@ -234,7 +239,12 @@ fn read_core_class_path(file: &Path) -> anyhow::Result<Vec<String>> {
 
 fn render_to_files(options: &Options) -> anyhow::Result<()> {
     let model_text = std::fs::read(&options.model).with_context(|| format!("cannot read {}", options.model.display()))?;
-    let model = model::parse_launch_model(&model_text).with_context(|| options.model.display().to_string())?;
+    let mut model = model::parse_launch_model(&model_text).with_context(|| options.model.display().to_string())?;
+    if options.runtime_module_repository {
+        // `productJvmArguments` with `generateRuntimeModuleRepository`. The model states the facts of a distribution
+        // without the repository.
+        model.launch.jvm_arguments.runtime_module_repository = true;
+    }
     let target = render::parse_platform(&options.platform)?;
     let application_info = ApplicationInfo::load(
         &options.application_info,

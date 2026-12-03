@@ -182,6 +182,12 @@ data class SplitDistribution(
    * component. The run fails when the plan does not refuse a hold-out, so a fixed plugin leaves this map.
    */
   @JvmField val updatePluginHoldOuts: Map<String, String> = emptyMap(),
+  /**
+   * Whether the product has the runtime module repository component without a row that asks for it. The installer of
+   * the product ships the repository, as `BuildContext.generateRuntimeModuleRepository` gives one to every installer, and
+   * the platform set of each installer platform asks for the component.
+   */
+  @JvmField val runtimeModuleRepository: Boolean = false,
 )
 
 /**

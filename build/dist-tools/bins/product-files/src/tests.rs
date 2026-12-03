@@ -140,6 +140,14 @@ pub(crate) fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
 }
 
+/// The JVM arguments of a JSON array at `pointer`, or none when the field is absent.
+pub(crate) fn json_strings(info: &Value, pointer: &str) -> Vec<String> {
+    info.pointer(pointer)
+        .and_then(Value::as_array)
+        .map(|values| values.iter().map(|value| value.as_str().unwrap().to_owned()).collect())
+        .unwrap_or_default()
+}
+
 fn run_tool(args: &[String]) -> Run {
     testkit::run_tool(run, args)
 }
@@ -197,7 +205,8 @@ fn the_tool_writes_the_four_files() {
 }
 
 /// An installer build passes the git revision and the plugin repository of its TeamCity build. `product-info.json` states
-/// the revision as the first custom property, and the vmoptions file states the repository after the product lines.
+/// the revision as the first custom property, and the vmoptions file states the repository after the product lines. The
+/// distribution of an installer platform composes the runtime module repository, and the launch names it.
 #[test]
 fn the_tool_writes_the_values_of_an_installer_build() {
     let dir = tempfile::tempdir().unwrap();
@@ -224,6 +233,7 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         format!("--core-classpath-jar-names={}", testdata(CORE_CLASS_PATH_FILE).display()),
         "--git-revision=897abcac7e67d".to_owned(),
         format!("--built-in-plugin-repository-url={urls}"),
+        "--runtime-module-repository".to_owned(),
     ];
     args.extend(IDEA.inputs());
     let result = run_tool(&args);
@@ -236,6 +246,12 @@ fn the_tool_writes_the_values_of_an_installer_build() {
     assert_eq!(
         info["customProperties"],
         serde_json::json!([{"key": "source.git.revision", "value": "897abcac7e67d"}, {"key": "product.property", "value": "1"}])
+    );
+    // The distribution composes the runtime module repository, so the launch names it.
+    assert!(
+        json_strings(&info, "/launch/0/additionalJvmArguments")
+            .contains(&"-Dintellij.platform.runtime.repository.path=$IDE_HOME/modules/module-descriptors.dat".to_owned()),
+        "{info}"
     );
 
     for (option, message) in [
