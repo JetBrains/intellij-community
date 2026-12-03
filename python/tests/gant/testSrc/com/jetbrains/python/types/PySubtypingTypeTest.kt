@@ -774,6 +774,142 @@ class PySubtypingTypeTest : PyCodeInsightTestCase() {
       def g(x: CoContra[None, None]):
           f(x)
       """.trimIndent())
+
+    @Test // junit5-skill
+    @TestFor(issues = ["PY-89623"])
+    fun `ParamSpec argument is compared by the variance of the class`() = test("""
+      from typing import Callable
+
+      class Invariant[**P]:
+      #                 └ INFERRED_VARIANCE INVARIANT
+          attribute: Callable[P, None]
+
+      class Contravariant[**P]:
+      #                     └ INFERRED_VARIANCE CONTRAVARIANT
+          def accept(self, *args: P.args, **kwargs: P.kwargs): ...
+
+      invariant_int: Invariant[[int]] = Invariant[[int]]()
+      invariant_bool: Invariant[[bool]] = Invariant[[bool]]()
+      contravariant_int: Contravariant[[int]] = Contravariant[[int]]()
+      contravariant_bool: Contravariant[[bool]] = Contravariant[[bool]]()
+
+      invariant_int_as_bool: Invariant[[bool]] = invariant_int
+      #                                          ^^^^^^^^^^^^^ WARNING Expected type 'Invariant[[bool]]', got 'Invariant[[int]]' instead
+      invariant_bool_as_int: Invariant[[int]] = invariant_bool
+      #                                         ^^^^^^^^^^^^^^ WARNING Expected type 'Invariant[[int]]', got 'Invariant[[bool]]' instead
+      contravariant_int_as_bool: Contravariant[[bool]] = contravariant_int
+      contravariant_bool_as_int: Contravariant[[int]] = contravariant_bool
+      #                                                 ^^^^^^^^^^^^^^^^^^ WARNING Expected type 'Contravariant[[int]]', got 'Contravariant[[bool]]' instead
+      """.trimIndent())
+
+    @Test // junit5-skill
+    @TestFor(issues = ["PY-89623", "PY-94422"])
+    fun `ParamSpec of a parameter type is solved from an invariant or a contravariant argument`() = test("""
+      from typing import Callable, Concatenate
+
+      class Invariant[**P]:
+      #                 └ INFERRED_VARIANCE INVARIANT
+          attribute: Callable[P, None]
+
+      class Contravariant[**P]:
+      #                     └ INFERRED_VARIANCE CONTRAVARIANT
+          def accept(self, *args: P.args, **kwargs: P.kwargs): ...
+
+      def solve_contravariant[**P](value: Contravariant[P]) -> Callable[P, None]: ...
+      def solve_invariant_after_int[**P](value: Invariant[Concatenate[int, P]]) -> Callable[P, None]: ...
+      def solve_contravariant_after_int[**P](value: Contravariant[Concatenate[int, P]]) -> Callable[P, None]: ...
+
+      solved_contravariant = solve_contravariant(Contravariant[[int, str]]())
+      #└ TYPE (int, str) -> None
+      solved_invariant_after_int = solve_invariant_after_int(Invariant[[int, str]]())
+      #│                                                     ^^^^^^^^^^^^^^^^^^^^^^^ WARNING Expected type 'Invariant[[int, str]]' (matched generic type 'Invariant[Concatenate(int, **P)]'), got 'Invariant[[int, str]]' instead FIXME # PY-94422
+      #└ TYPE Unknown FIXME (str) -> None
+      solved_contravariant_after_int = solve_contravariant_after_int(Contravariant[[int, str]]())
+      #│                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ WARNING Expected type 'Contravariant[Concatenate(int, **P)]', got 'Contravariant[[int, str]]' instead FIXME # PY-94422
+      #└ TYPE Unknown FIXME (str) -> None
+      refused_invariant_after_int = solve_invariant_after_int(Invariant[[str, int]]())
+      #                                                       ^^^^^^^^^^^^^^^^^^^^^^^ WARNING Expected type 'Invariant[Concatenate(int, **P)]', got 'Invariant[[str, int]]' instead
+      """.trimIndent())
+
+    @Test // junit5-skill
+    @TestFor(issues = ["PY-89623"])
+    fun `TypeVarTuple argument is compared by the variance of the class`() = test("""
+      class Invariant[*Ts]:
+      #                └ INFERRED_VARIANCE INVARIANT
+          attribute: tuple[*Ts]
+
+      class Covariant[*Ts]:
+      #                └ INFERRED_VARIANCE COVARIANT
+          def get(self) -> tuple[*Ts]: ...
+
+      class Contravariant[*Ts]:
+      #                    └ INFERRED_VARIANCE CONTRAVARIANT
+          def put(self, value: tuple[*Ts]) -> None: ...
+
+      invariant_int: Invariant[int] = Invariant[int]()
+      invariant_bool: Invariant[bool] = Invariant[bool]()
+      covariant_int: Covariant[int] = Covariant[int]()
+      covariant_bool: Covariant[bool] = Covariant[bool]()
+      contravariant_int: Contravariant[int] = Contravariant[int]()
+      contravariant_bool: Contravariant[bool] = Contravariant[bool]()
+
+      invariant_int_as_bool: Invariant[bool] = invariant_int
+      #                                        ^^^^^^^^^^^^^ WARNING Expected type 'Invariant[bool]', got 'Invariant[int]' instead
+      invariant_bool_as_int: Invariant[int] = invariant_bool
+      #                                       ^^^^^^^^^^^^^^ WARNING Expected type 'Invariant[int]', got 'Invariant[bool]' instead
+      covariant_int_as_bool: Covariant[bool] = covariant_int
+      #                                        ^^^^^^^^^^^^^ WARNING Expected type 'Covariant[bool]', got 'Covariant[int]' instead
+      covariant_bool_as_int: Covariant[int] = covariant_bool
+      contravariant_int_as_bool: Contravariant[bool] = contravariant_int
+      contravariant_bool_as_int: Contravariant[int] = contravariant_bool
+      #                                               ^^^^^^^^^^^^^^^^^^ WARNING Expected type 'Contravariant[int]', got 'Contravariant[bool]' instead
+      """.trimIndent())
+
+    @Test // junit5-skill
+    @TestFor(issues = ["PY-89623"])
+    fun `TypeVarTuple of a parameter type is solved from an invariant argument`() = test("""
+      class Invariant[*Ts]:
+      #                └ INFERRED_VARIANCE INVARIANT
+          attribute: tuple[*Ts]
+
+      def solve_all[*Ts](value: Invariant[*Ts]) -> tuple[*Ts]: ...
+      def solve_before_bytes[*Ts](value: Invariant[*Ts, bytes]) -> tuple[*Ts]: ...
+
+      solved_all = solve_all(Invariant[int, str]())
+      #└ TYPE tuple[int, str]
+      solved_before_bytes = solve_before_bytes(Invariant[int, str, bytes]())
+      #└ TYPE tuple[int, str]
+      """.trimIndent())
+
+    @Test // junit5-skill
+    @TestFor(issues = ["PY-89623"])
+    fun `old-style ParamSpec and TypeVarTuple are invariant`() = test("""
+      from typing import Generic, ParamSpec, TypeVarTuple
+
+      P = ParamSpec("P")
+      Ts = TypeVarTuple("Ts")
+
+      class InvariantParamSpec(Generic[P]): ...
+      class InvariantTypeVarTuple(Generic[*Ts]): ...
+
+      parameters_int: InvariantParamSpec[[int]] = InvariantParamSpec[[int]]()
+      types_bool: InvariantTypeVarTuple[bool] = InvariantTypeVarTuple[bool]()
+
+      parameters_int_as_bool: InvariantParamSpec[[bool]] = parameters_int
+      #                                                    ^^^^^^^^^^^^^^ WARNING Expected type 'InvariantParamSpec[[bool]]', got 'InvariantParamSpec[[int]]' instead
+      types_bool_as_int: InvariantTypeVarTuple[int] = types_bool
+      #                                               ^^^^^^^^^^ WARNING Expected type 'InvariantTypeVarTuple[int]', got 'InvariantTypeVarTuple[bool]' instead
+      """.trimIndent())
+
+    @Test // junit5-skill
+    @TestFor(issues = ["PY-94715"])
+    fun `ParamSpec ellipsis accepts an instance with any argument list`() = test("""
+      class Wrapper[**P]: ...
+
+      with_int: Wrapper[[int]] = Wrapper[[int]]()
+      with_ellipsis: Wrapper[...] = with_int
+      #                             ^^^^^^^^ WARNING Expected type 'Wrapper[Unknown]', got 'Wrapper[[int]]' instead FIXME # PY-94715
+      """.trimIndent())
   }
 
   @Nested
