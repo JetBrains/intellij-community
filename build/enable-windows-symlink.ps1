@@ -16,9 +16,28 @@ Add-Type -Name Native -Namespace EnableWindowsSymlink -MemberDefinition @'
 [return: MarshalAs(UnmanagedType.I1)]
 static extern bool CreateSymbolicLinkW(string link, string target, int flags);
 
-// Flag 0, not SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE. That flag also accepts Developer Mode, and this check is for the policy right.
+// Use SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE so Developer Mode satisfies the check.
+// Under UAC, Windows removes SeCreateSymbolicLinkPrivilege from the filtered token of an administrator.
+const int SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE = 0x2;
+const int ERROR_INVALID_PARAMETER = 87;
+
 public static int CreateLink(string link, string target) {
+  if (CreateSymbolicLinkW(link, target, SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) return 0;
+  int error = Marshal.GetLastWin32Error();
+  if (error != ERROR_INVALID_PARAMETER) return error;
   return CreateSymbolicLinkW(link, target, 0) ? 0 : Marshal.GetLastWin32Error();
+}
+
+[DllImport("advapi32.dll", SetLastError = true)]
+static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int length, out int returnLength);
+const int TokenElevationType = 18, TokenElevationTypeLimited = 3;
+
+public static bool IsFilteredAdminToken() {
+  using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent()) {
+    int elevationType, returnLength;
+    return GetTokenInformation(identity.Token, TokenElevationType, out elevationType, sizeof(int), out returnLength)
+      && elevationType == TokenElevationTypeLimited;
+  }
 }
 
 // Windows has no command that adds one account to a right. secedit replaces the whole member list of the right.
@@ -61,6 +80,11 @@ New-Item -ItemType Directory -Path (Split-Path $link) -Force | Out-Null
 $errorCode = [EnableWindowsSymlink.Native]::CreateLink($link, $PSCommandPath)
 if ($errorCode -eq $ERROR_PRIVILEGE_NOT_HELD) {
   Write-Host 'The build needs symbolic links, and this Windows account cannot create one.'
+  if ([EnableWindowsSymlink.Native]::IsFilteredAdminToken()) {
+    Write-Host 'UAC removes the right to create symbolic links from an administrator account.'
+    Write-Host 'Turn on Developer Mode in Windows Settings (For developers), then run the build again.'
+    exit 1
+  }
   Write-Host 'Approve the next request. It gives this account the right to create symbolic links.'
   # The elevated process can run as another account, an administrator, so it gets the SID of this account.
   $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
