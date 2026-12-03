@@ -85,6 +85,7 @@ This table maps each layer and locality to its file. The requirements below defi
   [@test] ../test/src/com/intellij/platform/settings/v2/ProjectLayerDelegateTest.kt
 - On a remote development frontend, the project layer must give no layers and store no save. A project write there
   must stay in the model until the next reload of the project scope. A light session uses the config files.
+  [@test] ../../../../remote-dev/settings/v2/lambdaTests/src/com/intellij/platform/settings/v2/lambdaTests/FrontendProjectLayerTest.kt
 - A save of the project layer for a project with no base path must be dropped, with a warning that holds the
   dropped settings as JSON. See [ADR 0122](../adr/0122-a-save-to-a-storage-context-that-does-not-exist-is-dropped.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsNotOpenProjectTest.kt
