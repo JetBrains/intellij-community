@@ -3,10 +3,7 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
-
-fn counts(pairs: &[(&str, u64)]) -> BTreeMap<String, u64> {
-    pairs.iter().map(|(name, count)| ((*name).to_owned(), *count)).collect()
-}
+use crate::bench::testing::counts;
 
 #[test]
 fn a_project_run_passes_the_highlighted_gate_without_a_fus_log() {
