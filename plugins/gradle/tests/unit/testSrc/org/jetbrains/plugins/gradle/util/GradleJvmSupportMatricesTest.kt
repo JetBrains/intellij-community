@@ -97,8 +97,7 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   }
 
   fun `test suggesting gradle version for java version`() {
-    assertEquals("4.10.3", suggestGradleVersion(6))
-    assertEquals("4.10.3", suggestGradleVersion(7))
+    assertEquals(null, suggestGradleVersion(7))
     assertEquals("8.14.8", suggestGradleVersion(8))
     assertEquals("8.14.8", suggestGradleVersion(11))
 
@@ -124,8 +123,7 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   }
 
   fun `test suggesting latest gradle version for java version`() {
-    assertEquals("4.10.3", suggestLatestSupportedGradleVersion(6))
-    assertEquals("4.10.3", suggestLatestSupportedGradleVersion(7))
+    assertEquals(null, suggestLatestSupportedGradleVersion(7))
     assertEquals("8.14.8", suggestLatestSupportedGradleVersion(8))
     assertEquals("8.14.8", suggestLatestSupportedGradleVersion(11))
 
@@ -183,13 +181,12 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   }
 
   fun `test suggesting oldest compatible gradle version for java version`() {
-    assertEquals("4.6", suggestOldestSupportedGradleVersion(6))
-    assertEquals("4.6", suggestOldestSupportedGradleVersion(7))
-    assertEquals("4.6", suggestOldestSupportedGradleVersion(8))
-    assertEquals("4.6", suggestOldestSupportedGradleVersion(9))
-    assertEquals("4.7", suggestOldestSupportedGradleVersion(10))
-    assertEquals("5.0", suggestOldestSupportedGradleVersion(11))
-    assertEquals("5.4.1", suggestOldestSupportedGradleVersion(12))
+    assertEquals(null, suggestOldestSupportedGradleVersion(7))
+    assertEquals("6.0.1", suggestOldestSupportedGradleVersion(8))
+    assertEquals("6.0.1", suggestOldestSupportedGradleVersion(9))
+    assertEquals("6.0.1", suggestOldestSupportedGradleVersion(10))
+    assertEquals("6.0.1", suggestOldestSupportedGradleVersion(11))
+    assertEquals("6.0.1", suggestOldestSupportedGradleVersion(12))
     assertEquals("6.0.1", suggestOldestSupportedGradleVersion(13))
     assertEquals("6.3", suggestOldestSupportedGradleVersion(14))
     assertEquals("6.7.1", suggestOldestSupportedGradleVersion(15))
@@ -230,10 +227,6 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   }
 
   fun `test Gradle version format`() {
-    assertSupportedGradleVersion("4.6") { minOrNull() }
-    assertSupportedGradleVersion("4.10.3") { maxOrNull() }
-    assertSupportedGradleVersion("5.0") { minOrNull() }
-    assertSupportedGradleVersion("5.6.4") { maxOrNull() }
     assertSupportedGradleVersion("6.0.1") { minOrNull() }
     assertSupportedGradleVersion("6.9.4") { maxOrNull() }
     assertSupportedGradleVersion("7.0.2") { minOrNull() }

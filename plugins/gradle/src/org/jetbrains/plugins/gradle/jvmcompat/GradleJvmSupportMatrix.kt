@@ -140,7 +140,7 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
 
   companion object {
 
-    const val OLDEST_NON_DEPRECATED_GRADLE_VERSION_STRING: String = "6.0"
+    const val OLDEST_NON_DEPRECATED_GRADLE_VERSION_STRING: String = "8.14"
 
     @JvmStatic
     fun getInstance(): GradleJvmSupportMatrix {
