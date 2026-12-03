@@ -274,11 +274,14 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   }
 
   /**
-   * Suspends until all [contexts] are ready at the same moment. A loop that awaits each context in turn is not the
-   * same: an earlier context can turn dirty again while the loop waits for a later one.
+   * Suspends until all [contexts] are ready at the same moment, or until one of them is at a project that is not open
+   * ([isAtNotOpenProject]). A loop that awaits each context in turn is not the same: an earlier context can turn dirty
+   * again while the loop waits for a later one. A project that closes during the wait ends it, because the close
+   * bumps [loadingGeneration] (see [forgetFirstReload] and [finishReload]). A project that closes before any reload of
+   * it started bumps nothing, so a wait at its contexts goes on.
    */
-  private suspend fun awaitAllReady(contexts: List<SettingsContext>) {
-    loadingGeneration.first { contexts.none { isDirty(it) } }
+  private suspend fun awaitAllReadyOrNotOpen(contexts: List<SettingsContext>) {
+    loadingGeneration.first { contexts.any(::isAtNotOpenProject) || contexts.none { isDirty(it) } }
   }
 
   override suspend fun reload(scopeContext: SettingsContext) {
@@ -686,7 +689,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * Applies [requested] atomically under a single lock hold, in order. Each entry applies to the batch model before
    * the next one, and the batch model swaps in once. First every mutation is validated and its key confirmed, so a
    * rejected entry fails the whole batch before anything applies. Then a mutation at a context of a project that is
-   * not open is dropped with a warning ([isAtNotOpenProject]).
+   * not open is dropped with a warning ([isAtNotOpenProject]). The drop runs again after each wait for readiness, so
+   * a mutation whose project closes while it waits is dropped too, and the rest of the batch still applies.
    *
    * The two kinds of entry apply differently. A [SetMutation] is routed to one layer, which [planMutation] resolves up
    * front. It is skipped by its [StoreCondition] (see [applySet]). A
@@ -696,14 +700,7 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   private suspend fun applyMutations(requested: List<Mutation>) {
     requested.forEach { it.validate() }
     confirmKeys(requested)
-    val mutations = requested.filter { mutation ->
-      val dropped = isAtNotOpenProject(mutation.context)
-      if (dropped) {
-        val identity = mutation.context.realContext.identity
-        LOG.warn("Dropping a mutation of '${mutation.key.identity}' at '$identity': its project is not open")
-      }
-      !dropped
-    }
+    var mutations = dropAtNotOpenProjects(requested)
     if (mutations.isEmpty()) return
     // Slot ops broadcast, so only the set entries need a target.
     val setPlans = HashMap<SetMutation<*>, MutationPlan>()
@@ -713,7 +710,12 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     // Outside the lock on purpose: this waits for the covering reload to finish, and the reload finishes by
     // installing under vaultWriteMutex — waiting while holding it would deadlock. Once the writes apply below,
     // pendingSaves guards them from a reload that starts afterward.
-    awaitAllReady(mutations.map { it.context })
+    while (true) {
+      awaitAllReadyOrNotOpen(mutations.map { it.context })
+      mutations = dropAtNotOpenProjects(mutations)
+      if (mutations.isEmpty()) return
+      if (mutations.none { isDirty(it.context) }) break
+    }
     val settingsChangeEvents = SettingsChangeEvents()
     val storageUnitsToSave = LinkedHashSet<Pair<SettingsContext, LayerCoordinate>>()
     vaultWriteMutex.withLock {
@@ -730,6 +732,20 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     notifyListeners(settingsChangeEvents)
     storageUnitsToSave.forEach { (storage, coordinate) -> scheduleSave(storage, coordinate) }
   }
+
+  /**
+   * Returns [mutations] without the ones at a project that is not open ([isAtNotOpenProject]). It logs a warning for
+   * each dropped mutation.
+   */
+  private fun dropAtNotOpenProjects(mutations: List<Mutation>): List<Mutation> =
+    mutations.filter { mutation ->
+      val dropped = isAtNotOpenProject(mutation.context)
+      if (dropped) {
+        val identity = mutation.context.realContext.identity
+        LOG.warn("Dropping a mutation of '${mutation.key.identity}' at '$identity': its project is not open")
+      }
+      !dropped
+    }
 
   /**
    * Returns whether [context] belongs to a project that is not open, such as a closed project or the default project.

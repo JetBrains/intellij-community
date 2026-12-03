@@ -48,6 +48,11 @@ A batch applies several writes and slot operations as one atomic change.
   project or a file of it. A closed project and the default project are such projects. A read at such a context
   resolves through the application layers. See [ADR 0155](../adr/0155-a-mutation-at-a-context-of-a-project-that-is-not-open-is-dropped.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsNotOpenProjectTest.kt
+- A mutation whose project closes while it waits for its context to be ready must be dropped with a warning too. The
+  wait must not hold the later writes. A project that closes before any reload of it started gives the wait no
+  signal. Such a mutation and the later asynchronous writes wait on. See
+  [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsFirstReloadReadinessTest.kt
 - A write must start at its context and walk up the chain until a layer accepts it.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsWriteFallthroughTest.kt
 - At each context the write must try the localities in preference order, then the providers from the latest one.

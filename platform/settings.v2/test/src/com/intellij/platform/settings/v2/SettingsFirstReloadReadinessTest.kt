@@ -148,6 +148,40 @@ class SettingsFirstReloadReadinessTest {
   }
 
   @Test
+  fun `a write that waits while its project closes is dropped with a warning`(): Unit = runBlocking {
+    maskWithGatedProviders(disposable, appProvider, projectProvider, fileProvider)
+    withUnloadedProject("closes-while-a-write-waits") { project ->
+      val projectContext = SettingsContext.project(project)
+      vault.reload(projectContext)
+      val projectGate = projectProvider.closeGate()
+      try {
+        val reloadJob = launch { vault.reload(projectContext) }
+        projectProvider.awaitRequests(3)
+        val (_, warnings) = collectingWarnings {
+          val writeJob = launch { key[projectContext] = "late write" }
+          delay(QUIET_PERIOD)
+          assertTrue(writeJob.isActive)  // the second reload keeps the project context dirty
+
+          project.closeProjectAsync()
+
+          withTimeout(10.seconds) { writeJob.join() }
+        }
+        assertTrue(warnings.any { "its project is not open" in it }) { "the drop is logged: $warnings" }
+        projectGate.complete(Unit)
+        reloadJob.join()
+        assertFalse(projectContext.isReady())  // the reload of the closed project does not count as its first reload
+
+        vault.setAsync(SettingsContext.app(), key, "after the drop")
+        withTimeout(10.seconds) { vault.flush(SettingsContext.app()) }  // the drop holds no later write and no flush
+        assertEquals("after the drop", key[SettingsContext.app()])
+      }
+      finally {
+        projectGate.complete(Unit)
+      }
+    }
+  }
+
+  @Test
   fun `the first reload of one project does not hold a context of another project`(): Unit = runBlocking {
     maskWithGatedProviders(disposable, appProvider, projectProvider, fileProvider)
     withUnloadedProject("loaded-project") { loadedProject ->
