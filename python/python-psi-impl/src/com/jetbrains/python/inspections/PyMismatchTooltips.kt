@@ -75,12 +75,13 @@ internal object PyMismatchTooltips {
         return Slot(name, type, typeName(type, context), bareTypeName(type, context), matched, argument = argument)
       }
 
-      /** An expected parameter using its DECLARED type: an unannotated parameter (a null type) shows just its name,
-       *  with no `: type`. [nameMismatch] highlights the name for a wholly missing parameter. */
+      /** An expected parameter using its DECLARED type, as `**kwargs: V` rather than its container `dict[str, V]`: an
+       *  unannotated parameter (a null type) shows just its name, with no `: type`. [nameMismatch] highlights the name
+       *  for a wholly missing parameter. */
       @JvmStatic
       @JvmOverloads
       fun parameter(parameter: PyCallableParameter, context: TypeEvalContext, matched: Boolean, nameMismatch: Boolean = false): Slot {
-        val type = parameter.getType(context)
+        val type = parameter.getArgumentType(context)
         val render = !type.isUnknown
         return of(parameter, type, if (render) typeName(type, context) else null,
                   if (render) bareTypeName(type, context) else null, matched, nameMismatch)

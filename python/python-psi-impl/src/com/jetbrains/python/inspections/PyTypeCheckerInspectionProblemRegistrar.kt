@@ -409,7 +409,7 @@ internal object PyTypeCheckerInspectionProblemRegistrar {
     // Show the parameter's DECLARED type (e.g. the type variable `T`), not the type solved for it at this call site
     // (`int`) — the signature is written in terms of its type parameters, which are shown as a `[T: bound]` prefix.
     // The slot records its argument, so the tooltip can break the argument type down against it. A `*args` or
-    // `**kwargs` parameter does not record it: its declared type is the container, not the type of one argument.
+    // `**kwargs` parameter does not record it: it takes several arguments.
     val parameter = argumentResult.parameter
                     ?: return PyMismatchTooltips.Slot.ofType(argumentResult.expectedType, context, matched).mappedTo(argumentResult.argument)
     val container = parameter.isPositionalContainer || parameter.isKeywordContainer

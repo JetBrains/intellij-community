@@ -8,6 +8,7 @@ import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyExpressionStatement
 import com.jetbrains.python.psi.PyFile
@@ -958,6 +959,27 @@ class PyOverloadTypeTest : PyCodeInsightTestCase() {
 
       expr = Pair(42)
       #└ TYPE Pair[int, int]
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94689"])
+    @TestInspections(enableInspections = [PyTypeCheckerInspection::class])
+    fun `a dict of an unknown argument takes any update and a mismatch shows the type of one keyword argument`() = test("""
+      from other import DEFAULTS
+
+      def f(x):
+          d = dict(x)
+          d.update(id=2, address='b')
+
+      def g():
+          d = dict(DEFAULTS)
+          d.update(id=2, address='b')
+
+      def h(d: dict[str, str]):
+          d.update(id=2)
+      #            ^^^^ WARNING No overload of 'update' matches the arguments. Argument types: (id=Literal[2]). Expected one of: (m: SupportsKeysAndGetItem[str, str]), (m: SupportsKeysAndGetItem[str, str], **kwargs: str), (m: Iterable[tuple[str, str]]), (m: Iterable[tuple[str, str]], **kwargs: str), (**kwargs: str)
+      """.trimIndent(), "other.py" to """
+      DEFAULTS = {'id': 1, 'name': 'a', 'tags': ['x']}
       """.trimIndent())
 
     @Test
