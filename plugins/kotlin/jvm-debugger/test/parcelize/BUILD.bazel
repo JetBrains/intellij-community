@@ -14,7 +14,6 @@ jps_test(
     ],
     runtime_deps = [
         ":parcelize_test_lib",
-        "//:main",
     ],
 )
 

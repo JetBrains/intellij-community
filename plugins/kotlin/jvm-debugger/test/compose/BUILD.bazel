@@ -15,7 +15,6 @@ jps_test(
     ],
     runtime_deps = [
         ":compose_test_lib",
-        "//:main",
     ],
 )
 

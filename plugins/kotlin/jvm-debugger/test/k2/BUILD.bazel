@@ -16,7 +16,6 @@ jps_test(
     ],
     runtime_deps = [
         ":kotlin-jvm-debugger-test_test_lib",
-        "//:main",
     ],
 )
 
