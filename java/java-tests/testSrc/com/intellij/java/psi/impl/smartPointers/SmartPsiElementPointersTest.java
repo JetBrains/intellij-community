@@ -3,6 +3,7 @@ package com.intellij.java.psi.impl.smartPointers;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.HeavyJavaCodeInsightFixture;
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.ide.highlighter.XmlFileType;
@@ -138,6 +139,8 @@ public class SmartPsiElementPointersTest {
     myJavaFacade = fixture.getJavaFacade();
     // the tests check the pointers between a document change and its commit
     ((PsiDocumentManagerEx)PsiDocumentManager.getInstance(myProject)).disableBackgroundCommit(fixture.getTestRootDisposable());
+    // the tests check that the pointers let the PSI go, and the quick fixes of the daemon highlights hold the PSI of the open editor
+    EdtTestUtil.runInEdtAndWait(() -> DaemonCodeAnalyzer.getInstance(myProject).disableUpdateByTimer(fixture.getTestRootDisposable()));
 
     String root = JavaTestUtil.getJavaTestDataPath() + "/codeEditor/smartPsiElementPointers";
     PsiTestUtil.removeAllRoots(fixture.getModule(), IdeaTestUtil.getMockJdk17());
