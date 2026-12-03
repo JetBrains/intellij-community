@@ -1,6 +1,8 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("@rules_jvm//:jvm.bzl", "jvm_provided_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+load(":natives.bzl", "JNA_NATIVE_ENTRY_SKIPS")
 
 ### auto-generated section `dev intellij.libraries.jna` start
 content_module_jar(
@@ -11,13 +13,21 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.jna` end
 
+# The license files of `jna-platform.jar` duplicate the ones of `jna.jar`. The native entries go to `lib/jna` of the JNA plugin, see
+# `//plugins/jna/plugin`, as the build scripts do for the library `jna`.
+JNA_ENTRY_RENAMING = {
+    "jna-platform.jar!/META-INF/AL2.0": "$skip",
+    "jna-platform.jar!/META-INF/LGPL2.1": "$skip",
+    "jna-platform.jar!/META-INF/LICENSE": "$skip",
+} | JNA_NATIVE_ENTRY_SKIPS
+
 ### auto-generated section `build intellij.libraries.jna` start
 jvm_provided_library(
     name = "platform_util_provided",
     lib = "//platform/util",
 )
 
-jvm_library(
+ij_plugin_module(
     name = "jna",
     srcs = glob(
         [
@@ -29,6 +39,11 @@ jvm_library(
     ),
     kotlinc_opts = "@community//:k8",
     module_name = "intellij.libraries.jna",
+    packed_deps = ["@lib//:libraries-jna-jna"],
+    # manually written attribute
+    packed_deps_entry_renaming = {
+        "@lib//:libraries-jna-jna": JNA_ENTRY_RENAMING,
+    },
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],

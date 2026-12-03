@@ -1,7 +1,11 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_library_entries")
+load("//libraries/jna:natives.bzl", "jna_native_directory", "jna_native_entry", "jna_native_file_name")
 load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "IJ_TARGET_PLATFORMS", "select_for_target_platform")
 
 ### auto-generated section `dev intellij.jna.plugin` start
 dist_plugin(
@@ -44,14 +48,35 @@ dist_complex_plugin(
 )
 ### auto-generated section `dev intellij.jna.plugin` end
 
+# The native file of each platform goes to `lib/jna/<arch>/`, as the build scripts put the files of `jna`.
+# `//libraries/jna` keeps the native entries out of its jar. The build scripts sign the files when they build the IDE artifacts.
+[
+    ij_plugin_library_entries(
+        name = "jna-natives-" + platform,
+        entries = {jna_native_entry(platform): jna_native_directory(platform) + "/" + jna_native_file_name(platform)},
+        jar_name = "jna.jar",
+        library = "@lib//:libraries-jna-jna",
+    )
+    for platform in IJ_TARGET_PLATFORMS
+]
+
+# The native file of the target platform. The cross-platform variant has the files of all platforms, as the build scripts give
+# without a target OS.
+JNA_FILES = select_for_target_platform(
+    {platform: [":jna-natives-" + platform] for platform in IJ_TARGET_PLATFORMS},
+    default = [":jna-natives-" + platform for platform in IJ_TARGET_PLATFORMS],
+)
+
 ### auto-generated section `build intellij.jna.plugin` start
-jvm_library(
+ij_plugin_module(
     name = "plugin",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.jna.plugin",
+    # manually written attribute
+    non_classpath_data = JNA_FILES,
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -61,10 +86,22 @@ jvm_library(
 )
 ### auto-generated section `build intellij.jna.plugin` end
 
+### auto-generated section `plugin intellij.jna.plugin` start
+ij_plugin(
+    name = "plugin_plugin",
+    descriptor_module = ":plugin_plugin_module",
+    content_modules = ["//libraries/jna:jna_plugin_module"],
+    # manually written attribute
+    platform_specific = True,
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.jna.plugin` end
+
 ### auto-generated section `iml intellij.jna.plugin` start
 jps_module(
     name = "intellij.jna.plugin",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "plugin",
 )
 ### auto-generated section `iml intellij.jna.plugin` end
