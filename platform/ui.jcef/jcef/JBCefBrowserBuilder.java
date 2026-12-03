@@ -60,6 +60,7 @@ public class JBCefBrowserBuilder {
     if ("false".equals(setting)) return false;
 
     return switch (SettingsHelper.getOzonePlatform()) {
+      case HEADLESS -> false;
       case WAYLAND -> true;
       case X11 -> StartupUiUtil.isWayland() && UnixDesktopEnv.CURRENT == UnixDesktopEnv.KDE;
     };

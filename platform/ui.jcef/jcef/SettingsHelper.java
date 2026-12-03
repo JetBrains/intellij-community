@@ -20,6 +20,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.awt.GraphicsEnvironment;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
@@ -215,6 +216,7 @@ final class SettingsHelper {
         case X11 -> ArrayUtil.mergeArrays(args, "--ozone-platform=x11");
         case WAYLAND -> ArrayUtil.mergeArrays(args, "--ozone-platform=wayland",
                                               "--disable-features=WaylandFractionalScaleV1");
+        case HEADLESS -> ArrayUtil.mergeArrays(args, "--ozone-platform=headless");
       };
     }
 
@@ -283,6 +285,7 @@ final class SettingsHelper {
   @ApiStatus.Internal
   static @NotNull JBCefOzonePlatform getOzonePlatform() {
     String option = RegistryManager.getInstance().get("ide.browser.jcef.linux.ozone.platform").getSelectedOption();
+    if (GraphicsEnvironment.isHeadless()) return JBCefOzonePlatform.HEADLESS;
     if (JBCefOzonePlatform.X11.getRegistryOption().equals(option)) return JBCefOzonePlatform.X11;
     if (JBCefOzonePlatform.WAYLAND.getRegistryOption().equals(option)) return JBCefOzonePlatform.WAYLAND;
     return hasX11Display() ? JBCefOzonePlatform.X11 : JBCefOzonePlatform.WAYLAND;

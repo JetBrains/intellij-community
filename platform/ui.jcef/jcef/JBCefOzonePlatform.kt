@@ -6,5 +6,6 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 enum class JBCefOzonePlatform(val registryOption: String) {
   X11("x11"),
-  WAYLAND("wayland")
+  WAYLAND("wayland"),
+  HEADLESS("headless"),
 }
