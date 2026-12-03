@@ -143,7 +143,7 @@ jvm_library(
         "//python/python-process-output/common",
         "//python/pluginCore:community-plugin",
         "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//python/services/system-python",
         "//platform/testFramework/core",
     ],

@@ -135,7 +135,7 @@ jvm_library(
         "//platform/testFramework/common",
         "//platform/testFramework/core",
         "//python/python-process-output/common",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//libraries/kotlinx/coroutines/debug",
         "//libraries/junit6",
         "//libraries/kotlinx/coroutines/test",

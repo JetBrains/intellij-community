@@ -103,7 +103,7 @@ jvm_library(
         "//python/testFramework",
         "//libraries/hamcrest",
         "//platform/util",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//platform/testFramework",
         "//python/python-psi-impl:psi-impl",
         "//platform/testFramework/junit5/eel",

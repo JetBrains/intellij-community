@@ -2086,7 +2086,7 @@ python/installer intellij.python.community.impl.installer
 python/intellij.python.community.communityOnly intellij.python.community.communityOnly
 python/intellij.python.ml.features intellij.python.ml.features
 python/jcef intellij.python.community.impl.jcef
-python/junit5Tests-framework intellij.python.community.junit5Tests.framework
+python/junit5Tests-framework intellij.python.community.junit5Tests.testFramework
 python/junit5Tests-framework/junit5Win intellij.python.community.junit5Tests.framework.junit5Win
 python/junit5Tests-framework/tests intellij.python.community.junit5Tests.framework.tests
 python/mcp intellij.python.mcp intellij.python.mcp.tests

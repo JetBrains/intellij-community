@@ -62,7 +62,7 @@ jvm_library(
         "//python/classic",
         "//python/conda",
         "//python/python-exec-service:community-execService",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//python/python-pixi/common",
         "//python/python-pixi/frontend",
         "//python/python-pixi/test-env:python-pixi-test-env_test_lib",

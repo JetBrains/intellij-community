@@ -29,7 +29,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/common",
         "//python/python-test-env/junit5:junit5_test_lib",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//python/python-sdk/backend",
         "//python/openapi:community",
         "//python/python-pytools/backend",

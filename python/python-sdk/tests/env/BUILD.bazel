@@ -55,7 +55,7 @@ jvm_library(
         "//platform/statistics",
         "//platform/testFramework/junit5",
         "//python/python-test-env/junit5:junit5_test_lib",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//platform/util/coroutines",
         "//libraries/kotlinx/coroutines/core",
         "//python/python-pytools/backend",

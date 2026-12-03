@@ -46,7 +46,7 @@
     <orderEntry type="module" module-name="intellij.platform.util" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util.jdom" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.community" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.python.community.junit5Tests.framework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.python.community.junit5Tests.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.lsp.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.pytools.backend" scope="TEST" />
     <orderEntry type="module" module-name="intellij.python.pytools.common" scope="TEST" />

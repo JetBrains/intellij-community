@@ -107,7 +107,7 @@ jvm_library(
         "//platform/testFramework",
         "//python:pycharm-community",
         "//python/services/system-python",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//platform/testFramework/junit5",
         "//python/python-venv:venv",
         "//python/services/internal-impl:python-community-services-internal-impl",

@@ -1,7 +1,7 @@
 <idea-plugin>
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
-    <module name="intellij.python.community.junit5Tests.framework"/>
+    <module name="intellij.python.community.junit5Tests.testFramework"/>
     <module name="intellij.libraries.junit6"/>
     <module name="intellij.platform.execution"/>
     <module name="intellij.platform.ide.core.impl"/>

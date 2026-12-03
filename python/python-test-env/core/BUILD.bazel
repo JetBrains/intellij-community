@@ -58,7 +58,7 @@ jvm_library(
         "//python/python-sdk/backend",
         "//python/python-sdk/common",
         "//python/python-pytools/common",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
     ],
 )
 ### auto-generated section `build intellij.python.test.env.core` end

@@ -153,7 +153,7 @@ jvm_library(
         "//platform/lang-core",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/projectStructure",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//platform/testFramework",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/statistics",

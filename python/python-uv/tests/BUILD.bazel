@@ -42,7 +42,7 @@ jvm_library(
         "//python/common",
         "//python/openapi:community",
         "//python/python-exec-service:community-execService",
-        "//python/junit5Tests-framework:community-junit5Tests-framework_test_lib",
+        "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//python/python-test-env/junit5:junit5_test_lib",
         "//python/python-pyproject:pyproject",
         "//python/python-pytools/backend",
