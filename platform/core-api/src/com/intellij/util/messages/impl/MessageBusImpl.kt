@@ -73,7 +73,7 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
 
   // caches subscribers for this bus and its children or parents, depending on the topic's broadcast policy
   @JvmField
-  internal val subscriberCache: SubscriberCache = SubscriberCache()
+  internal val subscriberCache: ConcurrentMap<Topic<*>, Array<Any?>> = ConcurrentHashMap()
 
   private val lazyListenerCreations = ConcurrentHashMap<String, LazyListenerCreation>()
 
@@ -114,10 +114,7 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
     @JvmField
     internal val LOG: Logger = logger<MessageBusImpl>()
 
-    /**
-     * How long a computation of another thread waits for the creation of the lazy listeners of a topic class.
-     * A creation that takes longer most likely waits for the waiting thread.
-     */
+    /** How long a publish waits for the creation of the lazy listeners of a topic class in another thread. */
     @Volatile
     @JvmStatic
     var lazyListenerCreationTimeoutMillis: Long = TimeUnit.SECONDS.toMillis(30)
@@ -323,17 +320,31 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
     }
   }
 
-  internal open fun doComputeSubscribers(topic: Topic<*>, result: MutableList<in Any>, subscribeLazyListeners: Boolean) {
+  /**
+   * Returns the cached subscribers of [topic], or creates the lazy listeners and computes the subscribers.
+   * The creation runs outside `computeIfAbsent`, because a listener constructor can subscribe or publish.
+   */
+  internal fun getOrComputeSubscribers(topic: Topic<*>, subscribeLazyListeners: Boolean = true): Array<Any?> {
+    return subscriberCache.get(topic) ?: run {
+      ensureLazyListeners(topic, subscribeLazyListeners)
+      subscriberCache.computeIfAbsent(topic, ::computeSubscribers)
+    }
+  }
+
+  /** Creates the lazy listeners of [topic] on each bus that [doComputeSubscribers] visits. */
+  internal open fun ensureLazyListeners(topic: Topic<*>, subscribeLazyListeners: Boolean) {
+    val topicClassToListenerDescriptor = topicClassToListenerDescriptor
     if (subscribeLazyListeners && topicClassToListenerDescriptor !== EMPTY_MAP && topic.listenerClass !== Runnable::class.java) {
       subscribeLazyListeners(
         topic = topic,
         topicClassToListenerDescriptor = topicClassToListenerDescriptor,
         creations = lazyListenerCreations,
-        subscribers = subscribers,
-        owner = owner,
+        bus = this,
       )
     }
+  }
 
+  internal open fun doComputeSubscribers(topic: Topic<*>, result: MutableList<in Any>) {
     // todo check that handler implements method (not a default implementation)
     for (subscriber in subscribers) {
       if (!subscriber.isDisposed) {
@@ -344,7 +355,7 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
 
   internal open fun computeSubscribers(topic: Topic<*>): Array<Any?> {
     val result = mutableListOf<Any>()
-    doComputeSubscribers(topic, result, true)
+    doComputeSubscribers(topic, result)
     return if (result.isEmpty()) ArrayUtilRt.EMPTY_OBJECT_ARRAY else result.toTypedArray()
   }
 
@@ -389,7 +400,7 @@ open class MessageBusImpl : MessageBus, MessageBusEx {
   internal open fun clearSubscriberCache(topicAndHandlerPairs: Array<Any>) {
     var i = 0
     while (i < topicAndHandlerPairs.size) {
-      subscriberCache.remove(topicAndHandlerPairs[i] as Topic<*>)
+      subscriberCache.remove(topicAndHandlerPairs[i])
       i += 2
     }
   }
@@ -617,7 +628,7 @@ internal open class MessagePublisher<L>(
   }
 
   internal open fun publish(method: Method, args: Array<Any?>?, queue: MessageQueue?): Boolean {
-    val handlers = bus.subscriberCache.getOrCompute(topic, bus::computeSubscribers)
+    val handlers = bus.getOrComputeSubscribers(topic)
     if (handlers.isEmpty()) {
       return false
     }
@@ -689,6 +700,7 @@ internal class ToParentMessagePublisher<L>(topic: Topic<L>, bus: MessageBusImpl)
     var parentBus = bus
     var hasHandlers = false
     while (true) {
+      // computeIfAbsent cannot be used here: https://youtrack.jetbrains.com/issue/IDEA-250464
       val handlers = getOrComputeHandlers(parentBus)
       if (handlers.isNotEmpty()) {
         hasHandlers = true
@@ -710,7 +722,16 @@ internal class ToParentMessagePublisher<L>(topic: Topic<L>, bus: MessageBusImpl)
   }
 
   private fun getOrComputeHandlers(parentBus: MessageBusImpl): Array<Any?> {
-    return parentBus.subscriberCache.getOrCompute(topic, parentBus::computeSubscribers)
+    var handlers = parentBus.subscriberCache.get(topic)
+    if (handlers == null) {
+      parentBus.ensureLazyListeners(topic, subscribeLazyListeners = true)
+      handlers = parentBus.computeSubscribers(topic)
+      val existing = parentBus.subscriberCache.putIfAbsent(topic, handlers)
+      if (existing != null) {
+        return existing
+      }
+    }
+    return handlers
   }
 }
 
@@ -750,15 +771,11 @@ private fun clearSubscriberCacheOnConnectionTerminated(topicAndHandlerPairs: Arr
 }
 
 private fun removeDisposedHandler(topic: Topic<*>, handler: Any, bus: MessageBusImpl) {
+  val cachedHandlers = bus.subscriberCache.remove(topic)
   // during immediate delivery, execution of one handler can lead to dispose of some connection,
   // and as a result, other handlers may become obsolete
-  if (topic.isImmediateDelivery) {
-    bus.subscriberCache.removeAndForEachDelivered(topic) { handlers ->
-      removeHandler(handlers, handler)
-    }
-  }
-  else {
-    bus.subscriberCache.remove(topic)
+  if (cachedHandlers != null && topic.isImmediateDelivery) {
+    removeHandler(cachedHandlers, handler)
   }
 }
 

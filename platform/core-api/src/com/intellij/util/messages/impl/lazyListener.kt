@@ -7,7 +7,6 @@ import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.progress.Cancellation
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.util.messages.ListenerDescriptor
-import com.intellij.util.messages.MessageBusOwner
 import com.intellij.util.messages.Topic
 import com.intellij.util.messages.impl.MessageBusImpl.Companion.LOG
 import com.intellij.util.messages.impl.MessageBusImpl.MessageHandlerHolder
@@ -24,36 +23,24 @@ internal class LazyListenerCreation(@JvmField val thread: Thread) {
   @JvmField
   val done: CountDownLatch = CountDownLatch(1)
 
-  /**
-   * The end of every wait for this creation: [MessageBusImpl.lazyListenerCreationTimeoutMillis] after the start of the first wait.
-   * A later wait does not get a new timeout. This applies to a wait of another thread and to a computation that runs again.
-   */
-  val waitDeadlineNanos: Long by lazy {
-    System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(MessageBusImpl.lazyListenerCreationTimeoutMillis)
-  }
-
-  private val isTimeoutReported = AtomicBoolean()
-
-  /** Returns `true` only for the first call, so that only one wait logs the error. */
-  fun markTimeoutReported(): Boolean = isTimeoutReported.compareAndSet(false, true)
+  @JvmField
+  val isTimeoutReported: AtomicBoolean = AtomicBoolean()
 }
 
 /**
- * Creates the lazy listeners of [topic] and adds them to [subscribers].
+ * Creates the lazy listeners of [topic] and subscribes them to [bus].
+ * The caller must not run in `ConcurrentHashMap.computeIfAbsent` of the subscriber cache: a listener constructor can use the bus.
  *
  * One thread creates the listeners of a topic class, and [creations] holds its [LazyListenerCreation] until the creation ends.
- * A computation of another thread that meets the creation waits for it, so that it delivers to the new listeners too.
- * All waits for one creation end at [LazyListenerCreation.waitDeadlineNanos]: the creating thread can wait for the waiting one.
- * The first wait that ends without the creation logs an error, and a wait after the deadline does not wait.
+ * Another thread that meets the creation waits for it up to [MessageBusImpl.lazyListenerCreationTimeoutMillis].
  * The creating thread meets its own creation when a listener constructor publishes to the same topic, and does not wait.
- * A computation that does not get the new listeners is marked incomplete, and the cache does not keep it.
+ * At the end, the creation invalidates the subscribers that a publish cached without the new listeners.
  */
 internal fun subscribeLazyListeners(
   topic: Topic<*>,
   topicClassToListenerDescriptor: MutableMap<String, MutableList<PluginListenerDescriptor>>,
   creations: ConcurrentMap<String, LazyListenerCreation>,
-  subscribers: ConcurrentLinkedQueue<MessageHandlerHolder>,
-  owner: MessageBusOwner,
+  bus: MessageBusImpl,
 ) {
   val topicClassName = topic.listenerClass.name
   while (true) {
@@ -74,7 +61,9 @@ internal fun subscribeLazyListeners(
     }
 
     try {
-      createLazyListeners(topic, topicClassName, topicClassToListenerDescriptor, subscribers, owner)
+      if (createLazyListeners(topic, topicClassName, topicClassToListenerDescriptor, bus)) {
+        bus.notifyOnSubscription(topic)
+      }
     }
     finally {
       creations.remove(topicClassName, creation)
@@ -84,15 +73,15 @@ internal fun subscribeLazyListeners(
   }
 }
 
-/** Returns `false` and marks the computation incomplete when the creation can still be in progress. */
+/** Returns `false` when the creation can still be in progress. */
 private fun awaitLazyListenerCreation(creation: LazyListenerCreation, topicClassName: String): Boolean {
   if (creation.thread === Thread.currentThread()) {
-    markSubscriberComputationIncomplete()
     return false
   }
 
+  val timeoutMillis = MessageBusImpl.lazyListenerCreationTimeoutMillis
   val isDone = try {
-    creation.done.await(creation.waitDeadlineNanos - System.nanoTime(), TimeUnit.NANOSECONDS)
+    creation.done.await(timeoutMillis, TimeUnit.MILLISECONDS)
   }
   catch (_: InterruptedException) {
     Thread.currentThread().interrupt()
@@ -102,30 +91,30 @@ private fun awaitLazyListenerCreation(creation: LazyListenerCreation, topicClass
     return true
   }
 
-  markSubscriberComputationIncomplete()
-  if (!Thread.currentThread().isInterrupted && creation.markTimeoutReported()) {
+  if (!Thread.currentThread().isInterrupted && creation.isTimeoutReported.compareAndSet(false, true)) {
     val creatingThreadTrace = Throwable("The stack of ${creation.thread} that creates the lazy listeners")
     creatingThreadTrace.stackTrace = creation.thread.stackTrace
-    LOG.error("The creation of the lazy listeners of $topicClassName did not end in " +
-              "${MessageBusImpl.lazyListenerCreationTimeoutMillis} ms, the publish goes on without them", creatingThreadTrace)
+    LOG.error("The creation of the lazy listeners of $topicClassName did not end in $timeoutMillis ms, " +
+              "the publish goes on without them", creatingThreadTrace)
   }
   return false
 }
 
+/** Returns `true` when it took the descriptors of the topic class. */
 private fun createLazyListeners(
   topic: Topic<*>,
   topicClassName: String,
   topicClassToListenerDescriptor: MutableMap<String, MutableList<PluginListenerDescriptor>>,
-  subscribers: ConcurrentLinkedQueue<MessageHandlerHolder>,
-  owner: MessageBusOwner,
-) {
+  bus: MessageBusImpl,
+): Boolean {
   Cancellation.withNonCancelableSection().use {
     // use a linked hash map for repeatable results
-    val listenerDescriptors = topicClassToListenerDescriptor.remove(topicClassName) ?: return
+    val listenerDescriptors = topicClassToListenerDescriptor.remove(topicClassName) ?: return false
     val listenerMap = LinkedHashMap<PluginDescriptor, MutableList<Any>>()
     for (listenerDescriptor in listenerDescriptors) {
       try {
-        listenerMap.computeIfAbsent(listenerDescriptor.pluginDescriptor) { mutableListOf() }.add(owner.createListener(listenerDescriptor))
+        listenerMap.computeIfAbsent(listenerDescriptor.pluginDescriptor) { mutableListOf() }
+          .add(bus.owner.createListener(listenerDescriptor))
       }
       catch (_: ExtensionNotApplicableException) {
       }
@@ -138,9 +127,10 @@ private fun createLazyListeners(
       }
     }
     listenerMap.forEach(BiConsumer { key, listeners ->
-      subscribers.add(DescriptorBasedMessageBusConnection(key, topic, listeners))
+      bus.subscribers.add(DescriptorBasedMessageBusConnection(key, topic, listeners))
     })
   }
+  return true
 }
 
 internal fun unsubscribeLazyListeners(

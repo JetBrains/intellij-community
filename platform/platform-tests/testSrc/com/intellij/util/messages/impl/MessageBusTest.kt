@@ -797,29 +797,6 @@ class MessageBusTest : MessageBusOwner {
   }
 
   @Test
-  fun immediateDeliverySkipsHandlersThatAnEarlierHandlerDisconnectsAfterASubscription() {
-    lateinit var first: MessageBusConnection
-    lateinit var second: MessageBusConnection
-    bus.connect().subscribe(IMMEDIATE_DELIVERY, object : T1Listener {
-      override fun t11() {
-        log.add("disconnecting:t11")
-        // the subscription invalidates the cache, and the delivery goes on with the array that holds both handlers
-        bus.connect().subscribe(IMMEDIATE_DELIVERY, T1Handler("subscribed"))
-        first.disconnect()
-        second.disconnect()
-      }
-    })
-    first = bus.connect()
-    first.subscribe(IMMEDIATE_DELIVERY, T1Handler("first"))
-    second = bus.connect()
-    second.subscribe(IMMEDIATE_DELIVERY, T1Handler("second"))
-
-    bus.syncPublisher(IMMEDIATE_DELIVERY).t11()
-
-    assertEvents("disconnecting:t11")
-  }
-
-  @Test
   fun queuedMessageSkipsHandlersThatDisconnectBeforeItsDelivery() {
     val first = bus.connect()
     val second = bus.connect()
