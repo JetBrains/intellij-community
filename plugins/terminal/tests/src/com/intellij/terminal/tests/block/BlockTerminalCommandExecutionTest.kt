@@ -53,6 +53,7 @@ import java.util.Objects
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.MILLISECONDS
+import java.util.concurrent.TimeoutException
 import java.util.function.BiPredicate
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -197,6 +198,34 @@ internal class BlockTerminalCommandExecutionTest(private val shellPath: Path) {
       assert(buffer != null)
     }
     catch (e: Exception) {
+      fail("Buffer was not reported", e)
+    }
+  }
+
+  /**
+   * Bash runs `precmd` with the tty in canonical mode, and readline starts after it.
+   * A report request in that time gets lost: the request ends with the tty kill character, which erases the request.
+   * The added `precmd` function sleeps after the `prompt_state_updated` event, so the case does not depend on timing.
+   */
+  @TestFor(issues = ["IJPL-263920"], classes = [ShellEditorBufferReportShellCommandListener::class])
+  @Test
+  fun `bash reports the shell editor buffer after a slow precmd`() {
+    IoTestUtil.assumeUnix()
+
+    val session = startBlockTerminalSession()
+    assumeTrue(session.shellIntegration.shellType == ShellType.BASH)
+    val setUpResult = TerminalSessionTestUtil.getCommandResultFuture(session)
+    session.commandExecutionManager.sendCommandToExecute("__slow_precmd() { sleep 1; }; precmd_functions+=(__slow_precmd)")
+    TerminalSessionTestUtil.assertCommandResult(0, "", setUpResult)
+
+    val reported = CompletableFuture<String>()
+    session.commandManager.addListener(ShellEditorBufferReportShellCommandListener(session) { reported.complete(it) }, disposable)
+    session.terminalOutputStream.sendString("echo 1\nfoo", true)
+
+    try {
+      reported.get(10_000, MILLISECONDS)
+    }
+    catch (e: TimeoutException) {
       fail("Buffer was not reported", e)
     }
   }

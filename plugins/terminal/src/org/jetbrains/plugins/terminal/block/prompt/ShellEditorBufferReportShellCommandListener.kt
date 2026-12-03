@@ -44,7 +44,9 @@ class ShellEditorBufferReportShellCommandListener(
   }
 
   override fun promptStateUpdated(newState: TerminalPromptState) {
-    if (isBlockClosedRecently) {
+    // Bash reports the prompt state before readline starts, so a request at this point can get lost. Bash waits for [promptShown].
+    // Zsh has no `prompt_shown` event.
+    if (isBlockClosedRecently && blockTerminalSession.shellIntegration.shellType != ShellType.BASH) {
       isBlockClosedRecently = false
       sendCodeToReportBuffer(blockTerminalSession)
     }
