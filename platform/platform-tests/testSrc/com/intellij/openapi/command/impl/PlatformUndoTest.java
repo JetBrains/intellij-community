@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.command.impl;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.CommandProcessor;
@@ -20,82 +22,114 @@ import com.intellij.openapi.fileEditor.impl.CurrentEditorProvider;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.ServiceContainerUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import java.beans.PropertyChangeListener;
 
-public class PlatformUndoTest extends LightPlatformTestCase {
-  public void testIncorrectFileEditorDoesNotCauseHanging() {
-    LightVirtualFile file = new LightVirtualFile(getTestName(false));
-    Document d1 = EditorFactory.getInstance().createDocument("");
-    Document d2 = EditorFactory.getInstance().createDocument("");
-    FileEditor fileEditor = new IncorrectFileEditor(file, d1, d2);
-    runWithCurrentEditor(fileEditor, () -> {
-      WriteAction.run(() -> {
-        CommandProcessor.getInstance().runUndoTransparentAction(() -> d1.insertString(0, " "));
-        CommandProcessor.getInstance().runUndoTransparentAction(() -> d2.insertString(0, " "));
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class PlatformUndoTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  @AfterEach
+  public void tearDown() {
+    EdtTestUtil.runInEdtAndWait(() -> getUndoManager().dropHistoryInTests());
+  }
+
+  @Test
+  public void testIncorrectFileEditorDoesNotCauseHanging(TestInfo testInfo) {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      LightVirtualFile file = new LightVirtualFile(testInfo.getTestMethod().orElseThrow().getName().substring("test".length()));
+      Document d1 = EditorFactory.getInstance().createDocument("");
+      Document d2 = EditorFactory.getInstance().createDocument("");
+      FileEditor fileEditor = new IncorrectFileEditor(file, d1, d2);
+      runWithCurrentEditor(fileEditor, () -> {
+        WriteAction.run(() -> {
+          CommandProcessor.getInstance().runUndoTransparentAction(() -> d1.insertString(0, " "));
+          CommandProcessor.getInstance().runUndoTransparentAction(() -> d2.insertString(0, " "));
+        });
+        undo();
       });
-      undo();
+      assertEquals("", d1.getText());
+      assertEquals("", d2.getText());
     });
-    assertEquals("", d1.getText());
-    assertEquals("", d2.getText());
   }
 
-  public void testDropHistoryDoesNotRequestDocumentReferenceManagerWhileClearingStacks() {
-    Document document = EditorFactory.getInstance().createDocument("");
-    DocumentReference reference = createDocumentReference(document);
-    executeUndoableAction(createUndoableAction(reference));
-    ServiceContainerUtil.replaceService(
-      ApplicationManager.getApplication(),
-      DocumentReferenceManager.class,
-      new DocumentReferenceManager() {
-        @Override
-        public @NotNull DocumentReference create(@NotNull Document document) {
-          throw new AssertionError("DocumentReferenceManager must not be requested while clearing all undo stacks");
-        }
+  @Test
+  public void testDropHistoryDoesNotRequestDocumentReferenceManagerWhileClearingStacks(@TestDisposable Disposable disposable) {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      Document document = EditorFactory.getInstance().createDocument("");
+      DocumentReference reference = createDocumentReference(document);
+      executeUndoableAction(createUndoableAction(reference));
+      ServiceContainerUtil.replaceService(
+        ApplicationManager.getApplication(),
+        DocumentReferenceManager.class,
+        new DocumentReferenceManager() {
+          @Override
+          public @NotNull DocumentReference create(@NotNull Document document) {
+            throw new AssertionError("DocumentReferenceManager must not be requested while clearing all undo stacks");
+          }
 
-        @Override
-        public @NotNull DocumentReference create(@NotNull VirtualFile file) {
-          throw new AssertionError("DocumentReferenceManager must not be requested while clearing all undo stacks");
-        }
-      },
-      getTestRootDisposable()
-    );
-    getUndoManager().dropHistoryInTests();
-    assertEquals(0, getUndoManager().getStackSize(reference, true));
+          @Override
+          public @NotNull DocumentReference create(@NotNull VirtualFile file) {
+            throw new AssertionError("DocumentReferenceManager must not be requested while clearing all undo stacks");
+          }
+        },
+        disposable
+      );
+      getUndoManager().dropHistoryInTests();
+      assertEquals(0, getUndoManager().getStackSize(reference, true));
+    });
   }
 
+  @Test
   public void testDropHistoryClearsFlushedDocumentStacks() {
-    DocumentReference reference = createDocumentReference(EditorFactory.getInstance().createDocument(""));
-    executeUndoableAction(createUndoableAction(reference));
-    getUndoManager().flushCurrentCommandMerger();
-    assertEquals(1, getUndoManager().getStackSize(reference, true));
-    getUndoManager().dropHistoryInTests();
-    assertEquals(0, getUndoManager().getStackSize(reference, true));
-    assertEquals(0, getUndoManager().getStackSize(reference, false));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      DocumentReference reference = createDocumentReference(EditorFactory.getInstance().createDocument(""));
+      executeUndoableAction(createUndoableAction(reference));
+      getUndoManager().flushCurrentCommandMerger();
+      assertEquals(1, getUndoManager().getStackSize(reference, true));
+      getUndoManager().dropHistoryInTests();
+      assertEquals(0, getUndoManager().getStackSize(reference, true));
+      assertEquals(0, getUndoManager().getStackSize(reference, false));
+    });
   }
 
+  @Test
   public void testDropHistoryClearsGlobalUndoAndRedoStacks() {
-    executeUndoableAction(createGlobalUndoableAction());
-    getUndoManager().flushCurrentCommandMerger();
-    assertEquals(1, getUndoManager().getStackSize(null, true));
-    getUndoManager().undo(null);
-    assertEquals(0, getUndoManager().getStackSize(null, true));
-    assertEquals(1, getUndoManager().getStackSize(null, false));
-    getUndoManager().dropHistoryInTests();
-    assertEquals(0, getUndoManager().getStackSize(null, true));
-    assertEquals(0, getUndoManager().getStackSize(null, false));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      executeUndoableAction(createGlobalUndoableAction());
+      getUndoManager().flushCurrentCommandMerger();
+      assertEquals(1, getUndoManager().getStackSize(null, true));
+      getUndoManager().undo(null);
+      assertEquals(0, getUndoManager().getStackSize(null, true));
+      assertEquals(1, getUndoManager().getStackSize(null, false));
+      getUndoManager().dropHistoryInTests();
+      assertEquals(0, getUndoManager().getStackSize(null, true));
+      assertEquals(0, getUndoManager().getStackSize(null, false));
+    });
   }
 
   private void undo() {
     UndoManagerImpl undoManager = getUndoManager();
-    FileEditor fileEditor = undoManager.getEditorProvider().getCurrentEditor(getProject());
+    FileEditor fileEditor = undoManager.getEditorProvider().getCurrentEditor(projectFixture.get());
     assertTrue(undoManager.isUndoAvailable(fileEditor));
     undoManager.undo(fileEditor);
   }
@@ -117,11 +151,11 @@ public class PlatformUndoTest extends LightPlatformTestCase {
   }
 
   private UndoManagerImpl getUndoManager() {
-    return (UndoManagerImpl)UndoManager.getInstance(getProject());
+    return (UndoManagerImpl)UndoManager.getInstance(projectFixture.get());
   }
 
   private void executeUndoableAction(BasicUndoableAction action) {
-    CommandProcessor.getInstance().executeCommand(getProject(), () -> getUndoManager().undoableActionPerformed(action), "test", null,
+    CommandProcessor.getInstance().executeCommand(projectFixture.get(), () -> getUndoManager().undoableActionPerformed(action), "test", null,
                                                   UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION);
   }
 

@@ -3,13 +3,29 @@ package com.intellij.openapi.application.constraints
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import kotlinx.coroutines.Job
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
 /**
  * @author eldar
  */
-class ExpirationTest : LightPlatformTestCase() {
+@TestApplication
+class ExpirationTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private lateinit var name: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    name = testInfo.testMethod.get().name
+  }
 
   private fun createTestDisposable(): Disposable {
     return Disposer.newDisposable(name).also { Disposer.register(testRootDisposable, it) }
@@ -20,13 +36,15 @@ class ExpirationTest : LightPlatformTestCase() {
     return Expiration.composeExpiration(expiration.toList())!!
   }
 
+  @Test
   fun `test isExpired for already disposed Disposable`() {
     val disposable = createTestDisposable()
     Disposer.dispose(disposable)
     val expiration = DisposableExpiration(disposable)
-    assertTrue("Expiration.isExpired must be true", expiration.isExpired)
+    assertTrue(expiration.isExpired, "Expiration.isExpired must be true")
   }
 
+  @Test
   fun `test isExpired for JobExpiration`() {
     val job = Job()
     val expiration = JobExpiration(job)
@@ -35,6 +53,7 @@ class ExpirationTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test isExpired for DisposableExpiration`() {
     val disposable = createTestDisposable()
     val expiration = DisposableExpiration(disposable)
@@ -43,6 +62,7 @@ class ExpirationTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test isExpired for composite JobExpiration`() {
     val job = Job()
     val disposable = createTestDisposable()
@@ -53,6 +73,7 @@ class ExpirationTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test isExpired for composite DisposableExpiration`() {
     val job = Job()
     val disposable = createTestDisposable()
@@ -68,21 +89,21 @@ class ExpirationTest : LightPlatformTestCase() {
 
     var wasHandlerCalled = false
     expiration.invokeOnExpiration {
-      assertFalse("Expiration.isExpired must be false inside the first handler", expiration.isExpired)
+      assertFalse(expiration.isExpired, "Expiration.isExpired must be false inside the first handler")
       wasHandlerCalled = true
     }
-    assertFalse("Expiration handler must have not been called until expiration", wasHandlerCalled)
+    assertFalse(wasHandlerCalled, "Expiration handler must have not been called until expiration")
 
     expire()
 
-    assertTrue("Expiration.isExpired must be true", expiration.isExpired)
-    assertTrue("Expiration handler must have been called", wasHandlerCalled)
+    assertTrue(expiration.isExpired, "Expiration.isExpired must be true")
+    assertTrue(wasHandlerCalled, "Expiration handler must have been called")
 
     var wasHandlerCalledAgain = false
     expiration.invokeOnExpiration {
-      assertTrue("Expiration.isExpired must be true inside the second handler", expiration.isExpired)
+      assertTrue(expiration.isExpired, "Expiration.isExpired must be true inside the second handler")
       wasHandlerCalledAgain = true
     }
-    assertTrue("Expiration handler must have been called immediately", wasHandlerCalledAgain)
+    assertTrue(wasHandlerCalledAgain, "Expiration handler must have been called immediately")
   }
 }

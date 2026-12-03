@@ -6,19 +6,26 @@ import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.util.ProgressIndicatorBase;
 import com.intellij.openapi.util.Ref;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.Semaphore;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
-public class ProgressSuspenderTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ProgressSuspenderTest {
+  @Test
   public void testSuspendResumeWork() {
     assertSuspendResumeWork(false);
   }
 
+  @Test
   public void testSuspendResumeVirtualThread() {
     assertSuspendResumeWork(true);
   }
@@ -39,6 +46,7 @@ public class ProgressSuspenderTest extends LightPlatformTestCase {
     assertThreadCompleted(task);
   }
 
+  @Test
   public void testMonitorPreventsSuspension() {
     assertMonitorPreventsSuspension(false);
     assertMonitorPreventsSuspension(true);
@@ -61,6 +69,7 @@ public class ProgressSuspenderTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testForkedThreadsAreSuspendedIfCheckCanceledIsCalledOnSuspendedIndicator() {
     Semaphore mayStop1 = new Semaphore(1);
     Semaphore mayStop2 = new Semaphore(1);
@@ -90,6 +99,7 @@ public class ProgressSuspenderTest extends LightPlatformTestCase {
     assertThreadCompleted(innerTask.get());
   }
 
+  @Test
   public void testUnrelatedThreadsAreNotSuspendedEvenWhenHavingSameNestedIndicator() {
     Semaphore mayStop1 = new Semaphore(1);
     Semaphore mayStop2 = new Semaphore(1);

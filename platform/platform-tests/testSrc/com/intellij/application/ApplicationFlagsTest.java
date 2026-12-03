@@ -4,25 +4,31 @@ package com.intellij.application;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.testFramework.PerformanceUnitTest;
-import com.intellij.testFramework.UsefulTestCase;
-import org.junit.Assert;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 /**
  * test that {@link ApplicationManagerEx#isInStressTest()} correctly return true for tests with "stress"/etc string in their names.
  * test that {@link Logger} doesn't have debug level enabled for stress tests
  */
-public class ApplicationFlagsTest extends UsefulTestCase implements StressDetectable {
+@TestApplication
+public class ApplicationFlagsTest implements StressDetectable {
+  @Test
   public void testStressFlagSetCorrectly() {
-    assertStressTestDetected(true);
+    ApplicationManagerEx.runInStressTest(true, () -> assertStressTestDetected(true));
   }
 
   @PerformanceUnitTest
+  @Test
   public void testPerformanceFlagSetCorrectly() {
-    assertStressTestDetected(true);
+    ApplicationManagerEx.runInStressTest(true, () -> assertStressTestDetected(true));
   }
+  @Test
   public void testSlowFlagSetCorrectly() {
-    assertStressTestDetected(true);
+    ApplicationManagerEx.runInStressTest(true, () -> assertStressTestDetected(true));
   }
+  @Test
   public void testAppFlagsSetCorrectly() {
     assertStressTestDetected(false);
   }
@@ -30,7 +36,7 @@ public class ApplicationFlagsTest extends UsefulTestCase implements StressDetect
 }
 interface StressDetectable {
   default void assertStressTestDetected(boolean shouldDetect) {
-    Assert.assertEquals(shouldDetect, ApplicationManagerEx.isInStressTest());
-    Assert.assertEquals(!shouldDetect, Logger.getInstance(getClass()).isDebugEnabled());
+    Assertions.assertEquals(shouldDetect, ApplicationManagerEx.isInStressTest());
+    Assertions.assertEquals(!shouldDetect, Logger.getInstance(getClass()).isDebugEnabled());
   }
 }

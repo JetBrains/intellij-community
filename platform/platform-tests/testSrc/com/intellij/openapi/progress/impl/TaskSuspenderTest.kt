@@ -15,8 +15,8 @@ import com.intellij.platform.ide.progress.suspender.TaskSuspenderImpl
 import com.intellij.platform.ide.progress.suspender.TaskSuspenderState
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import junit.framework.TestCase.assertFalse
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -25,9 +25,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 
-open class TaskSuspenderTest : BasePlatformTestCase() {
+@TestApplication
+class TaskSuspenderTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
+  private val project: Project
+    get() = projectFixture.get()
+
+  @Test
   fun testSuspendResumeTask(): Unit = timeoutRunBlocking {
     val mayStop = CompletableDeferred<Unit>()
 
@@ -42,6 +52,7 @@ open class TaskSuspenderTest : BasePlatformTestCase() {
     task.waitAssertCompletedNormally()
   }
 
+  @Test
   fun testInnerTaskIsSuspended(): Unit = timeoutRunBlocking {
     val mayStop = CompletableDeferred<Unit>()
 
@@ -61,6 +72,7 @@ open class TaskSuspenderTest : BasePlatformTestCase() {
     task.waitAssertCompletedNormally()
   }
 
+  @Test
   fun testInnerTaskWithCustomSuspenderIsNotSuspended(): Unit = timeoutRunBlocking {
     val mayStop = CompletableDeferred<Unit>()
 
@@ -79,6 +91,7 @@ open class TaskSuspenderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun testTasksWithTheSameSuspenderAreSuspended(): Unit = timeoutRunBlocking {
     val mayStop = CompletableDeferred<Unit>()
 
@@ -95,6 +108,7 @@ open class TaskSuspenderTest : BasePlatformTestCase() {
     task2.waitAssertCompletedNormally()
   }
 
+  @Test
   fun testTaskUnderCoroutineSuspenderIsSuspended(): Unit = timeoutRunBlocking {
     val mayStop = CompletableDeferred<Unit>()
 
@@ -113,6 +127,7 @@ open class TaskSuspenderTest : BasePlatformTestCase() {
     task.waitAssertCompletedNormally()
   }
 
+  @Test
   fun testTaskUnderOuterTaskSuspenderIsSuspended(): Unit = timeoutRunBlocking {
     val mayStop = CompletableDeferred<Unit>()
 

@@ -1,24 +1,23 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.application
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationListener
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.application
-import org.junit.Rule
-import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 
+@TestApplication
 class WriteActionListenerTest {
-  @JvmField
-  @Rule
-  val appRule = ApplicationRule()
-
-  @JvmField
-  @Rule
-  val testRootDisposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
   private class CountingWriteActionListener : ApplicationListener {
     val beforeWriteActionStartCount: AtomicInteger = AtomicInteger()
@@ -52,11 +51,11 @@ class WriteActionListenerTest {
   }
 
   @Test
-  fun testNestedWriteActionsBlocking() {
+  fun testNestedWriteActionsBlocking(): Unit = timeoutRunBlocking {
     val listener = CountingWriteActionListener()
-    application.addApplicationListener(listener, testRootDisposableRule.disposable)
+    application.addApplicationListener(listener, testRootDisposable)
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       application.runWriteAction {
         listener.assertState(1, 0, 1, 0)
         application.runWriteAction {

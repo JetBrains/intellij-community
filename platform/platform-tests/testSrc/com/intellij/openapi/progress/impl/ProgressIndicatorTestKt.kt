@@ -7,8 +7,8 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.progress.forEachWithProgress
 import com.intellij.openapi.progress.runUnderNestedProgressAndRelayMessages
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
 private fun fractionToText(fraction: Double) = "[" + (fraction * 1000).toLong().div(1000.0).toString() + "]"
 
@@ -23,7 +23,7 @@ private fun ProgressIndicatorBase.assertStatus(expected: String) {
 
   val status = (text ?: "<null>") + " / " + (text2 ?: "<null>")
   val actual = "$progress $status"
-  Assert.assertEquals(expected, actual)
+  Assertions.assertEquals(expected, actual)
 }
 
 class ProgressIndicatorTestKt {

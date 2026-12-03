@@ -5,155 +5,205 @@ import com.intellij.openapi.command.CommandEvent;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.UndoConfirmationPolicy;
 import com.intellij.openapi.command.impl.cmd.CmdEvent;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public final class CommandSeparatorTest extends LightPlatformTestCase {
+
+@TestApplication
+public final class CommandSeparatorTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
   private CommandSeparator separator;
   private List<State> separatorOutput;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
     separatorOutput = new ArrayList<>();
     separator = createSeparator(separatorOutput);
   }
 
+  @Test
   public void testCC() {
-    startCommand();
-    finishCommand();
-    assertResult(
-      "separator must forward start-finish pair as is",
-      State.COMMAND_STARTED,
-      State.COMMAND_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startCommand();
+      finishCommand();
+      assertResult(
+        "separator must forward start-finish pair as is",
+        State.COMMAND_STARTED,
+        State.COMMAND_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testTT() {
-    startTransparent();
-    finishTransparent();
-    assertResult(
-      "separator must forward transparent start-finish pair as is",
-      State.TRANSPARENT_STARTED,
-      State.TRANSPARENT_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startTransparent();
+      finishTransparent();
+      assertResult(
+        "separator must forward transparent start-finish pair as is",
+        State.TRANSPARENT_STARTED,
+        State.TRANSPARENT_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testCTTC() {
-    startCommand();
-    startTransparent();
-    finishTransparent();
-    finishCommand();
-    assertResult(
-      "separator must drop nested transparent start-finish pair",
-      State.COMMAND_STARTED,
-      State.COMMAND_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startCommand();
+      startTransparent();
+      finishTransparent();
+      finishCommand();
+      assertResult(
+        "separator must drop nested transparent start-finish pair",
+        State.COMMAND_STARTED,
+        State.COMMAND_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testTCCT() {
-    startTransparent();
-    startCommand();
-    finishCommand();
-    finishTransparent();
-    assertResult(
-      "separator must drop nested start-finish pair",
-      State.TRANSPARENT_STARTED,
-      State.TRANSPARENT_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startTransparent();
+      startCommand();
+      finishCommand();
+      finishTransparent();
+      assertResult(
+        "separator must drop nested start-finish pair",
+        State.TRANSPARENT_STARTED,
+        State.TRANSPARENT_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testCTCT() {
-    startCommand();
-    startTransparent();
-    finishCommand();
-    finishTransparent();
-    assertResult(
-      "separator must linearize overlapping commands",
-      State.COMMAND_STARTED,
-      State.COMMAND_FINISHED,
-      State.TRANSPARENT_STARTED,
-      State.TRANSPARENT_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startCommand();
+      startTransparent();
+      finishCommand();
+      finishTransparent();
+      assertResult(
+        "separator must linearize overlapping commands",
+        State.COMMAND_STARTED,
+        State.COMMAND_FINISHED,
+        State.TRANSPARENT_STARTED,
+        State.TRANSPARENT_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testTCTC() {
-    startTransparent();
-    startCommand();
-    finishTransparent();
-    finishCommand();
-    assertResult(
-      "separator must linearize overlapping commands",
-      State.TRANSPARENT_STARTED,
-      State.TRANSPARENT_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startTransparent();
+      startCommand();
+      finishTransparent();
+      finishCommand();
+      assertResult(
+        "separator must linearize overlapping commands",
+        State.TRANSPARENT_STARTED,
+        State.TRANSPARENT_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testCCCC() {
-    startCommand();
-    finishCommand();
-    startCommand();
-    finishCommand();
-    assertResult(
-      "separator must forward start-finish pair as is",
-      State.COMMAND_STARTED,
-      State.COMMAND_FINISHED,
-      State.COMMAND_STARTED,
-      State.COMMAND_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startCommand();
+      finishCommand();
+      startCommand();
+      finishCommand();
+      assertResult(
+        "separator must forward start-finish pair as is",
+        State.COMMAND_STARTED,
+        State.COMMAND_FINISHED,
+        State.COMMAND_STARTED,
+        State.COMMAND_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testTTTT() {
-    startTransparent();
-    finishTransparent();
-    startTransparent();
-    finishTransparent();
-    assertResult(
-      "separator must forward transparent start-finish pair as is",
-      State.TRANSPARENT_STARTED,
-      State.TRANSPARENT_FINISHED,
-      State.TRANSPARENT_STARTED,
-      State.TRANSPARENT_FINISHED
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startTransparent();
+      finishTransparent();
+      startTransparent();
+      finishTransparent();
+      assertResult(
+        "separator must forward transparent start-finish pair as is",
+        State.TRANSPARENT_STARTED,
+        State.TRANSPARENT_FINISHED,
+        State.TRANSPARENT_STARTED,
+        State.TRANSPARENT_FINISHED
+      );
+    });
   }
 
+  @Test
   public void testEmpty() {
-    assertResult("separator must be empty if no commands were added");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertResult("separator must be empty if no commands were added");
+    });
   }
 
+  @Test
   public void testNestedCommandFails() {
-    startCommand();
-    assertThrows(
-      IllegalStateException.class,
-      () -> startCommand()
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startCommand();
+      assertThrows(
+        IllegalStateException.class,
+        () -> startCommand()
+      );
+    });
   }
 
+  @Test
   public void testNestedTransparentFails() {
-    startTransparent();
-    assertThrows(
-      IllegalStateException.class,
-      () -> startTransparent()
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      startTransparent();
+      assertThrows(
+        IllegalStateException.class,
+        () -> startTransparent()
+      );
+    });
   }
 
+  @Test
   public void testFinishBeforeStartFails() {
-    assertThrows(
-      IllegalStateException.class,
-      () -> finishCommand()
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertThrows(
+        IllegalStateException.class,
+        () -> finishCommand()
+      );
+    });
   }
 
+  @Test
   public void testTransparentFinishBeforeStartFails() {
-    assertThrows(
-      IllegalStateException.class,
-      () -> finishTransparent()
-    );
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertThrows(
+        IllegalStateException.class,
+        () -> finishTransparent()
+      );
+    });
   }
 
   private void startCommand() {
@@ -174,13 +224,13 @@ public final class CommandSeparatorTest extends LightPlatformTestCase {
 
   private void assertResult(String message, State... expected) {
     assertEquals(
-      message,
       List.of(expected),
-      separatorOutput
+      separatorOutput,
+      message
     );
     assertTrue(
-      "start-finish pair must leave the separator in the initial state but actual: " + separator.toString(),
-      separator.isInitialState()
+      separator.isInitialState(),
+      "start-finish pair must leave the separator in the initial state but actual: " + separator.toString()
     );
   }
 
@@ -190,7 +240,7 @@ public final class CommandSeparatorTest extends LightPlatformTestCase {
       () -> {},
       "command",
       new Object(),
-      getProject(),
+      projectFixture.get(),
       UndoConfirmationPolicy.DEFAULT,
       false,
       null

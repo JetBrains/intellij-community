@@ -5,6 +5,8 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.Semaphore
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import com.intellij.openapi.util.use as disposable_use
 
 class ProgressWindowTest : ProgressWindowTestCase<ProgressWindowTest.TestProgressWindow>() {
@@ -24,11 +26,11 @@ class ProgressWindowTest : ProgressWindowTestCase<ProgressWindowTest.TestProgres
   }
 
   override fun assertUninitialized(process: TestProgressWindow) {
-    assertNull("Unexpected dialog instance", process.exposedDialog)
+    assertNull(process.exposedDialog, "Unexpected dialog instance")
   }
 
   override fun assertInitialized(process: TestProgressWindow) {
-    assertNotNull("Dialog instance expected", process.exposedDialog)
+    assertNotNull(process.exposedDialog, "Dialog instance expected")
   }
 
   class TestProgressWindow internal constructor(project: Project) : ProgressWindow(true, project) {

@@ -5,7 +5,7 @@ import com.intellij.openapi.application.ApplicationInfo;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.util.xml.dom.XmlElement;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;

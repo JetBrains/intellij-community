@@ -2,27 +2,27 @@
 package com.intellij.application
 
 import com.intellij.openapi.progress.ProcessCanceledException
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.getValue
 import com.intellij.util.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicReference
 
-@RunWith(JUnit4::class)
-internal class PooledCoroutineContextTest : LightPlatformTestCase() {
+@TestApplication
+internal class PooledCoroutineContextTest {
 
   /// The test log writer must report the real cause, not the `UnhandledException` wrapper. See IJPL-254578.
   @Test
   fun `log error`() {
     val exception = RuntimeException()
-    assertSame("Unhandled exception must be logged as itself", exception, loggedErrorsAfterThrowingFromGlobalScope(exception))
+    assertSame(exception, loggedErrorsAfterThrowingFromGlobalScope(exception), "Unhandled exception must be logged as itself")
   }
 
   @Test

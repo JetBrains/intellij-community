@@ -2,34 +2,40 @@
 package com.intellij.openapi.application.impl;
 
 import com.intellij.idea.IgnoreJUnit3;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.diagnostic.DefaultLogger;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Conditions;
 import com.intellij.openapi.util.EmptyRunnable;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.LeakHunter;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.SkipInHeadlessEnvironment;
 import com.intellij.testFramework.TestLoggerKt;
 import com.intellij.testFramework.UITestUtil;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ObjectUtils;
-import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.ref.GCWatcher;
 import com.intellij.util.ui.UIUtil;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import javax.swing.JDialog;
 import javax.swing.JPanel;
@@ -51,11 +57,21 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 
 import static com.intellij.openapi.application.impl.UtilKt.assertReferenced;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @SkipInHeadlessEnvironment
-public class LaterInvocatorTest extends HeavyPlatformTestCase {
+@TestApplication
+public class LaterInvocatorTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private final List<String> myOrder = new ArrayList<>();
 
   private Container myWindow1;
@@ -84,8 +100,8 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     }
   };
 
-  @Override
-  protected void setUp() throws Exception {
+  @BeforeEach
+  void setUp() {
     myWindow1 = new Container() {
       @Override
       public String toString() {
@@ -99,29 +115,25 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
       }
     };
     EdtTestUtil.runInEdtAndWait(() -> {
-      super.setUp();
       Object[] modalEntities = LaterInvocator.getCurrentModalEntities();
-      assertEmpty("Probably some of the previous tests didn't left their entries, Expect no modal entries but got: " +
-                  Arrays.toString(modalEntities), Arrays.asList(modalEntities));
+      assertThat(Arrays.asList(modalEntities))
+        .as("Probably some of the previous tests didn't left their entries, Expect no modal entries but got: " +
+            Arrays.toString(modalEntities))
+        .isEmpty();
     });
-    EdtTestUtil.runInEdtAndWait(() -> TestCase.assertFalse("Can't run test " + ModalityState.current(), LaterInvocator.isInModalContext()));
+    EdtTestUtil.runInEdtAndWait(() -> assertFalse(LaterInvocator.isInModalContext(), "Can't run test " + ModalityState.current()));
 
     flushSwingQueue();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     myOrder.clear();
     flushSwingQueue();
     UIUtil.invokeAndWaitIfNeeded(() -> LaterInvocator.leaveAllModals());
-    EdtTestUtil.runInEdtAndWait(() -> super.tearDown());
   }
 
-  @Override
-  protected void runBareRunnable(@NotNull ThrowableRunnable<Throwable> runnable) throws Throwable {
-    runnable.run();
-  }
-
+  @Test
   public void testReorder() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       LaterInvocator.enterModal(myWindow1);
@@ -138,6 +150,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testTrueReorder() {
     SwingUtilities.invokeLater(() -> {
       LaterInvocator.enterModal(myWindow1);
@@ -152,6 +165,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     checkOrder(2);
   }
 
+  @Test
   public void testNonModalOrder() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       var queue = new ArrayDeque<Integer>();
@@ -182,6 +196,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testEverInvoked() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       LaterInvocator.enterModal(myWindow1);
@@ -198,6 +213,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testDoesNotInvokeWhenModal() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       LaterInvocator.enterModal(myWindow1);
@@ -213,57 +229,61 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testStress() {
-    UIUtil.invokeAndWaitIfNeeded(() -> {
-      int N = 1000;
-      for (int i = 0; i < N; i++) {
-        UsefulTestCase.assertEmpty(LaterInvocator.getCurrentModalEntities());
-        LaterInvocator.enterModal(myWindow2);
-        //some weird things like MyFireIdleRequest may still sneak in
-        //assertEquals(null, LaterInvocator.dumpQueue());
-        TestCase.assertTrue(LaterInvocator.isInModalContext());
-        TestCase.assertEquals(1, LaterInvocator.getCurrentModalEntities().length);
+    ApplicationManagerEx.runInStressTest(true, () -> {
+      UIUtil.invokeAndWaitIfNeeded(() -> {
+        int N = 1000;
+        for (int i = 0; i < N; i++) {
+          assertThat(LaterInvocator.getCurrentModalEntities()).isEmpty();
+          LaterInvocator.enterModal(myWindow2);
+          //some weird things like MyFireIdleRequest may still sneak in
+          //assertEquals(null, LaterInvocator.dumpQueue());
+          assertTrue(LaterInvocator.isInModalContext());
+          assertEquals(1, LaterInvocator.getCurrentModalEntities().length);
 
-        LaterInvocator.invokeLater(ModalityState.nonModal(), Conditions.alwaysFalse(), new Runnable() {
-          @Override
-          public void run() {
-            assertFalse(LaterInvocator.isInModalContext());
-          }
+          LaterInvocator.invokeLater(ModalityState.nonModal(), Conditions.alwaysFalse(), new Runnable() {
+            @Override
+            public void run() {
+              assertFalse(LaterInvocator.isInModalContext());
+            }
 
-          @Override
-          public String toString() {
-            return "ass2";
-          }
-        });
-        LaterInvocator.invokeLater(ModalityState.nonModal(), Conditions.alwaysFalse(), ENTER_MODAL);
+            @Override
+            public String toString() {
+              return "ass2";
+            }
+          });
+          LaterInvocator.invokeLater(ModalityState.nonModal(), Conditions.alwaysFalse(), ENTER_MODAL);
 
-        LaterInvocator.invokeLater(ModalityState.nonModal(), Conditions.alwaysFalse(), new MyRunnable("1"));
+          LaterInvocator.invokeLater(ModalityState.nonModal(), Conditions.alwaysFalse(), new MyRunnable("1"));
 
-        //some weird things like MyFireIdleRequest may still sneak in
-        //java.util.List<Object> dump = LaterInvocator.dumpQueue();
-        //assertEquals(dump.toString(), 3, dump.size());
+          //some weird things like MyFireIdleRequest may still sneak in
+          //java.util.List<Object> dump = LaterInvocator.dumpQueue();
+          //assertEquals(dump.toString(), 3, dump.size());
 
-        LaterInvocator.leaveModal(myWindow2);
-        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-        assertTrue(LaterInvocator.isInModalContext());
+          LaterInvocator.leaveModal(myWindow2);
+          PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+          assertTrue(LaterInvocator.isInModalContext());
 
-        checkOrder(0);
+          checkOrder(0);
 
-        SwingUtilities.invokeLater(LEAVE_MODAL);
-        flushSwingQueue();
-        assertFalse(LaterInvocator.isInModalContext());
+          SwingUtilities.invokeLater(LEAVE_MODAL);
+          flushSwingQueue();
+          assertFalse(LaterInvocator.isInModalContext());
 
-        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-        checkOrder(1);
+          PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+          checkOrder(1);
 
-        LaterInvocator.leaveAllModals();
-        myOrder.clear();
-        flushSwingQueue();
-      }
+          LaterInvocator.leaveAllModals();
+          myOrder.clear();
+          flushSwingQueue();
+        }
+      });
     });
   }
 
 
+  @Test
   public void testOrderWithSwingInvokeLater2() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       LaterInvocator.enterModal(myWindow1);
@@ -279,6 +299,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testOrderWithSwingInvokeLater3() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       LaterInvocator.enterModal(myWindow1);
@@ -294,6 +315,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testExpired() {
     UIUtil.invokeAndWaitIfNeeded(new Runnable() {
       @Override
@@ -308,7 +330,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
                 @Override
                 public void run() {
                   super.run();
-                  TestCase.fail("Should not be executed");
+                  fail("Should not be executed");
                 }
               }, Conditions.alwaysTrue());
               consumed.add("1");
@@ -321,11 +343,12 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
         }
         flushSwingQueue();
 
-        assertSize(2, consumed);
+        assertThat(consumed).hasSize(2);
       }
     });
   }
 
+  @Test
   public void testOrderWithSwingInvokeLater4() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       SwingUtilities.invokeLater(ENTER_MODAL);
@@ -349,6 +372,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testDeadLock() throws InterruptedException, ExecutionException {
     Object lock = new Object();
     boolean[] started = { false };
@@ -371,7 +395,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
               Thread.sleep(5);
             }
             catch (InterruptedException e) {
-              TestCase.fail(e.getMessage());
+              fail(e.getMessage());
             }
           }
           synchronized (lock) {
@@ -406,12 +430,12 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     synchronized(myOrder) {
       String order = printOrder();
       if (count != myOrder.size()) {
-        TestCase.fail(order + "Expected " + count + " items but was " + myOrder.size());
+        fail(order + "Expected " + count + " items but was " + myOrder.size());
       }
       for (int i = 1; i <= count; i++)
         if (!String.valueOf(i).equals(myOrder.get(i - 1))) {
           //System.out.println("Count: " + count);
-          TestCase.fail(order + "Bad order");
+          fail(order + "Bad order");
         }
     }
   }
@@ -462,6 +486,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     }
   }
 
+  @Test
   public void testInvokeLaterWithNonexistentModalityStateIsInvokedInLowerModalityState() throws Exception {
     SwingUtilities.invokeAndWait(() -> {
       LaterInvocator.enterModal(myWindow2);
@@ -483,6 +508,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testModalityStateStaysTheSameBetweenInvocations() {
     UIUtil.invokeAndWaitIfNeeded(() -> {
       Object modal1 = new Object();
@@ -500,6 +526,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testNonNestedModalityState() { //happens with per-project modality
     Object modal1 = ObjectUtils.sentinel("modal1");
     Object modal2 = ObjectUtils.sentinel("modal2");
@@ -514,15 +541,15 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
       assertFalse(ms_12.accepts(ms_1));
 
       UIUtil.dispatchAllInvocationEvents();
-      assertEmpty(myOrder);
+      assertThat(myOrder).isEmpty();
 
       ApplicationManager.getApplication().invokeLater(new MyRunnable("m12"), ms_12);
 
 
       LaterInvocator.leaveModal(modal1); // [modal2]
-      assertEmpty(myOrder);
+      assertThat(myOrder).isEmpty();
       UIUtil.dispatchAllInvocationEvents();
-      assertOrderedEquals(myOrder, "m12");
+      assertThat(myOrder).containsExactly("m12");
 
       ModalityState ms_2 = ModalityState.current();
       assertSame(ms_12, ms_2);
@@ -531,17 +558,18 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
       ApplicationManager.getApplication().invokeLater(new MyRunnable("m1x"), ms_1);
       ApplicationManager.getApplication().invokeLater(new MyRunnable("m2"), ms_2);
       UIUtil.dispatchAllInvocationEvents();
-      assertOrderedEquals(myOrder, "m12", "m2");
+      assertThat(myOrder).containsExactly("m12", "m2");
 
 
       LaterInvocator.leaveModal(modal2); // NON_MODAL
       UIUtil.dispatchAllInvocationEvents();
-      assertOrderedEquals(myOrder, "m12", "m2", "m1", "m1x");
+      assertThat(myOrder).containsExactly("m12", "m2", "m1", "m1x");
     });
   }
 
-  public void testModalityStateCurrentAllowedOnlyFromEDT() throws Exception {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+  @Test
+  public void testModalityStateCurrentAllowedOnlyFromEDT(@TestDisposable Disposable testDisposable) throws Exception {
+    DefaultLogger.disableStderrDumping(testDisposable);
     TestLoggerKt.rethrowLoggedErrorsIn(() -> {
       Future<ModalityState> future = ApplicationManager.getApplication().executeOnPooledThread(() -> ModalityState.current());
       try {
@@ -554,22 +582,24 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testDispatchInvocationEventsWorksForJustSubmitted() {
     Application app = ApplicationManager.getApplication();
     app.invokeAndWait(() -> {
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       app.invokeLater(() -> {
         myOrder.add("1");
-        assertOrderedEquals(myOrder, "1");
+        assertThat(myOrder).containsExactly("1");
         UIUtil.dispatchAllInvocationEvents();
-        assertOrderedEquals(myOrder, "1", "2");
+        assertThat(myOrder).containsExactly("1", "2");
       });
       app.invokeLater(new MyRunnable("2"));
       UIUtil.dispatchAllInvocationEvents();
     });
-    assertOrderedEquals(myOrder, "1", "2");
+    assertThat(myOrder).containsExactly("1", "2");
   }
 
+  @Test
   public void testDispatchInvocationEventsVsInvokeLaterFromBgThreadRace() {
     Application app = ApplicationManager.getApplication();
     app.invokeAndWait(() -> {
@@ -579,13 +609,14 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
         app.executeOnPooledThread(() -> app.invokeLater(EmptyRunnable.INSTANCE));
         app.invokeLater(() -> executed.set(true));
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-        assertTrue("The EDT invocation did not run", executed.get());
+        assertTrue(executed.get(), "The EDT invocation did not run");
       }
     });
 
   }
 
   @SuppressWarnings("StringOperationCanBeSimplified")
+  @Test
   public void testDifferentStatesAreNotEqualAfterGc() {
     String s1 = new String("foo");
     String s2 = new String("bar");
@@ -600,6 +631,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     assertNotEquals(state1, state2);
   }
 
+  @Test
   public void testStateForComponentIdentity() {
     ApplicationManager.getApplication().invokeAndWait(() -> {
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
@@ -622,8 +654,9 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     );
   }
 
+  @Test
   public void testProgressModality() {
-    ApplicationManager.getApplication().invokeAndWait(() -> ProgressManager.getInstance().run(new Task.Modal(getProject(), "", false) {
+    ApplicationManager.getApplication().invokeAndWait(() -> ProgressManager.getInstance().run(new Task.Modal(projectFixture.get(), "", false) {
       @Override
       public void run(@NotNull ProgressIndicator indicator) {
         ModalityState state = indicator.getModalityState();
@@ -635,13 +668,14 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
 
   @IgnoreJUnit3
   @PerformanceUnitTest
-  public void testSwingThroughIdeEventQueuePerformance() {
+  @Test
+  public void testSwingThroughIdeEventQueuePerformance(TestInfo testInfo) {
     int N = 1_000_000;
 
     AtomicInteger counter = new AtomicInteger();
     Runnable r = () -> counter.incrementAndGet();
 
-    Benchmark.newBenchmark(getTestName(false), () -> {
+    Benchmark.newBenchmark(testInfo.getTestMethod().orElseThrow().getName().substring("test".length()), () -> {
       for (int i = 0; i < N; i++) {
         if (i % 8192 == 0) {
           // decrease GC pressure, we're not measuring that
@@ -651,16 +685,17 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
       }
       SwingUtilities.invokeAndWait(EmptyRunnable.getInstance());
       assertEquals(N, counter.getAndSet(0));
-    }).start();
+    }).runAsStressTest().start();
   }
 
   @IgnoreJUnit3
   @PerformanceUnitTest
-  public void testApplicationInvokeLaterPerformance() {
+  @Test
+  public void testApplicationInvokeLaterPerformance(TestInfo testInfo) {
     int N = 1_000_000;
     AtomicInteger counter = new AtomicInteger();
     Runnable r = () -> counter.incrementAndGet();
-    Benchmark.newBenchmark(getTestName(false), () -> {
+    Benchmark.newBenchmark(testInfo.getTestMethod().orElseThrow().getName().substring("test".length()), () -> {
       Application application = ApplicationManager.getApplication();
       for (int i = 0; i < N; i++) {
         if (i % 8192 == 0) {
@@ -671,18 +706,19 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
       }
       application.invokeAndWait(EmptyRunnable.getInstance());
       assertEquals(N, counter.getAndSet(0));
-    }).start();
+    }).runAsStressTest().start();
   }
 
   @IgnoreJUnit3
   @PerformanceUnitTest
-  public void testApplicationInvokeLaterInModalContextPerformance() {
+  @Test
+  public void testApplicationInvokeLaterInModalContextPerformance(TestInfo testInfo) {
     int N = 1_000_000;
     AtomicInteger counter = new AtomicInteger();
     Runnable r = () -> counter.incrementAndGet();
     Application application = ApplicationManager.getApplication();
     application.invokeAndWait(r);
-    Benchmark.newBenchmark(getTestName(false), () -> {
+    Benchmark.newBenchmark(testInfo.getTestMethod().orElseThrow().getName().substring("test".length()), () -> {
       counter.set(0);
       UIUtil.invokeAndWaitIfNeeded(() -> LaterInvocator.enterModal(myWindow1));
       for (int i = 0; i < N; i++) {
@@ -692,7 +728,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
       UIUtil.invokeAndWaitIfNeeded(() -> LaterInvocator.leaveModal(myWindow1));
       application.invokeAndWait(EmptyRunnable.getInstance());
       assertEquals(N, counter.get());
-    }).start();
+    }).runAsStressTest().start();
   }
 
   private JDialog myModalDialog;
@@ -708,6 +744,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     }
   }
 
+  @Test
   public void testModalityStateForNonDisplayedDialogGetsActualizedWhenItIsDisplayed() {
     initModalDialog();
     ApplicationManager.getApplication().invokeAndWait(() -> {
@@ -728,6 +765,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testModalityStateWorksImmediately() {
     initModalDialog();
     ApplicationManager.getApplication().invokeAndWait(() -> {
@@ -741,6 +779,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testInvokeLaterGoesIntoTransparentModality() {
     ApplicationManager.getApplication().invokeAndWait(() -> {
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
@@ -757,6 +796,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testInvokeLaterGoesIntoModalityDeclaredTransparentBeforeEntering() {
     initModalDialog();
     ApplicationManager.getApplication().invokeAndWait(() -> {
@@ -770,6 +810,7 @@ public class LaterInvocatorTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testInvokeAndWaitIsCancellable() {
     ApplicationManager.getApplication().invokeAndWait(() -> {
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();

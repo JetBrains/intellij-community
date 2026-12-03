@@ -3,7 +3,7 @@ package com.intellij.openapi.application.impl
 
 import com.intellij.testFramework.junit5.TestApplication
 import it.unimi.dsi.fastutil.objects.ObjectArrayList
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.ArrayDeque
 import java.util.NoSuchElementException
 import kotlin.random.Random

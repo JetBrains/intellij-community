@@ -2,11 +2,11 @@
 package com.intellij.openapi.progress.util
 
 import com.intellij.openapi.progress.ProcessCanceledException
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import junit.framework.TestCase
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ForkJoinPool
@@ -14,8 +14,8 @@ import java.util.concurrent.ForkJoinPool.ManagedBlocker
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit.SECONDS
 
-@RunWith(JUnit4::class)
-class ProgressIndicatorUtilsTest : BasePlatformTestCase() {
+@TestApplication
+class ProgressIndicatorUtilsTest {
   @Test
   fun awaitWithCheckCanceledShouldToleratePCE() {
     val testCause = RuntimeException("test")
@@ -24,7 +24,7 @@ class ProgressIndicatorUtilsTest : BasePlatformTestCase() {
       ProgressIndicatorUtils.awaitWithCheckCanceled {
         throw testPCE
       }
-      TestCase.fail("Should throw PCE")
+      fail("Should throw PCE")
     }
     catch (pce: ProcessCanceledException) {
       assertTrue(pce == testPCE || pce.suppressed[0] == testPCE)
@@ -77,11 +77,11 @@ class ProgressIndicatorUtilsTest : BasePlatformTestCase() {
       //expect: RejectedExecutionException
       //        wrapped into ProcessCanceledException,
       //        wrapped into ExecutionException
-      assertInstanceOf(e.cause, ProcessCanceledException::class.java)
-      assertInstanceOf(e.cause?.cause, RejectedExecutionException::class.java)
+      assertInstanceOf(ProcessCanceledException::class.java, e.cause)
+      assertInstanceOf(RejectedExecutionException::class.java, e.cause?.cause)
     }
 
     fjp.shutdown()
-    assertTrue("FJP-pool must terminate", fjp.awaitTermination(10, SECONDS))
+    assertTrue(fjp.awaitTermination(10, SECONDS), "FJP-pool must terminate")
   }
 }

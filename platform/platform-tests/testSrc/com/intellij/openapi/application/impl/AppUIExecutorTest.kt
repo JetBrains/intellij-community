@@ -3,6 +3,7 @@ package com.intellij.openapi.application.impl
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.AppUIExecutor
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.TransactionGuard
 import com.intellij.openapi.application.TransactionGuardImpl
@@ -10,16 +11,20 @@ import com.intellij.openapi.application.constraints.ConstrainedExecution
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFileFactory
-import com.intellij.testFramework.LightPlatformTestCase
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Runnable
@@ -28,7 +33,13 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.concurrency.asDeferred
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.function.Consumer
 import javax.swing.SwingUtilities
@@ -37,10 +48,21 @@ import kotlin.coroutines.CoroutineContext
 /**
  * @author eldar
  */
-class AppUIExecutorTest : LightPlatformTestCase() {
-  override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {
+@TestApplication
+class AppUIExecutorTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project: Project
+    get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private fun runTest(test: () -> Unit): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     SwingUtilities.invokeLater {
-      testRunnable.run()
+      test()
     }
     UIUtil.dispatchAllInvocationEvents()
   }
@@ -70,7 +92,8 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     }.run()
   }
 
-  fun `test submitted task is not executed once expired`() {
+  @Test
+  fun `test submitted task is not executed once expired`(): Unit = runTest {
     val queue = LinkedBlockingQueue<String>()
     val disposable = object : Disposable.Parent {
       override fun beforeTreeDispose() {
@@ -94,7 +117,7 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     Disposer.dispose(disposable)
 
     promise.asDeferred().joinNonBlocking {
-      assertOrderedEquals(queue,
+      assertThat(queue).containsExactly(
                           "before submit",
                           "after submit",
                           "disposable.beforeTreeDispose()",
@@ -103,14 +126,16 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     }
   }
 
-  fun `test coroutine onUiThread`() {
+  @Test
+  fun `test coroutine onUiThread`(): Unit = runTest {
     val executor = AppUIExecutor.onUiThread(ModalityState.any())
     GlobalScope.async(executor.coroutineDispatchingContext()) {
       ThreadingAssertions.assertEventDispatchThread()
     }.joinNonBlocking()
   }
 
-  fun `test coroutine withExpirable`() {
+  @Test
+  fun `test coroutine withExpirable`(): Unit = runTest {
     val queue = LinkedBlockingQueue<String>()
     val disposable = Disposable {
       queue.add("disposed")
@@ -142,7 +167,7 @@ class AppUIExecutorTest : LightPlatformTestCase() {
 
       queue.add("end")
 
-      assertOrderedEquals(queue,
+      assertThat(queue).containsExactly(
                           "start",
                           "coroutine start",
                           "disposed",
@@ -157,8 +182,9 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     return file.viewProvider.document!!
   }
 
+  @Test
   @ExperimentalCoroutinesApi
-  fun `test withDocumentsCommitted`() {
+  fun `test withDocumentsCommitted`(): Unit = runTest {
     val executor = AppUIExecutor.onUiThread(ModalityState.nonModal())
       .withDocumentsCommitted(project)
 
@@ -196,7 +222,8 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     }.joinNonBlocking()
   }
 
-  fun `test custom simple constraints`() {
+  @Test
+  fun `test custom simple constraints`(): Unit = runTest {
     var scheduled = false
 
     val executor = AppUIExecutor.onUiThread()
@@ -220,7 +247,8 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     }.joinNonBlocking()
   }
 
-  fun `test custom expirable constraints disposed before suspending`() {
+  @Test
+  fun `test custom expirable constraints disposed before suspending`(): Unit = runTest {
     val queue = LinkedBlockingQueue<String>()
 
     var scheduled = false
@@ -269,7 +297,7 @@ class AppUIExecutorTest : LightPlatformTestCase() {
       }.join()
       queue.add("end")
 
-      assertOrderedEquals(queue,
+      assertThat(queue).containsExactly(
                           "start",
                           "coroutine start",
                           "disposing",
@@ -280,7 +308,8 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     }.joinNonBlocking()
   }
 
-  fun `test custom expirable constraints disposed before resuming`() {
+  @Test
+  fun `test custom expirable constraints disposed before resuming`(): Unit = runTest {
     val queue = LinkedBlockingQueue<String>()
 
     var scheduled = false
@@ -354,7 +383,7 @@ class AppUIExecutorTest : LightPlatformTestCase() {
       job.join()
       queue.add("end")
 
-      assertOrderedEquals(queue,(
+      assertThat(queue).containsExactlyElementsOf((
                           "start\n" +
                           "coroutine start\n" +
                           "before yield\n" +
@@ -367,7 +396,8 @@ class AppUIExecutorTest : LightPlatformTestCase() {
     }.joinNonBlocking()
   }
 
-  fun `test custom expirable constraints disposed during dispatching`() =
+  @Test
+  fun `test custom expirable constraints disposed during dispatching`(): Unit = runTest {
     doTestCustomExpirableConstraintsDisposedDuringDispatching(expectedLog = arrayOf(
       "[context: !outer + !inner] start",
       "[context: outer + inner] coroutine start",
@@ -382,9 +412,11 @@ class AppUIExecutorTest : LightPlatformTestCase() {
       queue.add("disposing constraint")
       Disposer.dispose(constraintDisposable)
     }
+  }
 
 
-  fun `test custom expirable constraints disposed during dispatching through both disposables`() =
+  @Test
+  fun `test custom expirable constraints disposed during dispatching through both disposables`(): Unit = runTest {
     doTestCustomExpirableConstraintsDisposedDuringDispatching(expectedLog = arrayOf(
       "[context: !outer + !inner] start",
       "[context: outer + inner] coroutine start",
@@ -404,8 +436,10 @@ class AppUIExecutorTest : LightPlatformTestCase() {
       queue.add("disposing constraint")
       Disposer.dispose(constraintDisposable)
     }
+  }
 
-  fun `test custom expirable constraints disposed another disposable`() =
+  @Test
+  fun `test custom expirable constraints disposed another disposable`(): Unit = runTest {
     doTestCustomExpirableConstraintsDisposedDuringDispatching(expectedLog = arrayOf(
       "[context: !outer + !inner] start",
       "[context: outer + inner] coroutine start",
@@ -419,6 +453,7 @@ class AppUIExecutorTest : LightPlatformTestCase() {
       queue.add("disposing anotherDisposable")
       Disposer.dispose(anotherDisposable)
     }
+  }
 
   private fun doTestCustomExpirableConstraintsDisposedDuringDispatching(expectedLog: Array<String>,
                                                                         doDispose: (queue: LinkedBlockingQueue<String>,
@@ -526,12 +561,13 @@ class AppUIExecutorTest : LightPlatformTestCase() {
       }
       job.join()
       emit("end")
-      assertOrderedEquals(queue, *expectedLog)
+      assertThat(queue).containsExactly(*expectedLog)
 
     }.joinNonBlocking()
   }
 
-  fun `test use write-safe context if called from write-unsafe context`() {
+  @Test
+  fun `test use write-safe context if called from write-unsafe context`(): Unit = runTest {
     GlobalScope.async(SwingDispatcher) {
       launch(AppUIExecutor.onWriteThread().coroutineDispatchingContext()) {
         (TransactionGuard.getInstance() as TransactionGuardImpl).assertWriteSafeEnvironment()
@@ -540,8 +576,8 @@ class AppUIExecutorTest : LightPlatformTestCase() {
         (TransactionGuard.getInstance() as TransactionGuardImpl).assertWriteSafeEnvironment()
       }
       launch(AppUIExecutor.onUiThread(ModalityState.any()).coroutineDispatchingContext()) {
-        assertFalse("Passing write-unsafe modality should not lead to write-safety checks",
-                    TransactionGuard.getInstance().isWritingAllowed)
+        assertFalse(TransactionGuard.getInstance().isWritingAllowed,
+                    "Passing write-unsafe modality should not lead to write-safety checks")
       }
     }.joinNonBlocking()
   }

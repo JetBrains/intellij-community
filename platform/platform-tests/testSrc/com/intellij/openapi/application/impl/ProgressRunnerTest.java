@@ -3,6 +3,7 @@ package com.intellij.openapi.application.impl;
 
 import com.intellij.ide.IdeEventQueue;
 import com.intellij.idea.IJIgnore;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.DefaultLogger;
@@ -16,22 +17,28 @@ import com.intellij.openapi.progress.impl.ProgressResult;
 import com.intellij.openapi.progress.impl.ProgressRunner;
 import com.intellij.openapi.progress.util.ProgressWindow;
 import com.intellij.openapi.progress.util.ProgressWindowTest.TestProgressWindow;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.EmptyRunnable;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestLoggerKt;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ExceptionUtil;
+import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.EdtExecutorService;
 import com.intellij.util.concurrency.Semaphore;
 import com.intellij.util.ui.EDT;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.awt.EventQueue;
 import java.awt.event.KeyEvent;
@@ -45,15 +52,27 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-@RunWith(Parameterized.class)
-public class ProgressRunnerTest extends LightPlatformTestCase {
-  @Parameterized.Parameter
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@ParameterizedClass(name = "onEdt = {0}, releaseIW = {1}")
+@MethodSource("dataOnEdt")
+public class ProgressRunnerTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @Parameter(0)
   public boolean myOnEdt;
 
-  @Parameterized.Parameter(1)
+  @Parameter(1)
   public boolean myReleaseIWLockOnRun;
 
-  @Parameterized.Parameters(name = "onEdt = {0}, releaseIW = {1}")
   public static List<Object[]> dataOnEdt() {
     List<Object[]> result = new ArrayList<>();
     result.add(new Boolean[]{true, false});
@@ -62,279 +81,297 @@ public class ProgressRunnerTest extends LightPlatformTestCase {
     return result;
   }
 
-  @Override
-  protected boolean runInDispatchThread() {
-    return myOnEdt;
+  @AfterEach
+  public void tearDown() {
+    EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      UIUtil.dispatchAllInvocationEvents();
+  private void runTest(@NotNull ThrowableRunnable<Throwable> test) throws Throwable {
+    if (myOnEdt) {
+      EdtTestUtil.runInEdtAndWait(test);
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
+    else {
+      test.run();
     }
   }
 
   @Test
-  public void testToWriteThreadWithEmptyIndicatorSync() {
-    TestTask task = new TestTask().withAssertion(() -> ApplicationManager.getApplication().isWriteIntentLockAcquired());
-    ProgressResult<?> result = computeAssertingExceptionConditionally(
-      myOnEdt && myReleaseIWLockOnRun,
-      () -> new ProgressRunner<>(task)
+  public void testToWriteThreadWithEmptyIndicatorSync() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask().withAssertion(() -> ApplicationManager.getApplication().isWriteIntentLockAcquired());
+      ProgressResult<?> result = computeAssertingExceptionConditionally(
+        myOnEdt && myReleaseIWLockOnRun,
+        () -> new ProgressRunner<>(task)
+          .onThread(ProgressRunner.ThreadToUse.WRITE)
+          .withProgress(new EmptyProgressIndicator())
+          .sync()
+          .submitAndGet());
+      if (result == null) return;
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
+  }
+
+  @Test
+  public void testToWriteThreadWithProgressWindowSync() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask().withAssertion(() -> ApplicationManager.getApplication().isWriteIntentLockAcquired());
+      ProgressResult<?> result = computeAssertingExceptionConditionally(
+        myOnEdt && myReleaseIWLockOnRun,
+        () -> new ProgressRunner<>(task)
+          .onThread(ProgressRunner.ThreadToUse.WRITE)
+          .withProgress(createProgressWindow())
+          .modal()
+          .sync()
+          .submitAndGet());
+      if (result == null) return;
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
+  }
+
+  @Test
+  public void testToWriteThreadWithEmptyIndicatorAsync() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask()
+        .withAssertion(() -> ApplicationManager.getApplication().isWriteIntentLockAcquired())
+        .lock();
+      EmptyProgressIndicator progressIndicator = new EmptyProgressIndicator();
+      CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
         .onThread(ProgressRunner.ThreadToUse.WRITE)
-        .withProgress(new EmptyProgressIndicator())
-        .sync()
-        .submitAndGet());
-    if (result == null) return;
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
+        .withProgress(progressIndicator)
+        .submit();
+      assertFalse(future.isDone());
+      task.assertNotFinished();
+
+      task.release();
+
+      if (EDT.isCurrentThreadEdt()) {
+        // Waiting rationale: a task to write thread might have not been submitted yet
+        TimeoutUtil.sleep(100);
+        // Dispatching rationale: a task might be submitted to write thread. Hence, we need to ensure flush queue
+        // has finished processing pending events.
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+      }
+
+      ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
   }
 
   @Test
-  public void testToWriteThreadWithProgressWindowSync() {
-    TestTask task = new TestTask().withAssertion(() -> ApplicationManager.getApplication().isWriteIntentLockAcquired());
-    ProgressResult<?> result = computeAssertingExceptionConditionally(
-      myOnEdt && myReleaseIWLockOnRun,
-      () -> new ProgressRunner<>(task)
-        .onThread(ProgressRunner.ThreadToUse.WRITE)
-        .withProgress(createProgressWindow())
-        .modal()
-        .sync()
-        .submitAndGet());
-    if (result == null) return;
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
+  public void testToPooledThreadWithEmptyIndicatorSync() throws Throwable {
+    runTest(() -> {
+      // Running sync task on pooled thread from EDT w/o event polling can lead to deadlock if pooled thread will try to invokeAndWait.
+      BooleanSupplier assertion = ApplicationManager.getApplication().isDispatchThread()
+                                  ? () -> ApplicationManager.getApplication().isWriteIntentLockAcquired()
+                                  : () -> !ApplicationManager.getApplication().isWriteIntentLockAcquired();
+      TestTask task = new TestTask().withAssertion(assertion);
+      ProgressResult<?> result = computeAssertingExceptionConditionally(
+        myOnEdt && myReleaseIWLockOnRun,
+        () -> new ProgressRunner<>(task)
+          .onThread(ProgressRunner.ThreadToUse.POOLED)
+          .withProgress(new EmptyProgressIndicator())
+          .sync()
+          .submitAndGet());
+      if (result == null) return;
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
   }
 
   @Test
-  public void testToWriteThreadWithEmptyIndicatorAsync() throws Exception {
-    TestTask task = new TestTask()
-      .withAssertion(() -> ApplicationManager.getApplication().isWriteIntentLockAcquired())
-      .lock();
-    EmptyProgressIndicator progressIndicator = new EmptyProgressIndicator();
-    CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
-      .onThread(ProgressRunner.ThreadToUse.WRITE)
-      .withProgress(progressIndicator)
-      .submit();
-    assertFalse(future.isDone());
-    task.assertNotFinished();
-
-    task.release();
-
-    if (EDT.isCurrentThreadEdt()) {
-      // Waiting rationale: a task to write thread might have not been submitted yet
-      TimeoutUtil.sleep(100);
-      // Dispatching rationale: a task might be submitted to write thread. Hence, we need to ensure flush queue
-      // has finished processing pending events.
-      PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
-    }
-
-    ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
+  public void testToPooledThreadWithProgressWindowSync() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask().withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired());
+      ProgressResult<?> result = computeAssertingExceptionConditionally(
+        myOnEdt && myReleaseIWLockOnRun,
+        () -> new ProgressRunner<>(task)
+          .onThread(ProgressRunner.ThreadToUse.POOLED)
+          .withProgress(createProgressWindow())
+          .modal()
+          .sync()
+          .submitAndGet());
+      if (result == null) return;
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
   }
 
   @Test
-  public void testToPooledThreadWithEmptyIndicatorSync() {
-    // Running sync task on pooled thread from EDT w/o event polling can lead to deadlock if pooled thread will try to invokeAndWait.
-    BooleanSupplier assertion = ApplicationManager.getApplication().isDispatchThread()
-                                ? () -> ApplicationManager.getApplication().isWriteIntentLockAcquired()
-                                : () -> !ApplicationManager.getApplication().isWriteIntentLockAcquired();
-    TestTask task = new TestTask().withAssertion(assertion);
-    ProgressResult<?> result = computeAssertingExceptionConditionally(
-      myOnEdt && myReleaseIWLockOnRun,
-      () -> new ProgressRunner<>(task)
+  public void testToPooledThreadWithEmptyIndicatorAsync() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask()
+        .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
+        .lock();
+      CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
         .onThread(ProgressRunner.ThreadToUse.POOLED)
         .withProgress(new EmptyProgressIndicator())
-        .sync()
-        .submitAndGet());
-    if (result == null) return;
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
+        .submit();
+      assertFalse(future.isDone());
+      task.assertNotFinished();
+
+      task.release();
+
+      ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
   }
 
   @Test
-  public void testToPooledThreadWithProgressWindowSync() {
-    TestTask task = new TestTask().withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired());
-    ProgressResult<?> result = computeAssertingExceptionConditionally(
-      myOnEdt && myReleaseIWLockOnRun,
-      () -> new ProgressRunner<>(task)
+  public void testToPooledThreadWithEmptyIndicatorAsyncWithCancel() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask()
+        .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
+        .lock();
+      EmptyProgressIndicator progressIndicator = new EmptyProgressIndicator();
+
+      CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
+        .onThread(ProgressRunner.ThreadToUse.POOLED)
+        .withProgress(progressIndicator)
+        .submit();
+      assertFalse(future.isDone());
+      task.assertNotFinished();
+
+      ensureProgressIsRunning(progressIndicator);
+      progressIndicator.cancel();
+      task.release();
+
+      ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
+      assertTrue(result.isCanceled());
+      assertInstanceOf(ProcessCanceledException.class, result.getThrowable());
+      task.assertNotFinished();
+    });
+  }
+
+  @Test
+  public void testToPooledThreadWithProgressWindowAsync() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask()
+        .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
+        .lock();
+      CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
         .onThread(ProgressRunner.ThreadToUse.POOLED)
         .withProgress(createProgressWindow())
-        .modal()
-        .sync()
-        .submitAndGet());
-    if (result == null) return;
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
+        .submit();
+      assertFalse(future.isDone());
+      task.assertNotFinished();
+
+      task.release();
+
+      ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      task.assertFinished();
+    });
   }
 
   @Test
-  public void testToPooledThreadWithEmptyIndicatorAsync() throws Exception {
-    TestTask task = new TestTask()
-      .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
-      .lock();
-    CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
-      .onThread(ProgressRunner.ThreadToUse.POOLED)
-      .withProgress(new EmptyProgressIndicator())
-      .submit();
-    assertFalse(future.isDone());
-    task.assertNotFinished();
+  public void testToPooledThreadWithProgressWindowAsyncWithCancel() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask()
+        .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
+        .lock();
+      CompletableFuture<ProgressWindow> progressIndicator = createProgressWindow();
 
-    task.release();
+      CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
+        .onThread(ProgressRunner.ThreadToUse.POOLED)
+        .withProgress(progressIndicator)
+        .submit();
+      assertFalse(future.isDone());
+      task.assertNotFinished();
 
-    ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
-  }
+      ensureProgressIsRunning(progressIndicator.get());
+      progressIndicator.get().cancel();
+      task.release();
 
-  @Test
-  public void testToPooledThreadWithEmptyIndicatorAsyncWithCancel() throws Exception {
-    TestTask task = new TestTask()
-      .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
-      .lock();
-    EmptyProgressIndicator progressIndicator = new EmptyProgressIndicator();
-
-    CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
-      .onThread(ProgressRunner.ThreadToUse.POOLED)
-      .withProgress(progressIndicator)
-      .submit();
-    assertFalse(future.isDone());
-    task.assertNotFinished();
-
-    ensureProgressIsRunning(progressIndicator);
-    progressIndicator.cancel();
-    task.release();
-
-    ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
-    assertTrue(result.isCanceled());
-    assertInstanceOf(result.getThrowable(), ProcessCanceledException.class);
-    task.assertNotFinished();
-  }
-
-  @Test
-  public void testToPooledThreadWithProgressWindowAsync() throws Exception {
-    TestTask task = new TestTask()
-      .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
-      .lock();
-    CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
-      .onThread(ProgressRunner.ThreadToUse.POOLED)
-      .withProgress(createProgressWindow())
-      .submit();
-    assertFalse(future.isDone());
-    task.assertNotFinished();
-
-    task.release();
-
-    ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    task.assertFinished();
-  }
-
-  @Test
-  public void testToPooledThreadWithProgressWindowAsyncWithCancel() throws Exception {
-    TestTask task = new TestTask()
-      .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
-      .lock();
-    CompletableFuture<ProgressWindow> progressIndicator = createProgressWindow();
-
-    CompletableFuture<ProgressResult<Object>> future = new ProgressRunner<>(task)
-      .onThread(ProgressRunner.ThreadToUse.POOLED)
-      .withProgress(progressIndicator)
-      .submit();
-    assertFalse(future.isDone());
-    task.assertNotFinished();
-
-    ensureProgressIsRunning(progressIndicator.get());
-    progressIndicator.get().cancel();
-    task.release();
-
-    ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
-    assertTrue(result.isCanceled());
-    assertInstanceOf(result.getThrowable(), ProcessCanceledException.class);
-    task.assertNotFinished();
+      ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
+      assertTrue(result.isCanceled());
+      assertInstanceOf(ProcessCanceledException.class, result.getThrowable());
+      task.assertNotFinished();
+    });
   }
 
   @Test
   public void testToPooledThreadWithProgressWindowWithCanceledInvokeAndWait() throws Throwable {
-    var result = computeAssertingExceptionConditionally(
-      !myOnEdt || myReleaseIWLockOnRun,
-      () -> {
-        return new ProgressRunner<>(() -> {
-          var progressWindow = (TestProgressWindow)ProgressIndicatorProvider.getGlobalProgressIndicator();
-          var cancelled = new Semaphore(1);
-          EventQueue.invokeLater(() -> {
-            var modalComponent = progressWindow.getExposedDialog().getPanel();
-            var escapeEvent = new KeyEvent(modalComponent, KeyEvent.KEY_PRESSED, System.nanoTime(), 0, KeyEvent.VK_ESCAPE, '');
-            IdeEventQueue.getInstance().postEvent(escapeEvent);
-            EventQueue.invokeLater(() -> cancelled.up());
-          });
-          Assert.assertTrue(cancelled.waitFor(1000));
-        })
-          .onThread(ProgressRunner.ThreadToUse.POOLED)
-          .withProgress(new TestProgressWindow(getProject()))
-          .modal()
-          .sync()
-          .submitAndGet();
-      });
-    if (result == null) {
-      return;
-    }
-    var throwable = result.getThrowable();
-    if (throwable != null) {
-      throw throwable;
-    }
-    assertTrue(result.isCanceled());
+    runTest(() -> {
+      var result = computeAssertingExceptionConditionally(
+        !myOnEdt || myReleaseIWLockOnRun,
+        () -> {
+          return new ProgressRunner<>(() -> {
+            var progressWindow = (TestProgressWindow)ProgressIndicatorProvider.getGlobalProgressIndicator();
+            var cancelled = new Semaphore(1);
+            EventQueue.invokeLater(() -> {
+              var modalComponent = progressWindow.getExposedDialog().getPanel();
+              var escapeEvent = new KeyEvent(modalComponent, KeyEvent.KEY_PRESSED, System.nanoTime(), 0, KeyEvent.VK_ESCAPE, '');
+              IdeEventQueue.getInstance().postEvent(escapeEvent);
+              EventQueue.invokeLater(() -> cancelled.up());
+            });
+            assertTrue(cancelled.waitFor(1000));
+          })
+            .onThread(ProgressRunner.ThreadToUse.POOLED)
+            .withProgress(new TestProgressWindow(projectFixture.get()))
+            .modal()
+            .sync()
+            .submitAndGet();
+        });
+      if (result == null) {
+        return;
+      }
+      var throwable = result.getThrowable();
+      if (throwable != null) {
+        throw throwable;
+      }
+      assertTrue(result.isCanceled());
+    });
   }
 
   @Test
-  public void testAsyncModalPooledExecution() throws Exception {
-    TestTask task = new TestTask()
-      .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
-      .lock();
-    CompletableFuture<ProgressWindow> progressIndicator = createProgressWindow();
+  public void testAsyncModalPooledExecution() throws Throwable {
+    runTest(() -> {
+      TestTask task = new TestTask()
+        .withAssertion(() -> !ApplicationManager.getApplication().isWriteIntentLockAcquired())
+        .lock();
+      CompletableFuture<ProgressWindow> progressIndicator = createProgressWindow();
 
-    CompletableFuture<ProgressResult<Object>> future = computeAssertingExceptionConditionally(
-      myOnEdt,
-      () -> new ProgressRunner<>(task)
-        .onThread(ProgressRunner.ThreadToUse.POOLED)
-        .withProgress(progressIndicator)
-        .modal()
-        .submit());
-    if (future == null) return;
-    assertFalse(future.isDone());
-    task.assertNotFinished();
+      CompletableFuture<ProgressResult<Object>> future = computeAssertingExceptionConditionally(
+        myOnEdt,
+        () -> new ProgressRunner<>(task)
+          .onThread(ProgressRunner.ThreadToUse.POOLED)
+          .withProgress(progressIndicator)
+          .modal()
+          .submit());
+      if (future == null) return;
+      assertFalse(future.isDone());
+      task.assertNotFinished();
 
-    ensureProgressIsRunning(progressIndicator.get());
+      ensureProgressIsRunning(progressIndicator.get());
 
-    AtomicBoolean test = new AtomicBoolean(false);
-    ApplicationManager.getApplication().invokeLaterOnWriteThread(() -> test.set(true));
+      AtomicBoolean test = new AtomicBoolean(false);
+      ApplicationManager.getApplication().invokeLaterOnWriteThread(() -> test.set(true));
 
-    dispatchEverything();
-    assertFalse(test.get());
+      dispatchEverything();
+      assertFalse(test.get());
 
-    task.release();
+      task.release();
 
-    ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
-    assertFalse(result.isCanceled());
-    assertNull(result.getThrowable());
-    assertTrue(progressIndicator.isDone());
-    task.assertFinished();
+      ProgressResult<?> result = future.get(1000, TimeUnit.MILLISECONDS);
+      assertFalse(result.isCanceled());
+      assertNull(result.getThrowable());
+      assertTrue(progressIndicator.isDone());
+      task.assertFinished();
 
-    dispatchEverything();
-    assertTrue(test.get());
+      dispatchEverything();
+      assertTrue(test.get());
+    });
   }
 
   /**
@@ -343,68 +380,72 @@ public class ProgressRunnerTest extends LightPlatformTestCase {
    */
   @Test
   @IJIgnore(issue = "IDEA-350585")
-  @Ignore("IDEA-350585")
-  public void testPumpingExceptionPropagation() throws Exception {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
-    TestLoggerKt.rethrowLoggedErrorsIn(() -> {
-      final String failureMessage = "Expected Failure";
+  @Disabled("IDEA-350585")
+  public void testPumpingExceptionPropagation(@TestDisposable @NotNull Disposable disposable) throws Throwable {
+    runTest(() -> {
+      DefaultLogger.disableStderrDumping(disposable);
+      TestLoggerKt.rethrowLoggedErrorsIn(() -> {
+        final String failureMessage = "Expected Failure";
+        ProgressResult<?> result = computeAssertingExceptionConditionally(
+          myOnEdt && myReleaseIWLockOnRun,
+          () -> {
+            return new ProgressRunner<>(() ->
+                                          UIUtil.invokeAndWaitIfNeeded(() -> {
+                                            throw new RuntimeException(failureMessage);
+                                          }))
+              .onThread(ProgressRunner.ThreadToUse.POOLED)
+              .withProgress(createProgressWindow())
+              .modal()
+              .sync()
+              .submitAndGet();
+          });
+        if (result == null) {
+          return;
+        }
+        assertFalse(result.isCanceled());
+        Throwable throwable = result.getThrowable();
+
+        assertNotNull(throwable);
+        assertEquals(failureMessage, ExceptionUtil.getRootCause(throwable).getMessage());
+      });
+    });
+  }
+
+  @Test
+  public void testStartBlockingExceptionPropagation() throws Throwable {
+    runTest(() -> {
+      var t = new RuntimeException();
+      class ThrowingIndicator extends EmptyProgressIndicator implements BlockingProgressIndicator {
+        @Override
+        public void startBlocking(@NotNull Runnable init, boolean isSynchronousHeadlessExecution, @NotNull CompletableFuture<?> stopCondition) {
+          // "enter" modality
+          init.run();
+          // wait for task future to complete
+          try {
+            stopCondition.get(1000, TimeUnit.MILLISECONDS);
+          }
+          catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new RuntimeException(e);
+          }
+          throw t;
+        }
+      }
+
       ProgressResult<?> result = computeAssertingExceptionConditionally(
-        myOnEdt && myReleaseIWLockOnRun,
+        !myOnEdt || myReleaseIWLockOnRun,
         () -> {
-          return new ProgressRunner<>(() ->
-                                        UIUtil.invokeAndWaitIfNeeded(() -> {
-                                          throw new RuntimeException(failureMessage);
-                                        }))
+          return new ProgressRunner<>(EmptyRunnable.getInstance())
             .onThread(ProgressRunner.ThreadToUse.POOLED)
-            .withProgress(createProgressWindow())
+            .withProgress(new ThrowingIndicator())
             .modal()
-            .sync()
             .submitAndGet();
         });
       if (result == null) {
         return;
       }
       assertFalse(result.isCanceled());
-      Throwable throwable = result.getThrowable();
-
-      assertNotNull(throwable);
-      assertEquals(failureMessage, ExceptionUtil.getRootCause(throwable).getMessage());
+      assertSame(t, result.getThrowable());
     });
-  }
-
-  @Test
-  public void testStartBlockingExceptionPropagation() {
-    var t = new RuntimeException();
-    class ThrowingIndicator extends EmptyProgressIndicator implements BlockingProgressIndicator {
-      @Override
-      public void startBlocking(@NotNull Runnable init, boolean isSynchronousHeadlessExecution, @NotNull CompletableFuture<?> stopCondition) {
-        // "enter" modality
-        init.run();
-        // wait for task future to complete
-        try {
-          stopCondition.get(1000, TimeUnit.MILLISECONDS);
-        }
-        catch (InterruptedException | ExecutionException | TimeoutException e) {
-          throw new RuntimeException(e);
-        }
-        throw t;
-      }
-    }
-
-    ProgressResult<?> result = computeAssertingExceptionConditionally(
-      !myOnEdt || myReleaseIWLockOnRun,
-      () -> {
-        return new ProgressRunner<>(EmptyRunnable.getInstance())
-          .onThread(ProgressRunner.ThreadToUse.POOLED)
-          .withProgress(new ThrowingIndicator())
-          .modal()
-          .submitAndGet();
-      });
-    if (result == null) {
-      return;
-    }
-    assertFalse(result.isCanceled());
-    assertSame(t, result.getThrowable());
   }
 
   private static <T> T computeAssertingExceptionConditionally(boolean shouldFail, @NotNull Supplier<T> computation) {
@@ -424,10 +465,10 @@ public class ProgressRunnerTest extends LightPlatformTestCase {
   @NotNull
   private CompletableFuture<@NotNull ProgressWindow> createProgressWindow() {
     if (EDT.isCurrentThreadEdt()) {
-      return CompletableFuture.completedFuture(new ProgressWindow(false, getProject()));
+      return CompletableFuture.completedFuture(new ProgressWindow(false, projectFixture.get()));
     }
     else {
-      return CompletableFuture.supplyAsync(() -> new ProgressWindow(false, getProject()), EdtExecutorService.getInstance());
+      return CompletableFuture.supplyAsync(() -> new ProgressWindow(false, projectFixture.get()), EdtExecutorService.getInstance());
     }
   }
 
