@@ -6,6 +6,7 @@ import com.intellij.platform.lsp.api.Lsp4jServer
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.TextDocumentIdentifier
+import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
 import java.util.concurrent.CompletableFuture
 
@@ -20,4 +21,8 @@ interface PyLspServer : Lsp4jServer {
   data class ExpressionTypeParams(val textDocument: TextDocumentIdentifier, val position: Position, val range: Range?)
 
   data class ExpressionTypeInfo(val range: Range, val hint: @NlsSafe String, val hasAdvanced: Boolean)
+
+  /** The answer is null when no declaration at the position has a qualified name. */
+  @JsonRequest("intellij/qualifiedName")
+  fun qualifiedName(params: TextDocumentPositionParams): CompletableFuture<String?>
 }
