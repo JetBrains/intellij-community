@@ -7,7 +7,8 @@ Merged: 2026-11-19
 
 Accepted ([IJPL-260062](https://youtrack.jetbrains.com/issue/IJPL-260062),
 [IJPL-228928](https://youtrack.jetbrains.com/issue/IJPL-228928)). Amended by
-[ADR 0179](./0179-one-context-factory-serves-every-product-mode-and-an-extension-point-gives-it-the-content-roots.md).
+[ADR 0179](./0179-one-context-factory-serves-every-product-mode-and-an-extension-point-gives-it-the-content-roots.md). Amended by
+[ADR 00SB2Z](./00SB2Z-every-product-mode-loads-its-own-project-scope-and-the-project-provider-decides-the-source.md).
 
 ## Context
 
