@@ -22,6 +22,12 @@ load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
 load(":dist_product_content.bzl", "descriptor_rows", "module_descriptor_rows")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 
+# The flag that `ij_plugin` reads too. With it, every leaf states the exact build as its range.
+_FORCE_EXACT_BUILD_COMPATIBILITY_ATTR = attr.label(
+    default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"),
+    providers = [BuildSettingInfo],
+)
+
 DistPluginDescriptorInfo = provider(
     doc = """One plugin's patched descriptor, and the plugin it belongs to.
 
@@ -332,12 +338,15 @@ def _descriptor_request(ctx, module_name, embed_content_modules = None, reserial
 def _compatible_build_range(ctx):
     """The since and until range of the leaf: the stated one, `EXACT` for an exact version, else `NEWER_WITH_SAME_BASELINE`.
 
+    The flag `ij_plugin_force_exact_build_compatibility` also gives `EXACT`. An installer build sets it, as
+    `isIncludePluginsInBuiltinCustomRepository` of `patchPluginXml` does for a build with an artifacts server.
     The distribution bundles every plugin, and the run time checks no range of a bundled plugin. So the EAP flag of
     the product selects no range here, and one leaf serves an EAP and a release product.
     """
     if ctx.attr.compatible_build_range:
         return ctx.attr.compatible_build_range
-    return "EXACT" if ctx.attr.exact_version else "NEWER_WITH_SAME_BASELINE"
+    exact = ctx.attr.exact_version or ctx.attr._force_exact_build_compatibility[BuildSettingInfo].value
+    return "EXACT" if exact else "NEWER_WITH_SAME_BASELINE"
 
 def _descriptor_source_binding(attribute, label, load_path, files):
     return struct(attribute = attribute, label = label, load_path = load_path, files = tuple(files))
@@ -695,6 +704,7 @@ list of the mode `dist_stamp_class` names, and the rules place no jar of such a 
         ),
         "exact_version": attr.bool(doc = "`PluginLayout.pluginCompatibilityExactVersion`."),
         "retain_product_descriptor": attr.bool(doc = "`PluginLayout.retainProductDescriptorForBundledPlugin`."),
+        "_force_exact_build_compatibility": _FORCE_EXACT_BUILD_COMPATIBILITY_ATTR,
         "_build_number_file": attr.label(
             allow_single_file = True,
             default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
@@ -801,6 +811,7 @@ _dist_plugin_classpath_descriptor = rule(
         "separate_jar": attr.string_list(),
         "exact_version": attr.bool(),
         "retain_product_descriptor": attr.bool(),
+        "_force_exact_build_compatibility": _FORCE_EXACT_BUILD_COMPATIBILITY_ATTR,
         "_build_number_file": attr.label(
             allow_single_file = True,
             default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),

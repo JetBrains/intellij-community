@@ -441,6 +441,27 @@ _mode_test = analysistest.make(
     config_settings = {_STAMP_CLASS_FLAG: "frontend"},
 )
 
+_FORCE_EXACT_BUILD_COMPATIBILITY = str(Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"))
+
+def _build_range_test_impl(ctx):
+    """The leaf states the range of the build number, and `EXACT` with `ij_plugin_force_exact_build_compatibility`."""
+    env = analysistest.begin(ctx)
+    declaration = analysistest.target_under_test(env)[DistPluginDescriptorInfo]._declaration
+    ranges = [value for flag, value in declaration.actions[0].parameters if flag == "--compatible-build-range"]
+    asserts.equals(env, [ctx.attr.expected_range], ranges)
+    return analysistest.end(env)
+
+_build_range_test = analysistest.make(
+    _build_range_test_impl,
+    attrs = {"expected_range": attr.string(mandatory = True)},
+)
+
+_exact_build_range_test = analysistest.make(
+    _build_range_test_impl,
+    attrs = {"expected_range": attr.string(mandatory = True)},
+    config_settings = {_FORCE_EXACT_BUILD_COMPATIBILITY: True},
+)
+
 def _classpath_descriptor_test_impl(ctx):
     env = analysistest.begin(ctx)
     classpath = analysistest.target_under_test(env)[DistPluginClasspathDescriptorInfo]
@@ -666,6 +687,10 @@ def dev_plugin_test_suite(name):
         executables = ["bin/*.sh", "helpers/{nested/**,none}"],
     )
     tests = []
+    tests.append(name + "_build_range_test")
+    _build_range_test(name = tests[-1], target_under_test = descriptor, expected_range = "NEWER_WITH_SAME_BASELINE")
+    tests.append(name + "_exact_build_range_test")
+    _exact_build_range_test(name = tests[-1], target_under_test = descriptor, expected_range = "EXACT")
     for mode, test_rule in [
         ("frontend", _classpath_descriptor_frontend_test),
         ("monolith", _classpath_descriptor_monolith_test),
