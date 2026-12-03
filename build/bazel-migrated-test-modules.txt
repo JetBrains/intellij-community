@@ -147,7 +147,6 @@ intellij.java.decompiler.tests
 intellij.java.dumb.completion.tests
 intellij.java.execution.tests
 intellij.java.featuresTrainer.tests
-intellij.java.frontback.tests
 intellij.java.guiForms.compiler.tests
 intellij.java.guiForms.designer.tests
 intellij.java.guiForms.jps.tests

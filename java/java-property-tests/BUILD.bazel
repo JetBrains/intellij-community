@@ -150,7 +150,7 @@ jvm_library(
         "//platform/ide-core",
         "//platform/progress/shared:ide-progress",
         "//platform/service-container",
-        "//java/java-frontback-tests:frontback-tests_test_lib",
+        "//java/java-frontback-tests:frontback-testFramework",
         "//java/java-frontback-psi-api:frontback-psi",
         "//libraries/junit6",
         "//platform/lang-api:lang",

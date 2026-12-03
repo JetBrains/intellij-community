@@ -347,7 +347,7 @@ java/java-features-trainer intellij.java.featuresTrainer intellij.java.featuresT
 java/java-frontback-impl intellij.java.frontback.impl
 java/java-frontback-psi-api intellij.java.frontback.psi
 java/java-frontback-psi-impl intellij.java.frontback.psi.impl
-java/java-frontback-tests intellij.java.frontback.tests
+java/java-frontback-tests intellij.java.frontback.testFramework
 java/java-frontend intellij.java.frontend
 java/java-impl intellij.java.impl
 java/java-impl-inspections intellij.java.impl.inspections

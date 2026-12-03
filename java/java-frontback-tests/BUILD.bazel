@@ -1,19 +1,9 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
-jps_test(
-    name = "frontback-tests_test",
-    timeout = "short",
-    tags = ["community-aggregator"],
-    runtime_deps = [":frontback-tests_test_lib"],
-)
-### skip generation section `test intellij.java.frontback.tests`
-
-### auto-generated section `build intellij.java.frontback.tests` start
+### auto-generated section `build intellij.java.frontback.testFramework` start
 jvm_library(
-    name = "frontback-tests_test_lib",
-    testonly = True,
+    name = "frontback-testFramework",
     srcs = glob(
         [
             "testSrc/**/*.kt",
@@ -22,7 +12,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.java.frontback.tests",
+    module_name = "intellij.java.frontback.testFramework",
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
@@ -70,12 +60,12 @@ jvm_library(
         "//libraries/junit6",
     ],
 )
-### auto-generated section `build intellij.java.frontback.tests` end
+### auto-generated section `build intellij.java.frontback.testFramework` end
 
-### auto-generated section `iml intellij.java.frontback.tests` start
+### auto-generated section `iml intellij.java.frontback.testFramework` start
 jps_module(
-    name = "intellij.java.frontback.tests",
+    name = "intellij.java.frontback.testFramework",
     resources = False,
-    target = "frontback-tests_test_lib",
+    target = "frontback-testFramework",
 )
-### auto-generated section `iml intellij.java.frontback.tests` end
+### auto-generated section `iml intellij.java.frontback.testFramework` end
