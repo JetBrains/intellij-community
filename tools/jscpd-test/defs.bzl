@@ -1,7 +1,8 @@
 """The code gates of a system of the repository: `code_gates`, and the two tests that it declares.
 
 - `jscpd_test` fails on a copy-paste clone. It runs the binary of this package with the pinned jscpd of
-  `//tools:jscpd`, and the binary writes a JUnit report with two cases.
+  `//tools:jscpd`, and the binary writes a JUnit report with three cases. The third case fails on a Rust test file
+  of more than 1000 lines.
 - `accio_unused_test` fails on a declaration that nothing uses. It runs the same binary, which runs
   `community/tools/accio.cmd` of the checkout, and writes a JUnit report with a case that fails when accio gives no
   complete answer and a failed case for each declaration that accio lists. The flag `//tools/jscpd-test:unused` turns
@@ -66,6 +67,7 @@ def _jscpd_test_impl(ctx):
         "JSCPD_TEST_CLASS": ctx.attr.junit_class,
         "JSCPD_TEST_CLONE_CASE": ctx.attr.clone_case,
         "JSCPD_TEST_MARKER_CASE": ctx.attr.marker_case,
+        "JSCPD_TEST_TEST_FILE_CASE": ctx.attr.test_file_case,
         "JSCPD_TEST_GUIDE": ctx.attr.guide,
     }
     if ctx.attr.working_copy:
@@ -89,6 +91,7 @@ _jscpd_test = rule(
         "junit_class": attr.string(mandatory = True),
         "marker_case": attr.string(mandatory = True),
         "srcs": attr.label_list(allow_files = True),
+        "test_file_case": attr.string(mandatory = True),
         "working_copy": attr.bool(),
         "_jscpd": attr.label(default = _JSCPD, allow_single_file = True, cfg = "target"),
         "_runner": attr.label(default = _RUNNER, executable = True, cfg = "target"),
@@ -107,10 +110,12 @@ def jscpd_test(
         working_copy = False,
         clone_case = "noCopyPasteClone",
         marker_case = "everyCloneMarkerStatesItsReasonAndEnds",
+        test_file_case = "everyRustTestFileHasAtMost1000Lines",
         guide = "",
         tags = [],
         **kwargs):
-    """Declares a test that fails when jscpd finds a clone under `config`, or a clone marker states no reason.
+    """Declares a test that fails when jscpd finds a clone under `config`, a clone marker states no reason, or a Rust
+    test file of the scanned files has more than 1000 lines.
 
     The configuration has no baseline, so each clone fails the test. The test reads the `path`, `format` and `ignore`
     keys of the configuration for its marker check; jscpd reads the whole file.
@@ -126,11 +131,12 @@ def jscpd_test(
     Args:
       name: the name of the test target.
       config: the jscpd configuration file. Its `path` entries are relative to its directory.
-      junit_class: the class name of both cases in the JUnit report, such as the name of an older JUnit test.
+      junit_class: the class name of the cases in the JUnit report, such as the name of an older JUnit test.
       srcs: the scanned files of a hermetic target.
       working_copy: scan the checkout instead of the runfiles.
       clone_case: the name of the case that fails on a clone.
       marker_case: the name of the case that checks the clone markers.
+      test_file_case: the name of the case that checks the length of the Rust test files.
       guide: one sentence that a failure prints, such as the path of the guide to removing a clone.
       tags: the tags of the test.
       **kwargs: the common attributes of a test, such as `size`, `timeout` or `target_compatible_with`.
@@ -143,6 +149,7 @@ def jscpd_test(
         working_copy = working_copy,
         clone_case = clone_case,
         marker_case = marker_case,
+        test_file_case = test_file_case,
         guide = guide,
         tags = _with_working_copy_tags(tags) if working_copy else tags,
         **kwargs

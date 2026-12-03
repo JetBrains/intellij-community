@@ -2,11 +2,13 @@
 
 //! The runner of `jscpd_test` (`defs.bzl`): a Bazel test that fails on a copy-paste clone.
 //!
-//! The test has two cases, and it writes both to the JUnit report at `XML_OUTPUT_FILE`:
+//! The test has three cases, and it writes all to the JUnit report at `XML_OUTPUT_FILE`:
 //!
 //! - The clone case runs the pinned jscpd with the configuration of the target. It fails when jscpd finds a clone,
 //!   and it prints each clone as `<path>:<start>-<end> ~ <path>:<start>-<end>`, relative to the root.
 //! - The marker case checks the clone markers of the scanned files, see the `markers` module.
+//! - The test file case checks the length of the Rust test files among the scanned files, see the `test_files`
+//!   module.
 //!
 //! The root is the directory of the repository that holds the configuration. A hermetic target scans the root in its
 //! runfiles. The runner then writes a copy of the configuration with absolute `path` entries, because jscpd can
@@ -20,6 +22,7 @@
 mod clones;
 mod config;
 mod markers;
+mod test_files;
 mod unused;
 
 use crate::clones::Clone;
@@ -44,10 +47,11 @@ const CONFIG_PATH_ENV_VAR: &str = "JSCPD_TEST_CONFIG_PATH";
 /// Set when the test scans the checkout instead of the runfiles.
 const WORKING_COPY_ENV_VAR: &str = "JSCPD_TEST_WORKING_COPY";
 
-/// The class name and the two case names of the report.
+/// The class name and the three case names of the report.
 const CLASS_ENV_VAR: &str = "JSCPD_TEST_CLASS";
 const CLONE_CASE_ENV_VAR: &str = "JSCPD_TEST_CLONE_CASE";
 const MARKER_CASE_ENV_VAR: &str = "JSCPD_TEST_MARKER_CASE";
+const TEST_FILE_CASE_ENV_VAR: &str = "JSCPD_TEST_TEST_FILE_CASE";
 
 /// One sentence that a failure prints, such as the guide to removing a clone.
 const GUIDE_ENV_VAR: &str = "JSCPD_TEST_GUIDE";
@@ -80,7 +84,7 @@ fn main() {
     }
 }
 
-/// Runs both cases, prints their failures, writes the report, and answers whether both passed.
+/// Runs the cases, prints their failures, writes the report, and answers whether all of them passed.
 fn run() -> Result<bool, Box<dyn Error>> {
     let config_path = env_var(CONFIG_PATH_ENV_VAR)?;
     let working_copy = env::var_os(WORKING_COPY_ENV_VAR).is_some();
@@ -106,17 +110,23 @@ fn run() -> Result<bool, Box<dyn Error>> {
         name: env_var(CLONE_CASE_ENV_VAR)?,
         failure: clone_failure(&jscpd, &scanned_config, &root, &work, !working_copy, &guide),
     };
+    let files = config.files(&config_file, if working_copy { Listing::Checkout } else { Listing::Runfiles });
     let marker_case = Case {
         name: env_var(MARKER_CASE_ENV_VAR)?,
-        failure: marker_failure(
-            &config,
-            &config_file,
-            &root,
-            if working_copy { Listing::Checkout } else { Listing::Runfiles },
-        ),
+        failure: match &files {
+            Ok(files) => marker_failure(files, &root),
+            Err(error) => Some(error.to_string()),
+        },
+    };
+    let test_file_case = Case {
+        name: env_var(TEST_FILE_CASE_ENV_VAR)?,
+        failure: match &files {
+            Ok(files) => test_file_failure(files, &root),
+            Err(error) => Some(error.to_string()),
+        },
     };
 
-    Ok(finish(&env_var(CLASS_ENV_VAR)?, &[clone_case, marker_case])?)
+    Ok(finish(&env_var(CLASS_ENV_VAR)?, &[clone_case, marker_case, test_file_case])?)
 }
 
 /// Prints the failures of `cases`, writes their report under `class`, and answers whether all of them passed.
@@ -185,17 +195,13 @@ fn find_clones(jscpd: &Path, config: &Path, root: &Path, work: &Path, follow_lin
 }
 
 /// The failure of the marker case: a scanned file holds a clone marker that is not valid.
-fn marker_failure(config: &Config, config_file: &Path, root: &Path, listing: Listing) -> Option<String> {
-    let files = match config.files(config_file, listing) {
-        Ok(files) => files,
-        Err(error) => return Some(error.to_string()),
-    };
+fn marker_failure(files: &[PathBuf], root: &Path) -> Option<String> {
     let mut violations = Vec::new();
     for file in files {
-        let Ok(text) = fs::read_to_string(&file) else {
+        let Ok(text) = fs::read_to_string(file) else {
             continue;
         };
-        let name = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+        let name = file.strip_prefix(root).unwrap_or(file).display().to_string();
         violations.extend(markers::check(&text).into_iter().map(|violation| format!("{name}:{violation}")));
     }
     if violations.is_empty() {
@@ -205,6 +211,34 @@ fn marker_failure(config: &Config, config_file: &Path, root: &Path, listing: Lis
             "{} clone markers are not valid:\n{}",
             violations.len(),
             violations.join("\n")
+        ))
+    }
+}
+
+/// The failure of the test file case: a scanned Rust test file has more lines than the Rust code style allows.
+fn test_file_failure(files: &[PathBuf], root: &Path) -> Option<String> {
+    let mut long = Vec::new();
+    for file in files {
+        let name = file.strip_prefix(root).unwrap_or(file);
+        if !test_files::is_test_file(name) {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(file) else {
+            continue;
+        };
+        if let Some(lines) = test_files::excess_lines(&text) {
+            long.push(format!("{}: {lines} lines", name.display()));
+        }
+    }
+    if long.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "{} Rust test files have more than {} lines. Split each one by topic, see the tests section of \
+             community/.agents/skills/rust-code-style/SKILL.md:\n{}",
+            long.len(),
+            test_files::MAX_LINES,
+            long.join("\n")
         ))
     }
 }
