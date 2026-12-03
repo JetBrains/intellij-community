@@ -49,6 +49,7 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
   private static final String NEXT_RUN_KEY_VERSION = "NextRunPlatformUpdateVersion";
   private static final String NEXT_RUN_KEY_SELF_BUILD = "NextRunPlatformUpdateSelfBuild";
   private static final String NEXT_RUN_KEY_RELEASE_CHANNEL = "NextRunPlatformUpdateReleaseChannel";
+  private static final String NEXT_RUN_KEY_MIGRATION = "NextRunPlatformUpdateMigration";
 
   private static boolean myNewPlatformUpdate;
   private static @Nullable String myNextRunPlatformUpdateVersion;
@@ -116,6 +117,7 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
     properties.unsetValue(NEXT_RUN_KEY_VERSION);
     properties.unsetValue(NEXT_RUN_KEY_SELF_BUILD);
     properties.unsetValue(NEXT_RUN_KEY_RELEASE_CHANNEL);
+    properties.unsetValue(NEXT_RUN_KEY_MIGRATION);
   }
 
   private static void initPluginsListeners() {
@@ -198,6 +200,7 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
       properties.setValue(NEXT_RUN_KEY_VERSION, build.getVersion());
       properties.setValue(NEXT_RUN_KEY_SELF_BUILD, ApplicationInfo.getInstance().getBuild().asString());
       properties.setValue(NEXT_RUN_KEY_RELEASE_CHANNEL, isReleaseChannel(platformUpdateInfo));
+      properties.setValue(NEXT_RUN_KEY_MIGRATION, build.getDistribution() != null);
     }
   }
 
@@ -284,6 +287,10 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
   }
 
   static void showPlatformUpdateDialog(@Nullable Project project, @NotNull PlatformUpdates.Loaded platformUpdateInfo) {
+    if (platformUpdateInfo.getNewBuild().getDistribution() != null) {
+      UpdateChecker.updateAndShowResult(project);
+      return;
+    }
     PlatformUpdateDialog dialog = new PlatformUpdateDialog(project, platformUpdateInfo, true,
                                                           myLocalUpdatesForPlugins, myIncompatiblePluginNames);
     // The toolbar button keeps announcing the update after it has been started, so the info has to be kept as well
@@ -364,7 +371,8 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
     boolean ideUpdateInToolbar = IdeUpdateWidgetState.isUpdateAvailable();
 
     if (!ideUpdateInToolbar && myNextRunPlatformUpdateVersion != null) {
-      actions.add(new IdeUpdateAction(myNextRunPlatformUpdateVersion) {
+      boolean isMigration = PropertiesComponent.getInstance().getBoolean(NEXT_RUN_KEY_MIGRATION);
+      actions.add(new IdeUpdateAction(myNextRunPlatformUpdateVersion, isMigration) {
         @Override
         public void actionPerformed(@NotNull AnActionEvent e) {
           if (reloadPlatformUpdateInfo(e.getProject()) != null) {
@@ -374,7 +382,8 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
       });
     }
     else if (!ideUpdateInToolbar && myPlatformUpdateInfo != null) {
-      actions.add(new IdeUpdateAction(myPlatformUpdateInfo.getNewBuild().getVersion()));
+      BuildInfo build = myPlatformUpdateInfo.getNewBuild();
+      actions.add(new IdeUpdateAction(build.getVersion(), build.getDistribution() != null));
     }
     // todo[AL/RS] separate action for plugins compatible with both old and new builds
     else if (myUpdatesForPlugins != null && !myUpdatesForPlugins.isEmpty() && !IdeProductMode.isBackend()) {
@@ -455,8 +464,12 @@ final class UpdateSettingsEntryPointActionProvider implements ActionProvider {
   }
 
   private static class IdeUpdateAction extends UpdateAction {
-    protected IdeUpdateAction(@NotNull String version) {
-      super(IdeBundle.message("settings.entry.point.update.ide.action", ApplicationNamesInfo.getInstance().getFullProductName(), version));
+    /** A migration build is not a version of this product, so its item does not name the product and the version. */
+    protected IdeUpdateAction(@NotNull String version, boolean isMigration) {
+      super(isMigration
+            ? IdeBundle.message("settings.entry.point.update.migration.action")
+            : IdeBundle.message("settings.entry.point.update.ide.action", ApplicationNamesInfo.getInstance().getFullProductName(),
+                                version));
     }
 
     @Override

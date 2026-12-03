@@ -42,14 +42,19 @@ private const val MAX_CONTENT_SIZE = 512 * 1024
 
 /**
  * The result of a platform update check, split by the UI that shows it.
- * At most one of the two updates is not `null`.
+ * At most one of the three updates is not `null`.
  */
 @ApiStatus.Internal
 class PlatformUpdateDecision(
   /** The usual update: the widget, the settings menu, the notification, and [PlatformUpdateDialog]. */
   val announced: PlatformUpdates.Loaded?,
-  /** The migration to another product: only the migration dialog shows it. */
+  /** The migration build of a manual check: the migration dialog shows it at once. */
   val migration: PlatformUpdates.Loaded?,
+  /**
+   * The migration build of a background check: the widget, the settings menu and the notification announce it.
+   * A click opens the migration dialog.
+   */
+  val migrationAnnounced: PlatformUpdates.Loaded?,
   /** A manual check shows "Restart to Update" for the installed migration distribution, and not "no updates". */
   val migrationReady: Boolean,
   /** A manual check shows no "no updates", because the install of the migration distribution runs. */
@@ -58,6 +63,8 @@ class PlatformUpdateDecision(
 
 /**
  * A background check gives no update while "Remind Me Later" is active.
+ * A manual check gives a migration build to [PlatformUpdateDecision.migration].
+ * A background check gives it to [PlatformUpdateDecision.migrationAnnounced], so a background check opens no dialog.
  * A migration build gives no offer when [migrationStatus] is not `null`, because the distribution is already installed.
  * It also gives no offer while [migrationInstallRunning], because the install writes the state only at its end.
  */
@@ -75,11 +82,13 @@ fun decidePlatformUpdate(
   }
   val isShown = userInitiated || !remindLaterActive
   val announced = loaded?.takeIf { isShown && it.newBuild.distribution == null }
-  val migration = loaded?.takeIf { isShown && it.newBuild.distribution != null && migrationStatus == null && !migrationInstallRunning }
+  val offered = loaded?.takeIf { isShown && it.newBuild.distribution != null && migrationStatus == null && !migrationInstallRunning }
+  val migration = offered?.takeIf { userInitiated }
+  val migrationAnnounced = offered?.takeUnless { userInitiated }
   val isManualResult = userInitiated && announced == null && updates !is PlatformUpdates.ConnectionError
   val migrationReady = isManualResult && migrationStatus == MigrationStatus.INSTALLED
   val migrationInstalling = isManualResult && migrationInstallRunning
-  return PlatformUpdateDecision(announced, migration, migrationReady, migrationInstalling)
+  return PlatformUpdateDecision(announced, migration, migrationAnnounced, migrationReady, migrationInstalling)
 }
 
 /** Everything that the migration dialog shows. The dialog loads nothing. */
