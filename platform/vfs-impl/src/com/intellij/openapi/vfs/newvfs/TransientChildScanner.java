@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.newvfs;
 
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.progress.Cancellation;
@@ -28,7 +27,6 @@ import com.intellij.util.SmartList;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.TreeNodeProcessingResult;
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex;
-import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet;
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetWithCustomData;
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx;
 import org.jetbrains.annotations.NotNull;
@@ -88,13 +86,11 @@ final class TransientChildScanner implements ChildScanner {
   private static boolean shouldScanDirectory(VirtualFile parent, VirtualFile child) {
     if (FileTypeManager.getInstance().isFileIgnored(child.getName())) return false;
     for (Project openProject : ProjectManager.getInstance().getOpenProjects()) {
-      if (ReadAction.computeBlocking(() -> {
-        List<WorkspaceFileSet> indexableFileSet = WorkspaceFileIndex.getInstance(openProject)
-          .findFileSets(parent, true, true, /*includeContentNonIndexableSets*/ false, true, true, /*includeExternalNonIndexableSets*/ false,
-                        true);
-        return ContainerUtil.exists(indexableFileSet, set -> set instanceof WorkspaceFileSetWithCustomData &&
-                                                             ((WorkspaceFileSetWithCustomData<?>)set).getRecursive());
-      })) {
+      var indexableFileSets = WorkspaceFileIndex.getInstance(openProject)
+        .findFileSets(parent, true, true, /*includeContentNonIndexableSets*/ false, true, true, /*includeExternalNonIndexableSets*/ false,
+                      true);
+      if (ContainerUtil.exists(indexableFileSets, set -> set instanceof WorkspaceFileSetWithCustomData<?> customData &&
+                                                           customData.getRecursive())) {
         return true;
       }
     }
@@ -106,8 +102,7 @@ final class TransientChildScanner implements ChildScanner {
 
     String url = file.getUrl();
     var openProjects = ProjectManager.getInstance().getOpenProjects();
-    return ContainerUtil.exists(openProjects, project -> ReadAction.computeBlocking(
-      () -> WorkspaceFileIndexEx.getInstance(project).isUrlIndexableRecursiveFileSetRoot(url)));
+    return ContainerUtil.exists(openProjects, project -> WorkspaceFileIndexEx.getInstance(project).isUrlIndexableRecursiveFileSetRoot(url));
   }
 
   private static @Unmodifiable List<VirtualFile> indexableRootsUnder(VirtualFile directory) {
@@ -117,19 +112,17 @@ final class TransientChildScanner implements ChildScanner {
     NewVirtualFileSystem fs = (NewVirtualFileSystem)directory.getFileSystem();
     String url = directory.getUrl();
     for (Project openProject : ProjectManager.getInstance().getOpenProjects()) {
-      ReadAction.runBlocking(() -> {
-        var workspaceFileIndex = WorkspaceFileIndexEx.getInstance(openProject);
-        var vfuManager = (VirtualFileUrlManagerImpl)WorkspaceModel.getInstance(openProject).getVirtualFileUrlManager();
-        vfuManager.processChildrenRecursively(url, child -> {
-          if (workspaceFileIndex.isUrlIndexableRecursiveFileSetRoot(child.getUrl())) {
-            var root = directory.findFileByRelativePath(child.getUrl().substring(url.length()));
-            if (root != null) {
-              roots.putIfAbsent(root.getPath(), root);
-            }
-            return TreeNodeProcessingResult.SKIP_CHILDREN;
+      var workspaceFileIndex = WorkspaceFileIndexEx.getInstance(openProject);
+      var vfuManager = (VirtualFileUrlManagerImpl)WorkspaceModel.getInstance(openProject).getVirtualFileUrlManager();
+      vfuManager.processChildrenRecursively(url, child -> {
+        if (workspaceFileIndex.isUrlIndexableRecursiveFileSetRoot(child.getUrl())) {
+          var root = directory.findFileByRelativePath(child.getUrl().substring(url.length()));
+          if (root != null) {
+            roots.putIfAbsent(root.getPath(), root);
           }
-          return TreeNodeProcessingResult.CONTINUE;
-        });
+          return TreeNodeProcessingResult.SKIP_CHILDREN;
+        }
+        return TreeNodeProcessingResult.CONTINUE;
       });
     }
     return ContainerUtil.filter(roots.values(), file -> Cancellation.computeInNonCancelableSection(() -> file.exists()));

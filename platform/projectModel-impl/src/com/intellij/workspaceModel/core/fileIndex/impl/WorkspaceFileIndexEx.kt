@@ -154,7 +154,6 @@ interface WorkspaceFileIndexEx : WorkspaceFileIndex {
    * Use [isIndexable]
    */
   @ApiStatus.Internal
-  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   fun isUrlIndexableRecursiveFileSetRoot(url: String): Boolean
 
   /**
