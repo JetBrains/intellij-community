@@ -2,15 +2,21 @@
 package com.intellij.ide.codeStyleSettings;
 
 import com.intellij.lang.Language;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileTypes.LanguageFileType;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiErrorElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.LanguageCodeStyleSettingsProvider;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.assertj.core.description.LazyTextDescription;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,20 +24,26 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
 import static com.intellij.psi.codeStyle.LanguageCodeStyleSettingsProvider.SettingsType;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
-public class CodeSamplesCorrectnessTest extends BasePlatformTestCase {
+@TestApplication
+public class CodeSamplesCorrectnessTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
   private List<CodeErrorReport> errorReports;
   private SettingsType[] settingValues;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
     errorReports = new ArrayList<>();
     settingValues = SettingsType.values();
   }
 
+  @Test
   public void testNonPhysicalFiles() {
     for (LanguageCodeStyleSettingsProvider provider : LanguageCodeStyleSettingsProvider.getAllProviders()) {
       // SQL is a special case, has its own tests
@@ -41,7 +53,7 @@ public class CodeSamplesCorrectnessTest extends BasePlatformTestCase {
 
       List<CodeSampleInfo> samplesToTest = getSamplesToTest(provider);
       for (CodeSampleInfo sampleInfo : samplesToTest) {
-        PsiFile file = provider.createFileFromText(getProject(), sampleInfo.codeSample);
+        PsiFile file = provider.createFileFromText(projectFixture.get(), sampleInfo.codeSample);
         if (file != null) {
           assertThat(file.isPhysical())
             .describedAs(provider.getClass() + " must not create a physical file with psi events enabled")
@@ -51,6 +63,7 @@ public class CodeSamplesCorrectnessTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testAllCodeStylePreviewSamplesValid() {
     for (LanguageCodeStyleSettingsProvider provider : LanguageCodeStyleSettingsProvider.getAllProviders()) {
       if (isSql(provider.getLanguage())) {
@@ -94,15 +107,16 @@ public class CodeSamplesCorrectnessTest extends BasePlatformTestCase {
 
   private @NotNull Collection<PsiErrorElement> getErrorsForText(@NotNull LanguageCodeStyleSettingsProvider provider,
                                                                 @NotNull String sample) {
-    PsiFile file = provider.createFileFromText(getProject(), sample);
+    PsiFile file = provider.createFileFromText(projectFixture.get(), sample);
     if (file == null) {
       Language language = provider.getLanguage();
       LanguageFileType type = language.getAssociatedFileType();
       if (type == null) return new ArrayList<>();
-      file = myFixture.configureByText(type, sample);
+      file = codeInsightFixture.get().configureByText(type, sample);
     }
 
-    return PsiTreeUtil.collectElementsOfType(file, PsiErrorElement.class);
+    PsiFile fileToCheck = file;
+    return ReadAction.computeBlocking(() -> PsiTreeUtil.collectElementsOfType(fileToCheck, PsiErrorElement.class));
   }
 
   private static @NotNull String formReport(@NotNull List<CodeErrorReport> errorReports) {

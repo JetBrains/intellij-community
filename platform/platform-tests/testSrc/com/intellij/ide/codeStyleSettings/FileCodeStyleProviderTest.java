@@ -2,56 +2,43 @@
 package com.intellij.ide.codeStyleSettings;
 
 import com.intellij.application.options.CodeStyle;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.FileCodeStyleProvider;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static com.intellij.openapi.application.ex.PathManagerEx.getTestDataPath;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class FileCodeStyleProviderTest extends UsefulTestCase {
+@TestApplication
+public class FileCodeStyleProviderTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
 
   private CodeStyleSettings myTestSettings;
 
-  protected CodeInsightTestFixture myFixture;
-
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
-    final IdeaTestFixtureFactory factory = IdeaTestFixtureFactory.getFixtureFactory();
-    final IdeaProjectTestFixture fixture = factory.createLightFixtureBuilder(getTestName(false)).getFixture();
-    myFixture = factory.createCodeInsightFixture(fixture);
-
-    myFixture.setTestDataPath(getTestDataPath());
-
-    myFixture.setUp();
+  @BeforeEach
+  void setUp(@TestDisposable Disposable disposable) {
     myTestSettings =  CodeStyle.createTestSettings();
 
-    FileCodeStyleProvider.EP_NAME.getPoint().registerExtension(new TestCodeStyleProvider(), getTestRootDisposable());
-  }
-
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myFixture.tearDown();
-      myTestSettings = null;
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myFixture = null;
-      super.tearDown();
-    }
+    FileCodeStyleProvider.EP_NAME.getPoint().registerExtension(new TestCodeStyleProvider(), disposable);
   }
 
   private class TestCodeStyleProvider implements FileCodeStyleProvider {
@@ -64,19 +51,23 @@ public class FileCodeStyleProviderTest extends UsefulTestCase {
   }
 
 
+  @Test
   public void testFileCodeStyleProvider() {
-    PsiFile psiFile = myFixture.configureByText("a.java", "class Foo {}");
+    PsiFile psiFile = codeInsightFixture.get().configureByText("a.java", "class Foo {}");
     CodeStyle.dropTemporarySettings(psiFile.getProject());
     CodeStyleSettings settings = CodeStyle.getSettings(psiFile);
     assertSame(myTestSettings, settings);
   }
 
+  @Test
   public void testCodeStyleSettingsDoNotRecomputedOnEachDocumentChangedBecauseItsCrazyExpensive() {
-    PsiFile psiFile = myFixture.configureByText("a.java", "class Foo {}");
+    PsiFile psiFile = codeInsightFixture.get().configureByText("a.java", "class Foo {}");
     CodeStyle.dropTemporarySettings(psiFile.getProject());
     CodeStyleSettings settings = CodeStyle.getSettings(psiFile);
     assertSame(myTestSettings, settings);
     assertTrue(TestCodeStyleProvider.counter.get()>0);
+    // Off the EDT, the cache sends its "computed" notification to the EDT later. Let it run before the settings change.
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
     Document document = psiFile.getFileDocument();
     myTestSettings.getModificationTracker().incModificationCount();
 

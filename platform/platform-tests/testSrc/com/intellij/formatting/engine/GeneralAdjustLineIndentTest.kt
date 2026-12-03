@@ -20,14 +20,15 @@ import com.intellij.formatting.FormatterEx
 import com.intellij.formatting.engine.testModel.TestFormattingModel
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.util.TextRange
-import com.intellij.testFramework.LightPlatformTestCase
-import junit.framework.TestCase
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Migrated from GeneralCodeFormatterTest.java
  */
-class GeneralAdjustLineIndentTest : LightPlatformTestCase() {
+@TestApplication
+class GeneralAdjustLineIndentTest {
 
   @Test
   fun `test adjust line indent`() {
@@ -44,7 +45,7 @@ class GeneralAdjustLineIndentTest : LightPlatformTestCase() {
 
     FormatterEx.getInstanceEx().adjustLineIndent(model, settings, settings.indentOptions, document.textLength - 1, textRange)
 
-    TestCase.assertEquals(expectedText.trimStart(), document.text)
+    assertEquals(expectedText.trimStart(), document.text)
   }
 
 }

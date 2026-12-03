@@ -17,11 +17,9 @@ package com.intellij.formatting;
 
 import com.intellij.openapi.editor.impl.BulkChangesMerger;
 import com.intellij.openapi.editor.impl.TextChangeImpl;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TestWatcher;
-import org.junit.runner.Description;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -29,29 +27,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class BulkChangesMergerTest {
-
-  @Rule
-  public TestWatcher configReader = new TestWatcher() {
-
-    @Override
-    protected void starting(Description description) {
-      Config config = description.getAnnotation(Config.class);
-      if (config != null) {
-        myConfig = config;
-      }
-      else {
-        try {
-          myConfig = BulkChangesMergerTest.class.getMethod("dummy").getAnnotation(Config.class);
-        }
-        catch (NoSuchMethodException e) {
-          throw new RuntimeException(e);
-        }
-      }
-    }
-  };
 
   @Config
   public static void dummy() {
@@ -60,8 +39,10 @@ public class BulkChangesMergerTest {
   private Config myConfig;
   private BulkChangesMerger myMerger;  
     
-  @Before
-  public void setUp() {
+  @BeforeEach
+  public void setUp(TestInfo testInfo) throws NoSuchMethodException {
+    Config config = testInfo.getTestMethod().orElseThrow().getAnnotation(Config.class);
+    myConfig = config != null ? config : BulkChangesMergerTest.class.getMethod("dummy").getAnnotation(Config.class);
     myMerger = new BulkChangesMerger();
   }
   
@@ -112,9 +93,9 @@ public class BulkChangesMergerTest {
   }
 
   @Config(inplace = true, dataArrayLength = 4)
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void insufficientLengthForInplaceMerge() {
-    doTest("0123", "", c("", 1, 3), c("abc", 4));
+    assertThrows(IllegalArgumentException.class, () -> doTest("0123", "", c("", 1, 3), c("abc", 4)));
   }
 
   @Config(inplace = true)

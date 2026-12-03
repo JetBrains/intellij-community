@@ -18,7 +18,7 @@ package com.intellij.formatting.engine.testModelTests
 import com.intellij.formatting.engine.testModel.TestBlock
 import com.intellij.formatting.engine.testModel.getRoot
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class TestModelParserTest {
 

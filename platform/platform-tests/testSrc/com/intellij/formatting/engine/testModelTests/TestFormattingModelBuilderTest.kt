@@ -22,7 +22,7 @@ import com.intellij.formatting.toFormattingBlock
 import com.intellij.openapi.util.TextRange
 import com.intellij.util.containers.TreeTraversal
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class TestFormattingModelBuilderTest {
 

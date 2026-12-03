@@ -16,13 +16,14 @@
 package com.intellij.formatting.engine
 
 import com.intellij.application.options.CodeStyle
-import com.intellij.testFramework.LightPlatformTestCase
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
 /**
  * Just a GeneralCodeFormatterTest.java migration to simplified formatting model specification
  */
-class GeneralCodeFormatterTest : LightPlatformTestCase() {
+@TestApplication
+class GeneralCodeFormatterTest {
 
   @Test
   fun `test null indent is treated as continuation indent`() {

@@ -3,15 +3,15 @@ package com.intellij.formatting
 
 import com.intellij.psi.formatter.CompositeWhiteSpaceFormattingStrategy
 import com.intellij.psi.formatter.StaticSymbolWhiteSpaceDefinitionStrategy
-import org.junit.Assert
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class CompositeWhiteSpaceStrategyTest {
 
   private lateinit var myStrategy: CompositeWhiteSpaceFormattingStrategy
 
-  @Before
+  @BeforeEach
   fun setUp() {
     myStrategy = CompositeWhiteSpaceFormattingStrategy(listOf(
       StaticSymbolWhiteSpaceDefinitionStrategy('a', 'c'),
@@ -21,25 +21,25 @@ class CompositeWhiteSpaceStrategyTest {
 
   @Test
   fun failOnTheFirstSymbol() {
-    Assert.assertSame(0, myStrategy.check("daaaaa", 0, 2))
-    Assert.assertSame(1, myStrategy.check("adaaaa", 1, 2))
+    Assertions.assertSame(0, myStrategy.check("daaaaa", 0, 2))
+    Assertions.assertSame(1, myStrategy.check("adaaaa", 1, 2))
   }
 
   @Test
   fun failInTheMiddle() {
-    Assert.assertSame(1, myStrategy.check("adbc", 0, 3))
-    Assert.assertSame(4, myStrategy.check("cabcdcb", 1, 5))
+    Assertions.assertSame(1, myStrategy.check("adbc", 0, 3))
+    Assertions.assertSame(4, myStrategy.check("cabcdcb", 1, 5))
   }
 
   @Test
   fun failOnTheLastSymbol() {
-    Assert.assertSame(2, myStrategy.check("aad", 0, 3))
-    Assert.assertSame(3, myStrategy.check("caadabd", 1, 4))
+    Assertions.assertSame(2, myStrategy.check("aad", 0, 3))
+    Assertions.assertSame(3, myStrategy.check("caadabd", 1, 4))
   }
 
   @Test
   fun successfulMatch() {
-    Assert.assertSame(3, myStrategy.check("aca", 0, 3))
-    Assert.assertSame(4, myStrategy.check("babcbda", 1, 4))
+    Assertions.assertSame(3, myStrategy.check("aca", 0, 3))
+    Assertions.assertSame(4, myStrategy.check("babcbda", 1, 4))
   }
 }

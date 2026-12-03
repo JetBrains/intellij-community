@@ -2,16 +2,16 @@
 package com.intellij.formatting;
 
 import com.intellij.psi.formatter.StaticSymbolWhiteSpaceDefinitionStrategy;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 public class StaticSymbolWhiteSpaceDefinitionStrategyTest {
 
   private StaticSymbolWhiteSpaceDefinitionStrategy myStrategy;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     myStrategy = new StaticSymbolWhiteSpaceDefinitionStrategy('a', 'b', 'c');
   }

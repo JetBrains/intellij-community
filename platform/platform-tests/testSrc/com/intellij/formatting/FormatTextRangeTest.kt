@@ -17,7 +17,7 @@ package com.intellij.formatting
 
 import com.intellij.openapi.util.TextRange
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class FormatTextRangeTest {
   
