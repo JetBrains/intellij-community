@@ -63,6 +63,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.jetbrains.python.packaging.setupPy.SetupPyHelpers.SETUP_PY;
 
@@ -275,13 +276,21 @@ public final class PyPackageUtil {
                                                       @NotNull Disposable parentDisposable,
                                                       @NotNull Runnable runnable) {
     final Application app = ApplicationManager.getApplication();
+    // The mapping of a target SDK can run a process, such as `wsl.exe` for the mount root of WSL. The listener runs in the
+    // read action of a VFS refresh, so the mapping is computed on a pooled thread and kept, see computeRemoteSourceToVfsMapping.
+    final AtomicReference<Map<VirtualFile, VirtualFile>> remoteMapping = new AtomicReference<>(Collections.emptyMap());
+    final Runnable updateRemoteMapping = () -> {
+      if (sdk instanceof Disposable && Disposer.isDisposed((Disposable)sdk)) return;
+      remoteMapping.set(computeRemoteSourceToVfsMapping(sdk));
+    };
+    app.executeOnPooledThread(updateRemoteMapping);
     VirtualFileManager.getInstance().addAsyncFileListener(new AsyncFileListener() {
       @Override
       public @Nullable ChangeApplier prepareChange(@NotNull List<? extends @NotNull VFileEvent> events) {
         if (sdk instanceof Disposable && Disposer.isDisposed((Disposable)sdk)) {
           throw new AlreadyDisposedException("SDK " + sdk + " (" + sdk.getClass() + ") is already disposed");
         }
-        final Set<VirtualFile> roots = getPackagingAwareSdkRoots(sdk);
+        final Set<VirtualFile> roots = getPackagingAwareSdkRoots(sdk, remoteMapping.get());
         if (roots.isEmpty()) return null;
         allEvents:
         for (VFileEvent event : events) {
@@ -299,7 +308,11 @@ public final class PyPackageUtil {
           if (parent != null && roots.contains(parent)) {
             InterpreterChangeEvents.LOG.debug("Interpreter change in " + parent + " indicated by " + event +
                                               " (all events: " + events + ")");
-            app.executeOnPooledThread(runnable);
+            // A change of the interpreter paths can change the path mappings too.
+            app.executeOnPooledThread(() -> {
+              updateRemoteMapping.run();
+              runnable.run();
+            });
             break allEvents;
           }
         }
@@ -309,22 +322,33 @@ public final class PyPackageUtil {
     }, parentDisposable);
   }
 
-  private static @NotNull Set<VirtualFile> getPackagingAwareSdkRoots(@NotNull Sdk sdk) {
+  /**
+   * The class roots of {@code sdk}, and for a target that maps its FS to the VFS, the VFS roots of the mapped ones, from
+   * {@code remoteMapping}. It runs no process, so it can run in a read action.
+   */
+  private static @NotNull Set<VirtualFile> getPackagingAwareSdkRoots(@NotNull Sdk sdk,
+                                                                    @NotNull Map<VirtualFile, VirtualFile> remoteMapping) {
     final Set<VirtualFile> result = Sets.newHashSet(sdk.getRootProvider().getFiles(OrderRootType.CLASSES));
-    var targetAdditionalData = SdkExtKt.getTargetAdditionalData(sdk);
-    if (targetAdditionalData != null) {
-      // For targets that support VFS we are interested not only in local dirs, but also for VFS on target
-      // When user changes something on WSL FS for example, we still need to trigger path updates
-      for (var remoteSourceToVfs : getRemoteSourceToVfsMapping(targetAdditionalData).entrySet()) {
-        if (result.contains(remoteSourceToVfs.getKey())) {
-          result.add(remoteSourceToVfs.getValue());
-        }
+    // For targets that support VFS we are interested not only in local dirs, but also for VFS on target
+    // When user changes something on WSL FS for example, we still need to trigger path updates
+    for (var remoteSourceToVfs : remoteMapping.entrySet()) {
+      if (result.contains(remoteSourceToVfs.getKey())) {
+        result.add(remoteSourceToVfs.getValue());
       }
     }
     final String skeletonsPath = PythonSdkUtil.getSkeletonsPath(PathManager.getSystemPath(), sdk.getHomePath());
     final VirtualFile skeletonsRoot = StandardFileSystems.local().findFileByPath(skeletonsPath);
     result.removeIf(vf -> vf.equals(skeletonsRoot) || PyTypeShed.INSTANCE.isInside(vf));
     return result;
+  }
+
+  /**
+   * The mapping of {@code sdk}, see {@link #getRemoteSourceToVfsMapping}, or an empty map for an SDK that is not on a
+   * target. It can run a process, so call it on a pooled thread, never in a read action.
+   */
+  private static @NotNull Map<VirtualFile, VirtualFile> computeRemoteSourceToVfsMapping(@NotNull Sdk sdk) {
+    var targetAdditionalData = SdkExtKt.getTargetAdditionalData(sdk);
+    return targetAdditionalData != null ? getRemoteSourceToVfsMapping(targetAdditionalData) : Collections.emptyMap();
   }
 
   /**
