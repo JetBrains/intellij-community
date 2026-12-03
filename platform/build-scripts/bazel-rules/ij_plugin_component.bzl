@@ -19,11 +19,11 @@ each configured target, and the component differs for each mode. So a consumer t
 """
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
-load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "declare_spans", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dist_plugin_descriptor.bzl", "dist_neutral_product_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
+load(":ij_plugin_library_jars.bzl", _library_jars = "library_jars", _remove_version_from_jar = "remove_version")
 load(":ij_plugin_module.bzl", "PluginModuleInfo")
 
 # The modules whose presence in the production runtime closure of a module makes the module incompatible with a mode.
@@ -124,13 +124,6 @@ target, so a consumer reads both kinds of component the same way.""",
     },
 )
 
-def _dep_jars(dependency):
-    """The jars of a `packed_deps` target, as `_dep_jars` of `ij_plugin_module.bzl` takes them."""
-    java_info = dependency[JavaInfo]
-    if hasattr(java_info, "output_jar"):
-        return [java_info.output_jar]
-    return java_info.transitive_runtime_jars.to_list()
-
 def _rule_part(value, label):
     """A part of a packer rule line. The packer cuts the line at each `=`, so a part holds none."""
     if "=" in value:
@@ -163,7 +156,7 @@ def _plugin_module_facts(target, ctx):
         libraries = []
         packed = []
         for dependency in getattr(ctx.rule.attr, "packed_deps", []):
-            jars = _dep_jars(dependency)
+            jars = _library_jars(dependency)
             libraries.append(struct(label = str(dependency.label), jars = tuple(jars)))
             packed.extend(jars)
         if [jar.path for jar in info.all_output_jars[1:]] != [jar.path for jar in packed]:
@@ -215,18 +208,6 @@ def _module_info(target, ctx):
         modes = target[IjPluginModeReachInfo].modes,
         content_jar = content_jar,
     )]
-
-def _remove_version(file_name):
-    """`asm-tree-9.10.1.jar` gives `asm-tree.jar`: `removeVersionFromJar` of `IjPluginPackager.kt`.
-
-    `_remove_version` of `ij_plugin_module.bzl` is the same rule. That file is private to the JVM packager.
-    """
-    if not file_name.endswith(".jar"):
-        return file_name
-    parts = file_name[:-len(".jar")].rsplit("-", 1)
-    if len(parts) == 2 and all([part.isdigit() for part in parts[1].split(".")]):
-        return parts[0] + ".jar"
-    return file_name
 
 def _plugin_directory(directory_name, descriptor_module):
     """`plugins/<directory>`: `_computeDirectoryName` of `ij_plugin.bzl`, which `dist_plugin_directory` also gives."""
@@ -339,7 +320,7 @@ def _plugin_jars(ctx, stem, descriptor_module, content_modules, written):
     owners = {main.destination: "the main jar"}
     for library in descriptor_module.libraries:
         for file in library.jars:
-            destination = "lib/" + _remove_version(file.basename)
+            destination = "lib/" + _remove_version_from_jar(file.basename)
             if destination in owners:
                 fail("%s: the jar %s of %s goes to %s, which is %s" % (ctx.label, file.basename, library.label, destination, owners[destination]))
             owners[destination] = "a jar of " + library.label

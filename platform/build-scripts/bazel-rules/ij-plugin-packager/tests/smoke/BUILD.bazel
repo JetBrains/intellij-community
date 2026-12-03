@@ -4,7 +4,7 @@ load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
 load("//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
+load("//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data", "ij_plugin_library_entries")
 load("//platform/build-scripts/bazel-rules:unpack_archive.bzl", "unpack_zip_archive")
 load(":build_settings_test.bzl", "ij_plugin_settings_test_target")
 load(":directory_name_test.bzl", "directory_name_tests")
@@ -165,7 +165,10 @@ jvm_library(
 ij_plugin_module(
     name = "library-content-module",
     module_name = "intellij.ijPluginPackagerSmoke.library",
-    non_classpath_data = [":library-data"],
+    non_classpath_data = [
+        ":library-data",
+        ":library-entries",
+    ],
     packed_deps = [
         "@lib//:libraries-asm-tools-asm-tools",  # java_library
         "@lib//:libraries-assertj-core-assert_j",  # jvm_import
@@ -183,6 +186,14 @@ ij_plugin_module(
 pkg_files(
     name = "library-data",
     srcs = ["library/data/library-data.txt"],
+)
+
+# the entry that `packed_deps_entry_renaming` of `library-content-module` skips, moved from the JAR to the module directory
+ij_plugin_library_entries(
+    name = "library-entries",
+    entries = {"META-INF/maven/org.assertj/assertj-core/pom.properties": "maven/pom.properties"},
+    jar_name = "assertj-core-4.0.0-M1.jar",
+    library = "@lib//:libraries-assertj-core-assert_j",
 )
 
 ij_plugin(

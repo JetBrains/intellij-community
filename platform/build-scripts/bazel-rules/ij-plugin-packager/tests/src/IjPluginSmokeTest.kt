@@ -74,6 +74,9 @@ internal class IjPluginSmokeTest {
       }
       dir("modules") {
         dir("intellij.ijPluginPackagerSmoke.library") {
+          dir("maven") {
+            file("pom.properties")
+          }
           file("library-data.txt", "library data")
         }
       }

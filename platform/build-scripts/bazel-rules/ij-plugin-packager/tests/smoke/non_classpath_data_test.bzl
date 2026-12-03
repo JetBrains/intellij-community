@@ -1,9 +1,9 @@
-"""Tests for attributes in non-classpath data mappings and for archive data."""
+"""Tests for attributes in non-classpath data mappings, for archive data and for library entries."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "PluginModuleInfo", "ij_plugin_module")
-load("//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
+load("//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data", "ij_plugin_library_entries")
 
 def _attribute_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -86,6 +86,73 @@ def _archive_data_tests(name):
         tests.append(":" + test_name)
     return tests
 
+_LIBRARY = "@lib//:libraries-assertj-core-assert_j"
+
+_LIBRARY_JAR = "assertj-core-4.0.0-M1.jar"
+
+_LIBRARY_ENTRY = "META-INF/maven/org.assertj/assertj-core/pom.properties"
+
+def _library_entries_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    data = analysistest.target_under_test(env)[PluginModuleInfo].non_classpath_data
+    asserts.equals(
+        env,
+        [("pom.properties", "maven/pom.properties", "0644")],
+        [(entry.file.basename, entry.relative_path, entry.mode) for entry in data],
+    )
+    return analysistest.end(env)
+
+_library_entries_test = analysistest.make(_library_entries_test_impl)
+
+def _library_entries_tests(name):
+    """Checks the struct of a library entry and rejects a bad mapping and an unknown JAR."""
+    prefix = name + "-library-entries-valid"
+    ij_plugin_library_entries(
+        name = prefix + "-data",
+        entries = {_LIBRARY_ENTRY: "maven/pom.properties"},
+        jar_name = _LIBRARY_JAR,
+        library = _LIBRARY,
+        tags = ["manual"],
+    )
+    ij_plugin_module(
+        name = prefix + "-module",
+        module_name = "intellij.test",
+        non_classpath_data = [":" + prefix + "-data"],
+        tags = ["manual"],
+    )
+    _library_entries_test(
+        name = prefix + "-test",
+        target_under_test = ":" + prefix + "-module_plugin_module",
+    )
+    tests = [":" + prefix + "-test"]
+
+    unsupported_mapping = "unsupported mapping"
+    cases = [
+        ("empty", _LIBRARY_JAR, {}, "entries must not be empty"),
+        ("directory-entry", _LIBRARY_JAR, {"META-INF/": "META-INF"}, unsupported_mapping),
+        ("absolute-destination", _LIBRARY_JAR, {"a/b.txt": "/b.txt"}, unsupported_mapping),
+        ("trailing-slash-destination", _LIBRARY_JAR, {"a/b.txt": "c/"}, unsupported_mapping),
+        ("parent-destination", _LIBRARY_JAR, {"a/b.txt": "../b.txt"}, unsupported_mapping),
+        ("other-file-name", _LIBRARY_JAR, {"a/b.txt": "c/d.txt"}, "must have the same file name"),
+        ("unknown-jar", "unknown.jar", {_LIBRARY_ENTRY: "pom.properties"}, "matches 0 JARs of the label"),
+    ]
+    for case_name, jar_name, entries, expected_failure in cases:
+        prefix = name + "-library-entries-" + case_name
+        ij_plugin_library_entries(
+            name = prefix + "-data",
+            entries = entries,
+            jar_name = jar_name,
+            library = _LIBRARY,
+            tags = ["manual"],
+        )
+        _attribute_test(
+            name = prefix + "-test",
+            expected_failure = expected_failure,
+            target_under_test = ":" + prefix + "-data",
+        )
+        tests.append(":" + prefix + "-test")
+    return tests
+
 def non_classpath_data_attribute_tests(name):
     """Checks the modes and rejects other attributes and bad modes in direct mappings and nested groups."""
     tests = []
@@ -145,6 +212,7 @@ def non_classpath_data_attribute_tests(name):
                 )
                 tests.append(":" + mode_test_name)
     tests.extend(_archive_data_tests(name))
+    tests.extend(_library_entries_tests(name))
     native.test_suite(
         name = name,
         tests = tests,

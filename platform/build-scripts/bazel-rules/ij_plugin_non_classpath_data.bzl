@@ -1,5 +1,10 @@
 """Rules and providers for the `non_classpath_data` attribute of `ij_plugin_module`."""
 
+load("@rules_java//java:defs.bzl", "JavaInfo")
+load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
+load("@rules_pkg//pkg:providers.bzl", "PackageFilesInfo")
+load(":ij_plugin_library_jars.bzl", "library_jars", "select_library_jar")
+
 IjPluginArchiveDataInfo = provider(
     doc = "A TAR archive that the packager extracts into the plugin distribution. The `ij_plugin_archive_data` rule gives it.",
     fields = {
@@ -47,4 +52,66 @@ ij_plugin_archive_data = rule(
         ),
     },
     provides = [IjPluginArchiveDataInfo],
+)
+
+def _ij_plugin_library_entries_impl(ctx):
+    library = ctx.attr.library[0]
+    jar = select_library_jar(ctx.attr.jar_name, library_jars(library), library.label, attr = "jar_name")
+    if not ctx.attr.entries:
+        fail("entries must not be empty", attr = "entries")
+    dest_src_map = {}
+    for entry, destination in ctx.attr.entries.items():
+        if entry.endswith("/") or destination.startswith("/") or destination.endswith("/") or ".." in destination.split("/"):
+            fail("unsupported mapping %r -> %r: expected a file entry and a relative file path" % (entry, destination), attr = "entries")
+        if entry.rpartition("/")[2] != destination.rpartition("/")[2]:
+            fail("the entry %r and its destination %r must have the same file name" % (entry, destination), attr = "entries")
+        output = ctx.actions.declare_file(ctx.label.name + "/" + destination)
+
+        # `f` puts the entry into the `-d` directory without its own directories, so the file gets the declared path.
+        ctx.actions.run(
+            executable = ctx.executable._zipper,
+            arguments = ["xf", jar.path, "-d", output.dirname, entry],
+            inputs = [jar],
+            outputs = [output],
+            mnemonic = "ExtractLibraryEntry",
+            progress_message = "Extracting %s from %s for %%{label}" % (entry, jar.basename),
+        )
+        dest_src_map[destination] = output
+    return [
+        DefaultInfo(files = depset(dest_src_map.values())),
+        PackageFilesInfo(dest_src_map = dest_src_map, attributes = {"mode": "0644"}),
+    ]
+
+ij_plugin_library_entries = rule(
+    doc = """Entries of a library JAR for the `non_classpath_data` attribute of `ij_plugin_module`.
+
+    The rule extracts each entry of `entries` from the JAR, and maps it to its path in the plugin distribution with the mode `0644`.
+    Use it with `packed_deps_entry_renaming` that skips the same entries, to move files from a JAR to the plugin directory.
+    The JNA plugin does this for the native files of JNA, see `community/plugins/jna/plugin/BUILD.bazel`.
+    """,
+    implementation = _ij_plugin_library_entries_impl,
+    attrs = {
+        "library": attr.label(
+            mandatory = True,
+            providers = [JavaInfo],
+            # the JAR is the same for each target platform, as in `packed_deps`
+            cfg = _jvm_platform_transition,
+            doc = "The library target, for example `@lib//:libraries-jna-jna`.",
+        ),
+        "jar_name": attr.string(
+            mandatory = True,
+            doc = "The file name of the JAR of `library`, with or without the version, for example `jna.jar`.",
+        ),
+        "entries": attr.string_dict(
+            mandatory = True,
+            doc = """Maps the path of an entry in the JAR to its path in the plugin distribution, relative to the plugin directory or to
+            the directory of a content module. The two paths must have the same file name.""",
+        ),
+        "_zipper": attr.label(
+            default = Label("@bazel_tools//tools/zip:zipper"),
+            executable = True,
+            cfg = "exec",
+        ),
+    },
+    provides = [PackageFilesInfo],
 )

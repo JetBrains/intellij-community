@@ -3,6 +3,7 @@ load("@rules_jvm//:jvm.bzl", _jvm_library = "jvm_library", _jvm_platform_transit
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("@rules_pkg//pkg:providers.bzl", "PackageFilegroupInfo", "PackageFilesInfo")
 load(":content_module_jar.bzl", _module_output_jar = "module_output_jar")
+load(":ij_plugin_library_jars.bzl", _library_jars = "library_jars", _select_library_jar = "select_library_jar")
 load(":ij_plugin_non_classpath_data.bzl", "IjPluginArchiveDataInfo")
 
 PluginModuleInfo = provider(
@@ -60,18 +61,6 @@ def _normalize_mode(value, origin):
 # The value in `packed_deps_entry_renaming` that skips an entry.
 _SKIP_ENTRY = "$skip"
 
-def _dep_jars(dep):
-    """Returns the JARs of a `packed_deps` target."""
-    java_info = dep[JavaInfo]
-    if hasattr(java_info, "output_jar"):  # from jvm_import rule
-        return [java_info.output_jar]
-    if hasattr(java_info, "transitive_runtime_jars"):  # from jvm_library rule for multi-JAR library
-        return java_info.transitive_runtime_jars.to_list()
-    fail(
-        "JavaInfo has neither output_jar not transitive_runtime_jars fields; available fields: %s" %
-        ", ".join(dir(java_info)),
-    )
-
 # The separator between the JAR file name and the entry path in a key of `packed_deps_entry_renaming`.
 _JAR_SEPARATOR = "!/"
 
@@ -91,7 +80,7 @@ def _collect_entry_renamings(packed_deps_entry_renaming, jars_by_label):
             group_key = ""
             if _JAR_SEPARATOR in key:
                 jar_name, source_path = key.split(_JAR_SEPARATOR, 1)
-                jar = _select_jar(jar_name, jars, label)
+                jar = _select_library_jar(jar_name, jars, label, attr = "packed_deps_entry_renaming")
                 selected_jars = [jar]
                 group_key = jar.path
             _check_entry_path(source_path, label)
@@ -108,29 +97,6 @@ def _collect_entry_renamings(packed_deps_entry_renaming, jars_by_label):
             group.renamed[source_path] = target_path
         result.extend(groups.values())
     return result
-
-def _select_jar(jar_name, jars, label):
-    """Returns the JAR of `label` whose file name, with or without the version, is `jar_name`."""
-    matching = [jar for jar in jars if jar_name in (jar.basename, _remove_version(jar.basename))]
-    if len(matching) != 1:
-        fail(
-            "packed_deps_entry_renaming of %s specifies the JAR '%s', which matches %s JARs of the label: %s" %
-            (label, jar_name, len(matching), ", ".join([jar.basename for jar in jars])),
-            attr = "packed_deps_entry_renaming",
-        )
-    return matching[0]
-
-def _remove_version(file_name):
-    """Removes the version from a JAR file name, for example `asm-tree-9.10.1.jar` gives `asm-tree.jar`.
-
-    The rule is the same as in `removeVersionFromJar` in `IjPluginPackager.kt`.
-    """
-    if not file_name.endswith(".jar"):
-        return file_name
-    parts = file_name[:-len(".jar")].rsplit("-", 1)
-    if len(parts) == 2 and all([part.isdigit() for part in parts[1].split(".")]):
-        return parts[0] + ".jar"
-    return file_name
 
 def _check_entry_path(path, label):
     """Fails for a path that cannot be a JAR entry or that contains a separator of the packager arguments."""
@@ -152,7 +118,7 @@ def _ij_plugin_module_impl(ctx):
     all_output_jars = [module_jar]
     jars_by_label = {}
     for dep in ctx.attr.packed_deps:
-        jars = _dep_jars(dep)
+        jars = _library_jars(dep)
         all_output_jars.extend(jars)
         jars_by_label[dep.label] = jars
 
