@@ -30,7 +30,7 @@ class J {
         l9.removeAll(l1)
         l10.removeFirst()
         l11.removeLast()
-        l12.replaceAll { n: Double? -> n!! * n }
+        l12.replaceAll { n -> n!! * n }
         l13.retainAll(l13)
         l14.set(0, 1.0)
     }

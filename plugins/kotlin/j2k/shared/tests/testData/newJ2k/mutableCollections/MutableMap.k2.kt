@@ -22,6 +22,6 @@ class J {
         m8.putIfAbsent("m2", "value")
         m9.remove("")
         m10.replace("m2", "value")
-        m11.replaceAll { k: String?, v: String? -> "${v}2" }
+        m11.replaceAll { k, v -> "${v}2" }
     }
 }

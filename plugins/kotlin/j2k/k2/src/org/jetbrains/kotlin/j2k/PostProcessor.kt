@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.j2k.postProcessings.K2ConvertGettersAndSettersToProp
 import org.jetbrains.kotlin.j2k.postProcessings.K2ShortenReferenceProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.MergePropertyWithConstructorParameterProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.OptimizeImportsProcessing
+import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitLambdaParameterTypesProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveExplicitPropertyTypeProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveRedundantEmptyLinesProcessing
 import org.jetbrains.kotlin.j2k.postProcessings.RemoveRedundantSamConstructorsProcessing
@@ -169,6 +170,11 @@ private val processings: List<NamedPostProcessingGroup> = listOf(
     NamedPostProcessingGroup(
         KotlinJ2kBundle.message("processing.step.removing.redundant.sam.constructors"),
         listOf(RemoveRedundantSamConstructorsProcessing())
+    ),
+
+    NamedPostProcessingGroup(
+        KotlinJ2kBundle.message("processing.step.removing.redundant.lambda.parameter.types"),
+        listOf(RemoveExplicitLambdaParameterTypesProcessing())
     ),
 
     NamedPostProcessingGroup(
