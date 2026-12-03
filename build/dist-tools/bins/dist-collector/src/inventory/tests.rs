@@ -215,10 +215,11 @@ fn inventory_follows_staging_links() {
 
 #[cfg(unix)]
 #[test]
-fn inventory_cleans_link_targets_without_payload() {
+fn inventory_keeps_link_targets_without_payload() {
+    // The build scripts copy a link of an archive as it is, so a `.` segment stays.
     for (target, expected) in [
-        ("./tool", "tool"),
-        ("lib/../lib/./native.jar", "lib/../lib/native.jar"),
+        ("./tool", "./tool"),
+        ("lib/../lib/./native.jar", "lib/../lib/./native.jar"),
         ("../alias/../tool", "../alias/../tool"),
     ] {
         let directory = TempDir::new();

@@ -12,8 +12,8 @@ fn prepared_component_expands_owned_trees_without_payloads() {
     assert_eq!(entries.len(), fixture.remainder.len() + 2, "the tree inventory was not expanded");
     let link = &entries["plugins/demo/kotlinc/current"];
     assert_eq!(link["type"], "symlink");
-    assert_eq!(link["symlinkTarget"], "lib/compiler.jar");
-    assert_eq!(link["hash"], filemeta::hash_symlink_target("lib/compiler.jar"));
+    assert_eq!(link["symlinkTarget"], "./lib/compiler.jar");
+    assert_eq!(link["hash"], filemeta::hash_symlink_target("./lib/compiler.jar"));
     assert!(
         !std::fs::read_to_string("component.json").unwrap().contains("symlinkSource"),
         "the tree links keep the payload provenance"
@@ -252,8 +252,8 @@ fn prepared_component_uses_only_metadata() {
     }
     let link = &entries["plugins/demo/bin/current"];
     assert_eq!(link["type"], "symlink");
-    assert_eq!(link["symlinkTarget"], "tool");
-    assert_eq!(link["hash"], filemeta::hash_symlink_target("tool"));
+    assert_eq!(link["symlinkTarget"], "./tool");
+    assert_eq!(link["hash"], filemeta::hash_symlink_target("./tool"));
     for field in ["source", "mode", "executable"] {
         assert!(link.get(field).is_none(), "{link}");
     }

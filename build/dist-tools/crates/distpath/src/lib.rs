@@ -55,18 +55,6 @@ pub fn identity(name: &str) -> String {
     name.to_ascii_lowercase()
 }
 
-/// Removes `.` segments and repeated slashes from a relative link target in slash form.
-///
-/// The function keeps every `..` segment. It returns `.` for a target with no other segment, and keeps an empty or an
-/// absolute target.
-pub fn clean_link_target(target: &str) -> String {
-    if target.is_empty() || target.starts_with('/') {
-        return target.to_owned();
-    }
-    let segments: Vec<&str> = target.split('/').filter(|segment| !segment.is_empty() && *segment != ".").collect();
-    if segments.is_empty() { ".".to_owned() } else { segments.join("/") }
-}
-
 /// Checks a set of links without file system access. A key is the path of a link, and a value is its target.
 ///
 /// Each link path must be valid (see [`validate_path`]) and have a relative target that stays in the directory. A

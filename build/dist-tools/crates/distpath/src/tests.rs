@@ -156,27 +156,6 @@ fn path_identity_lowercases_ascii_and_refuses_other_text() {
 }
 
 #[test]
-fn clean_link_target_keeps_a_relative_target_relative() {
-    for (target, expected) in [
-        ("./tool", "tool"),
-        (
-            "./cef_server.app/Contents/Frameworks/Chromium Embedded Framework.framework",
-            "cef_server.app/Contents/Frameworks/Chromium Embedded Framework.framework",
-        ),
-        ("lib//payload/", "lib/payload"),
-        ("lib/../lib/./native.jar", "lib/../lib/native.jar"),
-        ("../alias/../tool", "../alias/../tool"),
-        ("../sibling", "../sibling"),
-        (".", "."),
-        ("./", "."),
-        ("", ""),
-        ("/absolute//./target/", "/absolute//./target/"),
-    ] {
-        assert_eq!(clean_link_target(target), expected, "clean_link_target({target:?})");
-    }
-}
-
-#[test]
 fn parent_of_gives_the_path_before_the_last_slash() {
     assert_eq!(parent_of("lib/modules/a.jar"), Some("lib/modules"));
     assert_eq!(parent_of("lib/a.jar"), Some("lib"));

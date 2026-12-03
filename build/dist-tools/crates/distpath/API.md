@@ -37,7 +37,6 @@ empty segment.
 | `check_supported_text(&str) -> Result<()>` | Refuses text that is not ASCII or that holds `<`, `>` or `&`. |
 | `path_identity(&str) -> Result<String>` | The path with ASCII letters in lowercase. Two paths with one identity collide on a case-insensitive file system. Refuses text outside the supported subset. |
 | `identity(&str) -> String` | The same for a path that passed `check_supported_text`. |
-| `clean_link_target(&str) -> String` | Removes `.` segments and repeated slashes from a relative target. Keeps `..`. Keeps an empty or absolute target. |
 | `validate_links(&BTreeMap<String, String>) -> Result<()>` | Checks a set of links (link path to target) without file system access: escapes, aliases, a link below a link. Refuses a link chain and a target with an empty segment. |
 | `validate_link_target(name: &str, target: &str) -> Result<()>` | The target check of one link of `validate_links`. |
 | `parent_of(&str) -> Option<&str>` | The path before the last slash, or `None` for one segment. |

@@ -114,7 +114,8 @@ pub(crate) fn inventory(files: &[SourcedFile]) -> Result<(Vec<ComponentEntry>, I
                     if file.executable {
                         bail!("symbolic link has an executable override: {}", file.relative_path);
                     }
-                    ComponentEntry::symlink(relative_path, distpath::clean_link_target(&metadata.symlink_target))
+                    // The target stays as the producer wrote it, as the build scripts copy a link of an archive.
+                    ComponentEntry::symlink(relative_path, metadata.symlink_target.clone())
                 }
                 EntryType::File => {
                     let executable = file.executable || metadata.executable;
