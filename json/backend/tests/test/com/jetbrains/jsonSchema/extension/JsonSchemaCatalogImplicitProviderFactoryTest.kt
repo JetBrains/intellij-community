@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.extension
 
+import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
@@ -51,6 +52,16 @@ class JsonSchemaCatalogImplicitProviderFactoryTest {
     val provider = getImplicitProvider(file)
 
     assertEquals(RUFF_SCHEMA_URL, provider.remoteSource)
+    assertNull(provider.schemaFile)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94713"])
+  fun testPixiManifestGetsImplicitSchema() {
+    val file = myFixture.addFileToProject("pixi.toml", "[workspace]\nchannels = [\"conda-forge\"]\n").virtualFile
+    val provider = getImplicitProvider(file)
+
+    assertEquals(PIXI_SCHEMA_URL, provider.remoteSource)
     assertNull(provider.schemaFile)
   }
 
@@ -204,6 +215,7 @@ class JsonSchemaCatalogImplicitProviderFactoryTest {
     private const val PYPROJECT_SCHEMA_URL = "https://json.schemastore.org/pyproject.json"
     private const val PYPROJECT_SCHEMA_REDIRECT_URL = "https://www.schemastore.org/pyproject.json"
     private const val RUFF_SCHEMA_URL = "https://www.schemastore.org/ruff.json"
+    private const val PIXI_SCHEMA_URL = "https://raw.githubusercontent.com/prefix-dev/pixi/main/schema/schema.json"
     private const val MISE_SCHEMA_URL = "https://mise.jdx.dev/schema/mise.json"
     private const val DEPENDABOT_SCHEMA_URL = "https://www.schemastore.org/dependabot-2.0.json"
   }

@@ -27,6 +27,12 @@
       "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/master/src/schemas/json/uv.json"
     },
     {
+      "name": "pixi.toml",
+      "description": "JSON schema for the manifest of Pixi, a package manager for conda and PyPI packages.",
+      "fileMatch": ["pixi.toml"],
+      "url": "https://raw.githubusercontent.com/prefix-dev/pixi/main/schema/schema.json"
+    },
+    {
       "name": "cibuildwheel",
       "description": "JSON schema for cibuildwheel configuration.",
       "fileMatch": ["cibuildwheel.toml", ".cibuildwheel.toml"],
