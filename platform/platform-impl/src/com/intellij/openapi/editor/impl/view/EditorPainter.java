@@ -1039,10 +1039,17 @@ public final class EditorPainter implements TextDrawingCallback {
 
     private void paintAfterLineEndInlays(float x, int y, Graphics2D g, List<Inlay<?>> inlays, TextAttributes backgroundAttributes) {
       if (!inlays.isEmpty()) {
+        double visitStartX = myClip.getMinX() - myVisitMargin;
+        double visitEndX = myClip.getMaxX() + myVisitMargin;
         float curX = x + myViewSnapshot.plainSpaceWidth();
         for (Inlay<?> inlay : inlays) {
+          if (curX > visitEndX) {
+            return;
+          }
           int width = inlay.getWidthInPixels();
-          inlay.getRenderer().paint(inlay, g, new Rectangle2D.Double(curX, y, width, myLineHeight), backgroundAttributes);
+          if (curX + width >= visitStartX) {
+            inlay.getRenderer().paint(inlay, g, new Rectangle2D.Double(curX, y, width, myLineHeight), backgroundAttributes);
+          }
           curX += width;
         }
       }

@@ -1726,6 +1726,56 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   @Test
+  public void testAfterLineEndInlayOutsideClipIsNotPainted() {
+    myFixture.runTest(() -> {
+      var state = setSelectionLook(false, false);
+      try {
+        myFixture.initText("abc\ndef");
+        FillInlayRenderer renderer = new FillInlayRenderer();
+        Inlay<?> inlay = myFixture.getEditor().getInlayModel().addAfterLineEndElement(3, false, renderer);
+        assertNotNull(inlay);
+        Rectangle bounds = inlay.getBounds();
+        assertNotNull(bounds);
+        int height = paintEditor(false, null, null).getHeight();
+        assertEquals(1, renderer.paintCount);
+        paintEditor(false, null, new Rectangle(bounds.x - 2, 0, 1, height));
+        paintEditor(false, null, new Rectangle(bounds.x + bounds.width + 1, 0, 1, height));
+        assertEquals(1, renderer.paintCount, "a clip beside the inlay must not paint it");
+        paintEditor(false, null, new Rectangle(bounds.x + 1, 0, 1, height));
+        assertEquals(2, renderer.paintCount);
+      } finally {
+        restoreSelectionState(state);
+      }
+    });
+  }
+
+  @Test
+  public void testAfterLineEndInlayInNarrowClip() {
+    myFixture.runTest(() -> {
+      for (boolean rounded : new boolean[]{false, true}) {
+        var state = setSelectionLook(rounded, false);
+        try {
+          myFixture.initText("abc\ndef");
+          Inlay<?> inlay = myFixture.getEditor().getInlayModel().addAfterLineEndElement(3, false, new FillInlayRenderer());
+          assertNotNull(inlay);
+          Rectangle bounds = inlay.getBounds();
+          assertNotNull(bounds);
+          int height = paintEditor(false, null, null).getHeight();
+          int endX = bounds.x + bounds.width;
+          for (int x = bounds.x - 2; x <= bounds.x + 2; x++) {
+            checkPartialRepaint(new Rectangle(x, 0, 1, height));
+          }
+          for (int x = endX - 2; x <= endX + 2; x++) {
+            checkPartialRepaint(new Rectangle(x, 0, 1, height));
+          }
+        } finally {
+          restoreSelectionState(state);
+        }
+      }
+    });
+  }
+
+  @Test
   public void testMarginIsShownOverLineExtensionBackground() {
     myFixture.runTest(() -> {
       var state = setSelectionLook(false, false);
@@ -2199,6 +2249,25 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
     @Override
     public GutterIconRenderer calcGutterIconRenderer(@NotNull Inlay inlay) {
       return myGutterIconRenderer;
+    }
+  }
+
+  /**
+   * Fills its region with red and counts its paints.
+   */
+  private static final class FillInlayRenderer implements EditorCustomElementRenderer {
+    private int paintCount;
+
+    @Override
+    public int calcWidthInPixels(Inlay inlay) {
+      return 10;
+    }
+
+    @Override
+    public void paint(Inlay inlay, Graphics g, Rectangle targetRegion, TextAttributes textAttributes) {
+      paintCount++;
+      g.setColor(Color.red);
+      g.fillRect(targetRegion.x, targetRegion.y, targetRegion.width, targetRegion.height);
     }
   }
 }
