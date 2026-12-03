@@ -276,6 +276,30 @@ jobs:
           fi
           echo "Bazel build files look up-to-date."
 
+  # The Bazel test jobs below select their tests with a tag, and the tests of the build scripts have no tag.
+  build_scripts_tests:
+    name: Jewel build scripts tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        name: Check out repository
+
+      - name: Run all build scripts tests
+        run: ./bazel.cmd test //platform/jewel/build-scripts/bazel:all --build_tests_only --test_output=errors
+
+      - name: Upload Bazel test logs
+        uses: actions/upload-artifact@v7.0.1
+        if: failure()
+        with:
+          name: build-scripts-test-logs
+          path: out/bazel-testlogs/platform/jewel/build-scripts/**
+          retention-days: 7
+          if-no-files-found: ignore
+
   spectre_tests:
     name: Jewel Spectre tests
     runs-on: ubuntu-latest

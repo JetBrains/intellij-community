@@ -27,4 +27,4 @@ Particular areas to validate when it comes to Jewel code and Jewel-adjacent chan
   * See `platform/jewel/docs/pr-guide.md` for the template.
   * Does the release notes section include internal implementation details? They should focus on the user value of a change/fix.
   * API and behavior changes, new functionality, and new features must be covered.
-  * Look at `platform/jewel/RELEASE NOTES.md` for a style reference and `platform/jewel/scripts/extract-release-notes.main.kts` for the extraction process.
+  * Look at `platform/jewel/RELEASE NOTES.md` for a style reference and `platform/jewel/build-scripts/bazel/src/main/kotlin/org/jetbrains/jewel/scripts/bazel/ExtractReleaseNotes.kt` for the extraction process.
