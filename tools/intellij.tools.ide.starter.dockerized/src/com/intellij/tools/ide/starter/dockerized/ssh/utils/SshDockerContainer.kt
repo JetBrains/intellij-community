@@ -9,6 +9,7 @@ import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.images.builder.ImageFromDockerfile
 import org.testcontainers.utility.MountableFile
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.isRegularFile
 import kotlin.time.toJavaDuration
 
@@ -78,6 +79,14 @@ class SshDockerContainer(
     container.copyFileToContainer(MountableFile.forHostPath(source), targetPath)
     execOrFail(ExecConfig.builder().user("root").command(arrayOf("sh", "-c", takeOwnershipCommand(user.name, targetPath))).build())
     logOutput("Copied $source to $targetPath in container ${container.shortId}")
+  }
+
+  /** Copies the regular file [containerPath] of the running container to [target] on this machine. It replaces an existing [target]. */
+  fun copyFileFromContainer(containerPath: String, target: Path) {
+    check(container.isRunning) { "Container not started" }
+    target.parent?.createDirectories()
+    container.copyFileFromContainer(containerPath, target.toString())
+    logOutput("Copied $containerPath in container ${container.shortId} to $target")
   }
 
   /** Runs [command] as root without a shell. Fails on a nonzero exit code and returns the trimmed standard output. */

@@ -108,6 +108,11 @@ class SshContainerExtension(
     requireContainer().copyFileToUserHome(userName, source, relativeTarget)
   }
 
+  /** Copies the file [containerPath] of the running container to [target]; see [SshDockerContainer.copyFileFromContainer]. */
+  fun copyFileFromContainer(containerPath: String, target: Path) {
+    requireContainer().copyFileFromContainer(containerPath, target)
+  }
+
   /** Runs [command] as root in the running container and returns its output; see [SshDockerContainer.executeAsRoot]. */
   fun executeAsRoot(vararg command: String): String = requireContainer().executeAsRoot(*command)
 
