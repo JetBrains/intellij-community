@@ -3,7 +3,6 @@ fragment commit on Commit {
     committer {
         ...gitActorInfo
     }
-    messageBody
     committedDate
     parents(first: 100) {
         nodes {

@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.api.data
 
 import com.fasterxml.jackson.annotation.JsonProperty
@@ -12,13 +12,12 @@ class GHCommit(id: String,
                oid: String,
                abbreviatedOid: String,
                url: String,
-               @NlsSafe messageHeadline: String,
-               @NlsSafe val messageBody: String,
+               @NlsSafe message: String,
                author: GHGitActor?,
                val committer: GHGitActor?,
                val committedDate: Date,
                @JsonProperty("parents") parents: GraphQLNodesDTO<GHCommitHash>)
-  : GHCommitShort(id, oid, abbreviatedOid, url, messageHeadline, author) {
+  : GHCommitShort(id, oid, abbreviatedOid, url, message, author) {
 
   val parents = parents.nodes
 }
