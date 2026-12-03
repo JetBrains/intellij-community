@@ -44,7 +44,6 @@ _LABELS = {
     "intellij.sh.plugin": "//build/dist-descriptors/intellij.sh.plugin:intellij.sh.plugin_dev_plugin",
     "intellij.textmate.plugin": "//build/dist-descriptors/intellij.textmate.plugin:intellij.textmate.plugin_dev_plugin",
     "intellij.toml": "//build/dist-descriptors/intellij.toml:intellij.toml_dev_plugin",
-    "intellij.toml.basic.plugin": "//plugins/toml/basic-plugin:intellij.toml.basic.plugin_dev_plugin",
     "intellij.vcs.git": "//build/dist-descriptors/intellij.vcs.git:intellij.vcs.git_dev_plugin",
     "intellij.vcs.github.plugin": "//build/dist-descriptors/intellij.vcs.github.plugin:intellij.vcs.github.plugin_dev_plugin",
     "intellij.vcs.gitlab": "//build/dist-descriptors/intellij.vcs.gitlab:intellij.vcs.gitlab_dev_plugin",
@@ -99,6 +98,7 @@ _IJ_PLUGIN_LABELS = {
     "intellij.platform.todo.plugin": "//platform/todo/plugin:plugin_plugin",
     "intellij.properties.plugin": "//plugins/properties/plugin:plugin_plugin",
     "intellij.testng": "//plugins/testng:testng_plugin",
+    "intellij.toml.basic.plugin": "//plugins/toml/basic-plugin:basic-plugin_plugin",
     "intellij.vcs.git.commit.modal": "//plugins/git-modal-commit:vcs-git-commit-modal_plugin",
     "intellij.xml.plugin": "//xml/plugin:plugin_plugin",
 }

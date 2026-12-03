@@ -1,20 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
-
-### auto-generated section `dev intellij.toml.basic.plugin` start
-dist_plugin(
-    content_modules = {
-        "intellij.toml.core": "//plugins/toml/core",
-        "intellij.toml.frontend": "//plugins/toml/frontend",
-    },
-    descriptor = "resources/META-INF/plugin.xml",
-    jars = {"lib/toml-basic-plugin.jar": ["intellij.toml.basic.plugin"]},
-    main_module = "intellij.toml.basic.plugin",
-    module_jar_paths = {"intellij.toml.core": "lib/intellij.toml.core.jar"},
-    module_labels = {"intellij.toml.basic.plugin": "//plugins/toml/basic-plugin"},
-)
-### auto-generated section `dev intellij.toml.basic.plugin` end
 
 ### auto-generated section `build intellij.toml.basic.plugin` start
 jvm_library(
@@ -37,10 +23,24 @@ jvm_library(
 )
 ### auto-generated section `build intellij.toml.basic.plugin` end
 
+### auto-generated section `plugin intellij.toml.basic.plugin` start
+ij_plugin(
+    name = "basic-plugin_plugin",
+    descriptor_module = ":basic-plugin",
+    content_modules = [
+        # do not sort,
+        "//plugins/toml/core",
+        "//plugins/toml/frontend",
+    ],
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.toml.basic.plugin` end
+
 ### auto-generated section `iml intellij.toml.basic.plugin` start
 jps_module(
     name = "intellij.toml.basic.plugin",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "basic-plugin",
 )
 ### auto-generated section `iml intellij.toml.basic.plugin` end
