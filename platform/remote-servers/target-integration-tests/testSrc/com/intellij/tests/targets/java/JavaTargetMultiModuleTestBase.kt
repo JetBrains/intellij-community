@@ -9,10 +9,18 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.BazelTestUtil
 import org.junit.Test
 
 abstract class JavaTargetMultiModuleTestBase(executionMode: ExecutionMode) : CommonJavaTargetTestBase(executionMode) {
-  override fun getTestAppPath(): String = "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/multiModuleTargetApp"
+  override fun getTestAppPath(): String {
+    if (BazelTestUtil.isUnderBazelTest) {
+      return BazelTestUtil.getFileFromBazelRuntime(
+        "@community//platform/remote-servers/target-integration-tests:multiModuleTargetApp",
+      ).toString()
+    }
+    return "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/multiModuleTargetApp"
+  }
 
   override fun setUpModule() {
     super.setUpModule()

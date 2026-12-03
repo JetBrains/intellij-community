@@ -1,6 +1,38 @@
+load("@community//build:bazel_targets_json.bzl", "current_bazel_targets_json")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+BAZEL_TARGETS_JSON = current_bazel_targets_json()
+
+filegroup(
+    name = "targetApp",
+    srcs = glob(["targetApp/**"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "multiModuleTargetApp",
+    srcs = glob(["multiModuleTargetApp/**"]),
+    visibility = ["//visibility:public"],
+)
+
+jps_test(
+    name = "remoteServers-targetsIntegrationTests_test",
+    data = [
+        BAZEL_TARGETS_JSON,
+        "@community//platform/remote-servers/target-integration-tests:multiModuleTargetApp",
+        "@community//platform/remote-servers/target-integration-tests:targetApp",
+    ],
+    jvm_flags = [
+        "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
+    ],
+    tags = [
+        "targets-api-integration-tests",
+    ],
+    runtime_deps = [":remoteServers-targetsIntegrationTests_test_lib"],
+)
+### skip generation section `test intellij.platform.remoteServers.targetsIntegrationTests`
 
 ### auto-generated section `build intellij.platform.remoteServers.targetsIntegrationTests` start
 jvm_library(
@@ -18,6 +50,10 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
+        "//xml/plugin",
+        "//platform/structure-view-impl/plugin",
+        "//aether-dependency-resolver/plugin",
+        "//platform/testRunner/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
     ],
@@ -64,10 +100,3 @@ jps_module(
     target = "remoteServers-targetsIntegrationTests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.remoteServers.targetsIntegrationTests` end
-
-### auto-generated section `test intellij.platform.remoteServers.targetsIntegrationTests` start
-jps_test(
-    name = "remoteServers-targetsIntegrationTests_test",
-    runtime_deps = [":remoteServers-targetsIntegrationTests_test_lib"],
-)
-### auto-generated section `test intellij.platform.remoteServers.targetsIntegrationTests` end

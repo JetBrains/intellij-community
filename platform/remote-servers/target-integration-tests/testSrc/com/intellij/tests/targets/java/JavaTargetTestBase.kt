@@ -18,6 +18,7 @@ import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,12 @@ abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTarg
   /** Expected contents of [targetFilePath]. */
   abstract val targetFileContent: String
 
-  override fun getTestAppPath(): String = "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/targetApp"
+  override fun getTestAppPath(): String {
+    if (BazelTestUtil.isUnderBazelTest) {
+      return BazelTestUtil.getFileFromBazelRuntime("@community//platform/remote-servers/target-integration-tests:targetApp").toString()
+    }
+    return "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/targetApp"
+  }
 
   override fun setUpModule() {
     super.setUpModule()

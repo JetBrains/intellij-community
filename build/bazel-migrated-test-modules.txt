@@ -473,3 +473,7 @@ intellij.kotlin.maven.tests
 kotlin.fir.tests.gradle
 kotlin.gradle.gradle-java.tests.shared.tests
 kotlin.project-wizard.tests.gradle
+intellij.platform.remoteServers.targetsIntegrationTests
+intellij.idea.ultimate.targetsIntegrationTests
+intellij.idea.ultimate.targetsIntegrationTests.wsl
+intellij.idea.ultimate.targetsIntegrationTests.wsl.win
