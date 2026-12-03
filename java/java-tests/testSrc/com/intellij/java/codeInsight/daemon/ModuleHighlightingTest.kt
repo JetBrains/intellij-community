@@ -67,6 +67,9 @@ import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiJavaModule
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiResolveHelper
+import com.intellij.psi.impl.PsiImplUtil
+import com.intellij.psi.impl.file.impl.JavaFileManager
+import com.intellij.psi.impl.file.impl.JavaFileManagerImpl
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.ProjectScope
 import com.intellij.psi.util.PsiUtilCore
@@ -377,6 +380,18 @@ class ModuleHighlightingTest {
     highlight("""module M1 { requires <error descr="Module not found: all.fours">all.fours</error>; }""")
     java9.addFile(JarFile.MANIFEST_NAME, "Manifest-Version: 1.0\nAutomatic-Module-Name: all.fours\n", M4)
     highlight("""module M1 { requires all.fours; }""")
+  }
+
+  @Test
+  fun testAmbiguousAutomaticModulesKeepStableOrder() {
+    runReadActionBlocking {
+      val scope = GlobalSearchScope.allScope(myFixture.project)
+      val modules = JavaFileManager.getInstance(myFixture.project).findModules("lib.auto", scope).toList()
+      for (input in listOf(modules, modules.reversed())) {
+        val sorted = JavaFileManagerImpl.sortModules(input, scope)
+        assertEquals(listOf("lib-auto-1.0.jar", "lib-auto-2.0.jar"), sorted.map { PsiImplUtil.getModuleVirtualFile(it).name })
+      }
+    }
   }
 
   @Test

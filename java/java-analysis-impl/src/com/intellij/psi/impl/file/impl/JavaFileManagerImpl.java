@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.impl.file.impl;
 
 import com.intellij.ide.highlighter.JavaClassFileType;
@@ -33,6 +33,7 @@ import com.intellij.psi.util.JavaMultiReleaseUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -180,10 +181,16 @@ public final class JavaFileManagerImpl implements JavaFileManager, Disposable {
     }
   }
 
-  private static Collection<PsiJavaModule> sortModules(Collection<PsiJavaModule> modules, GlobalSearchScope scope) {
+  @VisibleForTesting
+  public static @NotNull Collection<PsiJavaModule> sortModules(@NotNull Collection<PsiJavaModule> modules, @NotNull GlobalSearchScope scope) {
     if (modules.size() > 1) {
       List<PsiJavaModule> list = new ArrayList<>(modules);
-      list.sort((m1, m2) -> scope.compare(PsiImplUtil.getModuleVirtualFile(m2), PsiImplUtil.getModuleVirtualFile(m1)));
+      list.sort((m1, m2) -> {
+        VirtualFile file1 = PsiImplUtil.getModuleVirtualFile(m1);
+        VirtualFile file2 = PsiImplUtil.getModuleVirtualFile(m2);
+        int result = scope.compare(file2, file1);
+        return result != 0 ? result : file1.getUrl().compareTo(file2.getUrl());
+      });
       modules = list;
     }
     return modules;
