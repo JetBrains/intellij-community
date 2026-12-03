@@ -1473,6 +1473,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/mapEntry.kt");
         }
 
+        @TestMetadata("nameBasedAnnotation.kt")
+        public void testNameBasedAnnotation() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedAnnotation.kt");
+        }
+
+        @TestMetadata("nameBasedAnnotationSameLine.kt")
+        public void testNameBasedAnnotationSameLine() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedAnnotationSameLine.kt");
+        }
+
         @TestMetadata("nameBasedSkippedComponents.kt")
         public void testNameBasedSkippedComponents() throws Exception {
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedSkippedComponents.kt");

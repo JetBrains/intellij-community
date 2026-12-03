@@ -1189,6 +1189,12 @@ private val INDENT_RULES = arrayOf(
         }
         .continuationIf(KotlinCodeStyleSettings::CONTINUATION_INDENT_FOR_EXPRESSION_BODIES),
 
+    strategy("No indent for the opening bracket of a full form destructuring declaration")
+        .within(DESTRUCTURING_DECLARATION)
+        .forType(LPAR, LBRACKET)
+        .forElement { (it.treeParent.psi as? KtDestructuringDeclaration)?.valOrVarKeyword == null }
+        .set(Indent.getNoneIndent()),
+
     strategy("Indent for parts")
         .within(PROPERTY, FUN, DESTRUCTURING_DECLARATION, SECONDARY_CONSTRUCTOR)
         .notForType(BLOCK, FUN_KEYWORD, VAL_KEYWORD, VAR_KEYWORD, CONSTRUCTOR_KEYWORD, RBRACKET, RPAR, EOL_COMMENT, CONTEXT_PARAMETER_LIST, MODIFIER_LIST)

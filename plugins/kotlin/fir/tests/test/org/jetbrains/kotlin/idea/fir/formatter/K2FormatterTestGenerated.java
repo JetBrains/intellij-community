@@ -1623,6 +1623,11 @@ public abstract class K2FormatterTestGenerated extends AbstractK2FormatterTest {
                 runTest("../../idea/tests/testData/formatter/NameBasedDestructuring.after.kt");
             }
 
+            @TestMetadata("NameBasedDestructuringAnnotated.after.kt")
+            public void testNameBasedDestructuringAnnotated() throws Exception {
+                runTest("../../idea/tests/testData/formatter/NameBasedDestructuringAnnotated.after.kt");
+            }
+
             @TestMetadata("NameBasedDestructuringMultiline.after.kt")
             public void testNameBasedDestructuringMultiline() throws Exception {
                 runTest("../../idea/tests/testData/formatter/NameBasedDestructuringMultiline.after.kt");

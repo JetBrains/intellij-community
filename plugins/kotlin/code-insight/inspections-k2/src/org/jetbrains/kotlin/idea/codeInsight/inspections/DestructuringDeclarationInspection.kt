@@ -13,6 +13,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiWhiteSpace
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
@@ -233,21 +234,29 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
 
             is KtVariableDeclaration -> {
                 val rangeAfterEq = PsiChildRange(element.initializer, element.lastChild)
-                val modifierList = element.modifierList?.copied<KtModifierList>()
-                val declarationPattern = if (context.useFullFormNameBasedDestructuring) {
-                    "($joinedNames) = $0"
-                } else {
-                    "val ($joinedNames) = $0"
-                }
-                runWriteActionIfPhysical(element) {
-                    val result = element.replace(
-                        psiFactory.createDestructuringDeclarationByPattern(
-                            declarationPattern, rangeAfterEq
+                val modifierList = element.modifierList
+                if (context.useFullFormNameBasedDestructuring) {
+                    val modifierListCopy = modifierList?.copied<KtModifierList>()
+                    val whiteSpaceAfterModifierList = (modifierList?.nextSibling as? PsiWhiteSpace)?.text ?: " "
+                    runWriteActionIfPhysical(element) {
+                        val result = element.replace(
+                            psiFactory.createDestructuringDeclarationByPattern("($joinedNames) = $0", rangeAfterEq)
                         )
-                    ) as KtModifierListOwner
+                        if (modifierListCopy != null) {
+                            val addedModifierList = result.addBefore(modifierListCopy, result.firstChild)
+                            result.addAfter(psiFactory.createWhiteSpace(whiteSpaceAfterModifierList), addedModifierList)
+                        }
+                    }
+                } else {
+                    val modifierListCopy = modifierList?.copied<KtModifierList>()
+                    runWriteActionIfPhysical(element) {
+                        val result = element.replace(
+                            psiFactory.createDestructuringDeclarationByPattern("val ($joinedNames) = $0", rangeAfterEq)
+                        ) as KtModifierListOwner
 
-                    if (modifierList != null && !context.useFullFormNameBasedDestructuring) {
-                        result.setModifierList(modifierList)
+                        if (modifierListCopy != null) {
+                            result.setModifierList(modifierListCopy)
+                        }
                     }
                 }
             }
