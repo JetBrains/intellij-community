@@ -12,21 +12,33 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.platform.backend.navigation.NavigationRequest
 import com.intellij.platform.backend.navigation.NavigationTarget
 import com.intellij.platform.backend.navigation.impl.SourceNavigationRequest
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.parentOfType
-import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ui.ColorIcon
 import org.jetbrains.idea.devkit.themes.ThemeColorKey
 import org.jetbrains.idea.devkit.themes.UnresolvedThemeJsonNamedColorInspection
 import org.jetbrains.idea.devkit.themes.UnresolvedThemeKeyInspection
 import org.jetbrains.idea.devkit.themes.UnusedThemeJsonNamedColorInspection
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.Color
 
-class JsonThemeInspectionTest : BasePlatformTestCase() {
+@TestApplication
+class JsonThemeInspectionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(
       UnresolvedThemeKeyInspection::class.java,
       UnresolvedThemeJsonNamedColorInspection::class.java,
@@ -34,6 +46,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testUnusedNamedColors() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -50,6 +63,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testUnusedPaletteColors() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -64,6 +78,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testUnusedNamedColorDeclaredInParent() {
     myFixture.addFileToProject("parent.theme.json", """
       {
@@ -86,6 +101,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testRegularKeys() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -101,6 +117,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testColorNGradientKeys() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -123,6 +140,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testFractionNGradientKeys() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -145,6 +163,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testColorNamesInThemeFiles() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -173,6 +192,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testNamedColorFromParentTheme() {
     myFixture.addFileToProject("parent.theme.json", """
       {
@@ -196,6 +216,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testNamedColorFromThemeProviderId() {
     myFixture.addFileToProject("META-INF/plugin.xml", """
       <idea-plugin>
@@ -233,6 +254,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testCyclicColorDefinitions() {
     // they do not break IDE, but no inspection to prevent it yet
     myFixture.configureByText("test.theme.json", """
@@ -250,6 +272,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testBorderSoftReference() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -267,6 +290,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testLineMarkersColorHex() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -284,6 +308,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     assertEquals(2, colorIcons.size)
   }
 
+  @Test
   fun testLineMarkersNamedColorResolvable() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -304,6 +329,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     assertTrue(colorIcons.all { it.iconColor == Color.RED })
   }
 
+  @Test
   fun testLineMarkersNamedColorUnresolvable() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -318,6 +344,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     assertEquals(0, colorIconCount)
   }
 
+  @Test
   fun testLineMarkersNamedColorFromParentTheme() {
     myFixture.addFileToProject("parent.theme.json", """
       {
@@ -345,6 +372,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     assertEquals(Color.BLUE, colorIcons[0].iconColor)
   }
 
+  @Test
   fun testNavigationToNamedColor() {
     myFixture.configureByText("test.theme.json", """
       {
@@ -358,19 +386,18 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
       }
     """.trimIndent())
 
-    val host = myFixture.file.findElementAt(myFixture.caretOffset)!!.parent
-    val reference = PsiSymbolReferenceService.getService().getReferences(host).firstOrNull()
-    assertNotNull(reference)
-    val symbol = (reference!!.resolveReference().firstOrNull() ?: fail("Symbol not resolved")) as ThemeColorKey
+    val symbol = runReadActionBlocking {
+      val host = myFixture.file.findElementAt(myFixture.caretOffset)!!.parent
+      val reference = PsiSymbolReferenceService.getService().getReferences(host).firstOrNull()
+      assertNotNull(reference)
+      (reference!!.resolveReference().firstOrNull() ?: fail("Symbol not resolved")) as ThemeColorKey
+    }
     assertEquals("my-color", symbol.colorKey)
 
     val navigationTarget = symbol as NavigationTarget
-    val navigationRequest = PlatformTestUtil.callOnBgtSynchronously(
-      {
-        runReadActionBlocking {
-          navigationTarget.navigationRequest()
-        }
-      }, 10) as NavigationRequest
+    val navigationRequest = runReadActionBlocking {
+      navigationTarget.navigationRequest()
+    } as NavigationRequest
 
     assertNotNull(navigationRequest)
     val sourceNavigationRequest = navigationRequest as SourceNavigationRequest
@@ -378,6 +405,7 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     assertEquals("test.theme.json", sourceNavigationRequest.file.name)
   }
 
+  @Test
   fun testFindUsagesForNamedColor() {
     val fileText = """
       {
@@ -393,24 +421,23 @@ class JsonThemeInspectionTest : BasePlatformTestCase() {
     """.trimIndent()
     myFixture.configureByText("test.theme.json", fileText)
 
-    val element = myFixture.file.findElementAt(fileText.indexOf("my-color"))!!.parentOfType<JsonProperty>()!!
-    val declarations = allDeclarationsInElement(element)
+    val declarations = runReadActionBlocking {
+      val element = myFixture.file.findElementAt(fileText.indexOf("my-color"))!!.parentOfType<JsonProperty>()!!
+      allDeclarationsInElement(element)
+    }
     assertEquals(1, declarations.size)
 
     val symbol = declarations.first().symbol as ThemeColorKey
     assertEquals("my-color", symbol.colorKey)
 
-    val usages: Collection<Usage> = PlatformTestUtil.callOnBgtSynchronously(
-      {
-        runReadActionBlocking {
-          val parameters = DefaultUsageSearchParameters(project, symbol, GlobalSearchScope.fileScope(myFixture.file))
-          SearchService.getInstance().searchParameters(parameters).findAll()
-        }
-      }, 10)!!
+    val usages: Collection<Usage> = runReadActionBlocking {
+      val parameters = DefaultUsageSearchParameters(project, symbol, GlobalSearchScope.fileScope(myFixture.file))
+      SearchService.getInstance().searchParameters(parameters).findAll()
+    }
 
     assertEquals(2, usages.size)
     for (usage in usages.map { it as PsiUsage }) {
-      assertFalse("usage must not be declaration", usage.declaration)
+      assertFalse(usage.declaration, "usage must not be declaration")
       assertEquals("test.theme.json", usage.file.name)
     }
   }

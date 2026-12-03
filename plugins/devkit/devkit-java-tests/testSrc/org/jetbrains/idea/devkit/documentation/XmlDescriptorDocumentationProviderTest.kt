@@ -3,26 +3,37 @@ package org.jetbrains.idea.devkit.documentation
 
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.platform.backend.documentation.DocumentationData
 import com.intellij.platform.backend.documentation.PsiDocumentationTargetProvider
 import com.intellij.platform.backend.documentation.impl.computeDocumentationBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiElement
-import com.intellij.testFramework.builders.ModuleFixtureBuilder
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase
-import com.intellij.testFramework.fixtures.ModuleFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 private const val TEST_XML_FILE_NAME = "xml-plugin-descriptor-documentation-provider-test.xml"
 
-class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<ModuleFixtureBuilder<ModuleFixture>>() {
+@TestApplication
+class XmlDescriptorDocumentationProviderTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     ApplicationManager.getApplication().extensionArea.getExtensionPoint(PsiDocumentationTargetProvider.EP_NAME)
       .registerExtension(TestXmlDescriptorDocumentationTargetProvider(), project)
   }
 
+  @Test
   fun `test root element doc`() {
     doTestDocContains(
       "<ro<caret>ot></root>",
@@ -52,6 +63,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test child element doc`() {
     doTestDocContains(
       """
@@ -86,6 +98,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test child element attribute doc`() {
     doTestDocContains(
       """
@@ -104,6 +117,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with explicit, referenced and itself children`() {
     doTestDocContains(
       """
@@ -139,6 +153,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test deep self-containing element doc`() {
     doTestDocContains(
       """
@@ -187,6 +202,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test deprecated element`() {
     doTestDocContains(
       """
@@ -208,6 +224,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with deprecated attributes`() {
     doTestDocContains(
       """
@@ -228,6 +245,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test deprecated attribute`() {
     doTestDocContains(
       """
@@ -244,6 +262,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test deprecated attribute without a deprecation note`() {
     doTestDocContains(
       """
@@ -257,6 +276,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with callouts`() {
     doTestDocContains(
       """
@@ -304,6 +324,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with children description`() {
     doTestDocContains(
       """
@@ -318,6 +339,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test attribute of a wildcard element`() {
     doTestDocContains(
       """
@@ -330,6 +352,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element under wildcard element`() {
     doTestDocContains(
       """
@@ -348,6 +371,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test attribute of element under wildcard element`() {
     doTestDocContains(
       """
@@ -362,6 +386,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test an internal element`() {
     doTestDocContains(
       """
@@ -384,6 +409,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test an internal attribute`() {
     doTestDocContains(
       """
@@ -398,6 +424,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test an experimental element`() {
     doTestDocContains(
       """
@@ -425,6 +452,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test an attribute inheriting the experimental note`() {
     doTestDocContains(
       """
@@ -442,6 +470,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test an attribute with its own experimental note`() {
     doTestDocContains(
       """
@@ -458,6 +487,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with internal links in IntelliJ Platform project should be preserved`() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     doTestDocContains(
@@ -481,6 +511,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with internal links in a not IntelliJ Platform project should be cleared`() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, false)
     doTestDocContains(
@@ -504,6 +535,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test attribute with internal links in IntelliJ Platform project should be preserved`() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     doTestDocContains(
@@ -519,6 +551,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test attribute with internal links in a not IntelliJ Platform project should be cleared`() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, false)
     doTestDocContains(
@@ -534,6 +567,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element with namespace`() {
     doTestDocContains(
       """
@@ -554,6 +588,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test attribute of element with namespace`() {
     doTestDocContains(
       """
@@ -566,6 +601,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test element not included in the doc_provider context should not be documented`() {
     doTestDoesNotProvideDoc(
       """
@@ -576,6 +612,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test child of an element not included in the doc_provider context should not be documented`() {
     doTestDoesNotProvideDoc(
       """
@@ -588,6 +625,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test child included in doc_provider, but under an element not enabled in the doc_provider context should not be documented`() {
     doTestDoesNotProvideDoc(
       """
@@ -600,6 +638,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test not included attribute should not be documented`() {
     doTestDoesNotProvideDoc(
       """
@@ -610,6 +649,7 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
     )
   }
 
+  @Test
   fun `test included attribute, but under an element not enabled in the doc_provider context should not be documented`() {
     doTestDoesNotProvideDoc(
       """
@@ -633,9 +673,11 @@ class XmlDescriptorDocumentationProviderTest : CodeInsightFixtureTestCase<Module
 
   private fun findDocumentationData(fileText: String): DocumentationData? {
     myFixture.configureByText(TEST_XML_FILE_NAME, fileText)
-    val targets = IdeDocumentationTargetProvider.getInstance(project)
-      .documentationTargets(myFixture.editor, myFixture.file, myFixture.caretOffset)
-    assertSize(1, targets)
+    val targets = runReadActionBlocking {
+      IdeDocumentationTargetProvider.getInstance(project)
+        .documentationTargets(myFixture.editor, myFixture.file, myFixture.caretOffset)
+    }
+    assertEquals(1, targets.size)
     val target = targets.single()
     val data = computeDocumentationBlocking(target.createPointer())
     return data

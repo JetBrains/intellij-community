@@ -1,16 +1,24 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.findUsages
 
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.module.PluginModuleType
+import org.junit.jupiter.api.Test
 
-class PluginAliasFindUsagesTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class PluginAliasFindUsagesTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
 
+  @Test
   fun `test find aliases`() {
     addModule("intellij.test.plugin")
     myFixture.addXmlFile("intellij.test.plugin/META-INF/plugin.xml", """
@@ -45,8 +53,8 @@ class PluginAliasFindUsagesTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent()
     )
 
-    val usages = myFixture.testFindUsages("intellij.test.module3/intellij.test.module3.xml")
-      .map { it.element!!.text }
+    val usageInfos = myFixture.testFindUsages("intellij.test.module3/intellij.test.module3.xml")
+    val usages = runReadActionBlocking { usageInfos.map { it.element!!.text } }
     assertThat(usages)
       .containsExactlyInAnyOrder(
         "\"PluginId\"",

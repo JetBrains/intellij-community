@@ -2,26 +2,27 @@
 package org.jetbrains.idea.devkit.run
 
 import com.intellij.openapi.project.IntelliJProjectUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 
-class DevKitJUnitRunnerSelectionPolicyTest : BareTestFixtureTestCase() {
-  @Rule @JvmField val projectRule = ProjectRule()
+@TestApplication
+class DevKitJUnitRunnerSelectionPolicyTest {
+  private val projectFixture = projectFixture()
+  private val project get() = projectFixture.get()
 
-  @After fun tearDown() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectRule.project, null)
+  @AfterEach fun tearDown() {
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(project, null)
   }
 
   @Test fun otherProjectKeepsTheClassRunner() {
-    assertThat(DevKitJUnitRunnerSelectionPolicy().isPackageRunnerPreferred(projectRule.project, null)).isFalse()
+    assertThat(DevKitJUnitRunnerSelectionPolicy().isPackageRunnerPreferred(project, null)).isFalse()
   }
 
   @Test fun intelliJPlatformProjectPrefersThePackageRunner() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectRule.project, true)
-    assertThat(DevKitJUnitRunnerSelectionPolicy().isPackageRunnerPreferred(projectRule.project, null)).isTrue()
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
+    assertThat(DevKitJUnitRunnerSelectionPolicy().isPackageRunnerPreferred(project, null)).isTrue()
   }
 }

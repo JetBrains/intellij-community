@@ -1,15 +1,28 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsightFixtureTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class AllContentModulesOptionalLoadingRuleInspectionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
+
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(AllContentModulesOptionalLoadingRuleInspection::class.java)
   }
 
@@ -20,6 +33,7 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
     }
   }
 
+  @Test
   fun `test warning when all modules have no loading attribute`() {
     addContentModules("module1", "module2")
     val pluginXml = addPluginXmlToProject("""
@@ -31,9 +45,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when module has explicit loading optional`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -44,9 +61,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when mix of default optional and on-demand`() {
     addContentModules("module1", "module2")
     val pluginXml = addPluginXmlToProject("""
@@ -58,9 +78,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when one module has loading required`() {
     addContentModules("module1", "module2")
     val pluginXml = addPluginXmlToProject("""
@@ -72,9 +95,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when one module has loading embedded`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -85,9 +111,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when one module has required-if-available`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -98,18 +127,24 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when no content modules`() {
     val pluginXml = addPluginXmlToProject("""
       <idea-plugin>
         <id>com.example.plugin</id>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning for content module descriptor without id`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -119,9 +154,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning with multiple content elements all optional`() {
     addContentModules("module1", "module2")
     val pluginXml = addPluginXmlToProject("""
@@ -135,9 +173,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning with multiple content elements one required in second`() {
     addContentModules("module1", "module2")
     val pluginXml = addPluginXmlToProject("""
@@ -151,9 +192,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </content>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
   
+  @Test
   fun `test no warning when extension points are registered directly`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -167,9 +211,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </extensionPoints>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when extensions are registered directly`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -183,9 +230,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </extensions>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when application listeners are registered directly`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -199,9 +249,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </applicationListeners>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when project listeners are registered directly`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -215,9 +268,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </projectListeners>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when workspace listeners are registered directly`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -231,9 +287,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </workspaceListeners>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when actions are registered directly`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -247,9 +306,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         </actions>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when extensionPoints tag is empty`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -261,9 +323,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <extensionPoints></extensionPoints>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when extensions tag is empty`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -275,9 +340,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <extensions defaultExtensionNs="com.intellij"></extensions>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when applicationListeners tag is empty`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject("""
@@ -289,9 +357,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <applicationListeners></applicationListeners>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when projectListeners tag is empty`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject(
@@ -304,9 +375,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <projectListeners></projectListeners>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when actions tag is empty`() {
     addContentModules("module1")
     val pluginXml = addPluginXmlToProject(
@@ -319,9 +393,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <actions></actions>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test no warning when extensions are registered in xiIncluded file`() {
     addContentModules("module1")
     myFixture.addFileToProject("included.xml", """
@@ -338,9 +415,12 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <xi:include href="included.xml"/>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, false, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, true, pluginXml.virtualFile)
+    }
   }
 
+  @Test
   fun `test warning when xiIncluded file has only empty registration tags`() {
     addContentModules("module1")
     myFixture.addFileToProject("included.xml", """
@@ -355,7 +435,9 @@ internal class AllContentModulesOptionalLoadingRuleInspectionTest : JavaCodeInsi
         <xi:include href="included.xml"/>
       </idea-plugin>
     """.trimIndent())
-    myFixture.testHighlighting(true, false, true, pluginXml.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, true, pluginXml.virtualFile)
+    }
   }
 
   private fun addPluginXmlToProject(@Language("XML") code: String): PsiFile {

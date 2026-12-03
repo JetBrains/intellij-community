@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.openapi.util.registry.RegistryManager
@@ -8,7 +9,8 @@ import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.build.PluginBuildConfiguration
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeImplicitModuleKindInspection
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeMixedDependenciesInspection
@@ -16,17 +18,23 @@ import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeXmlApiUsageInspe
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootType
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
 
-internal class SplitModeXmlApiUsageInspectionSuppressionTest : JavaCodeInsightFixtureTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class SplitModeXmlApiUsageInspectionSuppressionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+
+  @BeforeEach
+  fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, testRootDisposable)
+      .setValue(true, myFixture.testRootDisposable)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
-      .setValue(false, testRootDisposable)
+      .setValue(false, myFixture.testRootDisposable)
 
     val service = SplitModeApiRestrictionsService.getInstance(project)
     service.scheduleLoadRestrictions()
@@ -41,6 +49,7 @@ internal class SplitModeXmlApiUsageInspectionSuppressionTest : JavaCodeInsightFi
     )
   }
 
+  @Test
   fun testPluginXmlWithIndirectFrontendOnlyDependenciesShowsSingleRootError() {
     addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.60.frontend.support",
@@ -78,6 +87,7 @@ via dependency 'unique.module.name.60.frontend.support' -> descriptor 'unique.mo
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testPluginXmlWithIndirectBackendOnlyDependenciesShowsSingleRootError() {
     addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.61.backend.support",
@@ -114,6 +124,7 @@ via dependency 'unique.module.name.61.backend.support' -> descriptor 'unique.mod
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testFrontendAndBackendExtensionsInMixedModule() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.10",
@@ -142,6 +153,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testMixedDependenciesInMutuallyContainingContentModules() {
     val originalContentModuleDescriptor = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.21",
@@ -187,6 +199,7 @@ Backend dependency 'intellij.platform.backend' from containing plugin descriptor
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testPluginXmlWithExplicitFrontendDependencyKeepsXmlWarnings() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.62",
@@ -212,6 +225,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testPluginXmlWithExplicitBackendDependencyKeepsXmlWarnings() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.63",
@@ -236,6 +250,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testMixedPluginXmlWithRequiredAndEmbeddedContentModules() {
     addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.31",
@@ -287,6 +302,7 @@ Backend dependency 'intellij.platform.backend' from embedded content module desc
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testFrontendContentModuleIsMixedWhenContainingPluginRequiresBackendSiblingModule() {
     addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.34",
@@ -360,10 +376,10 @@ Backend dependency 'intellij.platform.backend' from containing plugin required c
       "$moduleName/$resourceRootDirectoryName/$descriptorRelativePathToResourcesDirectory",
       pluginXmlContent,
     )
-    Assert.assertNotNull("XML descriptor for module $moduleName was not created", createdDescriptorFile)
+    assertNotNull(createdDescriptorFile, "XML descriptor for module $moduleName was not created")
     if (descriptorRelativePathToResourcesDirectory == "META-INF/plugin.xml") {
       val buildConfiguration = PluginBuildConfiguration.getInstance(targetModule)
-      Assert.assertNotNull("Plugin build configuration for module $moduleName was not created", buildConfiguration)
+      assertNotNull(buildConfiguration, "Plugin build configuration for module $moduleName was not created")
       buildConfiguration!!.setPluginXmlFromVirtualFile(createdDescriptorFile!!.virtualFile)
     }
     return createdDescriptorFile!!

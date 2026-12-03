@@ -2,14 +2,25 @@
 package org.jetbrains.idea.devkit.inspections
 
 import com.intellij.openapi.util.registry.RegistryManager
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 private const val API_RESTRICTIONS_PROJECT_RELATIVE_PATH =
   "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
 
-internal class SplitModeApiRestrictionsSourceModeTest : BasePlatformTestCase() {
+@TestApplication
+internal class SplitModeApiRestrictionsSourceModeTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
+
+  @Test
   fun testProjectApiRestrictionsOverrideBundledListWhenProjectModeEnabled() {
     withApiRestrictionsSourceMode(
       "project",
@@ -19,23 +30,25 @@ internal class SplitModeApiRestrictionsSourceModeTest : BasePlatformTestCase() {
         ]
       """.trimIndent(),
     ) { service ->
-      Assert.assertEquals(
+      assertEquals(
         SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
         service.getCodeApiKind("custom.split.mode.api", null),
       )
-      Assert.assertNull(service.getCodeApiKind("com.intellij.openapi.wm.ToolWindowFactory", null))
+      assertNull(service.getCodeApiKind("com.intellij.openapi.wm.ToolWindowFactory", null))
     }
   }
 
+  @Test
   fun testProjectOrBundledModeFallsBackToBundledApiRestrictionsWhenProjectFileIsMissing() {
     withApiRestrictionsSourceMode("project-or-bundled", null) { service ->
-      Assert.assertEquals(
+      assertEquals(
         SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
         service.getCodeApiKind("com.intellij.openapi.wm.ToolWindowFactory", null),
       )
     }
   }
 
+  @Test
   fun testProjectApiRestrictionKindCanBeRead() {
     withApiRestrictionsSourceMode(
       "project",
@@ -48,17 +61,18 @@ internal class SplitModeApiRestrictionsSourceModeTest : BasePlatformTestCase() {
         ]
       """.trimIndent(),
     ) { service ->
-      Assert.assertEquals(
+      assertEquals(
         SplitModeApiRestrictionsService.ApiRestrictionKind.UI,
         service.getCodeApiRestriction("custom.split.mode.ui.api", null)?.restrictionKind,
       )
-      Assert.assertEquals(
+      assertEquals(
         SplitModeApiRestrictionsService.ApiRestrictionKind.GENERIC_PLATFORM_API,
         service.getCodeApiRestriction("custom.split.mode.generic.api", null)?.restrictionKind,
       )
     }
   }
 
+  @Test
   fun testProjectApiRestrictionsReloadAfterProjectFileChange() {
     withApiRestrictionsSourceMode(
       "project",
@@ -68,12 +82,12 @@ internal class SplitModeApiRestrictionsSourceModeTest : BasePlatformTestCase() {
         ]
       """.trimIndent(),
     ) { service ->
-      Assert.assertTrue(service.ensureLoadedBlocking())
-      Assert.assertEquals(
+      assertTrue(service.ensureLoadedBlocking())
+      assertEquals(
         SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
         service.getCodeApiKind("custom.split.mode.api.one", null),
       )
-      Assert.assertNull(service.getCodeApiKind("custom.split.mode.api.two", null))
+      assertNull(service.getCodeApiKind("custom.split.mode.api.two", null))
 
       createProjectResourceFile(
         project,
@@ -85,9 +99,9 @@ internal class SplitModeApiRestrictionsSourceModeTest : BasePlatformTestCase() {
         """.trimIndent(),
       )
 
-      Assert.assertTrue(service.ensureLoadedBlocking())
-      Assert.assertNull(service.getCodeApiKind("custom.split.mode.api.one", null))
-      Assert.assertEquals(
+      assertTrue(service.ensureLoadedBlocking())
+      assertNull(service.getCodeApiKind("custom.split.mode.api.one", null))
+      assertEquals(
         SplitModeApiRestrictionsService.ModuleKind.BACKEND,
         service.getCodeApiKind("custom.split.mode.api.two", null),
       )

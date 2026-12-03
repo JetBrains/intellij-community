@@ -1,7 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.IntelliJProjectUtil
@@ -11,30 +14,38 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.intellij.lang.annotations.Language
 import org.jetbrains.jps.model.java.JavaResourceRootType
-import org.junit.Assert
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class PluginXmlReferencesModuleReachabilityInspectionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     myFixture.addClass("package com.intellij.openapi.actionSystem; public class AnAction {}")
     myFixture.enableInspections(PluginXmlReferencesModuleReachabilityInspection())
   }
 
-  override fun tearDown() {
-    try {
-      IntelliJProjectUtil.markAsIntelliJPlatformProject(project, null)
-    } catch (e: Throwable) {
-      addSuppressedException(e)
-    } finally {
-      super.tearDown()
-    }
+  @AfterEach
+  fun tearDown() {
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(project, null)
   }
 
+  @Test
   fun `test class in same module - no error`() {
     myFixture.addClass("""package com.example; public class SameModuleAction extends com.intellij.openapi.actionSystem.AnAction {}""")
     val testedFile = addPluginXml(
@@ -49,6 +60,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in dependency module - no error`() {
     val depModule = addModuleWithSourceRoot("depModule")
     ModuleRootModificationUtil.addDependency(myFixture.module, depModule)
@@ -70,6 +82,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in transitive dependency module - no error`() {
     val transitiveModule = addModuleWithSourceRoot("transitiveModule")
     val directDepModule = addModuleWithSourceRoot("directDepModule")
@@ -93,6 +106,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action class in unrelated module - no error because registration`() {
     addModuleWithSourceRoot("unrelatedModule")
     myFixture.addFileToProject(
@@ -113,6 +127,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test mixed reachable and unreachable action classes - no errors because registrations`() {
     myFixture.addClass("""package com.example; public class LocalAction extends com.intellij.openapi.actionSystem.AnAction {}""")
     addModuleWithSourceRoot("unrelatedModule")
@@ -135,6 +150,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test listener class in unrelated module - no error because registration`() {
     myFixture.addClass("package com.example; public interface MyTopic {}")
     addModuleWithSourceRoot("unrelatedModule")
@@ -156,6 +172,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extensionPoint interface in unrelated module - no error because registration`() {
     myFixture.addClass("package com.example; public interface LocalInterface {}")
     addModuleWithSourceRoot("unrelatedModule")
@@ -178,6 +195,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extensionPoint beanClass in unrelated module - no error because registration`() {
     myFixture.addClass("package com.example; public class LocalBean {}")
     addModuleWithSourceRoot("unrelatedModule")
@@ -200,6 +218,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extensionPoint interface in dependency module - no error`() {
     val depModule = addModuleWithSourceRoot("depModule")
     ModuleRootModificationUtil.addDependency(myFixture.module, depModule)
@@ -221,6 +240,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test component implementationClass in unrelated module - no error because registration`() {
     addModuleWithSourceRoot("unrelatedModule")
     myFixture.addFileToProject(
@@ -243,6 +263,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test listener topic in unrelated module - error`() {
     myFixture.addClass("package com.example; public interface MyTopic {}")
     myFixture.addClass("package com.example; public class MyListener {}")
@@ -266,6 +287,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test component interfaceClass in unrelated module - error`() {
     myFixture.addClass("package com.example; public class LocalComponent {}")
     addModuleWithSourceRoot("unrelatedModule")
@@ -290,6 +312,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test resource-bundle in unrelated module - error`() {
     addModuleWithSourceRoot("unrelatedModule")
     myFixture.addFileToProject("unrelatedModule/messages/UnreachableBundle.properties", "key=value")
@@ -304,6 +327,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test group class in unrelated module - error`() {
     myFixture.addClass("package com.intellij.openapi.actionSystem; public class ActionGroup extends AnAction {}")
     addModuleWithSourceRoot("unrelatedModule")
@@ -325,6 +349,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extensionPoint with-implements in unrelated module - error`() {
     myFixture.addClass("package com.example; public class LocalBean { public String impl; }")
     myFixture.addClass("package com.example; public interface LocalInterface {}")
@@ -352,6 +377,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test resource-bundle in dependency module - no error`() {
     val depModule = addModuleWithSourceRoot("depModule")
     ModuleRootModificationUtil.addDependency(myFixture.module, depModule)
@@ -367,6 +393,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in test-dependency module - no error when plugin xml is in test resource root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val testDepModule = addModuleWithSourceRoot("testDepModule")
@@ -393,6 +420,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in unrelated module - error when plugin xml is in test resource root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     addModuleWithSourceRoot("unrelatedModule")
@@ -418,6 +446,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in test-dependency module - error when plugin xml is in production source root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val testDepModule = addModuleWithSourceRoot("testDepModule")
@@ -440,6 +469,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test quick fix adds module dependency for unreachable class`() {
     myFixture.addClass("package com.intellij.openapi.actionSystem; public class ActionGroup extends AnAction {}")
     val unrelatedModule = addModuleWithSourceRoot("unrelatedModule")
@@ -462,14 +492,17 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     )
     val intention = myFixture.findSingleIntention("Add dependency on module 'unrelatedModule'")
     myFixture.launchAction(intention)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
 
     val dependencies = ModuleRootManager.getInstance(myFixture.module).dependencies
-    Assert.assertTrue(
-      "JPS module dependency should be added",
-      dependencies.any { it.name == unrelatedModule.name })
+    assertTrue(
+      dependencies.any { it.name == unrelatedModule.name },
+      "JPS module dependency should be added")
   }
 
+  @Test
   fun `test quick fix adds plugin descriptor dependency - v1 descriptor`() {
     val unrelatedModule = addModuleWithSourceRoot("unrelatedModule")
     myFixture.addFileToProject(
@@ -501,9 +534,11 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     )
     val intention = myFixture.findSingleIntention("Add dependency on module 'unrelatedModule'")
     myFixture.launchAction(intention)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
 
-    Assert.assertEquals(
+    assertEquals(
       //language=XML
       """
       <idea-plugin>
@@ -514,14 +549,17 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
           <depends>com.example.unrelated</depends>
       </idea-plugin>
       """.trimIndent(),
-      myFixture.file.text
+      runReadActionBlocking {
+        myFixture.file.text
+      }
     )
     val dependencies = ModuleRootManager.getInstance(myFixture.module).dependencies
-    Assert.assertTrue(
-      "JPS module dependency should be added",
-      dependencies.any { it.name == unrelatedModule.name })
+    assertTrue(
+      dependencies.any { it.name == unrelatedModule.name },
+      "JPS module dependency should be added")
   }
 
+  @Test
   fun `test quick fix adds plugin descriptor dependency - v2 descriptor`() {
     val unrelatedModule = addModuleWithSourceRoot("unrelatedModule")
     myFixture.addFileToProject(
@@ -556,9 +594,11 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     )
     val intention = myFixture.findSingleIntention("Add dependency on module 'unrelatedModule'")
     myFixture.launchAction(intention)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
 
-    Assert.assertEquals(
+    assertEquals(
       //language=XML
       """
       <idea-plugin>
@@ -572,14 +612,17 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
           </applicationListeners>
       </idea-plugin>
       """.trimIndent(),
-      myFixture.file.text
+      runReadActionBlocking {
+        myFixture.file.text
+      }
     )
     val dependencies = ModuleRootManager.getInstance(myFixture.module).dependencies
-    Assert.assertTrue(
-      "JPS module dependency should be added",
-      dependencies.any { it.name == unrelatedModule.name })
+    assertTrue(
+      dependencies.any { it.name == unrelatedModule.name },
+      "JPS module dependency should be added")
   }
 
+  @Test
   fun `test quick fix adds plugin descriptor dependency - v2 descriptor content module`() {
     val unrelatedModule = addModuleWithSourceRoot("unrelatedModule")
     val resourceRoot = myFixture.tempDirFixture.findOrCreateDir("unrelatedModule/resources")
@@ -615,9 +658,11 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     )
     val intention = myFixture.findSingleIntention("Add dependency on module 'unrelatedModule'")
     myFixture.launchAction(intention)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
 
-    Assert.assertEquals(
+    assertEquals(
       //language=XML
       """
       <idea-plugin>
@@ -631,14 +676,17 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
           </applicationListeners>
       </idea-plugin>
       """.trimIndent(),
-      myFixture.file.text
+      runReadActionBlocking {
+        myFixture.file.text
+      }
     )
     val dependencies = ModuleRootManager.getInstance(myFixture.module).dependencies
-    Assert.assertTrue(
-      "JPS module dependency should be added",
-      dependencies.any { it.name == unrelatedModule.name })
+    assertTrue(
+      dependencies.any { it.name == unrelatedModule.name },
+      "JPS module dependency should be added")
   }
 
+  @Test
   fun `test action or group id references in unrelated module - error`() {
     val unrelatedModule = addModuleWithSourceRoot("unrelatedModule")
     val resourceRoot = myFixture.tempDirFixture.findOrCreateDir("unrelatedModule/resources")
@@ -671,6 +719,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action or group id references in dependency module - no error`() {
     val depModule = addModuleWithSourceRoot("depModule")
     val resourceRoot = myFixture.tempDirFixture.findOrCreateDir("depModule/resources")
@@ -704,6 +753,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test add-to-group relative-to-action in unrelated module - no error because positioning-only`() {
     addModuleWithActionsXml("unrelatedModule", "Unrelated")
 
@@ -722,6 +772,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test use-shortcut-of in unrelated module - no error because positioning-only`() {
     addModuleWithActionsXml("unrelatedModule", "Unrelated")
 
@@ -738,6 +789,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test add-to-group group-id in unrelated module - error stays for functional reference`() {
     addModuleWithActionsXml("unrelatedModule", "Unrelated")
 
@@ -755,6 +807,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extension point in unrelated module - error`() {
     val unrelatedModule = addModuleWithSourceRoot("unrelatedModule")
     val resourceRoot = myFixture.tempDirFixture.findOrCreateDir("unrelatedModule/resources")
@@ -784,6 +837,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extension point in dependency module - no error`() {
     val depModule = addModuleWithSourceRoot("depModule")
     val resourceRoot = myFixture.tempDirFixture.findOrCreateDir("depModule/resources")
@@ -814,6 +868,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id registered by declared plugin dependency - no error`() {
     addPluginDescriptor(
       "gateModule",
@@ -844,6 +899,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id registered in fragment of declared plugin alias descriptor - no error`() {
     addPluginDescriptor(
       "productModule",
@@ -885,6 +941,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in content module gated on plugin dependency - no error`() {
     addPluginDescriptor(
       "gateModule",
@@ -931,6 +988,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in unrelated module with another declared plugin dependency - error`() {
     addPluginDescriptor(
       "gateModule",
@@ -959,6 +1017,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under alias declared by two descriptors with one missing the registration - error`() {
     addPluginDescriptor(
       "productA",
@@ -999,6 +1058,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under alias declared by two descriptors each carrying own registration - no error`() {
     addPluginDescriptor(
       "productA",
@@ -1042,6 +1102,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extension point under alias declared by two descriptors each carrying own declaration - no error`() {
     addPluginDescriptor(
       "productA",
@@ -1084,6 +1145,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extension point under alias declared by two descriptors with one missing the declaration - error`() {
     addPluginDescriptor(
       "productA",
@@ -1123,6 +1185,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in fragment merged with a sub-selecting xpointer of declared plugin alias descriptor - error`() {
     addPluginDescriptor(
       "productModule",
@@ -1164,6 +1227,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under alias in fragment only merged with a sub-selecting xpointer - error`() {
     addPluginDescriptor(
       "productModule",
@@ -1205,6 +1269,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under alias in fragment wholly merged by one product and sub-selected by another - error`() {
     addPluginDescriptor(
       "productModule",
@@ -1256,6 +1321,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id registered by v1 depends plugin - no error`() {
     addPluginDescriptor(
       "gateModule",
@@ -1284,6 +1350,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id with only optional v1 depends - error`() {
     addPluginDescriptor(
       "gateModule",
@@ -1312,6 +1379,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in optional v1 depends config file - no error`() {
     addPluginDescriptor(
       "gateModule",
@@ -1348,6 +1416,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in unrelated module referenced from optional depends config file - error`() {
     addPluginDescriptor(
       "gateModule",
@@ -1395,6 +1464,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in required content module of plugin dependency - no error`() {
     val contentModule = addModuleWithSourceRoot("gateContentModule")
     addPluginDescriptor(
@@ -1436,6 +1506,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in optional content module of plugin dependency - error`() {
     val contentModule = addModuleWithSourceRoot("gateContentModule")
     addPluginDescriptor(
@@ -1477,6 +1548,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in same-named descriptor of unrelated module - error`() {
     val contentModule = addModuleWithSourceRoot("gateContentModule")
     addContentModuleDescriptor(contentModule)
@@ -1521,6 +1593,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict depends of plugin dependency - no error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -1560,6 +1633,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id reachable through two-hop strict dependency chain - no error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -1612,6 +1686,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in optional depends of plugin dependency - error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -1651,6 +1726,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict depends of only one gate alias provider - error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -1700,6 +1776,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in plugin required by module dependency descriptor - no error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -1741,6 +1818,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in plugin whose content module declares the gate alias - no error`() {
     val aliasModule = addModuleWithSourceRoot("aliasContentModule")
     addPluginDescriptor(
@@ -1783,6 +1861,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under content module alias packaged by two plugins with one missing the registration - error`() {
     val sharedModule = addModuleWithSourceRoot("sharedContentModule")
     addContentModuleDescriptor(
@@ -1836,6 +1915,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under gate alias in mutually packaged content modules - error`() {
     val cycleModuleA = addModuleWithSourceRoot("cycleModuleA")
     val cycleModuleB = addModuleWithSourceRoot("cycleModuleB")
@@ -1889,6 +1969,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under gate alias in transitively packaged content module - no error`() {
     val midModule = addModuleWithSourceRoot("midContentModule")
     val leafModule = addModuleWithSourceRoot("leafContentModule")
@@ -1942,6 +2023,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in module dependency target - no error`() {
     val gateContentModule = addModuleWithSourceRoot("gateContentModule")
     addPluginDescriptor(
@@ -1983,6 +2065,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in plugin packaging the module dependency target - no error`() {
     val gateContentModule = addModuleWithSourceRoot("gateContentModule")
     addPluginDescriptor(
@@ -2018,6 +2101,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in unrelated module with module dependency declared - error`() {
     val gateContentModule = addModuleWithSourceRoot("gateContentModule")
     addPluginDescriptor(
@@ -2051,6 +2135,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in module dependency target with same-named sub-descriptor in another module - no error`() {
     val gateContentModule = addModuleWithSourceRoot("gate.content")
     val subDescriptorOwner = addModuleWithSourceRoot("gate")
@@ -2094,6 +2179,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in slash-named module dependency target with same-named module descriptor in another module - no error`() {
     val subDescriptorOwner = addModuleWithSourceRoot("gate")
     val decoyModule = addModuleWithSourceRoot("gate.content")
@@ -2138,6 +2224,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in same-named sub-descriptor of another module under module dependency - error`() {
     val gateContentModule = addModuleWithSourceRoot("gate.content")
     val subDescriptorOwner = addModuleWithSourceRoot("gate")
@@ -2182,6 +2269,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id under module dependency on module packaged by two plugins with one missing the registration - error`() {
     val sharedModule = addModuleWithSourceRoot("sharedContentModule")
     addContentModuleDescriptor(sharedModule)
@@ -2228,6 +2316,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test module dependency target with same-named descriptor in unrelated module - no error`() {
     val gateContentModule = addModuleWithSourceRoot("gateContentModule")
     addPluginDescriptor(
@@ -2273,6 +2362,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict dependency of plugin packaging the module dependency target - no error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -2319,6 +2409,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict dependency of only one of two plugins packaging the module dependency target - error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -2376,6 +2467,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict dependency of plugin packaging the referencing content module - no error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -2422,6 +2514,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict dependency of only one of two plugins packaging the referencing content module - error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -2479,6 +2572,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in strict dependency of packaging plugin when referencing content module is also xi-included - error`() {
     addPluginDescriptor(
       "registrarModule",
@@ -2534,6 +2628,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in optional config file of plugin dependency with the condition plugin declared - no error`() {
     addPluginDescriptor(
       "gateModule",
@@ -2582,6 +2677,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test action group id in optional config file of plugin dependency without the condition plugin - error`() {
     addPluginDescriptor(
       "gateModule",
@@ -2629,6 +2725,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test extension point declared by plugin dependency descriptor - no error`() {
     addPluginDescriptor(
       "gateModule",
@@ -2658,6 +2755,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test references to module in same plugin module set - no error`() {
     val siblingModule = addModuleWithActionsXml("siblingModule", "Sibling")
     declarePluginModuleSets(listOf(myFixture.module.name, siblingModule.name))
@@ -2677,6 +2775,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test references to module in another plugin module set - error`() {
     val otherPluginModule = addModuleWithActionsXml("otherPluginModule", "Other")
     declarePluginModuleSets(listOf(myFixture.module.name), listOf(otherPluginModule.name))
@@ -2693,6 +2792,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test references to module sharing one of several plugin module sets - no error`() {
     val siblingModule = addModuleWithActionsXml("siblingModule", "Sibling")
     declarePluginModuleSets(
@@ -2712,10 +2812,11 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test references to module in plugin module set of another project profile - no error`() {
     val siblingModule = addModuleWithActionsXml("siblingModule", "Sibling")
     declarePluginModuleSets()
-    addProjectProfileWithPluginModuleSets(project, testRootDisposable, listOf(myFixture.module.name, siblingModule.name))
+    addProjectProfileWithPluginModuleSets(project, myFixture.testRootDisposable, listOf(myFixture.module.name, siblingModule.name))
 
     val testedFile = addPluginXml(
       """
@@ -2729,11 +2830,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test references to module in plugin module set of later project profile after profile without the pair - no error`() {
     val siblingModule = addModuleWithActionsXml("siblingModule", "Sibling")
     declarePluginModuleSets()
-    addProjectProfileWithPluginModuleSets(project, testRootDisposable, listOf(myFixture.module.name, "otherModule"))
-    addProjectProfileWithPluginModuleSets(project, testRootDisposable, listOf(myFixture.module.name, siblingModule.name))
+    addProjectProfileWithPluginModuleSets(project, myFixture.testRootDisposable, listOf(myFixture.module.name, "otherModule"))
+    addProjectProfileWithPluginModuleSets(project, myFixture.testRootDisposable, listOf(myFixture.module.name, siblingModule.name))
 
     val testedFile = addPluginXml(
       """
@@ -2747,10 +2849,11 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test references to sibling module when no project profile declares plugin module sets - error`() {
     val siblingModule = addModuleWithActionsXml("siblingModule", "Sibling")
     declarePluginModuleSets()
-    addProjectProfileWithPluginModuleSets(project, testRootDisposable)
+    addProjectProfileWithPluginModuleSets(project, myFixture.testRootDisposable)
 
     val testedFile = addPluginXml(
       """
@@ -2764,6 +2867,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in test source root of same module - error`() {
     addTestOnlyTopic()
 
@@ -2779,6 +2883,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in own test source root while module is in a plugin module set - error`() {
     addTestOnlyTopic()
     declarePluginModuleSets(listOf(myFixture.module.name, addModuleWithSourceRoot("siblingModule").name))
@@ -2795,6 +2900,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in test source root of sibling module in same plugin module set - error`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -2818,6 +2924,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in production source root of sibling module in same plugin module set - error because of separate classloader`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -2844,6 +2951,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test registered class in non-embedded sibling content module in same plugin module set - error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     addContentModuleDescriptor(siblingModule)
@@ -2870,9 +2978,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in non-embedded sibling content module with only JPS module dependency - error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     addContentModuleDescriptor(siblingModule)
@@ -2900,9 +3011,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in non-embedded sibling content module with descriptor dependency - no error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -2939,9 +3053,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in non-embedded sibling content module with descriptor dependency in xi-including descriptor - no error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -2987,9 +3104,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in xi-included file shared with a context missing the descriptor dependency - error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3039,9 +3159,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class with descriptor dependency declared by the shared root of a diamond include - no error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3106,9 +3229,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in content module descriptor with descriptor dependency only in xi-including descriptor - error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3157,9 +3283,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in main plugin descriptor with descriptor dependency only in xi-including descriptor - error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3205,9 +3334,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in file merged with a sub-selecting xpointer keeping own dependencies behind - error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3256,9 +3388,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class in file merged with a sub-selecting xpointer under a descriptor declaring the dependency - no error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3304,9 +3439,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test extension point in independently loaded descriptor partially included without dependency - error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3346,9 +3484,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test extension point in fragment nested-included without xpointer keeping own dependencies behind - error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3395,9 +3536,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test extension point in fragment nested-included under a descriptor declaring the dependency - no error`() {
     val registeringModule = addModuleWithSourceRoot("registeringModule")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3441,9 +3585,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module of core plugin - no error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3470,9 +3617,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module declared in core plugin fragment - no error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3508,9 +3658,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module in sub-selected core plugin fragment - error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3549,9 +3702,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module in nested-included core plugin fragment - error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3592,9 +3748,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module of core plugin with id in included fragment - no error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3630,9 +3789,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module with core id in sub-selected fragment - error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3671,9 +3833,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module with core id in nested-included fragment - error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3714,9 +3879,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module declared in non-core plugin fragment - error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3755,9 +3923,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in optional content module descriptor - no error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3783,9 +3954,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered class from main classloader module in required content module descriptor - error`() {
     myFixture.addClass("package com.example; public class MainAction extends com.intellij.openapi.actionSystem.AnAction {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3814,9 +3988,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test class in main classloader module referenced from optional content module descriptor - no error`() {
     myFixture.addClass("package com.example; public interface MainTopic {}")
     val registeringModule = addModuleWithSourceRoot("registeringModule")
@@ -3846,9 +4023,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test extension point in sibling module in same plugin module set - no error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     val resourceRoot = myFixture.tempDirFixture.findOrCreateDir("siblingModule/resources")
@@ -3879,6 +4059,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test resource-bundle in sibling module in same plugin module set - error because of separate classloader`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     addContentModuleDescriptor(siblingModule)
@@ -3898,6 +4079,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in embedded sibling content module in same plugin module set - no error`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -3924,6 +4106,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test registered class in embedded sibling content module in same plugin module set - no error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     addContentModuleDescriptor(siblingModule)
@@ -3947,9 +4130,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered test class in merged-jar sibling module in same plugin module set - error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     val testSourceDir = myFixture.tempDirFixture.findOrCreateDir("siblingModule/testSrc")
@@ -3974,9 +4160,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered production class in merged-jar sibling module from test descriptor without dependency - error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     myFixture.addFileToProject(
@@ -4003,9 +4192,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test registered production class in merged-jar sibling module from test descriptor with test dependency - no error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     ModuleRootModificationUtil.addDependency(myFixture.module, siblingModule, DependencyScope.TEST, false)
@@ -4030,9 +4222,12 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       </idea-plugin>
       """.trimIndent()
     )
-    myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, false, false, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test resource-bundle in embedded sibling content module in same plugin module set - no error`() {
     val siblingModule = addModuleWithSourceRoot("siblingModule")
     addContentModuleDescriptor(siblingModule)
@@ -4052,6 +4247,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in merged-jar sibling module without content descriptor in same plugin module set - no error`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -4074,6 +4270,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in production source root of sibling module in same plugin module set - error when plugin xml is in test resource root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -4100,6 +4297,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test class in test source root of sibling module - error even when plugin xml is in test resource root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val siblingModule = addModuleWithSourceRoot("siblingModule")
@@ -4127,6 +4325,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test no add-dependency quick fix for a class in test source root of another module`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val otherModule = addModuleWithSourceRoot("otherModule")
@@ -4149,9 +4348,10 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       """.trimIndent()
     )
     val intentions = myFixture.filterAvailableIntentions("Add dependency on module")
-    Assert.assertTrue("test output stays off a production classpath, but got: ${intentions.map { it.text }}", intentions.isEmpty())
+    assertTrue(intentions.isEmpty(), "test output stays off a production classpath, but got: ${intentions.map { it.text }}")
   }
 
+  @Test
   fun `test quick fix adds test dependency for a class in test source root of another module when plugin xml is in test resource root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val otherModule = addModuleWithSourceRoot("otherModule")
@@ -4176,18 +4376,23 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       """.trimIndent()
     )
     myFixture.configureFromExistingVirtualFile(testedFile.virtualFile)
-    myFixture.editor.caretModel.moveToOffset(testedFile.text.indexOf("com.example.OtherTestOnlyTopic"))
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.editor.caretModel.moveToOffset(testedFile.text.indexOf("com.example.OtherTestOnlyTopic"))
+    }
 
     val intention = myFixture.findSingleIntention("Add test dependency on module 'otherModule'")
     myFixture.launchAction(intention)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
 
     val dependency = ModuleRootManager.getInstance(myFixture.module).orderEntries
       .filterIsInstance<ModuleOrderEntry>()
       .single { it.moduleName == otherModule.name }
-    Assert.assertEquals("only a test dependency puts test output on a test classpath", DependencyScope.TEST, dependency.scope)
+    assertEquals(DependencyScope.TEST, dependency.scope, "only a test dependency puts test output on a test classpath")
   }
 
+  @Test
   fun `test quick fix adds test dependency for a class in production source root of another module when plugin xml is in test resource root`() {
     myFixture.addClass("package com.example; public class MyListener {}")
     val otherModule = addModuleWithSourceRoot("otherModule")
@@ -4211,18 +4416,23 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       """.trimIndent()
     )
     myFixture.configureFromExistingVirtualFile(testedFile.virtualFile)
-    myFixture.editor.caretModel.moveToOffset(testedFile.text.indexOf("com.example.OtherTopic"))
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.editor.caretModel.moveToOffset(testedFile.text.indexOf("com.example.OtherTopic"))
+    }
 
     val intention = myFixture.findSingleIntention("Add test dependency on module 'otherModule'")
     myFixture.launchAction(intention)
-    NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+    }
 
     val dependency = ModuleRootManager.getInstance(myFixture.module).orderEntries
       .filterIsInstance<ModuleOrderEntry>()
       .single { it.moduleName == otherModule.name }
-    Assert.assertEquals("a test descriptor needs its target only on the test classpath", DependencyScope.TEST, dependency.scope)
+    assertEquals(DependencyScope.TEST, dependency.scope, "a test descriptor needs its target only on the test classpath")
   }
 
+  @Test
   fun `test no self-dependency quick fix for a class in test source root of same module`() {
     addTestOnlyTopic()
 
@@ -4238,7 +4448,7 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
       """.trimIndent()
     )
     val intentions = myFixture.filterAvailableIntentions("Add dependency on module")
-    Assert.assertTrue("a module cannot depend on itself, but got: ${intentions.map { it.text }}", intentions.isEmpty())
+    assertTrue(intentions.isEmpty(), "a module cannot depend on itself, but got: ${intentions.map { it.text }}")
   }
 
   private fun addTestOnlyTopic() {
@@ -4324,7 +4534,9 @@ class PluginXmlReferencesModuleReachabilityInspectionTest : JavaCodeInsightFixtu
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    myFixture.testHighlighting(false, false, false, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(false, false, false, testedFile.virtualFile)
+    }
   }
 
   private fun addModuleWithSourceRoot(name: String): Module {

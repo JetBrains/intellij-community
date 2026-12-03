@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.psi.PsiFile
@@ -8,7 +10,8 @@ import com.intellij.psi.xml.XmlFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.build.PluginBuildConfiguration
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeMixedDependenciesInspection
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeXmlApiUsageInspection
@@ -17,17 +20,24 @@ import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRest
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeModuleKindResolver
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootType
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
 
-internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class SplitModeLiteModuleKindTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+
+  @BeforeEach
+  fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, testRootDisposable)
+      .setValue(true, myFixture.testRootDisposable)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
-      .setValue(true, testRootDisposable)
+      .setValue(true, myFixture.testRootDisposable)
 
     val service = SplitModeApiRestrictionsService.getInstance(project)
     service.scheduleLoadRestrictions()
@@ -38,6 +48,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     myFixture.enableInspections(SplitModeXmlApiUsageInspection(), SplitModeMixedDependenciesInspection())
   }
 
+  @Test
   fun testFrontendModuleWithoutRpcIsLiteFrontendAndNotInspected() {
     val descriptor = addContentModule(
       "lite.module.frontend",
@@ -56,9 +67,11 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
 
     myFixture.checkHighlighting()
 
-    val resolvedModuleKind = SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
-    Assert.assertEquals(ModuleKind.LITE_FRONTEND, resolvedModuleKind.kind)
-    Assert.assertEquals(
+    val resolvedModuleKind = runReadActionBlocking {
+      SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
+    }
+    assertEquals(ModuleKind.LITE_FRONTEND, resolvedModuleKind.kind)
+    assertEquals(
       """
         Frontend dependency 'intellij.platform.frontend' from descriptor 'lite.module.frontend.xml' in module 'lite.module.frontend'
         No dependency on 'intellij.platform.rpc' was found
@@ -67,6 +80,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     )
   }
 
+  @Test
   fun testBackendModuleWithoutRpcIsBackend() {
     val descriptor = addContentModule(
       "regular.module.backend",
@@ -82,6 +96,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.BACKEND, descriptor)
   }
 
+  @Test
   fun testFrontendModuleWithRpcIsFrontend() {
     val descriptor = addContentModule(
       "regular.module.frontend",
@@ -98,6 +113,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.FRONTEND, descriptor)
   }
 
+  @Test
   fun testFrontendModuleWithTransitiveRpcIsFrontend() {
     addContentModule(
       "rpc.user",
@@ -124,6 +140,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.FRONTEND, descriptor)
   }
 
+  @Test
   fun testPredefinedFrontendDependencyImpliesRpc() {
     val descriptor = addContentModule(
       "regular.module.frontend",
@@ -139,6 +156,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.FRONTEND, descriptor)
   }
 
+  @Test
   fun testResolvedPredefinedFrontendDependencyImpliesRpc() {
     addContentModule("intellij.platform.frontend.split", "<idea-plugin/>")
     val descriptor = addContentModule(
@@ -155,6 +173,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.FRONTEND, descriptor)
   }
 
+  @Test
   fun testResolvedPlatformFrontendDependencyDoesNotImplyRpc() {
     addContentModule("intellij.platform.frontend", "<idea-plugin/>")
     val descriptor = addContentModule(
@@ -171,6 +190,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.LITE_FRONTEND, descriptor)
   }
 
+  @Test
   fun testPredefinedModuleKindWinsOverLiteKind() {
     val descriptor = addContentModule(
       "intellij.platform.frontend.split",
@@ -186,6 +206,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.FRONTEND, descriptor)
   }
 
+  @Test
   fun testFrontendAndBackendModuleWithoutRpcIsMixed() {
     val descriptor = addContentModule(
       "mixed.module",
@@ -202,6 +223,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.MIXED, descriptor)
   }
 
+  @Test
   fun testModuleWithOnlyRpcIsShared() {
     val descriptor = addContentModule(
       "shared.module",
@@ -217,6 +239,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.SHARED, descriptor)
   }
 
+  @Test
   fun testContentModuleInheritsLiteFrontendKindFromContainingPlugin() {
     addPluginModule(
       "lite.plugin",
@@ -236,6 +259,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.LITE_FRONTEND, descriptor)
   }
 
+  @Test
   fun testContentModuleWithOwnRpcInheritsFrontendKindFromLiteContainingPlugin() {
     addPluginModule(
       "lite.plugin",
@@ -264,6 +288,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
     assertModuleKind(ModuleKind.FRONTEND, descriptor)
   }
 
+  @Test
   fun testContentModuleOfRegularAndLiteFrontendPluginsIsFrontend() {
     addPluginModule(
       "lite.plugin",
@@ -298,8 +323,10 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
   }
 
   private fun assertModuleKind(expectedModuleKind: ModuleKind, descriptor: PsiFile) {
-    val resolvedModuleKind = SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
-    Assert.assertEquals("Reasoning: ${resolvedModuleKind.reasoning}", expectedModuleKind, resolvedModuleKind.kind)
+    val resolvedModuleKind = runReadActionBlocking {
+      SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
+    }
+    assertEquals(expectedModuleKind, resolvedModuleKind.kind, "Reasoning: ${resolvedModuleKind.reasoning}")
   }
 
   private fun addContentModule(moduleName: String, descriptorContent: String): PsiFile {
@@ -322,7 +349,7 @@ internal class SplitModeLiteModuleKindTest : JavaCodeInsightFixtureTestCase() {
       myFixture.addFileToProject("$moduleName/resources/$descriptorRelativePathToResourcesDirectory", descriptorContent)
     if (descriptorRelativePathToResourcesDirectory == "META-INF/plugin.xml") {
       val buildConfiguration = PluginBuildConfiguration.getInstance(addedModule)
-      Assert.assertNotNull("Plugin build configuration for module $moduleName was not created", buildConfiguration)
+      assertNotNull(buildConfiguration, "Plugin build configuration for module $moduleName was not created")
       buildConfiguration!!.setPluginXmlFromVirtualFile(createdDescriptorFile.virtualFile)
     }
     return createdDescriptorFile

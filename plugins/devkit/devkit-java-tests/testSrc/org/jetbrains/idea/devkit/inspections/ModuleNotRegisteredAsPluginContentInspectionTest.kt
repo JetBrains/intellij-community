@@ -1,22 +1,35 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.java.JavaResourceRootProperties
 import org.jetbrains.jps.model.java.JavaResourceRootType
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class ModuleNotRegisteredAsPluginContentInspectionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(ModuleNotRegisteredAsPluginContentInspection::class.java)
   }
 
+  @Test
   fun `test register as content module when resource root contains META-INF`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     val pluginXml = addPluginXml()
@@ -25,6 +38,7 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
     registerContentModuleAndCheck(pluginXml)
   }
 
+  @Test
   fun `test register as content module when resource root is META-INF directory`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     val pluginXml = addPluginXml()
@@ -33,6 +47,7 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
     registerContentModuleAndCheck(pluginXml)
   }
 
+  @Test
   fun `test register as content module when resource root is single plugin xml file`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     val pluginXml = addPluginXml()
@@ -41,6 +56,7 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
     registerContentModuleAndCheck(pluginXml)
   }
 
+  @Test
   fun `test register as content module when another plugin xml of the module has no id`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     val testPluginXml = myFixture.addFileToProject("plugin/testResources/META-INF/plugin.xml", "<idea-plugin/>").virtualFile
@@ -51,6 +67,7 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
     registerContentModuleAndCheck(pluginXml)
   }
 
+  @Test
   fun `test no fix when META-INF directory resource root has no relative output path`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     addResourceRoot(pluginModule, addPluginXml().parent, "")
@@ -58,6 +75,7 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
     checkNoFix()
   }
 
+  @Test
   fun `test no fix when plugin xml is not at META-INF in output`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     addResourceRoot(pluginModule, addPluginXml().parent, "foo/META-INF")
@@ -65,6 +83,7 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
     checkNoFix()
   }
 
+  @Test
   fun `test no fix when single-file resource root is not plugin xml in META-INF`() {
     val pluginModule = addModule("com.example.plugin", "plugin")
     val pluginXml = myFixture.addFileToProject(
@@ -120,7 +139,9 @@ class ModuleNotRegisteredAsPluginContentInspectionTest : JavaCodeInsightFixtureT
   private fun registerContentModuleAndCheck(pluginXml: VirtualFile) {
     configureContentModuleXml()
     myFixture.launchAction(myFixture.findSingleIntention(FIX_TEXT))
-    myFixture.openFileInEditor(pluginXml)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.openFileInEditor(pluginXml)
+    }
     myFixture.checkResult(
       """
       <idea-plugin>

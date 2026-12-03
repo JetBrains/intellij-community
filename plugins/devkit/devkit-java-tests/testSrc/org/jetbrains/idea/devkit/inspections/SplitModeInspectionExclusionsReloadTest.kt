@@ -4,22 +4,32 @@ package org.jetbrains.idea.devkit.inspections
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.openapi.vfs.VfsUtilCore
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.inspections.remotedev.PROJECT_BASELINE_VERSION_RELATIVE_PATH
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeInspectionExclusionsService
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-internal class SplitModeInspectionExclusionsReloadTest : BasePlatformTestCase() {
+@TestApplication
+internal class SplitModeInspectionExclusionsReloadTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
+
+  @Test
   fun testQuickFixesContainOnlyBaselineByDefault() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     val fixes = SplitModeInspectionExclusionsService.getInstance(project).createCommonSuppressionQuickFixes()
 
-    Assert.assertEquals(
+    assertEquals(
       listOf("Bypass incremental Split Mode safe-push tests"),
       fixes.map { it.familyName },
     )
   }
 
+  @Test
   fun testBaselineVersionIncreasesExistingProjectFile() {
     val baselineVersionFile = createProjectResourceFile(
       project,
@@ -37,8 +47,8 @@ internal class SplitModeInspectionExclusionsReloadTest : BasePlatformTestCase() 
         SplitModeInspectionExclusionsService.getInstance(project).increaseProjectBaselineVersion()
       }
 
-      Assert.assertEquals(baselineVersionFile, updatedFile)
-      Assert.assertEquals(
+      assertEquals(baselineVersionFile, updatedFile)
+      assertEquals(
         """
           // The file carries the current project baseline version for Split Mode Compatibility safe-push checks.
           // Increase currentProjectBaselineVersion only when incremental Split Mode Compatibility tests incorrectly

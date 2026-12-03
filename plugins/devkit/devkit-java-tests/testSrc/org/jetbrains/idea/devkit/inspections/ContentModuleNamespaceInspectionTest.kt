@@ -1,21 +1,34 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.module.PluginModuleType
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class ContentModuleNamespaceInspectionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(ContentModuleNamespaceInspection())
   }
 
+  @Test
   fun `test report missing namespace for public module`() {
     addModule("com.example.publicmodule")
     myFixture.addXmlFile("com.example.publicmodule/com.example.publicmodule.xml", """
@@ -39,6 +52,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test report missing namespace for internal module`() {
     addModule("com.example.internalmodule")
     myFixture.addXmlFile("com.example.internalmodule/com.example.internalmodule.xml", """
@@ -62,6 +76,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report missing namespace for explicitly private module`() {
     addModule("com.example.privatemodule")
     myFixture.addXmlFile("com.example.privatemodule/com.example.privatemodule.xml", """
@@ -79,6 +94,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report missing namespace for implicitly private module`() {
     addModule("com.example.privatemodule")
     myFixture.addXmlFile("com.example.privatemodule/com.example.privatemodule.xml", """
@@ -96,6 +112,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test report invalid namespace too short`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -106,6 +123,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test report invalid namespace too long`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -116,6 +134,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test report invalid namespace with invalid characters`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -126,6 +145,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test report invalid namespace starting with underscore`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -136,6 +156,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test report invalid namespace with consecutive underscores`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -146,6 +167,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report valid namespace simple`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -156,6 +178,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report valid namespace with underscores`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -166,6 +189,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report valid namespace with hyphens`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -176,6 +200,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report valid namespace with numbers`() {
     val testedFile = myFixture.addXmlFile("plugin.xml", """
       <idea-plugin>
@@ -186,6 +211,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test allow different namespaces`() {
     addModule("com.example.module1")
     addModule("com.example.module2")
@@ -211,6 +237,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test allow modules with namespace and without namespace`() {
     addModule("com.example.module1")
     addModule("com.example.module2")
@@ -236,6 +263,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report matching namespaces between content elements`() {
     addModule("com.example.module1")
     addModule("com.example.module2")
@@ -261,6 +289,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report when both namespaces are empty`() {
     addModule("com.example.module1")
     addModule("com.example.module2")
@@ -286,6 +315,7 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test mixed visibility modules in same content`() {
     addModule("com.example.privatemodule")
     addModule("com.example.publicmodule")
@@ -319,17 +349,23 @@ class ContentModuleNamespaceInspectionTest : JavaCodeInsightFixtureTestCase() {
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    }
   }
 }
 
-class ContentModuleNamespaceInspectionFixTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class ContentModuleNamespaceInspectionFixTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(ContentModuleNamespaceInspection())
   }
 
+  @Test
   fun `test add namespace fix in IntelliJ project`() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     addModule("com.example.publicmodule")
@@ -357,6 +393,7 @@ class ContentModuleNamespaceInspectionFixTest : JavaCodeInsightFixtureTestCase()
     )
   }
 
+  @Test
   fun `test add namespace fix in a regular plugin project`() {
     addModule("com.example.publicmodule")
     myFixture.addXmlFile("com.example.publicmodule/com.example.publicmodule.xml", """
@@ -400,7 +437,9 @@ class ContentModuleNamespaceInspectionFixTest : JavaCodeInsightFixtureTestCase()
     val testedFile = myFixture.addXmlFile("plugin.xml", before)
     myFixture.configureFromExistingVirtualFile(testedFile.virtualFile)
     val intention = myFixture.findSingleIntention(intentionName)
-    myFixture.checkPreviewAndLaunchAction(intention)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(intention)
+    }
     myFixture.checkResult(after, true)
   }
 }

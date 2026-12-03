@@ -4,7 +4,7 @@ package org.jetbrains.idea.devkit.inspections.path
 import com.intellij.java.analysis.JavaAnalysisBundle
 import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_17
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_17
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers

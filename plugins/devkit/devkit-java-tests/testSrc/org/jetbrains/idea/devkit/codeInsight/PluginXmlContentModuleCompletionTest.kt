@@ -2,21 +2,29 @@
 package org.jetbrains.idea.devkit.codeInsight
 
 import com.intellij.codeInsight.lookup.LookupElement
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.ObjectArrayAssert
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootProperties
 import org.jetbrains.jps.model.java.JavaResourceRootType
+import org.junit.jupiter.api.Test
 
-class PluginXmlContentModuleCompletionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class PluginXmlContentModuleCompletionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
 
+  @Test
   fun `test should complete modules in plugin content`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.module1",
@@ -58,6 +66,7 @@ class PluginXmlContentModuleCompletionTest : JavaCodeInsightFixtureTestCase() {
       )
   }
 
+  @Test
   fun `test should complete modules in plugin content Gradle module structure`() {
     myFixture.addModule("SplitPlugin", "split-plugin")
 
@@ -118,6 +127,7 @@ class PluginXmlContentModuleCompletionTest : JavaCodeInsightFixtureTestCase() {
       )
   }
 
+  @Test
   fun `test should complete modules in plugin content Gradle module structure with dots in project name`() {
     myFixture.addModule("modular_plugin", "modular-plugin")
 
@@ -175,6 +185,7 @@ class PluginXmlContentModuleCompletionTest : JavaCodeInsightFixtureTestCase() {
       )
   }
 
+  @Test
   fun `test should complete modules in plugin content from single-file resource roots`() {
     val module = myFixture.addModule("com.example.module", "com.example.module")
     myFixture.addSingleFileResourceRoot(
@@ -217,6 +228,7 @@ class PluginXmlContentModuleCompletionTest : JavaCodeInsightFixtureTestCase() {
       )
   }
 
+  @Test
   fun `test should complete modules in plugin content Gradle module structure with single-file resource root`() {
     myFixture.addModule("SplitPlugin", "split-plugin")
     myFixture.addModule("SplitPlugin.frontend", "split-plugin/frontend")

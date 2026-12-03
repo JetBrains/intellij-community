@@ -23,7 +23,9 @@ import com.intellij.lang.properties.ResourceBundleManager;
 import com.intellij.lang.properties.psi.PropertiesFile;
 import com.intellij.notification.impl.NotificationGroupEP;
 import com.intellij.openapi.actionSystem.AnAction;
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.extensions.LoadingOrder;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -31,23 +33,23 @@ import com.intellij.openapi.module.JavaModuleType;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.project.IntelliJProjectUtil;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
-import com.intellij.openapi.roots.SourceFolder;
-import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.RecursionManager;
-import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.ElementDescriptionUtil;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiPolyVariantReference;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TestDataPath;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.TempDirTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.components.JBList;
 import com.intellij.usageView.UsageViewNodeTextLocation;
 import com.intellij.usageView.UsageViewTypeLocation;
@@ -58,109 +60,125 @@ import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.idea.devkit.DevkitJavaTestsUtil;
 import org.jetbrains.idea.devkit.inspections.PluginXmlDomInspection;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
-@TestDataPath("$CONTENT_ROOT/testData/codeInsight")
-public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
-  private TempDirTestFixture myTempDirFixture;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+@TestDataPath("$CONTENT_ROOT/testData/codeInsight")
+@TestApplication
+public class PluginXmlFunctionalTest {
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaModuleCodeInsightFixture(PathManager.getHomePath() + DevkitJavaTestsUtil.TESTDATA_PATH + "codeInsight", true, moduleBuilder -> {
+      var annotationsJar = PathUtil.getJarPathForClass(ApiStatus.class);
+      moduleBuilder.addLibrary("annotations", annotationsJar);
+      var platformUtilJar = PathUtil.getJarPathForClass(XCollection.class);
+      moduleBuilder.addLibrary("platform-util", platformUtilJar);
+      var platformIdeJar = PathUtil.getJarPathForClass(JBList.class);
+      moduleBuilder.addLibrary("platform-ide", platformIdeJar);
+      var platformIdeImplJar = PathUtil.getJarPathForClass(ITNReporter.class);
+      moduleBuilder.addLibrary("platform-ide-impl", platformIdeImplJar);
+      var platformIdeCore = PathUtil.getJarPathForClass(Configurable.class);
+      moduleBuilder.addLibrary("platform-ide-core", platformIdeCore);
+      var platformIdeCoreImpl = PathUtil.getJarPathForClass(NotificationGroupEP.class);
+      moduleBuilder.addLibrary("platform-ide-core-impl", platformIdeCoreImpl);
+      var platformAnalysisJar = PathUtil.getJarPathForClass(LocalInspectionEP.class);
+      moduleBuilder.addLibrary("platform-analysis", platformAnalysisJar);
+      var platformCore = PathUtil.getJarPathForClass(LanguageExtensionPoint.class);
+      moduleBuilder.addLibrary("platform-core", platformCore);
+      var platformEditorJar = PathUtil.getJarPathForClass(AnAction.class);
+      moduleBuilder.addLibrary("platform-editor", platformEditorJar);
+      var platformUiUtilJar = PathUtil.getJarPathForClass(AllIcons.class);
+      moduleBuilder.addLibrary("platform-util-ui", platformUiUtilJar);
+      var langApiJar = PathUtil.getJarPathForClass(InlayHintsProviderExtensionBean.class);
+      moduleBuilder.addLibrary("lang-api", langApiJar);
+    });
+
+  private TempDirTestFixture myTempDirFixture;
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) throws Exception {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myTempDirFixture = IdeaTestFixtureFactory.getFixtureFactory().createTempDirTestFixture();
     myTempDirFixture.setUp();
     myFixture.enableInspections(new PluginXmlDomInspection(), new XmlUnresolvedReferenceInspection());
-    RecursionManager.assertOnRecursionPrevention(getTestRootDisposable());
+    RecursionManager.assertOnRecursionPrevention(myFixture.getTestRootDisposable());
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
+  @AfterEach
+  void tearDown() throws Exception {
+    if (myTempDirFixture != null) {
       myTempDirFixture.tearDown();
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myTempDirFixture = null;
-      super.tearDown();
-    }
-  }
-
-  @Override
-  protected String getBasePath() {
-    return DevkitJavaTestsUtil.TESTDATA_PATH + "codeInsight";
-  }
-
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) throws Exception {
-    var annotationsJar = PathUtil.getJarPathForClass(ApiStatus.class);
-    moduleBuilder.addLibrary("annotations", annotationsJar);
-    var platformUtilJar = PathUtil.getJarPathForClass(XCollection.class);
-    moduleBuilder.addLibrary("platform-util", platformUtilJar);
-    var platformIdeJar = PathUtil.getJarPathForClass(JBList.class);
-    moduleBuilder.addLibrary("platform-ide", platformIdeJar);
-    var platformIdeImplJar = PathUtil.getJarPathForClass(ITNReporter.class);
-    moduleBuilder.addLibrary("platform-ide-impl", platformIdeImplJar);
-    var platformIdeCore = PathUtil.getJarPathForClass(Configurable.class);
-    moduleBuilder.addLibrary("platform-ide-core", platformIdeCore);
-    var platformIdeCoreImpl = PathUtil.getJarPathForClass(NotificationGroupEP.class);
-    moduleBuilder.addLibrary("platform-ide-core-impl", platformIdeCoreImpl);
-    var platformAnalysisJar = PathUtil.getJarPathForClass(LocalInspectionEP.class);
-    moduleBuilder.addLibrary("platform-analysis", platformAnalysisJar);
-    var platformCore = PathUtil.getJarPathForClass(LanguageExtensionPoint.class);
-    moduleBuilder.addLibrary("platform-core", platformCore);
-    var platformEditorJar = PathUtil.getJarPathForClass(AnAction.class);
-    moduleBuilder.addLibrary("platform-editor", platformEditorJar);
-    var platformUiUtilJar = PathUtil.getJarPathForClass(AllIcons.class);
-    moduleBuilder.addLibrary("platform-util-ui", platformUiUtilJar);
-    var langApiJar = PathUtil.getJarPathForClass(InlayHintsProviderExtensionBean.class);
-    moduleBuilder.addLibrary("lang-api", langApiJar);
   }
 
   // Gradle-like setup, but JBList not in Library
+  @Test
   public void testListenerUnresolvedTargetPlatform() {
     doHighlightingTest("ListenersUnresolvedTargetPlatform.xml");
   }
 
+  @Test
   public void testExtensionI18n() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(myFixture.getProject(), true);
     doHighlightingTest("extensionI18n.xml", "MyBundle.properties", "AnotherBundle.properties");
   }
 
+  @Test
   public void testResourceBundleResolvesAfterBundleAdded() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("plugin.xml", "<idea-plugin><resource-bundle>messages.Late<caret>Bundle</resource-bundle></idea-plugin>");
     var reference = (PsiPolyVariantReference)myFixture.getReferenceAtCaretPositionWithAssertion();
-    assertEmpty(reference.multiResolve(false));
+    ReadAction.runBlocking(() -> assertThat(reference.multiResolve(false)).isEmpty());
 
     myFixture.addFileToProject("messages/LateBundle.properties", "key=value");
-    assertSize(1, reference.multiResolve(false));
+    ReadAction.runBlocking(() -> assertEquals(1, reference.multiResolve(false).length));
   }
 
+  @Test
   public void testResourceBundleResolvesAfterBundlesCombined() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PropertiesFile first = PropertiesImplUtil.getPropertiesFile(myFixture.addFileToProject("messages/First.properties", "key=value"));
     PropertiesFile second = PropertiesImplUtil.getPropertiesFile(myFixture.addFileToProject("messages/Second.properties", "key=value"));
     myFixture.configureByText("plugin.xml", "<idea-plugin><resource-bundle>messages.Comb<caret>ined</resource-bundle></idea-plugin>");
     var reference = (PsiPolyVariantReference)myFixture.getReferenceAtCaretPositionWithAssertion();
-    assertEmpty(reference.multiResolve(false));
+    ReadAction.runBlocking(() -> assertThat(reference.multiResolve(false)).isEmpty());
 
-    ResourceBundleManager manager = ResourceBundleManager.getInstance(getProject());
+    ResourceBundleManager manager = ResourceBundleManager.getInstance(myFixture.getProject());
     manager.combineToResourceBundle(List.of(first, second), "Combined");
-    assertSize(2, reference.multiResolve(false));
+    ReadAction.runBlocking(() -> assertEquals(2, reference.multiResolve(false).length));
 
-    manager.dissociateResourceBundle(first.getResourceBundle());
-    assertEmpty(reference.multiResolve(false));
+    EdtTestUtil.runInEdtAndWait(() -> manager.dissociateResourceBundle(first.getResourceBundle()));
+    ReadAction.runBlocking(() -> assertThat(reference.multiResolve(false)).isEmpty());
   }
 
+  @Test
   public void testMessageBundleViaIncluding() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyFileToProject("messageBundleIncluding.xml", "META-INF/messageBundleIncluding.xml");
     myFixture.copyFileToProject("messageBundleViaIncluding.xml", "META-INF/messageBundleViaIncluding.xml");
     doHighlightingTest("META-INF/messageBundleViaIncluding.xml", "MyBundle.properties");
   }
 
+  @Test
   public void testExtensionsHighlighting() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     var root = "idea_core";
     addPluginXml(root, """
           <id>com.intellij</id>
@@ -285,6 +303,7 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("ExtensionsHighlighting-via-depends.xml");
   }
 
+  @Test
   public void testTechnologyInstallPluginIds() {
     addPluginXml("resolvedPlugin", """
           <id>com.resolved.plugin</id>
@@ -293,17 +312,21 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("technologyInstallPluginIds.xml");
   }
 
+  @Test
   public void testTechnologyInstallPluginIdsCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addPluginXml("resolvedPlugin", """
           <id>com.resolved.plugin</id>
       """
     );
     myFixture.configureByFile("technologyInstallPluginIdsCompletion.xml");
     myFixture.completeBasic();
-    assertContainsElements(myFixture.getLookupElementStrings(), "com.resolved.plugin");
+    assertThat(myFixture.getLookupElementStrings()).contains("com.resolved.plugin");
   }
 
+  @Test
   public void testExtensionsDependencies() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addExtensionsModule("ExtensionsDependencies-module");
 
     var contentFile = addExtensionsModule("ExtensionsDependencies-content");
@@ -322,7 +345,9 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest();
   }
 
+  @Test
   public void testExtensionsInheritDependenciesThroughXInclude() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addPluginXml("q", """
       <id>q</id>
       <extensionPoints>
@@ -343,15 +368,18 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
         </extensions>
       </idea-plugin>
       """);
-    ApplicationManager.getApplication().runWriteAction(
-      (Computable<SourceFolder>)() -> PsiTestUtil.addSourceContentToRoots(getModule(), myTempDirFixture.getFile("main"))
+    VirtualFile sourceContentRoot = myTempDirFixture.getFile("main");
+    WriteAction.computeAndWait(
+      () -> PsiTestUtil.addSourceContentToRoots(myFixture.getModule(), sourceContentRoot)
     );
 
     myFixture.configureFromExistingVirtualFile(extraFile);
     doHighlightingTest();
   }
 
+  @Test
   public void testExtensionsInheritDependenciesAfterXIncludeIsAdded() throws IOException {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addPluginXml("q", """
       <id>q</id>
       <extensionPoints>
@@ -371,30 +399,32 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
         </extensions>
       </idea-plugin>
       """);
-    ApplicationManager.getApplication().runWriteAction(
-      (Computable<SourceFolder>)() -> PsiTestUtil.addSourceContentToRoots(getModule(), myTempDirFixture.getFile("main"))
+    VirtualFile sourceContentRoot = myTempDirFixture.getFile("main");
+    WriteAction.computeAndWait(
+      () -> PsiTestUtil.addSourceContentToRoots(myFixture.getModule(), sourceContentRoot)
     );
 
     myFixture.configureFromExistingVirtualFile(extraFile);
     assertTrue(ContainerUtil.exists(myFixture.doHighlighting(), info -> "Missing dependency declaration for using extension point 'q.ep'".equals(info.getDescription())));
 
-    var document = FileDocumentManager.getInstance().getDocument(pluginXml);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+    var document = ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(pluginXml));
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
       document.insertString(document.getText().indexOf("</idea-plugin>"), "  <xi:include href=\"extra.xml\"/>\n");
-      PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+      PsiDocumentManager.getInstance(myFixture.getProject()).commitDocument(document);
     });
 
     doHighlightingTest();
   }
 
   private VirtualFile addExtensionsModule(String name) {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     try {
       var moduleDescriptorFilename = name + ".xml";
       var moduleRoot = myFixture.getTempDirFixture().findOrCreateDir(name);
       var file = myFixture.copyFileToProject(moduleDescriptorFilename, "/" + name + "/" + moduleDescriptorFilename);
-      var dependencyModule = PsiTestUtil.addModule(getProject(), JavaModuleType.getModuleType(), name, moduleRoot);
+      var dependencyModule = PsiTestUtil.addModule(myFixture.getProject(), JavaModuleType.getModuleType(), name, moduleRoot);
       ModuleRootModificationUtil.setModuleSdk(dependencyModule, IdeaTestUtil.getMockJdk17());
-      ModuleRootModificationUtil.addDependency(getModule(), dependencyModule);
+      ModuleRootModificationUtil.addDependency(myFixture.getModule(), dependencyModule);
       return file;
     }
     catch (IOException e) {
@@ -402,7 +432,9 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void testDependsHighlighting() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     var root = "idea_core";
     addPluginXml(root, """
           <id>com.intellij</id>
@@ -420,17 +452,21 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     myFixture.checkHighlighting(true, false, false);
   }
 
+  @Test
   public void testDependsConfigFileCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyFileToProject("ExtensionsHighlighting.xml", "META-INF/used.xml");
     myFixture.copyFileToProject("ExtensionsHighlighting.xml", "META-INF/optional.xml");
     myFixture.copyFileToProject("ExtensionsHighlighting.xml", "META-INF/optional2.xml");
     configureByFile();
 
     myFixture.completeBasic();
-    assertSameElements(myFixture.getLookupElementStrings(), "optional.xml", "optional2.xml");
+    assertThat(myFixture.getLookupElementStrings()).containsExactlyInAnyOrder("optional.xml", "optional2.xml");
   }
 
+  @Test
   public void testDependsCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addPluginXml("platform", """
           <id>com.intellij</id>
           <module value="com.intellij.modules.vcs"/>
@@ -446,43 +482,47 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     configureByFile();
 
     myFixture.completeBasic();
-    assertContainsElements(
-      myFixture.getLookupElementStrings(),
-      "com.intellij.modules.vcs",
-      "com.intellij.modules.lang", "com.intellij.modules.lang.another",
-      "com.intellij.custom",
-      "com.intellij.modules.os.mac", "com.intellij.modules.os.windows"
-    );
+    assertThat(myFixture.getLookupElementStrings()).contains("com.intellij.modules.vcs", "com.intellij.modules.lang", "com.intellij.modules.lang.another", "com.intellij.custom", "com.intellij.modules.os.mac", "com.intellij.modules.os.windows");
   }
 
   private void configureByFile() {
-    myFixture.configureFromExistingVirtualFile(myFixture.copyFileToProject(getTestName(false) + ".xml", "META-INF/plugin.xml"));
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureFromExistingVirtualFile(myFixture.copyFileToProject(PlatformTestUtil.getTestName(testMethodName, false) + ".xml", "META-INF/plugin.xml"));
   }
 
+  @Test
   public void testExtensionQualifiedName() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class MyRunnable implements java.lang.Runnable {}");
     configureByFile();
     myFixture.checkHighlighting(false, false, false);
   }
 
+  @Test
   public void testExtensionQualifiedNameUnnecessaryDeclaration() {
     doHighlightingTest("ExtensionQualifiedNameUnnecessaryDeclaration.xml");
   }
 
+  @Test
   public void testInnerClassReferenceHighlighting() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class Foo { public static class Fubar {} }");
     myFixture.testHighlighting("innerClassReferenceHighlighting.xml");
   }
 
+  @Test
   public void testInnerClassCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class Foo { public static class Fubar {} }");
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.completeBasic();
     myFixture.type('\n');
-    myFixture.checkResultByFile(getTestName(false) + "_after.xml");
+    myFixture.checkResultByFile(PlatformTestUtil.getTestName(testMethodName, false) + "_after.xml");
   }
 
+  @Test
   public void testInnerClassCompletionInService() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addPluginXml("idea_core", """
           <id>com.intellij</id>
           <extensionPoints>
@@ -497,20 +537,24 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
       public class MyServiceDescriptor { @Attribute public String serviceImplementation; }"""
     );
     myFixture.addClass("package foo; public class Foo { public static class Fubar {} }");
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.completeBasic();
     myFixture.type('\n');
-    myFixture.checkResultByFile(getTestName(false) + "_after.xml");
+    myFixture.checkResultByFile(PlatformTestUtil.getTestName(testMethodName, false) + "_after.xml");
   }
 
+  @Test
   public void testInnerClassSmartCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class Foo { public static class Fubar extends Foo {} }");
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.complete(CompletionType.SMART);
-    myFixture.checkResultByFile(getTestName(false) + "_after.xml");
+    myFixture.checkResultByFile(PlatformTestUtil.getTestName(testMethodName, false) + "_after.xml");
   }
 
+  @Test
   public void testResolveExtensionsFromDependentDescriptor() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addPluginXml("xxx", """
           <id>com.intellij.xxx</id>
           <extensionPoints>
@@ -519,20 +563,23 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
       """
     );
 
-    myFixture.copyFileToProject(getTestName(false) + "_main.xml", "META-INF/plugin.xml");
-    myFixture.configureFromExistingVirtualFile(myFixture.copyFileToProject(getTestName(false) + "_dependent.xml", "META-INF/dep.xml"));
-    ApplicationManager.getApplication().runWriteAction(
-      (Computable<SourceFolder>)() -> PsiTestUtil.addSourceContentToRoots(getModule(), myTempDirFixture.getFile(""))
+    myFixture.copyFileToProject(PlatformTestUtil.getTestName(testMethodName, false) + "_main.xml", "META-INF/plugin.xml");
+    myFixture.configureFromExistingVirtualFile(myFixture.copyFileToProject(PlatformTestUtil.getTestName(testMethodName, false) + "_dependent.xml", "META-INF/dep.xml"));
+    VirtualFile sourceContentRoot = myTempDirFixture.getFile("");
+    WriteAction.computeAndWait(
+      () -> PsiTestUtil.addSourceContentToRoots(myFixture.getModule(), sourceContentRoot)
     );
 
     myFixture.checkHighlighting(false, false, false);
   }
 
   private void addPluginXml(String root, @Language("HTML") String text) {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     try {
       myTempDirFixture.createFile(root + "/META-INF/plugin.xml", "<idea-plugin>" + text + "</idea-plugin>");
-      ApplicationManager.getApplication().runWriteAction(
-        (ThrowableComputable<SourceFolder, RuntimeException>)() -> PsiTestUtil.addSourceContentToRoots(getModule(), myTempDirFixture.getFile(root))
+      VirtualFile rootDir = myTempDirFixture.getFile(root);
+      WriteAction.computeAndWait(
+        () -> PsiTestUtil.addSourceContentToRoots(myFixture.getModule(), rootDir)
       );
     }
     catch (IOException e) {
@@ -540,85 +587,103 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     }
   }
 
+  @Test
   public void testNoWordCompletionInClassPlaces() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class FooFooFooFooFoo { }");
     myFixture.addClass("package foo; public interface ExtIntf { }");
 
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.completeBasic();
     myFixture.type('\'');
-    myFixture.checkResultByFile(getTestName(false) + "_after.xml");
+    myFixture.checkResultByFile(PlatformTestUtil.getTestName(testMethodName, false) + "_after.xml");
   }
 
+  @Test
   public void testNoClassCompletionOutsideJavaReferences() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class FooFooFooFooFoo { }");
 
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.completeBasic();
-    myFixture.checkResultByFile(getTestName(false) + "_after.xml");
+    myFixture.checkResultByFile(PlatformTestUtil.getTestName(testMethodName, false) + "_after.xml");
   }
 
+  @Test
   public void testShowPackagesInActionClass() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo.bar; public class BarAction extends com.intellij.openapi.actionSystem.AnAction { }");
     myFixture.addClass("package foo.goo; public class GooAction extends com.intellij.openapi.actionSystem.AnAction { }");
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.completeBasic();
-    assertSameElements(myFixture.getLookupElementStrings(), "bar", "goo");
+    assertThat(myFixture.getLookupElementStrings()).containsExactlyInAnyOrder("bar", "goo");
     assertNotNull(
-      toString(myFixture.getLookup().getAdvertisements()),
       ContainerUtil.find(
         myFixture.getLookup().getAdvertisements(),
         it -> it.contains("to see inheritors of com.intellij.openapi.actionSystem.AnAction")
-      )
+      ),
+      String.valueOf(myFixture.getLookup().getAdvertisements())
     );
   }
 
+  @Test
   public void testShowAnActionInheritorsOnSmartCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo.bar; public class BarAction extends com.intellij.openapi.actionSystem.AnAction { }");
     myFixture.addClass("package foo.goo; public class GooAction extends com.intellij.openapi.actionSystem.AnAction { }");
     myFixture.addClass("package another.goo; public class AnotherAction extends com.intellij.openapi.actionSystem.AnAction { }");
-    myFixture.configureByFile(getTestName(false) + ".xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".xml");
     myFixture.complete(CompletionType.SMART);
-    assertSameElements(myFixture.getLookupElementStrings(), List.of("foo.bar.BarAction", "foo.goo.GooAction"));
+    assertThat(myFixture.getLookupElementStrings()).containsExactlyInAnyOrderElementsOf(List.of("foo.bar.BarAction", "foo.goo.GooAction"));
     assertNull(
-      toString(myFixture.getLookup().getAdvertisements()),
       ContainerUtil.find(
         myFixture.getLookup().getAdvertisements(),
         it -> it.contains("to see inheritors of com.intellij.openapi.actionSystem.AnAction")
-      )
+      ),
+      String.valueOf(myFixture.getLookup().getAdvertisements())
     );
   }
 
+  @Test
   public void testExtensionsSpecifyDefaultExtensionNs() {
     doHighlightingTest("extensionsSpecifyDefaultExtensionNs.xml");
   }
 
+  @Test
   public void testDeprecatedExtensionAttribute() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(DeprecatedClassUsageInspection.class);
     doHighlightingTest("deprecatedExtensionAttribute.xml", "MyExtBean.java");
   }
 
+  @Test
   public void testDeprecatedAttributes() {
     doHighlightingTest("deprecatedAttributes.xml");
   }
 
+  @Test
   public void testExtensionAttributeDeclaredUsingAccessors() {
     doHighlightingTest("extensionAttributeWithAccessors.xml", "ExtBeanWithAccessors.java");
   }
 
+  @Test
   public void testExtensionWithInnerTags() {
     doHighlightingTest("extensionWithInnerTags.xml", "ExtBeanWithInnerTags.java");
   }
 
+  @Test
   public void testExtensionBeanWithDefaultValuesInAnnotations() {
     doHighlightingTest("extensionWithDefaultValuesInAnnotations.xml", "ExtBeanWithDefaultValuesInAnnotations.java");
   }
 
+  @Test
   public void testExtensionDefinesWithAttributeViaAnnotation() {
     doHighlightingTest("extensionDefinesWithAttributeViaAnnotation.xml", "ExtensionDefinesWithAttributeViaAnnotation.java");
   }
 
+  @Test
   public void testExtensionDefinesWithAttributeViaAnnotationCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyFileToProject("ExtensionDefinesWithAttributeViaAnnotation.java");
     myFixture.testCompletionVariants(
       "extensionDefinesWithAttributeViaAnnotation-completion.xml",
@@ -626,11 +691,14 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     );
   }
 
+  @Test
   public void testExtensionDefinesWithTagViaAnnotation() {
     doHighlightingTest("extensionDefinesWithTagViaAnnotation.xml", "ExtensionDefinesWithTagViaAnnotation.java");
   }
 
+  @Test
   public void testExtensionDefinesWithTagViaAnnotationCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyFileToProject("ExtensionDefinesWithTagViaAnnotation.java");
     myFixture.testCompletionVariants(
       "extensionDefinesWithTagViaAnnotation-completion.xml",
@@ -638,17 +706,23 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     );
   }
 
+  @Test
   public void testActionExtensionPointAttributeHighlighting() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo.bar; public class BarAction extends com.intellij.openapi.actionSystem.AnAction { }");
     doHighlightingTest("actionExtensionPointAttribute.xml", "MyActionAttributeEPBean.java");
   }
 
+  @Test
   public void testLanguageAttributeHighlighting() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguage.java"));
     doHighlightingTest("languageAttribute.xml", "MyLanguageAttributeEPBean.java");
   }
 
+  @Test
   public void testLanguageAttributeCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguage.java"));
     myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguageAttributeEPBean.java"));
     myFixture.configureByFile("languageAttribute.xml");
@@ -658,7 +732,9 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     assertLookupElement(lookupElements, "MyLanguageID", null, "MyLanguage");
   }
 
+  @Test
   public void testIconAttribute() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("package foo; public class FooAction extends com.intellij.openapi.actionSystem.AnAction { }");
 
     myFixture.enableInspections(DeprecatedClassUsageInspection.class);
@@ -666,22 +742,20 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("iconAttribute.xml", "MyIconAttributeEPBean.java");
   }
 
+  @Test
   public void testIconAttributeCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     addIconClasses();
     myFixture.configureByFile("iconAttributeCompletion.xml");
-    Registry.get("ide.completion.variant.limit").setValue("5000", getTestRootDisposable());
+    Registry.get("ide.completion.variant.limit").setValue("5000", myFixture.getTestRootDisposable());
     myFixture.completeBasic();
 
     var lookupElementStrings = myFixture.getLookupElementStrings();
-    assertContainsElements(
-      lookupElementStrings,
-      "AllIcons.Providers.Mysql",
-      "MyIcons.MyCustomIcon",
-      "my.FqnIcons.MyFqnIcon", "my.FqnIcons.Inner.MyInnerFqnIcon"
-    );
+    assertThat(lookupElementStrings).contains("AllIcons.Providers.Mysql", "MyIcons.MyCustomIcon", "my.FqnIcons.MyFqnIcon", "my.FqnIcons.Inner.MyInnerFqnIcon");
   }
 
   private void addIconClasses() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("""
       package icons;
       public final class MyIcons {
@@ -699,54 +773,69 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     );
   }
 
+  @Test
   public void testPluginWithModules() {
     doHighlightingTest("pluginWithModules.xml");
   }
 
+  @Test
   public void testPluginAttributes() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addFileToProject("com/intellij/package-info.java", "package com.intellij;");
     doHighlightingTest("pluginAttributes.xml");
   }
 
+  @Test
   public void testPluginWith99InUntilBuild() {
     doHighlightingTest("pluginWith99InUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWith9999InUntilBuild() {
     doHighlightingTest("pluginWith9999InUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWith9999InStrictUntilBuild() {
     doHighlightingTest("pluginWith9999InStrictUntilBuild.xml");
   }
 
+  @Test
   public void testPluginForOldIdeWith9999InUntilBuild() {
     doHighlightingTest("pluginForOldIdeWith9999InUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWith10000InUntilBuild() {
     doHighlightingTest("pluginWith10000InUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWithStarInUntilBuild() {
     doHighlightingTest("pluginWithStarInUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWithBranchNumberInUntilBuild() {
     doHighlightingTest("pluginWithBranchNumberInUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWithInvalidSinceUntilBuild() {
     doHighlightingTest("pluginWithInvalidSinceUntilBuild.xml");
   }
 
+  @Test
   public void testReplaceBigNumberInUntilBuildWithStarQuickFix() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile("pluginWithBigNumberInUntilBuild_before.xml");
     myFixture.launchAction(myFixture.findSingleIntention("Change 'until-build'"));
     myFixture.checkResultByFile("pluginWithBigNumberInUntilBuild_after.xml");
   }
 
+  @Test
   public void testPluginWithXInclude() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyFileToProject("pluginWithXInclude.xml", "META-INF/pluginWithXInclude.xml");
     myFixture.copyFileToProject("pluginWithXInclude-extensionPoints.xml", "META-INF/pluginWithXInclude-extensionPoints.xml");
     myFixture.copyFileToProject("pluginWithXInclude-extensionPointsWithModule.xml", "META-INF/pluginWithXInclude-extensionPointsWithModule.xml");
@@ -754,28 +843,35 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("META-INF/pluginWithXInclude.xml");
   }
 
+  @Test
   public void testPluginXmlInIdeaProjectWithoutVendor() {
     testHighlightingInIdeaProject("pluginWithoutVendor.xml");
   }
 
+  @Test
   public void testPluginXmlInIdeaProjectWithThirdPartyVendor() {
     testHighlightingInIdeaProject("pluginWithThirdPartyVendor.xml");
   }
 
+  @Test
   public void testPluginWithJetBrainsAsVendor() {
     testHighlightingInIdeaProject("pluginWithJetBrainsAsVendor.xml");
   }
 
+  @Test
   public void testPluginWithJetBrainsAndMeAsVendor() {
     testHighlightingInIdeaProject("pluginWithJetBrainsAndMeAsVendor.xml");
   }
 
+  @Test
   public void testPluginXmlInIdeaProjectWithAndroidId() {
     testHighlightingInIdeaProject("pluginWithAndroidIdVendor.xml");
   }
 
+  @Test
   public void testSpecifyJetBrainsAsVendorQuickFix() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(myFixture.getProject(), true);
     try {
       myFixture.configureByFile("pluginWithoutVendor_before.xml");
       var fix = myFixture.findSingleIntention("Specify JetBrains");
@@ -783,72 +879,93 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
       myFixture.checkResultByFile("pluginWithoutVendor_after.xml");
     }
     finally {
-      IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), false);
+      IntelliJProjectUtil.markAsIntelliJPlatformProject(myFixture.getProject(), false);
     }
   }
 
+  @Test
   public void testPluginWithoutVersion() {
     doHighlightingTest("pluginWithoutVersion.xml");
     testHighlightingInIdeaProject("pluginWithoutVersion.xml");
   }
 
+  @Test
   public void testOrderAttributeHighlighting() {
     doHighlightingTest("orderAttributeHighlighting.xml");
   }
 
   // separate tests for 'order' attribute completion because cannot test all cases with completeBasicAllCarets
 
+  @Test
   public void testOrderAttributeCompletionKeywordsInEmptyValue() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.testCompletionVariants(
-      getTestName(true) + ".xml",
+      PlatformTestUtil.getTestName(testMethodName, true) + ".xml",
       LoadingOrder.FIRST_STR, LoadingOrder.LAST_STR,
       LoadingOrder.BEFORE_STR.trim(), LoadingOrder.AFTER_STR.trim()
     );
   }
 
+  @Test
   public void testOrderAttributeCompletionBeforeKeyword() {
-    myFixture.testCompletion(getTestName(true) + ".xml", getTestName(true) + "_after.xml");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testCompletion(PlatformTestUtil.getTestName(testMethodName, true) + ".xml", PlatformTestUtil.getTestName(testMethodName, true) + "_after.xml");
   }
 
+  @Test
   public void testOrderAttributeCompletionKeywords() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     // no first/last because there's already 'first'
     myFixture.testCompletionVariants(
-      getTestName(true) + ".xml",
+      PlatformTestUtil.getTestName(testMethodName, true) + ".xml",
       LoadingOrder.BEFORE_STR.trim(), LoadingOrder.AFTER_STR.trim()
     );
   }
 
+  @Test
   public void testOrderAttributeCompletionIds() {
-    myFixture.testCompletionVariants(getTestName(true) + ".xml", "id1", "id2", "id3");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testCompletionVariants(PlatformTestUtil.getTestName(testMethodName, true) + ".xml", "id1", "id2", "id3");
   }
 
+  @Test
   public void testOrderAttributeCompletionIdsWithFirst() {
-    myFixture.testCompletionVariants(getTestName(true) + ".xml", "id1", "id2", "id3");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testCompletionVariants(PlatformTestUtil.getTestName(testMethodName, true) + ".xml", "id1", "id2", "id3");
   }
 
+  @Test
   public void testOrderAttributeCompletionFirstKeywordWithId() {
-    myFixture.testCompletion(getTestName(true) + ".xml", getTestName(true) + "_after.xml");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testCompletion(PlatformTestUtil.getTestName(testMethodName, true) + ".xml", PlatformTestUtil.getTestName(testMethodName, true) + "_after.xml");
   }
 
+  @Test
   public void testOrderAttributeCompletionLanguage() {
-    myFixture.testCompletionVariants(getTestName(true) + ".xml", "anyLanguage", "javaLanguage1", "withoutLanguage");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testCompletionVariants(PlatformTestUtil.getTestName(testMethodName, true) + ".xml", "anyLanguage", "javaLanguage1", "withoutLanguage");
   }
 
+  @Test
   public void testOrderAttributeCompletionFileType() {
-    myFixture.testCompletionVariants(getTestName(true) + ".xml", "javaFiletype1", "withoutFiletype");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testCompletionVariants(PlatformTestUtil.getTestName(testMethodName, true) + ".xml", "javaFiletype1", "withoutFiletype");
   }
 
   private void testHighlightingInIdeaProject(String path) {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(myFixture.getProject(), true);
     try {
       doHighlightingTest(path);
     }
     finally {
-      IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), false);
+      IntelliJProjectUtil.markAsIntelliJPlatformProject(myFixture.getProject(), false);
     }
   }
 
+  @Test
   public void testErrorHandlerExtensionInJetBrainsPlugin() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("""
       import com.intellij.openapi.diagnostic.ErrorReportSubmitter;
       public class MyErrorHandler extends ErrorReportSubmitter {}"""
@@ -856,7 +973,9 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("errorHandlerExtensionInJetBrainsPlugin.xml");
   }
 
+  @Test
   public void testErrorHandlerExtensionInNonJetBrainsPlugin() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.addClass("""
       import com.intellij.openapi.diagnostic.ErrorReportSubmitter;
       public class MyErrorHandler extends ErrorReportSubmitter {}"""
@@ -864,31 +983,43 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     doHighlightingTest("errorHandlerExtensionInNonJetBrainsPlugin.xml");
   }
 
+  @Test
   public void testExtensionPointPresentation() {
-    myFixture.configureByFile(getTestName(true) + ".xml");
-    var element = TargetElementUtil.findTargetElement(myFixture.getEditor(), TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED);
-    assertNotNull(element);
-    assertEquals("Extension Point", ElementDescriptionUtil.getElementDescription(element, UsageViewTypeLocation.INSTANCE));
-    assertEquals("Extension Point bar", ElementDescriptionUtil.getElementDescription(element, UsageViewNodeTextLocation.INSTANCE));
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, true) + ".xml");
+    ReadAction.runBlocking(() -> {
+      var element = TargetElementUtil.findTargetElement(myFixture.getEditor(), TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED);
+      assertNotNull(element);
+      assertEquals("Extension Point", ElementDescriptionUtil.getElementDescription(element, UsageViewTypeLocation.INSTANCE));
+      assertEquals("Extension Point bar", ElementDescriptionUtil.getElementDescription(element, UsageViewNodeTextLocation.INSTANCE));
+    });
   }
 
+  @Test
   public void testLoadForDefaultProject() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureByFile();
     myFixture.testHighlighting(true, true, true);
   }
 
+  @Test
   public void testSkipForDefaultProject() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureByFile();
     myFixture.testHighlighting(true, true, true);
   }
 
+  @Test
   public void testCreateRequiredAttribute() {
-    myFixture.configureByFile(getTestName(true) + ".xml");
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, true) + ".xml");
     myFixture.launchAction(myFixture.findSingleIntention("Define class attribute"));
-    myFixture.checkResultByFile(getTestName(true) + "_after.xml");
+    myFixture.checkResultByFile(PlatformTestUtil.getTestName(testMethodName, true) + "_after.xml");
   }
 
+  @Test
   public void testActionCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureByFile();
     myFixture.addClass("package foo.bar; public class BarAction extends com.intellij.openapi.actionSystem.AnAction { }");
     myFixture.copyFileToProject("ActionCompletionBundle.properties");
@@ -901,7 +1032,9 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     assertLookupElement(lookupElements, "actionId.missing.localized", null, null);
   }
 
+  @Test
   public void testActionOverrideTextPlaceCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureByFile();
     myFixture.addClass("public interface CustomPlaces { String CUSTOM=\"custom\"; }");
 
@@ -911,64 +1044,80 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     assertLookupElement(lookupElements, "custom", " (CUSTOM)", "CustomPlaces");
   }
 
+  @Test
   public void testActionOverrideTextPlaceResolve() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureByFile();
 
     var reference = myFixture.getReferenceAtCaretPositionWithAssertion();
-    var resolvedField = assertInstanceOf(reference.resolve(), PsiField.class);
+    var resolvedField = ReadAction.computeBlocking(() -> assertInstanceOf(PsiField.class, reference.resolve()));
     assertEquals("BOOKMARKS_VIEW_POPUP", resolvedField.getName());
   }
 
+  @Test
   public void testExtensionPointNameValidity() {
-    doHighlightingTestWithWeakWarnings(getTestName(true) + ".xml");
+    doHighlightingTestWithWeakWarnings(PlatformTestUtil.getTestName(testMethodName, true) + ".xml");
   }
 
+  @Test
   public void testExtensionPointValidity() {
-    doHighlightingTest(getTestName(true) + ".xml");
+    doHighlightingTest(PlatformTestUtil.getTestName(testMethodName, true) + ".xml");
   }
 
+  @Test
   public void testValuesMaxLengths() {
     doHighlightingTest("ValuesMaxLengths.xml");
   }
 
+  @Test
   public void testValuesRequiredOrInvalid() {
     doHighlightingTest("ValuesRequiredOrInvalid.xml");
   }
 
+  @Test
   public void testValuesTemplateTexts() {
     doHighlightingTest("ValuesTemplateTexts.xml");
   }
 
+  @Test
   public void testPluginWithSinceBuildGreaterThanUntilBuild() {
     doHighlightingTest("pluginWithSinceBuildGreaterThanUntilBuild.xml");
   }
 
+  @Test
   public void testPluginWithSinceBuildGreaterThanStrictUntilBuild() {
     doHighlightingTest("pluginWithSinceBuildGreaterThanStrictUntilBuild.xml");
   }
 
+  @Test
   public void testProductDescriptor() {
     doHighlightingTest("productDescriptor.xml");
   }
 
+  @Test
   public void testProductDescriptorWithPlaceholders() {
     doHighlightingTest("productDescriptorWithPlaceholders.xml");
   }
 
+  @Test
   public void testProductDescriptorInvalid() {
     doHighlightingTest("productDescriptorInvalid.xml");
   }
 
+  @Test
   public void testRedundantComponentInterfaceClass() {
     doHighlightingTest("redundantComponentInterfaceClass.xml");
   }
 
+  @Test
   public void testDeprecatedImplementationDetailAttribute() {
     doHighlightingTest("deprecatedImplementationDetail.xml");
   }
 
+  @Test
   public void testInsertHandlerForClassAttributeInvokesSmartCompletionWhenTagCompleted() {
-    TemplateManagerImpl.setTemplateTesting(getTestRootDisposable());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    TemplateManagerImpl.setTemplateTesting(myFixture.getTestRootDisposable());
     myFixture.configureByText(
       "plugin.xml",
       //language=XML
@@ -987,15 +1136,16 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     var testEpLookupElement = completeEpAndGetLookupElement("testEp");
 
     myFixture.getLookup().setCurrentItem(testEpLookupElement);
-    myFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR);
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR));
 
     assertSmartCompletionInvoked();
   }
 
   private LookupElement completeEpAndGetLookupElement(@SuppressWarnings("SameParameterValue") String completedLookupString) {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     var elements = myFixture.completeBasic();
     assertNotNull(elements);
-    assertTrue("Should have completion elements", elements.length > 0);
+    assertTrue(elements.length > 0, "Should have completion elements");
 
     var lookupElement = (LookupElement)null;
     for (var element : elements) {
@@ -1004,16 +1154,17 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
         break;
       }
     }
-    assertNotNull("Should find the '" + completedLookupString + "' item in completion", lookupElement);
+    assertNotNull(lookupElement, "Should find the '" + completedLookupString + "' item in completion");
     return lookupElement;
   }
 
   private void assertSmartCompletionInvoked() {
-    var activeTemplate = TemplateManager.getInstance(getProject()).getActiveTemplate(myFixture.getEditor());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    var activeTemplate = TemplateManager.getInstance(myFixture.getProject()).getActiveTemplate(myFixture.getEditor());
     var variables = activeTemplate.getVariables();
-    assertSize(1, variables);
+    assertEquals(1, variables.size());
     var expression = variables.getFirst().getExpression();
-    assertInstanceOf(expression, (MacroCallNode.class));
+    assertInstanceOf((MacroCallNode.class), expression);
     var macro = ((MacroCallNode)expression).getMacro();
     if (!(macro instanceof CompleteSmartMacro)) {
       fail("Expected CompleteSmartMacro, got " + macro);
@@ -1021,19 +1172,21 @@ public class PluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
   }
 
   private void doHighlightingTest(String... filePaths) {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.testHighlighting(true, false, false, filePaths);
   }
 
   private void doHighlightingTestWithWeakWarnings(String... filePaths) {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.testHighlighting(true, false, true, filePaths);
   }
 
   private static void assertLookupElement(LookupElement[] variants, String lookupText, String tailText, String typeText) {
     var lookupElement = ContainerUtil.find(variants, it -> lookupText.equals(it.getLookupString()));
-    assertNotNull(toString(variants, "\n"), lookupElement);
+    assertNotNull(lookupElement, Arrays.toString(variants));
 
     var presentation = new LookupElementPresentation();
-    lookupElement.renderElement(presentation);
+    ReadAction.runBlocking(() -> lookupElement.renderElement(presentation));
 
     assertEquals(lookupText, presentation.getItemText());
     assertEquals(tailText, presentation.getTailText());

@@ -39,7 +39,7 @@ class IncorrectCancellationExceptionHandlingFixTest {
   @Test
   fun testInsertRethrowHelperInPceCatch(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      DevKitInspectionFixTestBase.doTest(myFixture,
+      LightDevKitInspectionFixture.doFixTest(myFixture,
                                          DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"),
                                          "java", myFixture.getTestName(false))
     }
@@ -48,7 +48,7 @@ class IncorrectCancellationExceptionHandlingFixTest {
   @Test
   fun testRemoveLoggingStatement(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      DevKitInspectionFixTestBase.doTest(myFixture, DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"),
+      LightDevKitInspectionFixture.doFixTest(myFixture, DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"),
                                          "java", myFixture.getTestName(false))
     }
   }
@@ -56,7 +56,7 @@ class IncorrectCancellationExceptionHandlingFixTest {
   @Test
   fun testInsertRethrowHelperInBroadCatch(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      DevKitInspectionFixTestBase.doTest(myFixture,
+      LightDevKitInspectionFixture.doFixTest(myFixture,
                                          DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"),
                                          "java", myFixture.getTestName(false))
     }

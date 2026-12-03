@@ -1,22 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.codeInsight
 
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.psi.PsiFile
 import com.intellij.psi.xml.XmlFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.AbstractStringAssert
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootProperties
 import org.jetbrains.jps.model.java.JavaResourceRootType
+import org.junit.jupiter.api.Test
 
-class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class PluginXmlContentModuleResolvingTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
 
+  @Test
   fun `test should resolve plugin module file`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.module1",
@@ -55,6 +64,7 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
     ).endsWith("/com.example.module2/com.example.module2.xml")
   }
 
+  @Test
   fun `test should resolve plugin module file in Gradle module structure`() {
     myFixture.addModule("SplitPlugin", "split-plugin")
 
@@ -112,6 +122,7 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
     ).endsWith("/split-plugin/frontend/src/main/frontendResources/SplitPlugin.frontend.xml")
   }
 
+  @Test
   fun `test should resolve plugin module file in Gradle module structure with dots in project name`() {
     myFixture.addModule("modular_plugin", "modular-plugin")
 
@@ -166,6 +177,7 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
     ).endsWith("/modular-plugin/shared/src/main/resources/modular.plugin.shared.xml")
   }
 
+  @Test
   fun `test should resolve plugin module file in single-file resource root`() {
     val module = myFixture.addModule("com.example.module", "com.example.module")
     myFixture.addSingleFileResourceRoot(
@@ -189,6 +201,7 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
     ).endsWith("/com.example.module/resources/com.example.module.xml")
   }
 
+  @Test
   fun `test should resolve plugin sub-module file in single-file resource root`() {
     val module = myFixture.addModule("com.example.module", "com.example.module")
     myFixture.addSingleFileResourceRoot(
@@ -219,6 +232,7 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
     ).endsWith("/com.example.module/resources/com.example.module.sub.xml")
   }
 
+  @Test
   fun `test should not resolve plugin module file when single-file resource root is another descriptor`() {
     val module = myFixture.addModule("com.example.module", "com.example.module")
     myFixture.addSingleFileResourceRoot(
@@ -239,11 +253,14 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
         </content>
       </idea-plugin>
       """.trimIndent()).virtualFile)
-    val reference = myFixture.file.findReferenceAt(myFixture.caretOffset)
+    val reference = runReadActionBlocking {
+      myFixture.file.findReferenceAt(myFixture.caretOffset)
+    }
     assertThat(reference).isNotNull()
-    assertThat(reference!!.resolve()).isNull()
+    assertThat(runReadActionBlocking { reference!!.resolve() }).isNull()
   }
 
+  @Test
   fun `test should not resolve plugin module file outside output root`() {
     val module = myFixture.addModule("com.example.module", "com.example.module")
     myFixture.addSingleFileResourceRoot(
@@ -265,11 +282,14 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
         </content>
       </idea-plugin>
       """.trimIndent()).virtualFile)
-    val reference = myFixture.file.findReferenceAt(myFixture.caretOffset)
+    val reference = runReadActionBlocking {
+      myFixture.file.findReferenceAt(myFixture.caretOffset)
+    }
     assertThat(reference).isNotNull()
-    assertThat(reference!!.resolve()).isNull()
+    assertThat(runReadActionBlocking { reference!!.resolve() }).isNull()
   }
 
+  @Test
   fun `test should resolve plugin module file in Gradle module structure with single-file resource root`() {
     myFixture.addModule("SplitPlugin", "split-plugin")
     myFixture.addModule("SplitPlugin.frontend", "split-plugin/frontend")
@@ -336,9 +356,11 @@ class PluginXmlContentModuleResolvingTest : JavaCodeInsightFixtureTestCase() {
     @Language("XML") fileText: String,
   ): AbstractStringAssert<*> {
     myFixture.configureFromExistingVirtualFile(addXmlFile(filePath, fileText).virtualFile)
-    val reference = myFixture.file.findReferenceAt(myFixture.caretOffset)
+    val reference = runReadActionBlocking {
+      myFixture.file.findReferenceAt(myFixture.caretOffset)
+    }
     assertThat(reference).isNotNull()
-    val element = reference!!.resolve()
+    val element = runReadActionBlocking { reference!!.resolve() }
     return assertThat(element)
       .isNotNull()
       .isInstanceOf(XmlFile::class.java)

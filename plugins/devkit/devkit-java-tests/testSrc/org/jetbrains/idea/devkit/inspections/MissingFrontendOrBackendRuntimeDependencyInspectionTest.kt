@@ -1,48 +1,78 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.inspections.remotedev.MissingFrontendOrBackendRuntimeDependencyInspection
 import org.jetbrains.idea.devkit.module.PluginModuleType
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-internal class MissingFrontendOrBackendRuntimeDependencyInspectionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+internal class MissingFrontendOrBackendRuntimeDependencyInspectionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(MissingFrontendOrBackendRuntimeDependencyInspection())
   }
 
+  @Test
   fun testReportFrontendDependency() = testReportDependency("frontend")
+  @Test
   fun testReportBackendDependency() = testReportDependency("backend")
 
+  @Test
   fun testReportFrontendDependencyWhenDependenciesElementDoesNotExist() =
     testReportDependencyWhenDependenciesElementDoesNotExist("frontend")
 
+  @Test
   fun testReportBackendDependencyWhenDependenciesElementDoesNotExist() = testReportDependencyWhenDependenciesElementDoesNotExist("backend")
 
+  @Test
   fun testShouldNotReportCorrectFrontendDependency() = testShouldNotReportCorrectDependency("frontend")
+  @Test
   fun testShouldNotReportCorrectBackendDependency() = testShouldNotReportCorrectDependency("backend")
 
+  @Test
   fun testShouldNotReportCorrectTransitiveFrontendDependency() = testShouldNotReportCorrectTransitiveDependency("frontend")
+  @Test
   fun testShouldNotReportCorrectTransitiveBackendDependency() = testShouldNotReportCorrectTransitiveDependency("backend")
 
+  @Test
   fun testShouldNotReportInCoreFrontendModule() = testShouldNotReportInCoreModule("frontend")
+  @Test
   fun testShouldNotReportInCoreBackendModule() = testShouldNotReportInCoreModule("backend")
 
+  @Test
   fun testShouldNotReportInNotIntellijFrontendModule() = testShouldNotReportInNotIntellijModule("frontend")
+  @Test
   fun testShouldNotReportInNotIntellijBackendModule() = testShouldNotReportInNotIntellijModule("backend")
 
+  @Test
   fun testShouldNotReportInFrontendModuleInPluginXml() = testShouldNotReportInPluginXml("frontend")
+  @Test
   fun testShouldNotReportInBackendModuleInPluginXml() = testShouldNotReportInPluginXml("backend")
 
+  @Test
   fun testShouldNotCrashOnCyclicDependencyInFrontend() = testShouldNotCrashOnCyclicDependency("frontend")
+  @Test
   fun testShouldNotCrashOnCyclicDependencyInBackend() = testShouldNotCrashOnCyclicDependency("backend")
 
+  @Test
   fun testShouldNotReportInLiteFrontendModuleWithBackendSuffix() {
     val testedFile = myFixture.addXmlFile("intellij.test.feature.backend.xml", """
       <idea-plugin>
@@ -176,23 +206,31 @@ internal class MissingFrontendOrBackendRuntimeDependencyInspectionTest : JavaCod
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    }
   }
 }
 
-internal class MissingFrontendOrBackendRuntimeDependencyFixTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+internal class MissingFrontendOrBackendRuntimeDependencyFixTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.enableInspections(MissingFrontendOrBackendRuntimeDependencyInspection())
   }
 
+  @Test
   fun testAddingFrontendDependency() = testAddingDependency("frontend")
+  @Test
   fun testAddingBackendDependency() = testAddingDependency("backend")
 
+  @Test
   fun testAddingFrontendDependencyWhenDependenciesElementDoesNotExist() =
     testAddingDependencyWhenDependenciesElementDoesNotExist("frontend")
 
+  @Test
   fun testAddingBackendDependencyWhenDependenciesElementDoesNotExist() = testAddingDependencyWhenDependenciesElementDoesNotExist("backend")
 
   private fun testAddingDependency(frontendOrBackend: String) {
@@ -229,9 +267,11 @@ internal class MissingFrontendOrBackendRuntimeDependencyFixTest : JavaCodeInsigh
     val testedFile = myFixture.addXmlFile(fileName, before)
     myFixture.configureFromExistingVirtualFile(testedFile.virtualFile)
     val intention = myFixture.findSingleIntention(addRuntimeDependencyFixName(frontendOrBackend))
-    myFixture.checkPreviewAndLaunchAction(intention)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(intention)
+    }
 
-    val fileText = FileDocumentManager.getInstance().getDocument(testedFile.virtualFile)!!.text
+    val fileText = runReadActionBlocking { FileDocumentManager.getInstance().getDocument(testedFile.virtualFile)!!.text }
     assertTrue(fileText.contains("<!-- no dependency -->"))
     assertTrue(fileText.contains("<dependencies>"))
     assertTrue(fileText.contains("intellij.platform.$frontendOrBackend"))

@@ -2,7 +2,7 @@
 package org.jetbrains.idea.devkit.inspections
 
 import com.intellij.openapi.application.PathManager
-import com.intellij.testFramework.UsefulTestCase.assertSameLinesWithFile
+import com.intellij.testFramework.PlatformTestUtil.assertSameLinesWithFile
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.jetbrains.idea.devkit.inspections.remotedev.MONOREPO_FEATURES_WITHOUT_SPLIT_MODE_SUPPORT_RELATIVE_PATH

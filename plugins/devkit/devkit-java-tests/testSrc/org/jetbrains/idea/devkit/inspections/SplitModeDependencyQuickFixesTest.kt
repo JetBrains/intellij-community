@@ -2,33 +2,49 @@
 package org.jetbrains.idea.devkit.inspections
 
 import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.module.ModuleUtilCore
+import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.openapi.roots.ModuleOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
-import com.intellij.openapi.project.IntelliJProjectUtil
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.idea.devkit.build.PluginBuildConfiguration
-import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeMixedDependenciesInspection
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeXmlApiUsageInspection
+import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootType
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class SplitModeDependencyQuickFixesTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
+
+  @BeforeEach
+  fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
-      .setValue(true, testRootDisposable)
+      .setValue(true, myFixture.testRootDisposable)
 
     val service = SplitModeApiRestrictionsService.getInstance(project)
     service.scheduleLoadRestrictions()
@@ -39,6 +55,7 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
     myFixture.enableInspections(SplitModeXmlApiUsageInspection(), SplitModeMixedDependenciesInspection())
   }
 
+  @Test
   fun testAddFrontendDependencyFixInXmlInspection() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.quick.fix.1",
@@ -56,19 +73,24 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
     val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.1' work in 'frontend' only")
-    myFixture.checkPreviewAndLaunchAction(intention)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(intention)
+    }
     timeoutRunBlocking {
       waitUntil("Quick fix was not applied", 5.seconds) {
         getModuleDependencyNames(pluginXml).contains("intellij.platform.frontend")
       }
     }
 
-    val result = myFixture.file.text
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
-    Assert.assertTrue(getModuleDependencyNames(pluginXml).contains("intellij.platform.frontend"))
+    val result = runReadActionBlocking {
+      myFixture.file.text
+    }
+    assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
+    assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
+    assertTrue(getModuleDependencyNames(pluginXml).contains("intellij.platform.frontend"))
   }
 
+  @Test
   fun testMakeModuleFrontendDependenciesFixPreviewInXmlInspection() {
     addModuleWithXmlDescriptor(
       moduleName = "intellij.codeWithMe.abstract.main",
@@ -94,7 +116,9 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
     addModuleDependencies(pluginXml, "intellij.codeWithMe.abstract.main")
 
     val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.2' work in 'frontend' only")
-    myFixture.checkPreviewAndLaunchAction(intention)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(intention)
+    }
     timeoutRunBlocking {
       waitUntil("Quick fix was not applied", 5.seconds) {
         val moduleDependencies = getModuleDependencyNames(pluginXml)
@@ -102,16 +126,19 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
       }
     }
 
-    val result = myFixture.file.text
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
-    Assert.assertFalse(result.contains("intellij.codeWithMe.abstract.main"))
+    val result = runReadActionBlocking {
+      myFixture.file.text
+    }
+    assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
+    assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
+    assertFalse(result.contains("intellij.codeWithMe.abstract.main"))
 
     val moduleDependencies = getModuleDependencyNames(pluginXml)
-    Assert.assertTrue(moduleDependencies.contains("intellij.platform.frontend"))
-    Assert.assertFalse(moduleDependencies.contains("intellij.codeWithMe.abstract.main"))
+    assertTrue(moduleDependencies.contains("intellij.platform.frontend"))
+    assertFalse(moduleDependencies.contains("intellij.codeWithMe.abstract.main"))
   }
 
+  @Test
   fun testMakeModuleFrontendDependenciesFixInXmlInspection() {
     addModuleWithXmlDescriptor(
       moduleName = "intellij.codeWithMe.abstract.main",
@@ -141,16 +168,19 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
       moduleDependencies.contains("intellij.platform.frontend") && !moduleDependencies.contains("intellij.platform.backend")
     }
 
-    val result = myFixture.file.text
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
-    Assert.assertFalse(result.contains("intellij.platform.backend"))
+    val result = runReadActionBlocking {
+      myFixture.file.text
+    }
+    assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
+    assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
+    assertFalse(result.contains("intellij.platform.backend"))
 
     val moduleDependencies = getModuleDependencyNames(pluginXml)
-    Assert.assertTrue(moduleDependencies.contains("intellij.platform.frontend"))
-    Assert.assertFalse(moduleDependencies.contains("intellij.platform.backend"))
+    assertTrue(moduleDependencies.contains("intellij.platform.frontend"))
+    assertFalse(moduleDependencies.contains("intellij.platform.backend"))
   }
 
+  @Test
   fun testMakeModuleFrontendDependenciesFixInMixedInspection() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.quick.fix.3",
@@ -172,16 +202,19 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
       moduleDependencies.contains("intellij.platform.frontend") && !moduleDependencies.contains("intellij.platform.backend")
     }
 
-    val result = myFixture.file.text
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
-    Assert.assertFalse(result.contains("intellij.platform.backend"))
+    val result = runReadActionBlocking {
+      myFixture.file.text
+    }
+    assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
+    assertTrue(result.contains("<module name=\"intellij.platform.frontend\"/>"))
+    assertFalse(result.contains("intellij.platform.backend"))
 
     val moduleDependencies = getModuleDependencyNames(pluginXml)
-    Assert.assertTrue(moduleDependencies.contains("intellij.platform.frontend"))
-    Assert.assertFalse(moduleDependencies.contains("intellij.platform.backend"))
+    assertTrue(moduleDependencies.contains("intellij.platform.frontend"))
+    assertFalse(moduleDependencies.contains("intellij.platform.backend"))
   }
 
+  @Test
   fun testMakeModuleMonolithOnlyFixInXmlInspection() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.quick.fix.4",
@@ -201,12 +234,15 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
     val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.4' work in 'monolith' only")
     myFixture.launchAction(intention)
 
-    val result = myFixture.file.text
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.monolith\"/>"))
-    Assert.assertTrue(getModuleDependencyNames(pluginXml).contains("intellij.platform.monolith"))
+    val result = runReadActionBlocking {
+      myFixture.file.text
+    }
+    assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
+    assertTrue(result.contains("<module name=\"intellij.platform.monolith\"/>"))
+    assertTrue(getModuleDependencyNames(pluginXml).contains("intellij.platform.monolith"))
   }
 
+  @Test
   fun testMakeModuleMonolithOnlyFixInMixedInspection() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.quick.fix.5",
@@ -234,23 +270,26 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
     val intention = myFixture.filterAvailableIntentions("Make module 'unique.module.name.quick.fix.5' work in 'monolith' only").single()
     myFixture.launchAction(intention)
 
-    val result = myFixture.file.text
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
-    Assert.assertTrue(result.contains("<module name=\"intellij.platform.monolith\"/>"))
-    Assert.assertFalse(result.contains("intellij.platform.frontend"))
-    Assert.assertFalse(result.contains("intellij.platform.backend"))
-    Assert.assertTrue(result.contains("<plugin id=\"com.intellij.jetbrains.client\"/>"))
-    Assert.assertTrue(result.contains("<plugin id=\"com.jetbrains.remoteDevelopment\"/>"))
+    val result = runReadActionBlocking {
+      myFixture.file.text
+    }
+    assertTrue(result.contains("<module name=\"intellij.platform.core\"/>"))
+    assertTrue(result.contains("<module name=\"intellij.platform.monolith\"/>"))
+    assertFalse(result.contains("intellij.platform.frontend"))
+    assertFalse(result.contains("intellij.platform.backend"))
+    assertTrue(result.contains("<plugin id=\"com.intellij.jetbrains.client\"/>"))
+    assertTrue(result.contains("<plugin id=\"com.jetbrains.remoteDevelopment\"/>"))
 
     val moduleDependencies = getModuleDependencyNames(pluginXml)
-    Assert.assertTrue(moduleDependencies.contains("intellij.platform.monolith"))
-    Assert.assertTrue(moduleDependencies.contains("com.intellij.jetbrains.client"))
-    Assert.assertTrue(moduleDependencies.contains("com.jetbrains.remoteDevelopment"))
-    Assert.assertFalse(moduleDependencies.contains("intellij.platform.frontend"))
-    Assert.assertFalse(moduleDependencies.contains("intellij.platform.backend"))
+    assertTrue(moduleDependencies.contains("intellij.platform.monolith"))
+    assertTrue(moduleDependencies.contains("com.intellij.jetbrains.client"))
+    assertTrue(moduleDependencies.contains("com.jetbrains.remoteDevelopment"))
+    assertFalse(moduleDependencies.contains("intellij.platform.frontend"))
+    assertFalse(moduleDependencies.contains("intellij.platform.backend"))
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun testPluginXmlQuickFixDoesNotTouchOwnContentModuleDescriptor() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.quick.fix.6",
@@ -277,17 +316,26 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
         </idea-plugin>
       """.trimIndent()
     )
-    val originalContentDescriptorText = contentDescriptor.text
+    val originalContentDescriptorText = runReadActionBlocking {
+      contentDescriptor.text
+    }
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
     launchActionAndWait("Make module 'unique.module.name.quick.fix.6' work in 'frontend' only") {
-      myFixture.file.text.contains("<module name=\"intellij.platform.frontend\"/>")
+      runReadActionBlocking {
+        myFixture.file.text.contains("<module name=\"intellij.platform.frontend\"/>")
+      }
     }
 
-    Assert.assertTrue(myFixture.file.text.contains("<module name=\"intellij.platform.frontend\"/>"))
-    Assert.assertEquals(originalContentDescriptorText, contentDescriptor.text)
+    runReadActionBlocking {
+      assertTrue(myFixture.file.text.contains("<module name=\"intellij.platform.frontend\"/>"))
+    }
+    runReadActionBlocking {
+      assertEquals(originalContentDescriptorText, contentDescriptor.text)
+    }
   }
 
+  @Test
   fun testCompositeTargetOffersFrontendAndBackendFixes() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.quick.fix.7",
@@ -310,7 +358,7 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
   }
 
   private fun addModuleDependencies(file: PsiFile, vararg dependencyNames: String) {
-    val module = ModuleUtilCore.findModuleForPsiElement(file) ?: return
+    val module = runReadActionBlocking { ModuleUtilCore.findModuleForPsiElement(file) } ?: return
     ModuleRootModificationUtil.updateModel(module) { model ->
       for (dependencyName in dependencyNames) {
         if (model.orderEntries.filterIsInstance<ModuleOrderEntry>().none { it.moduleName == dependencyName }) {
@@ -321,7 +369,7 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
   }
 
   private fun getModuleDependencyNames(file: PsiFile): Set<String> {
-    val module = ModuleUtilCore.findModuleForPsiElement(file) ?: return emptySet()
+    val module = runReadActionBlocking { ModuleUtilCore.findModuleForPsiElement(file) } ?: return emptySet()
     return ModuleRootManager.getInstance(module).orderEntries.filterIsInstance<ModuleOrderEntry>().map { it.moduleName }.toSet()
   }
 
@@ -357,10 +405,10 @@ internal class SplitModeDependencyQuickFixesTest : JavaCodeInsightFixtureTestCas
       addedModule
     }
     val createdDescriptorFile = myFixture.addFileToProject("$moduleName/resources/$descriptorRelativePathToResourcesDirectory", pluginXmlContent)
-    Assert.assertNotNull("XML descriptor for module $moduleName was not created", createdDescriptorFile)
+    assertNotNull(createdDescriptorFile, "XML descriptor for module $moduleName was not created")
     if (descriptorRelativePathToResourcesDirectory == "META-INF/plugin.xml") {
       val buildConfiguration = PluginBuildConfiguration.getInstance(targetModule)
-      Assert.assertNotNull("Plugin build configuration for module $moduleName was not created", buildConfiguration)
+      assertNotNull(buildConfiguration, "Plugin build configuration for module $moduleName was not created")
       buildConfiguration!!.setPluginXmlFromVirtualFile(createdDescriptorFile!!.virtualFile)
     }
     return createdDescriptorFile

@@ -2,39 +2,48 @@
 package org.jetbrains.idea.devkit.util;
 
 import com.intellij.execution.console.CustomizableConsoleFoldingBean;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.psi.PsiClass;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.SkipSlowTestLocally;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.StressTestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.PathUtil;
 import com.intellij.util.xmlb.annotations.Attribute;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
 import static org.jetbrains.idea.devkit.util.ExtensionLocatorKt.locateExtensionsByPsiClass;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SkipSlowTestLocally
 @PerformanceUnitTest
-public class ExtensionLocatorPerformanceTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
-    moduleBuilder.addLibrary("platform-util", PathUtil.getJarPathForClass(Attribute.class));
-    moduleBuilder.addLibrary("platform-lang-impl", PathUtil.getJarPathForClass(CustomizableConsoleFoldingBean.class));
-  }
+@StressTestApplication
+public class ExtensionLocatorPerformanceTest {
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaModuleCodeInsightFixture(PathManager.getHomePath(), true, moduleBuilder -> {
+      moduleBuilder.addLibrary("platform-util", PathUtil.getJarPathForClass(Attribute.class));
+      moduleBuilder.addLibrary("platform-lang-impl", PathUtil.getJarPathForClass(CustomizableConsoleFoldingBean.class));
+    });
 
+
+  @Test
   public void testLocatingByPsiClass() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     List<String> randomMethodNames = generateRandomMethodNames();
     myFixture.configureByText("plugin.xml", generatePluginXmlText(randomMethodNames));
     PsiClass psiClass = myFixture.addClass(generateJavaClassText(randomMethodNames));
 
     Benchmark.newBenchmark("Locating extension tag by PsiClass", () -> {
       List<ExtensionCandidate> result = locateExtensionsByPsiClass(psiClass);
-      assertSize(1, result);
+      assertEquals(1, result.size());
     }).attempts(1).start();
   }
 

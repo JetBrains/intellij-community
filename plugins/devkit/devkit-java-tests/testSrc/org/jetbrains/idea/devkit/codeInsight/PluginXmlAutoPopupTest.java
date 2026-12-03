@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static com.intellij.codeInsight.completion.JavaCompletionAutoPopupFixtureKt.javaCompletionAutoPopupFixture;
-import static com.intellij.testFramework.UsefulTestCase.assertSameElements;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -56,7 +56,7 @@ public class PluginXmlAutoPopupTest {
 """);
     myAutoPopup.getTester().typeWithPauses("o");
     assertNotNull(myFixture.getLookup());
-    assertSameElements(myFixture.getLookupElementStrings(), List.of("FooFooFooFooFoo"));
+    assertThat(myFixture.getLookupElementStrings()).containsExactlyInAnyOrderElementsOf(List.of("FooFooFooFooFoo"));
   }
 
   @Test

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 // disabled; enable again when needed
 
@@ -39,11 +39,11 @@ public class DevkitInspectionsRegistrationCheckTest /*extends BasePlatformTestCa
 
   public void testNumberOfKnownDevKitInspections() {
     assertEquals(
+      EXPECTED_INSPECTIONS_NUMBER, getDevKitInspections().count(),
       """
         Mismatch in total number of DevKit inspections.
         * If you've just added a DevKit inspection, then just increment DevkitInspectionsRegistrationCheckTest#EXPECTED_INSPECTIONS_NUMBER.
-        * Otherwise, check classpath in test run configuration (intellij.devkit.plugin.main)""",
-      EXPECTED_INSPECTIONS_NUMBER, getDevKitInspections().count()
+        * Otherwise, check classpath in test run configuration (intellij.devkit.plugin.main)"""
     );
   }
 

@@ -3,17 +3,27 @@ package org.jetbrains.idea.devkit.inspections
 
 import com.intellij.codeInspection.UnstableApiUsageInspection
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.IntelliJProjectUtil
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.util.PsiUtil
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 private const val WARNING = "JetBrains Marketplace does not publish a plugin version that uses JetBrains internal APIs. " +
                             "Such APIs are not allowed to use in plugins."
 
-internal class JetBrainsInternalApiUsageInspectionTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+internal class JetBrainsInternalApiUsageInspectionTest {
+  private val myFixture by javaModuleCodeInsightFixture(PathManager.getHomePath())
+  private val project get() = myFixture.project
+  private val module get() = myFixture.module
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     // it is required for correct recognizing if the project is a plugin project (see PsiUtil.IDE_PROJECT_MARKER_CLASS):
     myFixture.addClass("package com.intellij.ui.components; public class JBList {}")
     myFixture.addClass("""
@@ -46,10 +56,14 @@ internal class JetBrainsInternalApiUsageInspectionTest : JavaCodeInsightFixtureT
     """.trimIndent())
   }
 
+  @Test
   fun `test the module is a plugin module`() {
-    assertTrue(PsiUtil.isPluginModule(module))
+    runReadActionBlocking {
+      assertTrue(PsiUtil.isPluginModule(module))
+    }
   }
 
+  @Test
   fun `test usage of a JetBrains internal api is an error`() {
     myFixture.enableInspections(JetBrainsInternalApiUsageInspection())
     myFixture.configureByText(JavaFileType.INSTANCE, """
@@ -65,6 +79,7 @@ internal class JetBrainsInternalApiUsageInspectionTest : JavaCodeInsightFixtureT
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test the inspection reports nothing in the IntelliJ Platform project`() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
     try {
@@ -83,6 +98,7 @@ internal class JetBrainsInternalApiUsageInspectionTest : JavaCodeInsightFixtureT
     }
   }
 
+  @Test
   fun `test the standard inspection skips the internal api in a plugin module and keeps the other reports`() {
     myFixture.enableInspections(UnstableApiUsageInspection())
     myFixture.configureByText(JavaFileType.INSTANCE, """

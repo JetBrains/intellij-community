@@ -1,29 +1,45 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.xml.XmlFile
 import com.intellij.psi.xml.XmlTag
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
+import kotlinx.coroutines.Dispatchers
+import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.DevkitJavaTestsUtil
 import org.jetbrains.idea.devkit.module.PluginModuleType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-abstract class ContentModuleVisibilityInspectionTestBase : JavaCodeInsightFixtureTestCase() {
-  override fun setUp() {
-    super.setUp()
-    // it is required for correct recognizing if the project is a plugin project (see PsiUtil.IDE_PROJECT_MARKER_CLASS):
-    myFixture.addClass("package com.intellij.ui.components; public class JBList {}")
-    myFixture.enableInspections(ContentModuleVisibilityInspection())
-  }
+private fun contentModuleVisibilityFixture(): TestFixture<JavaCodeInsightTestFixture> = testFixture("contentModuleVisibilityFixture") {
+  val fixture = javaModuleCodeInsightFixture(PathManager.getHomePath()).init()
+  // it is required for correct recognizing if the project is a plugin project (see PsiUtil.IDE_PROJECT_MARKER_CLASS):
+  fixture.addClass("package com.intellij.ui.components; public class JBList {}")
+  fixture.enableInspections(ContentModuleVisibilityInspection())
+  initialized(fixture) {}
 }
 
-class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionTestBase() {
+@TestApplication
+class ContentModuleVisibilityInspectionTest {
+  private val myFixture by contentModuleVisibilityFixture()
+  private val project get() = myFixture.project
 
+  @Test
   fun `test include lookup distinguishes paths and updates after edits`() {
     val first = myFixture.addFileToProject("a/shared.xml", "<idea-plugin/>") as XmlFile
     val second = myFixture.addFileToProject("b/shared.xml", "<idea-plugin/>") as XmlFile
@@ -34,17 +50,28 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
       </idea-plugin>
     """.trimIndent()) as XmlFile
     val scope = GlobalSearchScope.projectScope(project)
-    assertEquals(listOf(includer), findXIncludingFiles(first, scope).toList())
-    assertEmpty(findXIncludingFiles(second, scope).toList())
-    assertEmpty(findXIncludingFiles(first, GlobalSearchScope.fileScope(first)).toList())
+    runReadActionBlocking {
+      assertEquals(listOf(includer), findXIncludingFiles(first, scope).toList())
+    }
+    runReadActionBlocking {
+      assertThat(findXIncludingFiles(second, scope).toList()).isNullOrEmpty()
+    }
+    runReadActionBlocking {
+      assertThat(findXIncludingFiles(first, GlobalSearchScope.fileScope(first)).toList()).isNullOrEmpty()
+    }
 
     WriteCommandAction.runWriteCommandAction(project) {
       includer.rootTag!!.children.filterIsInstance<XmlTag>().first().setAttribute("href", "b/shared.xml")
     }
-    assertEmpty(findXIncludingFiles(first, scope).toList())
-    assertEquals(listOf(includer), findXIncludingFiles(second, scope).toList())
+    runReadActionBlocking {
+      assertThat(findXIncludingFiles(first, scope).toList()).isNullOrEmpty()
+    }
+    runReadActionBlocking {
+      assertEquals(listOf(includer), findXIncludingFiles(second, scope).toList())
+    }
   }
 
+  @Test
   fun `test should report private module dependency from internal module`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -89,6 +116,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report private module dependency from public module`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -133,6 +161,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report private module dependency when current module is included in root plugin with non-plugin-xml name`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -176,6 +205,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module with different namespace`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -220,6 +250,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module with different namespace when current module is included in root plugin with non-plugin-xml name`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -264,6 +295,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module without namespace`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -308,6 +340,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module when current module has no namespace`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -352,6 +385,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module dependency directly from plugin`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -389,6 +423,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module dependency directly from plugin when current plugin is declared without namespace`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -424,6 +459,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report internal module dependency directly from plugin when dependency declared without namespace`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -461,6 +497,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report private module included via xi-include`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -516,6 +553,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report private module included via multiple xi-includes`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -579,6 +617,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report private module dependency directly from plugin`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -616,6 +655,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report public module`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.publicmodule",
@@ -660,6 +700,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report internal module with same namespace`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -704,6 +745,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report internal module dependency directly from plugin`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -741,6 +783,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report private module in same plugin`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin",
@@ -775,6 +818,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report when both modules included in same plugin`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin",
@@ -809,6 +853,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report private module included via xi-include`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -855,6 +900,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report private module when both modules included via xi-include`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -899,6 +945,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should not report private module included via multiple xi-includes`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -953,6 +1000,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report module dependency that is from different namespace in sources, but from the same namespace in a library`() {
     // this module is duplicated by the library added with PsiTestUtil.addLibrary below
     // (namespace in the library is test-namespace, as in com.example.plugin, so no issue would be reported, if the lib descriptor was taken)
@@ -1009,6 +1057,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report module dependency that is from different namespace and provider in a library`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.internalmodule",
@@ -1052,6 +1101,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report module dependency that is private in source, but public in library`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.public.or.private.module",
@@ -1106,6 +1156,7 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test should report module dependency that is private and provided from a library`() {
     val pluginWithPrivateModuleName = "com.example.plugin.with.private.module"
     val pluginWithPrivateModuleModule = PsiTestUtil.addModule(
@@ -1155,30 +1206,37 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
     testHighlighting(testedFile)
   }
 
+  @Test
   fun `test private consumer uses matching namespaces in later sections`() {
     testNamespacesInMultipleSections()
   }
 
+  @Test
   fun `test private consumer uses matching namespaces in first sections`() {
     testNamespacesInMultipleSections(currentSectionFirst = true, dependencySectionFirst = true)
   }
 
+  @Test
   fun `test private consumer uses its later registration section`() {
     testNamespacesInMultipleSections(dependencySectionFirst = true)
   }
 
+  @Test
   fun `test private consumer uses the later dependency section`() {
     testNamespacesInMultipleSections(currentSectionFirst = true)
   }
 
+  @Test
   fun `test different namespaces in later sections produce an error`() {
     testNamespacesInMultipleSections(dependencyNamespace = "another-namespace")
   }
 
+  @Test
   fun `test included descriptors retain their registration sections`() {
     testNamespacesInMultipleSections(included = true, dependencySectionFirst = true)
   }
 
+  @Test
   fun `test included descriptors with different namespaces produce an error`() {
     testNamespacesInMultipleSections(included = true, dependencyNamespace = "another-namespace")
   }
@@ -1249,12 +1307,18 @@ class ContentModuleVisibilityInspectionTest : ContentModuleVisibilityInspectionT
   }
 
   private fun testHighlighting(testedFile: PsiFile) {
-    myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    }
   }
 }
 
-class ChangeModuleModuleVisibilityFix : ContentModuleVisibilityInspectionTestBase() {
+@TestApplication
+class ChangeModuleModuleVisibilityFix {
+  private val myFixture by contentModuleVisibilityFixture()
+  private val project get() = myFixture.project
 
+  @Test
   fun `test fix change visibility to internal`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -1315,6 +1379,7 @@ class ChangeModuleModuleVisibilityFix : ContentModuleVisibilityInspectionTestBas
     )
   }
 
+  @Test
   fun `test fix change visibility to public`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.privatemodule",
@@ -1361,7 +1426,7 @@ class ChangeModuleModuleVisibilityFix : ContentModuleVisibilityInspectionTestBas
     myFixture.configureFromExistingVirtualFile(testedFile.virtualFile)
 
     val makeInternalIntention = myFixture.filterAvailableIntentions("Make module 'com.example.privatemodule' internal")
-    assertEmpty("'Make internal' must not be available if vendors are different", makeInternalIntention)
+    assertThat(makeInternalIntention).describedAs("'Make internal' must not be available if vendors are different").isNullOrEmpty()
     val intention = myFixture.findSingleIntention("Make module 'com.example.privatemodule' public")
     myFixture.launchAction(intention)
 
@@ -1376,10 +1441,12 @@ class ChangeModuleModuleVisibilityFix : ContentModuleVisibilityInspectionTestBas
     )
   }
 
+  @Test
   fun `test fix set namespace`() {
     testSetNamespace(included = false)
   }
 
+  @Test
   fun `test fix set namespace in included descriptor`() {
     testSetNamespace(included = true)
   }
@@ -1473,9 +1540,12 @@ class ChangeModuleModuleVisibilityFix : ContentModuleVisibilityInspectionTestBas
     myFixture.checkResult(registrationPath, registrationText, false)
     myFixture.launchAction(intention)
     myFixture.checkResult(registrationPath, expected, false)
-    myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlighting(true, true, true, testedFile.virtualFile)
+    }
   }
 
+  @Test
   fun `test fix set namespace for dependency from plugin descriptor`() {
     myFixture.addModuleWithPluginDescriptor(
       "com.example.plugin.with.internalmodule",
@@ -1512,7 +1582,9 @@ class ChangeModuleModuleVisibilityFix : ContentModuleVisibilityInspectionTestBas
     myFixture.configureFromExistingVirtualFile(testedFile.virtualFile)
 
     val intention = myFixture.findSingleIntention("Set namespace in 'com.example.plugin' to 'example_namespace'")
-    myFixture.checkPreviewAndLaunchAction(intention)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(intention)
+    }
 
     myFixture.checkResult(
       "com.example.plugin/META-INF/plugin.xml",

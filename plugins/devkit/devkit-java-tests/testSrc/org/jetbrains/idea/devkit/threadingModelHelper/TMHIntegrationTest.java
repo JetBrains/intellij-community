@@ -1,24 +1,24 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.threadingModelHelper;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.diagnostic.DefaultLogger;
 import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments;
-import com.intellij.testFramework.EdtRule;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LoggedErrorProcessor;
-import com.intellij.testFramework.RunsInEdt;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence;
 import com.intellij.util.concurrency.annotations.RequiresWriteLock;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import static com.intellij.util.concurrency.ThreadingAssertions.MUST_EXECUTE_IN_EDT;
 import static com.intellij.util.concurrency.ThreadingAssertions.MUST_EXECUTE_IN_READ_ACTION;
@@ -39,18 +39,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// Note that if this happens, you need to update the instrumenter and install the updated version of the DevKit to IDEA.
 ///
 /// @see <a href="https://plugins.jetbrains.com/docs/intellij/threading-model.html">Threading Model</a>
-public class TMHIntegrationTest extends BareTestFixtureTestCase {
-  @Rule public EdtRule edtRule = new EdtRule();
-
-  @Before
-  public void setUp() {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+@TestApplication
+public class TMHIntegrationTest {
+  @BeforeEach
+  void setUp(@TestDisposable Disposable disposable) {
+    DefaultLogger.disableStderrDumping(disposable);
   }
 
   @Test
-  @RunsInEdt
   public void testEdtActionOnEdt() {
-    runEdtAction();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      runEdtAction();
+    });
   }
 
   @Test
@@ -61,10 +61,11 @@ public class TMHIntegrationTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @RunsInEdt
   public void testBackgroundActionOnEdt() {
-    ThreadingAssertions.assertEventDispatchThread();
-    assertThatThrownBy(() -> runBackgroundAction()).isInstanceOf(RuntimeException.class);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ThreadingAssertions.assertEventDispatchThread();
+      assertThatThrownBy(() -> runBackgroundAction()).isInstanceOf(RuntimeException.class);
+    });
   }
 
   @Test
@@ -73,9 +74,10 @@ public class TMHIntegrationTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @RunsInEdt
   public void testReadActionOnEdt() {
-    runReadAction();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      runReadAction();
+    });
   }
 
   @Test
@@ -91,17 +93,19 @@ public class TMHIntegrationTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @RunsInEdt
   public void testWriteActionOnEdtWithWriteLock() {
-    WriteAction.run(() -> runWriteAction());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      WriteAction.run(() -> runWriteAction());
+    });
   }
 
   @Test
-  @RunsInEdt
   public void testWriteActionOnEdt() {
-    assertThatThrownBy(() -> runWriteAction())
-      .isInstanceOf(RuntimeExceptionWithAttachments.class)
-      .hasMessageContaining(MUST_EXECUTE_IN_WRITE_ACTION);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertThatThrownBy(() -> runWriteAction())
+        .isInstanceOf(RuntimeExceptionWithAttachments.class)
+        .hasMessageContaining(MUST_EXECUTE_IN_WRITE_ACTION);
+    });
   }
 
   @Test
@@ -112,11 +116,12 @@ public class TMHIntegrationTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @RunsInEdt
   public void testNonReadActionOnEdt() {
-    assertThatThrownBy(() -> runNonReadAction())
-      .isInstanceOf(RuntimeExceptionWithAttachments.class)
-      .hasMessageContaining(MUST_NOT_EXECUTE_IN_READ_ACTION);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertThatThrownBy(() -> runNonReadAction())
+        .isInstanceOf(RuntimeExceptionWithAttachments.class)
+        .hasMessageContaining(MUST_NOT_EXECUTE_IN_READ_ACTION);
+    });
   }
 
   @Test
@@ -137,9 +142,10 @@ public class TMHIntegrationTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @RunsInEdt
   public void testBackgroundActionOnEdtNoAssertion() {
-    runBackgroundActionNoAssertion();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      runBackgroundActionNoAssertion();
+    });
   }
 
   @Test
