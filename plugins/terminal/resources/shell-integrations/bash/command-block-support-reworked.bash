@@ -81,9 +81,12 @@ __jetbrains_intellij_update_prompt() {
     __jetbrains_intellij_original_ps1="$PS1"
     # OSC 133;P;k=i after each line break: bash redraws only the last line of a multi-line prompt,
     # so the terminal must keep and clear only the rows of that line.
+    # Skip a literal line break when PS1 has `...`, $(...), $[...] or ${...}: it can be shell code there.
     builtin local line_start=$'\\[\e]133;P;k=i\a\\]' line_feed=$'\n'
     builtin local ps1="${PS1//\\n/\\n$line_start}"
-    ps1="${ps1//$line_feed/$line_feed$line_start}"
+    if [[ "$PS1" != *'`'* && "$PS1" != *'$('* && "$PS1" != *'$['* && "$PS1" != *'${'* ]]; then
+      ps1="${ps1//$line_feed/$line_feed$line_start}"
+    fi
     __jetbrains_intellij_custom_ps1="\[$(__jetbrains_intellij_prompt_started)\]$ps1\[$(__jetbrains_intellij_prompt_finished)\]"
     PS1="$__jetbrains_intellij_custom_ps1"
   fi
