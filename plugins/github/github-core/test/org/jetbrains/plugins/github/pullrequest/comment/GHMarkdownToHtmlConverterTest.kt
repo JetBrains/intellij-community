@@ -213,6 +213,29 @@ class GHMarkdownToHtmlConverterTest {
   }
 
   @Test
+  fun testConvertMarkdownWithLineBreaks() {
+    val convertMarkdown = GHMarkdownToHtmlConverter(project).convertMarkdown(
+      """Repository: `ultimate`
+        |From: `branch`
+        |
+        |Changes:
+        |* **first
+        |change**
+        |* second""".trimMargin()
+    )
+    assertEquals(
+      "<body><p>Repository: <code>ultimate</code><br>From: <code>branch</code></p>" +
+      "<p>Changes:</p><ul><li><strong>first<br>change</strong></li><li>second</li></ul></body>",
+      convertMarkdown)
+  }
+
+  @Test
+  fun testConvertMarkdownWithLineBreakAfterTrailingSpaces() {
+    val convertMarkdown = GHMarkdownToHtmlConverter(project).convertMarkdown("first  \nsecond\\\nthird")
+    assertEquals("<body><p>first<br>second<br>third</p></body>", convertMarkdown)
+  }
+
+  @Test
   fun testConvertToHtmlWithIssueIdInLinkText() {
     val configuration = IssueNavigationConfiguration.getInstance(project)
     val oldLinks = configuration.links

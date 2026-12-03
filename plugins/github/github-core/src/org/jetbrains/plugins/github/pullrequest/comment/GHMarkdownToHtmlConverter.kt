@@ -84,8 +84,22 @@ class GHMarkdownToHtmlConverter(private val project: Project?) {
         GFMElementTypes.STRIKETHROUGH to SimpleInlineTagProvider("strike", 2, -2),
         MarkdownElementTypes.CODE_FENCE to CodeFenceSyntaxHighlighterGeneratingProvider(htmlSyntaxHighlighter),
         MarkdownElementTypes.INLINE_LINK to GHLinkGeneratingProvider(map[MarkdownElementTypes.INLINE_LINK]),
-        MarkdownTokenTypes.TEXT to GHTextGeneratingProvider(baseURI)
+        MarkdownTokenTypes.TEXT to GHTextGeneratingProvider(baseURI),
+        MarkdownTokenTypes.EOL to GHLineBreakGeneratingProvider,
       )
+    }
+  }
+
+  /**
+   * Renders a line break in the text of a paragraph or a heading as a hard line break, as GitHub does in comments.
+   * A line break between blocks or after a hard line break renders nothing.
+   */
+  private object GHLineBreakGeneratingProvider : GeneratingProvider {
+    override fun processNode(visitor: HtmlGenerator.HtmlGeneratingVisitor, text: String, node: ASTNode) {
+      if (node.getParentOfType(MarkdownElementTypes.PARAGRAPH, MarkdownTokenTypes.SETEXT_CONTENT) == null) return
+      val siblings = node.parent?.children.orEmpty()
+      if (siblings.getOrNull(siblings.indexOf(node) - 1)?.type == MarkdownTokenTypes.HARD_LINE_BREAK) return
+      visitor.consumeHtml("<br />")
     }
   }
 
