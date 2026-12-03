@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.ide.nonModalWelcomeScreen.welcomeFiles
 
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.actions.WelcomeFilesRootType
 import com.intellij.ide.actions.saveWelcomeFileAs
 import com.intellij.ide.impl.OpenProjectTask
@@ -19,6 +20,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDialog
 import com.intellij.openapi.fileChooser.FileChooserFactory
@@ -26,6 +28,7 @@ import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileChooser.FileSaverDialog
 import com.intellij.openapi.fileChooser.impl.FileChooserFactoryImpl
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileDocumentSynchronizationVetoer
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
@@ -38,6 +41,7 @@ import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileWrapper
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
@@ -69,6 +73,8 @@ import java.awt.Component
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingConstants
+import kotlin.io.path.createDirectories
+import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.time.Duration.Companion.seconds
@@ -395,6 +401,103 @@ internal class WelcomeFilesCloseTest {
     assertTrue(canClose)
     waitUntil("The Home files are not deleted", timeout = 5.seconds) { files.none { it.isValid } }
     assertEquals(fileNames, targetDir.children.map { it.name }.sorted())
+  }
+
+  @Test
+  fun `project close keeps a file that is not saved, and saves the other files`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val failedFile = createWelcomeFile()
+    val savedFile = createWelcomeFile()
+    for (file in listOf(failedFile, savedFile)) {
+      openAndAwaitMarker(file)
+    }
+    val savedFileName = savedFile.name
+    val messages = ArrayList<String>()
+    TestDialogManager.setTestDialog({ messages += it; Messages.OK }, disposable)
+    val targetPath = tempDirFixture.get()
+    val targetDir = withContext(Dispatchers.IO) {
+      // A directory with the name of the first file takes the place of its target, so the write of the first file fails.
+      targetPath.resolve(failedFile.name).createDirectories()
+      val dir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(targetPath)!!
+      VfsUtil.markDirtyAndRefresh(false, true, true, dir)
+      dir
+    }
+    replacePathChooser(targetDir)
+
+    // The project manager calls the close handlers under the write-intent lock, so the test does the same.
+    val canClose = withContext(Dispatchers.EDT) {
+      ProjectManagerEx.getInstanceEx().canClose(project)
+    }
+
+    assertFalse(canClose)
+    assertTrue(failedFile.isValid)
+    assertTrue(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(failedFile) })
+    waitUntil("The saved Home file is not deleted", timeout = 5.seconds) { !savedFile.isValid }
+    assertTrue(withContext(Dispatchers.IO) { targetPath.resolve(savedFileName).isRegularFile() })
+    assertEquals(IdeBundle.message("welcome.files.save.error.message", failedFile.name), messages.last())
+  }
+
+  @Test
+  fun `project close keeps a file whose copy fails`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    val messages = ArrayList<String>()
+    TestDialogManager.setTestDialog({ messages += it; Messages.OK }, disposable)
+    // A directory has no document, and the copy to a directory fails.
+    replaceSaveDialog(tempDirFixture.get()) {}
+
+    // The project manager calls the close handlers under the write-intent lock, so the test does the same.
+    val canClose = withContext(Dispatchers.EDT) {
+      ProjectManagerEx.getInstanceEx().canClose(project)
+    }
+
+    assertFalse(canClose)
+    assertTrue(file.isValid)
+    assertTrue(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(file) })
+    assertEquals(IdeBundle.message("welcome.files.save.error.message", file.name), messages.last())
+  }
+
+  @Test
+  fun `project close keeps a file whose target stays unsaved`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    withContext(Dispatchers.EDT) {
+      val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
+      WriteCommandAction.runWriteCommandAction(project) { document.setText("text of the user") }
+    }
+    var questionCount = 0
+    TestDialogManager.setTestDialog({ questionCount++; Messages.OK }, disposable)
+    val target = tempDirFixture.get().resolve("vetoed.txt")
+    replaceSaveDialog(target) {}
+    val vetoer = object : FileDocumentSynchronizationVetoer() {
+      override fun maySaveDocument(document: Document, isSaveExplicit: Boolean): Boolean {
+        return FileDocumentManager.getInstance().getFile(document)?.name != "vetoed.txt"
+      }
+    }
+    FileDocumentSynchronizationVetoer.EP_NAME.point.registerExtension(vetoer, disposable)
+
+    try {
+      // The project manager calls the close handlers under the write-intent lock, so the test does the same.
+      val canClose = withContext(Dispatchers.EDT) {
+        ProjectManagerEx.getInstanceEx().canClose(project)
+      }
+
+      assertFalse(canClose)
+      assertEquals(1, questionCount)
+      assertTrue(file.isValid)
+      assertTrue(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(file) })
+    }
+    finally {
+      // The document of the target holds the text that the vetoer kept in memory. A later save of all documents must not write it.
+      val targetFile = withContext(Dispatchers.IO) { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target) }
+      withContext(Dispatchers.EDT) {
+        val documentManager = FileDocumentManager.getInstance()
+        targetFile?.let { documentManager.getCachedDocument(it) }?.let { documentManager.reloadFromDisk(it) }
+      }
+      targetFile?.let { createdFiles.add(it) }
+    }
   }
 
   @Test
