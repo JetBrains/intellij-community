@@ -4,6 +4,7 @@ package com.intellij.debugger.ui.impl.watch;
 import com.intellij.debugger.engine.SuspendContextImpl;
 import com.intellij.debugger.engine.evaluation.AdditionalContextProvider;
 import com.intellij.debugger.engine.evaluation.EvaluateException;
+import com.intellij.debugger.engine.evaluation.EvaluationContext;
 import com.intellij.debugger.engine.evaluation.IncorrectCodeFragmentException;
 import com.intellij.execution.configurations.JavaParameters;
 import com.intellij.execution.configurations.RunProfile;
@@ -22,6 +23,7 @@ import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.registry.Registry;
@@ -40,6 +42,7 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.xdebugger.XDebugSession;
 import com.intellij.xdebugger.XDebuggerManager;
 import com.intellij.xdebugger.frame.XSuspendContext;
+import com.sun.jdi.Value;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,6 +52,7 @@ import org.jetbrains.jps.model.java.compiler.AnnotationProcessingConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -61,9 +65,21 @@ import java.util.function.Function;
 
 // todo: consider batching compilations in order not to start a separate process for every class that needs to be compiled
 public class CompilingEvaluatorImpl extends CompilingEvaluator {
+  /** Gives the class path of the debuggee. The compiling evaluator puts it before the class path of the project model. */
+  @ApiStatus.Internal
+  public interface ClassPathProvider {
+    /** Returns the class path for javac. The debugger manager thread calls it, so do no IO and take no read lock. */
+    @NotNull List<Path> getClassPath(@NotNull List<Module> modules);
+  }
+
+  /** The {@link ClassPathProvider} of a debug process. */
+  @ApiStatus.Internal
+  public static final Key<ClassPathProvider> CLASS_PATH_PROVIDER = Key.create("CompilingEvaluatorImpl.CLASS_PATH_PROVIDER");
+
   private Collection<ClassObject> myCompiledClasses;
   private final @NotNull List<Module> myModules;
   private final @Nullable LanguageLevel myLanguageLevel;
+  private @Nullable ClassPathProvider myClassPathProvider;
 
   public CompilingEvaluatorImpl(@NotNull Project project,
                                 @NotNull PsiElement context,
@@ -111,12 +127,26 @@ public class CompilingEvaluatorImpl extends CompilingEvaluator {
   }
 
   @Override
+  public Value evaluate(EvaluationContext evaluationContext) throws EvaluateException {
+    myClassPathProvider = evaluationContext.getDebugProcess().getUserData(CLASS_PATH_PROVIDER);
+    return super.evaluate(evaluationContext);
+  }
+
+  @Override
   public @NotNull Collection<ClassObject> compile(@Nullable JavaSdkVersion debuggeeVersion) throws EvaluateException {
     if (myCompiledClasses == null) {
       CompilerInputs compilerInputs = ReadAction.nonBlocking(this::collectCompilerInputs).executeSynchronously();
       List<String> options = new ArrayList<>(compilerInputs.options());
       Set<File> platformClasspath = compilerInputs.platformClasspath();
       Set<File> classpath = compilerInputs.classpath();
+      if (myClassPathProvider != null) {
+        var debuggeeClasspath = new LinkedHashSet<File>();
+        for (var path : myClassPathProvider.getClassPath(myModules)) {
+          debuggeeClasspath.add(path.toFile());
+        }
+        debuggeeClasspath.addAll(classpath);
+        classpath = debuggeeClasspath;
+      }
 
       JavaFragmentCompiler compiler = JavaFragmentCompiler.getInstance(myProject);
       Pair<Sdk, JavaSdkVersion> runtime = compiler.getJavacRuntimeSdk();
