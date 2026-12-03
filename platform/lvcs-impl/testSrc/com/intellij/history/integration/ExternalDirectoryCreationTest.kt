@@ -25,15 +25,18 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.TestObservation
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.testFramework.useProjectAsync
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
+import kotlin.io.path.exists
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.pathString
 import kotlin.io.path.writeText
@@ -44,13 +47,20 @@ import kotlin.io.path.writeText
  */
 @TestApplication
 class ExternalDirectoryCreationTest {
-  @JvmField
-  @RegisterExtension
-  val rootDir: TempDirectoryExtension = TempDirectoryExtension()
+  @TempDir
+  private lateinit var rootTempDir: Path
 
-  @JvmField
-  @RegisterExtension
-  val targetDir: TempDirectoryExtension = TempDirectoryExtension()
+  @TempDir
+  private lateinit var targetTempDir: Path
+
+  private lateinit var rootPath: Path
+  private lateinit var targetPath: Path
+
+  @BeforeEach
+  fun resolveRealTempPaths() {
+    rootPath = rootTempDir.toRealPath()
+    targetPath = targetTempDir.toRealPath()
+  }
 
   @Test
   fun `non-indexable root registers only the created directory`(): Unit = runBlocking {
@@ -58,7 +68,7 @@ class ExternalDirectoryCreationTest {
       assertThat(readAction { WorkspaceFileIndex.getInstance(project).isIndexable(root) }).isFalse()
 
       val created = recordCreated(root) {
-        rootDir.newFileNio("d1/d2/d3/f.txt").writeText("f")
+        newFile(rootPath, "d1/d2/d3/f.txt").writeText("f")
       }
 
       assertThat(created).containsExactly("${root.path}/d1")
@@ -73,7 +83,7 @@ class ExternalDirectoryCreationTest {
       assertThat(readAction { WorkspaceFileIndex.getInstance(project).isIndexable(root) }).isTrue()
 
       val created = recordCreated(root) {
-        rootDir.newFileNio("d1/d2/d3/f.txt").writeText("f")
+        newFile(rootPath, "d1/d2/d3/f.txt").writeText("f")
       }
 
       assertThat(created).containsExactlyInAnyOrder(
@@ -88,7 +98,7 @@ class ExternalDirectoryCreationTest {
   @Test
   fun `symlink to directory is registered but not walked`(): Unit = runBlocking {
     assumeTrue(IoTestUtil.isSymLinkCreationSupported, "can't create symlinks")
-    val target = targetDir.newDirectoryPath("target")
+    val target = newDirectory(targetPath, "target")
     target.resolve("a.txt").writeText("a")
     target.resolve("sub").createDirectories().resolve("b.txt").writeText("b")
     withProject { project, root ->
@@ -109,7 +119,7 @@ class ExternalDirectoryCreationTest {
         }, disposable)
 
         val created = recordCreated(root) {
-          rootDir.newDirectoryPath("d").resolve("link").createSymbolicLinkPointingTo(target)
+          newDirectory(rootPath, "d").resolve("link").createSymbolicLinkPointingTo(target)
         }
 
         assertThat(created).containsExactlyInAnyOrder("${root.path}/d", link)
@@ -135,8 +145,8 @@ class ExternalDirectoryCreationTest {
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
       val created = recordCreated(root) {
-        rootDir.newFileNio("ex/out/x.txt").writeText("x")
-        rootDir.newFileNio("ex/src/a/A.txt").writeText("a")
+        newFile(rootPath, "ex/out/x.txt").writeText("x")
+        newFile(rootPath, "ex/src/a/A.txt").writeText("a")
       }
 
       assertThat(created).containsExactlyInAnyOrder(
@@ -153,8 +163,8 @@ class ExternalDirectoryCreationTest {
       addModule(project, root)
 
       val created = recordCreated(root) {
-        rootDir.newFileNio("d/CVS/x.txt").writeText("x")
-        rootDir.newFileNio("d/y.txt").writeText("y")
+        newFile(rootPath, "d/CVS/x.txt").writeText("x")
+        newFile(rootPath, "d/y.txt").writeText("y")
       }
 
       assertThat(created).containsExactlyInAnyOrder("${root.path}/d", "${root.path}/d/y.txt")
@@ -178,7 +188,7 @@ class ExternalDirectoryCreationTest {
         IndexingTestUtil.waitUntilIndexesAreReady(project)
 
         val created = recordCreated(root) {
-          rootDir.newFileNio("d/$ignoredName/x.txt").writeText("x")
+          newFile(rootPath, "d/$ignoredName/x.txt").writeText("x")
         }
 
         assertThat(created).containsExactlyInAnyOrder("${root.path}/d", ignoredNameRoot, "$ignoredNameRoot/x.txt")
@@ -190,10 +200,10 @@ class ExternalDirectoryCreationTest {
   }
 
   private suspend fun withProject(action: suspend (Project, VirtualFile) -> Unit) {
-    rootDir.newDirectoryPath(".idea") // makes the project base dir match the temp root
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, OpenProjectTask { createModule = false })!!.useProjectAsync { project ->
+    newDirectory(rootPath, ".idea") // makes the project base dir match the temp root
+    ProjectUtil.openOrImportAsync(rootPath, OpenProjectTask { createModule = false })!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val root = checkNotNull(VfsTestUtil.findFileByCaseSensitivePath(rootDir.rootPath.pathString))
+      val root = checkNotNull(VfsTestUtil.findFileByCaseSensitivePath(rootPath.pathString))
       root.children // load the root's children so the refresh reports new ones as created
       action(project, root)
     }
@@ -201,11 +211,23 @@ class ExternalDirectoryCreationTest {
 
   private suspend fun addModule(project: Project, root: VirtualFile): Module {
     val module = writeAction {
-      ModuleManager.getInstance(project).newModule(rootDir.rootPath.resolve(".idea/m.iml"), EmptyModuleType.EMPTY_MODULE)
+      ModuleManager.getInstance(project).newModule(rootPath.resolve(".idea/m.iml"), EmptyModuleType.EMPTY_MODULE)
     }
     ModuleRootModificationUtil.addContentRoot(module, root) // takes the write action on EDT itself
     IndexingTestUtil.waitUntilIndexesAreReady(project)
     return module
+  }
+
+  private fun newFile(dir: Path, relativePath: String): Path {
+    val file = dir.resolve(relativePath)
+    file.parent.createDirectories()
+    return file.createFile()
+  }
+
+  private fun newDirectory(dir: Path, relativePath: String): Path {
+    val directory = dir.resolve(relativePath)
+    require(!directory.exists()) { "Already exists: $directory" }
+    return directory.createDirectories()
   }
 
   /** Creates files on disk, refreshes [root] and returns the paths Local History recorded as created under it */

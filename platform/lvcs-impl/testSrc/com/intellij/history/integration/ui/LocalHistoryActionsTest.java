@@ -3,6 +3,7 @@
 package com.intellij.history.integration.ui;
 
 import com.intellij.history.integration.IdeaGateway;
+import com.intellij.history.integration.IntegrationFixture;
 import com.intellij.history.integration.ui.actions.LocalHistoryAction;
 import com.intellij.history.integration.ui.actions.ShowHistoryAction;
 import com.intellij.history.integration.ui.actions.ShowSelectionHistoryAction;
@@ -10,6 +11,7 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
@@ -17,35 +19,40 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.VcsDataKeys;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.SkipInHeadlessEnvironment;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.JBIterable;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
-public class LocalHistoryActionsTest extends LocalHistoryUITestCase {
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+@SkipInHeadlessEnvironment
+public class LocalHistoryActionsTest {
   VirtualFile f;
   Editor editor;
   Document document;
 
-  @Override
-  protected void setUpInWriteAction() throws Exception {
-    super.setUpInWriteAction();
-    f = createChildData(myRoot, "f.txt");
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture(newFixture -> {
+    f = createChildData(newFixture.getRoot(), "f.txt");
 
     document = FileDocumentManager.getInstance().getDocument(f);
     document.setText("foo");
 
-    editor = getEditorFactory().createEditor(document, myProject);
-  }
+    editor = getEditorFactory().createEditor(document, newFixture.getProject());
+  });
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      getEditorFactory().releaseEditor(editor);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
+  @AfterEach
+  void releaseEditor() {
+    if (editor != null) {
+      EdtTestUtil.runInEdtAndWait(() -> getEditorFactory().releaseEditor(editor));
     }
   }
 
@@ -53,51 +60,61 @@ public class LocalHistoryActionsTest extends LocalHistoryUITestCase {
     return EditorFactory.getInstance();
   }
 
+  @Test
   public void testShowHistoryAction() {
+    IntegrationFixture fixture = integrationFixture.get();
     ShowHistoryAction a = new ShowHistoryAction();
-    assertStatus(a, myRoot, true);
+    assertStatus(a, fixture.getRoot(), true);
     assertStatus(a, f, true);
     assertStatus(a, null, false);
 
-    assertStatus(a, createChildData(myRoot, "f.hprof"), false);
-    assertStatus(a, createChildData(myRoot, "f.xxx"), false);
+    assertStatus(a, createChildData(fixture.getRoot(), "f.hprof"), false);
+    assertStatus(a, createChildData(fixture.getRoot(), "f.xxx"), false);
   }
 
+  @Test
   public void testLocalHistoryActionDisabledWithoutProject() {
+    IntegrationFixture fixture = integrationFixture.get();
     LocalHistoryAction a = new LocalHistoryAction() {
       @Override
       protected void actionPerformed(@NotNull Project p, @NotNull IdeaGateway gw, @NotNull AnActionEvent e) {
       }
     };
-    assertStatus(a, myRoot, myProject, true);
-    assertStatus(a, myRoot, null, false);
+    assertStatus(a, fixture.getRoot(), fixture.getProject(), true);
+    assertStatus(a, fixture.getRoot(), null, false);
   }
 
+  @Test
   public void testShowSelectionHistoryActionForSelection() {
-    editor.getSelectionModel().setSelection(0, 2);
+    IntegrationFixture fixture = integrationFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> editor.getSelectionModel().setSelection(0, 2));
 
     ShowSelectionHistoryAction a = new ShowSelectionHistoryAction();
-    AnActionEvent e = createEventFor(a, new VirtualFile[] {f}, myProject);
-    a.update(e);
+    AnActionEvent e = createEventFor(a, new VirtualFile[] {f}, fixture.getProject());
+    ReadAction.run(() -> a.update(e));
 
     assertTrue(e.getPresentation().isEnabled());
 
     assertEquals("Show History for Selection…", e.getPresentation().getText());
   }
 
+  @Test
   public void testShowSelectionHistoryActionIsDisabledForNonFiles() {
+    IntegrationFixture fixture = integrationFixture.get();
     ShowSelectionHistoryAction a = new ShowSelectionHistoryAction();
-    assertStatus(a, myRoot, false);
+    assertStatus(a, fixture.getRoot(), false);
     assertStatus(a, null, false);
   }
 
+  @Test
   public void testShowSelectionHistoryActionIsEnabledForEmptySelection() {
     ShowSelectionHistoryAction a = new ShowSelectionHistoryAction();
     assertStatus(a, f, true);
   }
 
   private void assertStatus(AnAction a, VirtualFile f, boolean isEnabled) {
-    assertStatus(a, f, myProject, isEnabled);
+    IntegrationFixture fixture = integrationFixture.get();
+    assertStatus(a, f, fixture.getProject(), isEnabled);
   }
 
   private void assertStatus(AnAction a, VirtualFile f, Project p, boolean isEnabled) {
@@ -107,7 +124,7 @@ public class LocalHistoryActionsTest extends LocalHistoryUITestCase {
 
   private void assertStatus(AnAction a, VirtualFile[] files, Project p, boolean isEnabled) {
     AnActionEvent e = createEventFor(a, files, p);
-    a.update(e);
+    ReadAction.run(() -> a.update(e));
     assertEquals(isEnabled, e.getPresentation().isEnabled());
   }
 

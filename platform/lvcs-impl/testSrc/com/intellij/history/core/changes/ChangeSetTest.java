@@ -16,14 +16,21 @@
 
 package com.intellij.history.core.changes;
 
-import com.intellij.history.core.LocalHistoryTestCase;
-import org.junit.Test;
+import com.intellij.history.core.ChangeFactory;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class ChangeSetTest extends LocalHistoryTestCase {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ChangeSetTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
   @Test
   public void testIsCreational() {
-    ChangeSet cs1 = cs(new CreateFileChange(nextId(), "file"));
-    ChangeSet cs2 = cs(new CreateDirectoryChange(nextId(), "dir"));
+    ChangeSet cs1 = factory.cs(new CreateFileChange(factory.nextId(), "file"));
+    ChangeSet cs2 = factory.cs(new CreateDirectoryChange(factory.nextId(), "dir"));
 
     assertTrue(isCreationalFor(cs1, "file"));
     assertTrue(isCreationalFor(cs2, "dir"));
@@ -33,29 +40,29 @@ public class ChangeSetTest extends LocalHistoryTestCase {
 
   @Test
   public void testNonCreational() {
-    ChangeSet cs = cs(new ContentChange(nextId(), "file", null, -1));
+    ChangeSet cs = factory.cs(new ContentChange(factory.nextId(), "file", null, -1));
     assertFalse(isCreationalFor(cs, "file"));
   }
 
   @Test
   public void testCreationalAndNonCreationalInOneChangeSet() {
-    ChangeSet cs = cs(new CreateFileChange(nextId(), "file"), new ContentChange(nextId(), "file", null, -1));
+    ChangeSet cs = factory.cs(new CreateFileChange(factory.nextId(), "file"), new ContentChange(factory.nextId(), "file", null, -1));
     assertTrue(isCreationalFor(cs, "file"));
   }
 
   @Test
   public void testToCreationalChangesInOneChangeSet() {
-    ChangeSet cs = cs(new CreateFileChange(nextId(), "file"), new CreateDirectoryChange(nextId(), "dir"));
+    ChangeSet cs = factory.cs(new CreateFileChange(factory.nextId(), "file"), new CreateDirectoryChange(factory.nextId(), "dir"));
     assertTrue(isCreationalFor(cs, "file"));
     assertTrue(isCreationalFor(cs, "dir"));
   }
 
   @Test
   public void testIsFileContentChange() {
-    assertFalse(cs(new CreateFileChange(nextId(), "f")).isContentChangeOnly());
-    assertTrue(cs(new ContentChange(nextId(), "f", null, -1)).isContentChangeOnly());
-    assertFalse(cs(new ContentChange(nextId(), "f1", null, -1), new ContentChange(nextId(), "f2", null, -1)).isContentChangeOnly());
-    assertFalse(cs(new CreateFileChange(nextId(), "f1"), new ContentChange(nextId(), "f2", null, -1)).isContentChangeOnly());
+    assertFalse(factory.cs(new CreateFileChange(factory.nextId(), "f")).isContentChangeOnly());
+    assertTrue(factory.cs(new ContentChange(factory.nextId(), "f", null, -1)).isContentChangeOnly());
+    assertFalse(factory.cs(new ContentChange(factory.nextId(), "f1", null, -1), new ContentChange(factory.nextId(), "f2", null, -1)).isContentChangeOnly());
+    assertFalse(factory.cs(new CreateFileChange(factory.nextId(), "f1"), new ContentChange(factory.nextId(), "f2", null, -1)).isContentChangeOnly());
   }
 
   private static boolean isCreationalFor(ChangeSet changeSet, String path) {

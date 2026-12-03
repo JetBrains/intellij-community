@@ -16,21 +16,32 @@
 
 package com.intellij.history.core.changes;
 
-import com.intellij.history.core.LocalHistoryTestCase;
+import com.intellij.history.core.ChangeFactory;
 import com.intellij.history.core.tree.DirectoryEntry;
 import com.intellij.history.core.tree.Entry;
 import com.intellij.history.core.tree.RootEntry;
-import org.junit.Ignore;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
-public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.assertContent;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class RootEntryDirectoriesTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
   private final RootEntry root = new RootEntry();
 
   @Test
   public void testCeatingDirectory() {
     assertFalse(root.hasEntry("dir"));
 
-    createDirectory(root, "dir");
+    factory.createDirectory(root, "dir");
     assertTrue(root.hasEntry("dir"));
 
     Entry e = root.getEntry("dir");
@@ -41,8 +52,8 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testCreatingFilesUnderDirectory() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file");
 
     assertTrue(root.hasEntry("dir"));
     assertTrue(root.hasEntry("dir/file"));
@@ -57,26 +68,26 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testCreatingFilesUnderNonExistingDirectoryCreatesIt() {
-    createFile(root, "dir/file");
+    factory.createFile(root, "dir/file");
     assertTrue(root.hasEntry("dir"));
     assertTrue(root.hasEntry("dir/file"));
   }
 
   @Test
   public void testChangingFileContentUnderDirectory() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file", "content");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file", "content");
 
-    changeContent(root, "dir/file", "new content");
+    factory.changeContent(root, "dir/file", "new content");
 
     assertContent("new content", root.getEntry("dir/file").getContent());
   }
 
   @Test
   public void testRenamingDirectories() {
-    createFile(root, "dir");
+    factory.createFile(root, "dir");
 
-    rename(root, "dir", "new dir");
+    factory.rename(root, "dir", "new dir");
 
     assertTrue(root.hasEntry("new dir"));
     assertFalse(root.hasEntry("dir"));
@@ -84,10 +95,10 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testRenamingFilesUnderDirectory() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file", "content");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file", "content");
 
-    rename(root, "dir/file", "new file");
+    factory.rename(root, "dir/file", "new file");
 
     assertFalse(root.hasEntry("dir/file"));
     assertTrue(root.hasEntry("dir/new file"));
@@ -96,14 +107,14 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
   }
 
   @Test
-  @Ignore
+  @Disabled
   public void testRenamingFilesUnderDirectoryToExistingNameThrowsException() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file1");
-    createFile(root, "dir/file2");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file1");
+    factory.createFile(root, "dir/file2");
 
     try {
-      rename(root, "dir/file1", "file2");
+      factory.rename(root, "dir/file1", "file2");
       fail();
     }
     catch (RuntimeException e) {
@@ -112,10 +123,10 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testRenamingSubdirectories() {
-    createDirectory(root, "dir1");
-    createFile(root, "dir1/dir2");
+    factory.createDirectory(root, "dir1");
+    factory.createFile(root, "dir1/dir2");
 
-    rename(root, "dir1/dir2", "new dir");
+    factory.rename(root, "dir1/dir2", "new dir");
 
     assertTrue(root.hasEntry("dir1/new dir"));
     assertFalse(root.hasEntry("dir1/dir2"));
@@ -123,10 +134,10 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testRenamingDirectoryWithContent() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file");
 
-    rename(root, "dir", "new dir");
+    factory.rename(root, "dir", "new dir");
 
     assertTrue(root.hasEntry("new dir"));
     assertTrue(root.hasEntry("new dir/file"));
@@ -136,14 +147,14 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
   }
 
   @Test
-  @Ignore
+  @Disabled
   public void testRenamingDirectoryToExistingFileNameThrowsException() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir1/dir2");
-    createFile(root, "dir1/file");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir1/dir2");
+    factory.createFile(root, "dir1/file");
 
     try {
-      rename(root, "dir1/dir2", "file");
+      factory.rename(root, "dir1/dir2", "file");
       fail();
     }
     catch (RuntimeException e) {
@@ -152,11 +163,11 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingFilesBetweenDirectories() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir2");
-    createFile(root, "dir1/file", "content");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir2");
+    factory.createFile(root, "dir1/file", "content");
 
-    move(root, "dir1/file", "dir2");
+    factory.move(root, "dir1/file", "dir2");
 
     assertTrue(root.hasEntry("dir2/file"));
     assertFalse(root.hasEntry("dir1/file"));
@@ -167,12 +178,12 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingDirectories() {
-    createDirectory(root, "root1");
-    createDirectory(root, "root2");
-    createDirectory(root, "root1/dir");
-    createFile(root, "root1/dir/file");
+    factory.createDirectory(root, "root1");
+    factory.createDirectory(root, "root2");
+    factory.createDirectory(root, "root1/dir");
+    factory.createFile(root, "root1/dir/file");
 
-    move(root, "root1/dir", "root2");
+    factory.move(root, "root1/dir", "root2");
 
     assertTrue(root.hasEntry("root2/dir"));
     assertTrue(root.hasEntry("root2/dir/file"));
@@ -182,10 +193,10 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingEntryFromRootToDirectory() {
-    createDirectory(root, "dir");
-    createFile(root, "file");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "file");
 
-    move(root, "file", "dir");
+    factory.move(root, "file", "dir");
 
     assertTrue(root.hasEntry("dir/file"));
     assertFalse(root.hasEntry("file"));
@@ -193,14 +204,14 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingEntriesToAnotherLevelInTree() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir1/dir2");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir1/dir2");
 
-    createFile(root, "dir1/file1");
-    createFile(root, "dir1/dir2/file2");
+    factory.createFile(root, "dir1/file1");
+    factory.createFile(root, "dir1/dir2/file2");
 
-    move(root, "dir1/file1", "dir1/dir2");
-    move(root, "dir1/dir2/file2", "dir1");
+    factory.move(root, "dir1/file1", "dir1/dir2");
+    factory.move(root, "dir1/dir2/file2", "dir1");
 
     assertTrue(root.hasEntry("dir1/file2"));
     assertTrue(root.hasEntry("dir1/dir2/file1"));
@@ -208,11 +219,11 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingDirectoryToItsChildThrowsException() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir1/dir2");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir1/dir2");
 
     try {
-      move(root, "dir1", "dir1/dir2");
+      factory.move(root, "dir1", "dir1/dir2");
       fail();
     }
     catch (RuntimeException e) {
@@ -221,11 +232,11 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingEntryToNotADirectoryThrowsException() {
-    createFile(root, "file1");
-    createFile(root, "file2");
+    factory.createFile(root, "file1");
+    factory.createFile(root, "file2");
 
     try {
-      move(root, "file1", "file1/file2");
+      factory.move(root, "file1", "file1/file2");
       fail();
     }
     catch (RuntimeException e) {
@@ -234,32 +245,32 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingEntryToSameDirectory() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file");
 
-    move(root, "dir/file", "dir");
+    factory.move(root, "dir/file", "dir");
 
     assertTrue(root.hasEntry("dir/file"));
   }
 
   @Test
   public void testDeletingDirectory() {
-    createDirectory(root, "dir");
+    factory.createDirectory(root, "dir");
     assertTrue(root.hasEntry("dir"));
 
-    delete(root, "dir");
+    factory.delete(root, "dir");
     assertFalse(root.hasEntry("dir"));
   }
 
   @Test
   public void testDeletingSubdirectory() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir1/dir2");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir1/dir2");
 
     assertTrue(root.hasEntry("dir1"));
     assertTrue(root.hasEntry("dir1/dir2"));
 
-    delete(root, "dir1/dir2");
+    factory.delete(root, "dir1/dir2");
     assertFalse(root.hasEntry("dir1/dir2"));
 
     assertTrue(root.hasEntry("dir1"));
@@ -267,10 +278,10 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeletingDirectoryWithContent() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir1/dir2");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir1/dir2");
 
-    delete(root, "dir1");
+    factory.delete(root, "dir1");
 
     assertFalse(root.hasEntry("dir1/dir2"));
     assertFalse(root.hasEntry("dir1"));
@@ -278,11 +289,11 @@ public class RootEntryDirectoriesTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeletingFilesUnderDirectory() {
-    createDirectory(root, "dir");
-    createFile(root, "dir/file");
+    factory.createDirectory(root, "dir");
+    factory.createFile(root, "dir/file");
     assertTrue(root.hasEntry("dir/file"));
 
-    delete(root, "dir/file");
+    factory.delete(root, "dir/file");
     assertFalse(root.hasEntry("dir/file"));
   }
 }

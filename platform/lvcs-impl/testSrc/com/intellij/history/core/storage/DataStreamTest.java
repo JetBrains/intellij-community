@@ -16,8 +16,8 @@
 
 package com.intellij.history.core.storage;
 
+import com.intellij.history.core.ChangeFactory;
 import com.intellij.history.core.DataStreamUtil;
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.StoredContent;
 import com.intellij.history.core.changes.Change;
 import com.intellij.history.core.changes.ChangeSet;
@@ -34,8 +34,9 @@ import com.intellij.history.core.tree.DirectoryEntry;
 import com.intellij.history.core.tree.Entry;
 import com.intellij.history.core.tree.FileEntry;
 import com.intellij.history.core.tree.RootEntry;
-import org.junit.Before;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -44,11 +45,19 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.util.List;
 
-public class DataStreamTest extends LocalHistoryTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class DataStreamTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
   private DataInputStream is;
   private DataOutputStream os;
 
-  @Before
+  @BeforeEach
   public void setUpStreams() throws IOException {
     PipedOutputStream pos = new PipedOutputStream();
     os = new DataOutputStream(pos);
@@ -137,7 +146,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testCreateFileChange() throws IOException {
-    Change c = new CreateFileChange(nextId(), "file");
+    Change c = new CreateFileChange(factory.nextId(), "file");
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -150,7 +159,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testCreateDirectoryChange() throws IOException {
-    Change c = new CreateDirectoryChange(nextId(), "dir");
+    Change c = new CreateDirectoryChange(factory.nextId(), "dir");
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -163,7 +172,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testContentChange() throws IOException {
-    Change c = new ContentChange(nextId(), "file", new StoredContent(333), 2L);
+    Change c = new ContentChange(factory.nextId(), "file", new StoredContent(333), 2L);
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -182,7 +191,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
     dir.addChild(new FileEntry("file", new StoredContent(333), -1, false));
     dir.addChild(new DirectoryEntry("subDir"));
 
-    Change c = new DeleteChange(nextId(), "entry", dir);
+    Change c = new DeleteChange(factory.nextId(), "entry", dir);
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -204,7 +213,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testRenameChange() throws IOException {
-    Change c = new RenameChange(nextId(), "new name", "old name");
+    Change c = new RenameChange(factory.nextId(), "new name", "old name");
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -220,7 +229,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
   public void testROStatusChange() throws IOException {
     Entry root = new RootEntry();
 
-    Change c = new ROStatusChange(nextId(), "f", true);
+    Change c = new ROStatusChange(factory.nextId(), "f", true);
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -234,7 +243,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testMoveChange() throws IOException {
-    Change c = new MoveChange(nextId(), "dir2/file", "dir1");
+    Change c = new MoveChange(factory.nextId(), "dir2/file", "dir1");
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -248,7 +257,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testPutLabelChange() throws IOException {
-    Change c = new PutLabelChange(nextId(), "name", "projectId");
+    Change c = new PutLabelChange(factory.nextId(), "name", "projectId");
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -260,7 +269,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testPutSystemLabelChange() throws IOException {
-    Change c = new PutSystemLabelChange(nextId(), "name", "projectId", 123);
+    Change c = new PutSystemLabelChange(factory.nextId(), "name", "projectId", 123);
 
     DataStreamUtil.writeChange(os, c);
     Change read = DataStreamUtil.readChange(is);
@@ -273,7 +282,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testChangeSet() throws IOException {
-    ChangeSet cs = cs(123, "name", new CreateFileChange(nextId(), "file"));
+    ChangeSet cs = factory.cs(123, "name", new CreateFileChange(factory.nextId(), "file"));
     cs.lock();
     cs.write(os);
     ChangeSet read = new ChangeSet(is);
@@ -288,7 +297,7 @@ public class DataStreamTest extends LocalHistoryTestCase {
 
   @Test
   public void testChangeSetWithoutName() throws IOException {
-    ChangeSet cs = cs((String)null);
+    ChangeSet cs = factory.cs((String)null);
     cs.lock();
     cs.write(os);
     ChangeSet read = new ChangeSet(is);

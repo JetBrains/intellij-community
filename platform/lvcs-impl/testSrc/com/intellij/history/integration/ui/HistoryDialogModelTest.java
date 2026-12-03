@@ -3,39 +3,48 @@ package com.intellij.history.integration.ui;
 
 import com.intellij.history.core.changes.ChangeSet;
 import com.intellij.history.core.tree.RootEntry;
-import com.intellij.history.integration.IntegrationTestCase;
+import com.intellij.history.integration.IntegrationFixture;
 import com.intellij.history.integration.revertion.Reverter;
 import com.intellij.history.integration.ui.models.HistoryDialogModel;
 import com.intellij.history.integration.ui.models.RevisionItem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lvcs.impl.statistics.LocalHistoryCounter;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class HistoryDialogModelTest extends IntegrationTestCase {
+import static com.intellij.history.integration.IntegrationFixture.assertContent;
+import static com.intellij.history.integration.IntegrationFixture.setDocumentTextFor;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class HistoryDialogModelTest {
   HistoryDialogModel m;
   VirtualFile f;
 
-  @Override
-  protected void setUpInWriteAction() throws Exception {
-    super.setUpInWriteAction();
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture(newFixture -> {
+    newFixture.getVcs().beginChangeSet();
+    f = newFixture.createFile("f.txt", "1");
+    newFixture.getVcs().endChangeSet("1");
 
-    getVcs().beginChangeSet();
-    f = createFile("f.txt", "1");
-    getVcs().endChangeSet("1");
+    newFixture.getVcs().beginChangeSet();
+    newFixture.setContent(f, "2.txt");
+    newFixture.getVcs().endChangeSet("2");
 
-    getVcs().beginChangeSet();
-    setContent(f, "2.txt");
-    getVcs().endChangeSet("2");
+    newFixture.getVcs().beginChangeSet();
+    newFixture.setContent(f, "3.txt");
+    newFixture.getVcs().endChangeSet("3");
 
-    getVcs().beginChangeSet();
-    setContent(f, "3.txt");
-    getVcs().endChangeSet("3");
+    initModelFor(newFixture);
+  });
 
-    initModelFor();
-  }
-
+  @Test
   public void testRevisionsList() {
     List<RevisionItem> rr = m.getRevisions();
 
@@ -45,30 +54,36 @@ public class HistoryDialogModelTest extends IntegrationTestCase {
     assertEquals("1", rr.get(2).revision.getChangeSetName());
   }
 
+  @Test
   public void testDoesNotRecomputeRevisionsEveryTime() {
+    IntegrationFixture fixture = integrationFixture.get();
     assertEquals(3, m.getRevisions().size());
 
-    setContent(f, "xxx");
+    fixture.setContent(f, "xxx");
     assertEquals(3, m.getRevisions().size());
   }
 
+  @Test
   public void testRegisteringUnsavedDocumentsBeforeBuildingRevisionsList() {
+    IntegrationFixture fixture = integrationFixture.get();
     setDocumentTextFor(f, "unsaved");
-    initModelFor();
+    initModelFor(fixture);
     
     m.getRevisions();
 
-    List<ChangeSet> rr = getChangesFor(f);
+    List<ChangeSet> rr = fixture.getChangesFor(f);
     assertEquals(4, rr.size());
-    assertContent("unsaved", getCurrentEntry(f));
+    assertContent("unsaved", fixture.getCurrentEntry(f));
   }
 
+  @Test
   public void testSelectingLastRevisionByDefault() {
     String leftChangeName = "3";
     String rightChangeName = "3";
     assertSelectedRevisins(leftChangeName, rightChangeName);
   }
 
+  @Test
   public void testSelectingOnlyOneRevisionSetsRightToLastOne() {
     m.selectRevisions(0, 0);
     assertSelectedRevisins("3", null);
@@ -77,6 +92,7 @@ public class HistoryDialogModelTest extends IntegrationTestCase {
     assertSelectedRevisins("2", null);
   }
 
+  @Test
   public void testSelectingTwoRevisions() {
     m.selectRevisions(0, 1);
     assertSelectedRevisins("2", "3");
@@ -85,11 +101,13 @@ public class HistoryDialogModelTest extends IntegrationTestCase {
     assertSelectedRevisins("1", "2");
   }
 
+  @Test
   public void testClearingSelectionSetsRevisionsToLastOnes() {
     m.selectRevisions(-1, -1);
     assertSelectedRevisins("3", null);
   }
 
+  @Test
   public void testIsCurrentRevisionSelected() {
     m.selectRevisions(1, 2);
     assertFalse(m.isCurrentRevisionSelected());
@@ -101,6 +119,7 @@ public class HistoryDialogModelTest extends IntegrationTestCase {
     assertTrue(m.isCurrentRevisionSelected());
   }
 
+  @Test
   public void testIsRevertEnabledForRevision() {
     m.selectRevisions(1, 1);
     assertTrue(m.isRevertEnabled());
@@ -121,6 +140,7 @@ public class HistoryDialogModelTest extends IntegrationTestCase {
     assertTrue(m.isRevertEnabled());
   }
 
+  @Test
   public void testIsCreatePatchEnabledForRevision() {
     m.selectRevisions(1, 1);
     assertTrue(m.isCreatePatchEnabled());
@@ -141,11 +161,11 @@ public class HistoryDialogModelTest extends IntegrationTestCase {
     assertTrue(m.isCreatePatchEnabled());
   }
 
-  private void initModelFor() {
-    m = new HistoryDialogModel(myProject, myGateway, getVcs(), f) {
+  private void initModelFor(IntegrationFixture fixture) {
+    m = new HistoryDialogModel(fixture.getProject(), fixture.getGateway(), fixture.getVcs(), f) {
       @Override
       protected @NotNull RootEntry createRootEntry() {
-        return getRootEntry();
+        return fixture.getRootEntry();
       }
 
       @Override

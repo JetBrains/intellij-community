@@ -16,11 +16,18 @@
 
 package com.intellij.history.core.tree;
 
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.Paths;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class RootEntryFindingTest extends LocalHistoryTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class RootEntryFindingTest {
   private RootEntry root = new RootEntry();
 
   @Test

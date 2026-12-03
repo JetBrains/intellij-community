@@ -18,32 +18,56 @@ package com.intellij.history.integration.ui;
 
 import com.intellij.diff.contents.DiffContent;
 import com.intellij.diff.contents.DocumentContent;
+import com.intellij.history.integration.IntegrationFixture;
 import com.intellij.history.integration.ui.models.FileHistoryDialogModel;
 import com.intellij.history.integration.ui.models.RevisionProcessingProgress;
 import com.intellij.history.integration.ui.views.FileHistoryDialog;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.SkipInHeadlessEnvironment;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.text.DateFormatUtil;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixture.createChildDirectory;
+import static com.intellij.history.integration.IntegrationFixture.rename;
+import static com.intellij.history.integration.IntegrationFixture.setBinaryContent;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static com.intellij.history.integration.ui.HistoryDialogModelsKt.assertContent;
 import static com.intellij.history.integration.ui.HistoryDialogModelsKt.createFileModel;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class FileHistoryDialogTest extends LocalHistoryUITestCase {
+@TestApplication
+@SkipInHeadlessEnvironment
+public class FileHistoryDialogTest {
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+
+  @Test
   public void testDialogWorks() {
-    VirtualFile file = createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile file = createChildData(fixture.getRoot(), "f.txt");
 
-    FileHistoryDialog d = new FileHistoryDialog(myProject, myGateway, file);
-    Disposer.dispose(d);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      FileHistoryDialog d = new FileHistoryDialog(fixture.getProject(), fixture.getGateway(), file);
+      Disposer.dispose(d);
+    });
   }
 
+  @Test
   public void testTitles() {
+    IntegrationFixture fixture = integrationFixture.get();
     long leftTime = new Date(2001 - 1900, 1, 3, 12, 0).getTime();
     long rightTime = new Date(2002 - 1900, 2, 4, 14, 0).getTime();
 
-    VirtualFile f = createChildData(myRoot, "old.txt");
+    VirtualFile f = createChildData(fixture.getRoot(), "old.txt");
     setBinaryContent(f, "old".getBytes(StandardCharsets.UTF_8), -1, leftTime, this);
 
     rename(f, "new.txt");
@@ -61,8 +85,10 @@ public class FileHistoryDialogTest extends LocalHistoryUITestCase {
                  m.getDifferenceModel().getRightTitle(RevisionProcessingProgress.EMPTY));
   }
 
+  @Test
   public void testContent() {
-    VirtualFile f = createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "f.txt");
     setBinaryContent(f, "old".getBytes(StandardCharsets.UTF_8));
     setBinaryContent(f, "new".getBytes(StandardCharsets.UTF_8));
     setBinaryContent(f, "current".getBytes(StandardCharsets.UTF_8));
@@ -72,8 +98,10 @@ public class FileHistoryDialogTest extends LocalHistoryUITestCase {
     assertDiffContents("old", "new", m);
   }
 
+  @Test
   public void testContentWhenOnlyOneRevisionSelected() {
-    VirtualFile f = createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "f.txt");
     setBinaryContent(f, "old".getBytes(StandardCharsets.UTF_8));
     setBinaryContent(f, "new".getBytes(StandardCharsets.UTF_8));
 
@@ -82,8 +110,10 @@ public class FileHistoryDialogTest extends LocalHistoryUITestCase {
     assertDiffContents("old", "new", m);
   }
 
+  @Test
   public void testContentForCurrentRevision() {
-    VirtualFile f = createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "f.txt");
     setBinaryContent(f, "old".getBytes(StandardCharsets.UTF_8));
     setBinaryContent(f, "current".getBytes(StandardCharsets.UTF_8));
 
@@ -93,8 +123,10 @@ public class FileHistoryDialogTest extends LocalHistoryUITestCase {
     assertTrue(getRightDiffContent(m) instanceof DocumentContent);
   }
 
+  @Test
   public void testRevertion() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "oldDir");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "oldDir");
     VirtualFile f = createChildData(dir, "old.txt");
     rename(f, "new.txt");
     rename(dir, "newDir");
@@ -124,7 +156,8 @@ public class FileHistoryDialogTest extends LocalHistoryUITestCase {
   }
 
   private FileHistoryDialogModel createFileModelAndSelectRevisions(VirtualFile f, int first, int second) {
-    FileHistoryDialogModel m = createFileModel(this, f);
+    IntegrationFixture fixture = integrationFixture.get();
+    FileHistoryDialogModel m = createFileModel(fixture, f);
     m.selectRevisions(first, second);
     return m;
   }

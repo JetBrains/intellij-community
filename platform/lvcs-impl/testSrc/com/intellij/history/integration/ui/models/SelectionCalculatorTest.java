@@ -2,24 +2,30 @@
 package com.intellij.history.integration.ui.models;
 
 import com.intellij.diff.Block;
+import com.intellij.history.core.ChangeFactory;
 import com.intellij.history.core.LocalHistoryFacade;
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.tree.RootEntry;
 import com.intellij.history.integration.IdeaGateway;
 import com.intellij.platform.lvcs.impl.RevisionId;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import static com.intellij.history.core.LocalHistoryTestUtil.collectRevisionIds;
+import static com.intellij.history.core.LocalHistoryTestUtil.createInMemoryFacade;
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.createStrictMock;
 import static org.easymock.EasyMock.replay;
 import static org.easymock.EasyMock.verify;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class SelectionCalculatorTest extends LocalHistoryTestCase {
+@TestApplication
+public class SelectionCalculatorTest {
   public static final String PATH = "f";
+  private final ChangeFactory factory = new ChangeFactory();
   IdeaGateway gw = new MyIdeaGateway();
   LocalHistoryFacade vcs = createInMemoryFacade();
 
@@ -112,9 +118,9 @@ public class SelectionCalculatorTest extends LocalHistoryTestCase {
   }
 
   private @NotNull List<RevisionId> createRevisions(@NotNull RootEntry rootEntry, String... contents) {
-    vcs.addChangeInTests(createFile(rootEntry, PATH, contents[0], -1, false));
+    vcs.addChangeInTests(factory.createFile(rootEntry, PATH, contents[0], -1, false));
     for (int i = 1; i < contents.length; i++) {
-      vcs.addChangeInTests(changeContent(rootEntry, PATH, contents[i], i));
+      vcs.addChangeInTests(factory.changeContent(rootEntry, PATH, contents[i], i));
     }
     return collectRevisionIds(vcs, PATH, null);
   }

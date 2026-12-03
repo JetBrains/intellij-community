@@ -16,15 +16,19 @@
 
 package com.intellij.history.core.tree;
 
-import com.intellij.history.core.LocalHistoryTestCase;
-import org.junit.Before;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class RootEntryTest extends LocalHistoryTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+
+@TestApplication
+public class RootEntryTest {
   private Entry root;
   private Entry child;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     root = new RootEntry();
     child = new DirectoryEntry("child");

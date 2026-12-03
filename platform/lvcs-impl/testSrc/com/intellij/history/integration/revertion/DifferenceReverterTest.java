@@ -3,36 +3,61 @@ package com.intellij.history.integration.revertion;
 
 import com.intellij.history.core.revisions.Difference;
 import com.intellij.history.core.tree.Entry;
-import com.intellij.history.integration.IntegrationTestCase;
+import com.intellij.history.integration.IntegrationFixture;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lvcs.impl.RevisionId;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class DifferenceReverterTest extends IntegrationTestCase {
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixture.createChildDirectory;
+import static com.intellij.history.integration.IntegrationFixture.delete;
+import static com.intellij.history.integration.IntegrationFixture.move;
+import static com.intellij.history.integration.IntegrationFixture.rename;
+import static com.intellij.history.integration.IntegrationFixture.setBinaryContent;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class DifferenceReverterTest {
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+
+  @Test
   public void testFileCreation() throws Exception {
-    createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    createChildData(fixture.getRoot(), "foo.txt");
 
     revertLastChange();
 
-    assertNull(myRoot.findChild("foo.txt"));
+    assertNull(fixture.getRoot().findChild("foo.txt"));
   }
 
+  @Test
   public void testFileDeletion() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
     setBinaryContent(f, new byte[]{123}, -1, 4000, this);
     delete(f);
 
     revertLastChange();
 
-    f = myRoot.findChild("foo.txt");
+    f = fixture.getRoot().findChild("foo.txt");
     assertNotNull(f);
     assertEquals(123, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testDirDeletion() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     VirtualFile subdir = createChildDirectory(dir, "subdir");
     VirtualFile f = createChildData(subdir, "foo.txt");
     int modificationStamp = -1;
@@ -42,60 +67,68 @@ public class DifferenceReverterTest extends IntegrationTestCase {
 
     revertLastChange();
 
-    dir = myRoot.findChild("dir");
+    dir = fixture.getRoot().findChild("dir");
     subdir = dir.findChild("subdir");
     f = subdir.findChild("foo.txt");
     assertNotNull(f);
     assertEquals(123, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testDeletionOfFileAndCreationOfDirAtTheSameTime() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
 
-    getVcs().beginChangeSet();
+    fixture.getVcs().beginChangeSet();
     delete(f);
-    createChildDirectory(myRoot, "foo.txt");
-    getVcs().endChangeSet(null);
+    createChildDirectory(fixture.getRoot(), "foo.txt");
+    fixture.getVcs().endChangeSet(null);
 
     revertLastChange();
 
-    f = myRoot.findChild("foo.txt");
+    f = fixture.getRoot().findChild("foo.txt");
     assertNotNull(f);
     assertFalse(f.isDirectory());
   }
 
+  @Test
   public void testDeletionOfDirAndCreationOfFileAtTheSameTime() throws Exception {
-    VirtualFile f = createChildDirectory(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildDirectory(fixture.getRoot(), "foo.txt");
 
-    getVcs().beginChangeSet();
+    fixture.getVcs().beginChangeSet();
     delete(f);
-    createChildData(myRoot, "foo.txt");
-    getVcs().endChangeSet(null);
+    createChildData(fixture.getRoot(), "foo.txt");
+    fixture.getVcs().endChangeSet(null);
 
     revertLastChange();
 
-    f = myRoot.findChild("foo.txt");
+    f = fixture.getRoot().findChild("foo.txt");
     assertNotNull(f);
     assertTrue(f.isDirectory());
   }
 
+  @Test
   public void testRename() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
     int modificationStamp = -1;
     setBinaryContent(f, new byte[]{123}, modificationStamp, 4000, this);
     rename(f, "bar.txt");
 
     revertLastChange();
 
-    assertNull(myRoot.findChild("bar.txt"));
-    f = myRoot.findChild("foo.txt");
+    assertNull(fixture.getRoot().findChild("bar.txt"));
+    f = fixture.getRoot().findChild("foo.txt");
     assertNotNull(f);
     assertEquals(123, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testMovement() throws Exception {
-    VirtualFile dir1 = createChildDirectory(myRoot, "dir1");
-    VirtualFile dir2 = createChildDirectory(myRoot, "dir2");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir1 = createChildDirectory(fixture.getRoot(), "dir1");
+    VirtualFile dir2 = createChildDirectory(fixture.getRoot(), "dir2");
 
     VirtualFile f = createChildData(dir1, "foo.txt");
     int modificationStamp = -1;
@@ -111,8 +144,10 @@ public class DifferenceReverterTest extends IntegrationTestCase {
     assertEquals(123, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testParentRename() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     VirtualFile f = createChildData(dir, "foo.txt");
     int modificationStamp = -1;
     setBinaryContent(f, new byte[]{123}, modificationStamp, 4000, this);
@@ -121,28 +156,30 @@ public class DifferenceReverterTest extends IntegrationTestCase {
 
     revertLastChange();
 
-    assertNull(myRoot.findChild("dir2"));
-    dir = myRoot.findChild("dir");
+    assertNull(fixture.getRoot().findChild("dir2"));
+    dir = fixture.getRoot().findChild("dir");
     f = dir.findChild("foo.txt");
     assertNotNull(f);
     assertEquals(123, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testParentAndChildRename() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     VirtualFile f = createChildData(dir, "foo.txt");
     int modificationStamp = -1;
     setBinaryContent(f, new byte[]{123}, modificationStamp, 4000, this);
 
-    getVcs().beginChangeSet();
+    fixture.getVcs().beginChangeSet();
     rename(dir, "dir2");
     rename(f, "bar.txt");
-    getVcs().endChangeSet(null);
+    fixture.getVcs().endChangeSet(null);
 
     revertLastChange();
 
-    assertNull(myRoot.findChild("dir2"));
-    dir = myRoot.findChild("dir");
+    assertNull(fixture.getRoot().findChild("dir2"));
+    dir = fixture.getRoot().findChild("dir");
 
     assertNull(dir.findChild("bar.txt"));
     f = dir.findChild("foo.txt");
@@ -150,8 +187,10 @@ public class DifferenceReverterTest extends IntegrationTestCase {
     assertEquals(123, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testRevertContentChange() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
     int modificationStamp1 = -1;
     setBinaryContent(f, new byte[]{1}, modificationStamp1, 1000, this);
     int modificationStamp = -1;
@@ -159,54 +198,62 @@ public class DifferenceReverterTest extends IntegrationTestCase {
 
     revertLastChange();
 
-    f = myRoot.findChild("foo.txt");
+    f = fixture.getRoot().findChild("foo.txt");
     assertNotNull(f);
     assertEquals(1, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testContentChangeWhenDirectoryExists() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
     int modificationStamp1 = -1;
     setBinaryContent(f, new byte[]{1}, modificationStamp1, 1000, this);
 
-    getVcs().beginChangeSet();
+    fixture.getVcs().beginChangeSet();
     rename(f, "bar.txt");
     int modificationStamp = -1;
     setBinaryContent(f, new byte[]{2}, modificationStamp, 2000, this);
-    getVcs().endChangeSet(null);
+    fixture.getVcs().endChangeSet(null);
 
-    createChildDirectory(myRoot, "foo.txt");
+    createChildDirectory(fixture.getRoot(), "foo.txt");
 
     revertChange(1, 0, 1);
 
-    assertNull(myRoot.findChild("bar.txt"));
-    f = myRoot.findChild("foo.txt");
+    assertNull(fixture.getRoot().findChild("bar.txt"));
+    f = fixture.getRoot().findChild("foo.txt");
     assertNotNull(f);
     assertFalse(f.isDirectory());
     assertEquals(1, f.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testRevertingFromOldRevisionsWhenFileAlreadyDeleted() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
     delete(f);
 
     revertChange(1);
 
-    assertNull(myRoot.findChild("foo.txt"));
+    assertNull(fixture.getRoot().findChild("foo.txt"));
   }
 
+  @Test
   public void testRevertingFromOldRevisionsWhenFileAlreadyExists() throws Exception {
-    VirtualFile f = createChildData(myRoot, "foo.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "foo.txt");
     delete(f);
-    f = createChildData(myRoot, "foo.txt");
+    f = createChildData(fixture.getRoot(), "foo.txt");
 
     revertChange(1);
 
-    assertEquals(f, myRoot.findChild("foo.txt"));
+    assertEquals(f, fixture.getRoot().findChild("foo.txt"));
   }
 
+  @Test
   public void testRevertingRenameFromOldRevisionsWhenDirDoesNotExists() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     VirtualFile f = createChildData(dir, "foo.txt");
 
     rename(f, "bar.txt");
@@ -215,15 +262,17 @@ public class DifferenceReverterTest extends IntegrationTestCase {
 
     revertChange(1);
 
-    dir = myRoot.findChild("dir");
+    dir = fixture.getRoot().findChild("dir");
     assertNotNull(dir);
     assertNotNull(dir.findChild("foo.txt"));
     assertNull(dir.findChild("bar.txt"));
   }
 
+  @Test
   public void testRevertingMoveFromOldRevisionsWhenDirDoesNotExists() throws Exception {
-    VirtualFile dir1 = createChildDirectory(myRoot, "dir1");
-    VirtualFile dir2 = createChildDirectory(myRoot, "dir2");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir1 = createChildDirectory(fixture.getRoot(), "dir1");
+    VirtualFile dir2 = createChildDirectory(fixture.getRoot(), "dir2");
     VirtualFile f = createChildData(dir1, "foo.txt");
 
     move(f, dir2);
@@ -233,14 +282,16 @@ public class DifferenceReverterTest extends IntegrationTestCase {
 
     revertChange(2);
 
-    dir1 = myRoot.findChild("dir1");
+    dir1 = fixture.getRoot().findChild("dir1");
     assertNotNull(dir1);
-    assertNull(myRoot.findChild("dir2"));
+    assertNull(fixture.getRoot().findChild("dir2"));
     assertNotNull(dir1.findChild("foo.txt"));
   }
 
+  @Test
   public void testRevertingContentChangeFromOldRevisionsWhenDirDoesNotExists() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     VirtualFile f = createChildData(dir, "foo.txt");
 
     int modificationStamp1 = -1;
@@ -252,7 +303,7 @@ public class DifferenceReverterTest extends IntegrationTestCase {
 
     revertChange(1);
 
-    dir = myRoot.findChild("dir");
+    dir = fixture.getRoot().findChild("dir");
     assertNotNull(dir);
     f = dir.findChild("foo.txt");
     assertNotNull(f);
@@ -264,16 +315,17 @@ public class DifferenceReverterTest extends IntegrationTestCase {
   }
 
   private void revertChange(int change, int... diffsIndices) throws Exception {
-    List<RevisionId> revs = getRevisionIdsFor(myRoot);
+    IntegrationFixture fixture = integrationFixture.get();
+    List<RevisionId> revs = fixture.getRevisionIdsFor(fixture.getRoot());
     RevisionId leftRev = revs.get(change + 1);
     RevisionId rightRev = revs.get(change);
-    List<Difference> diffs = Entry.getDifferencesBetween(getEntryFor(leftRev, myRoot), getEntryFor(rightRev, myRoot));
+    List<Difference> diffs = Entry.getDifferencesBetween(fixture.getEntryFor(leftRev, fixture.getRoot()), fixture.getEntryFor(rightRev, fixture.getRoot()));
     List<Difference> toRevert = new ArrayList<>();
     for (int i : diffsIndices) {
       toRevert.add(diffs.get(i));
     }
     if (diffsIndices.length == 0) toRevert = diffs;
-    new DifferenceReverter(myProject, myGateway, toRevert, () -> {
+    new DifferenceReverter(fixture.getProject(), fixture.getGateway(), toRevert, () -> {
       return "Revert";
     }).revert();
   }

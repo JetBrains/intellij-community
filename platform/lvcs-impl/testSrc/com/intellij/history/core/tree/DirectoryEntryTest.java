@@ -17,17 +17,27 @@
 package com.intellij.history.core.tree;
 
 import com.intellij.history.core.Content;
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.Paths;
 import com.intellij.history.core.StoredContent;
 import com.intellij.history.core.revisions.Difference;
-import org.junit.Ignore;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class DirectoryEntryTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.c;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class DirectoryEntryTest {
   @Test
   public void testAddingChildren() {
     Entry dir = new DirectoryEntry(null);
@@ -42,7 +52,7 @@ public class DirectoryEntryTest extends LocalHistoryTestCase {
   }
 
   @Test
-  @Ignore
+  @Disabled
   public void testAddingExistentChildThrowsException() {
     Entry dir = new DirectoryEntry("dir");
     dir.addChild(new FileEntry("child", null, -1, false));
@@ -223,7 +233,7 @@ public class DirectoryEntryTest extends LocalHistoryTestCase {
   }
 
   @Test
-  @Ignore
+  @Disabled
   public void testRenamingChildToExistingNameThrowsException() {
     Entry dir = new DirectoryEntry("dir");
     Entry child1 = new FileEntry("child1", null, -1, false);
@@ -240,7 +250,7 @@ public class DirectoryEntryTest extends LocalHistoryTestCase {
   }
 
   @Test
-  @Ignore
+  @Disabled
   public void testHasUnavailableContent() {
     Entry dir = new DirectoryEntry("dir");
 
@@ -271,7 +281,7 @@ public class DirectoryEntryTest extends LocalHistoryTestCase {
     List<Entry> ee = new ArrayList<>();
 
     assertTrue(dir.hasUnavailableContent(ee));
-    assertEquals(entries, ee);
+    assertArrayEquals(entries, ee.toArray(), ee.toString());
   }
 
   @Test

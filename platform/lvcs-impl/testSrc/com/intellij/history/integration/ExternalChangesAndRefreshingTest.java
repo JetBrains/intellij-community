@@ -11,91 +11,82 @@ import com.intellij.openapi.vfs.VirtualFileEvent;
 import com.intellij.openapi.vfs.VirtualFileListener;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.util.ThrowableRunnable;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
-public class ExternalChangesAndRefreshingTest extends IntegrationTestCase {
+import static com.intellij.history.integration.IntegrationFixture.FILTERED_DIR_NAME;
+import static com.intellij.history.integration.IntegrationFixture.addFileListenerDuring;
+import static com.intellij.history.integration.IntegrationFixture.createChildDirectory;
+import static com.intellij.history.integration.IntegrationFixture.delete;
+import static com.intellij.history.integration.IntegrationFixture.setContentExternally;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ExternalChangesAndRefreshingTest {
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+
+  @TempDir
+  Path tempDir;
+
+  @Test
   public void testRefreshingSynchronously() throws IOException {
     doTestRefreshing(false);
   }
 
+  @Test
   public void testRefreshingAsynchronously() throws IOException {
     doTestRefreshing(true);
   }
 
-  @Override
-  public void setUp() throws Exception {
-    if (getName().equals("testRefreshingAsynchronously")) {
-      // this methods waits for another thread to finish, that leads
-      // to deadlock in swing-thread. Therefore we have to run this test
-      // outside of swing-thread
-      EdtTestUtil.runInEdtAndWait(ExternalChangesAndRefreshingTest.super::setUp);
-    }
-    else {
-      super.setUp();
-    }
-  }
-
-  @Override
-  protected void tearDown() throws Exception {
-    if (getName().equals("testRefreshingAsynchronously")) {
-      // this methods waits for another thread to finish, that leads
-      // to deadlock in swing-thread. Therefore we have to run this test
-      // outside of swing-thread
-      EdtTestUtil.runInEdtAndWait(ExternalChangesAndRefreshingTest.super::tearDown);
-    }
-    else {
-      //noinspection SuperTearDownInFinally
-      super.tearDown();
-    }
-  }
-
-  @Override
-  protected void runBareRunnable(@NotNull ThrowableRunnable<Throwable> r) throws Throwable {
-    if (getName().equals("testRefreshingAsynchronously")) {
-      // this method waits for another thread to finish, that leads
-      // to deadlock in swing-thread. Therefore we have to run this test
-      // outside of swing-thread
-      r.run();
-    }
-    else {
-      super.runBareRunnable(r);
-    }
-  }
-
   private void doTestRefreshing(boolean async) throws IOException {
-    int before = getChangesFor(myRoot).size();
+    IntegrationFixture fixture = integrationFixture.get();
+    int before = fixture.getChangesFor(fixture.getRoot()).size();
 
-    createFileExternally("f1.txt");
-    createFileExternally("f2.txt");
+    fixture.createFileExternally("f1.txt");
+    fixture.createFileExternally("f2.txt");
 
-    assertEquals(before, getChangesFor(myRoot).size());
+    assertEquals(before, fixture.getChangesFor(fixture.getRoot()).size());
 
     refreshVFS(async);
 
-    assertEquals(before + 1, getChangesFor(myRoot).size());
+    assertEquals(before + 1, fixture.getChangesFor(fixture.getRoot()).size());
   }
 
+  @Test
   public void testChangeSetName() throws IOException {
-    createFileExternally("f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.createFileExternally("f.txt");
     refreshVFS();
-    ChangeSet change = getChangesFor(myRoot).get(0);
+    ChangeSet change = fixture.getChangesFor(fixture.getRoot()).get(0);
     assertEquals("External change", change.getName());
   }
 
+  @Test
   public void testRefreshDuringCommand() {
+    IntegrationFixture fixture = integrationFixture.get();
     // shouldn't throw
-    CommandProcessor.getInstance().executeCommand(myProject, ExternalChangesAndRefreshingTest::refreshVFS, "", null);
+    EdtTestUtil.runInEdtAndWait(
+      () -> CommandProcessor.getInstance().executeCommand(fixture.getProject(), ExternalChangesAndRefreshingTest::refreshVFS, "", null));
   }
 
+  @Test
   public void testCommandDuringRefresh() throws IOException {
-    createFileExternally("f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.createFileExternally("f.txt");
 
     VirtualFileListener l = new VirtualFileListener() {
       @Override
@@ -109,12 +100,15 @@ public class ExternalChangesAndRefreshingTest extends IntegrationTestCase {
   }
 
   private void executeSomeCommand() {
-    CommandProcessor.getInstance().executeCommand(myProject, () -> {
+    IntegrationFixture fixture = integrationFixture.get();
+    CommandProcessor.getInstance().executeCommand(fixture.getProject(), () -> {
     }, "", null);
   }
 
+  @Test
   public void testFileCreationDuringRefresh() throws Exception {
-    String path = createFileExternally("f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    String path = fixture.createFileExternally("f.txt");
     setContentExternally(path, "content");
 
     String[] content = new String[1];
@@ -137,41 +131,45 @@ public class ExternalChangesAndRefreshingTest extends IntegrationTestCase {
     assertEquals("content", content[0]);
   }
 
+  @Test
   public void testDeletionOfFilteredDirectoryExternallyDoesNotThrowExceptionDuringRefresh() {
-    int before = getChangesFor(myRoot).size();
+    IntegrationFixture fixture = integrationFixture.get();
+    int before = fixture.getChangesFor(fixture.getRoot()).size();
 
-    createChildDirectory(myRoot, FILTERED_DIR_NAME);
-    String path = Paths.appended(myRoot.getPath(), FILTERED_DIR_NAME);
+    createChildDirectory(fixture.getRoot(), FILTERED_DIR_NAME);
+    String path = Paths.appended(fixture.getRoot().getPath(), FILTERED_DIR_NAME);
 
     FileUtil.delete(new File(path));
-    assertEquals(before, getChangesFor(myRoot).size());
+    assertEquals(before, fixture.getChangesFor(fixture.getRoot()).size());
 
     refreshVFS();
 
-    assertEquals(before, getChangesFor(myRoot).size());
+    assertEquals(before, fixture.getChangesFor(fixture.getRoot()).size());
   }
 
+  @Test
   public void testCreationOfExcludedDirWithFilesDuringRefreshShouldNotThrowException() throws Exception {
+    IntegrationFixture fixture = integrationFixture.get();
     // there was a problem with the DirectoryIndex - the files that were created during the refresh
     // were not correctly excluded, thereby causing the LocalHistory to fail during addition of
     // files under the excluded dir.
 
     File targetDir = createTargetDir();
-    FileUtil.copyDir(targetDir, new File(myRoot.getPath(), "target"));
-    VirtualFileManager.getInstance().syncRefresh();
+    FileUtil.copyDir(targetDir, new File(fixture.getRoot().getPath(), "target"));
+    EdtTestUtil.runInEdtAndWait(() -> VirtualFileManager.getInstance().syncRefresh());
 
-    String classesPath = myRoot.getPath() + "/target/classes";
-    addExcludedDir(classesPath);
+    String classesPath = fixture.getRoot().getPath() + "/target/classes";
+    fixture.addExcludedDir(classesPath);
     final VirtualFile classesDir = StandardFileSystems.local().findFileByPath(classesPath);
     assertNotNull(classesDir);
     delete(classesDir.getParent());
 
-    FileUtil.copyDir(targetDir, new File(myRoot.getPath(), "target"));
-    VirtualFileManager.getInstance().syncRefresh(); // shouldn't throw
+    FileUtil.copyDir(targetDir, new File(fixture.getRoot().getPath(), "target"));
+    EdtTestUtil.runInEdtAndWait(() -> VirtualFileManager.getInstance().syncRefresh()); // shouldn't throw
   }
 
   private File createTargetDir() throws IOException {
-    File result = createTempDirectory();
+    File result = Files.createTempDirectory(tempDir, "").toFile();
     File classes = new File(result, "classes");
     assertTrue(classes.mkdir());
     assertTrue(new File(classes, "bak.txt").createNewFile());
@@ -193,7 +191,7 @@ public class ExternalChangesAndRefreshingTest extends IntegrationTestCase {
       }
       else {
         try {
-          fm.syncRefresh();
+          EdtTestUtil.runInEdtAndWait(() -> fm.syncRefresh());
         }
         finally {
           s.release();

@@ -16,16 +16,32 @@
 
 package com.intellij.history.core.changes;
 
+import com.intellij.history.core.ChangeFactory;
+import com.intellij.history.core.LocalHistoryFacade;
 import com.intellij.history.core.tree.RootEntry;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class ChangeListTest extends ChangeListTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.array;
+import static com.intellij.history.core.LocalHistoryTestUtil.assertElementsEqual;
+import static com.intellij.history.core.LocalHistoryTestUtil.createInMemoryFacade;
+import static com.intellij.history.core.LocalHistoryTestUtil.setCurrentTimestamp;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ChangeListTest {
+  private final ChangeFactory factory = new ChangeFactory();
+  private final LocalHistoryFacade facade = createInMemoryFacade();
+  private final RootEntry r = new RootEntry();
+
   @Test
   public void testRevertionUpToInclusively() {
-    addChangeSet(facade, "1", createFile(r, "file1"));
-    addChangeSet(facade, "2", createFile(r, "file2"));
+    factory.addChangeSet(facade, "1", factory.createFile(r, "file1"));
+    factory.addChangeSet(facade, "2", factory.createFile(r, "file2"));
 
     RootEntry copy = r.copy();
     facade.revertUpToChangeSet(copy, facade.getChangeListInTests().getChangesInTests().get(0).getId(), "", true, true);
@@ -40,8 +56,8 @@ public class ChangeListTest extends ChangeListTestCase {
 
   @Test
   public void testRevertionUpToExclusively() {
-    addChangeSet(facade, "1", createFile(r, "file1"));
-    addChangeSet(facade, "2", createFile(r, "file2"));
+    factory.addChangeSet(facade, "1", factory.createFile(r, "file1"));
+    factory.addChangeSet(facade, "2", factory.createFile(r, "file2"));
 
     RootEntry copy = r.copy();
     facade.revertUpToChangeSet(copy, facade.getChangeListInTests().getChangesInTests().get(0).getId(), "", false, true);
@@ -56,9 +72,9 @@ public class ChangeListTest extends ChangeListTestCase {
 
   @Test
   public void testRevertionUpToWithTrackingPath() {
-    add(facade, createFile(r, "file1"));
-    add(facade, createFile(r, "file2"));
-    add(facade, rename(r, "file2", "file3"));
+    factory.add(facade, factory.createFile(r, "file1"));
+    factory.add(facade, factory.createFile(r, "file2"));
+    factory.add(facade, factory.rename(r, "file2", "file3"));
 
     RootEntry copy = r.copy();
     assertEquals("file3", facade.revertUpToChangeSet(copy, facade.getChangeListInTests().getChangesInTests().get(0).getId(),
@@ -84,12 +100,12 @@ public class ChangeListTest extends ChangeListTestCase {
 
   @Test
   public void testRevertionUpToWithTrackingPathWithDeletionAndMovements() {
-    add(facade, createDirectory(r, "root"));
-    add(facade, createDirectory(r, "root/dir1"));
-    add(facade, rename(r, "root/dir1", "dir2"));
-    add(facade, delete(r, "root/dir2"));
-    add(facade, createDirectory(r, "root/dir2"));
-    add(facade, rename(r, "root", "root2"));
+    factory.add(facade, factory.createDirectory(r, "root"));
+    factory.add(facade, factory.createDirectory(r, "root/dir1"));
+    factory.add(facade, factory.rename(r, "root/dir1", "dir2"));
+    factory.add(facade, factory.delete(r, "root/dir2"));
+    factory.add(facade, factory.createDirectory(r, "root/dir2"));
+    factory.add(facade, factory.rename(r, "root", "root2"));
 
     RootEntry copy = r.copy();
     assertEquals("root/dir2", facade.revertUpToChangeSet(copy, facade.getChangeListInTests().getChangesInTests().get(3).getId(),
@@ -109,29 +125,29 @@ public class ChangeListTest extends ChangeListTestCase {
   @Test
   public void testChangeSet() {
     facade.beginChangeSet();
-    StructuralChange c1 = add(facade, createFile(r, "f1"));
-    StructuralChange c2 = add(facade, createFile(r, "f2"));
+    StructuralChange c1 = factory.add(facade, factory.createFile(r, "f1"));
+    StructuralChange c2 = factory.add(facade, factory.createFile(r, "f2"));
     facade.endChangeSet("changeSet");
 
     List<ChangeSet> cc = facade.getChangeListInTests().getChangesInTests();
     assertEquals(1, cc.size());
     assertEquals("changeSet", cc.get(0).getName());
     assertEquals(ChangeSet.class, cc.get(0).getClass());
-    assertEquals(array(c1, c2), cc.get(0).getChanges());
+    assertElementsEqual(array(c1, c2), cc.get(0).getChanges());
   }
 
   @Test
   public void testForcesBegin() {
     facade.beginChangeSet();
-    add(facade, createFile(r, "f1"));
+    factory.add(facade, factory.createFile(r, "f1"));
     facade.beginChangeSet();
-    add(facade, createFile(r, "f2"));
+    factory.add(facade, factory.createFile(r, "f2"));
     facade.forceBeginChangeSet();
-    add(facade, createFile(r, "f3"));
+    factory.add(facade, factory.createFile(r, "f3"));
     facade.endChangeSet("a");
-    add(facade, createFile(r, "f4"));
+    factory.add(facade, factory.createFile(r, "f4"));
     facade.endChangeSet("b");
-    add(facade, createFile(r, "f5"));
+    factory.add(facade, factory.createFile(r, "f5"));
     facade.endChangeSet("c");
 
     List<ChangeSet> cc = facade.getChangeListInTests().getChangesInTests();
@@ -146,7 +162,7 @@ public class ChangeListTest extends ChangeListTestCase {
   public void testChangeSetTimestamp() {
     setCurrentTimestamp(123);
     facade.beginChangeSet();
-    add(facade, createFile(r, "f"));
+    factory.add(facade, factory.createFile(r, "f"));
     setCurrentTimestamp(456);
     facade.endChangeSet(null);
 
@@ -164,9 +180,9 @@ public class ChangeListTest extends ChangeListTestCase {
   public void testSkippingInnerChangeSets() {
 
     facade.beginChangeSet();
-    Change c1 = add(facade, createFile(r, "f1"));
+    Change c1 = factory.add(facade, factory.createFile(r, "f1"));
     facade.beginChangeSet();
-    Change c2 = add(facade, createFile(r, "f2"));
+    Change c2 = factory.add(facade, factory.createFile(r, "f2"));
     facade.endChangeSet("inner");
     facade.endChangeSet("outer");
 
@@ -174,6 +190,6 @@ public class ChangeListTest extends ChangeListTestCase {
     assertEquals(1, cc.size());
     assertEquals("outer", cc.get(0).getName());
     assertEquals(ChangeSet.class, cc.get(0).getClass());
-    assertEquals(array(c1, c2), cc.get(0).getChanges());
+    assertElementsEqual(array(c1, c2), cc.get(0).getChanges());
   }
 }

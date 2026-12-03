@@ -13,24 +13,34 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.util.Clock;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
 
-public class GettingContentAtDateTest extends IntegrationTestCase {
+import static com.intellij.history.integration.IntegrationFixture.TIMESTAMP_INCREMENT;
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixture.setDocumentTextFor;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class GettingContentAtDateTest {
   private VirtualFile f;
 
-  @Override
-  protected void setUpInWriteAction() throws Exception {
-    super.setUpInWriteAction();
-    f = createChildData(myRoot, "f.txt");
-  }
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture(newFixture -> {
+    f = createChildData(newFixture.getRoot(), "f.txt");
+  });
 
+  @Test
   public void testContentAtDate() {
-    setContent(f, "1", TIMESTAMP_INCREMENT);
-    setContent(f, "2", TIMESTAMP_INCREMENT * 2);
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.setContent(f, "1", TIMESTAMP_INCREMENT);
+    fixture.setContent(f, "2", TIMESTAMP_INCREMENT * 2);
 
     assertContentAt(0, null);
     assertContentAt(TIMESTAMP_INCREMENT, "1");
@@ -39,31 +49,37 @@ public class GettingContentAtDateTest extends IntegrationTestCase {
     assertContentAt(TIMESTAMP_INCREMENT * 3, null);
   }
 
+  @Test
   public void testContentAtDateForFilteredFilesIsNull() {
-    VirtualFile f = createChildData(myRoot, "f.class");
-    setContent(f, "1", 1111);
+    IntegrationFixture fixture = integrationFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "f.class");
+    fixture.setContent(f, "1", 1111);
 
     assertContentAt(1111, null);
   }
 
+  @Test
   public void testGettingFirstAvailableContentAfterPurge() {
+    IntegrationFixture fixture = integrationFixture.get();
     Clock.setTime(1);
-    setContent(f, "1", TIMESTAMP_INCREMENT);
+    fixture.setContent(f, "1", TIMESTAMP_INCREMENT);
     Clock.setTime(2);
-    setContent(f, "2", TIMESTAMP_INCREMENT * 2);
+    fixture.setContent(f, "2", TIMESTAMP_INCREMENT * 2);
     Clock.setTime(3);
-    setContent(f, "3", TIMESTAMP_INCREMENT * 3);
+    fixture.setContent(f, "3", TIMESTAMP_INCREMENT * 3);
 
-    getVcs().getChangeListInTests().purgeObsolete(2);
+    fixture.getVcs().getChangeListInTests().purgeObsolete(2);
 
     assertContentAt(TIMESTAMP_INCREMENT, null);
     assertContentAt(TIMESTAMP_INCREMENT * 2, "2");
     assertContentAt(TIMESTAMP_INCREMENT * 3, "3");
   }
 
+  @Test
   public void testGettingMostRecentRevisionContent() {
-    setContent(f, "1", TIMESTAMP_INCREMENT);
-    setContent(f, "2", TIMESTAMP_INCREMENT * 2);
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.setContent(f, "1", TIMESTAMP_INCREMENT);
+    fixture.setContent(f, "2", TIMESTAMP_INCREMENT * 2);
 
     FileRevisionTimestampComparator c = new FileRevisionTimestampComparator() {
       @Override
@@ -74,8 +90,10 @@ public class GettingContentAtDateTest extends IntegrationTestCase {
     assertContentAt(c, "2");
   }
 
+  @Test
   public void testWithUnsavedDocuments() {
-    setContent(f, "FILE1", TIMESTAMP_INCREMENT);
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.setContent(f, "FILE1", TIMESTAMP_INCREMENT);
 
     Clock.setTime(TIMESTAMP_INCREMENT * 2);
     LocalHistoryAction a = LocalHistory.getInstance().startAction(null);
@@ -88,7 +106,7 @@ public class GettingContentAtDateTest extends IntegrationTestCase {
     a.finish();
 
     FileDocumentManager.getInstance().saveAllDocuments();
-    setContent(f, "FILE2", TIMESTAMP_INCREMENT * 4);
+    fixture.setContent(f, "FILE2", TIMESTAMP_INCREMENT * 4);
 
     assertFileHistory("""
                         null 9000 9000 DOC2

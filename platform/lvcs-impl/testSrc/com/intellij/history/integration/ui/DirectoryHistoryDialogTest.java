@@ -16,41 +16,63 @@
 
 package com.intellij.history.integration.ui;
 
+import com.intellij.history.integration.IntegrationFixture;
 import com.intellij.history.integration.ui.models.DirectoryHistoryDialogModel;
 import com.intellij.history.integration.ui.models.HistoryDialogModel;
 import com.intellij.history.integration.ui.views.DirectoryChange;
 import com.intellij.history.integration.ui.views.DirectoryHistoryDialog;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.SkipInHeadlessEnvironment;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
 import static com.intellij.history.integration.ui.HistoryDialogModelsKt.createDirectoryModel;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-public class DirectoryHistoryDialogTest extends LocalHistoryUITestCase {
+@TestApplication
+@SkipInHeadlessEnvironment
+public class DirectoryHistoryDialogTest {
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+
+  @Test
   public void testDialogWorks() {
-    DirectoryHistoryDialog d = new DirectoryHistoryDialog(myProject, myGateway, myRoot);
-    Disposer.dispose(d);
+    IntegrationFixture fixture = integrationFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      DirectoryHistoryDialog d = new DirectoryHistoryDialog(fixture.getProject(), fixture.getGateway(), fixture.getRoot());
+      Disposer.dispose(d);
+    });
   }
 
+  @Test
   public void testRevertion() throws Exception {
-    createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    createChildData(fixture.getRoot(), "f.txt");
 
     HistoryDialogModel m = createModelAndSelectRevision(0);
     m.createReverter().revert();
 
-    assertNull(myRoot.findChild("f.txt"));
+    assertNull(fixture.getRoot().findChild("f.txt"));
   }
 
+  @Test
   public void testSelectionRevertion() throws Exception {
-    createChildData(myRoot, "f1.txt");
-    createChildData(myRoot, "f2.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    createChildData(fixture.getRoot(), "f1.txt");
+    createChildData(fixture.getRoot(), "f2.txt");
 
     DirectoryHistoryDialogModel m = createModelAndSelectRevision(1);
     DirectoryChange c = (DirectoryChange)m.getChanges().get(0);
     m.createRevisionReverter(Collections.singletonList(c.getDifference())).revert();
 
-    assertNull(myRoot.findChild("f1.txt"));
-    assertNotNull(myRoot.findChild("f2.txt"));
+    assertNull(fixture.getRoot().findChild("f1.txt"));
+    assertNotNull(fixture.getRoot().findChild("f2.txt"));
   }
 
   private DirectoryHistoryDialogModel createModelAndSelectRevision(int rev) {
@@ -58,7 +80,8 @@ public class DirectoryHistoryDialogTest extends LocalHistoryUITestCase {
   }
 
   private DirectoryHistoryDialogModel createModelAndSelectRevisions(int first, int second) {
-    DirectoryHistoryDialogModel m = createDirectoryModel(this, myRoot);
+    IntegrationFixture fixture = integrationFixture.get();
+    DirectoryHistoryDialogModel m = createDirectoryModel(fixture, fixture.getRoot());
     m.selectRevisions(first, second);
     return m;
   }

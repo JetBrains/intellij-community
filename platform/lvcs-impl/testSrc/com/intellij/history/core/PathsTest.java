@@ -17,13 +17,20 @@
 package com.intellij.history.core;
 
 import com.intellij.openapi.util.io.IoTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.containers.ContainerUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 
-public class PathsTest extends LocalHistoryTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class PathsTest {
   @Test
   public void testParent() {
     assertEquals("dir1/dir2", Paths.getParentOf("dir1/dir2/file"));
@@ -64,7 +71,7 @@ public class PathsTest extends LocalHistoryTestCase {
     assertNull(Paths.relativeIfUnder("dir/file", "abc"));
     assertNull(Paths.relativeIfUnder("dir/file", "di"));
 
-    assertNull("dir/file", Paths.relativeIfUnder("/dir/file", "/"));
+    assertNull(Paths.relativeIfUnder("/dir/file", "/"), "dir/file");
     assertEquals("file", Paths.relativeIfUnder("/dir/file", "/dir"));
 
     Paths.setCaseSensitive(true);
@@ -122,7 +129,7 @@ public class PathsTest extends LocalHistoryTestCase {
 
   private static void testPathSplit(String path, String... expectedElements) {
     List<String> actualElements = ContainerUtil.collect(Paths.split(path).iterator());
-    assertEquals(path, Arrays.asList(expectedElements), actualElements);
+    assertEquals(Arrays.asList(expectedElements), actualElements, path);
   }
 
   @Test

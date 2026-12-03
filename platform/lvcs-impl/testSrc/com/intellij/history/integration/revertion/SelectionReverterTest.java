@@ -3,28 +3,37 @@ package com.intellij.history.integration.revertion;
 
 import com.intellij.history.core.changes.ChangeSet;
 import com.intellij.history.integration.IdeaGateway;
-import com.intellij.history.integration.IntegrationTestCase;
+import com.intellij.history.integration.IntegrationFixture;
 import com.intellij.history.integration.ui.models.SelectionCalculator;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lvcs.impl.RevisionId;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SelectionReverterTest extends IntegrationTestCase {
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixture.setBinaryContent;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class SelectionReverterTest {
   private static final String COMMAND_NAME = "Revert command";
   private VirtualFile f;
 
-  @Override
-  protected void setUpInWriteAction() throws Exception {
-    super.setUpInWriteAction();
-    f = createChildData(myRoot, "f.txt");
-  }
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture(newFixture -> {
+    f = createChildData(newFixture.getRoot(), "f.txt");
+  });
 
+  @Test
   public void testBasics() throws Exception {
     String before = """
       public class Bar {
@@ -58,32 +67,36 @@ public class SelectionReverterTest extends IntegrationTestCase {
     assertEquals(expected, new String(f.contentsToByteArray(), StandardCharsets.UTF_8));
   }
 
+  @Test
   public void testChangeSetName() throws Exception {
+    IntegrationFixture fixture = integrationFixture.get();
     setBinaryContent(f, "one".getBytes(StandardCharsets.UTF_8));
     setBinaryContent(f, "two".getBytes(StandardCharsets.UTF_8));
 
     revertToPreviousRevision(0, 0);
 
-    List<ChangeSet> changes = getChangesFor(f);
+    List<ChangeSet> changes = fixture.getChangesFor(f);
     assertEquals(4, changes.size());
     assertEquals(COMMAND_NAME, changes.get(0).getName());
   }
 
+  @Test
   public void testAskingForReadOnlyStatusClearingOnlyForTheSpecifiedFile() throws Exception {
-    createChildData(myRoot, "foo1.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    createChildData(fixture.getRoot(), "foo1.txt");
     setBinaryContent(f, "one".getBytes(StandardCharsets.UTF_8));
-    createChildData(myRoot, "foo2.txt");
+    createChildData(fixture.getRoot(), "foo2.txt");
     setBinaryContent(f, "two".getBytes(StandardCharsets.UTF_8));
-    createChildData(myRoot, "foo3.txt");
+    createChildData(fixture.getRoot(), "foo3.txt");
 
     final List<VirtualFile> files = new ArrayList<>();
-    myGateway = new IdeaGateway() {
+    fixture.setGateway(new IdeaGateway() {
       @Override
       public boolean ensureFilesAreWritable(@NotNull Project p, @NotNull List<? extends VirtualFile> ff) {
         files.addAll(ff);
         return true;
       }
-    };
+    });
 
     List<String> errors = checkCanRevertToPreviousRevision();
     assertTrue(errors.isEmpty());
@@ -101,9 +114,10 @@ public class SelectionReverterTest extends IntegrationTestCase {
   }
 
   private SelectionReverter createReverter(int from, int to) {
-    List<RevisionId> revisions = getRevisionIdsFor(f);
-    String entryPath = myGateway.getPathOrUrl(f);
-    SelectionCalculator c = SelectionCalculator.create(getVcs(), myGateway, getRootEntry(), entryPath, revisions, from, to);
-    return new SelectionReverter(myProject, myGateway, c, revisions.get(1), entryPath, from, to, () -> COMMAND_NAME);
+    IntegrationFixture fixture = integrationFixture.get();
+    List<RevisionId> revisions = fixture.getRevisionIdsFor(f);
+    String entryPath = fixture.getGateway().getPathOrUrl(f);
+    SelectionCalculator c = SelectionCalculator.create(fixture.getVcs(), fixture.getGateway(), fixture.getRootEntry(), entryPath, revisions, from, to);
+    return new SelectionReverter(fixture.getProject(), fixture.getGateway(), c, revisions.get(1), entryPath, from, to, () -> COMMAND_NAME);
   }
 }

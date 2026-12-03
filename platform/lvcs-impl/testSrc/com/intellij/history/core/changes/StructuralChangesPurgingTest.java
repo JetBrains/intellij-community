@@ -16,21 +16,30 @@
 
 package com.intellij.history.core.changes;
 
+import com.intellij.history.core.ChangeFactory;
 import com.intellij.history.core.Content;
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.tree.RootEntry;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class StructuralChangesPurgingTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.assertContent;
+import static com.intellij.history.core.LocalHistoryTestUtil.c;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class StructuralChangesPurgingTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
   private final RootEntry root = new RootEntry();
 
   @Test
   public void testChangeFileContentChange() {
-    createFile(root, "f", "old");
+    factory.createFile(root, "f", "old");
 
-    Change c = changeContent(root, "f", "new");
+    Change c = factory.changeContent(root, "f", "new");
 
     List<Content> cc = c.getContentsToPurge();
 
@@ -40,9 +49,9 @@ public class StructuralChangesPurgingTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeleteFileChange() {
-    createFile(root, "f", "content");
+    factory.createFile(root, "f", "content");
 
-    Change c = delete(root, "f");
+    Change c = factory.delete(root, "f");
 
     List<Content> cc = c.getContentsToPurge();
 
@@ -52,13 +61,13 @@ public class StructuralChangesPurgingTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeleteDirectoryWithFilesChange() {
-    createDirectory(root, "dir");
-    createDirectory(root, "dir/subDir");
-    createFile(root, "dir/file", "one");
-    createFile(root, "dir/subDir/file1", "two");
-    createFile(root, "dir/subDir/file2", "three");
+    factory.createDirectory(root, "dir");
+    factory.createDirectory(root, "dir/subDir");
+    factory.createFile(root, "dir/file", "one");
+    factory.createFile(root, "dir/subDir/file1", "two");
+    factory.createFile(root, "dir/subDir/file2", "three");
 
-    Change c = delete(root, "dir");
+    Change c = factory.delete(root, "dir");
 
     List<Content> cc = c.getContentsToPurge();
 
@@ -70,10 +79,10 @@ public class StructuralChangesPurgingTest extends LocalHistoryTestCase {
 
   @Test
   public void testOtherChanges() {
-    Change c1 = createFile(root, "file", "content");
-    Change c2 = createDirectory(root, "dir");
-    Change c3 = move(root, "file", "dir");
-    Change c4 = rename(root, "dir/file", "newFile");
+    Change c1 = factory.createFile(root, "file", "content");
+    Change c2 = factory.createDirectory(root, "dir");
+    Change c3 = factory.move(root, "file", "dir");
+    Change c4 = factory.rename(root, "dir/file", "newFile");
 
     assertTrue(c1.getContentsToPurge().isEmpty());
     assertTrue(c2.getContentsToPurge().isEmpty());

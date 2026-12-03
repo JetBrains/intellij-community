@@ -7,47 +7,59 @@ import com.intellij.history.core.changes.CreateEntryChange;
 import com.intellij.history.core.changes.RenameChange;
 import com.intellij.openapi.util.Clock;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
+import static com.intellij.history.integration.IntegrationFixture.rename;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class VisitingTest extends IntegrationTestCase {
+@TestApplication
+public class VisitingTest {
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+
   @Test
   public void testSimpleVisit() throws IOException {
-    createFile("f.txt");
-    createFile("dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.createFile("f.txt");
+    fixture.createFile("dir");
     assertVisitorLog("begin create end begin create end begin create end begin create end finished ");
   }
 
   @Test
   public void testVisitChangeSet() throws IOException {
-    getVcs().beginChangeSet();
-    createFile("f.txt");
-    createFile("dir");
-    getVcs().endChangeSet(null);
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.getVcs().beginChangeSet();
+    fixture.createFile("f.txt");
+    fixture.createFile("dir");
+    fixture.getVcs().endChangeSet(null);
 
     assertVisitorLog("begin create create end begin create end begin create end finished ");
   }
 
   @Test
   public void testVisitingChangesInNotFinishedChangeSet() throws IOException {
-    getVcs().beginChangeSet();
-    createFile("f.txt");
-    createFile("dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.getVcs().beginChangeSet();
+    fixture.createFile("f.txt");
+    fixture.createFile("dir");
 
     assertVisitorLog("begin create create end begin create end begin create end finished");
   }
 
   @Test
   public void testVisitingAllChanges() throws IOException {
-    createFile("f.txt");
-    getVcs().beginChangeSet();
-    VirtualFile dir = createFile("dir");
-    getVcs().endChangeSet(null);
-    getVcs().beginChangeSet();
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.createFile("f.txt");
+    fixture.getVcs().beginChangeSet();
+    VirtualFile dir = fixture.createFile("dir");
+    fixture.getVcs().endChangeSet(null);
+    fixture.getVcs().beginChangeSet();
     rename(dir, "newDir");
 
     assertVisitorLog("begin rename end begin create end begin create end begin create end begin create end finished");
@@ -55,8 +67,9 @@ public class VisitingTest extends IntegrationTestCase {
 
   @Test
   public void testStop() throws IOException {
-    createFile("f.txt");
-    createFile("dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.createFile("f.txt");
+    fixture.createFile("dir");
 
     TestVisitor visitor = new TestVisitor() {
       int count = 0;
@@ -73,10 +86,11 @@ public class VisitingTest extends IntegrationTestCase {
 
   @Test
   public void testAddingChangesWhileVisiting() throws IOException {
-    getVcs().beginChangeSet();
-    createFile("f.txt");
-    createFile("dir");
-    getVcs().endChangeSet(null);
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.getVcs().beginChangeSet();
+    fixture.createFile("f.txt");
+    fixture.createFile("dir");
+    fixture.getVcs().endChangeSet(null);
 
     final int[] count = {0};
     TestVisitor visitor = new TestVisitor() {
@@ -85,7 +99,7 @@ public class VisitingTest extends IntegrationTestCase {
         super.visit(c);
         count[0]++;
         try {
-          createFile("f" + count[0]);
+          fixture.createFile("f" + count[0]);
         }
         catch (IOException e) {
           throw new UncheckedIOException(e);
@@ -99,25 +113,26 @@ public class VisitingTest extends IntegrationTestCase {
 
   @Test
   public void testPurgingDuringVisit() throws IOException {
+    IntegrationFixture fixture = integrationFixture.get();
     Clock.setTime(10);
-    getVcs().beginChangeSet();
-    createFile("f.txt");
-    getVcs().endChangeSet(null);
+    fixture.getVcs().beginChangeSet();
+    fixture.createFile("f.txt");
+    fixture.getVcs().endChangeSet(null);
 
     Clock.setTime(20);
-    getVcs().beginChangeSet();
-    createFile("dir");
-    getVcs().endChangeSet(null);
+    fixture.getVcs().beginChangeSet();
+    fixture.createFile("dir");
+    fixture.getVcs().endChangeSet(null);
 
     TestVisitor visitor = new TestVisitor();
-    getVcs().accept(visitor);
+    fixture.getVcs().accept(visitor);
     assertEquals("begin create end begin create end begin create end begin create end finished ", visitor.log);
 
     visitor = new TestVisitor() {
       @Override
       public void visit(CreateEntryChange c) throws StopVisitingException {
         super.visit(c);
-        getVcs().getChangeListInTests().purgeObsolete(5);
+        fixture.getVcs().getChangeListInTests().purgeObsolete(5);
       }
     };
 
@@ -125,7 +140,7 @@ public class VisitingTest extends IntegrationTestCase {
     assertVisitorLog("begin create end begin create end finished ", visitor);
 
     visitor.log = "";
-    getVcs().getChangeListInTests().purgeObsolete(5);
+    fixture.getVcs().getChangeListInTests().purgeObsolete(5);
     assertVisitorLog("begin create end finished ", visitor);
   }
 
@@ -135,7 +150,8 @@ public class VisitingTest extends IntegrationTestCase {
   }
 
   private void assertVisitorLog(String expected, TestVisitor visitor) {
-    getVcs().accept(visitor);
+    IntegrationFixture fixture = integrationFixture.get();
+    fixture.getVcs().accept(visitor);
     assertThat(visitor.log.trim()).isEqualTo(expected.trim());
   }
 

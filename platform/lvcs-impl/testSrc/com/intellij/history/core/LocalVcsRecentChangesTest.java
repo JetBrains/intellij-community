@@ -6,22 +6,31 @@ import com.intellij.history.core.tree.Entry;
 import com.intellij.history.core.tree.RootEntry;
 import com.intellij.history.integration.ui.models.RecentChange;
 import com.intellij.history.integration.ui.models.RecentChangeKt;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class LocalVcsRecentChangesTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.createInMemoryFacade;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class LocalVcsRecentChangesTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
   LocalHistoryFacade vcs = createInMemoryFacade();
   RootEntry root = new RootEntry();
 
   @Test
   public void testRecentChanges() {
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f1"));
+    factory.add(vcs, factory.createFile(root, "f1"));
     vcs.endChangeSet("a");
 
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f2"));
+    factory.add(vcs, factory.createFile(root, "f2"));
     vcs.endChangeSet("b");
 
     List<RecentChange> cc = RecentChangeKt.getRecentChanges(vcs, root);
@@ -44,13 +53,13 @@ public class LocalVcsRecentChangesTest extends LocalHistoryTestCase {
   @Test
   public void testDoesNotIncludeUnnamedChanges() {
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f1"));
+    factory.add(vcs, factory.createFile(root, "f1"));
     vcs.endChangeSet("a");
 
-    add(vcs, createFile(root, "f2"));
+    factory.add(vcs, factory.createFile(root, "f2"));
 
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f3"));
+    factory.add(vcs, factory.createFile(root, "f3"));
     vcs.endChangeSet("b");
 
     List<RecentChange> cc = RecentChangeKt.getRecentChanges(vcs, root);
@@ -77,16 +86,16 @@ public class LocalVcsRecentChangesTest extends LocalHistoryTestCase {
   @Test
   public void testDoesNotIncludeLocalFileChanges() {
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f1"));
+    factory.add(vcs, factory.createFile(root, "f1"));
     vcs.endChangeSet("a");
 
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f2"));
-    add(vcs, changeContent(root, "f1", null));
+    factory.add(vcs, factory.createFile(root, "f2"));
+    factory.add(vcs, factory.changeContent(root, "f1", null));
     vcs.endChangeSet("b");
 
     vcs.beginChangeSet();
-    add(vcs, changeContent(root, "f2", null));
+    factory.add(vcs, factory.changeContent(root, "f2", null));
     vcs.endChangeSet("c");
 
     List<RecentChange> cc = RecentChangeKt.getRecentChanges(vcs, root);
@@ -98,13 +107,13 @@ public class LocalVcsRecentChangesTest extends LocalHistoryTestCase {
   @Test
   public void testIncludeChangeSetsWithFileContentChangesOnly() {
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f1"));
-    add(vcs, createFile(root, "f2"));
+    factory.add(vcs, factory.createFile(root, "f1"));
+    factory.add(vcs, factory.createFile(root, "f2"));
     vcs.endChangeSet("a");
 
     vcs.beginChangeSet();
-    add(vcs, changeContent(root, "f1", null));
-    add(vcs, changeContent(root, "f2", null));
+    factory.add(vcs, factory.changeContent(root, "f1", null));
+    factory.add(vcs, factory.changeContent(root, "f2", null));
     vcs.endChangeSet("b");
 
     List<RecentChange> cc = RecentChangeKt.getRecentChanges(vcs, root);
@@ -116,7 +125,7 @@ public class LocalVcsRecentChangesTest extends LocalHistoryTestCase {
   @Test
   public void testDoesNotIncludeLabels() {
     vcs.beginChangeSet();
-    add(vcs, createFile(root, "f"));
+    factory.add(vcs, factory.createFile(root, "f"));
     vcs.endChangeSet("change");
     vcs.putUserLabel("label", "project");
 
@@ -129,11 +138,11 @@ public class LocalVcsRecentChangesTest extends LocalHistoryTestCase {
   public void testIncludeOnlyLastValuable20Changes() {
     for (int i = 0; i < 40; i++) {
       vcs.beginChangeSet();
-      add(vcs, createFile(root, "f" + i));
+      factory.add(vcs, factory.createFile(root, "f" + i));
       vcs.endChangeSet(String.valueOf(i));
 
       vcs.beginChangeSet();
-      add(vcs, changeContent(root, "f" + i, null));
+      factory.add(vcs, factory.changeContent(root, "f" + i, null));
       vcs.endChangeSet(i + "_");
     }
 

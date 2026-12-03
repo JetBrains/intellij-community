@@ -1,25 +1,33 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.history.core
 
+import com.intellij.history.core.LocalHistoryTestUtil.assertContent
+import com.intellij.history.core.LocalHistoryTestUtil.collectChanges
+import com.intellij.history.core.LocalHistoryTestUtil.createInMemoryFacade
+import com.intellij.history.core.LocalHistoryTestUtil.getEntryFor
+import com.intellij.history.core.LocalHistoryTestUtil.setCurrentTimestamp
 import com.intellij.history.core.tree.RootEntry
 import com.intellij.history.integration.getByteContentBefore
 import com.intellij.platform.lvcs.impl.RevisionId
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
 
-class LocalVcsLabelsTest : LocalHistoryTestCase() {
+@TestApplication
+class LocalVcsLabelsTest {
   private val facade = createInMemoryFacade()
   private val root = RootEntry()
 
-  override fun nextId(): Long {
-    return facade.changeListInTests.nextId()
-  }
+  private val factory = ChangeFactory { facade.changeListInTests.nextId() }
 
   @Test
   fun testUserLabels() {
-    add(facade, createFile(root, "file"))
+    factory.add(facade, factory.createFile(root, "file"))
     facade.putUserLabel("1", "project")
-    add(facade, changeContent(root, "file", null))
+    factory.add(facade, factory.changeContent(root, "file", null))
     facade.putUserLabel("2", "project")
 
     val changes = collectChanges(facade, "file", "project", null)
@@ -34,7 +42,7 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
   @Test
   fun testLabelTimestamps() {
     setCurrentTimestamp(10)
-    add(facade, createFile(root, "file"))
+    factory.add(facade, factory.createFile(root, "file"))
 
     setCurrentTimestamp(20)
     facade.putUserLabel("", "project")
@@ -50,9 +58,9 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
 
   @Test
   fun testContent() {
-    add(facade, createFile(root, "file", "one"))
+    factory.add(facade, factory.createFile(root, "file", "one"))
     facade.putUserLabel("", "project")
-    add(facade, changeContent(root, "file", "two"))
+    factory.add(facade, factory.changeContent(root, "file", "two"))
     facade.putUserLabel("", "project")
 
     val changes = collectChanges(facade, "file", "project", null)
@@ -63,9 +71,9 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
 
   @Test
   fun testGlobalUserLabels() {
-    add(facade, createFile(root, "one"))
+    factory.add(facade, factory.createFile(root, "one"))
     facade.putUserLabel("1", "project")
-    add(facade, createFile(root, "two"))
+    factory.add(facade, factory.createFile(root, "two"))
     facade.putUserLabel("2", "project")
 
     var changes = collectChanges(facade, "one", "project", null)
@@ -81,7 +89,7 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
   @Test
   fun testGlobalLabelTimestamps() {
     setCurrentTimestamp(10)
-    add(facade, createFile(root, "file"))
+    factory.add(facade, factory.createFile(root, "file"))
     setCurrentTimestamp(20)
     facade.putUserLabel("", "project")
 
@@ -92,9 +100,9 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
 
   @Test
   fun testLabelsDuringChangeSet() {
-    add(facade, createFile(root, "file"))
+    factory.add(facade, factory.createFile(root, "file"))
     facade.beginChangeSet()
-    add(facade, changeContent(root, "file", null))
+    factory.add(facade, factory.changeContent(root, "file", null))
     facade.putUserLabel("label", "project")
     facade.endChangeSet("changeSet")
 
@@ -128,10 +136,10 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
   @Test
   fun testGettingByteContent() {
     val l1 = facade.putSystemLabel("label", "project", -1)
-    add(facade, createFile(root, "f", "one"))
+    factory.add(facade, factory.createFile(root, "f", "one"))
 
     val l2 = facade.putSystemLabel("label", "project", -1)
-    add(facade, changeContent(root, "f", "two"))
+    factory.add(facade, factory.changeContent(root, "f", "two"))
 
     val l3 = facade.putSystemLabel("label", "project", -1)
 
@@ -139,7 +147,7 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
     assertEquals("one", String(facade.getByteContentBefore(root, "f", l2.id).bytes, StandardCharsets.UTF_8))
     assertEquals("two", String(facade.getByteContentBefore(root, "f", l3.id).bytes, StandardCharsets.UTF_8))
 
-    add(facade, createDirectory(root, "dir"))
+    factory.add(facade, factory.createDirectory(root, "dir"))
     val l4 = facade.putSystemLabel("label", "project", -1)
 
     assertTrue(facade.getByteContentBefore(root, "dir", l4.id).isDirectory)
@@ -149,9 +157,9 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
   @Test
   fun testGettingByteContentInsideChangeSet() {
     facade.beginChangeSet()
-    add(facade, createFile(root, "f", "one"))
+    factory.add(facade, factory.createFile(root, "f", "one"))
     val l1 = facade.putSystemLabel("label", "project", -1)
-    add(facade, changeContent(root, "f", "two"))
+    factory.add(facade, factory.changeContent(root, "f", "two"))
     val l2 = facade.putSystemLabel("label", "project", -1)
     facade.endChangeSet(null)
 
@@ -161,12 +169,12 @@ class LocalVcsLabelsTest : LocalHistoryTestCase() {
 
   @Test
   fun testGettingByteContentAfterRename() {
-    add(facade, createFile(root, "f", "one"))
+    factory.add(facade, factory.createFile(root, "f", "one"))
     val l1 = facade.putSystemLabel("label", "project", -1)
 
-    add(facade, changeContent(root, "f", "two"))
+    factory.add(facade, factory.changeContent(root, "f", "two"))
     val l2 = facade.putSystemLabel("label", "project", -1)
-    add(facade, rename(root, "f", "f_r"))
+    factory.add(facade, factory.rename(root, "f", "f_r"))
 
     val l3 = facade.putSystemLabel("label", "project", -1)
 

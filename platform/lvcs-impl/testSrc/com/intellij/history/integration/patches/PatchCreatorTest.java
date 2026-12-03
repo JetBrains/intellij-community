@@ -3,103 +3,143 @@ package com.intellij.history.integration.patches;
 
 import com.intellij.history.core.revisions.Difference;
 import com.intellij.history.core.tree.Entry;
-import com.intellij.history.integration.PatchingTestCase;
+import com.intellij.history.integration.IntegrationFixture;
+import com.intellij.history.integration.PatchingFixture;
 import com.intellij.openapi.diff.impl.patch.FilePatch;
 import com.intellij.openapi.diff.impl.patch.IdeaTextPatchBuilder;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.patch.PatchWriter;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lvcs.impl.RevisionId;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.intellij.history.integration.IntegrationFixture.createChildData;
+import static com.intellij.history.integration.IntegrationFixture.createChildDirectory;
+import static com.intellij.history.integration.IntegrationFixture.delete;
+import static com.intellij.history.integration.IntegrationFixture.rename;
+import static com.intellij.history.integration.IntegrationFixture.setBinaryContent;
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static com.intellij.history.integration.PatchingFixture.createChildDataWithContent;
+import static com.intellij.history.integration.PatchingFixtureKt.patchingFixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-public class PatchCreatorTest extends PatchingTestCase {
+@TestApplication
+public class PatchCreatorTest {
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+  private final TestFixture<PatchingFixture> patchingFixture = patchingFixture(integrationFixture);
+
+  @Test
   public void testCreationEmptyPatch() throws Exception {
-    createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    createChildData(fixture.getRoot(), "f.txt");
 
     createPatchBetweenRevisions(1, 0);
-    clearRoot();
+    patching.clearRoot();
 
-    applyPatch();
-    assertNotNull(myRoot.findChild("f.txt"));
+    patching.applyPatch();
+    assertNotNull(fixture.getRoot().findChild("f.txt"));
   }
 
+  @Test
   public void testPatchBetweenTwoOldRevisions() throws Exception {
-    createChildDataWithContent(myRoot, "f1.txt");
-    createChildDataWithContent(myRoot, "f2.txt");
-    createChildDataWithContent(myRoot, "f3.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    createChildDataWithContent(fixture.getRoot(), "f1.txt");
+    createChildDataWithContent(fixture.getRoot(), "f2.txt");
+    createChildDataWithContent(fixture.getRoot(), "f3.txt");
 
     createPatchBetweenRevisions(6, 2);
-    clearRoot();
-    applyPatch();
-    myRoot.refresh(false, true);
-    assertNotNull(myRoot.findChild("f1.txt"));
-    assertNotNull(myRoot.findChild("f2.txt"));
-    assertNull(myRoot.findChild("f3.txt"));
+    patching.clearRoot();
+    patching.applyPatch();
+    fixture.getRoot().refresh(false, true);
+    assertNotNull(fixture.getRoot().findChild("f1.txt"));
+    assertNotNull(fixture.getRoot().findChild("f2.txt"));
+    assertNull(fixture.getRoot().findChild("f3.txt"));
   }
 
+  @Test
   public void testRename() throws Exception {
-    VirtualFile f = createChildData(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    VirtualFile f = createChildData(fixture.getRoot(), "f.txt");
     setBinaryContent(f, new byte[]{'x'});
 
     rename(f, "ff.txt");
 
     createPatchBetweenRevisions(1, 0);
     rename(f, "f.txt");
-    applyPatch();
+    patching.applyPatch();
 
-    VirtualFile patched = myRoot.findChild("ff.txt");
-    assertNull(myRoot.findChild("f.txt"));
+    VirtualFile patched = fixture.getRoot().findChild("ff.txt");
+    assertNull(fixture.getRoot().findChild("f.txt"));
     assertNotNull(patched);
     assertEquals('x', patched.contentsToByteArray()[0]);
   }
 
+  @Test
   public void testReversePatch() throws Exception {
-    createChildDataWithContent(myRoot, "f.txt");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    createChildDataWithContent(fixture.getRoot(), "f.txt");
     createPatchBetweenRevisions(2, 0, true);
-    applyPatch();
+    patching.applyPatch();
 
-    assertNull(myRoot.findChild("f.txt"));
+    assertNull(fixture.getRoot().findChild("f.txt"));
   }
 
+  @Test
   public void testDirectoryCreationWithFiles() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     createChildDataWithContent(dir, "f.txt");
 
     createPatchBetweenRevisions(2, 0, false);
-    clearRoot();
+    patching.clearRoot();
 
-    applyPatch();
+    patching.applyPatch();
 
-    assertThat(myRoot.findChild("dir")).isNotNull();
-    assertThat(myRoot.findChild("dir").findChild("f.txt")).isNotNull();
+    assertThat(fixture.getRoot().findChild("dir")).isNotNull();
+    assertThat(fixture.getRoot().findChild("dir").findChild("f.txt")).isNotNull();
   }
 
+  @Test
   public void testDirectoryDeletionWithFiles() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir");
     createChildDataWithContent(dir, "f1.txt");
     createChildDataWithContent(dir, "f2.txt");
 
     delete(dir);
     createPatchBetweenRevisions(1, 0, false);
 
-    dir = createChildDirectory(myRoot, "dir");
+    dir = createChildDirectory(fixture.getRoot(), "dir");
     createChildDataWithContent(dir, "f1.txt");
     createChildDataWithContent(dir, "f2.txt");
 
-    applyPatch();
+    patching.applyPatch();
 
-    assertNotNull(myRoot.findChild("dir"));
-    assertNull(myRoot.findChild("dir").findChild("f1.txt"));
-    assertNull(myRoot.findChild("dir").findChild("f2.txt"));
+    assertNotNull(fixture.getRoot().findChild("dir"));
+    assertNull(fixture.getRoot().findChild("dir").findChild("f1.txt"));
+    assertNull(fixture.getRoot().findChild("dir").findChild("f2.txt"));
   }
 
+  @Test
   public void testDirectoryRename() throws Exception {
-    VirtualFile dir = createChildDirectory(myRoot, "dir1");
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    VirtualFile dir = createChildDirectory(fixture.getRoot(), "dir1");
     createChildDataWithContent(dir, "f.txt");
 
     rename(dir, "dir2");
@@ -108,10 +148,10 @@ public class PatchCreatorTest extends PatchingTestCase {
 
     rename(dir, "dir1");
 
-    applyPatch();
+    patching.applyPatch();
 
-    VirtualFile afterDir1 = myRoot.findChild("dir1");
-    VirtualFile afterDir2 = myRoot.findChild("dir2");
+    VirtualFile afterDir1 = fixture.getRoot().findChild("dir1");
+    VirtualFile afterDir2 = fixture.getRoot().findChild("dir2");
     assertNotNull(afterDir1);
     assertNotNull(afterDir2);
 
@@ -124,19 +164,21 @@ public class PatchCreatorTest extends PatchingTestCase {
   }
 
   private void createPatchBetweenRevisions(int left, int right, boolean reverse) throws Exception {
-    List<RevisionId> rr = getRevisionIdsFor(myRoot);
+    IntegrationFixture fixture = integrationFixture.get();
+    PatchingFixture patching = patchingFixture.get();
+    List<RevisionId> rr = fixture.getRevisionIdsFor(fixture.getRoot());
     RevisionId l = rr.get(left);
     RevisionId r = rr.get(right);
 
-    List<Difference> differences = Entry.getDifferencesBetween(getEntryFor(l, myRoot), getEntryFor(r, myRoot));
+    List<Difference> differences = Entry.getDifferencesBetween(fixture.getEntryFor(l, fixture.getRoot()), fixture.getEntryFor(r, fixture.getRoot()));
     List<Change> changes = new ArrayList<>();
     for (Difference d : differences) {
-      Change c = new Change(d.getLeftContentRevision(myGateway), d.getRightContentRevision(myGateway));
+      Change c = new Change(d.getLeftContentRevision(fixture.getGateway()), d.getRightContentRevision(fixture.getGateway()));
       changes.add(c);
     }
 
-    Path basePath = myRoot.toNioPath();
-    List<FilePatch> patches = IdeaTextPatchBuilder.buildPatch(myProject, changes, basePath, reverse, false);
-    PatchWriter.writePatches(myProject, patchFilePath, basePath, patches, null);
+    Path basePath = fixture.getRoot().toNioPath();
+    List<FilePatch> patches = IdeaTextPatchBuilder.buildPatch(fixture.getProject(), changes, basePath, reverse, false);
+    PatchWriter.writePatches(fixture.getProject(), patching.getPatchFilePath(), basePath, patches, null);
   }
 }

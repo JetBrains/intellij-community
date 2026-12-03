@@ -16,15 +16,24 @@
 
 package com.intellij.history.core.revisions;
 
+import com.intellij.history.core.ChangeFactory;
 import com.intellij.history.core.LocalHistoryFacade;
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.changes.ChangeSet;
 import com.intellij.history.core.changes.CreateFileChange;
 import com.intellij.history.core.tree.RootEntry;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class RevisionsTest extends LocalHistoryTestCase {
-  ChangeSet cs = cs("Action", new CreateFileChange(nextId(), "f"));
+import static com.intellij.history.core.LocalHistoryTestUtil.createInMemoryFacade;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class RevisionsTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
+  ChangeSet cs = factory.cs("Action", new CreateFileChange(factory.nextId(), "f"));
 
   @Test
   public void testCurrentRevisionIsBefore() {
@@ -45,8 +54,8 @@ public class RevisionsTest extends LocalHistoryTestCase {
     RootEntry root = new RootEntry();
     LocalHistoryFacade facade = createInMemoryFacade();
 
-    ChangeSet cs = addChangeSet(facade, createFile(root, "f1"));
-    addChangeSet(facade, createFile(root, "f2"));
+    ChangeSet cs = factory.addChangeSet(facade, factory.createFile(root, "f1"));
+    factory.addChangeSet(facade, factory.createFile(root, "f2"));
 
     Revision r = new ChangeRevision(facade, root, "", cs, false);
     RootEntry e = (RootEntry)r.findEntry();

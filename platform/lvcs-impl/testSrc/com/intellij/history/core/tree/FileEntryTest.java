@@ -16,18 +16,27 @@
 
 package com.intellij.history.core.tree;
 
-import com.intellij.history.core.LocalHistoryTestCase;
 import com.intellij.history.core.Paths;
 import com.intellij.history.core.StoredContent;
 import com.intellij.history.core.revisions.Difference;
-import org.junit.Ignore;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class FileEntryTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.assertContent;
+import static com.intellij.history.core.LocalHistoryTestUtil.c;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class FileEntryTest {
   @Test
-  @Ignore
+  @Disabled
   public void testHasUnavailableContent() {
     Entry e1 = new FileEntry(null, c("abc"), -1, false);
     Entry e2 = new FileEntry(null, new StoredContent(-1), -1, false);

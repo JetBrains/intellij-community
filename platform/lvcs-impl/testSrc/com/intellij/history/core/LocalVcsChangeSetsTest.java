@@ -2,11 +2,17 @@
 package com.intellij.history.core;
 
 import com.intellij.history.core.changes.ChangeSet;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class LocalVcsChangeSetsTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.collectChanges;
+import static com.intellij.history.core.LocalHistoryTestUtil.createInMemoryFacade;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class LocalVcsChangeSetsTest {
   LocalHistoryFacade vcs = createInMemoryFacade();
 
   @Test

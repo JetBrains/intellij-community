@@ -4,142 +4,156 @@ package com.intellij.history.integration.revertion
 import com.intellij.history.Label
 import com.intellij.history.LocalHistory
 import com.intellij.history.LocalHistoryException
-import com.intellij.history.integration.IntegrationTestCase
+import com.intellij.history.integration.IntegrationFixture.Companion.createChildData
+import com.intellij.history.integration.IntegrationFixture.Companion.createChildDirectory
+import com.intellij.history.integration.IntegrationFixture.Companion.delete
+import com.intellij.history.integration.IntegrationFixture.Companion.rename
 import com.intellij.history.integration.LocalHistoryImpl
+import com.intellij.history.integration.integrationFixture
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import junit.framework.TestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class LocalHistoryLabelsTest : IntegrationTestCase() {
-  @Throws(Exception::class)
+@TestApplication
+class LocalHistoryLabelsTest {
+  private val fixture by integrationFixture()
+
+  @Test
   fun testFileCreation() {
     val fileBeforeLabel = "first.txt"
     val fileAfterLabel = "second.txt"
 
-    createChildData(myRoot, fileBeforeLabel)
-    val testLabel = LocalHistory.getInstance().putSystemLabel(myProject, "testLabel")
-    createChildData(myRoot, fileAfterLabel)
+    createChildData(fixture.root, fileBeforeLabel)
+    val testLabel = LocalHistory.getInstance().putSystemLabel(fixture.project, "testLabel")
+    createChildData(fixture.root, fileAfterLabel)
 
-    testLabel.revert(myProject, myRoot)
+    testLabel.revert(fixture.project, fixture.root)
 
-    assertNull(myRoot.findChild(fileAfterLabel))
-    assertNotNull(myRoot.findChild(fileBeforeLabel))
+    assertNull(fixture.root.findChild(fileAfterLabel))
+    assertNotNull(fixture.root.findChild(fileBeforeLabel))
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testFileCreationAsFirstAction() {
-    val beforeFileCreated = LocalHistory.getInstance().putSystemLabel(myProject, "beforeFileCreated")
+    val beforeFileCreated = LocalHistory.getInstance().putSystemLabel(fixture.project, "beforeFileCreated")
 
     val fileName = "foo.txt"
-    createChildData(myRoot, fileName)
+    createChildData(fixture.root, fileName)
 
-    beforeFileCreated.revert(myProject, myRoot)
+    beforeFileCreated.revert(fixture.project, fixture.root)
 
-    assertNull(myRoot.findChild(fileName))
+    assertNull(fixture.root.findChild(fileName))
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testPutLabelAndRevertInstantly() {
     val fileName = "foo.txt"
     val content: Byte = 123
     createFile(fileName, content)
 
-    val testLabel = LocalHistory.getInstance().putSystemLabel(myProject, "testLabel")
-    testLabel.revert(myProject, myRoot)
+    val testLabel = LocalHistory.getInstance().putSystemLabel(fixture.project, "testLabel")
+    testLabel.revert(fixture.project, fixture.root)
 
-    val file = myRoot.findChild(fileName)
+    val file = fixture.root.findChild(fileName)
     assertNotNull(file)
-    TestCase.assertEquals(content, file!!.contentsToByteArray()[0])
+    assertEquals(content, file!!.contentsToByteArray()[0])
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testFileDeletion() {
     val fileName = "foo.txt"
     val content: Byte = 123
     var file: VirtualFile? = createFile(fileName, content)
 
-    val beforeDeletion = LocalHistory.getInstance().putSystemLabel(myProject, "testLabel")
+    val beforeDeletion = LocalHistory.getInstance().putSystemLabel(fixture.project, "testLabel")
     delete(file!!)
-    beforeDeletion.revert(myProject, myRoot)
+    beforeDeletion.revert(fixture.project, fixture.root)
 
-    file = myRoot.findChild(fileName)
+    file = fixture.root.findChild(fileName)
     assertNotNull(file)
-    TestCase.assertEquals(123, file!!.contentsToByteArray()[0].toInt())
+    assertEquals(123, file!!.contentsToByteArray()[0].toInt())
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testFileDeletionWithContent() {
     val fileName = "foo.txt"
-    var file: VirtualFile? = createChildData(myRoot, fileName)
+    var file: VirtualFile? = createChildData(fixture.root, fileName)
 
-    val beforeContentChange = LocalHistory.getInstance().putSystemLabel(myProject, "beforeContentChange")
-    setContent(file!!, 123)
+    val beforeContentChange = LocalHistory.getInstance().putSystemLabel(fixture.project, "beforeContentChange")
+    fixture.setContent(file!!, 123)
     delete(file)
-    beforeContentChange.revert(myProject, myRoot)
+    beforeContentChange.revert(fixture.project, fixture.root)
 
-    file = myRoot.findChild(fileName)
+    file = fixture.root.findChild(fileName)
     assertNotNull(file)
-    TestCase.assertEquals(0, file!!.contentsToByteArray().size)
+    assertEquals(0, file!!.contentsToByteArray().size)
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testParentAndChildRename() {
     val oldDirName = "dir"
     val oldFileName = "foo.txt"
     val content: Byte = 123
-    var dir: VirtualFile? = createChildDirectory(myRoot, oldDirName)
+    var dir: VirtualFile? = createChildDirectory(fixture.root, oldDirName)
     var file: VirtualFile? = createChildData(dir!!, oldFileName)
-    setContent(file!!, content)
+    fixture.setContent(file!!, content)
 
     val newDirName = "dir2"
     val newFileName = "bar.txt"
 
     val localHistory = LocalHistory.getInstance()
-    val beforeDirRename = localHistory.putSystemLabel(myProject, "beforeDirRename")
+    val beforeDirRename = localHistory.putSystemLabel(fixture.project, "beforeDirRename")
     rename(dir, newDirName)
-    val beforeFileRename = localHistory.putSystemLabel(myProject, "beforeFileRename")
+    val beforeFileRename = localHistory.putSystemLabel(fixture.project, "beforeFileRename")
     rename(file, newFileName)
 
-    beforeFileRename.revert(myProject, file)
+    beforeFileRename.revert(fixture.project, file)
 
-    dir = myRoot.findChild(newDirName)
+    dir = fixture.root.findChild(newDirName)
     assertNotNull(dir)
 
     assertNull(dir!!.findChild(newFileName))
     file = dir.findChild(oldFileName)
     assertNotNull(file)
-    TestCase.assertEquals(content, file!!.contentsToByteArray()[0])
+    assertEquals(content, file!!.contentsToByteArray()[0])
 
-    beforeDirRename.revert(myProject, myRoot)
+    beforeDirRename.revert(fixture.project, fixture.root)
 
-    assertNull(myRoot.findChild(newDirName))
-    dir = myRoot.findChild(oldDirName)
+    assertNull(fixture.root.findChild(newDirName))
+    dir = fixture.root.findChild(oldDirName)
     assertNotNull(dir)
     assertNull(dir!!.findChild(newFileName))
 
     file = dir.findChild(oldFileName)
     assertNotNull(file)
-    TestCase.assertEquals(content, file!!.contentsToByteArray()[0])
+    assertEquals(content, file!!.contentsToByteArray()[0])
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testRevertContentChange() {
     val fileName = "foo.txt"
     val initialContent: Byte = 1
     var file: VirtualFile? = createFile(fileName, initialContent)
 
-    val beforeFileModified = LocalHistory.getInstance().putSystemLabel(myProject, "initialFileContent")
+    val beforeFileModified = LocalHistory.getInstance().putSystemLabel(fixture.project, "initialFileContent")
     for (content in byteArrayOf(2, 3, 4)) {
-      setContent(file!!, content)
+      fixture.setContent(file!!, content)
     }
-    beforeFileModified.revert(myProject, myRoot)
+    beforeFileModified.revert(fixture.project, fixture.root)
 
-    file = myRoot.findChild(fileName)
+    file = fixture.root.findChild(fileName)
     assertNotNull(file)
-    TestCase.assertEquals(initialContent, file!!.contentsToByteArray()[0])
+    assertEquals(initialContent, file!!.contentsToByteArray()[0])
   }
 
-  @Throws(Exception::class)
+  @Test
   fun testRevertContentChangeOnlyForFile() {
     val fileName1 = "foo.txt"
     val fileName2 = "foo2.txt"
@@ -147,101 +161,108 @@ class LocalHistoryLabelsTest : IntegrationTestCase() {
     var file1: VirtualFile? = createFile(fileName1, initialContent)
     var file2: VirtualFile? = createFile(fileName2, initialContent)
 
-    val beforeModifications = LocalHistory.getInstance().putSystemLabel(myProject, "beforeModifications")
+    val beforeModifications = LocalHistory.getInstance().putSystemLabel(fixture.project, "beforeModifications")
     val lastContent: Byte = 10
     for (content in byteArrayOf(2, 3, 4, lastContent)) {
-      setContent(file1!!, content)
-      setContent(file2!!, content)
+      fixture.setContent(file1!!, content)
+      fixture.setContent(file2!!, content)
     }
-    beforeModifications.revert(myProject, file1!!)
+    beforeModifications.revert(fixture.project, file1!!)
 
-    file1 = myRoot.findChild(fileName1)
+    file1 = fixture.root.findChild(fileName1)
     assertNotNull(file1)
-    TestCase.assertEquals(initialContent, file1!!.contentsToByteArray()[0])
+    assertEquals(initialContent, file1!!.contentsToByteArray()[0])
 
-    file2 = myRoot.findChild(fileName2)
+    file2 = fixture.root.findChild(fileName2)
     assertNotNull(file2)
-    TestCase.assertEquals(lastContent, file2!!.contentsToByteArray()[0])
+    assertEquals(lastContent, file2!!.contentsToByteArray()[0])
   }
 
+  @Test
   fun testValidLabel() {
-    createChildData(myRoot, "foo.txt")
-    val label = LocalHistory.getInstance().putSystemLabel(myProject, "testLabel")
+    createChildData(fixture.root, "foo.txt")
+    val label = LocalHistory.getInstance().putSystemLabel(fixture.project, "testLabel")
 
-    val found = runWithModalProgressBlocking(project, "Find") { LocalHistory.getInstance().isLabelValid(myProject, label.id) }
+    val found = timeoutRunBlocking { LocalHistory.getInstance().isLabelValid(fixture.project, label.id) }
 
     assertTrue(found)
   }
 
+  @Test
   fun testInvalidLabels() {
-    runWithModalProgressBlocking(project, "Find") { LocalHistory.getInstance().isLabelValid(myProject, Label.NON_EXISTENT_ID) }.let {
+    timeoutRunBlocking { LocalHistory.getInstance().isLabelValid(fixture.project, Label.NON_EXISTENT_ID) }.let {
       assertFalse(it)
     }
 
-    runWithModalProgressBlocking(project, "Find") { LocalHistory.getInstance().isLabelValid(myProject, "not-a-number") }.let {
+    timeoutRunBlocking { LocalHistory.getInstance().isLabelValid(fixture.project, "not-a-number") }.let {
       assertFalse(it)
     }
 
-    runWithModalProgressBlocking(project, "Find") { LocalHistory.getInstance().isLabelValid(myProject, "999999999") }.let {
+    timeoutRunBlocking { LocalHistory.getInstance().isLabelValid(fixture.project, "999999999") }.let {
       assertFalse(it)
     }
   }
 
+  @Test
   fun testPurgedLabelIsInvalid() {
     val lh = LocalHistoryImpl.getInstanceImpl()
-    runWithModalProgressBlocking(project, "Test purge") {
-      val label = lh.putSystemLabel(myProject, "testLabel")
+    timeoutRunBlocking {
+      val label = lh.putSystemLabel(fixture.project, "testLabel")
       lh.cleanupForNextTest()
-      assertFalse(lh.isLabelValid(myProject, label.id))
+      assertFalse(lh.isLabelValid(fixture.project, label.id))
     }
   }
 
+  @Test
   fun testRevertToLabelByIdRevertsContentChange() {
     val fileName = "foo.txt"
     val initialContent: Byte = 1
     val file = createFile(fileName, initialContent)
 
-    val label = LocalHistory.getInstance().putSystemLabel(myProject, "initialFileContent")
+    val label = LocalHistory.getInstance().putSystemLabel(fixture.project, "initialFileContent")
     for (content in byteArrayOf(2, 3, 4)) {
-      setContent(file, content)
+      fixture.setContent(file, content)
     }
 
-    runWithModalProgressBlocking(project, "Revert") {
-      LocalHistory.getInstance().revertToLabel(myProject, label.id, myRoot)
+    timeoutRunBlocking {
+      LocalHistory.getInstance().revertToLabel(fixture.project, label.id, fixture.root)
     }
 
-    val reverted = myRoot.findChild(fileName)
+    val reverted = fixture.root.findChild(fileName)
     assertNotNull(reverted)
     assertEquals(initialContent, reverted!!.contentsToByteArray()[0])
   }
 
+  @Test
   fun testRevertToLabelByIdThrowsForNullInstanceId() {
     assertThrows(IllegalArgumentException::class.java) {
-      runWithModalProgressBlocking(project, "Revert") {
-        LocalHistory.getInstance().revertToLabel(myProject, Label.NON_EXISTENT_ID, myRoot)
+      timeoutRunBlocking {
+        LocalHistory.getInstance().revertToLabel(fixture.project, Label.NON_EXISTENT_ID, fixture.root)
       }
     }
   }
 
+  @Test
   fun testRevertToLabelByIdThrowsForNonNumericId() {
     assertThrows(IllegalArgumentException::class.java) {
-      runWithModalProgressBlocking(project, "Revert") {
-        LocalHistory.getInstance().revertToLabel(myProject, "not-a-number", myRoot)
+      timeoutRunBlocking {
+        LocalHistory.getInstance().revertToLabel(fixture.project, "not-a-number", fixture.root)
       }
     }
   }
 
+  @Test
   fun testRevertToLabelByIdThrowsForUnknownNumericId() {
     assertThrows(LocalHistoryException::class.java) {
-      runWithModalProgressBlocking(this.project, "Revert") {
-        LocalHistory.getInstance().revertToLabel(myProject, "999999999", myRoot)
+      timeoutRunBlocking {
+        LocalHistory.getInstance().revertToLabel(fixture.project, "999999999", fixture.root)
       }
     }
   }
 
   private fun createFile(fileName: String, content: Byte): VirtualFile {
-    val file = createChildData(myRoot, fileName)
-    setContent(file, content)
+    val file = createChildData(fixture.root, fileName)
+    fixture.setContent(file, content)
     return file
   }
 }

@@ -16,17 +16,27 @@
 
 package com.intellij.history.core.changes;
 
-import com.intellij.history.core.LocalHistoryTestCase;
+import com.intellij.history.core.ChangeFactory;
 import com.intellij.history.core.tree.Entry;
 import com.intellij.history.core.tree.RootEntry;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class ChangesRevertingTest extends LocalHistoryTestCase {
+import static com.intellij.history.core.LocalHistoryTestUtil.assertContent;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ChangesRevertingTest {
+  private final ChangeFactory factory = new ChangeFactory();
+
   private final RootEntry root = new RootEntry();
 
   @Test
   public void testCreatingFile() {
-    StructuralChange c = createFile(root, "file");
+    StructuralChange c = factory.createFile(root, "file");
     assertTrue(root.hasEntry("file"));
 
     c.revertOn(root, true);
@@ -35,7 +45,7 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testCreatingDirectory() {
-    StructuralChange c = createDirectory(root, "dir");
+    StructuralChange c = factory.createDirectory(root, "dir");
     assertTrue(root.hasEntry("dir"));
 
     c.revertOn(root, true);
@@ -44,7 +54,7 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testCreatingFileUnderDirectory() {
-    StructuralChange c = createFile(root, "dir/file", null, -1, false);
+    StructuralChange c = factory.createFile(root, "dir/file", null, -1, false);
 
     c.revertOn(root, true);
     assertFalse(root.hasEntry("dir/file"));
@@ -53,8 +63,8 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testChangingFileContent() {
-    createFile(root, "file", "old content", 11L, false);
-    StructuralChange c = changeContent(root, "file", "new content", 22L);
+    factory.createFile(root, "file", "old content", 11L, false);
+    StructuralChange c = factory.changeContent(root, "file", "new content", 22L);
 
     c.revertOn(root, true);
 
@@ -65,8 +75,8 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testRenamingFile() {
-    createFile(root, "file");
-    StructuralChange c = rename(root, "file", "new file");
+    factory.createFile(root, "file");
+    StructuralChange c = factory.rename(root, "file", "new file");
 
     assertTrue(root.hasEntry("new file"));
 
@@ -77,9 +87,9 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testRenamingDirectoryWithContent() {
-    createFile(root, "dir1/dir2/file");
+    factory.createFile(root, "dir1/dir2/file");
 
-    StructuralChange c = rename(root, "dir1/dir2", "new dir");
+    StructuralChange c = factory.rename(root, "dir1/dir2", "new dir");
 
     assertFalse(root.hasEntry("dir1/dir2/file"));
     assertTrue(root.hasEntry("dir1/new dir/file"));
@@ -93,9 +103,9 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testChangingFileROStatus() {
-    createFile(root, "f", null, -1, true);
+    factory.createFile(root, "f", null, -1, true);
 
-    StructuralChange c = changeROStatus(root, "f", false);
+    StructuralChange c = factory.changeROStatus(root, "f", false);
     assertFalse(root.getEntry("f").isReadOnly());
 
     c.revertOn(root, true);
@@ -104,11 +114,11 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingFileFromOneDirectoryToAnother() {
-    createDirectory(root, "dir1");
-    createDirectory(root, "dir2");
-    createFile(root, "dir1/file");
+    factory.createDirectory(root, "dir1");
+    factory.createDirectory(root, "dir2");
+    factory.createFile(root, "dir1/file");
 
-    StructuralChange c = move(root, "dir1/file", "dir2");
+    StructuralChange c = factory.move(root, "dir1/file", "dir2");
 
     assertTrue(root.hasEntry("dir2/file"));
     assertFalse(root.hasEntry("dir1/file"));
@@ -121,10 +131,10 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testMovingDirectory() {
-    createFile(root, "root1/dir/file");
-    createDirectory(root, "root2");
+    factory.createFile(root, "root1/dir/file");
+    factory.createDirectory(root, "root2");
 
-    StructuralChange c = move(root, "root1/dir", "root2");
+    StructuralChange c = factory.move(root, "root1/dir", "root2");
 
     assertTrue(root.hasEntry("root2/dir"));
     assertTrue(root.hasEntry("root2/dir/file"));
@@ -139,9 +149,9 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeletingFile() {
-    createFile(root, "file", "content", 18L, true);
+    factory.createFile(root, "file", "content", 18L, true);
 
-    StructuralChange c = delete(root, "file");
+    StructuralChange c = factory.delete(root, "file");
 
     assertFalse(root.hasEntry("file"));
 
@@ -157,9 +167,9 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeletionRevertionCopiesRestoredEntry() {
-    createFile(root, "file");
+    factory.createFile(root, "file");
 
-    DeleteChange c = delete(root, "file");
+    DeleteChange c = factory.delete(root, "file");
 
     assertFalse(root.hasEntry("file"));
 
@@ -175,9 +185,9 @@ public class ChangesRevertingTest extends LocalHistoryTestCase {
 
   @Test
   public void testDeletingDirectoryWithContent() {
-    createFile(root, "dir1/dir2/file", "content", -1, false);
+    factory.createFile(root, "dir1/dir2/file", "content", -1, false);
 
-    StructuralChange c = delete(root, "dir1");
+    StructuralChange c = factory.delete(root, "dir1");
     assertFalse(root.hasEntry("dir1"));
 
     c.revertOn(root, true);

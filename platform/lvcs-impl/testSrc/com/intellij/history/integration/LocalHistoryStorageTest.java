@@ -8,61 +8,70 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.testFramework.PerformanceUnitTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.io.storage.AbstractStorage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-public class LocalHistoryStorageTest extends IntegrationTestCase {
+import static com.intellij.history.integration.IntegrationFixtureKt.integrationFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class LocalHistoryStorageTest {
   private LocalHistoryStorage myStorage;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myStorage = new LocalHistoryStorage(myRoot.toNioPath().resolve("storage"));
+  private final TestFixture<IntegrationFixture> integrationFixture = integrationFixture();
+
+  @BeforeEach
+  void setUpStorage() throws Exception {
+    IntegrationFixture fixture = integrationFixture.get();
+    myStorage = new LocalHistoryStorage(fixture.getRoot().toNioPath().resolve("storage"));
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
+  @AfterEach
+  void tearDownStorage() {
+    if (myStorage != null) {
       Disposer.dispose(myStorage);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
     }
   }
 
   @PerformanceUnitTest
+  @Test
   public void testChangesAccumulationPerformance() throws IOException {
-    VirtualFile f = WriteAction.compute(
+    VirtualFile f = WriteAction.computeAndWait(
       () -> VirtualFileManager.getInstance().findFileByUrl("temp:///").createChildData(null, "testChangesAccumulationPerformance.txt")
     );
     try {
       Benchmark.newBenchmark("local history changes accumulation", () -> {
         doChangesAccumulationPerformanceTest(f);
-      }).start();
+      }).runAsStressTest().start();
     }
     finally {
-      WriteAction.run(() -> {
+      WriteAction.runAndWait(() -> {
         f.delete(null);
       });
     }
   }
 
   private void doChangesAccumulationPerformanceTest(VirtualFile file) {
+    IntegrationFixture fixture = integrationFixture.get();
     for (int i = 0; i < 1000; i++) {
-      getVcs().beginChangeSet();
-      setContent(file, "content " + i);
-      getVcs().endChangeSet("2");
+      fixture.getVcs().beginChangeSet();
+      fixture.setContent(file, "content " + i);
+      fixture.getVcs().endChangeSet("2");
     }
   }
 
+  @Test
   public void testBasic() throws Exception {
     assertFirstAndLast(0, 0);
 
@@ -74,6 +83,7 @@ public class LocalHistoryStorageTest extends IntegrationTestCase {
     assertRecord(r1, 0, r2);
   }
 
+  @Test
   public void testWritingAfterClose() throws Exception {
     createRecord();
     Disposer.dispose(myStorage);
@@ -87,6 +97,7 @@ public class LocalHistoryStorageTest extends IntegrationTestCase {
     fail("should have thrown exception");
   }
 
+  @Test
   public void testTrimming() throws Exception {
     int r1 = createRecord();
     int r2 = createRecord();
@@ -110,7 +121,9 @@ public class LocalHistoryStorageTest extends IntegrationTestCase {
     assertFirstAndLast(0, 0);
   }
 
+  @Test
   public void testReopening() throws Exception {
+    IntegrationFixture fixture = integrationFixture.get();
     int r1 = createRecord();
     int r2 = createRecord();
     int r3 = createRecord();
@@ -119,7 +132,7 @@ public class LocalHistoryStorageTest extends IntegrationTestCase {
     myStorage.deleteRecordsUpTo(r2);
 
     Disposer.dispose(myStorage);
-    myStorage = new LocalHistoryStorage(myRoot.toNioPath().resolve("storage"));
+    myStorage = new LocalHistoryStorage(fixture.getRoot().toNioPath().resolve("storage"));
 
     assertFirstAndLast(r3, r4);
     assertRecord(r3, 0, r4);
@@ -128,7 +141,7 @@ public class LocalHistoryStorageTest extends IntegrationTestCase {
     myStorage.deleteRecordsUpTo(r3);
 
     Disposer.dispose(myStorage);
-    myStorage = new LocalHistoryStorage(myRoot.toNioPath().resolve("storage"));
+    myStorage = new LocalHistoryStorage(fixture.getRoot().toNioPath().resolve("storage"));
 
     assertFirstAndLast(r4, r4);
     assertRecord(r4, 0, 0);
@@ -136,13 +149,14 @@ public class LocalHistoryStorageTest extends IntegrationTestCase {
     int r5 = createRecord();
 
     Disposer.dispose(myStorage);
-    myStorage = new LocalHistoryStorage(myRoot.toNioPath().resolve("storage"));
+    myStorage = new LocalHistoryStorage(fixture.getRoot().toNioPath().resolve("storage"));
 
     assertFirstAndLast(r4, r5);
     assertRecord(r4, 0, r5);
     assertRecord(r5, r4, 0);
   }
 
+  @Test
   public void testWritingChangesOfDifferentSize() throws Exception {
     final int MAX = 100;
     List<Integer> records = new ArrayList<>(MAX);
