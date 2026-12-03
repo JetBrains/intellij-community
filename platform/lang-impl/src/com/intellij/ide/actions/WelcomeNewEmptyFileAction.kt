@@ -52,6 +52,7 @@ import com.intellij.util.Consumer
 import com.intellij.util.SystemProperties
 import com.intellij.util.containers.toArray
 import org.jetbrains.annotations.ApiStatus
+import java.io.IOException
 import java.nio.file.Path
 
 /**
@@ -351,7 +352,14 @@ private fun writeFile(manager: FileDocumentManager, file: VirtualFile, targetFil
 
   if (target == null || !target.isWritable) {
     // binary file format
+    // The copy reads the file on disk, so the text of the editor goes to disk first.
+    manager.saveDocument(source)
+    if (manager.isDocumentUnsaved(source)) {
+      throw IOException("Cannot write the text of ${file.path} to disk before its copy to ${targetFile.path}")
+    }
     FileUtil.copy(file.toNioPath().toFile(), targetFile.toNioPath().toFile())
+    // The copy does not go through the VFS.
+    VfsUtil.markDirtyAndRefresh(false, false, false, targetFile)
   }
   else {
     targetFile.refresh(false, false)

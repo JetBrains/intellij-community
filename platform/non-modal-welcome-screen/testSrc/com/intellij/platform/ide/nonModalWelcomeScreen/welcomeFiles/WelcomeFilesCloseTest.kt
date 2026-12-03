@@ -18,16 +18,19 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDialog
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileChooser.FileSaverDialog
 import com.intellij.openapi.fileChooser.impl.FileChooserFactoryImpl
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
+import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.ui.Messages
@@ -66,6 +69,8 @@ import java.awt.Component
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingConstants
+import kotlin.io.path.name
+import kotlin.io.path.readText
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -434,6 +439,30 @@ internal class WelcomeFilesCloseTest {
     assertEquals(target, targetFile.toNioPath())
     waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
     assertFalse(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(targetFile) }, "The caller opens the target")
+  }
+
+  @Test
+  fun `a save to a binary target writes the text of the editor`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    val target = tempDirFixture.get().resolve("saved.zip")
+    assertTrue(FileTypeManager.getInstance().getFileTypeByFileName(target.name).isBinary, "The target has a binary file type")
+    withContext(Dispatchers.EDT) {
+      val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
+      WriteCommandAction.runWriteCommandAction(project) { document.setText("text of the user") }
+    }
+    replaceSaveDialog(target) {}
+    val openedTarget = CompletableDeferred<VirtualFile>()
+
+    val saved = withContext(Dispatchers.EDT) {
+      saveWelcomeFileAs(project, file, closeCurrentTab = true) { openedTarget.complete(it) }
+    }
+
+    assertTrue(saved)
+    createdFiles.add(openedTarget.await())
+    waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
+    assertEquals("text of the user", withContext(Dispatchers.IO) { target.readText() })
   }
 
   private suspend fun createWelcomeFile(): VirtualFile {
