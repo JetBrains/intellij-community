@@ -13,7 +13,7 @@ class J {
         l3.clear()
         l4.remove(1.0)
         l5.removeAll(l1)
-        l6.removeIf { o: Double? -> l2.contains(o) }
+        l6.removeIf { o -> l2.contains(o) }
         l7.retainAll(l2)
     }
 }
