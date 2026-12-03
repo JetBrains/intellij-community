@@ -33,6 +33,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * With `-Dimage.data.loader.stats.trace=N`, the service also counts each load by its stack trace.
  * The dump then prints the unique stack traces of each caller with at least N loads on the EDT.
+ * It does the same for the resource reads of each path with at least N reads on the EDT.
  * Without a number, the service records no stack traces.
  */
 internal class ImageDataLoaderStatisticsService {
@@ -48,6 +49,8 @@ internal class ImageDataLoaderStatisticsService {
   private val decodedIcons = ConcurrentHashMap<String, Counter>()
   private val loadsByCaller = ConcurrentHashMap<String, Counter>()
   private val tracesByCaller = ConcurrentHashMap<String, ConcurrentHashMap<String, Counter>>()
+  private val foundTracesByPath = ConcurrentHashMap<String, ConcurrentHashMap<String, Counter>>()
+  private val missingTracesByPath = ConcurrentHashMap<String, ConcurrentHashMap<String, Counter>>()
 
   // null if the tracing is off
   private val traceLevel: Int? = System.getProperty(TRACE_PROPERTY)?.trim()?.toIntOrNull()
@@ -92,12 +95,17 @@ internal class ImageDataLoaderStatisticsService {
 
   /**
    * Counts a read of image bytes through a class loader, a class, or a file path.
-   * Also counts the read by its load and its path.
+   * Also counts the read by its load and its path and, if the tracing is on, by its stack trace.
    */
   fun resourceRead(path: String, found: Boolean) {
     count(if (found) FOUND_RESOURCE_READS else MISSING_RESOURCE_READS)
+    val key = "${currentLoadName()}: $path"
     val readsByPath = if (found) foundReadsByPath else missingReadsByPath
-    readsByPath.getOrPut("${currentLoadName()}: $path") { Counter() }.increment()
+    readsByPath.getOrPut(key) { Counter() }.increment()
+    if (traceLevel != null) {
+      val tracesByPath = if (found) foundTracesByPath else missingTracesByPath
+      tracesByPath.getOrPut(key) { ConcurrentHashMap() }.getOrPut(currentTrace()) { Counter() }.increment()
+    }
   }
 
   /**
@@ -151,7 +159,9 @@ internal class ImageDataLoaderStatisticsService {
     val missingReadsByPath = missingReadsByPath.mapValues { it.value.snapshot() }
     val decodedIcons = decodedIcons.mapValues { it.value.snapshot() }
     val loadsByCaller = loadsByCaller.mapValues { it.value.snapshot() }
-    val tracesByCaller = tracesByCaller.mapValues { traces -> traces.value.mapValues { it.value.snapshot() } }
+    val tracesByCaller = snapshotTraces(tracesByCaller)
+    val foundTracesByPath = snapshotTraces(foundTracesByPath)
+    val missingTracesByPath = snapshotTraces(missingTracesByPath)
 
     LOG.info("Loaded ${snapshot.values.sum()} icons in total:")
     for ([load, count] in snapshot.entries.sortedBy { it.key }) {
@@ -172,17 +182,12 @@ internal class ImageDataLoaderStatisticsService {
     logByCount(title = "Icon loads by caller:", counts = loadsByCaller)
 
     val traceLevel = traceLevel ?: return
-    LOG.info("Icon load stack traces of the callers with at least $traceLevel loads on the EDT:")
-    for ([caller, count] in loadsByCaller.entries.sortedWith(BY_COUNT)) {
-      if (count.edt < traceLevel) {
-        continue
-      }
-      val traces = tracesByCaller[caller].orEmpty()
-      LOG.info("  $caller: $count in ${traces.size} unique stack traces")
-      for ([trace, traceCount] in traces.entries.sortedWith(BY_COUNT)) {
-        LOG.info("    $traceCount:\n$trace")
-      }
-    }
+    logTraces(title = "Icon load stack traces of the callers with at least $traceLevel loads on the EDT:",
+              counts = loadsByCaller, tracesByKey = tracesByCaller, traceLevel = traceLevel)
+    logTraces(title = "Found resource read stack traces of the paths with at least $traceLevel reads on the EDT:",
+              counts = foundReadsByPath, tracesByKey = foundTracesByPath, traceLevel = traceLevel)
+    logTraces(title = "Not found resource read stack traces of the paths with at least $traceLevel reads on the EDT:",
+              counts = missingReadsByPath, tracesByKey = missingTracesByPath, traceLevel = traceLevel)
   }
 }
 
@@ -225,6 +230,32 @@ private fun logByCount(title: String, counts: Map<String, CounterSnapshot>) {
   }
 }
 
+private fun snapshotTraces(tracesByKey: Map<String, Map<String, Counter>>): Map<String, Map<String, CounterSnapshot>> {
+  return tracesByKey.mapValues { traces -> traces.value.mapValues { it.value.snapshot() } }
+}
+
+/**
+ * Logs the unique stack traces of each key in [counts] with at least [traceLevel] events on the EDT.
+ */
+private fun logTraces(
+  title: String,
+  counts: Map<String, CounterSnapshot>,
+  tracesByKey: Map<String, Map<String, CounterSnapshot>>,
+  traceLevel: Int,
+) {
+  LOG.info(title)
+  for ([key, count] in counts.entries.sortedWith(BY_COUNT)) {
+    if (count.edt < traceLevel) {
+      continue
+    }
+    val traces = tracesByKey[key].orEmpty()
+    LOG.info("  $key: $count in ${traces.size} unique stack traces")
+    for ([trace, traceCount] in traces.entries.sortedWith(BY_COUNT)) {
+      LOG.info("    $traceCount:\n$trace")
+    }
+  }
+}
+
 private val STACK_WALKER: StackWalker = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
 
 private val ICON_CODE_PREFIXES = listOf(
@@ -258,13 +289,23 @@ private fun findLoadSite(withTrace: Boolean): LoadSite {
     val stack = frames.dropWhile { it.className.startsWith(SERVICE_CLASS_NAME) }
     if (withTrace) {
       val stackFrames = stack.toList()
-      LoadSite(caller = callerName(stackFrames.firstOrNull { !isIconCode(it) }),
-               trace = stackFrames.joinToString(separator = "\n") { "\tat ${it.toStackTraceElement()}" })
+      LoadSite(caller = callerName(stackFrames.firstOrNull { !isIconCode(it) }), trace = formatTrace(stackFrames))
     }
     else {
       LoadSite(caller = callerName(stack.filter { !isIconCode(it) }.findFirst().orElse(null)), trace = null)
     }
   }
+}
+
+/**
+ * Returns the current stack below this service, one frame per line.
+ */
+private fun currentTrace(): String {
+  return STACK_WALKER.walk { frames -> formatTrace(frames.dropWhile { it.className.startsWith(SERVICE_CLASS_NAME) }.toList()) }
+}
+
+private fun formatTrace(frames: List<StackWalker.StackFrame>): String {
+  return frames.joinToString(separator = "\n") { "\tat ${it.toStackTraceElement()}" }
 }
 
 private fun isIconCode(frame: StackWalker.StackFrame): Boolean {
