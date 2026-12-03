@@ -1,10 +1,13 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.FileIndexFacade
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
@@ -19,20 +22,45 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.HeavyTestHelper
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.TestLoggerFactory
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.vcsUtil.VcsUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileSystemException
 import java.nio.file.Files
+import java.nio.file.Path
 
-class DirectoryMappingListTest : HeavyPlatformTestCase() {
+@TestApplication
+class DirectoryMappingListTest {
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private lateinit var myProject: Project
+  private val filesToDelete = mutableListOf<Path>()
+
   private val BASE_PATH = "/vcs/directoryMappings/"
   private val CVS = "CVSv2"
   private val MOCK = "mock"
@@ -50,11 +78,13 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
   private lateinit var vcsMock2: MockAbstractVcs
   private lateinit var vcsCVS: MockAbstractVcs
 
-  override fun setUpProject() {
+  @BeforeEach
+  fun setUp(): Unit = timeoutRunBlocking {
     TestLoggerFactory.enableDebugLogging(testRootDisposable, NewMappings::class.java, VcsInitialization::class.java)
 
     val root = FileUtil.toSystemIndependentName(VcsTestUtil.getTestDataPath() + BASE_PATH)
-    projectRoot = createTestProjectStructure(null, root, false, tempDir)
+    val projectDir = Files.createDirectories(tempDir.resolve("project"))
+    projectRoot = HeavyTestHelper.createTestProjectStructure(null, root, projectDir, false)
 
     myProject = PlatformTestUtil.loadAndOpenProject(projectRoot.toNioPath().resolve("directoryMappings.ipr"), testRootDisposable)
 
@@ -71,10 +101,26 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     mappings = NewMappings(myProject, vcsManager, (myProject as ComponentManagerEx).getCoroutineScope())
     Disposer.register(testRootDisposable, mappings)
     mappings.activateActiveVcses()
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    withContext(Dispatchers.EDT) {
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    }
     vcsManager.waitForInitialized()
   }
 
+  @AfterEach
+  fun deleteFiles() {
+    for (file in filesToDelete) {
+      FileUtil.delete(file)
+    }
+  }
+
+  private fun runInEdt(task: () -> Unit): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      task()
+    }
+  }
+
+  @Test
   fun testMappingsFilter() {
     vcsMock.setAllowNestedRoots(true)
 
@@ -103,6 +149,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertEquals(5, filePaths.size)
   }
 
+  @Test
   fun testSamePrefix() {
     val childA = projectRoot.findChild("a")!!
     val childAB = projectRoot.findChild("a-b")!!
@@ -117,6 +164,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertEquals(CVS, getVcsFor(childA))
   }
 
+  @Test
   fun testSamePrefixEmpty() {
     val childAB = projectRoot.findChild("a-b")!!
 
@@ -124,6 +172,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertNull(getVcsFor(childAB))
   }
 
+  @Test
   fun testSame() {
     mappings.setMapping("$rootPath/parent/path1", CVS)
     mappings.setMapping("$rootPath\\parent\\path2", CVS)
@@ -141,15 +190,16 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     for (child in children) {
       mappings.setMapping(child, CVS)
       mappings.cleanupMappings()
-      assertEquals("cleanup failed: $child", 2, mappings.directoryMappings.size)
+      assertEquals(2, mappings.directoryMappings.size, "cleanup failed: $child")
     }
 
     for (child in children) {
       mappings.setMapping(child, CVS)
-      assertEquals("cleanup failed: $child", 2, mappings.directoryMappings.size)
+      assertEquals(2, mappings.directoryMappings.size, "cleanup failed: $child")
     }
   }
 
+  @Test
   fun testHierarchy() {
     mappings.setMapping("$rootPath/parent", CVS)
 
@@ -163,10 +213,11 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     for (child in children) {
       mappings.setMapping(child, CVS)
       mappings.cleanupMappings()
-      assertEquals("cleanup failed: $child", 1, mappings.directoryMappings.size)
+      assertEquals(1, mappings.directoryMappings.size, "cleanup failed: $child")
     }
   }
 
+  @Test
   fun testNoneVcsMappings() {
     mappings.setMapping("$rootPath/parent", CVS)
 
@@ -179,15 +230,15 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
 
     mappings.setMapping(children[0], null)
     mappings.cleanupMappings()
-    assertEquals("cleanup failed", 2, mappings.directoryMappings.size)
+    assertEquals(2, mappings.directoryMappings.size, "cleanup failed")
 
     mappings.setMapping(children[1], "")
     mappings.cleanupMappings()
-    assertEquals("cleanup failed", 3, mappings.directoryMappings.size)
+    assertEquals(3, mappings.directoryMappings.size, "cleanup failed")
 
     mappings.setMapping(children[2], "Unknown")
     mappings.cleanupMappings()
-    assertEquals("cleanup failed", 4, mappings.directoryMappings.size)
+    assertEquals(4, mappings.directoryMappings.size, "cleanup failed")
 
     assertEquals(CVS, getVcsFor("$rootPath/parent/some/file".filePath))
     assertEquals(CVS, getVcsFor("$rootPath/parent/middle/file".filePath))
@@ -201,6 +252,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertEquals("$rootPath/parent/middle/child3".virtualFile, mappings.getMappedRootFor("$rootPath/parent/middle/child3".filePath)?.root)
   }
 
+  @Test
   fun testNestedInnerCopy() {
     mappings.setMapping("$rootPath/parent", CVS)
     mappings.setMapping("$rootPath/parent/child", MOCK)
@@ -222,6 +274,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     }
   }
 
+  @Test
   fun testMappingInFSRoot() {
     val root = VfsUtil.getRootFile(projectRoot)
     mappings.setMapping(root.path, CVS)
@@ -231,6 +284,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertEquals(CVS, getVcsFor(VcsUtil.getFilePath(root, "/some/folder")))
   }
 
+  @Test
   fun testRootMapping() {
     val roots = listOf(
       "$rootPath/parent/child1",
@@ -265,6 +319,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertMappedRoot("/", null, true)
   }
 
+  @Test
   fun testRootMappingCaseSensitive() {
     IoTestUtil.assumeCaseSensitiveFS()
 
@@ -298,6 +353,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertMappedRoot("$rootPath/parent/child/dir/subChild/subSubChild/file", "$rootPath/parent/child/dir/subChild/subSubChild")
   }
 
+  @Test
   fun testRootMappingCaseInsensitive() {
     IoTestUtil.assumeCaseInsensitiveFS()
 
@@ -332,7 +388,8 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     assertMappedRoot("$rootPath/parent/child/dir/subChild/subSubChild/file", "$rootPath/parent/child/dir/subChild/subSubChild")
   }
 
-  fun testExplicitMappedRootUnderIgnoredAncestor() {
+  @Test
+  fun testExplicitMappedRootUnderIgnoredAncestor(): Unit = runInEdt {
     val fileTypeManager = FileTypeManager.getInstance()
     val originalIgnoredFileList = fileTypeManager.ignoredFilesList
 
@@ -341,7 +398,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
         fileTypeManager.setIgnoredFilesList("$originalIgnoredFileList;ignored")
       }
 
-      val externalRootPath = FileUtil.toSystemIndependentName(tempDir.newPath("outside").resolve("ignored").resolve("repo").toString())
+      val externalRootPath = FileUtil.toSystemIndependentName(tempDir.resolve("outside").resolve("ignored").resolve("repo").toString())
       val externalRoot = createFile(externalRootPath, isDirectory = true)
       val module = ModuleManager.getInstance(myProject).findModuleByName("a")!!
       PsiTestUtil.addContentRoot(module, externalRoot)
@@ -393,6 +450,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     }
   }
 
+  @Test
   @PerformanceUnitTest
   fun testPerformanceFewRootsFilePaths() {
     val roots = listOf(
@@ -415,9 +473,10 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
           mappings.getMappedRootFor(filePath)
         }
       }
-    }.start()
+    }.runAsStressTest().start()
   }
 
+  @Test
   @PerformanceUnitTest
   fun testPerformanceManyRootsFilePaths() {
     val roots = (0..1000).map { "$rootPath/parent/module$it" } +
@@ -439,9 +498,10 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
           mappings.getMappedRootFor(filePath)
         }
       }
-    }.start()
+    }.runAsStressTest().start()
   }
 
+  @Test
   @PerformanceUnitTest
   fun testPerformanceNestedRootsFilePaths() {
     var path = "$rootPath/parent"
@@ -467,9 +527,10 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
           mappings.getMappedRootFor(filePath)
         }
       }
-    }.start()
+    }.runAsStressTest().start()
   }
 
+  @Test
   @PerformanceUnitTest
   fun testPerformanceFewRootsVirtualFiles() {
     val roots = listOf(
@@ -492,9 +553,10 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
           mappings.getMappedRootFor(filePath)
         }
       }
-    }.start()
+    }.runAsStressTest().start()
   }
 
+  @Test
   @PerformanceUnitTest
   fun testPerformanceManyRootsVirtualFiles() {
     val roots = (0..1000).map { "$rootPath/parent/module$it" } +
@@ -516,9 +578,10 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
           mappings.getMappedRootFor(filePath)
         }
       }
-    }.start()
+    }.runAsStressTest().start()
   }
 
+  @Test
   @PerformanceUnitTest
   fun testPerformanceNestedRootsVirtualFiles() {
     var path = "$rootPath/parent"
@@ -544,10 +607,11 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
           mappings.getMappedRootFor(filePath)
         }
       }
-    }.start()
+    }.runAsStressTest().start()
   }
 
-  fun testRootMappingAppliedInSync1() {
+  @Test
+  fun testRootMappingAppliedInSync1(): Unit = runInEdt {
     ThreadingAssertions.assertEventDispatchThread() // updateVcsMappings is sync from BGT
 
     val children = listOf(
@@ -569,7 +633,8 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
     }
   }
 
-  fun testRootMappingAppliedInSync2() {
+  @Test
+  fun testRootMappingAppliedInSync2(): Unit = runInEdt {
     ThreadingAssertions.assertEventDispatchThread() // updateVcsMappings is sync from BGT
 
     val children = listOf(
@@ -612,7 +677,7 @@ class DirectoryMappingListTest : HeavyPlatformTestCase() {
       throw IOException("Cannot create $filePath", e)
     }
     if (filePath != "/" && file.parent != null && !FileUtil.isAncestor(FileUtil.getTempDirectory(), file.toString(), false)) {
-      tempDir.scheduleDelete(file)
+      filesToDelete.add(file)
     }
     return VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file)
            ?: throw IllegalStateException("Cannot find virtual file: $file")

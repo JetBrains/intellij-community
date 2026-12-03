@@ -1,7 +1,9 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs.changes.committed;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.ProjectLevelVcsManager;
@@ -11,13 +13,14 @@ import com.intellij.openapi.vcs.impl.ProjectLevelVcsManagerImpl;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.vcs.FileBasedTest;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.UIUtil;
 import com.intellij.vcsUtil.VcsUtil;
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import com.intellij.vfs.AsyncVfsEventsPostProcessorImpl;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -25,28 +28,36 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-public class VcsDirtyScopeTest extends FileBasedTest {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class VcsDirtyScopeTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  private Project myProject;
   private MockAbstractVcs myVcs;
   private ProjectLevelVcsManagerImpl myVcsManager;
 
-  @Override
-  @Before
-  public void before() throws Exception {
-    super.before();
+  @BeforeEach
+  void before() {
+    myProject = projectFixture.get();
 
     myVcs = new MockAbstractVcs(myProject);
     myVcsManager = (ProjectLevelVcsManagerImpl)ProjectLevelVcsManager.getInstance(myProject);
     myVcsManager.registerVcs(myVcs);
-    myVcsManager.setDirectoryMapping(myProjectFixture.getProject().getBasePath(), myVcs.getName());
+    myVcsManager.setDirectoryMapping(myProject.getBasePath(), myVcs.getName());
     myVcsManager.waitForInitialized();
   }
 
-  @Override
-  @After
-  public void after() throws Exception {
-    myVcsManager = null;
-    myVcs = null;
-    super.after();
+  @AfterEach
+  void after() {
+    AsyncVfsEventsPostProcessorImpl.waitEventsProcessed();
   }
 
   private static class Data {
@@ -65,9 +76,9 @@ public class VcsDirtyScopeTest extends FileBasedTest {
     myVcsManager.setDirectoryMappings(mappings);
 
     myVcsManager.iterateVcsRoot(PlatformTestUtil.getOrCreateProjectBaseDir(myProject), path -> {
-      Assert.assertFalse(String.format("data dir: %s - file: %s", data.dir1.getPath(), path.getVirtualFile().getPath()),
-                         VfsUtilCore.isAncestor(data.dir1, path.getVirtualFile(), false));
-      Assert.assertEquals(myVcsManager.getVcsFor(path), myVcs);
+      assertFalse(VfsUtilCore.isAncestor(data.dir1, path.getVirtualFile(), false),
+                  String.format("data dir: %s - file: %s", data.dir1.getPath(), path.getVirtualFile().getPath()));
+      assertEquals(myVcsManager.getVcsFor(path), myVcs);
       return true;
     });
   }
@@ -85,16 +96,16 @@ public class VcsDirtyScopeTest extends FileBasedTest {
     final Set<FilePath> dirtyDirs = scope.getRecursivelyDirtyDirectories();
     final Set<FilePath> dirtyFiles = scope.getDirtyFilesNoExpand();
 
-    Assert.assertNotNull(dirtyDirs);
-    Assert.assertNotNull(dirtyFiles);
-    Assert.assertTrue(dirtyFiles.toString(), dirtyFiles.contains(VcsUtil.getFilePath(data.baseDir)));
-    Assert.assertTrue(dirtyDirs.toString(), dirtyDirs.contains(VcsUtil.getFilePath(data.dir1)));
-    Assert.assertTrue(dirtyDirs.toString(), dirtyDirs.contains(VcsUtil.getFilePath(data.dir2)));
+    assertNotNull(dirtyDirs);
+    assertNotNull(dirtyFiles);
+    assertTrue(dirtyFiles.contains(VcsUtil.getFilePath(data.baseDir)), dirtyFiles.toString());
+    assertTrue(dirtyDirs.contains(VcsUtil.getFilePath(data.dir1)), dirtyDirs.toString());
+    assertTrue(dirtyDirs.contains(VcsUtil.getFilePath(data.dir2)), dirtyDirs.toString());
   }
 
   private Data createData() throws IOException {
     final Data data = new Data();
-    data.baseDir = PlatformTestUtil.getOrCreateProjectBaseDir(myProjectFixture.getProject());
+    data.baseDir = PlatformTestUtil.getOrCreateProjectBaseDir(myProject);
     final IOException[] exc = new IOException[1];
     final File ioFile = new File(data.baseDir.getPath());
     final File[] files = ioFile.listFiles();

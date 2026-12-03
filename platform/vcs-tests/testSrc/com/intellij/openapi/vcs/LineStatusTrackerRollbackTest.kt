@@ -2,9 +2,20 @@
 package com.intellij.openapi.vcs
 
 import com.intellij.openapi.vcs.ex.Range
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 
-class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
-  fun testUpToDateContent1() {
+@TestApplication
+class LineStatusTrackerRollbackTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by lineStatusTrackerFixture(projectFixture)
+
+  @Test
+  fun testUpToDateContent1(): Unit = fixture.runTest {
     test("_1_2_3_4_5_6_7") {
       "_1_2".delete()
 
@@ -12,7 +23,8 @@ class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUpToDateContent2() {
+  @Test
+  fun testUpToDateContent2(): Unit = fixture.runTest {
     test("_1_2_3_4_5_6_7") {
       "2_".delete()
 
@@ -20,7 +32,8 @@ class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testRollbackInserted1() {
+  @Test
+  fun testRollbackInserted1(): Unit = fixture.runTest {
     test("1_2_3_4") {
       "4".insertAfter("_5_6")
       compareRanges()
@@ -39,59 +52,73 @@ class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testRollbackInserted2() {
+  @Test
+  fun testRollbackInserted2(): Unit = fixture.runTest {
     doTestRollback("1_2_3_4", { insertAtStart("_0_") }, Range.INSERTED)
   }
 
-  fun testRollbackInserted3() {
+  @Test
+  fun testRollbackInserted3(): Unit = fixture.runTest {
     doTestRollback("1_2_3_4_5_6", { "3".insertAfter("_0_") }, Range.INSERTED)
   }
 
-  fun testRollbackInserted4() {
+  @Test
+  fun testRollbackInserted4(): Unit = fixture.runTest {
     doTestRollback("1_2_3_4_5", { "5".insertAfter("_") }, Range.INSERTED)
   }
 
-  fun testRollbackModified4() {
+  @Test
+  fun testRollbackModified4(): Unit = fixture.runTest {
     doTestRollback("1_2_3_4", { insertAtStart("_0_0") }, Range.MODIFIED)
   }
 
-  fun testRollbackModified1() {
+  @Test
+  fun testRollbackModified1(): Unit = fixture.runTest {
     doTestRollback("1_2_3_4_5_6_7", { "1_2".delete() }, Range.MODIFIED)
   }
 
-  fun testRollbackDeleted2() {
+  @Test
+  fun testRollbackDeleted2(): Unit = fixture.runTest {
     doTestRollback("1_2_3_4_5_6_7", { "1_2_".delete() }, Range.DELETED)
   }
 
-  fun testRollbackDeleted3() {
+  @Test
+  fun testRollbackDeleted3(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "_1_".delete() }, Range.DELETED)
   }
 
-  fun testRollbackDeleted4() {
+  @Test
+  fun testRollbackDeleted4(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "_1_2".delete() }, Range.DELETED)
   }
 
-  fun testRollbackModified5() {
+  @Test
+  fun testRollbackModified5(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "_2_".delete() }, Range.MODIFIED)
   }
 
-  fun testRollbackDeleted6() {
+  @Test
+  fun testRollbackDeleted6(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "2_".delete() }, Range.DELETED)
   }
 
-  fun testRollbackModified7() {
+  @Test
+  fun testRollbackModified7(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "2_3".delete() }, Range.MODIFIED)
   }
 
-  fun testRollbackDeleted8() {
+  @Test
+  fun testRollbackDeleted8(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "2_3_".delete() }, Range.DELETED)
   }
 
-  fun testRollbackDeleted9() {
+  @Test
+  fun testRollbackDeleted9(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "3_4_5_6_".delete() }, Range.DELETED)
   }
 
-  fun testRollbackEmptyLastLineDeletion() {
+  @Test
+  fun testRollbackEmptyLastLineDeletion(): Unit = fixture.runTest {
     val text1 = "1_2_3__"
     val text2 = "1_2_3_"
     test(text2, text1) {
@@ -102,7 +129,8 @@ class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSRC27943() {
+  @Test
+  fun testSRC27943(): Unit = fixture.runTest {
     val initialContent = "<%@ taglib uri=\"/WEB-INF/sigpath.tld\" prefix=\"sigpath\" %>_" +
                          "<%@ taglib uri=\"/WEB-INF/struts-html.tld\" prefix=\"html\" %>_" +
                          "<%@ taglib uri=\"/WEB-INF/struts-bean.tld\" prefix=\"bean\" %>_" +
@@ -126,11 +154,13 @@ class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testRollbackModified10() {
+  @Test
+  fun testRollbackModified10(): Unit = fixture.runTest {
     doTestRollback("_1_2_3_4_5_6_7", { "_4_5_6_".delete() }, Range.MODIFIED)
   }
 
-  fun testEmptyDocumentBug() {
+  @Test
+  fun testEmptyDocumentBug(): Unit = fixture.runTest {
     test("") {
       insertAtStart("adsf")
       range().assertType(Range.MODIFIED)
@@ -139,7 +169,7 @@ class LineStatusTrackerRollbackTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  private fun doTestRollback(initialContent: String, modifyAction: TrackerModificationsTest.() -> Unit, expectedRangeType: Byte) {
+  private fun LineStatusTrackerTestFixture.doTestRollback(initialContent: String, modifyAction: TrackerModificationsTest.() -> Unit, expectedRangeType: Byte) {
     test(initialContent) {
       modifyAction()
       compareRanges()

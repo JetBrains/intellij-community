@@ -18,12 +18,15 @@ package com.intellij.openapi.vcs;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vcs.checkin.StepIntersection;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class IntersectionTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class IntersectionTest {
+  @Test
   public void testEmpty() {
     assertResult(
       createData(
@@ -46,6 +49,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testSimple() {
     assertResult(
       createData(
@@ -62,6 +66,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testAllBefore() {
     assertResult(
       createData(
@@ -77,6 +82,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testAllAfter() {
     assertResult(
       createData(
@@ -92,6 +98,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testChangeIterators() {
     assertResult(
       createData(
@@ -114,6 +121,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testAreasOneAfterAnother() {
     assertResult(
       createData(
@@ -134,6 +142,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testMultipleIntersections() {
     assertResult(
       createData(
@@ -172,6 +181,7 @@ public class IntersectionTest extends TestCase {
     );
   }
 
+  @Test
   public void testSuspiciousCase() {
     assertResult(
       createData(

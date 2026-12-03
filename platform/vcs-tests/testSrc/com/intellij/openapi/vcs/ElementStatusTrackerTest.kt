@@ -3,9 +3,21 @@ package com.intellij.openapi.vcs
 
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.xml.XmlFile
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class ElementStatusTrackerTest : BaseLineStatusTrackerTestCase() {
-  fun testPsiChanges() {
+@TestApplication
+class ElementStatusTrackerTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by lineStatusTrackerFixture(projectFixture)
+
+  @Test
+  fun testPsiChanges(): Unit = fixture.runTest {
     doTest("""
         <xml>
         </xml>""".trimIndent(), FileStatus.ADDED)
@@ -20,7 +32,7 @@ class ElementStatusTrackerTest : BaseLineStatusTrackerTestCase() {
         </xml>""".trimIndent(), FileStatus.NOT_CHANGED)
   }
 
-  private fun doTest(vcsText: String, expectedStatus: FileStatus) {
+  private fun LineStatusTrackerTestFixture.doTest(vcsText: String, expectedStatus: FileStatus) {
     val updatedText = """
         <xml>
           <tag>Hello</tag>

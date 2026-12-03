@@ -20,9 +20,11 @@ import com.intellij.openapi.vcs.ex.PartialCommitHelper
 import com.intellij.openapi.vcs.ex.Range
 import com.intellij.openapi.vcs.ex.createRanges
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.util.containers.ContainerUtil
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import java.util.BitSet
 
 object LineStatusTrackerTestUtil {
@@ -31,7 +33,7 @@ object LineStatusTrackerTestUtil {
 
   @JvmStatic
   fun assertEqualRanges(actual: List<Range>, expected: List<Range>) {
-    UsefulTestCase.assertOrderedEquals("", actual, expected) { r1, r2 ->
+    assertOrderedEquals(actual, expected) { r1, r2 ->
       r1.line1 == r2.line1 &&
       r1.line2 == r2.line2 &&
       r1.vcsLine1 == r2.vcsLine1 &&
@@ -39,12 +41,21 @@ object LineStatusTrackerTestUtil {
     }
   }
 
+  internal fun <T> assertOrderedEquals(actual: List<T>, expected: List<T>, predicate: (T, T) -> Boolean = { a, e -> a == e }) {
+    if (actual.size != expected.size || actual.indices.any { !predicate(actual[it], expected[it]) }) {
+      val expectedString = expected.joinToString("\n")
+      val actualString = actual.joinToString("\n")
+      assertEquals(expectedString, actualString)
+      fail<Unit>("Warning! 'toString' does not reflect the difference.\nExpected: $expectedString\nActual: $actualString")
+    }
+  }
+
   fun LineStatusTracker<*>.assertTextContentIs(expected: String) {
-    TestCase.assertEquals(parseInput(expected), document.text)
+    assertEquals(parseInput(expected), document.text)
   }
 
   fun LineStatusTracker<*>.assertBaseTextContentIs(expected: String) {
-    TestCase.assertEquals(parseInput(expected), vcsDocument.text)
+    assertEquals(parseInput(expected), vcsDocument.text)
   }
 }
 
@@ -54,7 +65,7 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
   val vcsDocument: Document = tracker.vcsDocument
 
   fun assertHelperContentIs(expected: String, helper: PartialCommitHelper) {
-    TestCase.assertEquals(parseInput(expected), helper.content)
+    assertEquals(parseInput(expected), helper.content)
   }
 
   fun assertTextContentIs(expected: String) {
@@ -155,7 +166,7 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
   inner class Helper(val start: Int)
 
   infix fun String.at(range: TestRange): TestRange {
-    TestCase.assertEquals(parseInput(this), range.text)
+    assertEquals(parseInput(this), range.text)
     return range
   }
 
@@ -163,7 +174,7 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
     val patternRange = findPattern(pattern)
     val text = parseInput(this)
     val range = TestRange(patternRange.start - text.length, patternRange.start)
-    TestCase.assertEquals(text, range.text)
+    assertEquals(text, range.text)
     return range
   }
 
@@ -171,7 +182,7 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
     val patternRange = findPattern(pattern)
     val text = parseInput(this)
     val range = TestRange(patternRange.end, patternRange.end + text.length)
-    TestCase.assertEquals(text, range.text)
+    assertEquals(text, range.text)
     return range
   }
 
@@ -191,18 +202,18 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
     val text = parseInput(pattern)
     val firstOffset = sequence.indexOf(text)
     val lastOffset = sequence.lastIndexOf(text)
-    TestCase.assertTrue(firstOffset == lastOffset && firstOffset != -1)
+    assertTrue(firstOffset == lastOffset && firstOffset != -1)
     return TestRange(firstOffset, firstOffset + text.length)
   }
 
   private fun findPattern(pattern: String, index: Int): TestRange {
     val text = parseInput(pattern)
-    TestCase.assertTrue(index >= 0)
+    assertTrue(index >= 0)
 
     var offset = -1
     for (i in 0..index) {
       val newOffset = document.immutableCharSequence.indexOf(text, offset + 1)
-      TestCase.assertTrue(newOffset >= 0 && (offset == -1 || newOffset >= offset + text.length))
+      assertTrue(newOffset >= 0 && (offset == -1 || newOffset >= offset + text.length))
       offset = newOffset
     }
     return TestRange(offset, offset + pattern.length)
@@ -219,11 +230,11 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
 
   fun Range.assertVcsContent(text: String) {
     val actual = DiffUtil.getLinesContent(tracker.vcsDocument, this.vcsLine1, this.vcsLine2).toString()
-    TestCase.assertEquals(parseInput(text), actual)
+    assertEquals(parseInput(text), actual)
   }
 
   fun Range.assertType(type: Byte) {
-    TestCase.assertEquals(type, this.type)
+    assertEquals(type, this.type)
   }
 
   fun Range.rollback() {
@@ -258,7 +269,7 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
     for (range in iterable.iterateUnchanged()) {
       val lines1 = DiffRangeUtil.getLines(content1, lineOffsets1, range.start1, range.end1)
       val lines2 = DiffRangeUtil.getLines(content2, lineOffsets2, range.start2, range.end2)
-      UsefulTestCase.assertOrderedEquals(lines1, lines2)
+      LineStatusTrackerTestUtil.assertOrderedEquals(lines1, lines2)
     }
   }
 
@@ -276,15 +287,15 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
       val l1 = ContainerUtil.getLastItem(lines1)
       val l2 = ContainerUtil.getLastItem(lines2)
 
-      TestCase.assertFalse(f1 == f2)
-      TestCase.assertFalse(l1 == l2)
+      assertFalse(f1 == f2)
+      assertFalse(l1 == l2)
     }
   }
 
   protected fun checkCantMerge() {
     val ranges = tracker.getRanges()!!
     for (i in 0 until ranges.size - 1) {
-      TestCase.assertFalse(ranges[i].line2 == ranges[i + 1].line1)
+      assertFalse(ranges[i].line2 == ranges[i + 1].line1)
     }
   }
 
@@ -294,18 +305,18 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
     for (range in ranges) {
       val innerRanges = range.innerRanges ?: continue
       if (range.type != Range.MODIFIED) {
-        UsefulTestCase.assertEmpty(innerRanges)
+        assertTrue(innerRanges.isEmpty(), innerRanges.toString())
         continue
       }
 
       var last = 0
       for (innerRange in innerRanges) {
-        TestCase.assertEquals(innerRange.line1 == innerRange.line2, innerRange.type == Range.DELETED)
+        assertEquals(innerRange.line1 == innerRange.line2, innerRange.type == Range.DELETED)
 
-        TestCase.assertEquals(last, innerRange.line1)
+        assertEquals(last, innerRange.line1)
         last = innerRange.line2
       }
-      TestCase.assertEquals(last, range.line2 - range.line1)
+      assertEquals(last, range.line2 - range.line1)
 
       val lines1 = getVcsLines(range)
       val lines2 = getCurrentLines(range)
@@ -318,7 +329,7 @@ open class TrackerModificationsTest(val tracker: LocalLineStatusTracker<*>) {
           val line = lines2[i]
           val searchSpace = lines1.subList(start, lines1.size)
           val index = ContainerUtil.indexOf(searchSpace) { StringUtil.equalsIgnoreWhitespaces(it, line) }
-          TestCase.assertTrue(index != -1)
+          assertTrue(index != -1)
           start += index + 1
         }
       }

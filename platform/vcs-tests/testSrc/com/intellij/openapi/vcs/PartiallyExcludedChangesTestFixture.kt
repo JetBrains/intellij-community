@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.changes.ui.PartiallyExcludedFilesStateHolder
 import com.intellij.openapi.vcs.ex.ExclusionState
@@ -8,9 +10,29 @@ import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 import com.intellij.openapi.vcs.ex.RangeExclusionState
 import com.intellij.openapi.vcs.impl.PartialChangesUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.util.containers.HashingStrategy
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Assertions.assertEquals
 
-abstract class BasePartiallyExcludedChangesTest : BaseLineStatusTrackerManagerTest() {
+/**
+ * Creates a [PartiallyExcludedChangesTestFixture] for one test in the project of [projectFixture].
+ * Declare it as an instance field, and declare the project fixture in the companion, with `openAfterCreation = true`.
+ */
+@TestOnly
+fun partiallyExcludedChangesFixture(projectFixture: TestFixture<Project>): TestFixture<PartiallyExcludedChangesTestFixture> =
+  changeListsFixture(projectFixture, ::PartiallyExcludedChangesTestFixture)
+
+/**
+ * A [LineStatusTrackerManagerTestFixture] with a [PartiallyExcludedFilesStateHolder] for the paths of [setHolderPaths].
+ */
+@TestOnly
+class PartiallyExcludedChangesTestFixture(
+  project: Project,
+  testRootDisposable: Disposable,
+  testName: String,
+) : LineStatusTrackerManagerTestFixture(project, testRootDisposable, testName) {
   private lateinit var stateHolder: MyStateHolder
 
   override fun setUp() {
@@ -19,7 +41,7 @@ abstract class BasePartiallyExcludedChangesTest : BaseLineStatusTrackerManagerTe
     stateHolder.updateExclusionStates()
   }
 
-  protected inner class MyStateHolder : PartiallyExcludedFilesStateHolder<FilePath>(getProject(), HashingStrategy.canonical()) {
+  inner class MyStateHolder : PartiallyExcludedFilesStateHolder<FilePath>(project, HashingStrategy.canonical()) {
     val paths = HashSet<FilePath>()
 
     init {
@@ -36,7 +58,7 @@ abstract class BasePartiallyExcludedChangesTest : BaseLineStatusTrackerManagerTe
 
     override fun findTrackerFor(element: FilePath): PartialLocalLineStatusTracker? {
       val file = element.virtualFile ?: return null
-      return PartialChangesUtil.getPartialTracker(getProject(), file)
+      return PartialChangesUtil.getPartialTracker(project, file)
     }
 
     override fun fireInclusionChanged() = Unit
@@ -59,58 +81,58 @@ abstract class BasePartiallyExcludedChangesTest : BaseLineStatusTrackerManagerTe
   }
 
 
-  protected fun setHolderPaths(vararg paths: String) {
+  fun setHolderPaths(vararg paths: String) {
     stateHolder.paths.clear()
     stateHolder.paths.addAll(paths.toFilePaths())
   }
 
-  protected fun waitExclusionStateUpdate() {
+  fun waitExclusionStateUpdate() {
     stateHolder.waitExclusionStateUpdate()
   }
 
-  protected fun toggle(vararg paths: String) {
-    assertContainsElements(stateHolder.paths, paths.toFilePaths())
+  fun toggle(vararg paths: String) {
+    assertThat(stateHolder.paths).containsAll(paths.toFilePaths())
     stateHolder.toggleElements(paths.toFilePaths())
   }
 
-  protected fun include(vararg paths: String) {
-    assertContainsElements(stateHolder.paths, paths.toFilePaths())
+  fun include(vararg paths: String) {
+    assertThat(stateHolder.paths).containsAll(paths.toFilePaths())
     stateHolder.includeElements(paths.toFilePaths())
   }
 
-  protected fun exclude(vararg paths: String) {
-    assertContainsElements(stateHolder.paths, paths.toFilePaths())
+  fun exclude(vararg paths: String) {
+    assertThat(stateHolder.paths).containsAll(paths.toFilePaths())
     stateHolder.excludeElements(paths.toFilePaths())
   }
 
-  protected fun assertIncluded(vararg paths: String) {
+  fun assertIncluded(vararg paths: String) {
     val expected = paths.toFilePaths().toSet()
     val actual = stateHolder.getIncludedSet()
-    assertSameElements(actual.map { it.name }, expected.map { it.name })
-    assertSameElements(actual, expected)
+    assertThat(actual.map { it.name }).containsExactlyInAnyOrderElementsOf(expected.map { it.name })
+    assertThat(actual).containsExactlyInAnyOrderElementsOf(expected)
   }
 
-  protected fun getIncludedSet(): Set<FilePath> = stateHolder.getIncludedSet()
+  fun getIncludedSet(): Set<FilePath> = stateHolder.getIncludedSet()
 
-  protected fun PartialLocalLineStatusTracker.assertExcluded(index: Int, expected: Boolean) {
+  fun PartialLocalLineStatusTracker.assertExcluded(index: Int, expected: Boolean) {
     val range = this.getRanges()!![index]
     assertEquals(expected, range.exclusionState == RangeExclusionState.Excluded)
   }
 
-  protected fun String.assertExcludedState(holderState: ExclusionState, trackerState: ExclusionState = holderState) {
+  fun String.assertExcludedState(holderState: ExclusionState, trackerState: ExclusionState = holderState) {
     val actual = stateHolder.getExclusionState(this.toFilePath)
     assertEquals(holderState, actual)
 
     (toFilePath.virtualFile?.tracker as? PartialLocalLineStatusTracker)?.assertExcludedState(trackerState, DEFAULT)
   }
 
-  protected fun PartialLocalLineStatusTracker.exclude(index: Int, isExcluded: Boolean) {
+  fun PartialLocalLineStatusTracker.exclude(index: Int, isExcluded: Boolean) {
     val ranges = getRanges()!!
     this.setExcludedFromCommit(ranges[index], isExcluded)
     waitExclusionStateUpdate()
   }
 
-  protected fun PartialLocalLineStatusTracker.moveTo(index: Int, changelistName: String) {
+  fun PartialLocalLineStatusTracker.moveTo(index: Int, changelistName: String) {
     val ranges = getRanges()!!
     this.moveToChangelist(ranges[index], changelistName.asListNameToList())
     waitExclusionStateUpdate()

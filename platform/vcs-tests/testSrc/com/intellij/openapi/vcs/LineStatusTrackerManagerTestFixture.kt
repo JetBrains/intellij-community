@@ -1,13 +1,15 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
 import com.intellij.diff.comparison.iterables.DiffIterableUtil
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.impl.UndoManagerImpl
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.changes.shelf.ShelveChangesManager
 import com.intellij.openapi.vcs.ex.ExclusionState
 import com.intellij.openapi.vcs.ex.LineStatusTracker
@@ -17,12 +19,34 @@ import com.intellij.openapi.vcs.ex.Range
 import com.intellij.openapi.vcs.impl.LineStatusTrackerManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.runAll
+import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.util.ui.UIUtil
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 
-abstract class BaseLineStatusTrackerManagerTest : BaseChangeListsTest() {
-  protected lateinit var shelveManager: ShelveChangesManager
-  protected lateinit var lstm: LineStatusTrackerManager
-  protected lateinit var undoManager: UndoManagerImpl
+/**
+ * Creates a [LineStatusTrackerManagerTestFixture] for one test in the project of [projectFixture].
+ * Declare it as an instance field, and declare the project fixture in the companion, with `openAfterCreation = true`.
+ */
+@TestOnly
+fun lineStatusTrackerManagerFixture(projectFixture: TestFixture<Project>): TestFixture<LineStatusTrackerManagerTestFixture> =
+  changeListsFixture(projectFixture, ::LineStatusTrackerManagerTestFixture)
+
+/**
+ * A [ChangeListsTestFixture] with partial change lists, the [LineStatusTrackerManager] and the undo helpers.
+ * The fixture enables the diff verification during the test.
+ */
+@TestOnly
+open class LineStatusTrackerManagerTestFixture(
+  project: Project,
+  testRootDisposable: Disposable,
+  testName: String,
+) : ChangeListsTestFixture(project, testRootDisposable, testName) {
+  lateinit var shelveManager: ShelveChangesManager
+  lateinit var lstm: LineStatusTrackerManager
+  lateinit var undoManager: UndoManagerImpl
 
   override fun setUp() {
     super.setUp()
@@ -53,13 +77,13 @@ abstract class BaseLineStatusTrackerManagerTest : BaseChangeListsTest() {
   }
 
 
-  protected fun releaseUnneededTrackers() {
+  fun releaseUnneededTrackers() {
     runWriteAction { } // LineStatusTrackerManager.MyApplicationListener.afterWriteActionFinished
   }
 
 
-  protected val VirtualFile.tracker: LineStatusTracker<*>? get() = lstm.getLineStatusTracker(this)
-  protected fun VirtualFile.withOpenedEditor(task: () -> Unit) {
+  val VirtualFile.tracker: LineStatusTracker<*>? get() = lstm.getLineStatusTracker(this)
+  fun VirtualFile.withOpenedEditor(task: () -> Unit) {
     lstm.requestTrackerFor(document, this)
     try {
       task()
@@ -70,32 +94,32 @@ abstract class BaseLineStatusTrackerManagerTest : BaseChangeListsTest() {
   }
 
 
-  protected open fun runCommand(groupId: String? = null, task: () -> Unit) {
+  fun runCommand(groupId: String? = null, task: () -> Unit) {
     CommandProcessor.getInstance().executeCommand(project, {
       ApplicationManager.getApplication().runWriteAction(task)
     }, "", groupId)
   }
 
-  protected fun undo(document: Document) {
+  fun undo(document: Document) {
     val editor = createMockFileEditor(document)
     undoManager.undo(editor)
   }
 
-  protected fun redo(document: Document) {
+  fun redo(document: Document) {
     val editor = createMockFileEditor(document)
     undoManager.redo(editor)
   }
 
-  protected fun PartialLocalLineStatusTracker.assertAffectedChangeLists(vararg expectedNames: String) {
-    assertSameElements(this.getAffectedChangeListsIds().asListIdsToNames(), *expectedNames)
+  fun PartialLocalLineStatusTracker.assertAffectedChangeLists(vararg expectedNames: String) {
+    assertThat(this.getAffectedChangeListsIds().asListIdsToNames()).containsExactlyInAnyOrder(*expectedNames)
   }
 
-  protected fun Range.assertChangeList(listName: String) {
+  fun Range.assertChangeList(listName: String) {
     val localRange = this as LocalRange
     assertEquals(listName, localRange.changelistId.asListIdToName())
   }
 
-  protected fun VirtualFile.assertNullTracker() {
+  fun VirtualFile.assertNullTracker() {
     val tracker = this.tracker
     if (tracker != null) {
       var message = "$tracker" +
@@ -106,11 +130,11 @@ abstract class BaseLineStatusTrackerManagerTest : BaseChangeListsTest() {
         message += ", hasPartialChanges - ${tracker.hasPartialChangesToCommit()}" +
           ", lists - ${tracker.getAffectedChangeListsIds().asListIdsToNames()}"
       }
-      assertNull(message, tracker)
+      assertNull(tracker, message)
     }
   }
 
-  protected fun PartialLocalLineStatusTracker.assertExcludedState(expected: ExclusionState, listName: String) {
+  fun PartialLocalLineStatusTracker.assertExcludedState(expected: ExclusionState, listName: String) {
     assertEquals(expected, getExcludedFromCommitState(listName.asListNameToId()))
   }
 }

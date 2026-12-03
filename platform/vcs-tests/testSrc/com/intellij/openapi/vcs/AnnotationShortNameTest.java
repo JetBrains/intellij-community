@@ -15,8 +15,8 @@
  */
 package com.intellij.openapi.vcs;
 
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import static com.intellij.openapi.vcs.actions.ShortNameType.EMAIL;
 import static com.intellij.openapi.vcs.actions.ShortNameType.FIRSTNAME;
@@ -25,7 +25,10 @@ import static com.intellij.openapi.vcs.actions.ShortNameType.LASTNAME;
 import static com.intellij.openapi.vcs.actions.ShortNameType.NONE;
 import static com.intellij.openapi.vcs.actions.ShortNameType.shorten;
 
-public class AnnotationShortNameTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class AnnotationShortNameTest {
+  @Test
   public void testShortNames() {
     doTest("Vasya Pavlovich Pupkin <asdasd@localhost>",
            "Vasya", "Pupkin", "VPP",
@@ -89,10 +92,10 @@ public class AnnotationShortNameTest extends TestCase {
                              @NotNull String initials,
                              @NotNull String fullName,
                              @NotNull String email) {
-    assertEquals(input, firstName, shorten(input, FIRSTNAME));
-    assertEquals(input, lastName, shorten(input, LASTNAME));
-    assertEquals(input, initials, shorten(input, INITIALS));
-    assertEquals(input, fullName, shorten(input, NONE));
-    assertEquals(input, email, shorten(input, EMAIL));
+    assertEquals(firstName, shorten(input, FIRSTNAME), input);
+    assertEquals(lastName, shorten(input, LASTNAME), input);
+    assertEquals(initials, shorten(input, INITIALS), input);
+    assertEquals(fullName, shorten(input, NONE), input);
+    assertEquals(email, shorten(input, EMAIL), input);
   }
 }

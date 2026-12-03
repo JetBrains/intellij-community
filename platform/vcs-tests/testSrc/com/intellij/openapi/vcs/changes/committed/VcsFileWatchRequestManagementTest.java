@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.changes.committed;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.components.ComponentManagerEx;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -10,9 +11,13 @@ import com.intellij.openapi.vcs.impl.ProjectLevelVcsManagerImpl;
 import com.intellij.openapi.vcs.impl.projectlevelman.NewMappings;
 import com.intellij.openapi.vcs.impl.projectlevelman.VcsMappingsFileWatchesManager;
 import com.intellij.openapi.vfs.WatchRoots;
-import com.intellij.testFramework.LightPlatformTestCase;
-import com.intellij.testFramework.RunAll;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -20,32 +25,37 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-public class VcsFileWatchRequestManagementTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class VcsFileWatchRequestManagementTest {
   private static final String ourVcsName = "vcs";
+
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
   private NewMappings myNewMappings;
   private MockWatchRoots myWatchRoots;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-
-    Project project = getProject();
+  @BeforeEach
+  void setUp(@TestDisposable Disposable disposable) {
+    Project project = projectFixture.get();
     myNewMappings = new NewMappings(project, (ProjectLevelVcsManagerImpl)ProjectLevelVcsManager.getInstance(project), ((ComponentManagerEx)project).getCoroutineScope());
-    Disposer.register(getTestRootDisposable(), myNewMappings);
+    Disposer.register(disposable, myNewMappings);
     myWatchRoots = new MockWatchRoots();
     myNewMappings.setFileWatchRequestsManager(new TestVcsMappingsFileWatchesManager(project, myNewMappings, myWatchRoots));
     myNewMappings.activateActiveVcses();
   }
 
-  @Override
-  protected void tearDown() {
-    new RunAll(
-      () -> myWatchRoots.disposed(),
-      () -> super.tearDown()
-    ).run();
+  @AfterEach
+  void tearDown() {
+    if (myWatchRoots != null) {
+      myWatchRoots.disposed();
+    }
   }
 
+  @Test
   public void testAdd() {
     final String path = "/a/b/c";
     myWatchRoots.add(path);
@@ -56,6 +66,7 @@ public class VcsFileWatchRequestManagementTest extends LightPlatformTestCase {
     myNewMappings.setMapping(path, ourVcsName);
   }
 
+  @Test
   public void testAddRemove() {
     final String path = "/a/b/c";
 
@@ -66,6 +77,7 @@ public class VcsFileWatchRequestManagementTest extends LightPlatformTestCase {
     myNewMappings.removeDirectoryMapping(new VcsDirectoryMapping(path, ourVcsName));
   }
 
+  @Test
   public void testAddSwitch() {
     final String path = "/a/b/c";
     myWatchRoots.add(path);
@@ -76,6 +88,7 @@ public class VcsFileWatchRequestManagementTest extends LightPlatformTestCase {
     myNewMappings.setMapping(path, "scv");
   }
 
+  @Test
   public void testAddSwitchRemoveAdd() {
     final String path = "/a/b/c";
     final String path2 = "/a1/b1/c1";
@@ -98,6 +111,7 @@ public class VcsFileWatchRequestManagementTest extends LightPlatformTestCase {
     myNewMappings.setMapping(path2, ourVcsName);
   }
 
+  @Test
   public void testSets() {
     final String path = "/a/b/c";
     final String path2 = "/a2/b2/c2";

@@ -2,15 +2,30 @@
 package com.intellij.openapi.vcs
 
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.vcs.ChangeListsTestFixture.Companion.DEFAULT
 import com.intellij.openapi.vcs.changes.Change
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ThreeState
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class ChangeListManagerTest : BaseChangeListsTest() {
+@TestApplication
+class ChangeListManagerTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by changeListsFixture(projectFixture)
+
   private val FILE_1 = "file1.txt"
   private val FILE_2 = "file2.txt"
 
-  fun `test mock changes`() {
+  @Test
+  fun `test mock changes`(): Unit = fixture.runTest {
     setBaseVersion(FILE_1, "oldText")
     refreshCLM()
     assertEquals(1, clm.allChanges.size)
@@ -40,7 +55,7 @@ class ChangeListManagerTest : BaseChangeListsTest() {
     setBaseVersion(FILE_2, "oldText")
     refreshCLM()
     assertEquals(2, clm.allChanges.size)
-    TestCase.assertTrue(clm.allChanges.all { it.type == Change.Type.DELETED })
+    assertTrue(clm.allChanges.all { it.type == Change.Type.DELETED })
 
     removeBaseVersion(FILE_2)
     setBaseVersion(FILE_1, "oldText", FILE_2)
@@ -50,7 +65,8 @@ class ChangeListManagerTest : BaseChangeListsTest() {
     assertEquals(Change.Type.MOVED, clm.allChanges.first().type)
   }
 
-  fun `test new changes moved to default list`() {
+  @Test
+  fun `test new changes moved to default list`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
@@ -64,7 +80,8 @@ class ChangeListManagerTest : BaseChangeListsTest() {
     FILE_2.toFilePath.assertAffectedChangeLists("Test")
   }
 
-  fun `test modifications do not move files to default`() {
+  @Test
+  fun `test modifications do not move files to default`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file1 = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
@@ -90,7 +107,8 @@ class ChangeListManagerTest : BaseChangeListsTest() {
     file2.assertAffectedChangeLists(DEFAULT)
   }
 
-  fun `test renames do not move files to default`() {
+  @Test
+  fun `test renames do not move files to default`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     setBaseVersion(FILE_1, "a_b1_c_d1_e")
@@ -122,7 +140,8 @@ class ChangeListManagerTest : BaseChangeListsTest() {
     FILE_2.toFilePath.assertAffectedChangeLists(DEFAULT)
   }
 
-  fun `test loadState publishes changes before refresh`() {
+  @Test
+  fun `test loadState publishes changes before refresh`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "text", baseContent = "oldText")
     refreshCLM()
     assertEquals(FileStatus.MODIFIED, clm.getStatus(file))
@@ -152,7 +171,8 @@ class ChangeListManagerTest : BaseChangeListsTest() {
     assertNull(file.change)
   }
 
-  fun `test haveChangesUnder flag`() {
+  @Test
+  fun `test haveChangesUnder flag`(): Unit = fixture.runTest {
     val file1 = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     val file2 = createLocalFile(FILE_2, "a_b_c_d_e")
     refreshCLM()

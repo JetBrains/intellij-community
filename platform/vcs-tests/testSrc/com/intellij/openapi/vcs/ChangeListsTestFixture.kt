@@ -1,7 +1,9 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.AccessToken
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.undo.DocumentReferenceManager
 import com.intellij.openapi.command.undo.DocumentReferenceProvider
@@ -10,6 +12,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.parseInput
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.ChangeListManagerGate
@@ -31,21 +34,94 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.vcs.changes.ChangesUtil
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestApplicationManager
 import com.intellij.testFramework.common.runAll
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.io.createDirectories
 import com.intellij.vcsUtil.VcsUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.nio.file.Paths
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
-abstract class BaseChangeListsTest : LightPlatformTestCase() {
-  companion object {
-    val DEFAULT = LocalChangeList.getDefaultName()
+/**
+ * Creates a [ChangeListsTestFixture] for one test in the project of [projectFixture].
+ * Declare it as an instance field, and declare the project fixture in the companion, with `openAfterCreation = true`.
+ */
+@TestOnly
+fun changeListsFixture(projectFixture: TestFixture<Project>): TestFixture<ChangeListsTestFixture> =
+  changeListsFixture(projectFixture, ::ChangeListsTestFixture)
 
+/**
+ * Creates the fixture that [create] returns, and runs its setup and its teardown on the EDT.
+ *
+ * The fixture registers a mock VCS for a test root directory in the project directory.
+ * The name of the directory is the name of the test method without the `test` prefix.
+ * After the test, the fixture deletes the directory,
+ * cleans the project with [TestApplicationManager.cleanUpProjectForNextTest],
+ * and disposes [ChangeListsTestFixture.testRootDisposable], as a JUnit 3 light test does.
+ */
+@TestOnly
+fun <F : ChangeListsTestFixture> changeListsFixture(
+  projectFixture: TestFixture<Project>,
+  create: (project: Project, testRootDisposable: Disposable, testName: String) -> F,
+): TestFixture<F> = testFixture { context ->
+  val project = projectFixture.init()
+  val testName = PlatformTestUtil.getTestName(context.extensionContext.requiredTestMethod.name, true)
+  val disposable = Disposer.newCheckedDisposable(context.uniqueId)
+  val fixture = create(project, disposable, testName)
+  withContext(Dispatchers.EDT) {
+    try {
+      fixture.setUp()
+    }
+    catch (e: Throwable) {
+      runCatching { fixture.tearDown() }.exceptionOrNull()?.let(e::addSuppressed)
+      throw e
+    }
+  }
+  initialized(fixture) {
+    withContext(Dispatchers.EDT) {
+      fixture.tearDown()
+    }
+  }
+}
+
+/**
+ * Runs [task] with the fixture as the receiver on the EDT.
+ * The change list manager, the line status trackers and the undo manager need the EDT and the write-intent lock.
+ */
+@TestOnly
+fun <F : ChangeListsTestFixture> F.runTest(task: F.() -> Unit) {
+  timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      task(this@runTest)
+    }
+  }
+}
+
+/**
+ * A mock VCS with a [MyMockChangeProvider] for the [testRoot] directory, and the helpers to change the files and the change lists.
+ */
+@TestOnly
+open class ChangeListsTestFixture(
+  val project: Project,
+  val testRootDisposable: Disposable,
+  private val testName: String,
+) {
+  companion object {
+    val DEFAULT: String = LocalChangeList.getDefaultName()
+
+    @JvmStatic
     fun createMockFileEditor(document: Document): FileEditor {
       val editor = mock<FileEditor>(extraInterfaces = arrayOf(DocumentReferenceProvider::class))
       val references = listOf(DocumentReferenceManager.getInstance().create(document))
@@ -54,22 +130,20 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     }
   }
 
-  protected lateinit var vcs: MyMockVcs
-  protected lateinit var changeProvider: MyMockChangeProvider
+  lateinit var vcs: MyMockVcs
+  lateinit var changeProvider: MyMockChangeProvider
 
-  protected lateinit var clm: ChangeListManagerImpl
-  protected lateinit var dirtyScopeManager: VcsDirtyScopeManagerImpl
+  lateinit var clm: ChangeListManagerImpl
+  lateinit var dirtyScopeManager: VcsDirtyScopeManagerImpl
 
-  protected lateinit var testRoot: VirtualFile
+  lateinit var testRoot: VirtualFile
 
   private lateinit var vcsManager: ProjectLevelVcsManagerImpl
 
-  protected var arePartialChangelistsSupported: Boolean = true
+  var arePartialChangelistsSupported: Boolean = true
 
-  override fun setUp() {
-    super.setUp()
-    val project = project
-    val testRootPath = Paths.get(project.basePath!!).resolve(getTestName(true)).createDirectories()
+  internal open fun setUp() {
+    val testRootPath = Paths.get(project.basePath!!).resolve(testName).createDirectories()
     testRoot = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(testRootPath)!!
 
     vcs = MyMockVcs(project)
@@ -85,16 +159,10 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     vcsManager.waitForInitialized()
     assertTrue(vcsManager.hasActiveVcss())
 
-    try {
-      resetTestState()
-    }
-    catch (e: Throwable) {
-      super.tearDown()
-      throw e
-    }
+    resetTestState()
   }
 
-  override fun tearDown() {
+  internal open fun tearDown() {
     runAll(
       { resetSettings() },
       { resetChanges() },
@@ -102,7 +170,8 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
       { vcsManager.directoryMappings = emptyList() },
       { project.getServiceIfCreated(AllVcsesI::class.java)?.unregisterManually(vcs) },
       { runWriteAction { testRoot.delete(this) } },
-      { super.tearDown() }
+      { TestApplicationManager.cleanUpProjectForNextTest(project) },
+      { Disposer.dispose(testRootDisposable) },
     )
   }
 
@@ -110,7 +179,7 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     arePartialChangelistsSupported = false
   }
 
-  protected open fun resetTestState() {
+  fun resetTestState() {
     resetSettings()
     resetChanges()
     resetChangelists()
@@ -138,7 +207,7 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
   }
 
 
-  protected fun addLocalFile(name: String, content: String, baseContent: String? = null): VirtualFile {
+  fun addLocalFile(name: String, content: String, baseContent: String? = null): VirtualFile {
     val file = createLocalFile(name, content)
     assertFalse(changeProvider.files.contains(file))
     changeProvider.files.add(file)
@@ -150,7 +219,7 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     return file
   }
 
-  protected fun createLocalFile(name: String, content: String): VirtualFile {
+  fun createLocalFile(name: String, content: String): VirtualFile {
     return runWriteAction {
       val file = testRoot.createChildData(this, name)
       VfsUtil.saveText(file, parseInput(content))
@@ -158,7 +227,7 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     }
   }
 
-  protected fun removeLocalFile(name: String) {
+  fun removeLocalFile(name: String) {
     val file = runWriteAction {
       val file = VfsUtil.findRelativeFile(testRoot, name)
       file!!.delete(this)
@@ -169,11 +238,11 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     changeProvider.files.remove(file)
   }
 
-  protected fun setBaseVersion(name: String, baseContent: String?) {
+  fun setBaseVersion(name: String, baseContent: String?) {
     setBaseVersion(name, baseContent, name)
   }
 
-  protected fun setBaseVersion(name: String, baseContent: String?, oldName: String) {
+  fun setBaseVersion(name: String, baseContent: String?, oldName: String) {
     val contentRevision: ContentRevision? = when (baseContent) {
       null -> null
       else -> SimpleContentRevision(parseInput(baseContent), oldName.toFilePath, baseContent)
@@ -182,39 +251,39 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     changeProvider.changes[name.toFilePath] = contentRevision
   }
 
-  protected fun removeBaseVersion(name: String) {
+  fun removeBaseVersion(name: String) {
     changeProvider.changes.remove(name.toFilePath)
   }
 
-  protected fun refreshCLM() {
+  fun refreshCLM() {
     dirtyScopeManager.markEverythingDirty()
     clm.waitUntilRefreshed()
     PlatformTestUtil.dispatchAllEventsInIdeEventQueue() // ensure `fileStatusesChanged` events are fired
   }
 
 
-  protected val String.toFilePath: FilePath get() = VcsUtil.getFilePath(testRoot, this)
-  protected fun Array<out String>.toFilePaths() = this.asList().toFilePaths()
+  val String.toFilePath: FilePath get() = VcsUtil.getFilePath(testRoot, this)
+  fun Array<out String>.toFilePaths(): List<FilePath> = this.asList().toFilePaths()
   private fun List<String>.toFilePaths() = this.map { it.toFilePath }
-  protected val VirtualFile.change: Change? get() = clm.getChange(this)
-  protected val VirtualFile.document: Document get() = FileDocumentManager.getInstance().getDocument(this)!!
+  val VirtualFile.change: Change? get() = clm.getChange(this)
+  val VirtualFile.document: Document get() = FileDocumentManager.getInstance().getDocument(this)!!
 
-  protected fun VirtualFile.assertAffectedChangeLists(vararg expectedNames: String) {
-    assertSameElements(clm.getChangeLists(this).map { it.name }, *expectedNames)
+  fun VirtualFile.assertAffectedChangeLists(vararg expectedNames: String) {
+    assertThat(clm.getChangeLists(this).map { it.name }).containsExactlyInAnyOrder(*expectedNames)
   }
 
-  protected fun FilePath.assertAffectedChangeLists(vararg expectedNames: String) {
+  fun FilePath.assertAffectedChangeLists(vararg expectedNames: String) {
     val change = clm.getChange(this)!!
-    assertSameElements(clm.getChangeLists(change).map { it.name }, *expectedNames)
+    assertThat(clm.getChangeLists(change).map { it.name }).containsExactlyInAnyOrder(*expectedNames)
   }
 
 
-  protected fun String.asListNameToList(): LocalChangeList = clm.changeLists.find { it.name == this }!!
-  protected fun String.asListIdToList(): LocalChangeList = clm.changeLists.find { it.id == this }!!
-  protected fun String.asListNameToId(): String = asListNameToList().id
-  protected fun String.asListIdToName(): String = asListIdToList().name
-  protected fun Iterable<String>.asListNamesToIds() = this.map { it.asListNameToId() }
-  protected fun Iterable<String>.asListIdsToNames() = this.map { it.asListIdToName() }
+  fun String.asListNameToList(): LocalChangeList = clm.changeLists.find { it.name == this }!!
+  fun String.asListIdToList(): LocalChangeList = clm.changeLists.find { it.id == this }!!
+  fun String.asListNameToId(): String = asListNameToList().id
+  fun String.asListIdToName(): String = asListIdToList().name
+  fun Iterable<String>.asListNamesToIds(): List<String> = this.map { it.asListNameToId() }
+  fun Iterable<String>.asListIdsToNames(): List<String> = this.map { it.asListIdToName() }
   private fun changeListsNames() = clm.changeLists.map { it.name }
 
 
@@ -228,40 +297,40 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     }
   }
 
-  protected fun createChangelist(listName: String) {
-    assertDoesntContain(changeListsNames(), listName)
+  fun createChangelist(listName: String) {
+    assertThat(changeListsNames()).doesNotContain(listName)
     clm.addChangeList(listName, null)
   }
 
-  protected fun removeChangeList(listName: String) {
-    assertContainsElements(changeListsNames(), listName)
+  fun removeChangeList(listName: String) {
+    assertThat(changeListsNames()).contains(listName)
     clm.removeChangeList(listName)
   }
 
-  protected fun setDefaultChangeList(listName: String) {
-    assertContainsElements(changeListsNames(), listName)
+  fun setDefaultChangeList(listName: String) {
+    assertThat(changeListsNames()).contains(listName)
     clm.setDefaultChangeList(listName)
   }
 
-  protected fun VirtualFile.moveChanges(fromListName: String, toListName: String) {
-    assertContainsElements(changeListsNames(), fromListName)
-    assertContainsElements(changeListsNames(), toListName)
+  fun VirtualFile.moveChanges(fromListName: String, toListName: String) {
+    assertThat(changeListsNames()).contains(fromListName)
+    assertThat(changeListsNames()).contains(toListName)
     val listChange = fromListName.asListNameToList().changes.find { it == this.change!! }!!
     clm.moveChangesTo(toListName.asListNameToList(), listChange)
   }
 
-  protected fun VirtualFile.moveAllChangesTo(toListName: String) {
-    assertContainsElements(changeListsNames(), toListName)
+  fun VirtualFile.moveAllChangesTo(toListName: String) {
+    assertThat(changeListsNames()).contains(toListName)
     clm.moveChangesTo(toListName.asListNameToList(), this.change!!)
   }
 
 
-  protected inner class MyMockChangeProvider : ChangeProvider {
+  inner class MyMockChangeProvider : ChangeProvider {
     private val semaphore = Semaphore(1)
     private val markerSemaphore = Semaphore(0)
 
-    val changes = mutableMapOf<FilePath, ContentRevision?>()
-    val files = mutableSetOf<VirtualFile>()
+    val changes: MutableMap<FilePath, ContentRevision?> = mutableMapOf()
+    val files: MutableSet<VirtualFile> = mutableSetOf()
 
     override fun getChanges(
       dirtyScope: VcsDirtyScope,
@@ -323,7 +392,7 @@ abstract class BaseChangeListsTest : LightPlatformTestCase() {
     }
   }
 
-  protected inner class MyMockVcs(project: Project) : MockAbstractVcs(project) {
+  inner class MyMockVcs(project: Project) : MockAbstractVcs(project) {
     override fun arePartialChangelistsSupported(): Boolean = arePartialChangelistsSupported
   }
 }

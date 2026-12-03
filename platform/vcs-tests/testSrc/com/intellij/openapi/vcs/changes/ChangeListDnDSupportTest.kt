@@ -2,26 +2,36 @@
 package com.intellij.openapi.vcs.changes
 
 import app.cash.turbine.test
-import com.intellij.openapi.vcs.BaseChangeListsTest
+import com.intellij.openapi.vcs.changeListsFixture
 import com.intellij.openapi.vcs.checkin.CheckinEnvironment
+import com.intellij.openapi.vcs.runTest
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.vcs.impl.shared.RdLocalChanges
 import com.intellij.platform.vcs.impl.shared.changes.ChangeListsViewModel
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.seconds
 
-internal class ChangeListDnDSupportTest : BaseChangeListsTest() {
-  override fun setUp() {
-    super.setUp()
-    setRegistryPropertyForTest(RdLocalChanges.REGISTRY_KEY, true.toString())
+@TestApplication
+@RegistryKey(key = RdLocalChanges.REGISTRY_KEY, value = "true")
+internal class ChangeListDnDSupportTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  fun `test moveChanges moves changes to target changelist`() {
+  private val fixture by changeListsFixture(projectFixture)
+
+  @Test
+  fun `test moveChanges moves changes to target changelist`(): Unit = fixture.runTest {
     val defaultList = "List A"
     createChangelist(defaultList)
     setDefaultChangeList(defaultList)
@@ -42,13 +52,14 @@ internal class ChangeListDnDSupportTest : BaseChangeListsTest() {
         state.withName(targetList)?.changes?.size == 2
       }.test(5.seconds) {
         val matchingState = awaitItem()
-        assertSize(1, requireNotNull(matchingState.withName(defaultList)).changes)
-        assertContainsElements(requireNotNull(matchingState.withName(targetList)).changes, changesToMove)
+        assertThat(requireNotNull(matchingState.withName(defaultList)).changes).hasSize(1)
+        assertThat(requireNotNull(matchingState.withName(targetList)).changes).containsAll(changesToMove)
       }
     }
   }
 
-  fun `test addUnversionedFiles adds files to changelist`() {
+  @Test
+  fun `test addUnversionedFiles adds files to changelist`(): Unit = fixture.runTest {
     val listName = "Target List"
     createChangelist(listName)
 
@@ -59,13 +70,16 @@ internal class ChangeListDnDSupportTest : BaseChangeListsTest() {
     val file1 = addLocalFile("unversioned1.txt", "content1")
     val file2 = addLocalFile("unversioned2.txt", "content2")
     refreshCLM()
-    assertEmpty(clm.allChanges)
+    assertThat(clm.allChanges).isEmpty()
 
     val checkinEnvironmentMock = mock<CheckinEnvironment>()
     vcs.checkinEnvironment = checkinEnvironmentMock
+    // A Mockito thread local of the pooled thread that calls the mock keeps the answer, so the answer must not keep the project.
+    val baseVersions = changeProvider.changes
+    val root = testRoot
     whenever(checkinEnvironmentMock.scheduleUnversionedFilesForAddition(any())).then {
       // After setting a base version, unversioned files will be considered as changes
-      it.getArgument<List<VirtualFile>>(0).forEach { file -> setBaseVersion(file.name, null) }
+      it.getArgument<List<VirtualFile>>(0).forEach { file -> baseVersions[VcsUtil.getFilePath(root, file.name)] = null }
       emptyList<Exception>()
     }
 
@@ -78,7 +92,7 @@ internal class ChangeListDnDSupportTest : BaseChangeListsTest() {
       }.test(5.seconds) {
         val matchingState = awaitItem()
         val changesPaths = requireNotNull(matchingState.withName(listName)).changes.map { ChangesUtil.getFilePath(it) }
-        assertContainsElements(changesPaths, filePaths)
+        assertThat(changesPaths).containsAll(filePaths)
       }
     }
   }

@@ -5,7 +5,10 @@ import com.intellij.openapi.vcs.LocalFilePath
 import com.intellij.platform.vcs.impl.shared.rpc.ChangeDto
 import com.intellij.platform.vcs.impl.shared.rpc.ChangeId
 import com.intellij.platform.vcs.impl.shared.rpc.ChangeListDto
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Verifies that the [ChangeId] a change gets on the frontend (after being reconstructed from [ChangeListDto]) matches
@@ -19,11 +22,20 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
  * @see ChangeListDto.getChangeList (frontend reconstruction / wrapping decision)
  * @see com.intellij.vcs.changes.ChangesViewChangeIdProvider (backend cache, keyed by [ChangeId.getId])
  */
-internal class ChangeListDtoChangeIdRoundTripTest : BasePlatformTestCase() {
+@TestApplication
+internal class ChangeListDtoChangeIdRoundTripTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
+  @Test
   fun `test ChangeId matches for VCS without partial changelist support`() {
     assertFrontendChangeIdMatchesBackend(partialChangelistsSupported = false)
   }
 
+  @Test
   fun `test ChangeId matches for VCS with partial changelist support`() {
     assertFrontendChangeIdMatchesBackend(partialChangelistsSupported = true)
   }
@@ -57,8 +69,8 @@ internal class ChangeListDtoChangeIdRoundTripTest : BasePlatformTestCase() {
     val frontendId = ChangeId.getId(frontendChange)
 
     assertEquals(
-      "Frontend and backend must compute the same ChangeId (partialChangelistsSupported=$partialChangelistsSupported)",
       backendId, frontendId,
+      "Frontend and backend must compute the same ChangeId (partialChangelistsSupported=$partialChangelistsSupported)",
     )
   }
 }

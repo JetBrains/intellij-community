@@ -1,10 +1,12 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
 import com.intellij.diff.util.Side
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.parseInput
 import com.intellij.openapi.vcs.ex.ChangelistsLocalLineStatusTracker
 import com.intellij.openapi.vcs.ex.LineStatusTracker
@@ -13,14 +15,33 @@ import com.intellij.openapi.vcs.ex.PartialCommitHelper
 import com.intellij.openapi.vcs.ex.Range
 import com.intellij.openapi.vcs.ex.SimpleLocalLineStatusTracker
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import org.jetbrains.annotations.TestOnly
 import java.util.BitSet
 
-abstract class BaseLineStatusTrackerTestCase : BaseLineStatusTrackerManagerTest() {
-  protected fun test(text: String, task: SimpleTest.() -> Unit) {
+/**
+ * Creates a [LineStatusTrackerTestFixture] for one test in the project of [projectFixture].
+ * Declare it as an instance field, and declare the project fixture in the companion, with `openAfterCreation = true`.
+ */
+@TestOnly
+fun lineStatusTrackerFixture(projectFixture: TestFixture<Project>): TestFixture<LineStatusTrackerTestFixture> =
+  changeListsFixture(projectFixture, ::LineStatusTrackerTestFixture)
+
+/**
+ * A [LineStatusTrackerManagerTestFixture] that runs a task on the tracker of one file.
+ * [test] and [lightTest] give a [SimpleTest], [testPartial] gives a [PartialTest].
+ */
+@TestOnly
+class LineStatusTrackerTestFixture(
+  project: Project,
+  testRootDisposable: Disposable,
+  testName: String,
+) : LineStatusTrackerManagerTestFixture(project, testRootDisposable, testName) {
+  fun test(text: String, task: SimpleTest.() -> Unit) {
     test(text, text, false, task = task)
   }
 
-  protected fun test(text: String, vcsText: String, smart: Boolean = false, fileName: String = "file.txt", task: SimpleTest.() -> Unit) {
+  fun test(text: String, vcsText: String, smart: Boolean = false, fileName: String = "file.txt", task: SimpleTest.() -> Unit) {
     resetTestState()
     VcsApplicationSettings.getInstance().SHOW_WHITESPACES_IN_LST = smart
     arePartialChangelistsSupported = false
@@ -28,11 +49,11 @@ abstract class BaseLineStatusTrackerTestCase : BaseLineStatusTrackerManagerTest(
     doTest(text, vcsText, fileName = fileName, createTestHelper = { tracker -> SimpleTest(tracker as SimpleLocalLineStatusTracker) }, task = task)
   }
 
-  protected fun testPartial(text: String, task: PartialTest.() -> Unit) {
+  fun testPartial(text: String, task: PartialTest.() -> Unit) {
     testPartial(text, text, task)
   }
 
-  protected fun testPartial(text: String, vcsText: String, task: PartialTest.() -> Unit) {
+  fun testPartial(text: String, vcsText: String, task: PartialTest.() -> Unit) {
     resetTestState()
 
     doTest(text, vcsText, createTestHelper = { tracker -> PartialTest(tracker as ChangelistsLocalLineStatusTracker) }, task = task)
@@ -55,11 +76,11 @@ abstract class BaseLineStatusTrackerTestCase : BaseLineStatusTrackerManagerTest(
     }
   }
 
-  protected fun lightTest(text: String, vcsText: String, smart: Boolean = false, task: SimpleTest.() -> Unit) {
+  fun lightTest(text: String, vcsText: String, smart: Boolean = false, task: SimpleTest.() -> Unit) {
     val file = LightVirtualFile("LSTTestFile", PlainTextFileType.INSTANCE, parseInput(text))
     val document = FileDocumentManager.getInstance().getDocument(file)!!
     val tracker = runWriteAction {
-      val tracker = SimpleLocalLineStatusTracker.createTracker(getProject(), document, file)
+      val tracker = SimpleLocalLineStatusTracker.createTracker(project, document, file)
       tracker.mode = Mode(true, true, smart)
       tracker.setBaseRevision(parseInput(vcsText))
       tracker
@@ -76,9 +97,9 @@ abstract class BaseLineStatusTrackerTestCase : BaseLineStatusTrackerManagerTest(
     }
   }
 
-  protected inner class SimpleTest(val simpleTracker: SimpleLocalLineStatusTracker) : TrackerModificationsTest(simpleTracker)
+  inner class SimpleTest(val simpleTracker: SimpleLocalLineStatusTracker) : TrackerModificationsTest(simpleTracker)
 
-  protected inner class PartialTest(val partialTracker: ChangelistsLocalLineStatusTracker) : TrackerModificationsTest(partialTracker) {
+  inner class PartialTest(val partialTracker: ChangelistsLocalLineStatusTracker) : TrackerModificationsTest(partialTracker) {
     fun assertAffectedChangeLists(vararg expected: String) {
       partialTracker.assertAffectedChangeLists(*expected)
     }

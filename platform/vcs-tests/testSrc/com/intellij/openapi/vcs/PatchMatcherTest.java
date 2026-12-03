@@ -7,13 +7,11 @@ import com.intellij.openapi.project.ex.ProjectManagerEx;
 import com.intellij.openapi.vcs.changes.patch.AbstractFilePatchInProgress;
 import com.intellij.openapi.vcs.changes.patch.MatchPatchPaths;
 import com.intellij.openapi.vfs.VirtualFileManager;
-import com.intellij.testFramework.ApplicationRule;
 import com.intellij.testFramework.OpenProjectTaskBuilder;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.TemporaryDirectory;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,16 +22,14 @@ import java.util.Objects;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
+@TestApplication
 public class PatchMatcherTest {
-  @ClassRule
-  public static final ApplicationRule appRule = new ApplicationRule();
-
-  @Rule
-  public final TemporaryDirectory tempDir = new TemporaryDirectory();
+  @TempDir
+  Path tempDir;
 
   @Test
   public void testMatchPathAboveProject() throws IOException {
-    Path dir = tempDir.createDir();
+    Path dir = tempDir;
     Path projectDir = dir.resolve("project");
     Project project = Objects.requireNonNull(ProjectManagerEx.getInstanceEx().openProject(projectDir, new OpenProjectTaskBuilder().runPostStartUpActivities(false).build()));
     try {

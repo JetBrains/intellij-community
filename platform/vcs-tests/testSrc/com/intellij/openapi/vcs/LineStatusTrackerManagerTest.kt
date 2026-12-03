@@ -15,6 +15,7 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.FileDocumentManagerBase
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vcs.ChangeListsTestFixture.Companion.DEFAULT
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.assertBaseTextContentIs
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.assertTextContentIs
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.parseInput
@@ -27,14 +28,32 @@ import com.intellij.openapi.vcs.impl.LocalLineStatusTrackerProvider
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.UIUtil
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
+@TestApplication
+class LineStatusTrackerManagerTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by lineStatusTrackerManagerFixture(projectFixture)
+
   private val FILE_1 = "file1.txt"
   private val FILE_2 = "file2.txt"
   private val FILE_3 = "file3.txt"
 
-  fun `test partial tracker lifecycle - editor for unchanged file`() {
+  @Test
+  fun `test partial tracker lifecycle - editor for unchanged file`(): Unit = fixture.runTest {
     createChangelist("Test")
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e")
     file.assertNullTracker()
@@ -47,7 +66,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test partial tracker lifecycle - editor for modified file`() {
+  @Test
+  fun `test partial tracker lifecycle - editor for modified file`(): Unit = fixture.runTest {
     createChangelist("Test")
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -74,7 +94,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test partial tracker lifecycle - multiple editors`() {
+  @Test
+  fun `test partial tracker lifecycle - multiple editors`(): Unit = fixture.runTest {
     createChangelist("Test")
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -97,7 +118,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test partial tracker lifecycle - tracker of a second document of the file`() {
+  @Test
+  fun `test partial tracker lifecycle - tracker of a second document of the file`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
 
@@ -130,7 +152,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     assertNull(lstm.getLineStatusTracker(document1))
   }
 
-  fun `test partial tracker lifecycle - locks are prohibited`() {
+  @Test
+  fun `test partial tracker lifecycle - locks are prohibited`(): Unit = fixture.runTest {
     createChangelist("Test")
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -149,7 +172,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test simple tracker lifecycle - locks are prohibited`() {
+  @Test
+  fun `test simple tracker lifecycle - locks are prohibited`(): Unit = fixture.runTest {
     arePartialChangelistsSupported = false
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -168,7 +192,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test partial tracker lifecycle - file is deleted`() {
+  @Test
+  fun `test partial tracker lifecycle - file is deleted`(): Unit = fixture.runTest {
     createChangelist("Test")
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -188,7 +213,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     assertNull(lstm.getLineStatusTracker(document))
   }
 
-  fun `test simple tracker lifecycle - file is deleted`() {
+  @Test
+  fun `test simple tracker lifecycle - file is deleted`(): Unit = fixture.runTest {
     arePartialChangelistsSupported = false
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -208,7 +234,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     assertNull(lstm.getLineStatusTracker(document))
   }
 
-  fun `test editor tracker request - file is deleted before the editor release`() {
+  @Test
+  fun `test editor tracker request - file is deleted before the editor release`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
 
@@ -226,10 +253,11 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     finally {
       editorFactory.releaseEditor(editor)
     }
-    assertEmpty(lstm.getTrackerRequesters(document))
+    assertThat(lstm.getTrackerRequesters(document)).isEmpty()
   }
 
-  fun `test editor tracker request - pending request runs during the editor release`() {
+  @Test
+  fun `test editor tracker request - pending request runs during the editor release`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
 
@@ -245,7 +273,7 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     val editor = editorFactory.createEditor(document, project, EditorKind.DIFF)
     editorFactory.releaseEditor(editor)
     UIUtil.dispatchAllInvocationEvents()
-    assertEmpty(lstm.getTrackerRequesters(document))
+    assertThat(lstm.getTrackerRequesters(document)).isEmpty()
   }
 
   /**
@@ -267,7 +295,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     TestOnlyThreading.releaseTheAcquiredWriteIntentLockThenExecuteActionAndTakeWriteIntentLockBack { task() }
   }
 
-  fun `test tracker provider fails to create a tracker`() {
+  @Test
+  fun `test tracker provider fails to create a tracker`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
     val provider = object : LocalLineStatusTrackerProvider {
@@ -301,7 +330,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     assertTrue(errors.all { it is IllegalStateException })
   }
 
-  fun `test tracker provider implements only the deprecated createTracker`() {
+  @Test
+  fun `test tracker provider implements only the deprecated createTracker`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
 
@@ -331,7 +361,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     lstm.releaseTrackerFor(document, requester)
   }
 
-  fun `test partial tracker lifecycle - with partial changes without editor`() {
+  @Test
+  fun `test partial tracker lifecycle - with partial changes without editor`(): Unit = fixture.runTest {
     createChangelist("Test")
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
     refreshCLM()
@@ -358,7 +389,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test tracker from non-default changelist`() {
+  @Test
+  fun `test tracker from non-default changelist`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
@@ -375,7 +407,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker from non-default changelist - modified during initialisation`() {
+  @Test
+  fun `test tracker from non-default changelist - modified during initialisation`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d1_e")
@@ -394,7 +427,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker from non-default changelist - closed file modified during initialisation, edit unchanged line`() {
+  @Test
+  fun `test tracker from non-default changelist - closed file modified during initialisation, edit unchanged line`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d1_e")
@@ -415,7 +449,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
   }
 
   @IgnoreJUnit3
-  fun `test tracker from non-default changelist - closed file modified during initialisation, edit line from non-active list`() {
+  @Test
+  fun `test tracker from non-default changelist - closed file modified during initialisation, edit line from non-active list`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a1_b_c_d_e")
@@ -432,7 +467,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
   }
 
   @IgnoreJUnit3
-  fun `test tracker from non-default changelist - closed file modified during initialisation, edit unchanged line and line from non-active list`() {
+  @Test
+  fun `test tracker from non-default changelist - closed file modified during initialisation, edit unchanged line and line from non-active list`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a1_b_c_d_e1", baseContent = "a_b_c_d_e")
@@ -454,7 +490,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     ranges[2].assertChangeList("Test")
   }
 
-  fun `test tracker changes moves`() {
+  @Test
+  fun `test tracker changes moves`(): Unit = fixture.runTest {
     createChangelist("Test #1")
     createChangelist("Test #2")
 
@@ -484,7 +521,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker when file is moved on top of another file`() {
+  @Test
+  fun `test tracker when file is moved on top of another file`(): Unit = fixture.runTest {
     createChangelist("Test #1")
     createChangelist("Test #2")
 
@@ -527,7 +565,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file2.assertNullTracker()
   }
 
-  fun `test tracker changes moves - empty tracker`() {
+  @Test
+  fun `test tracker changes moves - empty tracker`(): Unit = fixture.runTest {
     createChangelist("Test #1")
     createChangelist("Test #2")
 
@@ -553,7 +592,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker before initialisation - no changed lines in vcs, local changes reverted`() {
+  @Test
+  fun `test tracker before initialisation - no changed lines in vcs, local changes reverted`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e")
@@ -580,7 +620,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker before initialisation - typing`() {
+  @Test
+  fun `test tracker before initialisation - typing`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -604,7 +645,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker before initialisation - no changed lines in vcs`() {
+  @Test
+  fun `test tracker before initialisation - no changed lines in vcs`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e")
@@ -628,7 +670,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test tracker before initialisation - old local changes reverted`() {
+  @Test
+  fun `test tracker before initialisation - old local changes reverted`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a2_b_c_d_e", baseContent = "a_b_c_d_e")
@@ -652,7 +695,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test bulk refresh freezes tracker - inner operation`() {
+  @Test
+  fun `test bulk refresh freezes tracker - inner operation`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
     refreshCLM()
 
@@ -669,7 +713,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test bulk refresh freezes tracker - outer operation`() {
+  @Test
+  fun `test bulk refresh freezes tracker - outer operation`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
     refreshCLM()
 
@@ -683,7 +728,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test bulk refresh freezes tracker - interleaving operation`() {
+  @Test
+  fun `test bulk refresh freezes tracker - interleaving operation`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
     refreshCLM()
 
@@ -700,7 +746,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test bulk refresh freezes tracker - freezing process on a background thread`() {
+  @Test
+  fun `test bulk refresh freezes tracker - freezing process on a background thread`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
     refreshCLM()
 
@@ -719,7 +766,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test bulk refresh freezes tracker - multiple operations`() {
+  @Test
+  fun `test bulk refresh freezes tracker - multiple operations`(): Unit = fixture.runTest {
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
     refreshCLM()
 
@@ -739,7 +787,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertNullTracker()
   }
 
-  fun `test vcs refresh - incoming changes in non-active changelist 1`() {
+  @Test
+  fun `test vcs refresh - incoming changes in non-active changelist 1`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
@@ -761,7 +810,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test")
   }
 
-  fun `test vcs refresh - incoming changes in non-active changelist 2`() {
+  @Test
+  fun `test vcs refresh - incoming changes in non-active changelist 2`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e2", baseContent = "a_b_c_d_e")
@@ -785,7 +835,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test")
   }
 
-  fun `test tracker initialisation does not disrupt command group`() {
+  @Test
+  fun `test tracker initialisation does not disrupt command group`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE_1, "a_b_c_d_e")
     val document = file.document
     file.assertNullTracker()
@@ -829,7 +880,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test vcs refresh - duplicated copies`() {
+  @Test
+  fun `test vcs refresh - duplicated copies`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file1 = addLocalFile(FILE_1, "a_b_c_d_e")
@@ -855,7 +907,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file2.assertAffectedChangeLists("Test")
   }
 
-  fun `test vcs refresh - duplicated copies with tracker`() {
+  @Test
+  fun `test vcs refresh - duplicated copies with tracker`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file1 = addLocalFile(FILE_1, "a_b_c_d_e")
@@ -887,7 +940,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
   }
 
 
-  fun `test vcs refresh - tracker released during update (editor closed)`() {
+  @Test
+  fun `test vcs refresh - tracker released during update (editor closed)`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -916,7 +970,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test")
   }
 
-  fun `test vcs refresh - tracker released during update (no more partial changes)`() {
+  @Test
+  fun `test vcs refresh - tracker released during update (no more partial changes)`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -947,7 +1002,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test")
   }
 
-  fun `test vcs refresh - tracker created during update`() {
+  @Test
+  fun `test vcs refresh - tracker created during update`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -972,7 +1028,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test", DEFAULT)
   }
 
-  fun `test vcs refresh - tracker created during update (changes moved via LST)`() {
+  @Test
+  fun `test vcs refresh - tracker created during update (changes moved via LST)`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1003,7 +1060,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists(DEFAULT)
   }
 
-  fun `test vcs refresh - tracker created during update (changes moved via CLM)`() {
+  @Test
+  fun `test vcs refresh - tracker created during update (changes moved via CLM)`(): Unit = fixture.runTest {
     createChangelist("Test")
     createChangelist("Test 2")
 
@@ -1036,7 +1094,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
   }
 
   @IgnoreJUnit3
-  fun `test vcs refresh - tracker created and released during update (changes moved via LST)`() {
+  @Test
+  fun `test vcs refresh - tracker created and released during update (changes moved via LST)`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1069,7 +1128,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists(DEFAULT)
   }
 
-  fun `test vcs refresh - tracker created and released during update (changes moved via CLM)`() {
+  @Test
+  fun `test vcs refresh - tracker created and released during update (changes moved via CLM)`(): Unit = fixture.runTest {
     createChangelist("Test")
     createChangelist("Test 2")
 
@@ -1103,7 +1163,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test 2")
   }
 
-  fun `test vcs refresh - tracker created during update (and released after update)`() {
+  @Test
+  fun `test vcs refresh - tracker created during update (and released after update)`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1134,7 +1195,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
   }
 
   @IgnoreJUnit3
-  fun `test vcs refresh - tracker created and released during update  (changes moved via LST, no partial changes)`() {
+  @Test
+  fun `test vcs refresh - tracker created and released during update  (changes moved via LST, no partial changes)`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1165,7 +1227,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists(DEFAULT)
   }
 
-  fun `test file rename - no partial changes`() {
+  @Test
+  fun `test file rename - no partial changes`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1181,7 +1244,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     file.assertAffectedChangeLists("Test")
   }
 
-  fun `test file rename - with partial changes`() {
+  @Test
+  fun `test file rename - with partial changes`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1202,7 +1266,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     FILE_2.toFilePath.assertAffectedChangeLists("Test", DEFAULT)
   }
 
-  fun `test file rename - with partial changes, while tracker not initialized`() {
+  @Test
+  fun `test file rename - with partial changes, while tracker not initialized`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1223,7 +1288,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
   }
 
   @IgnoreJUnit3
-  fun `test file rename - with partial changes, try release tracker during CLM refresh`() {
+  @Test
+  fun `test file rename - with partial changes, try release tracker during CLM refresh`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b_c_d_e2")
@@ -1257,7 +1323,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     FILE_2.toFilePath.assertAffectedChangeLists("Test", DEFAULT)
   }
 
-  fun `test shelve-unshelve 1`() {
+  @Test
+  fun `test shelve-unshelve 1`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a1_b_c_d_e_f1", baseContent = "a_b_c_d_e_f")
@@ -1283,7 +1350,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test shelve-unshelve 2`() {
+  @Test
+  fun `test shelve-unshelve 2`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a1_b_c_d_e_f1", baseContent = "a_b_c_d_e_f")
@@ -1309,7 +1377,8 @@ class LineStatusTrackerManagerTest : BaseLineStatusTrackerManagerTest() {
     }
   }
 
-  fun `test shelve-unshelve 3`() {
+  @Test
+  fun `test shelve-unshelve 3`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     val file = addLocalFile(name = FILE_1, content = "a1_b_c_d_e_f1", baseContent = "a_b_c_d_e_f")

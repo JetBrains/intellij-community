@@ -7,14 +7,18 @@ import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.Semaphore;
 import com.intellij.util.concurrency.SequentialTaskExecutor;
-import junit.framework.Assert;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-public class RequestsMergerTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class RequestsMergerTest {
+  @Test
   public void testManyIntoOne() {
     final MyTestVictim victim = new MyTestVictim();
     final RequestsMerger merger = new RequestsMerger(victim, victim);
@@ -22,12 +26,13 @@ public class RequestsMergerTest extends TestCase {
     for (int i = 0; i < 50; i++) {
       merger.request();
       if (i == 0) {
-        Assert.assertEquals(true, victim.isExecutionSubmitted());
+        assertEquals(true, victim.isExecutionSubmitted());
       }
-      Assert.assertEquals(false, victim.isExecuted());
+      assertEquals(false, victim.isExecuted());
     }
   }
 
+  @Test
   public void testStartsSecondWhenRequestInTheMiddle() throws Exception {
     final MyDelayableTestVictim victim = new MyDelayableTestVictim();
     final RequestsMerger merger = new RequestsMerger(victim, victim);
@@ -35,9 +40,9 @@ public class RequestsMergerTest extends TestCase {
     for (int i = 0; i < 20; i++) {
       merger.request();
       if (i == 0) {
-        Assert.assertEquals(true, victim.isExecutionSubmitted());
+        assertEquals(true, victim.isExecutionSubmitted());
       }
-      Assert.assertEquals(false, victim.isExecuted());
+      assertEquals(false, victim.isExecuted());
     }
 
     victim.doDelayedRun();
@@ -52,8 +57,8 @@ public class RequestsMergerTest extends TestCase {
 
     for (int i = 0; i < 20; i++) {
       merger.request();
-      Assert.assertEquals(false, victim.isExecutionSubmitted());
-      Assert.assertEquals(false, victim.isExecuted());  // not completed
+      assertEquals(false, victim.isExecutionSubmitted());
+      assertEquals(false, victim.isExecuted());  // not completed
     }
 
     victim.allowRun();
@@ -65,12 +70,13 @@ public class RequestsMergerTest extends TestCase {
         //
       }
     }
-    Assert.assertEquals(true, victim.isExecuted()); // 1st finished
-    Assert.assertEquals(true, victim.isExecutionSubmitted()); // 2nd submitted
-    Assert.assertTrue(victim.isChildExited());
+    assertEquals(true, victim.isExecuted()); // 1st finished
+    assertEquals(true, victim.isExecutionSubmitted()); // 2nd submitted
+    assertTrue(victim.isChildExited());
     victim.myThread.get();
   }
 
+  @Test
   public void testAfterRefreshIsCalled() throws Exception {
     SimpleExecutor executor = null;
     try {
@@ -78,30 +84,30 @@ public class RequestsMergerTest extends TestCase {
       final SimpleRunnable runnable = new SimpleRunnable();
       final RequestsMerger merger = new RequestsMerger(runnable, executor);
 
-      Assert.assertTrue(! runnable.isStarted());
+      assertTrue(! runnable.isStarted());
       merger.request();
       TimeoutUtil.sleep(50);
       // after a while first request started execution, so other requests merges into one next
       for (int i = 0; i < 20; i++) {
         merger.request();
       }
-      Assert.assertTrue(runnable.isStarted());
-      Assert.assertTrue(! runnable.isFinished());
-      Assert.assertEquals(0, runnable.getCnt());
+      assertTrue(runnable.isStarted());
+      assertTrue(! runnable.isFinished());
+      assertEquals(0, runnable.getCnt());
 
       // this will complete first request
       runnable.letGo();
       TimeoutUtil.sleep(50);
       // but there's also second one
-      Assert.assertTrue(runnable.isStarted());
-      Assert.assertTrue(! runnable.isFinished());
-      Assert.assertEquals(1, runnable.getCnt());
+      assertTrue(runnable.isStarted());
+      assertTrue(! runnable.isFinished());
+      assertEquals(1, runnable.getCnt());
       // this will complete all 2. no more yet.
       runnable.letGo();
       TimeoutUtil.sleep(50);
-      Assert.assertTrue(! runnable.isStarted());
-      Assert.assertTrue(runnable.isFinished());
-      Assert.assertEquals(2, runnable.getCnt());
+      assertTrue(! runnable.isStarted());
+      assertTrue(runnable.isFinished());
+      assertEquals(2, runnable.getCnt());
 
       // now lets test after-execution
       final SimpleRunnable checker = new SimpleRunnable();
@@ -109,28 +115,28 @@ public class RequestsMergerTest extends TestCase {
       merger.waitRefresh(checker);
       // still waiting
       TimeoutUtil.sleep(50);
-      Assert.assertTrue(runnable.isStarted());
-      Assert.assertTrue(! runnable.isFinished());
-      Assert.assertEquals(2, runnable.getCnt());
+      assertTrue(runnable.isStarted());
+      assertTrue(! runnable.isFinished());
+      assertEquals(2, runnable.getCnt());
 
-      Assert.assertTrue(! checker.isStarted());
-      Assert.assertTrue(! checker.isFinished());
-      Assert.assertEquals(0, checker.getCnt());
+      assertTrue(! checker.isStarted());
+      assertTrue(! checker.isFinished());
+      assertEquals(0, checker.getCnt());
       // this will start runnable and start checker but not finish checker
       runnable.letGo();
       TimeoutUtil.sleep(50);
-      Assert.assertTrue(! runnable.isStarted());
-      Assert.assertTrue(runnable.isFinished());
-      Assert.assertEquals(3, runnable.getCnt());
+      assertTrue(! runnable.isStarted());
+      assertTrue(runnable.isFinished());
+      assertEquals(3, runnable.getCnt());
 
-      Assert.assertTrue(checker.isStarted());
-      Assert.assertTrue(! checker.isFinished());
-      Assert.assertEquals(0, checker.getCnt());
+      assertTrue(checker.isStarted());
+      assertTrue(! checker.isFinished());
+      assertEquals(0, checker.getCnt());
       checker.letGo();
       TimeoutUtil.sleep(50);
-      Assert.assertTrue(! checker.isStarted());
-      Assert.assertTrue(checker.isFinished());
-      Assert.assertEquals(1, checker.getCnt());
+      assertTrue(! checker.isStarted());
+      assertTrue(checker.isFinished());
+      assertEquals(1, checker.getCnt());
     } finally {
       if (executor != null) {
         executor.dispose();
@@ -255,7 +261,7 @@ public class RequestsMergerTest extends TestCase {
 
     @Override
     public void consume(Runnable runnable) {
-      Assert.assertFalse(myExecutionSubmitted);
+      assertFalse(myExecutionSubmitted);
       myExecutionSubmitted = true;
       myRunnable = runnable;
     }

@@ -7,7 +7,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.openapi.vcs.BaseChangeListsTest
+import com.intellij.openapi.vcs.ChangeListsTestFixture
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.FileStatusManager
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
@@ -242,7 +242,7 @@ internal class GitDirtyScopeTest {
 
   private fun undoChanges(file: VirtualFile) {
     runInEdtAndWait {
-      val fileEditor = BaseChangeListsTest.createMockFileEditor(file.document)
+      val fileEditor = ChangeListsTestFixture.createMockFileEditor(file.document)
       undoManager.undo(fileEditor)
     }
   }

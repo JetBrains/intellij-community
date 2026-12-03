@@ -5,19 +5,24 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.vcs.ex.Range;
 import com.intellij.openapi.vcs.ex.RangesBuilder;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-public class RangeBuilderTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class RangeBuilderTest {
+  @Test
   public void testIdenticalContents() {
     String upToDateContent = "a\na\na\na\n";
     assertTrue(RangesBuilder.createRanges(new DocumentImpl(upToDateContent),
                                           new DocumentImpl(upToDateContent)).isEmpty());
   }
 
+  @Test
   public void testModified() {
     doTest(
       new String[]{"1", "2", "8", "3", "4"},
@@ -45,6 +50,7 @@ public class RangeBuilderTest extends TestCase {
     );
   }
 
+  @Test
   public void testDeleted() {
     doTest(new String[]{"a", "a", "a", "b", "b", "b", "c", "c", "c"},
            new String[]{"a", "a", "a", "c", "c", "c"},
@@ -64,6 +70,7 @@ public class RangeBuilderTest extends TestCase {
     );
   }
 
+  @Test
   public void testInsert() {
     doTest(
       new String[]{"1", "3"},
@@ -85,6 +92,7 @@ public class RangeBuilderTest extends TestCase {
   }
 
 
+  @Test
   public void testInsertAtEnd() {
     doTest("1",
            "1\n",
@@ -99,6 +107,7 @@ public class RangeBuilderTest extends TestCase {
   }
 
 
+  @Test
   public void testDocument() {
     Document document = new DocumentImpl("1\n\n");
     int lineStartOffset = document.getLineStartOffset(document.getLineCount() - 1);

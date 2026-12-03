@@ -1,16 +1,19 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs.changes.committed;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.Convertor;
 import com.intellij.util.treeWithCheckedNodes.SelectionManager;
 import com.intellij.util.treeWithCheckedNodes.TreeNodeState;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 import java.io.IOException;
@@ -19,17 +22,26 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.Map;
 
-public class SelectionManagerTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+public class SelectionManagerTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
   private FileStructure myFs;
   private SelectionManager myCm;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myFs = ApplicationManager.getApplication().runWriteAction((ThrowableComputable<FileStructure, IOException>)() -> new FileStructure(getProject()));
+  @BeforeEach
+  void setUp() throws IOException {
+    myFs = WriteAction.computeAndWait(() -> new FileStructure(projectFixture.get()));
     myCm = new SelectionManager(2, 10, MyConvertor.getInstance());
   }
 
+  @Test
   public void testSimple() {
     assertClear();
     myCm.toggleSelection(myFs.getNode(myFs.myMiddle1));
@@ -38,6 +50,7 @@ public class SelectionManagerTest extends HeavyPlatformTestCase {
     assertClear();
   }
 
+  @Test
   public void testSimpleRemove() {
     assertClear();
     myCm.toggleSelection(myFs.getNode(myFs.myMiddle1));
@@ -46,6 +59,7 @@ public class SelectionManagerTest extends HeavyPlatformTestCase {
     assertClear();
   }
 
+  @Test
   public void testCannotChangeChild() {
     assertClear();
     myCm.toggleSelection(myFs.getNode(myFs.myMiddle1));
@@ -86,6 +100,7 @@ public class SelectionManagerTest extends HeavyPlatformTestCase {
     assertNodeState(myFs.myLeaf2, TreeNodeState.HAVE_SELECTED_ABOVE, false);
   }
 
+  @Test
   public void testLimit() {
     assertClear();
 
@@ -118,6 +133,7 @@ public class SelectionManagerTest extends HeavyPlatformTestCase {
     assertClear();
   }
 
+  @Test
   public void testCanExpand() {
     assertClear();
     myCm.toggleSelection(myFs.getNode(myFs.myInner11));
@@ -128,6 +144,7 @@ public class SelectionManagerTest extends HeavyPlatformTestCase {
     assertClear();
   }
 
+  @Test
   public void testTwoTrees() {
     final Map<VirtualFile, DefaultMutableTreeNode> middle1map = FileStructure.createNodeMap(myFs.myMiddle1);
     assertClear();

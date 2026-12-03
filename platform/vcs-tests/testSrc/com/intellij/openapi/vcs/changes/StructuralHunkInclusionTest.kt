@@ -9,7 +9,7 @@ import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.impl.LaterInvocator
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.openapi.vcs.BasePartiallyExcludedChangesTest
+import com.intellij.openapi.vcs.PartiallyExcludedChangesTestFixture
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserChangeNode
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserStructuralNode
 import com.intellij.openapi.vcs.changes.ui.NoneChangesGroupingFactory
@@ -17,6 +17,8 @@ import com.intellij.openapi.vcs.changes.ui.StructuralRollbackDeleteProvider
 import com.intellij.openapi.vcs.changes.ui.TreeModelBuilder
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 import com.intellij.openapi.vcs.ex.RangeExclusionState
+import com.intellij.openapi.vcs.partiallyExcludedChangesFixture
+import com.intellij.openapi.vcs.runTest
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
@@ -24,33 +26,46 @@ import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.runAll
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.ThreeStateCheckBox
 import com.intellij.util.ui.UIUtil
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The commit checkboxes of the hunk nodes with a real partial tracker. The commit includes the file, so a new tracker includes its ranges.
  * A range is shown as `base lines current lines state`.
  */
-class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+class StructuralHunkInclusionTest {
+  private val fixture by partiallyExcludedChangesFixture(projectFixture)
+
+  @BeforeEach
+  fun setUp(): Unit = fixture.runTest {
     Registry.get(StructuralChangesViewSettings.REGISTRY_KEY).setValue(true)
     PropertiesComponent.getInstance(project).setValue(OPTION_ID, true)
     setHolderPaths(FILE)
     include(FILE)
   }
 
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown(): Unit = fixture.runTest {
     runAll(
       { PropertiesComponent.getInstance(project).unsetValue(OPTION_ID) },
       // The registry listener of the Changes view needs the project, so the value returns before the project closes.
       { Registry.get(StructuralChangesViewSettings.REGISTRY_KEY).resetToDefault() },
-      { super.tearDown() },
     )
   }
 
-  fun `test a hunk checkbox changes the inclusion of its hunk`() {
+  @Test
+  fun `test a hunk checkbox changes the inclusion of its hunk`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
 
@@ -70,7 +85,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a hunk checkbox after an edit changes no hunk`() {
+  @Test
+  fun `test a hunk checkbox after an edit changes no hunk`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
 
@@ -87,7 +103,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a hunk without a tracker changes its hunk after the tracker loads`() {
+  @Test
+  fun `test a hunk without a tracker changes its hunk after the tracker loads`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
     val b = hunk(file, 10)
@@ -101,7 +118,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test an edit before the tracker loads cancels the checkbox and releases the tracker`() {
+  @Test
+  fun `test an edit before the tracker loads cancels the checkbox and releases the tracker`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
     val b = hunk(file, 10)
@@ -114,7 +132,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test a deleted hunk changes the inclusion of its deletion`() {
+  @Test
+  fun `test a deleted hunk changes the inclusion of its deletion`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed"), text(LINES_WITH_GONE))
     refreshCLM()
 
@@ -125,7 +144,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a hunk from an old base text changes no hunk`() {
+  @Test
+  fun `test a hunk from an old base text changes no hunk`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed"), text(LINES_WITH_GONE))
     refreshCLM()
 
@@ -143,7 +163,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a hunk from an old base revision changes no hunk after the tracker loads`() {
+  @Test
+  fun `test a hunk from an old base revision changes no hunk after the tracker loads`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed"), text(LINES_WITH_GONE))
     refreshCLM()
     val deletion = hunk(file, 10)
@@ -157,7 +178,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test a hunk with other tracker boundaries changes the overlapping range`() {
+  @Test
+  fun `test a hunk with other tracker boundaries changes the overlapping range`(): Unit = fixture.runTest {
     // The tree finds two hunks in these lines. A new tracker finds one range.
     val file = addLocalFile(FILE, " a\nb", "c\na \n a")
     refreshCLM()
@@ -172,7 +194,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a rollback reverts its hunk`() {
+  @Test
+  fun `test a rollback reverts its hunk`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
 
@@ -184,7 +207,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test undo in the tree brings back the hunks of a rollback in one step`() {
+  @Test
+  fun `test undo in the tree brings back the hunks of a rollback in one step`(): Unit = fixture.runTest {
     val changed = text(LINES, 5 to "a-changed", 10 to "b-changed")
     val file = addLocalFile(FILE, changed, text(LINES))
     refreshCLM()
@@ -201,7 +225,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a rollback after an edit reverts nothing`() {
+  @Test
+  fun `test a rollback after an edit reverts nothing`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
 
@@ -215,7 +240,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test a rollback without a tracker reverts its hunk after the tracker loads`() {
+  @Test
+  fun `test a rollback without a tracker reverts its hunk after the tracker loads`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
 
@@ -227,7 +253,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test a rollback without a tracker waits for the modality of the call`() {
+  @Test
+  fun `test a rollback without a tracker waits for the modality of the call`(): Unit = fixture.runTest {
     val changed = text(LINES, 5 to "a-changed", 10 to "b-changed")
     val file = addLocalFile(FILE, changed, text(LINES))
     refreshCLM()
@@ -250,7 +277,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test without partial changelists a hunk has no checkbox and Delete reverts it`() {
+  @Test
+  fun `test without partial changelists a hunk has no checkbox and Delete reverts it`(): Unit = fixture.runTest {
     arePartialChangelistsSupported = false
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
@@ -265,7 +293,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test the Rollback action on a hunk reverts only the hunk`() {
+  @Test
+  fun `test the Rollback action on a hunk reverts only the hunk`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed", 10 to "b-changed"), text(LINES))
     refreshCLM()
 
@@ -285,7 +314,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     file.assertNullTracker()
   }
 
-  fun `test the updates start with the first tree build that shows hunks`() {
+  @Test
+  fun `test the updates start with the first tree build that shows hunks`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed"), text(LINES))
     refreshCLM()
     val refreshes = countTreeRefreshes()
@@ -293,7 +323,7 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     PropertiesComponent.getInstance(project).setValue(OPTION_ID, false)
     assertTrue(hunks(file).isEmpty())
     edit(file)
-    assertEquals("A tree build with the structural tree off starts no listener", 0, refreshes.get())
+    assertEquals(0, refreshes.get(), "A tree build with the structural tree off starts no listener")
 
     PropertiesComponent.getInstance(project).setValue(OPTION_ID, true)
     hunks(file)
@@ -301,7 +331,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     assertTrue(refreshes.get() > 0)
   }
 
-  fun `test an edit of a file without a change does not refresh the tree`() {
+  @Test
+  fun `test an edit of a file without a change does not refresh the tree`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed"), text(LINES))
     val other = createLocalFile("other.txt", "other")
     refreshCLM()
@@ -312,7 +343,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
     assertEquals(0, refreshes.get())
   }
 
-  fun `test the end of indexing refreshes the tree`() {
+  @Test
+  fun `test the end of indexing refreshes the tree`(): Unit = fixture.runTest {
     val file = addLocalFile(FILE, text(LINES, 5 to "a-changed"), text(LINES))
     refreshCLM()
     hunks(file)
@@ -324,14 +356,14 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
   }
 
   /** Edits the file and commits its PSI. The PSI changes, so a listener of the PSI sees the edit. */
-  private fun edit(file: VirtualFile) {
+  private fun PartiallyExcludedChangesTestFixture.edit(file: VirtualFile) {
     assertNotNull(PsiManager.getInstance(project).findFile(file))
     runCommand { file.document.insertString(0, PREFIX) }
     PsiDocumentManager.getInstance(project).commitAllDocuments()
   }
 
   /** Counts the requests to refresh the Changes tree. */
-  private fun countTreeRefreshes(): AtomicInteger {
+  private fun PartiallyExcludedChangesTestFixture.countTreeRefreshes(): AtomicInteger {
     val refreshes = AtomicInteger()
     project.messageBus.connect(testRootDisposable).subscribe(ChangesViewModifier.TOPIC, ChangesViewModifier.ChangesViewModifierListener {
       refreshes.incrementAndGet()
@@ -340,16 +372,16 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
   }
 
   /** Reverts the hunks as Delete in the tree does. */
-  private fun rollback(vararg hunks: ChangesBrowserStructuralNode<*>) {
+  private fun PartiallyExcludedChangesTestFixture.rollback(vararg hunks: ChangesBrowserStructuralNode<*>) {
     requireNotNull(hunks.first().getRollback()).rollback(hunks.toList())
   }
 
-  private fun waitForTracker() {
+  private fun PartiallyExcludedChangesTestFixture.waitForTracker() {
     lstm.waitUntilBaseContentsLoaded()
     UIUtil.dispatchAllInvocationEvents()
   }
 
-  private fun hunks(file: VirtualFile): List<ChangesBrowserStructuralNode<*>> {
+  private fun PartiallyExcludedChangesTestFixture.hunks(file: VirtualFile): List<ChangesBrowserStructuralNode<*>> {
     val builder = TreeModelBuilder(project, NoneChangesGroupingFactory)
     val fileNode = ChangesBrowserChangeNode(project, requireNotNull(file.change), null)
     builder.myRoot.add(fileNode)
@@ -359,10 +391,10 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
   }
 
   /** The hunk node that starts at the current line. */
-  private fun hunk(file: VirtualFile, line: Int): ChangesBrowserStructuralNode<*> =
+  private fun PartiallyExcludedChangesTestFixture.hunk(file: VirtualFile, line: Int): ChangesBrowserStructuralNode<*> =
     hunks(file).single { (it.getNavigatable() as OpenFileDescriptor).line == line }
 
-  private fun ranges(file: VirtualFile): List<String> = (file.tracker as PartialLocalLineStatusTracker).getRanges()!!.map {
+  private fun PartiallyExcludedChangesTestFixture.ranges(file: VirtualFile): List<String> = (file.tracker as PartialLocalLineStatusTracker).getRanges()!!.map {
     val state = when (it.exclusionState) {
       RangeExclusionState.Included -> "included"
       RangeExclusionState.Excluded -> "excluded"
@@ -379,6 +411,8 @@ class StructuralHunkInclusionTest : BasePartiallyExcludedChangesTest() {
   }
 
   private companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     const val FILE = "file.txt"
     const val OPTION_ID = "ChangesView.ShowStructuralChanges"
     const val PREFIX = "x0\nx1\nx2\nx3\nx4\n"

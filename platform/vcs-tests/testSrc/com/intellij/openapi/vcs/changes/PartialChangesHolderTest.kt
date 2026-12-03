@@ -1,19 +1,33 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.changes
 
-import com.intellij.openapi.vcs.BasePartiallyExcludedChangesTest
+import com.intellij.openapi.vcs.PartiallyExcludedChangesTestFixture
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 import com.intellij.openapi.vcs.ex.RangeExclusionState
+import com.intellij.openapi.vcs.partiallyExcludedChangesFixture
+import com.intellij.openapi.vcs.runTest
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.vcs.impl.shared.changes.PartialChangesHolder
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-internal class PartialChangesHolderTest: BasePartiallyExcludedChangesTest() {
+@TestApplication
+internal class PartialChangesHolderTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by partiallyExcludedChangesFixture(projectFixture)
+
   private val FILE_1 = "file1.txt"
 
-  fun `test holder state is updated`() {
+  @Test
+  fun `test holder state is updated`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1)
     assertIncluded()
 
@@ -35,7 +49,8 @@ internal class PartialChangesHolderTest: BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test holder updated on tracker release`() {
+  @Test
+  fun `test holder updated on tracker release`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1)
     assertIncluded()
 
@@ -52,7 +67,7 @@ internal class PartialChangesHolderTest: BasePartiallyExcludedChangesTest() {
   }
 
 
-  private fun assertPartialChangesHolderState(file: VirtualFile, expected: List<RangeExclusionState>?) {
+  private fun PartiallyExcludedChangesTestFixture.assertPartialChangesHolderState(file: VirtualFile, expected: List<RangeExclusionState>?) {
     runBlocking {
       waitUntilAssertSucceeds {
         val rangesInHolder = PartialChangesHolder.getInstance(project).getRanges(VcsUtil.getFilePath(file))

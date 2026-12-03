@@ -5,11 +5,23 @@ import com.intellij.diff.util.Side
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.DocumentReferenceManager
+import com.intellij.openapi.vcs.ChangeListsTestFixture.Companion.DEFAULT
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.parseInput
 import com.intellij.openapi.vcs.ex.Range
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Test
 
-class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
-  fun testSimple1() {
+@TestApplication
+class PartialLineStatusTrackerTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by lineStatusTrackerFixture(projectFixture)
+
+  @Test
+  fun testSimple1(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -18,7 +30,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSimple2() {
+  @Test
+  fun testSimple2(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -38,7 +51,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testRangeMerging1() {
+  @Test
+  fun testRangeMerging1(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -63,7 +77,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testRangeMerging2() {
+  @Test
+  fun testRangeMerging2(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -88,7 +103,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testMovements1() {
+  @Test
+  fun testMovements1(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -103,7 +119,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testMovements2() {
+  @Test
+  fun testMovements2(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -135,7 +152,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testMovements3() {
+  @Test
+  fun testMovements3(): Unit = fixture.runTest {
     testPartial("1234_2345_3456") {
       "12".insertAfter("a")
 
@@ -161,7 +179,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testWhitespaceBlockMerging() {
+  @Test
+  fun testWhitespaceBlockMerging(): Unit = fixture.runTest {
     test("A_B_C_D_E_") {
       "A".replace("C_D_E")
       (2 th "C_D_E_").delete()
@@ -194,7 +213,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommit1() {
+  @Test
+  fun testPartialCommit1(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -218,7 +238,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommit2() {
+  @Test
+  fun testPartialCommit2(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -242,7 +263,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommit3() {
+  @Test
+  fun testPartialCommit3(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -266,7 +288,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommit4() {
+  @Test
+  fun testPartialCommit4(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -296,7 +319,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommit5() {
+  @Test
+  fun testPartialCommit5(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -334,7 +358,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommitWithExcluded() {
+  @Test
+  fun testPartialCommitWithExcluded(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -359,7 +384,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testPartialCommitIgnoringExcluded() {
+  @Test
+  fun testPartialCommitIgnoringExcluded(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F_G_H_") {
       "B".replace("B1")
       "D_".delete()
@@ -384,7 +410,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndo() {
+  @Test
+  fun testUndo(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E") {
       "B".replace("B1")
       "D_".delete()
@@ -421,7 +448,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndoAfterExplicitMove() {
+  @Test
+  fun testUndoAfterExplicitMove(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E") {
       "B".replace("B1")
       "D_".delete()
@@ -499,7 +527,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndoTransparentAction1() {
+  @Test
+  fun testUndoTransparentAction1(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E") {
       val anotherFile = addLocalFile("Another.txt", parseInput("X_Y_Z"))
       val anotherDocument = anotherFile.document
@@ -510,7 +539,7 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
       "E".delete()
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           anotherDocument.deleteString(0, 1)
         }, null, null)
       }
@@ -522,7 +551,7 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
       }
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           anotherDocument.insertString(0, "B22")
         }, null, null)
       }
@@ -534,7 +563,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndoTransparentAction2() {
+  @Test
+  fun testUndoTransparentAction2(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E") {
       val anotherFile = addLocalFile("Another.txt", parseInput("X_Y_Z"))
       val anotherDocument = anotherFile.document
@@ -545,7 +575,7 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
       "E".delete()
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           anotherDocument.deleteString(0, 1)
         }, null, null)
       }
@@ -557,13 +587,13 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
       }
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           anotherDocument.insertString(0, "B22")
         }, null, null)
       }
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           anotherDocument.insertString(0, "B22")
         }, null, null)
       }
@@ -576,7 +606,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
   }
 
 
-  fun testUndoTransparentAction3() {
+  @Test
+  fun testUndoTransparentAction3(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E") {
       val anotherFile = addLocalFile("Another.txt", parseInput("X_Y_Z"))
       val anotherDocument = anotherFile.document
@@ -587,7 +618,7 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
       "E".delete()
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           anotherDocument.deleteString(0, 1)
         }, null, null)
       }
@@ -599,7 +630,7 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
       }
 
       runWriteAction {
-        CommandProcessor.getInstance().executeCommand(getProject(), Runnable {
+        CommandProcessor.getInstance().executeCommand(project, Runnable {
           undoManager.nonundoableActionPerformed(DocumentReferenceManager.getInstance().create(anotherDocument), false)
         }, null, null)
       }
@@ -611,7 +642,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testZombieModification() {
+  @Test
+  fun testZombieModification(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F") {
       "E".replace("E1")
 
@@ -628,7 +660,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInvalidatingInvalidTracker1() {
+  @Test
+  fun testInvalidatingInvalidTracker1(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F") {
       createChangeList_SetDefault("Test")
 
@@ -642,7 +675,8 @@ class PartialLineStatusTrackerTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInvalidatingInvalidTracker2() {
+  @Test
+  fun testInvalidatingInvalidTracker2(): Unit = fixture.runTest {
     testPartial("A_B_C_D_E_F") {
       createChangeList_SetDefault("Test")
 

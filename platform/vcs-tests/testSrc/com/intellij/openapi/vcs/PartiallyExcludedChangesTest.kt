@@ -1,14 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
+import com.intellij.openapi.vcs.ChangeListsTestFixture.Companion.DEFAULT
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.parseInput
 import com.intellij.openapi.vcs.ex.ExclusionState.ALL_EXCLUDED
 import com.intellij.openapi.vcs.ex.ExclusionState.ALL_INCLUDED
 import com.intellij.openapi.vcs.ex.ExclusionState.NO_CHANGES
 import com.intellij.openapi.vcs.ex.ExclusionState.PARTIALLY
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 
-class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
+@TestApplication
+class PartiallyExcludedChangesTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by partiallyExcludedChangesFixture(projectFixture)
+
   private val FILE_1 = "file1.txt"
   private val FILE_2 = "file2.txt"
 
@@ -16,21 +33,23 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
   // return a cached snapshot between reads (not rebuild the whole set each time) and only recompute after the
   // inclusion actually changes. Without caching, rendering a large change set - especially under screen-reader
   // accessibility traversal - rebuilds an N-element set per node and freezes the UI.
-  fun `test included set is cached between reads and invalidated on change`() {
+  @Test
+  fun `test included set is cached between reads and invalidated on change`(): Unit = fixture.runTest {
     setHolderPaths("file1", "file2", "file3")
     include("file1", "file2")
 
     val first = getIncludedSet()
-    assertSame("repeated getIncludedSet() reads must reuse the cached snapshot", first, getIncludedSet())
+    assertSame(first, getIncludedSet(), "repeated getIncludedSet() reads must reuse the cached snapshot")
 
     exclude("file1")
     val afterMutation = getIncludedSet()
-    assertNotSame("cache must be invalidated after the inclusion changes", first, afterMutation)
-    assertSameElements(afterMutation.map { it.name }, listOf("file2"))
-    assertSame("cache must be reused again after being rebuilt", afterMutation, getIncludedSet())
+    assertNotSame(first, afterMutation, "cache must be invalidated after the inclusion changes")
+    assertThat(afterMutation.map { it.name }).containsExactlyInAnyOrderElementsOf(listOf("file2"))
+    assertSame(afterMutation, getIncludedSet(), "cache must be reused again after being rebuilt")
   }
 
-  fun `test operations without trackers`() {
+  @Test
+  fun `test operations without trackers`(): Unit = fixture.runTest {
     setHolderPaths("file1", "file2", "file3", "file4", "file5")
     assertIncluded()
 
@@ -62,7 +81,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     "file4".assertExcludedState(ALL_EXCLUDED)
   }
 
-  fun `test operations with fully tracked file`() {
+  @Test
+  fun `test operations with fully tracked file`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, "file1", "file2", "file3")
     assertIncluded()
 
@@ -98,7 +118,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test operations with partially tracked file`() {
+  @Test
+  fun `test operations with partially tracked file`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, "file1", "file2", "file3")
     assertIncluded()
 
@@ -140,7 +161,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test operations with unchanged tracked file`() {
+  @Test
+  fun `test operations with unchanged tracked file`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, "file1", "file2", "file3")
     assertIncluded()
 
@@ -175,7 +197,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test state transition with trackers`() {
+  @Test
+  fun `test state transition with trackers`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, FILE_2, "file1", "file2", "file3")
     assertIncluded()
 
@@ -209,7 +232,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     assertNull(file2.tracker)
   }
 
-  fun `test state transition with empty trackers`() {
+  @Test
+  fun `test state transition with empty trackers`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, FILE_2, "file1", "file2", "file3")
     assertIncluded()
 
@@ -243,7 +267,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     assertNull(file2.tracker)
   }
 
-  fun `test state transition with trackers - partially excluded changes`() {
+  @Test
+  fun `test state transition with trackers - partially excluded changes`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, FILE_2, "file1", "file2", "file3")
     assertIncluded()
 
@@ -301,7 +326,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     FILE_2.assertExcludedState(ALL_INCLUDED)
   }
 
-  fun `test state transition with trackers - changelists`() {
+  @Test
+  fun `test state transition with trackers - changelists`(): Unit = fixture.runTest {
     createChangelist("Test")
 
     setHolderPaths(FILE_1, FILE_2, "file1", "file2", "file3")
@@ -355,7 +381,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     assertIncluded(FILE_1, "file1")
   }
 
-  fun `test state transition with trackers - initialisation`() {
+  @Test
+  fun `test state transition with trackers - initialisation`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1, FILE_2, "file1", "file2", "file3")
     assertIncluded()
 
@@ -385,7 +412,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test state tracking on file modifications`() {
+  @Test
+  fun `test state tracking on file modifications`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1)
     include(FILE_1)
     assertIncluded(FILE_1)
@@ -422,7 +450,8 @@ class PartiallyExcludedChangesTest : BasePartiallyExcludedChangesTest() {
     }
   }
 
-  fun `test state tracking on file modifications separated with whitespaces`() {
+  @Test
+  fun `test state tracking on file modifications separated with whitespaces`(): Unit = fixture.runTest {
     setHolderPaths(FILE_1)
     include(FILE_1)
     assertIncluded(FILE_1)

@@ -3,16 +3,29 @@ package com.intellij.openapi.vcs
 
 import com.intellij.openapi.vcs.LineStatusTrackerTestUtil.parseInput
 import com.intellij.openapi.vcs.ex.Range
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
-class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
-  fun testInitialEmpty() {
+@TestApplication
+class LineStatusTrackerModifyDocumentTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture by lineStatusTrackerFixture(projectFixture)
+
+  @Test
+  fun testInitialEmpty(): Unit = fixture.runTest {
     test("", "") {
       assertRanges()
       compareRanges()
     }
   }
 
-  fun testInitialEquals() {
+  @Test
+  fun testInitialEquals(): Unit = fixture.runTest {
     test("1234_2345_3456",
          "1234_2345_3456") {
       assertRanges()
@@ -20,7 +33,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInitialInsertion() {
+  @Test
+  fun testInitialInsertion(): Unit = fixture.runTest {
     test("1234_2345_3456",
          "1234_3456") {
       assertRanges(Range(1, 2, 1, 1))
@@ -28,21 +42,24 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInitialDeletion() {
+  @Test
+  fun testInitialDeletion(): Unit = fixture.runTest {
     test("1234_3456", "1234_2345_3456") {
       assertRanges(Range(1, 1, 1, 2))
       compareRanges()
     }
   }
 
-  fun testInitialModification1() {
+  @Test
+  fun testInitialModification1(): Unit = fixture.runTest {
     test("1234_x_3456", "1234_2345_3456") {
       assertRanges(Range(1, 2, 1, 2))
       compareRanges()
     }
   }
 
-  fun testInitialModification2() {
+  @Test
+  fun testInitialModification2(): Unit = fixture.runTest {
     test("1_3_4_5_6_7", "1_2_3_5_6_12") {
       assertRanges(Range(1, 1, 1, 2),
                    Range(2, 3, 3, 3),
@@ -51,7 +68,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInitialHeuristic() {
+  @Test
+  fun testInitialHeuristic(): Unit = fixture.runTest {
     test("1234567__1234567__1234567__1234567",
          "1234567__XXXXXX__1234567__XXXXXX__1234567__XXXXXX__1234567") {
       assertRanges(Range(2, 2, 2, 4),
@@ -61,7 +79,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSimpleInsert() {
+  @Test
+  fun testSimpleInsert(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "12".insertAfter("a")
       assertRanges(Range(0, 1, 0, 1))
@@ -69,7 +88,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndo() {
+  @Test
+  fun testUndo(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234_23".insertAfter("a")
       assertRanges(Range(1, 2, 1, 2))
@@ -80,7 +100,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testLineEndBeforeModification() {
+  @Test
+  fun testLineEndBeforeModification(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234_2".insertAfter("a")
       assertRanges(Range(1, 2, 1, 2))
@@ -92,7 +113,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testLineEndBeforeModification2() {
+  @Test
+  fun testLineEndBeforeModification2(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234_2".insertAfter("a")
       compareRanges()
@@ -102,7 +124,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertDoubleEnterAtEnd() {
+  @Test
+  fun testInsertDoubleEnterAtEnd(): Unit = fixture.runTest {
     test("1") {
       "1".insertAfter("_")
       compareRanges()
@@ -112,7 +135,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSimpleInsertAndWholeReplace() {
+  @Test
+  fun testSimpleInsertAndWholeReplace(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "12".insertAfter("a")
       compareRanges()
@@ -122,21 +146,24 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSimpleInsert2() {
+  @Test
+  fun testSimpleInsert2(): Unit = fixture.runTest {
     test("1_2_3_4_5") {
       "2_".insertAfter("a")
       compareRanges()
     }
   }
 
-  fun testSimpleInsertToEmpty() {
+  @Test
+  fun testSimpleInsertToEmpty(): Unit = fixture.runTest {
     test("") {
       insertAtStart("a")
       compareRanges()
     }
   }
 
-  fun testDoubleSimpleInsert() {
+  @Test
+  fun testDoubleSimpleInsert(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "12".insertAfter("a")
       compareRanges()
@@ -146,14 +173,16 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertEnter() {
+  @Test
+  fun testInsertEnter(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "12".insertAfter("_")
       compareRanges()
     }
   }
 
-  fun testSimpleInsertAndEnterToEmpty() {
+  @Test
+  fun testSimpleInsertAndEnterToEmpty(): Unit = fixture.runTest {
     test("") {
       insertAtStart("a")
       compareRanges()
@@ -163,7 +192,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertEnterAtEnter() {
+  @Test
+  fun testInsertEnterAtEnter(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234".insertAfter("_")
       compareRanges()
@@ -171,7 +201,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
   }
 
 
-  fun testInsertEnterAtEnterAndSimpleInsert() {
+  @Test
+  fun testInsertEnterAtEnterAndSimpleInsert(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234".insertAfter("_")
       compareRanges()
@@ -181,7 +212,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertDoubleEnterAtEnters() {
+  @Test
+  fun testInsertDoubleEnterAtEnters(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234".insertAfter("_")
       compareRanges()
@@ -191,14 +223,16 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertEnterAndSpaceAfterEnter() {
+  @Test
+  fun testInsertEnterAndSpaceAfterEnter(): Unit = fixture.runTest {
     test("12345_12345_12345") {
       (1 th "12345").insertAfter("_ ")
       compareRanges()
     }
   }
 
-  fun testInsertEnterAndDeleteEnter1() {
+  @Test
+  fun testInsertEnterAndDeleteEnter1(): Unit = fixture.runTest {
     test("12345_12345_12345") {
       (1 th "12345").insertAfter("_")
       compareRanges()
@@ -208,7 +242,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertEnterAndDeleteEnter2() {
+  @Test
+  fun testInsertEnterAndDeleteEnter2(): Unit = fixture.runTest {
     test("12345_12345_12345") {
       (1 th "12345").insertAfter("_")
       compareRanges()
@@ -218,21 +253,24 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSimpleDelete() {
+  @Test
+  fun testSimpleDelete(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       (1 th "3").delete()
       compareRanges()
     }
   }
 
-  fun testDeleteLine() {
+  @Test
+  fun testDeleteLine(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       "1234_".delete()
       compareRanges()
     }
   }
 
-  fun testDoubleDelete() {
+  @Test
+  fun testDoubleDelete(): Unit = fixture.runTest {
     test("1234_2345_3456") {
       (1 th "3").delete()
       compareRanges()
@@ -242,21 +280,24 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testDeleteEnter() {
+  @Test
+  fun testDeleteEnter(): Unit = fixture.runTest {
     test("12345_23456_34567") {
       (1 th "_").delete()
       compareRanges()
     }
   }
 
-  fun testDeleteDoubleEnter() {
+  @Test
+  fun testDeleteDoubleEnter(): Unit = fixture.runTest {
     test("12345__23456_34567") {
       (1 th "_").delete()
       compareRanges()
     }
   }
 
-  fun testDoubleInsertToClass() {
+  @Test
+  fun testDoubleInsertToClass(): Unit = fixture.runTest {
     test("class A{__}") {
       "class A{_".insertAfter("a")
       compareRanges()
@@ -266,7 +307,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertSymbolAndEnterToClass() {
+  @Test
+  fun testInsertSymbolAndEnterToClass(): Unit = fixture.runTest {
     test("class A{__}") {
       "class A{_".insertAfter("a")
       compareRanges()
@@ -276,21 +318,24 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testMultiLineReplace2() {
+  @Test
+  fun testMultiLineReplace2(): Unit = fixture.runTest {
     test("012a_012b_012c") {
       "_012b".replace("_x_y_z")
       compareRanges()
     }
   }
 
-  fun testChangedLines1() {
+  @Test
+  fun testChangedLines1(): Unit = fixture.runTest {
     test("class A{_x_a_b_c_}",
          "class A{_1_x_2_}") {
       compareRanges()
     }
   }
 
-  fun testMultiLineReplace1() {
+  @Test
+  fun testMultiLineReplace1(): Unit = fixture.runTest {
     test("012a_012b_012c_012d_012e") {
       ("0" `in` "012b").replace("a")
       compareRanges()
@@ -300,7 +345,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertAndModify() {
+  @Test
+  fun testInsertAndModify(): Unit = fixture.runTest {
     test("a_b_c_d") {
       "a_b".insertAfter("_")
       compareRanges()
@@ -313,7 +359,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testRangesShouldMerge() {
+  @Test
+  fun testRangesShouldMerge(): Unit = fixture.runTest {
     test("1_2_3_4") {
       "1".insertAfter("1")
       compareRanges()
@@ -326,7 +373,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testShiftRangesAfterChange() {
+  @Test
+  fun testShiftRangesAfterChange(): Unit = fixture.runTest {
     test("1_2_3_4") {
       "4".insertAfter("4")
       compareRanges()
@@ -342,7 +390,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertBeforeChange() {
+  @Test
+  fun testInsertBeforeChange(): Unit = fixture.runTest {
     test("   11_   3 _   44_   55_   6_   7_   88_   ",
          "   1_   2_   3 _   4_   5_   6_   7_   8_   ") {
       "11_   ".insertAfter("3")
@@ -354,7 +403,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndoDeletion() {
+  @Test
+  fun testUndoDeletion(): Unit = fixture.runTest {
     test("1_2_3_4_5_6_7_") {
       "3_".delete()
       assertTextContentIs("1_2_4_5_6_7_")
@@ -365,7 +415,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUndoDeletion2() {
+  @Test
+  fun testUndoDeletion2(): Unit = fixture.runTest {
     test("1_2_3_4_5_6_7_") {
       "_3".delete()
       assertTextContentIs("1_2_4_5_6_7_")
@@ -376,7 +427,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSRC17123() {
+  @Test
+  fun testSRC17123(): Unit = fixture.runTest {
     test(
       "package package;_" +
       "_" +
@@ -423,7 +475,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testUnexpetedDeletedRange() {
+  @Test
+  fun testUnexpetedDeletedRange(): Unit = fixture.runTest {
     test("    public class_    bbb_") {
       "    public class_".insertAfter("    _")
       assertTextContentIs("    public class_    _    bbb_")
@@ -459,7 +512,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSrc29814() {
+  @Test
+  fun testSrc29814(): Unit = fixture.runTest {
     test("111_222_333_") {
       "111_222_333_".delete()
       assertTextContentIs("")
@@ -476,7 +530,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testDeletingTwoMethods() {
+  @Test
+  fun testDeletingTwoMethods(): Unit = fixture.runTest {
     val part1 = "class Foo {_  public void method1() {_    // something_  }__"
     val part2 = "  public void method2() {_    // something_  }__  public void method3() {_    // something_  }_"
     val part3 = "_  public void method4() {_    // something_  }_}"
@@ -491,7 +546,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testBug1() {
+  @Test
+  fun testBug1(): Unit = fixture.runTest {
     test("1_2_3_4_") {
       "3_".delete()
       compareRanges()
@@ -501,7 +557,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testBug2() {
+  @Test
+  fun testBug2(): Unit = fixture.runTest {
     test("1_2_3_4_5_6_") {
       "3_".delete()
       compareRanges()
@@ -514,7 +571,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testBug3() {
+  @Test
+  fun testBug3(): Unit = fixture.runTest {
     test("__00_556_") {
       "0_5".delete()
       "_05".delete()
@@ -524,7 +582,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testBug4() {
+  @Test
+  fun testBug4(): Unit = fixture.runTest {
     test("_5_30_5240_32_46____51530__") {
       "_5_".insertAfter("40_1_2")
       "0_5240_32_46___".delete()
@@ -534,7 +593,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testBug5() {
+  @Test
+  fun testBug5(): Unit = fixture.runTest {
     test("_") {
       insertAtStart("__6406")
       ("_" at !1 - 2).delete()
@@ -557,7 +617,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testTrimSpaces1() {
+  @Test
+  fun testTrimSpaces1(): Unit = fixture.runTest {
     test("a _b _c ") {
       insertAtStart("x")
       stripTrailingSpaces()
@@ -569,7 +630,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testTrimSpaces2() {
+  @Test
+  fun testTrimSpaces2(): Unit = fixture.runTest {
     test("a _b _c ") {
       insertAtStart("x")
       stripTrailingSpaces()
@@ -577,7 +639,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testTrimSpaces3() {
+  @Test
+  fun testTrimSpaces3(): Unit = fixture.runTest {
     test("a _b _c ") {
       "a _b _".insertAfter("x")
       insertAtStart("x")
@@ -590,35 +653,40 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertion1() {
+  @Test
+  fun testInsertion1(): Unit = fixture.runTest {
     test("X_X_X_") {
       insertAtStart("X_")
       assertRanges(Range(0, 1, 0, 0))
     }
   }
 
-  fun testInsertion2() {
+  @Test
+  fun testInsertion2(): Unit = fixture.runTest {
     test("X_X_X_") {
       (1 th "X_").insertAfter("X_")
       assertRanges(Range(1, 2, 1, 1))
     }
   }
 
-  fun testInsertion3() {
+  @Test
+  fun testInsertion3(): Unit = fixture.runTest {
     test("X_X_X_") {
       (2 th "X_").insertAfter("X_")
       assertRanges(Range(2, 3, 2, 2))
     }
   }
 
-  fun testInsertion4() {
+  @Test
+  fun testInsertion4(): Unit = fixture.runTest {
     test("X_X_X_") {
       (3 th "X_").insertAfter("X_")
       assertRanges(Range(3, 4, 3, 3))
     }
   }
 
-  fun testInsertion5() {
+  @Test
+  fun testInsertion5(): Unit = fixture.runTest {
     test("Z_X_X_") {
       "Z".replace("Y")
       "Y_".insertAfter("X_")
@@ -626,7 +694,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertion6() {
+  @Test
+  fun testInsertion6(): Unit = fixture.runTest {
     test("X_X_X_") {
       (1 th "X").replace("Y")
       "Y_X_".insertAfter("X_")
@@ -634,7 +703,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertion7() {
+  @Test
+  fun testInsertion7(): Unit = fixture.runTest {
     test("X_X_X_") {
       (1 th "X").replace("Y")
       "Y_X_X_".insertAfter("X_")
@@ -642,21 +712,24 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testInsertion8() {
+  @Test
+  fun testInsertion8(): Unit = fixture.runTest {
     test("X_X_X_") {
       (3 th "X").replace("Y")
       assertRanges(Range(2, 3, 2, 3))
     }
   }
 
-  fun testInsertion9() {
+  @Test
+  fun testInsertion9(): Unit = fixture.runTest {
     test("X_X_X") {
       (3 th "X").replace("Y")
       assertRanges(Range(2, 3, 2, 3))
     }
   }
 
-  fun testWhitespaceChanges() {
+  @Test
+  fun testWhitespaceChanges(): Unit = fixture.runTest {
     test("AAAAA_ _BBBBB_CCCCC_DDDDD_EEEEE_") {
       " _BBBBB_CCCCC_DDDDD_EEEEE".replace("  BBBBB_  CCCCC_  DDDDD_  EEEEE_ ")
 
@@ -664,7 +737,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testWhitespaceBlockMerging1() {
+  @Test
+  fun testWhitespaceBlockMerging1(): Unit = fixture.runTest {
     test("A_B_C_D_E_") {
       "A".replace("C_D_E")
       (2 th "C_D_E_").delete()
@@ -673,7 +747,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testWhitespaceBlockMerging2() {
+  @Test
+  fun testWhitespaceBlockMerging2(): Unit = fixture.runTest {
     test("A_ _C_D_E_") {
       "A".replace("C_D_E")
       (2 th "C_D_E_").delete()
@@ -682,7 +757,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testWhitespaceBlockMerging3() {
+  @Test
+  fun testWhitespaceBlockMerging3(): Unit = fixture.runTest {
     test("A_ _ _ _ _ _CCCCC_DDDDD_EEEEE_") {
       "A".replace("CCCCC_DDDDD_EEEEE")
       (2 th "CCCCC_DDDDD_EEEEE_").delete()
@@ -691,7 +767,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testWhitespaceBlockMerging4() {
+  @Test
+  fun testWhitespaceBlockMerging4(): Unit = fixture.runTest {
     test("A_ _ _ _ _ _C_D_E_") {
       "A".replace("C_D_E")
       (2 th "C_D_E_").delete()
@@ -700,7 +777,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testNonEmptyLinesPriority1() {
+  @Test
+  fun testNonEmptyLinesPriority1(): Unit = fixture.runTest {
     test("A_B__C_D") {
       "C_".delete()
       "B_".insertAfter("C_")
@@ -710,7 +788,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testNonEmptyLinesPriority2() {
+  @Test
+  fun testNonEmptyLinesPriority2(): Unit = fixture.runTest {
     test("A_B____C_D") {
       "C_".delete()
       "B_".insertAfter("C_")
@@ -720,7 +799,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testFreezeNonEmptyLinesPriority() {
+  @Test
+  fun testFreezeNonEmptyLinesPriority(): Unit = fixture.runTest {
     test("A_B_C__C_D") {
       (2 th "C_").delete()
 
@@ -733,7 +813,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testFreeze1() {
+  @Test
+  fun testFreeze1(): Unit = fixture.runTest {
     test("X_X_X") {
       (2 th "X_").insertAfter("X_")
 
@@ -756,7 +837,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testFreeze2() {
+  @Test
+  fun testFreeze2(): Unit = fixture.runTest {
     test("X_X_X") {
       (2 th "X_").insertAfter("X_")
 
@@ -779,7 +861,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testFreeze3() {
+  @Test
+  fun testFreeze3(): Unit = fixture.runTest {
     test("X_X_X") {
       (2 th "X_").insertAfter("X_")
 
@@ -807,7 +890,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testFreeze4() {
+  @Test
+  fun testFreeze4(): Unit = fixture.runTest {
     test("X_X_X") {
       (2 th "X_").insertAfter("X_")
 
@@ -827,7 +911,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testFreeze5() {
+  @Test
+  fun testFreeze5(): Unit = fixture.runTest {
     test("__", "") {
       tracker.doFrozen(Runnable {
         simpleTracker.setBaseRevision(parseInput(" 23"))
@@ -837,7 +922,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testCompensatedModifications() {
+  @Test
+  fun testCompensatedModifications(): Unit = fixture.runTest {
     test("X_X_X_X_X_X_X_X") {
       (1 th "X_").insertBefore("X_")
       (7 th "X_").delete()
@@ -846,7 +932,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSuboptimalBaseRevisionUpdate() {
+  @Test
+  fun testSuboptimalBaseRevisionUpdate(): Unit = fixture.runTest {
     val javadoc = """
       /**
        * Javadoc
@@ -895,7 +982,8 @@ class LineStatusTrackerModifyDocumentTest : BaseLineStatusTrackerTestCase() {
     }
   }
 
-  fun testSuboptimalBaseRevisionUpdateWithEmptyLines() {
+  @Test
+  fun testSuboptimalBaseRevisionUpdateWithEmptyLines(): Unit = fixture.runTest {
     val prefix = """
       /**
        * Javadoc

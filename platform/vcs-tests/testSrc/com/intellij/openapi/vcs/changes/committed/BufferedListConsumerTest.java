@@ -2,12 +2,11 @@
 package com.intellij.openapi.vcs.changes.committed;
 
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.testFramework.UsefulTestCase;
-import com.intellij.testFramework.vcs.FileBasedTest;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.BufferedListConsumer;
 import com.intellij.util.Consumer;
 import com.intellij.util.concurrency.Semaphore;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,8 +16,10 @@ import java.util.Set;
 import java.util.concurrent.Future;
 
 import static java.util.Collections.synchronizedList;
+import static org.assertj.core.api.Assertions.assertThat;
 
-public class BufferedListConsumerTest extends FileBasedTest {
+@TestApplication
+public class BufferedListConsumerTest {
 
   @Test
   public void testHugeWriteRead() throws Exception {
@@ -52,7 +53,7 @@ public class BufferedListConsumerTest extends FileBasedTest {
 
       // BufferedListConsumer calls inner consumer in some background thread. This thread could be not the same between calls, which could
       // lead to different elements order in dst and src.
-      UsefulTestCase.assertSameElements(dst, src);
+      assertThat(dst).containsExactlyInAnyOrderElementsOf(src);
     }
     finally {
       thread.get();

@@ -7,7 +7,7 @@ import com.intellij.openapi.vcs.RepositoryLocation;
 import com.intellij.openapi.vcs.versionBrowser.CommittedChangeList;
 import com.intellij.openapi.vcs.versionBrowser.CommittedChangeListImpl;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CommittedListsSequencesZipperTest {
 
@@ -88,15 +88,15 @@ public class CommittedListsSequencesZipperTest {
 
     long previous = -1;
     for (CommittedChangeList list : result) {
-      assertTrue("Ordering error: " + list.getNumber(), previous <= list.getNumber());
-      assertTrue("Result does not contain: " + list.getNumber(), nums.contains(list.getNumber()));
+      assertTrue(previous <= list.getNumber(), "Ordering error: " + list.getNumber());
+      assertTrue(nums.contains(list.getNumber()), "Result does not contain: " + list.getNumber());
 
       final Integer num = zipped.get(list.getNumber());
       if (num != null) {
-        assertTrue("Zipped number differs: list#" + list.getNumber() + "; number:" + list.getComment(),
-                   String.valueOf(num).equals(list.getComment()));
+        assertTrue(String.valueOf(num).equals(list.getComment()),
+                   "Zipped number differs: list#" + list.getNumber() + "; number:" + list.getComment());
       } else {
-        assertTrue("Zipped number differs: too much for list where 1 must be: " + list.getNumber(), "1".equals(list.getComment()));
+        assertTrue("1".equals(list.getComment()), "Zipped number differs: too much for list where 1 must be: " + list.getNumber());
       }
     }
   }

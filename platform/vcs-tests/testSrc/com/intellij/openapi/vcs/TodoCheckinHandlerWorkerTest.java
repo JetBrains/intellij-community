@@ -1,6 +1,10 @@
 package com.intellij.openapi.vcs;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.fileEditor.impl.LoadTextUtil;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.changes.Change;
@@ -10,11 +14,19 @@ import com.intellij.openapi.vcs.checkin.TodoCheckinHandlerWorker;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.search.TodoItem;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.HeavyTestHelper;
+import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.JBIterable;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -22,17 +34,29 @@ import java.util.Set;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
 
-public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class TodoCheckinHandlerWorkerTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture, "module");
+  private final TestFixture<Path> rootFixture = tempPathFixture();
+
   private VirtualFile myChildData;
   private String myNewText;
   private VirtualFile myRootFile;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    WriteAction.run(() -> myRootFile = createTestProjectStructure());
+  @BeforeEach
+  void setUp() {
+    myRootFile = HeavyTestHelper.createTestProjectStructure(moduleFixture.get(), null, rootFixture.get(), true);
   }
 
+  @Test
   public void testInEditedSingle() {
     doTestTodoUpdate("        int i;  // TODO ? todo f",
                      "        int i2;  // TODO ? todo f",
@@ -40,6 +64,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
                      Collections.singletonList("TODO ? todo f"));
   }
 
+  @Test
   public void testAddedSingle() {
     doTestTodoUpdate("    private void m() {",
                      "    private void m() { // todo test me",
@@ -47,6 +72,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
                      Collections.emptyList());
   }
 
+  @Test
   public void testInEditedSingleWithDifferentOffsets() {
     doTestTodoUpdate(
       new String[]{"package com.andthere;",
@@ -58,6 +84,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
     );
   }
 
+  @Test
   public void testAddedSingleWithSimilarText() {
     doTestTodoUpdate("int i = 0; // todo check",
                      "int i = 0;// TODO ? todo f",
@@ -65,6 +92,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
                      Collections.emptyList());
   }
 
+  @Test
   public void testNotChangedInTheMiddle() {
     doTestTodoUpdate(
       new String[]{"    /* 12345\n", "    todo in the middle\n", "    abcde\n"},
@@ -74,6 +102,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
     );
   }
 
+  @Test
   public void testNotAffectedBetweenModifications() {
     doTestTodoUpdate(
       new String[]{"    /* 12345\n", "    abcde\n"},
@@ -83,8 +112,9 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
     );
   }
 
+  @Test
   public void testSupportsCRLF() {
-    myChildData = createChildData(myRootFile, "Test.java");
+    myChildData = VfsTestUtil.createFile(myRootFile, "Test.java");
     Change change = change("        int i;  // TODO ? todo f", "        int i2;  // TODO ? todo f");
 
     ContentRevision crlfRevision = new SimpleContentRevision(StringUtil.convertLineSeparators(ourOldText, "\r\n"),
@@ -102,6 +132,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
     assertEquals("TODO ? todo f", textRange.substring(myNewText));
   }
 
+  @Test
   public void testMultiLineTodoCreation() {
     doTestTodoUpdate(
       "// TODO first line\n" +
@@ -113,6 +144,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
     );
   }
 
+  @Test
   public void testMultiLineTodoRemoval() {
     doTestTodoUpdate(
       "// TODO first line\n" +
@@ -141,7 +173,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
 
   private void doTestTodoUpdate(String originalText, String[] changeWhat, String[] changeInto,
                                 List<String> addedEditedTodosExpected, List<String> inChangedTodosExpected) {
-    myChildData = createChildData(myRootFile, "Test.java");
+    myChildData = VfsTestUtil.createFile(myRootFile, "Test.java");
     final Change change = change(originalText, changeWhat, changeInto);
     final TodoCheckinHandlerWorker worker = runTodoWorker(change);
     assertTrue(worker.getSkipped().isEmpty());
@@ -161,7 +193,7 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
 
   @NotNull
   private TodoCheckinHandlerWorker runTodoWorker(Change change) {
-    final TodoCheckinHandlerWorker worker = new TodoCheckinHandlerWorker(myProject, Collections.singletonList(change), null);
+    final TodoCheckinHandlerWorker worker = new TodoCheckinHandlerWorker(projectFixture.get(), Collections.singletonList(change), null);
     worker.execute();
     return worker;
   }
@@ -182,9 +214,18 @@ public class TodoCheckinHandlerWorkerTest extends HeavyPlatformTestCase {
     }
     myNewText = sb.toString();
     setFileText(myChildData, myNewText);
-    PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(projectFixture.get()).commitAllDocuments());
     final FilePath fp = VcsUtil.getFilePath(myChildData);
     return new Change(new SimpleContentRevision(originalText, fp, "1"), new SimpleContentRevision(myNewText, fp, "2"));
+  }
+
+  private static void setFileText(@NotNull VirtualFile file, @NotNull String text) {
+    try {
+      WriteAction.runAndWait(() -> LoadTextUtil.write(null, file, file, text, -1));
+    }
+    catch (IOException e) {
+      throw new RuntimeException(e);
+    }
   }
 
   private final static String ourOldText = """

@@ -1,22 +1,38 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vcs.changes.committed;
 
-import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.FilterDescendantVirtualFiles;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileSystem;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public class FilterDescendantFilesTest extends HeavyPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class FilterDescendantFilesTest {
+  @TempDir
+  Path tempDir;
+
+  @BeforeEach
+  void setUp() throws IOException {
+    tempDir = tempDir.toRealPath();
+  }
+
+  @Test
   public void testSecondModuleSameLevelAsProject() {
-    File tmpDir = createDir(new File(FileUtil.getTempDirectory()), "tmpDir");
+    File tmpDir = createDir(tempDir.toFile(), "tmpDir");
     File child1 = createDir(tmpDir, "child1");
     File child2 = createDir(tmpDir, "child2");
     syncRefresh();
@@ -27,8 +43,9 @@ public class FilterDescendantFilesTest extends HeavyPlatformTestCase {
     assertEquals(2, list.size());
   }
 
+  @Test
   public void testUsual() {
-    File tmp = new File(FileUtil.getTempDirectory());
+    File tmp = tempDir.toFile();
     File tmpDir = createDir(tmp, "tmpDir");
     File child1 = createDir(tmpDir, "child1");
     File child2 = createDir(tmp, "child2");

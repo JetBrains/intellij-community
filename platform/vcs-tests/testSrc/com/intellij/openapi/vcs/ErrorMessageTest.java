@@ -15,10 +15,13 @@
  */
 package com.intellij.openapi.vcs;
 
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NonNls;
+import org.junit.jupiter.api.Test;
 
-@NonNls public class ErrorMessageTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@NonNls public class ErrorMessageTest {
+  @Test
   public void test() {
 
     doTest(1, 1, "One error and one warning found.");
