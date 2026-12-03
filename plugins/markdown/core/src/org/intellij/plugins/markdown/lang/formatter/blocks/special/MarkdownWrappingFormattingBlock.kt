@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.lang.formatter.blocks.special
 
 import com.intellij.formatting.Alignment
 import com.intellij.formatting.Block
+import com.intellij.formatting.Spacing
 import com.intellij.formatting.SpacingBuilder
 import com.intellij.formatting.Wrap
 import com.intellij.formatting.WrapType
@@ -38,13 +39,33 @@ internal open class MarkdownWrappingFormattingBlock(
   val newlines: Int
     get() = node.text.count { it == '\n' }
 
+  override fun getSpacing(child1: Block?, child2: Block): Spacing? {
+    // The indentation of an attribute line and the line breaks around it set the element that gets the attributes
+    if (child1 is MarkdownAttributeLineFormattingBlock || child2 is MarkdownAttributeLineFormattingBlock) {
+      return Spacing.getReadOnlySpacing()
+    }
+    return super.getSpacing(child1, child2)
+  }
+
   override fun buildChildren(): List<Block> {
     val filtered = MarkdownBlocks.filterFromWhitespaces(node.children()).toList()
+    val attributeLines = findAttributeLines(filtered)
     val childWrap = createWrapForChildren()
     val noneWrap = Wrap.createWrap(WrapType.NONE, false)
     val result = ArrayList<Block>(filtered.size)
+    var attributeLineIndex = 0
 
     filtered.forEachIndexed { index, child ->
+      val attributeLine = attributeLines.getOrNull(attributeLineIndex)
+      if (attributeLine != null && attributeLine.contains(child.textRange)) {
+        if (child.startOffset == attributeLine.startOffset) {
+          result.add(MarkdownAttributeLineFormattingBlock(node, attributeLine, settings, spacing))
+        }
+        if (child.textRange.endOffset == attributeLine.endOffset) {
+          attributeLineIndex++
+        }
+        return@forEachIndexed
+      }
       val previous = filtered.getOrNull(index - 1)
       val parentType = node.treeParent?.elementType
       val isAfterMarker = index == 0 && (parentType == MarkdownElementTypes.LIST_ITEM || parentType == MarkdownElementTypes.BLOCK_QUOTE)
@@ -85,6 +106,29 @@ internal open class MarkdownWrappingFormattingBlock(
     return result
   }
 
+  /**
+   * Finds lines that look like attribute lists after the first line of a list item's paragraph.
+   * Each range excludes surrounding whitespace and starts and ends at AST child boundaries.
+   */
+  private fun findAttributeLines(children: List<ASTNode>): List<TextRange> {
+    if (node.elementType != MarkdownElementTypes.PARAGRAPH || node.treeParent?.elementType != MarkdownElementTypes.LIST_ITEM) {
+      return emptyList()
+    }
+    return ATTRIBUTE_LINE.findAll(node.chars).mapNotNull { match ->
+      val line = match.groups[1] ?: return@mapNotNull null
+      val content = line.value.substring(1, line.value.lastIndex).trimStart { it.isFormatterWhitespace() }
+      if (!content.startsWith('.') && !content.startsWith('#') && content.indexOf('=') <= 0) return@mapNotNull null
+
+      val start = line.range.first
+      val end = line.range.last + 1
+      val firstChild = children.binarySearchBy(start) { it.startOffsetInParent }
+      if (firstChild < 0 || children.binarySearchBy(end, fromIndex = firstChild) { it.startOffsetInParent + it.textLength } < 0) {
+        return@mapNotNull null
+      }
+      TextRange(start, end).shiftRight(node.startOffset)
+    }.toList()
+  }
+
   protected fun createWrapForChildren(wrapFirstElement: Boolean = false): Wrap {
     val wrapType = if (MarkdownBlocks.shouldWrapText(node, settings)) WrapType.NORMAL else WrapType.NONE
     return Wrap.createWrap(wrapType, wrapFirstElement)
@@ -115,6 +159,8 @@ internal open class MarkdownWrappingFormattingBlock(
   }
 
 }
+
+private val ATTRIBUTE_LINE = Regex("""\n[ \t]*(\{[^\n]+\})[ \t]*(?=\n|\z)""")
 
 private fun CharSequence.isOrderedListMarker(): Boolean {
   return length in 2..10 && (last() == '.' || last() == ')') && dropLast(1).all { it in '0'..'9' }

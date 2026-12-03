@@ -81,6 +81,9 @@ class MarkdownFormatterTest {
   fun `test lists`(): Unit = doTest()
 
   @Test
+  fun `test keep indentation before braces in list items`(): Unit = doTest(singleFile = true)
+
+  @Test
   fun `test reflow list items with unbreakable first elements`(): Unit = doTest()
 
   @Test
