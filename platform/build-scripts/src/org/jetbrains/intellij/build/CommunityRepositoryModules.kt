@@ -5,6 +5,7 @@ package org.jetbrains.intellij.build
 
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesExtractOptions
 import org.jetbrains.intellij.build.dev.LayoutAsset
@@ -32,6 +33,7 @@ import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.kotlin.CommunityKotlinPluginBuilder
+import org.jetbrains.intellij.build.productLayout.JNA_PLUGIN_MODULE
 import org.jetbrains.intellij.build.python.PythonCommunityPluginModules
 import org.jetbrains.intellij.build.python.withBundledPydevdNativeDeps
 import org.jetbrains.intellij.build.python.withBundledPyrefly
@@ -205,7 +207,9 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
     pluginAuto("intellij.findUsagesMl") { spec ->
       spec.bundlingRestrictions.includeInDistribution = PluginDistribution.NOT_FOR_RELEASE
     },
-  ).addingAll(allJcefPlugins().toList())
+  )
+    .addingAll(createJnaPluginLayouts())
+    .addingAll(allJcefPlugins().toList())
 }
 
 private fun androidDesignPlugin(mainModuleName: String = "intellij.android.design-plugin.descriptor"): PluginLayout {
@@ -268,6 +272,34 @@ private fun jcefCrossPlatformEmpty(): PluginLayout {
   return plugin("intellij.jcef.plugin") { // cross-platform distribution comes without JCEF binaries
     it.bundlingRestrictions.includeInDistribution = PluginDistribution.CROSS_PLATFORM_DIST_ONLY
   }
+}
+
+/**
+ * Returns layouts of the JNA plugin for different operating systems and architectures.
+ * JNA plugin has different distributions because it unpacks platform-dependent libraries from JNA library.
+ */
+fun createJnaPluginLayouts(): PersistentList<PluginLayout> {
+  return createPlatformSpecificLayouts(JNA_PLUGIN_MODULE)
+}
+
+/**
+ * Create default per-platform layouts for a plugin which `plugin.xml` is located in `mainModule`.
+ * While the layouts themselves don't specify platform-specific customizations, this may be needed if platfrom-specific parts are extracted from libraries by the build scripts.
+ */
+private fun createPlatformSpecificLayouts(mainModule: String): PersistentList<PluginLayout> {
+  val crossPlatformPlugin = plugin(mainModule) {
+    it.bundlingRestrictions.includeInDistribution = PluginDistribution.CROSS_PLATFORM_DIST_ONLY
+  }
+
+  fun platformSpecificPlugin(os: OsFamily, arch: JvmArchitecture): PluginLayout {
+    return plugin(mainModule) { spec ->
+      spec.bundlingRestrictions.supportedOs = persistentListOf(os)
+      spec.bundlingRestrictions.supportedArch = persistentListOf(arch)
+      patchOsSpecificPluginXml(spec, os, arch)
+      spec.withCustomVersion(osArchPluginVersion(os = os, arch = arch))
+    }
+  }
+  return (SUPPORTED_DISTRIBUTIONS.map { (os, arch, _) -> platformSpecificPlugin(os, arch) } + crossPlatformPlugin).toPersistentList()
 }
 
 /**
