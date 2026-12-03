@@ -12,8 +12,10 @@ import com.intellij.openapi.editor.ex.SoftWrapModelEx
 import com.intellij.openapi.editor.highlighter.EditorHighlighter
 
 internal class EditorModelImpl internal constructor (private val editor: EditorImpl) : EditorModel {
+  private val editorMarkupModel: MarkupModelEx = EditorFilteringMarkupModelEx(editor, editor.markupModel)
+
   override fun getDocument(): DocumentEx = editor.elfDocument
-  override fun getEditorMarkupModel(): MarkupModelEx = editor.markupModel
+  override fun getEditorMarkupModel(): MarkupModelEx = editorMarkupModel
   override fun getDocumentMarkupModel(): MarkupModelEx = editor.filteredDocumentMarkupModel
   override fun getHighlighter(): EditorHighlighter = editor.highlighter
   override fun getInlayModel(): InlayModelEx = editor.inlayModel

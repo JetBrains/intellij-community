@@ -58,6 +58,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.intellij.openapi.editor.impl.EditorModelFixtureKt.editorModelFixture;
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightModuleFixture;
@@ -242,6 +243,27 @@ public class IterationStateTest {
       assertEquals(3, it.getEndOffset());
       TextAttributes attributes = it.getMergedAttributes();
       assertEquals(Font.BOLD, attributes.getFontType());
+    });
+  }
+
+  @Test
+  public void testEditorMarkupFilterControlsTextAttributes() {
+    myFixture.runTest(() -> {
+      init("abc");
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      RangeHighlighter marker = editor.getMarkupModel().addRangeHighlighter(
+        0, 3, HighlighterLayer.SYNTAX, new TextAttributes(Color.RED, null, null, null, Font.PLAIN), HighlighterTargetArea.EXACT_RANGE
+      );
+      AtomicBoolean visible = new AtomicBoolean(true);
+      marker.setEditorFilter(ignored -> visible.get());
+
+      IterationState shown = new IterationState(editor, 0, 3, null, false, false, false, false);
+      assertEquals(Color.RED, shown.getMergedAttributes().getForegroundColor());
+
+      visible.set(false);
+      IterationState hidden = new IterationState(editor, 0, 3, null, false, false, false, false);
+      assertEquals(editor.getColorsScheme().getDefaultForeground(), hidden.getMergedAttributes().getForegroundColor());
+      assertTrue(editor.getMarkupModel().containsHighlighter(marker));
     });
   }
 

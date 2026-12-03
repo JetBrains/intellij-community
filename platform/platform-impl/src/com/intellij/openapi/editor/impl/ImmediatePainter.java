@@ -512,7 +512,7 @@ public final class ImmediatePainter {
     };
 
     editor.getFilteredDocumentMarkupModel().processRangeHighlightersOverlappingWith(Math.max(0, offset - 1), offset, processor);
-    editor.getMarkupModel().processRangeHighlightersOverlappingWith(Math.max(0, offset - 1), offset, processor);
+    editor.getEditorModel().getEditorMarkupModel().processRangeHighlightersOverlappingWith(Math.max(0, offset - 1), offset, processor);
 
     updateAttributes(editor, attributes.get(0), list1, defaultBackground);
     updateAttributes(editor, attributes.get(1), list2, defaultBackground);
