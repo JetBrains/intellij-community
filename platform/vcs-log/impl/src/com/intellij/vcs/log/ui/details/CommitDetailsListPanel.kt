@@ -9,6 +9,7 @@ import com.intellij.openapi.roots.ui.componentsList.components.ScrollablePanel
 import com.intellij.openapi.ui.OnePixelDivider
 import com.intellij.openapi.ui.VerticalFlowLayout
 import com.intellij.openapi.vcs.ui.FontUtil
+import com.intellij.ui.ComponentUtil
 import com.intellij.ui.SeparatorComponent
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBLoadingPanel
@@ -31,10 +32,15 @@ import com.intellij.vcs.log.ui.frame.CommitPresentationUtil
 import com.intellij.vcs.log.ui.table.links.CommitLinksResolveListener
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
+import java.awt.Component
 import java.awt.Dimension
 import java.awt.Graphics
+import java.awt.Insets
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import javax.swing.JPanel
 import javax.swing.ScrollPaneConstants
+import javax.swing.border.AbstractBorder
 import kotlin.math.max
 
 class CommitDetailsListPanel
@@ -60,7 +66,7 @@ class CommitDetailsListPanel
   }
   private val viewPanel = ScrollablePanel(BorderLayout()).apply {
     isOpaque = false
-    border = JBUI.Borders.empty()
+    border = OverlayScrollBarGapBorder()
     add(detailsPanel, BorderLayout.CENTER)
   }
   private val loadingPanel = JBLoadingPanel(BorderLayout(), parent, ProgressUIUtil.DEFAULT_PROGRESS_DELAY_MILLIS).apply {
@@ -75,6 +81,11 @@ class CommitDetailsListPanel
       viewportBorder = JBUI.Borders.empty()
       isOpaque = false
       viewport.isOpaque = false
+      verticalScrollBar.putClientProperty(JBScrollPane.IGNORE_SCROLLBAR_IN_INSETS, true)
+      verticalScrollBar.addComponentListener(object : ComponentAdapter() {
+        override fun componentShown(e: ComponentEvent) = viewPanel.revalidate()
+        override fun componentHidden(e: ComponentEvent) = viewPanel.revalidate()
+      })
     }
     add(scrollPane, BorderLayout.CENTER)
   }
@@ -195,5 +206,25 @@ class CommitDetailsListPanel
   override fun getMinimumSize(): Dimension {
     val minimumSize = super.getMinimumSize()
     return Dimension(max(minimumSize.width, JBUIScale.scale(MIN_SIZE)), max(minimumSize.height, JBUIScale.scale(MIN_SIZE)))
+  }
+}
+
+/**
+ * Keeps the view out from under the vertical scroll bar when the bar takes no space from the viewport.
+ * The scroll pane marks the bar with [JBScrollPane.IGNORE_SCROLLBAR_IN_INSETS].
+ * So [com.intellij.ui.components.JBViewport] adds no gap of its own, and the gap is the same on each platform.
+ * Without this gap, the bar covers the toolbar of [CommitDetailsPanel].
+ */
+private class OverlayScrollBarGapBorder : AbstractBorder() {
+  override fun getBorderInsets(c: Component, insets: Insets): Insets {
+    insets.set(0, 0, 0, getOverlayScrollBarWidth(c))
+    return insets
+  }
+
+  private fun getOverlayScrollBarWidth(view: Component): Int {
+    val scrollPane = ComponentUtil.getScrollPane(view) as? JBScrollPane ?: return 0
+    val scrollBar = scrollPane.verticalScrollBar ?: return 0
+    if (!scrollBar.isVisible || scrollPane.verticalScrollBarNeedsSpace()) return 0
+    return scrollBar.width
   }
 }
