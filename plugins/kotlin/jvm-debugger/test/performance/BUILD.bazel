@@ -16,7 +16,6 @@ jps_test(
     ],
     runtime_deps = [
         ":kotlin-jvm-debugger-performance-test_test_lib",
-        "//:main",
     ],
 )
 ### skip generation section `test intellij.kotlin.jvm.debugger.performance.test`
